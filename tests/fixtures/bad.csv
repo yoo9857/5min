@@ -1,0 +1,9 @@
+id,name,hp,kind,ref
+# 주석
+ok,정상,10,a,m1
+dup,중복1,5,a,m1
+dup,중복2,5,a,m1
+bad,음수,-3,a,m1
+enum,이상,3,zzz,m1
+ref,참조,3,a,없음
+empty,,3,a,m1

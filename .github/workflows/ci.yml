@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot 설치 (.godot-version 기준)
+        run: |
+          V=$(cat .godot-version)
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${V}/Godot_v${V}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv Godot_v${V}_linux.x86_64 godot
+          chmod +x godot
+
+      - name: 프로젝트 임포트
+        run: timeout 300 ./godot --headless --path . --import || true
+
+      - name: 데이터 빌드 (CSV → JSON)
+        run: ./godot --headless --path . --script res://tools/build_data.gd
+
+      - name: generated 가 CSV 와 일치하는지 확인
+        run: |
+          git diff --exit-code data/generated/ || \
+            (echo "::error::data/generated 가 최신이 아닙니다. 로컬에서 데이터 빌드 후 커밋하세요." && exit 1)
+
+      - name: 테스트
+        run: timeout 300 ./godot --headless --path . res://tests/test_runner.tscn

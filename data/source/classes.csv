@@ -1,0 +1,4 @@
+﻿id,name,max_hp,move_speed,color,attack.damage,attack.interval,attack.range,attack.projectile_speed,attack.projectile_count,attack.pierce
+# 프로토타입 직업 2종 (기획서 05장)
+swordsman,검사,160,5.5,#4fa3ff,14,0.55,4.0,14,1,2
+mage,마법사,100,5.0,#c77dff,11,0.7,8.0,11,1,0

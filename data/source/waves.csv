@@ -1,0 +1,10 @@
+﻿start,end,monster,interval,count,once,label
+# 기획서 08장 5분 타임라인 (초 단위). once=true 면 start 에 한 번만 등장
+0,300,slime,1.6,2,,슬라임이 몰려온다!
+60,300,goblin,2.2,2,,고블린 무리 등장!
+90,91,orc_elite,1,1,true,정예 몬스터 출현!
+150,300,bat,1.5,3,,사방에서 박쥐 떼가!
+180,181,orc_elite,1,2,true,
+210,240,slime,0.6,4,,대규모 웨이브!
+240,241,golem_boss,1,1,true,
+270,300,goblin,0.8,3,,최후의 공세!

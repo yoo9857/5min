@@ -1,0 +1,21 @@
+{
+	"schema_version": 1.0,
+	"tables": {
+		"classes": {
+			"rows": 2,
+			"source_md5": "872c2bf8ba97b9768d8d62029d321d01"
+		},
+		"monsters": {
+			"rows": 5,
+			"source_md5": "833ac8b7587c9a3e19f349a1c1b4ef5a"
+		},
+		"upgrades": {
+			"rows": 7,
+			"source_md5": "db612d631f5214106109ac6977bf6efc"
+		},
+		"waves": {
+			"rows": 8,
+			"source_md5": "c15966274c3bcaad69f065dd3149c906"
+		}
+	}
+}

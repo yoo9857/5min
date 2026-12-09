@@ -1,0 +1,64 @@
+{
+	"_comment": "CSV 테이블 규칙. 테이블 순서 = 빌드 순서 (ref 로 참조되는 테이블이 먼저).",
+	"version": 1,
+	"tables": {
+		"classes": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"max_hp": { "type": "float", "min": 1 },
+				"move_speed": { "type": "float", "min": 0.5, "max": 15 },
+				"color": { "type": "color", "required": false, "default": "#ffffff" },
+				"attack.damage": { "type": "float", "min": 0.1 },
+				"attack.interval": { "type": "float", "min": 0.05 },
+				"attack.range": { "type": "float", "min": 0.5 },
+				"attack.projectile_speed": { "type": "float", "min": 0.5 },
+				"attack.projectile_count": { "type": "int", "min": 1, "max": 8, "required": false, "default": 1 },
+				"attack.pierce": { "type": "int", "min": 0, "required": false, "default": 0 }
+			}
+		},
+		"monsters": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"max_hp": { "type": "float", "min": 1 },
+				"move_speed": { "type": "float", "min": 0 },
+				"damage": { "type": "float", "min": 0 },
+				"attack_interval": { "type": "float", "min": 0.05 },
+				"attack_range": { "type": "float", "min": 0 },
+				"xp": { "type": "int", "min": 0 },
+				"target": { "type": "enum", "values": ["circle", "player"] },
+				"radius": { "type": "float", "min": 0.1, "max": 5 },
+				"color": { "type": "color", "required": false, "default": "#ffffff" },
+				"is_elite": { "type": "bool", "required": false, "default": false },
+				"is_boss": { "type": "bool", "required": false, "default": false }
+			}
+		},
+		"waves": {
+			"output": "list",
+			"columns": {
+				"start": { "type": "float", "min": 0 },
+				"end": { "type": "float", "min": 0 },
+				"monster": { "type": "ref", "table": "monsters" },
+				"interval": { "type": "float", "min": 0.1 },
+				"count": { "type": "int", "min": 1, "max": 50 },
+				"once": { "type": "bool", "required": false, "default": false },
+				"label": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"upgrades": {
+			"output": "list",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"desc": { "type": "string" },
+				"stat": { "type": "enum", "values": ["max_hp", "move_speed", "damage", "attack_interval", "attack_range", "projectile_speed", "projectile_count", "pierce"] },
+				"op": { "type": "enum", "values": ["add", "mul"] },
+				"value": { "type": "float" },
+				"max_stack": { "type": "int", "min": 1, "max": 20 }
+			}
+		}
+	}
+}
