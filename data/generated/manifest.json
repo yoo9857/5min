@@ -3,19 +3,19 @@
 	"tables": {
 		"classes": {
 			"rows": 2,
-			"source_md5": "e3d86c90a25e2a73fb4b82d46c2ad0f2"
+			"source_md5": "b3c102baa5801b54b374fc0324300297"
 		},
 		"monsters": {
 			"rows": 5,
-			"source_md5": "0c3e9cff1c35a2a2521071b53cf4488b"
+			"source_md5": "acd395e8cd0a5a435a4bae2d7a037893"
 		},
 		"upgrades": {
 			"rows": 7,
-			"source_md5": "db612d631f5214106109ac6977bf6efc"
+			"source_md5": "0f9f5537b92d62f388c395edfee767d1"
 		},
 		"waves": {
 			"rows": 9,
-			"source_md5": "23d0f7d4609ce8d28644b1152461a71b"
+			"source_md5": "a42d775d9f6ecf53e83f5c5bc20b3e6f"
 		}
 	}
 }

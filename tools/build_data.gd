@@ -37,7 +37,7 @@ func _run(check_only: bool) -> int:
 		built[table_name] = data
 		known_keys[table_name] = (data as Dictionary).keys() if data is Dictionary else []
 		var rows: int = data.size()
-		manifest["tables"][table_name] = { "rows": rows, "source_md5": FileAccess.get_md5(src) }
+		manifest["tables"][table_name] = { "rows": rows, "source_md5": _normalized_md5(src) }
 		print("  %-10s %3d행" % [table_name, rows])
 
 	if not errors.is_empty():
@@ -60,3 +60,9 @@ func _run(check_only: bool) -> int:
 		return 1
 	print("빌드 완료 → ", OUT_DIR)
 	return 0
+
+
+func _normalized_md5(path: String) -> String:
+	return FileAccess.get_file_as_string(path).replace("
+", "
+").md5_text()
