@@ -4,11 +4,11 @@ extends Node
 
 const TAG := "Spawner"
 
-var _entries: Array = []          # [{def..., "_next": float, "_done": bool}]
-var _pools: Dictionary = {}       # monster id -> ObjectPool
+var _entries: Array = []
+var _pools: Dictionary = {}
 var _spawn_radius := 13.0
 var _max_monsters := 200
-var _hp_scale := 1.0              # 300초 동안 체력이 (1 + _hp_scale)배까지
+var _hp_scale := 1.0
 var _duration := 300.0
 var _rng := RandomNumberGenerator.new()
 
@@ -20,7 +20,7 @@ func setup(entries: Array, pools: Dictionary, spawn_radius: float, max_monsters:
 	_hp_scale = hp_scale
 	_duration = maxf(1.0, duration)
 	_rng.randomize()
-	for e in entries:
+	for e: Dictionary in entries:
 		var copy: Dictionary = e.duplicate()
 		copy["_next"] = float(e["start"])
 		copy["_done"] = false
@@ -28,7 +28,7 @@ func setup(entries: Array, pools: Dictionary, spawn_radius: float, max_monsters:
 
 
 func update(elapsed: float) -> void:
-	for e in _entries:
+	for e: Dictionary in _entries:
 		if e["_done"] or elapsed < e["_next"]:
 			continue
 		if elapsed >= float(e["end"]):
@@ -36,7 +36,7 @@ func update(elapsed: float) -> void:
 			continue
 		if e.has("label") and is_equal_approx(e["_next"], float(e["start"])):
 			Events.wave_started.emit(e["label"])
-		for i in int(e["count"]):
+		for i: int in int(e["count"]):
 			_spawn_one(e["monster"], elapsed)
 		if e.get("once", false):
 			e["_done"] = true
@@ -46,7 +46,7 @@ func update(elapsed: float) -> void:
 
 func alive_count() -> int:
 	var n := 0
-	for pool in _pools.values():
+	for pool: ObjectPool in _pools.values():
 		n += pool.active_count()
 	return n
 

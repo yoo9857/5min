@@ -89,7 +89,7 @@ func _pick_target() -> Node3D:
 	if _def.get("target") == "player":
 		var best: Node3D = null
 		var best_d := INF
-		for p in get_tree().get_nodes_in_group("players"):
+		for p: Node3D in get_tree().get_nodes_in_group("players"):
 			if _is_valid_target(p):
 				var d: float = global_position.distance_squared_to(p.global_position)
 				if d < best_d:
@@ -113,10 +113,8 @@ func _update_flash(delta: float) -> void:
 
 
 func _rebuild_mesh() -> void:
-	if _mesh != null and is_instance_valid(_mesh):
-		if is_equal_approx(_mesh.position.y, hit_radius):   # 같은 종류 재사용: 색만 되돌림
-			Visuals.set_color(_mesh, _base_color)
-			return
-		_mesh.queue_free()
-	_mesh = Visuals.sphere(hit_radius, _base_color)
-	add_child(_mesh)
+	if _mesh == null:
+		_mesh = Visuals.sphere(hit_radius, _base_color)
+		add_child(_mesh)
+	Visuals.resize_sphere(_mesh, hit_radius)
+	Visuals.set_color(_mesh, _base_color)

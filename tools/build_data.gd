@@ -29,7 +29,7 @@ func _run(check_only: bool) -> int:
 	var errors := PackedStringArray()
 
 	# 스키마에 적힌 순서대로 (ref 대상 테이블이 먼저 와야 함)
-	for table_name in tables:
+	for table_name: String in tables:
 		var src: String = SOURCE_DIR + str(table_name) + ".csv"
 		var conv := CsvTableT.new()
 		var data: Variant = conv.build(src, tables[table_name], known_keys)
@@ -42,14 +42,14 @@ func _run(check_only: bool) -> int:
 
 	if not errors.is_empty():
 		printerr("\n데이터 오류 %d건 — generated 는 갱신하지 않음:" % errors.size())
-		for e in errors:
+		for e: String in errors:
 			printerr("  ✗ ", e)
 		return 1
 	if check_only:
 		print("검증 통과 (--check: 파일은 쓰지 않음)")
 		return 0
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	for table_name in built:
+	for table_name: String in built:
 		var err := JsonIOT.write(OUT_DIR + table_name + ".json", built[table_name])
 		if err != "":
 			printerr(err)

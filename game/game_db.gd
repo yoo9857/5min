@@ -9,8 +9,8 @@ const BALANCE_PATH := "res://data/config/balance.json"
 const GENERATED_DIR := "res://data/generated/"
 
 var balance: Dictionary = {}
-var classes: Dictionary = {}     # id -> def
-var monsters: Dictionary = {}    # id -> def
+var classes: Dictionary = {}
+var monsters: Dictionary = {}
 var waves: Array = []
 var upgrades: Array = []
 var load_errors: PackedStringArray = []
@@ -35,12 +35,11 @@ func reload() -> bool:
 	return load_errors.is_empty()
 
 
-# ---------- 조회 API (항상 안전한 값을 돌려준다) ----------
 
 ## "circle.max_hp" 처럼 점 경로 가능. 없거나 타입이 다르면 default.
 func bal(path: String, default: Variant) -> Variant:
 	var node: Variant = balance
-	for key in path.split("."):
+	for key: String in path.split("."):
 		if node is Dictionary and (node as Dictionary).has(key):
 			node = node[key]
 		else:
@@ -79,7 +78,6 @@ func parse_json_text(text: String, context: String) -> Variant:
 	return res["data"]
 
 
-# ---------- 내부 ----------
 
 func _read_dict(path: String) -> Dictionary:
 	var res := JsonIO.read(path)

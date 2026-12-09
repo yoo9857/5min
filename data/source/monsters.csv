@@ -1,5 +1,5 @@
 ﻿id,name,max_hp,move_speed,damage,attack_interval,attack_range,xp,target,radius,color,is_elite,is_boss
-slime,슬라임,18,1.6,6,1.0,0.2,1,circle,0.40,#7ee081,,
+slime,슬라임,18,1.6,3,1.0,0.2,1,circle,0.40,#7ee081,,
 goblin,고블린,30,2.8,9,0.9,0.3,2,player,0.45,#9bbf3a,,
 bat,박쥐,14,4.2,5,0.8,0.2,1,player,0.32,#6b4c8a,,
 orc_elite,오크 정예,320,1.8,25,1.4,0.4,15,circle,0.85,#c0603a,true,

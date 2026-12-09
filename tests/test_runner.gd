@@ -15,24 +15,30 @@ func _ready() -> void:
 	test_level_system()
 	test_upgrade_roll_and_cap()
 	await test_battle_scene_boots()
+	test_state_transitions()
+	test_balance_sanity()
+	await prop_object_pool_invariants()
+	prop_level_system_invariants()
+	prop_upgrade_roll_invariants()
+	prop_csv_never_crashes()
 	print("\n결과: 통과 %d / 실패 %d" % [_passes, _fails])
 	get_tree().quit(_fails)
 
 
-func check(cond: bool, name: String) -> void:
+func check(cond: bool, label: String) -> void:
 	if cond:
 		_passes += 1
-		print("  PASS  ", name)
+		print("  PASS  ", label)
 	else:
 		_fails += 1
-		printerr("  FAIL  ", name)
+		printerr("  FAIL  ", label)
 
 
 func test_data_loaded() -> void:
 	check(GameDB.load_errors.is_empty(), "데이터 파일 오류 없음 %s" % str(GameDB.load_errors))
 	check(GameDB.classes.has("swordsman") and GameDB.classes.has("mage"), "검사·마법사 존재")
 	check(GameDB.waves.size() > 0, "웨이브 존재")
-	for e in GameDB.waves:
+	for e: Dictionary in GameDB.waves:
 		check(GameDB.monsters.has(e["monster"]), "웨이브 몬스터 '%s' 정의됨" % e["monster"])
 
 
@@ -72,7 +78,7 @@ func test_csv_validation() -> void:
 func test_object_pool() -> void:
 	var pool := ObjectPool.new()
 	add_child(pool)
-	pool.setup("t", func(): return Node3D.new(), 2, 1)
+	pool.setup("t", func() -> Node: return Node3D.new(), 2, 1)
 	var a := pool.acquire()
 	var b := pool.acquire()
 	check(a != null and b != null, "풀에서 2개 꺼냄")
@@ -86,7 +92,7 @@ func test_object_pool() -> void:
 	check(pool.active_count() == 0, "release_all 후 활성 0")
 	var bad := ObjectPool.new()
 	add_child(bad)
-	bad.setup("bad", func(): return 123, 1)
+	bad.setup("bad", func() -> int: return 123, 1)
 	check(bad.acquire() == null, "factory 가 Node 아님 → null")
 	pool.queue_free()
 	bad.queue_free()
@@ -103,14 +109,14 @@ func test_level_system() -> void:
 func test_upgrade_roll_and_cap() -> void:
 	var up := UpgradeSystem.new(GameDB.upgrades, 1)
 	var cards := up.roll(3)
-	var ids := cards.map(func(c): return c["id"])
+	var ids := cards.map(func(c: Dictionary) -> String: return c["id"])
 	check(cards.size() == 3, "카드 3장")
 	check(ids.size() == {}.merged(_to_set(ids)).size(), "카드 중복 없음")
 	var p := Player.new()
 	add_child(p)
 	p.setup("mage", GameDB.get_class_def("mage"), null, 10, 0.1)
-	var card: Dictionary = GameDB.upgrades.filter(func(c): return c["id"] == "multishot")[0]
-	for i in 5:
+	var card: Dictionary = GameDB.upgrades.filter(func(c: Dictionary) -> bool: return c["id"] == "multishot")[0]
+	for i: int in 5:
 		up.apply(card, p)
 	check(up.stack_of("multishot") == 3, "max_stack 초과 적용 거부")
 	check(not p.apply_modifier("nope", "add", 1), "모르는 능력치 거부")
@@ -123,7 +129,7 @@ func test_battle_scene_boots() -> void:
 	add_child(battle)
 	await get_tree().process_frame
 	battle._start_battle("swordsman")
-	for i in 30:
+	for i: int in 30:
 		battle._process(1.0)   # 30초 빨리 감기
 		await get_tree().physics_frame
 	check(battle.state != battle.State.CLASS_SELECT, "전투 시작됨")
@@ -133,8 +139,146 @@ func test_battle_scene_boots() -> void:
 	await get_tree().process_frame
 
 
+func test_state_transitions() -> void:
+	var battle: Node = load("res://game/battle/battle.gd").new()
+	var S: Dictionary = battle.State
+	for from_state: int in S.values():
+		for to_state: int in S.values():
+			battle.state = from_state
+			var allowed: bool = to_state in battle.TRANSITIONS[from_state]
+			var changed: bool = battle._change_state(to_state)
+			if changed != allowed:
+				check(false, "상태 전이 %s→%s 기대 %s" % [from_state, to_state, allowed])
+				battle.free()
+				return
+	check(true, "상태 전이표 전체 조합 일치 (%d×%d)" % [S.size(), S.size()])
+	battle.free()
+
+
+func test_balance_sanity() -> void:
+	var window: float = GameDB.bal("balance_check.window_sec", 60.0)
+	var ratio: float = GameDB.bal("balance_check.min_dps_ratio", 1.3)
+	var incoming := 0.0
+	for e: Dictionary in GameDB.waves:
+		var overlap := minf(window, float(e["end"])) - float(e["start"])
+		if overlap <= 0.0:
+			continue
+		var spawns := 1.0 if e.get("once", false) else overlap / float(e["interval"])
+		incoming += spawns * float(e["count"]) * float(GameDB.get_monster(e["monster"])["max_hp"])
+	var hp_per_sec := incoming / window
+	for id: String in GameDB.classes:
+		var atk: Dictionary = GameDB.classes[id]["attack"]
+		var dps := float(atk["damage"]) * float(atk["projectile_count"]) / float(atk["interval"])
+		check(dps >= hp_per_sec * ratio, "밸런스: %s 기본 DPS %.1f ≥ 초반 %d초 유입 체력 %.1f/s × %.1f"
+				% [id, dps, int(window), hp_per_sec, ratio])
+
+
+const PROP_RUNS := 300
+
+
+func prop_object_pool_invariants() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	var pool := ObjectPool.new()
+	add_child(pool)
+	pool.setup("prop", func() -> Node: return Node3D.new(), 20, 5)
+	var held: Array[Node] = []
+	var ok := true
+	for i in PROP_RUNS:
+		match rng.randi_range(0, 3):
+			0, 1:
+				var n := pool.acquire()
+				if n != null:
+					if n in held:
+						ok = false
+					held.append(n)
+			2:
+				if not held.is_empty():
+					pool.release(held.pop_at(rng.randi_range(0, held.size() - 1)))
+			3:
+				if not held.is_empty():
+					pool.release(held[rng.randi_range(0, held.size() - 1)])
+					held = held.filter(func(x: Node) -> bool: return pool._active.has(x.get_instance_id()))
+		if pool.active_count() != held.size() or pool.active_count() + pool.free_count() > 20:
+			ok = false
+	check(ok, "속성: 풀 — 같은 노드 중복 대여 없음, 활성+대기 ≤ 최대, 장부 일치 (%d회 무작위)" % PROP_RUNS)
+	pool.queue_free()
+	await get_tree().process_frame
+
+
+func prop_level_system_invariants() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var ok := true
+	for i in PROP_RUNS:
+		var lv := LevelSystem.new(rng.randf_range(1, 20), rng.randf_range(1.0, 2.0))
+		var total := 0
+		for j in 20:
+			var amount := rng.randi_range(-5, 50)
+			var before := lv.level
+			var ups := lv.add_xp(amount)
+			total += maxi(0, amount)
+			if lv.level != before + ups or lv.xp < 0 or lv.xp >= lv.needed_for(lv.level):
+				ok = false
+		var spent := 0
+		for l in range(1, lv.level):
+			spent += lv.needed_for(l)
+		if spent + lv.xp != total:
+			ok = false
+	check(ok, "속성: 레벨 — 경험치 보존(쓴 양+남은 양=얻은 양), 남은 경험치 < 다음 필요량")
+
+
+func prop_upgrade_roll_invariants() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var ok := true
+	for i in 50:
+		var up := UpgradeSystem.new(GameDB.upgrades, i)
+		var p := Player.new()
+		p.setup("mage", GameDB.get_class_def("mage"), null, 10, 0.1)
+		for j in 40:
+			var cards := up.roll(rng.randi_range(0, 5))
+			var ids := {}
+			for c: Dictionary in cards:
+				if ids.has(c["id"]) or up.stack_of(c["id"]) >= int(c["max_stack"]):
+					ok = false
+				ids[c["id"]] = true
+			if not cards.is_empty():
+				up.apply(cards[rng.randi_range(0, cards.size() - 1)], p)
+			if p.stats["attack_interval"] < 0.08 or p.hp > p.stats["max_hp"] or p.stats["projectile_count"] > 8:
+				ok = false
+		p.free()
+	check(ok, "속성: 성장카드 — 중복·최대치 카드 제시 없음, 능력치가 안전 범위 안")
+
+
+func prop_csv_never_crashes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var table := { "output": "list", "columns": {
+		"a": { "type": "int", "min": 0 }, "b": { "type": "enum", "values": ["x", "y"] },
+		"c": { "type": "bool", "required": false, "default": false } } }
+	var path := "user://fuzz.csv"
+	var alphabet := "ab,c\"
+#xy01-.가 "
+	var ok := true
+	for i in 200:
+		var text := "a,b,c
+"
+		for k in rng.randi_range(0, 200):
+			text += alphabet[rng.randi_range(0, alphabet.length() - 1)]
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		var conv := CsvTable.new()
+		var rows: Array = conv.build(path, table, {})
+		for r: Dictionary in rows:
+			if not (r.get("a") is int) or r["a"] < 0 or not (r.get("b") in ["x", "y"]) or not (r.get("c") is bool):
+				ok = false
+	check(ok, "속성: CSV — 무작위 깨진 입력 200개에도 멈추지 않고, 통과한 행은 항상 규칙을 만족")
+
+
 func _to_set(arr: Array) -> Dictionary:
 	var d := {}
-	for x in arr:
+	for x: Variant in arr:
 		d[x] = true
 	return d

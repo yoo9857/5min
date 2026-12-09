@@ -11,7 +11,13 @@ var _touch_origin := Vector2.ZERO
 var _touch_vec := Vector2.ZERO
 
 
+## 설정되면 키보드·터치 대신 이 함수의 결과를 쓴다 (() -> Vector2)
+var driver: Callable
+
+
 func get_move_vector() -> Vector2:
+	if driver.is_valid():
+		return (driver.call() as Vector2).limit_length(1.0)
 	var kb := Vector2(
 		_axis(KEY_D, KEY_RIGHT) - _axis(KEY_A, KEY_LEFT),
 		_axis(KEY_S, KEY_DOWN) - _axis(KEY_W, KEY_UP))
@@ -39,7 +45,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	# 앱이 백그라운드로 가면 손가락이 떼어진 것으로 처리 (계속 걷는 버그 방지)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_touch_index = -1
 		_touch_vec = Vector2.ZERO

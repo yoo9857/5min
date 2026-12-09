@@ -22,7 +22,7 @@ var _pending_cards: Array = []
 
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS   # 일시정지 중에도 버튼 동작
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,11 +73,12 @@ func _ready() -> void:
 	center.add_child(_modal_box)
 
 	Events.time_changed.connect(_on_time)
-	Events.circle_hp_changed.connect(func(c, m): _set_bar(_circle_bar, c, m))
-	Events.player_hp_changed.connect(func(c, m): _set_bar(_hp_bar, c, m))
+	Events.battle_ended.connect(_on_battle_ended)
+	Events.circle_hp_changed.connect(func(c: float, m: float) -> void: _set_bar(_circle_bar, c, m))
+	Events.player_hp_changed.connect(func(c: float, m: float) -> void: _set_bar(_hp_bar, c, m))
 	Events.xp_changed.connect(_on_xp)
-	Events.wave_started.connect(func(text): _show_banner(text))
-	Events.boss_spawned.connect(func(_id): _show_banner("⚠ 보스 등장!"))
+	Events.wave_started.connect(func(text: String) -> void: _show_banner(text))
+	Events.boss_spawned.connect(func(_id: String) -> void: _show_banner("⚠ 보스 등장!"))
 
 
 func _process(delta: float) -> void:
@@ -91,14 +92,13 @@ func _process(delta: float) -> void:
 			_pick(_pending_cards[0])
 
 
-# ---------- 화면 ----------
 
 func show_class_select(classes: Dictionary) -> void:
 	_open_modal("직업을 고르세요")
-	for id in classes:
+	for id: String in classes:
 		var def: Dictionary = classes[id]
 		var btn := _button("%s\n체력 %d · 사거리 %.1f" % [def["name"], def["max_hp"], def["attack"]["range"]])
-		btn.pressed.connect(func():
+		btn.pressed.connect(func() -> void:
 			_close_modal()
 			class_chosen.emit(id))
 		_modal_box.add_child(btn)
@@ -107,7 +107,7 @@ func show_class_select(classes: Dictionary) -> void:
 func show_upgrade(cards: Array, auto_pick_sec: float) -> void:
 	_open_modal("레벨 업! 성장 카드를 고르세요")
 	_pending_cards = cards
-	for card in cards:
+	for card: Dictionary in cards:
 		var btn := _button("%s\n%s" % [card["name"], card["desc"]])
 		btn.pressed.connect(_pick.bind(card))
 		_modal_box.add_child(btn)
@@ -116,7 +116,7 @@ func show_upgrade(cards: Array, auto_pick_sec: float) -> void:
 	_auto_pick_t = maxf(1.0, auto_pick_sec)
 
 
-func show_result(victory: bool, reason: String, summary: Dictionary) -> void:
+func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
 	_pending_cards = []
 	_open_modal("승리!" if victory else "패배...")
 	_modal_box.add_child(_label(reason, 26))
@@ -124,7 +124,7 @@ func show_result(victory: bool, reason: String, summary: Dictionary) -> void:
 	_modal_box.add_child(_label("버틴 시간 %02d:%02d · 처치 %d · 레벨 %d"
 			% [t / 60, t % 60, summary.get("kills", 0), summary.get("level", 1)], 24))
 	var again := _button("한 판 더!")
-	again.pressed.connect(func(): restart_requested.emit())
+	again.pressed.connect(func() -> void: restart_requested.emit())
 	_modal_box.add_child(again)
 
 
@@ -133,11 +133,10 @@ func show_fatal(msg: String) -> void:
 	_modal_box.add_child(_label(msg, 24))
 
 
-# ---------- 내부 ----------
 
 func _pick(card: Dictionary) -> void:
 	if _pending_cards.is_empty():
-		return   # 버튼 연타·자동선택 동시 발생 방지
+		return
 	_pending_cards = []
 	_auto_pick_t = 0.0
 	_close_modal()
@@ -161,7 +160,7 @@ func _show_banner(text: String) -> void:
 
 
 func _open_modal(title: String) -> void:
-	for c in _modal_box.get_children():
+	for c: Node in _modal_box.get_children():
 		c.queue_free()
 	_modal_box.add_child(_label(title, 40))
 	_modal.visible = true

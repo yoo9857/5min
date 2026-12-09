@@ -25,11 +25,13 @@ func build(path: String, table: Dictionary, known_keys: Dictionary) -> Variant:
 	var columns: Dictionary = table.get("columns", {})
 	var output: String = table.get("output", "list")
 	var key_col: String = table.get("key", "")
-	var result: Variant = {} if output == "map" else []
+	var result: Variant = []
+	if output == "map":
+		result = {}
 	if columns.is_empty():
 		_err(name, 0, "스키마에 columns 가 없음")
 		return result
-	for col in columns:
+	for col: String in columns:
 		var t: String = columns[col].get("type", "")
 		if not (t in TYPES):
 			_err(name, 0, "컬럼 '%s' 의 타입 '%s' 은 지원하지 않음" % [col, t])
@@ -76,12 +78,12 @@ func _read_header(cells: PackedStringArray, columns: Dictionary, name: String) -
 	var header := PackedStringArray()
 	for c in cells:
 		header.append(c.strip_edges().trim_prefix("﻿"))
-	for col in columns:
+	for col: String in columns:
 		var required: bool = columns[col].get("required", true)
 		if required and not (col in header):
 			_err(name, 1, "필수 컬럼 '%s' 없음" % col)
 			return PackedStringArray()
-	for h in header:
+	for h: String in header:
 		if h != "" and not columns.has(h):
 			_err(name, 1, "스키마에 없는 컬럼 '%s' (오타?)" % h)
 			return PackedStringArray()
@@ -92,7 +94,7 @@ func _convert_row(cells: PackedStringArray, header: PackedStringArray, columns: 
 		known_keys: Dictionary, name: String, line_no: int) -> Dictionary:
 	var row := {}
 	var ok := true
-	for col in columns:
+	for col: String in columns:
 		var spec: Dictionary = columns[col]
 		var idx := header.find(col)
 		var raw := cells[idx].strip_edges() if idx >= 0 and idx < cells.size() else ""
@@ -149,7 +151,7 @@ func _convert(raw: String, spec: Dictionary, known_keys: Dictionary) -> Variant:
 ## "attack.damage" → { "attack": { "damage": ... } }
 func _nest(row: Dictionary) -> Dictionary:
 	var out := {}
-	for col in row:
+	for col: String in row:
 		var parts: PackedStringArray = col.split(".")
 		var node: Dictionary = out
 		for i in parts.size() - 1:

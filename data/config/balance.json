@@ -3,10 +3,11 @@
 	"battle_duration_sec": 300,
 	"arena_radius": 10.5,
 	"spawn_radius": 13.0,
+	"balance_check": { "window_sec": 60, "min_dps_ratio": 1.3 },
 	"max_monsters": 220,
 	"player_invuln_sec": 0.4,
 	"hp_scale_per_5min": 2.0,
-	"circle": { "max_hp": 1000, "hit_radius": 1.6, "danger_ratio": 0.3 },
+	"circle": { "max_hp": 2000, "hit_radius": 1.6, "danger_ratio": 0.3 },
 	"xp_curve": { "base": 5, "growth": 1.22 },
 	"upgrade": { "choices": 3, "pause_on_upgrade": true, "auto_pick_sec": 10 },
 	"revive": { "window_sec": 15, "channel_sec": 2, "hp_ratio": 0.4, "invuln_sec": 2 }

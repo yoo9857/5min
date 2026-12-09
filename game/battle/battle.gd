@@ -6,6 +6,14 @@ const TAG := "Battle"
 
 enum State { CLASS_SELECT, RUNNING, CHOOSING_UPGRADE, ENDED }
 
+## 허용된 상태 전이표. docs/STATE_CHART.md 와 tests 가 이 표를 기준으로 검증한다.
+const TRANSITIONS := {
+	State.CLASS_SELECT: [State.RUNNING, State.ENDED],
+	State.RUNNING: [State.CHOOSING_UPGRADE, State.ENDED],
+	State.CHOOSING_UPGRADE: [State.RUNNING, State.ENDED],
+	State.ENDED: [],
+}
+
 var state: State = State.CLASS_SELECT
 var elapsed := 0.0
 var duration := 300.0
@@ -48,7 +56,6 @@ func _process(delta: float) -> void:
 		_end(true, "귀환 마법 발동! 5분을 버텼다!")
 
 
-# ---------- 준비 ----------
 
 func _build_stage() -> void:
 	_world = Node3D.new()
@@ -56,7 +63,7 @@ func _build_stage() -> void:
 	add_child(_world)
 
 	var cam := Camera3D.new()
-	cam.keep_aspect = Camera3D.KEEP_WIDTH   # 세로 화면에서도 맵 가로폭 유지
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
 	cam.fov = 60.0
 	cam.position = Vector3(0, 20, 13)
 	_world.add_child(cam)
@@ -82,9 +89,9 @@ func _start_battle(class_id: String) -> void:
 		return
 	var max_monsters := int(GameDB.bal("max_monsters", 200))
 
-	_projectile_pool = _make_pool("projectile", func(): return Projectile.new(), 300, 40)
-	for id in _wave_monster_ids():
-		_monster_pools[id] = _make_pool(id, func(): return Monster.new(), max_monsters, 10)
+	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, 40)
+	for id: String in _wave_monster_ids():
+		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, 10)
 
 	var player := Player.new()
 	_world.add_child(player)
@@ -107,9 +114,8 @@ func _start_battle(class_id: String) -> void:
 	Events.circle_destroyed.connect(_on_circle_destroyed)
 	Events.level_up.connect(_on_level_up)
 
-	state = State.RUNNING
+	_change_state(State.RUNNING)
 	Events.xp_changed.emit(0, _levels.needed_for(1), 1)
-	Events.battle_started.emit(class_id)
 	GameLog.info(TAG, "전투 시작: %s" % class_id)
 
 
@@ -123,13 +129,12 @@ func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) 
 
 func _wave_monster_ids() -> Array:
 	var ids := []
-	for e in GameDB.waves:
+	for e: Dictionary in GameDB.waves:
 		if not (e["monster"] in ids):
 			ids.append(e["monster"])
 	return ids
 
 
-# ---------- 이벤트 ----------
 
 func _on_monster_killed(_id: String, _pos: Vector3, xp: int) -> void:
 	if state == State.ENDED:
@@ -147,10 +152,10 @@ func _offer_upgrade() -> void:
 	if _levels.pending_level_ups <= 0:
 		return
 	var options := _upgrades.roll(int(GameDB.bal("upgrade.choices", 3)))
-	if options.is_empty():   # 모든 카드가 최대치
+	if options.is_empty():
 		_levels.pending_level_ups = 0
 		return
-	state = State.CHOOSING_UPGRADE
+	_change_state(State.CHOOSING_UPGRADE)
 	if _pause_on_upgrade:
 		get_tree().paused = true
 	_hud.show_upgrade(options, float(GameDB.bal("upgrade.auto_pick_sec", 10.0)))
@@ -161,15 +166,14 @@ func _on_upgrade_chosen(card: Dictionary) -> void:
 		return
 	_levels.pending_level_ups = maxi(0, _levels.pending_level_ups - 1)
 	if not _players.is_empty():
-		_upgrades.apply(card, _players[0])   # Phase 2: 각자 자기 카드
-	state = State.RUNNING
+		_upgrades.apply(card, _players[0])
+	_change_state(State.RUNNING)
 	get_tree().paused = false
-	_offer_upgrade.call_deferred()   # 한 번에 여러 레벨 올랐으면 이어서
+	_offer_upgrade.call_deferred()
 
 
 func _on_player_downed(_player: Node) -> void:
-	# Phase 2: 여기서 구조 대기(15초) 처리. 지금은 전원 쓰러지면 패배.
-	for p in _players:
+	for p: Player in _players:
 		if not p.downed:
 			return
 	_end(false, "모든 용사가 쓰러졌다...")
@@ -179,12 +183,11 @@ func _on_circle_destroyed() -> void:
 	_end(false, "귀환 마법진이 파괴되었다...")
 
 
-# ---------- 종료 ----------
 
 func _end(victory: bool, reason: String) -> void:
 	if state == State.ENDED:
-		return   # 같은 프레임에 승리·패배가 겹쳐도 한 번만
-	state = State.ENDED
+		return
+	_change_state(State.ENDED)
 	get_tree().paused = true
 	var summary := {
 		"survived_sec": minf(elapsed, duration),
@@ -193,7 +196,14 @@ func _end(victory: bool, reason: String) -> void:
 	}
 	GameLog.info(TAG, "전투 종료 victory=%s %s" % [victory, str(summary)])
 	Events.battle_ended.emit(victory, reason, summary)
-	_hud.show_result(victory, reason, summary)
+
+
+func _change_state(next: State) -> bool:
+	if not (next in TRANSITIONS[state]):
+		GameLog.error(TAG, "허용되지 않은 상태 전이 %s → %s" % [State.keys()[state], State.keys()[next]])
+		return false
+	state = next
+	return true
 
 
 func _restart() -> void:
@@ -205,12 +215,11 @@ func _restart() -> void:
 
 func _fail_fast(msg: String) -> void:
 	GameLog.error(TAG, msg)
-	state = State.ENDED
+	_change_state(State.ENDED)
 	_hud.show_fatal(msg)
 
 
 func _notification(what: int) -> void:
-	# 전화·홈버튼 등으로 앱을 벗어나면 자동 일시정지 (조작 불가 상태로 죽는 것 방지)
 	if what == NOTIFICATION_APPLICATION_PAUSED and state == State.RUNNING:
 		get_tree().paused = true
 	elif what == NOTIFICATION_APPLICATION_RESUMED and state == State.RUNNING:

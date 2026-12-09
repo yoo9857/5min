@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 린트 (프로젝트 규칙)
+        run: python3 tools/lint.py
+
       - name: Godot 설치 (.godot-version 기준)
         run: |
           V=$(cat .godot-version)
@@ -21,6 +24,9 @@ jobs:
 
       - name: 프로젝트 임포트
         run: timeout 300 ./godot --headless --path . --import || true
+
+      - name: 스크립트 엄격 컴파일 검사
+        run: bash tools/check_scripts.sh ./godot
 
       - name: 데이터 빌드 (CSV → JSON)
         run: ./godot --headless --path . --script res://tools/build_data.gd

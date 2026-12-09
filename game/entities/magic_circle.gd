@@ -49,7 +49,7 @@ func heal(amount: float) -> void:
 func _process(delta: float) -> void:
 	var ratio := hp / max_hp
 	var color := COLOR_SAFE.lerp(COLOR_DANGER, 1.0 - ratio)
-	if ratio <= danger_ratio:   # 위험 경고: 깜빡임
+	if ratio <= danger_ratio:
 		_pulse_t += delta * 8.0
 		color = color.lerp(Color.WHITE, (sin(_pulse_t) + 1.0) * 0.25)
 	Visuals.set_color(_mesh, color)

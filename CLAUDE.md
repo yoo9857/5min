@@ -1,9 +1,8 @@
 # 작업 규칙
 
-- 엔진 Godot 4.7.2 (`.godot-version`). GDScript 는 정적 타입. Variant 에서 `:=` 추론 금지 → 명시 타입.
-- 의존 방향 `game/ → core/` 만. `core/` 는 게임 내용·autoload(Events, GameDB)를 모른다 (GameLog 만 허용).
-- 모듈 간 통신은 `Events` 신호. 조립·승패 규칙은 `game/battle/battle.gd` 에만.
-- 수치는 코드에 쓰지 않는다: 표 데이터는 `data/source/*.csv` + `data/schema.json`, 설정은 `data/config/balance.json` (`GameDB.bal(path, 기본값)`).
-- `data/generated/` 는 직접 수정 금지. CSV 수정 후 데이터 빌드 실행, 결과도 커밋.
-- 예외 처리 원칙은 docs/ARCHITECTURE.md 3장. `print` 대신 `GameLog`.
-- 변경 후 반드시: 데이터 빌드 → 테스트 통과 확인.
+기계로 강제되는 규칙은 여기 적지 않는다 → `python tools/lint.py`, 엄격 컴파일, 테스트가 알려준다 (목록: docs/QUALITY.md).
+
+- 변경 후 순서: 데이터 빌드 → `python tools/lint.py` → `bash tools/check_scripts.sh <godot>` → 테스트. 게임 동작이 바뀌면 `tools/verify` 로 증거를 남기고 스크린샷을 직접 본다.
+- 같은 실수를 두 번 교정했다면 이 파일에 문장을 보태지 말고 lint 규칙이나 테스트로 만든다.
+- 수치는 코드에 쓰지 않는다: 표는 `data/source/*.csv`(+schema.json), 설정은 `data/config/balance.json`. `data/generated/` 는 직접 수정 금지.
+- 상태가 늘면 `TRANSITIONS`, docs/STATE_CHART.md, 테스트를 함께 바꾼다.

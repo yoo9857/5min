@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 	if _life <= 0.0:
 		ObjectPool.release_self(self)
 		return
-	for m in get_tree().get_nodes_in_group("monsters"):
+	for m: Node in get_tree().get_nodes_in_group("monsters"):
 		var monster := m as Monster
 		if monster == null or _hit_ids.has(monster.get_instance_id()):
 			continue

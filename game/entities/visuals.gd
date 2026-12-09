@@ -23,6 +23,15 @@ static func sphere(radius: float, color: Color) -> MeshInstance3D:
 	return mi
 
 
+static func resize_sphere(mi: MeshInstance3D, radius: float) -> void:
+	var m := mi.mesh as SphereMesh
+	if m == null:
+		return
+	m.radius = radius
+	m.height = radius * 2.0
+	mi.position.y = radius
+
+
 static func capsule(radius: float, height: float, color: Color) -> MeshInstance3D:
 	var m := CapsuleMesh.new()
 	m.radius = radius
