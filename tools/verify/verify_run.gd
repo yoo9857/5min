@@ -1,0 +1,75 @@
+## 실행 검증: 실제 게임을 자동 조종으로 끝까지 돌리고 증거(스크린샷 + summary.json)를 남긴다.
+## 사람은 코드 대신 이 증거를 본다. 화면 렌더링이 필요하므로 --headless 없이 실행:
+##   godot --path . res://tools/verify/verify_run.tscn -- --class=mage --speed=8
+## 결과: evidence/<날짜_시각>/  (shot_000s.png ... , summary.json)
+extends Node
+
+const SHOT_TIMES := [3.0, 60.0, 120.0, 180.0, 240.0, 295.0]
+
+var _battle: Node
+var _dir := ""
+var _next_shot := 0
+var _ended := false
+var _result := {}
+var _errors_before := 0
+var _pilots: Array[Autopilot] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := _args()
+	Engine.time_scale = float(args.get("speed", "8"))
+	_dir = "res://evidence/%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	_errors_before = GameLog.error_count
+	Events.battle_ended.connect(_on_battle_ended)
+	_battle = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	add_child(_battle)
+	await get_tree().process_frame
+	_battle._start_battle(args.get("class", "mage"))
+	for p: Node in get_tree().get_nodes_in_group("players"):
+		var pilot := Autopilot.new(p as Node3D)
+		_pilots.append(pilot)
+		(p as Player).set_move_driver(pilot.move)
+
+
+func _process(_delta: float) -> void:
+	if _battle == null or _ended:
+		return
+	if _next_shot < SHOT_TIMES.size() and _battle.elapsed >= SHOT_TIMES[_next_shot]:
+		_shot("%03ds" % int(SHOT_TIMES[_next_shot]))
+		_next_shot += 1
+
+
+func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
+	_ended = true
+	await RenderingServer.frame_post_draw
+	_shot("end")
+	_result = summary.duplicate()
+	_result["victory"] = victory
+	_result["reason"] = reason
+	_result["errors_logged"] = GameLog.error_count - _errors_before
+	_result["warnings_logged"] = GameLog.warn_count
+	_result["time_scale"] = Engine.time_scale
+	_result["shots"] = DirAccess.get_files_at(_dir)
+	JsonIO.write(_dir + "summary.json", _result, false)
+	GameLog.info("Verify", "증거 저장: %s  %s" % [ProjectSettings.globalize_path(_dir), str(_result)])
+	Engine.time_scale = 1.0
+	get_tree().quit(0 if _result["errors_logged"] == 0 else 1)
+
+
+func _shot(label: String) -> void:
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		GameLog.error("Verify", "스크린샷 실패 (--headless 로 실행했나요?)")
+		return
+	img.save_png(_dir + "shot_%s.png" % label)
+
+
+func _args() -> Dictionary:
+	var out := {}
+	for a: String in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		if kv.size() == 2:
+			out[kv[0]] = kv[1]
+	return out

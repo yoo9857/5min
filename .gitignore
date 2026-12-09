@@ -1,0 +1,10 @@
+# Godot
+.godot/
+/android/
+/build/
+*.tmp
+# OS
+.DS_Store
+Thumbs.db
+art/build/
+evidence/
