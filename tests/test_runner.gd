@@ -17,6 +17,10 @@ func _ready() -> void:
 	await test_battle_scene_boots()
 	test_state_transitions()
 	test_balance_sanity()
+	test_tower_rules()
+	await test_monster_slow()
+	prop_wallet_never_negative()
+	test_towers_affordable_in_time()
 	await prop_object_pool_invariants()
 	prop_level_system_invariants()
 	prop_upgrade_roll_invariants()
@@ -171,6 +175,73 @@ func test_balance_sanity() -> void:
 		var dps := float(atk["damage"]) * float(atk["projectile_count"]) / float(atk["interval"])
 		check(dps >= hp_per_sec * ratio, "밸런스: %s 기본 DPS %.1f ≥ 초반 %d초 유입 체력 %.1f/s × %.1f"
 				% [id, dps, int(window), hp_per_sec, ratio])
+
+
+func test_tower_rules() -> void:
+	var sites: Array[Vector2] = [Vector2(0, -4.5), Vector2(4.5, 0)]
+	var b := TowerBuilder.new(sites, 1.6)
+	var fire: Dictionary = GameDB.towers["fire"]
+	var cost := int(fire["cost"])
+	check(b.check({}, Vector2(0, -4.5), 999) == TowerBuilder.Result.UNKNOWN_TOWER, "타워: 모르는 타워 거부")
+	check(b.check(fire, Vector2.ZERO, 999) == TowerBuilder.Result.NOT_NEAR_SITE, "타워: 자리에서 멀면 거부")
+	check(b.check(fire, Vector2(0, -4.0), cost - 1) == TowerBuilder.Result.NOT_ENOUGH_GOLD, "타워: 골드 부족 거부")
+	check(b.check(fire, Vector2(0, -4.0), cost) == TowerBuilder.Result.OK, "타워: 조건 충족 시 허용")
+	check(b.occupy_near(Vector2(0, -4.0)) == 0, "타워: 가까운 자리 차지")
+	check(b.check(fire, Vector2(0, -4.0), cost) == TowerBuilder.Result.NOT_NEAR_SITE, "타워: 이미 지은 자리에는 거부")
+	for r: int in TowerBuilder.Result.values():
+		if r != TowerBuilder.Result.OK:
+			check(TowerBuilder.MESSAGES.has(r), "타워: 실패 사유 %d 에 안내 문구 있음" % r)
+
+
+func test_monster_slow() -> void:
+	var m := Monster.new()
+	add_child(m)
+	m.spawn("slime", GameDB.get_monster("slime"), Vector3.ZERO, 1.0)
+	var base := m.current_speed()
+	m.apply_slow(0.5, 1.0)
+	m.apply_slow(0.2, 3.0)
+	check(is_equal_approx(m.current_speed(), base * 0.5), "감속: 겹치면 가장 강한 감속만")
+	m.apply_slow(5.0, 1.0)
+	check(m.current_speed() >= base * 0.1 - 0.001, "감속: 최대 90%로 제한")
+	m._physics_process(4.0)
+	check(is_equal_approx(m.current_speed(), base), "감속: 시간이 지나면 해제")
+	m.on_despawn()
+	m.queue_free()
+	await get_tree().process_frame
+
+
+func prop_wallet_never_negative() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var w := Wallet.new(0)
+	var expected := 0
+	var ok := true
+	for i: int in PROP_RUNS:
+		var n := rng.randi_range(-20, 40)
+		if rng.randf() < 0.5:
+			w.add(n)
+			expected += maxi(0, n)
+		elif w.try_spend(n):
+			expected -= n
+		if w.gold < 0 or w.gold != expected:
+			ok = false
+	check(ok, "속성: 지갑 — 골드는 음수가 되지 않고 장부와 일치")
+
+
+func test_towers_affordable_in_time() -> void:
+	var by_sec: float = GameDB.bal("towers.affordable_by_sec", 120.0)
+	var earned := 0.0
+	for e: Dictionary in GameDB.waves:
+		var overlap := minf(by_sec, float(e["end"])) - float(e["start"])
+		if overlap <= 0.0:
+			continue
+		var spawns := 1.0 if e.get("once", false) else overlap / float(e["interval"])
+		earned += spawns * float(e["count"]) * float(GameDB.get_monster(e["monster"]).get("gold", 0))
+	var cheapest := INF
+	for id: String in GameDB.towers:
+		cheapest = minf(cheapest, float(GameDB.towers[id]["cost"]))
+	check(earned * 0.6 >= cheapest, "밸런스: %d초까지 60%%만 잡아도 골드 %.0f ≥ 가장 싼 타워 %.0f (기획서 08장 02:00 방어시설)"
+			% [int(by_sec), earned * 0.6, cheapest])
 
 
 const PROP_RUNS := 300

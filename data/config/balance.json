@@ -7,6 +7,8 @@
 	"max_monsters": 220,
 	"player_invuln_sec": 0.4,
 	"hp_scale_per_5min": 2.0,
+	"economy": { "start_gold": 0 },
+	"towers": { "site_radius": 1.6, "sites": [[0, -4.5], [4.5, 0], [0, 4.5], [-4.5, 0]], "affordable_by_sec": 120 },
 	"circle": { "max_hp": 2000, "hit_radius": 1.6, "danger_ratio": 0.3 },
 	"xp_curve": { "base": 5, "growth": 1.22 },
 	"upgrade": { "choices": 3, "pause_on_upgrade": true, "auto_pick_sec": 10 },

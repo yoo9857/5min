@@ -33,7 +33,8 @@
 				"radius": { "type": "float", "min": 0.1, "max": 5 },
 				"color": { "type": "color", "required": false, "default": "#ffffff" },
 				"is_elite": { "type": "bool", "required": false, "default": false },
-				"is_boss": { "type": "bool", "required": false, "default": false }
+				"is_boss": { "type": "bool", "required": false, "default": false },
+				"gold": { "type": "int", "min": 0, "required": false, "default": 1 }
 			}
 		},
 		"waves": {
@@ -46,6 +47,20 @@
 				"count": { "type": "int", "min": 1, "max": 50 },
 				"once": { "type": "bool", "required": false, "default": false },
 				"label": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"towers": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"cost": { "type": "int", "min": 1 },
+				"range": { "type": "float", "min": 0.5, "max": 12 },
+				"damage": { "type": "float", "min": 0 },
+				"interval": { "type": "float", "min": 0.05 },
+				"slow_ratio": { "type": "float", "min": 0, "max": 0.9, "required": false, "default": 0 },
+				"slow_sec": { "type": "float", "min": 0, "required": false, "default": 0 },
+				"color": { "type": "color", "required": false, "default": "#ffffff" }
 			}
 		},
 		"upgrades": {

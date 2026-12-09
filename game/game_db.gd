@@ -13,6 +13,7 @@ var classes: Dictionary = {}
 var monsters: Dictionary = {}
 var waves: Array = []
 var upgrades: Array = []
+var towers: Dictionary = {}
 var load_errors: PackedStringArray = []
 
 
@@ -27,9 +28,10 @@ func reload() -> bool:
 	monsters = _read_dict(GENERATED_DIR + "monsters.json")
 	waves = _read_list(GENERATED_DIR + "waves.json").filter(_wave_ok)
 	upgrades = _read_list(GENERATED_DIR + "upgrades.json")
+	towers = _read_dict(GENERATED_DIR + "towers.json")
 	if load_errors.is_empty():
-		GameLog.info(TAG, "데이터 로드: 직업 %d, 몬스터 %d, 웨이브 %d, 카드 %d"
-				% [classes.size(), monsters.size(), waves.size(), upgrades.size()])
+		GameLog.info(TAG, "데이터 로드: 직업 %d, 몬스터 %d, 웨이브 %d, 카드 %d, 타워 %d"
+				% [classes.size(), monsters.size(), waves.size(), upgrades.size(), towers.size()])
 	else:
 		GameLog.warn(TAG, "데이터 문제 %d건 — 해당 항목 제외하고 진행" % load_errors.size())
 	return load_errors.is_empty()

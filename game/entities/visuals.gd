@@ -8,6 +8,8 @@ static func make_mesh(mesh: Mesh, color: Color) -> MeshInstance3D:
 	mi.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
+	if color.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
 	return mi
 

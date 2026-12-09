@@ -1,0 +1,1 @@
+{"fire":{"color":"#ff7a3d","cost":25,"damage":9.0,"id":"fire","interval":0.4,"name":"화염 타워","range":4.5,"slow_ratio":0.0,"slow_sec":0.0},"ice":{"color":"#7fd6ff","cost":20,"damage":0.0,"id":"ice","interval":0.5,"name":"얼음 타워","range":4.0,"slow_ratio":0.45,"slow_sec":1.0}}

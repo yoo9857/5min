@@ -16,6 +16,8 @@ var _base_color := Color.WHITE
 var _target: Node3D
 var _retarget_cd := 0.0
 var _mesh: MeshInstance3D
+var _slow_ratio := 0.0
+var _slow_t := 0.0
 
 
 ## hp_mult: 시간이 지날수록 강해지는 보정
@@ -27,6 +29,8 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float) -> void:
 	hit_radius = float(def.get("radius", 0.5))
 	_base_color = Visuals.parse_color(def.get("color"), Color.WHITE)
 	_attack_cd = 0.0
+	_slow_ratio = 0.0
+	_slow_t = 0.0
 	_target = null
 	_alive = true
 	_rebuild_mesh()
@@ -47,6 +51,19 @@ func is_alive() -> bool:
 	return _alive
 
 
+## 여러 감속이 겹치면 가장 강한 것만 적용
+func apply_slow(ratio: float, sec: float) -> void:
+	if not _alive or sec <= 0.0:
+		return
+	_slow_ratio = maxf(_slow_ratio if _slow_t > 0.0 else 0.0, clampf(ratio, 0.0, 0.9))
+	_slow_t = maxf(_slow_t, sec)
+
+
+func current_speed() -> float:
+	var base := float(_def.get("move_speed", 1.0))
+	return base * (1.0 - _slow_ratio) if _slow_t > 0.0 else base
+
+
 func take_damage(amount: float, _source: Node = null) -> void:
 	if not _alive or amount <= 0.0 or is_nan(amount):
 		return
@@ -58,7 +75,7 @@ func take_damage(amount: float, _source: Node = null) -> void:
 
 func _die() -> void:
 	_alive = false
-	Events.monster_killed.emit(monster_id, global_position, int(_def.get("xp", 0)))
+	Events.monster_killed.emit(monster_id, global_position, int(_def.get("xp", 0)), int(_def.get("gold", 0)))
 	ObjectPool.release_self(self)
 
 
@@ -66,6 +83,7 @@ func _physics_process(delta: float) -> void:
 	if not _alive:
 		return
 	_update_flash(delta)
+	_slow_t = maxf(0.0, _slow_t - delta)
 	_retarget_cd -= delta
 	if _retarget_cd <= 0.0 or not _is_valid_target(_target):
 		_target = _pick_target()
@@ -76,7 +94,7 @@ func _physics_process(delta: float) -> void:
 	to_target.y = 0.0
 	var reach := float(_def.get("attack_range", 0.5)) + hit_radius + float(_target.get("hit_radius"))
 	if to_target.length() > reach:
-		global_position += to_target.normalized() * float(_def.get("move_speed", 1.0)) * delta
+		global_position += to_target.normalized() * current_speed() * delta
 		return
 	_attack_cd -= delta
 	if _attack_cd <= 0.0:

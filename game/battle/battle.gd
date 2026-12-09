@@ -29,6 +29,9 @@ var _hud: Hud
 var _projectile_pool: ObjectPool
 var _monster_pools: Dictionary = {}
 var _pause_on_upgrade := true
+var _wallet: Wallet
+var _builder: TowerBuilder
+var _sites: Array[TowerSite] = []
 
 
 func _ready() -> void:
@@ -39,6 +42,7 @@ func _ready() -> void:
 	_hud.class_chosen.connect(_start_battle)
 	_hud.upgrade_chosen.connect(_on_upgrade_chosen)
 	_hud.restart_requested.connect(_restart)
+	_hud.build_requested.connect(request_build)
 	if GameDB.classes.is_empty():
 		_fail_fast("직업 데이터가 없습니다. data/classes.json 을 확인하세요.")
 		return
@@ -52,6 +56,7 @@ func _process(delta: float) -> void:
 	var remaining := maxf(0.0, duration - elapsed)
 	Events.time_changed.emit(remaining, duration)
 	_spawner.update(elapsed)
+	_update_site_highlight()
 	if remaining <= 0.0:
 		_end(true, "귀환 마법 발동! 5분을 버텼다!")
 
@@ -109,6 +114,8 @@ func _start_battle(class_id: String) -> void:
 	_upgrades = UpgradeSystem.new(GameDB.upgrades)
 	_pause_on_upgrade = bool(GameDB.bal("upgrade.pause_on_upgrade", true))
 
+	_setup_towers()
+
 	Events.monster_killed.connect(_on_monster_killed)
 	Events.player_downed.connect(_on_player_downed)
 	Events.circle_destroyed.connect(_on_circle_destroyed)
@@ -117,6 +124,55 @@ func _start_battle(class_id: String) -> void:
 	_change_state(State.RUNNING)
 	Events.xp_changed.emit(0, _levels.needed_for(1), 1)
 	GameLog.info(TAG, "전투 시작: %s" % class_id)
+
+
+func _setup_towers() -> void:
+	_wallet = Wallet.new(int(GameDB.bal("economy.start_gold", 0)))
+	var positions: Array[Vector2] = []
+	for p: Variant in GameDB.bal("towers.sites", []):
+		if p is Array and (p as Array).size() == 2:
+			positions.append(Vector2(float(p[0]), float(p[1])))
+		else:
+			GameLog.error(TAG, "balance.towers.sites 항목은 [x, z] 형식이어야 함: %s" % str(p))
+	_builder = TowerBuilder.new(positions, float(GameDB.bal("towers.site_radius", 1.6)))
+	for pos: Vector2 in positions:
+		var site := TowerSite.new()
+		_world.add_child(site)
+		site.position = Vector3(pos.x, 0, pos.y)
+		site.setup(_builder.site_radius)
+		_sites.append(site)
+	_hud.show_build_bar(GameDB.towers)
+	Events.gold_changed.emit(_wallet.gold)
+
+
+## 용사 위치에서 타워 설치 시도. HUD 버튼과 자동 검증이 같은 길을 쓴다.
+func request_build(tower_id: String) -> bool:
+	if state != State.RUNNING or _players.is_empty():
+		return false
+	var player_pos := Vector2(_players[0].global_position.x, _players[0].global_position.z)
+	var def: Dictionary = GameDB.towers.get(tower_id, {})
+	var result := _builder.check(def, player_pos, _wallet.gold)
+	if result != TowerBuilder.Result.OK:
+		Events.build_failed.emit(TowerBuilder.MESSAGES[result])
+		return false
+	_wallet.try_spend(int(def["cost"]))
+	var index := _builder.occupy_near(player_pos)
+	var tower := Tower.new()
+	_world.add_child(tower)
+	tower.position = _sites[index].position
+	tower.setup(def)
+	_sites[index].hide_marker()
+	Events.tower_built.emit(def["name"], index)
+	return true
+
+
+func _update_site_highlight() -> void:
+	if _players.is_empty() or _builder == null:
+		return
+	var pos := Vector2(_players[0].global_position.x, _players[0].global_position.z)
+	var near := _builder.free_site_near(pos)
+	for i: int in _sites.size():
+		_sites[i].set_highlight(i == near)
 
 
 func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) -> ObjectPool:
@@ -136,10 +192,11 @@ func _wave_monster_ids() -> Array:
 
 
 
-func _on_monster_killed(_id: String, _pos: Vector3, xp: int) -> void:
+func _on_monster_killed(_id: String, _pos: Vector3, xp: int, gold: int) -> void:
 	if state == State.ENDED:
 		return
 	kills += 1
+	_wallet.add(gold)
 	_levels.add_xp(xp)
 
 
@@ -193,6 +250,8 @@ func _end(victory: bool, reason: String) -> void:
 		"survived_sec": minf(elapsed, duration),
 		"kills": kills,
 		"level": _levels.level if _levels else 1,
+		"gold": _wallet.gold if _wallet else 0,
+		"towers_built": _sites.size() - _sites.filter(func(s: TowerSite) -> bool: return s.is_marker_visible()).size(),
 	}
 	GameLog.info(TAG, "전투 종료 victory=%s %s" % [victory, str(summary)])
 	Events.battle_ended.emit(victory, reason, summary)

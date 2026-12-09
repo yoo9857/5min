@@ -1,0 +1,4 @@
+﻿id,name,cost,range,damage,interval,slow_ratio,slow_sec,color
+# 기획서 07장: 초기 전투는 타워 2종만 검증
+fire,화염 타워,25,4.5,9,0.4,,,#ff7a3d
+ice,얼음 타워,20,4.0,0,0.5,0.45,1.0,#7fd6ff
