@@ -3,6 +3,9 @@ class_name Monster
 extends Node3D
 
 const HIT_FLASH_SEC := 0.08
+const SPRITE_HEIGHT_PER_RADIUS := 4.5
+const ATTACK_POSE_SEC := 0.35
+const HIT_TINT := Color(1.0, 0.55, 0.55)
 
 var monster_id: String = ""
 var hit_radius: float = 0.5
@@ -16,6 +19,8 @@ var _base_color := Color.WHITE
 var _target: Node3D
 var _retarget_cd := 0.0
 var _mesh: MeshInstance3D
+var _sprite: SpriteVisual
+var _visual_id := ""
 var _slow_ratio := 0.0
 var _slow_t := 0.0
 
@@ -33,7 +38,7 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float) -> void:
 	_slow_t = 0.0
 	_target = null
 	_alive = true
-	_rebuild_mesh()
+	_build_visual()
 	global_position = pos
 	add_to_group("monsters")
 	if def.get("is_boss", false):
@@ -93,6 +98,8 @@ func _physics_process(delta: float) -> void:
 	var to_target := _target.global_position - global_position
 	to_target.y = 0.0
 	var reach := float(_def.get("attack_range", 0.5)) + hit_radius + float(_target.get("hit_radius"))
+	if _sprite != null:
+		_sprite.face(to_target.x)
 	if to_target.length() > reach:
 		global_position += to_target.normalized() * current_speed() * delta
 		return
@@ -100,6 +107,8 @@ func _physics_process(delta: float) -> void:
 	if _attack_cd <= 0.0:
 		_attack_cd = float(_def.get("attack_interval", 1.0))
 		_target.take_damage(float(_def.get("damage", 0.0)), self)
+		if _sprite != null:
+			_sprite.play_once(&"attack", ATTACK_POSE_SEC)
 
 
 ## target 이 "player" 면 가장 가까운 살아있는 용사, 없으면 마법진으로.
@@ -127,10 +136,22 @@ func _is_valid_target(t: Node) -> bool:
 func _update_flash(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
-		Visuals.set_color(_mesh, Color.WHITE if _flash > 0.0 else _base_color)
+		if _sprite != null:
+			_sprite.modulate = HIT_TINT if _flash > 0.0 else Color.WHITE
+		else:
+			Visuals.set_color(_mesh, Color.WHITE if _flash > 0.0 else _base_color)
 
 
-func _rebuild_mesh() -> void:
+func _build_visual() -> void:
+	if _visual_id != monster_id:
+		_visual_id = monster_id
+		_sprite = SpriteVisual.create(monster_id, hit_radius * SPRITE_HEIGHT_PER_RADIUS)
+		if _sprite != null:
+			add_child(_sprite)
+	if _sprite != null:
+		_sprite.modulate = Color.WHITE
+		_sprite.set_base_anim(&"idle")
+		return
 	if _mesh == null:
 		_mesh = Visuals.sphere(hit_radius, _base_color)
 		add_child(_mesh)

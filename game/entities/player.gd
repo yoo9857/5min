@@ -4,6 +4,9 @@ class_name Player
 extends Node3D
 
 const TAG := "Player"
+const SPRITE_HEIGHT := 2.8
+const ATTACK_POSE_SEC := 0.25
+const DOWNED_TINT := Color(0.35, 0.35, 0.35)
 
 var class_id: String = ""
 var stats: Dictionary = {}
@@ -17,6 +20,7 @@ var _attack_cd := 0.0
 var _projectile_pool: ObjectPool
 var _input: PlayerInput
 var _mesh: MeshInstance3D
+var _sprite: SpriteVisual
 var _color := Color.WHITE
 
 
@@ -38,8 +42,12 @@ func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, are
 	_arena_radius = arena_radius
 	_invuln_sec = invuln_sec
 	_color = Visuals.parse_color(def.get("color"), Color.CORNFLOWER_BLUE)
-	_mesh = Visuals.capsule(hit_radius, 1.4, _color)
-	add_child(_mesh)
+	_sprite = SpriteVisual.create(p_class_id, SPRITE_HEIGHT)
+	if _sprite != null:
+		add_child(_sprite)
+	else:
+		_mesh = Visuals.capsule(hit_radius, 1.4, _color)
+		add_child(_mesh)
 	_input = PlayerInput.new()
 	add_child(_input)
 	add_to_group("players")
@@ -85,7 +93,7 @@ func take_damage(amount: float, _source: Node = null) -> void:
 	Events.player_hp_changed.emit(hp, stats["max_hp"])
 	if hp <= 0.0:
 		downed = true
-		Visuals.set_color(_mesh, Color(0.3, 0.3, 0.3))
+		_tint(DOWNED_TINT)
 		Events.player_downed.emit(self)
 
 
@@ -95,11 +103,17 @@ func _physics_process(delta: float) -> void:
 	_invuln = maxf(0.0, _invuln - delta)
 	_move(delta)
 	_auto_attack(delta)
-	Visuals.set_color(_mesh, _color.lerp(Color.WHITE, 0.6) if _invuln > 0.0 else _color)
+	if _sprite != null:
+		_sprite.modulate.a = 0.45 if _invuln > 0.0 and fmod(_invuln, 0.12) < 0.06 else 1.0
+	else:
+		Visuals.set_color(_mesh, _color.lerp(Color.WHITE, 0.6) if _invuln > 0.0 else _color)
 
 
 func _move(delta: float) -> void:
 	var v := _input.get_move_vector()
+	if _sprite != null:
+		_sprite.set_base_anim(&"run" if v != Vector2.ZERO else &"idle")
+		_sprite.face(v.x)
 	if v == Vector2.ZERO:
 		return
 	var speed: float = stats["move_speed"]
@@ -117,6 +131,9 @@ func _auto_attack(delta: float) -> void:
 		return
 	_attack_cd = stats["attack_interval"]
 	var base_dir := target.global_position - global_position
+	if _sprite != null:
+		_sprite.face(base_dir.x)
+		_sprite.play_once(&"attack", ATTACK_POSE_SEC)
 	var count := int(stats["projectile_count"])
 	for i: int in count:
 		var spread := (i - (count - 1) * 0.5) * 0.25
@@ -142,3 +159,10 @@ func _nearest_monster(max_range: float) -> Monster:
 			best_d = d
 			best = m
 	return best
+
+
+func _tint(color: Color) -> void:
+	if _sprite != null:
+		_sprite.modulate = color
+	else:
+		Visuals.set_color(_mesh, color)
