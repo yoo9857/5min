@@ -24,7 +24,7 @@ KEY_CLEAR = 45     # 배경색과 이 거리 이내 → 완전 투명
 KEY_SOFT = 95      # 이 거리까지 → 반투명 가장자리 (초록 번짐 제거)
 
 
-def chroma_key(im: Image.Image) -> Image.Image:
+def chroma_key(im: Image.Image, despill: bool = False) -> Image.Image:
     """'초록이 강한가'가 아니라 '이 시트의 실제 배경색과 가까운가'로 지운다.
     그래야 슬라임·이끼처럼 초록인 몬스터가 지워지지 않는다. 배경색은 네 모서리에서 잰다."""
     im = im.convert("RGBA")
@@ -38,9 +38,14 @@ def chroma_key(im: Image.Image) -> Image.Image:
             d = ((r - bg[0]) ** 2 + (g - bg[1]) ** 2 + (b - bg[2]) ** 2) ** 0.5
             if d < KEY_CLEAR:
                 px[x, y] = (0, 0, 0, 0)
-            elif d < KEY_SOFT:
-                alpha = int(255 * (d - KEY_CLEAR) / (KEY_SOFT - KEY_CLEAR))
-                px[x, y] = (r, min(g, max(r, b) + 40), b, min(a, alpha))
+                continue
+            if d < KEY_SOFT:
+                k = max(0.05, (d - KEY_CLEAR) / (KEY_SOFT - KEY_CLEAR))
+                r, g, b = (max(0, min(255, int((c - (1 - k) * bc) / k))) for c, bc in zip((r, g, b), bg))
+                a = min(a, int(255 * k))
+            if despill:
+                g = min(g, max(r, b))
+            px[x, y] = (r, g, b, a)
     return im
 
 
@@ -152,13 +157,15 @@ def main():
     ap.add_argument("sheet"); ap.add_argument("out")
     ap.add_argument("--anims", help="한 캐릭터: idle:0-1,run:2-5,attack:6-7")
     ap.add_argument("--columns", help="열별 캐릭터 이름 (쉼표)")
-    ap.add_argument("--rows", help="행별 애니메이션 이름 (쉼표), --columns 와 함께")
+    ap.add_argument("--rows", help="행별 애니메이션 이름 (쉼표), --columns 와 함께. 같은 이름을 반복하면 한 애니메이션의 연속 프레임")
     ap.add_argument("--fps", type=int, default=8)
+    ap.add_argument("--despill", action="store_true",
+                    help="초록이 없어야 하는 그림(주인공·타워): 빛·이펙트에 묻은 초록 번짐 제거. 초록 몬스터에는 쓰지 말 것")
     a = ap.parse_args()
     src = Path(a.sheet)
     if not src.exists():
         sys.exit(f"시트 없음: {src}")
-    im = chroma_key(Image.open(src))
+    im = chroma_key(Image.open(src), a.despill)
     rows = sort_rows(find_blobs(im))
     print(f"{src.name}: 찾은 덩어리 {len(rows)}행 × {[len(r) for r in rows]}")
     if a.columns:
@@ -171,8 +178,10 @@ def main():
         if len(rows) != len(anim_names) or any(len(r) != len(names) for r in rows):
             sys.exit(f"!! 기대 {len(anim_names)}행 × {len(names)}열 인데 찾은 건 {[len(r) for r in rows]} — 시트를 다시 생성하거나 MIN_AREA 조정")
         for ci, n in enumerate(names):
-            export([crops[ri][ci] for ri in range(len(rows))], out / n, n,
-                   {an: [ri] for ri, an in enumerate(anim_names)}, a.fps)
+            anims = {}
+            for ri, an in enumerate(anim_names):
+                anims.setdefault(an, []).append(ri)
+            export([crops[ri][ci] for ri in range(len(rows))], out / n, n, anims, a.fps)
     else:
         flat = [c for r in crops for c in r]
         anims = parse_anims(a.anims) if a.anims else {"idle": list(range(len(flat)))}
