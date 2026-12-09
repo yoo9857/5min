@@ -13,6 +13,8 @@ var _ended := false
 var _result := {}
 var _errors_before := 0
 var _pilots: Array[Autopilot] = []
+var _build_cd := 0.0
+var _build_turn := 0
 
 
 func _ready() -> void:
@@ -33,9 +35,15 @@ func _ready() -> void:
 		(p as Player).set_move_driver(pilot.move)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _battle == null or _ended:
 		return
+	_build_cd -= delta
+	if _build_cd <= 0.0 and _battle.state == _battle.State.RUNNING:
+		_build_cd = 1.0
+		var ids: Array = GameDB.towers.keys()
+		if not ids.is_empty() and _battle.request_build(ids[_build_turn % ids.size()]):
+			_build_turn += 1
 	if _next_shot < SHOT_TIMES.size() and _battle.elapsed >= SHOT_TIMES[_next_shot]:
 		_shot("%03ds" % int(SHOT_TIMES[_next_shot]))
 		_next_shot += 1

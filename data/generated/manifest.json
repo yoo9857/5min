@@ -7,7 +7,11 @@
 		},
 		"monsters": {
 			"rows": 5,
-			"source_md5": "acd395e8cd0a5a435a4bae2d7a037893"
+			"source_md5": "9b313aaad6be98ff53c50d68bf35e8fc"
+		},
+		"towers": {
+			"rows": 2,
+			"source_md5": "f5514943bc53aa95eeff800b8aa7c794"
 		},
 		"upgrades": {
 			"rows": 7,

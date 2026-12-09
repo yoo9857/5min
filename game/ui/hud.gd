@@ -6,6 +6,7 @@ extends CanvasLayer
 signal class_chosen(class_id: String)
 signal upgrade_chosen(card: Dictionary)
 signal restart_requested
+signal build_requested(tower_id: String)
 
 var _time_label: Label
 var _circle_bar: ProgressBar
@@ -19,6 +20,8 @@ var _modal_box: VBoxContainer
 var _auto_pick_t := 0.0
 var _auto_pick_label: Label
 var _pending_cards: Array = []
+var _gold_label: Label
+var _build_bar: HBoxContainer
 
 
 func _ready() -> void:
@@ -49,12 +52,29 @@ func _ready() -> void:
 	bottom.offset_bottom = -24
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom)
+	var info := HBoxContainer.new()
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(info)
 	_level_label = _label("Lv.1", 26)
-	bottom.add_child(_level_label)
+	_level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(_level_label)
+	_gold_label = _label("0 G", 26)
+	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(_gold_label)
 	_xp_bar = _bar(Color(1.0, 0.85, 0.3))
 	bottom.add_child(_xp_bar)
 	_hp_bar = _bar(Color(0.95, 0.3, 0.35))
 	bottom.add_child(_hp_bar)
+
+	_build_bar = HBoxContainer.new()
+	_build_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_build_bar.offset_left = 24
+	_build_bar.offset_right = -24
+	_build_bar.offset_top = -250
+	_build_bar.offset_bottom = -150
+	_build_bar.add_theme_constant_override("separation", 16)
+	_build_bar.visible = false
+	root.add_child(_build_bar)
 
 	_banner = _label("", 40)
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -73,6 +93,9 @@ func _ready() -> void:
 	center.add_child(_modal_box)
 
 	Events.time_changed.connect(_on_time)
+	Events.gold_changed.connect(func(gold: int) -> void: _gold_label.text = "%d G" % gold)
+	Events.build_failed.connect(func(message: String) -> void: _show_banner(message))
+	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: _show_banner("%s 설치!" % tower_id))
 	Events.battle_ended.connect(_on_battle_ended)
 	Events.circle_hp_changed.connect(func(c: float, m: float) -> void: _set_bar(_circle_bar, c, m))
 	Events.player_hp_changed.connect(func(c: float, m: float) -> void: _set_bar(_hp_bar, c, m))
@@ -102,6 +125,19 @@ func show_class_select(classes: Dictionary) -> void:
 			_close_modal()
 			class_chosen.emit(id))
 		_modal_box.add_child(btn)
+
+
+func show_build_bar(towers: Dictionary) -> void:
+	for c: Node in _build_bar.get_children():
+		c.queue_free()
+	for id: String in towers:
+		var def: Dictionary = towers[id]
+		var btn := _button("%s\n%d G" % [def["name"], def["cost"]])
+		btn.custom_minimum_size = Vector2(0, 96)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void: build_requested.emit(id))
+		_build_bar.add_child(btn)
+	_build_bar.visible = not towers.is_empty()
 
 
 func show_upgrade(cards: Array, auto_pick_sec: float) -> void:

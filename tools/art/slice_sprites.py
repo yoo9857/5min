@@ -20,19 +20,32 @@ MIN_AREA = 40      # 축소 격자 기준 최소 덩어리 크기 (이보다 작
 PAD = 6
 
 
-def chroma_key(im: Image.Image) -> Image.Image:
+KEY_CLEAR = 45     # 배경색과 이 거리 이내 → 완전 투명
+KEY_SOFT = 95      # 이 거리까지 → 반투명 가장자리 (초록 번짐 제거)
+
+
+def chroma_key(im: Image.Image, despill: bool = False) -> Image.Image:
+    """'초록이 강한가'가 아니라 '이 시트의 실제 배경색과 가까운가'로 지운다.
+    그래야 슬라임·이끼처럼 초록인 몬스터가 지워지지 않는다. 배경색은 네 모서리에서 잰다."""
     im = im.convert("RGBA")
-    px = im.load()
     w, h = im.size
+    px = im.load()
+    corners = [px[x, y][:3] for x in (2, w - 3) for y in (2, h - 3)]
+    bg = tuple(sorted(c[i] for c in corners)[1] for i in range(3))
     for y in range(h):
         for x in range(w):
             r, g, b, a = px[x, y]
-            green = g - max(r, b)
-            if green > 70:
+            d = ((r - bg[0]) ** 2 + (g - bg[1]) ** 2 + (b - bg[2]) ** 2) ** 0.5
+            if d < KEY_CLEAR:
                 px[x, y] = (0, 0, 0, 0)
-            elif green > 25:   # 가장자리: 반투명 + 초록 번짐 제거
-                alpha = int(255 * (70 - green) / 45)
-                px[x, y] = (r, max(r, b), b, min(a, alpha))
+                continue
+            if d < KEY_SOFT:
+                k = max(0.05, (d - KEY_CLEAR) / (KEY_SOFT - KEY_CLEAR))
+                r, g, b = (max(0, min(255, int((c - (1 - k) * bc) / k))) for c, bc in zip((r, g, b), bg))
+                a = min(a, int(255 * k))
+            if despill:
+                g = min(g, max(r, b))
+            px[x, y] = (r, g, b, a)
     return im
 
 
@@ -91,6 +104,27 @@ def sort_rows(boxes):
     return [sorted(r["items"], key=lambda b: b[0]) for r in rows]
 
 
+def assign_columns(rows, n):
+    """격자 시트: 덩어리가 정확히 n개인 행에서 열 중심을 잡고, 모든 행의 덩어리를 가장 가까운 열에 합친다.
+    이펙트·파편이 떨어져 있어도 몸통과 같은 칸으로 들어간다."""
+    cx = lambda b: (b[0] + b[2]) / 2
+    ref = next((r for r in rows if len(r) == n), None)
+    if ref is None:
+        sys.exit(f"!! 덩어리가 정확히 {n}개인 행이 없어 열 위치를 정할 수 없음: {[len(r) for r in rows]}")
+    centers = [cx(b) for b in ref]
+    out = []
+    for row in rows:
+        cols = [None] * n
+        for b in row:
+            k = min(range(n), key=lambda i: abs(centers[i] - cx(b)))
+            c = cols[k]
+            cols[k] = list(b) if c is None else [min(c[0], b[0]), min(c[1], b[1]), max(c[2], b[2]), max(c[3], b[3])]
+        if any(c is None for c in cols):
+            sys.exit(f"!! 비어 있는 열이 있음 (행 {rows.index(row) + 1}) — 시트를 확인하세요")
+        out.append(cols)
+    return out
+
+
 def export(frames, out_dir: Path, name: str, anims: dict, fps: int):
     """frames: 잘라낸 RGBA 이미지들 → 같은 칸 크기·발밑 정렬로 저장."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -123,24 +157,31 @@ def main():
     ap.add_argument("sheet"); ap.add_argument("out")
     ap.add_argument("--anims", help="한 캐릭터: idle:0-1,run:2-5,attack:6-7")
     ap.add_argument("--columns", help="열별 캐릭터 이름 (쉼표)")
-    ap.add_argument("--rows", help="행별 애니메이션 이름 (쉼표), --columns 와 함께")
+    ap.add_argument("--rows", help="행별 애니메이션 이름 (쉼표), --columns 와 함께. 같은 이름을 반복하면 한 애니메이션의 연속 프레임")
     ap.add_argument("--fps", type=int, default=8)
+    ap.add_argument("--despill", action="store_true",
+                    help="초록이 없어야 하는 그림(주인공·타워): 빛·이펙트에 묻은 초록 번짐 제거. 초록 몬스터에는 쓰지 말 것")
     a = ap.parse_args()
     src = Path(a.sheet)
     if not src.exists():
         sys.exit(f"시트 없음: {src}")
-    im = chroma_key(Image.open(src))
+    im = chroma_key(Image.open(src), a.despill)
     rows = sort_rows(find_blobs(im))
-    crops = [[im.crop(b) for b in row] for row in rows]
-    print(f"{src.name}: {len(rows)}행 × {[len(r) for r in rows]}")
+    print(f"{src.name}: 찾은 덩어리 {len(rows)}행 × {[len(r) for r in rows]}")
+    if a.columns:
+        rows = assign_columns(rows, len(a.columns.split(",")))
+        print(f"  열 기준으로 합친 뒤 {[len(r) for r in rows]}")
+    crops = [[im.crop(tuple(b)) for b in row] for row in rows]
     out = Path(a.out)
     if a.columns:
         names, anim_names = a.columns.split(","), (a.rows or "idle").split(",")
         if len(rows) != len(anim_names) or any(len(r) != len(names) for r in rows):
             sys.exit(f"!! 기대 {len(anim_names)}행 × {len(names)}열 인데 찾은 건 {[len(r) for r in rows]} — 시트를 다시 생성하거나 MIN_AREA 조정")
         for ci, n in enumerate(names):
-            export([crops[ri][ci] for ri in range(len(rows))], out / n, n,
-                   {an: [ri] for ri, an in enumerate(anim_names)}, a.fps)
+            anims = {}
+            for ri, an in enumerate(anim_names):
+                anims.setdefault(an, []).append(ri)
+            export([crops[ri][ci] for ri in range(len(rows))], out / n, n, anims, a.fps)
     else:
         flat = [c for r in crops for c in r]
         anims = parse_anims(a.anims) if a.anims else {"idle": list(range(len(flat)))}

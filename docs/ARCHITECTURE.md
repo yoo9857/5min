@@ -10,8 +10,9 @@ core/            시리즈 공용 엔진 계층 — 게임 내용을 모른다. 
 game/            《5분만 버텨!》 전용
   events.gd        이벤트 버스 (autoload Events)
   game_db.gd       런타임 데이터 조회 (autoload GameDB)
-  battle/          전투 총괄(battle.gd), 웨이브 스포너
-  entities/        플레이어·몬스터·투사체·마법진·입력·임시그래픽
+  battle/          전투 총괄(battle.gd), 웨이브 스포너, 타워 설치 규칙(tower_builder.gd)
+  economy/         전투 내 골드(wallet.gd) — 매 판 0에서 시작
+  entities/        플레이어·몬스터·투사체·마법진·타워·설치자리·입력·임시그래픽
   progression/     레벨, 성장 카드
   ui/              HUD
 data/

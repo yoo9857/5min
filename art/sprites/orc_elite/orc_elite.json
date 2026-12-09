@@ -1,0 +1,23 @@
+{
+ "name": "orc_elite",
+ "frame_w": 340,
+ "frame_h": 360,
+ "frame_count": 2,
+ "pivot": "bottom_center",
+ "anims": {
+  "idle": {
+   "frames": [
+    0
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "attack": {
+   "frames": [
+    1
+   ],
+   "fps": 8,
+   "loop": false
+  }
+ }
+}

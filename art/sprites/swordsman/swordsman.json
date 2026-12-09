@@ -1,0 +1,31 @@
+{
+ "name": "swordsman",
+ "frame_w": 384,
+ "frame_h": 352,
+ "frame_count": 4,
+ "pivot": "bottom_center",
+ "anims": {
+  "idle": {
+   "frames": [
+    0
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "run": {
+   "frames": [
+    1,
+    2
+   ],
+   "fps": 8,
+   "loop": true
+  },
+  "attack": {
+   "frames": [
+    3
+   ],
+   "fps": 8,
+   "loop": false
+  }
+ }
+}
