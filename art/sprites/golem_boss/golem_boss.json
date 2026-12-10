@@ -1,7 +1,7 @@
 {
  "name": "golem_boss",
- "frame_w": 424,
- "frame_h": 424,
+ "frame_w": 332,
+ "frame_h": 336,
  "frame_count": 2,
  "pivot": "bottom_center",
  "anims": {

@@ -1,0 +1,16 @@
+{
+ "name": "tower_laser",
+ "frame_w": 284,
+ "frame_h": 448,
+ "frame_count": 1,
+ "pivot": "bottom_center",
+ "anims": {
+  "idle": {
+   "frames": [
+    0
+   ],
+   "fps": 1,
+   "loop": true
+  }
+ }
+}

@@ -1,0 +1,15 @@
+﻿id,slot,name,rarity,attack,element,mods,desc
+# 조립 부품. slot: base 받침 / body 몸체 / weapon 타워 무기 / rune 룬. attack: 무기만 (공격 방식). element: 몸체만 (속성)
+# mods: 능력치 보정 ; 로 구분, stat*배율 또는 stat+더하기 (stat: damage interval range slow_ratio slow_sec extra_targets splash crit_chance ramp heal)
+base_oak,base,참나무 단,rare,,,interval*0.9,가볍고 단단해 공격이 조금 빨라짐
+base_stone,base,성벽 돌 단,rare,,,range+0.8,높이 쌓아 더 멀리 봄
+base_crystal,base,마법 수정 단,epic,,,crit_chance+0.12,수정이 공격을 증폭해 치명타
+body_fire,body,화염 석탑,rare,,fire,damage*1.3,용암 균열이 공격을 달굼
+body_frost,body,서리 석탑,rare,,frost,slow_ratio+0.35,맞은 적이 얼어붙듯 느려짐
+body_storm,body,폭풍 석탑,epic,,storm,extra_targets+1,번개가 옆 적에게 튐
+weapon_crossbow,weapon,석궁 포탑,rare,single,,interval*0.65,빠르게 연사
+weapon_cannon,weapon,대포 포탑,rare,splash,,damage*1.8;interval*1.7;splash+1.6,느리지만 범위 폭발
+weapon_crystal,weapon,수정 광선포,epic,beam,,damage*0.3;interval*0.22;ramp+0.18,같은 적을 오래 쏠수록 강해지는 광선
+rune_chain,rune,연쇄 룬,rare,,,extra_targets+1,공격이 근처 적에게 한 번 더 튐
+rune_blast,rune,폭발 룬,rare,,,splash+1.0,맞은 자리 주변이 폭발
+rune_crit,rune,치명 룬,epic,,,crit_chance+0.2,큰 피해가 자주 터짐

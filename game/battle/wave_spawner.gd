@@ -1,4 +1,5 @@
-## 웨이브 스포너: data/waves.json 의 시간표대로 마법진 바깥 원 위에서 몬스터를 만든다.
+## 웨이브 스포너: data/waves.json 의 시간표대로 맵의 관문에서 몬스터를 만들고, 몬스터는 관문의 길을 따라 행군한다.
+## 웨이브가 시작되기 warn_sec 초 전에 어느 관문에서 오는지 예고한다 (Events.gate_warning).
 class_name WaveSpawner
 extends Node
 
@@ -6,29 +7,40 @@ const TAG := "Spawner"
 
 var _entries: Array = []
 var _pools: Dictionary = {}
-var _spawn_radius := 13.0
+var _layout: MapLayout
 var _max_monsters := 200
 var _hp_scale := 1.0
 var _duration := 300.0
+var _warn_sec := 4.0
+var _lane_spread := 0.9
+var _aggro_radius := 4.0
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(entries: Array, pools: Dictionary, spawn_radius: float, max_monsters: int, hp_scale: float, duration: float) -> void:
+func setup(entries: Array, pools: Dictionary, layout: MapLayout, max_monsters: int, hp_scale: float, duration: float,
+		march: Dictionary) -> void:
 	_pools = pools
-	_spawn_radius = spawn_radius
+	_layout = layout
 	_max_monsters = max_monsters
 	_hp_scale = hp_scale
 	_duration = maxf(1.0, duration)
+	_warn_sec = maxf(0.0, float(march.get("warn_sec", _warn_sec)))
+	_lane_spread = clampf(float(march.get("lane_spread", _lane_spread)), 0.0, 1.0)
+	_aggro_radius = maxf(0.0, float(march.get("aggro_radius", _aggro_radius)))
 	_rng.randomize()
 	for e: Dictionary in entries:
 		var copy: Dictionary = e.duplicate()
 		copy["_next"] = float(e["start"])
 		copy["_done"] = false
+		copy["_warned"] = false
+		copy["_gates"] = []
 		_entries.append(copy)
 
 
 func update(elapsed: float) -> void:
 	for e: Dictionary in _entries:
+		if not e["_warned"] and elapsed >= float(e["start"]) - _warn_sec:
+			_warn(e, elapsed)
 		if e["_done"] or elapsed < e["_next"]:
 			continue
 		if elapsed >= float(e["end"]):
@@ -36,8 +48,10 @@ func update(elapsed: float) -> void:
 			continue
 		if e.has("label") and is_equal_approx(e["_next"], float(e["start"])):
 			Events.wave_started.emit(e["label"])
+		var gates: Array = e["_gates"]
 		for i: int in int(e["count"]):
-			_spawn_one(e["monster"], elapsed)
+			if not gates.is_empty():
+				_spawn_one(e["monster"], elapsed, gates[_rng.randi_range(0, gates.size() - 1)])
 		if e.get("once", false):
 			e["_done"] = true
 		else:
@@ -51,7 +65,24 @@ func alive_count() -> int:
 	return n
 
 
-func _spawn_one(monster_id: String, elapsed: float) -> void:
+## 관문은 예고 시점에 한 번 정한다 ("random" 이면 이 웨이브 내내 같은 관문). 예고한 관문과 실제 관문이 항상 같다.
+func _warn(e: Dictionary, elapsed: float) -> void:
+	e["_warned"] = true
+	var gate_key := str(e.get("gate", MapLayout.GATE_ALL))
+	var ids := _layout.resolve(gate_key, _rng) if _layout != null else ([] as Array[String])
+	if ids.is_empty():
+		GameLog.warn_once("gate:" + gate_key, TAG, "관문 '%s' 을 찾을 수 없어 웨이브를 건너뜀" % gate_key)
+		e["_done"] = true
+		return
+	e["_gates"] = ids
+	var warnings: Array[Dictionary] = []
+	for id: String in ids:
+		var p := _layout.gate_position(id)
+		warnings.append({ "name": _layout.gate_name(id), "position": Vector3(p.x, 0.0, p.y) })
+	Events.gate_warning.emit(warnings, maxf(0.0, float(e["start"]) - elapsed))
+
+
+func _spawn_one(monster_id: String, elapsed: float, gate_id: String) -> void:
 	if alive_count() >= _max_monsters:
 		GameLog.warn_once("cap", TAG, "동시 몬스터 상한(%d) 도달 — 일부 생성 생략" % _max_monsters)
 		return
@@ -59,9 +90,13 @@ func _spawn_one(monster_id: String, elapsed: float) -> void:
 	if pool == null:
 		GameLog.warn_once("nopool:" + monster_id, TAG, "'%s' 풀 없음" % monster_id)
 		return
+	var lane := _rng.randf_range(-1.0, 1.0) * _layout.road_width * 0.5 * _lane_spread
+	var path := MapLayout.lane_offset(_layout.route(gate_id, _rng), lane)
+	if path.is_empty():
+		return
 	var m := pool.acquire() as Monster
 	if m == null:
 		return
-	var angle := _rng.randf() * TAU
-	var pos := Vector3(cos(angle), 0.0, sin(angle)) * _spawn_radius
-	m.spawn(monster_id, GameDB.get_monster(monster_id), pos, 1.0 + _hp_scale * elapsed / _duration)
+	var start := path[0]
+	m.spawn(monster_id, GameDB.get_monster(monster_id), Vector3(start.x, 0.0, start.y), 1.0 + _hp_scale * elapsed / _duration,
+			path, _aggro_radius)

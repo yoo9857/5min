@@ -1,0 +1,96 @@
+{
+	"fist": 31.5,
+	"frames": {
+		"0": {
+			"main": [
+				390.3,
+				421.0
+			],
+			"deg": 14.8,
+			"layer": "front",
+			"tail": "front"
+		},
+		"1": {
+			"main": [
+				379.0,
+				416.7
+			],
+			"deg": 32.9,
+			"layer": "front",
+			"tail": "front"
+		},
+		"2": {
+			"main": [
+				392.6,
+				426.8
+			],
+			"deg": 23.3,
+			"layer": "front",
+			"tail": "front"
+		},
+		"3": {
+			"main": [
+				378.8,
+				404.4
+			],
+			"deg": 30.8,
+			"layer": "front",
+			"tail": "front"
+		},
+		"4": {
+			"main": [
+				385.0,
+				411.6
+			],
+			"deg": 29.7,
+			"layer": "front",
+			"tail": "front"
+		},
+		"5": {
+			"main": [
+				410.0,
+				393.6
+			],
+			"deg": 56.7,
+			"layer": "front",
+			"tail": "front"
+		},
+		"6": {
+			"main": [
+				399.3,
+				418.0
+			],
+			"deg": 13.1,
+			"layer": "front",
+			"tail": "front"
+		},
+		"7": {
+			"main": [
+				418.4,
+				253.1
+			],
+			"deg": -20.7,
+			"layer": "front",
+			"tail": "front"
+		},
+		"8": {
+			"main": [
+				357.4,
+				426.5
+			],
+			"deg": 33.9,
+			"layer": "front",
+			"tail": "front"
+		},
+		"9": {
+			"main": [
+				235.3,
+				297.4
+			],
+			"deg": -12.0,
+			"layer": "front",
+			"tail": "back"
+		}
+	},
+	"source_md5": "d01fe5b8ad22c562ae0f0d486e39c15d"
+}

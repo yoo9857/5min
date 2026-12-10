@@ -5,6 +5,10 @@
 extends Node
 
 const SHOT_TIMES := [3.0, 60.0, 120.0, 180.0, 240.0, 295.0]
+## 자동 조종이 돌며 지을 땅: 마법진에서 가까운 길가 빈 땅 몇 곳
+const VERIFY_BUILD_SPOTS := 6
+const VERIFY_SPOT_GAP := 4.0
+const VERIFY_ROAD_REACH := 3.5
 
 var _battle: Node
 var _dir := ""
@@ -24,13 +28,15 @@ func _ready() -> void:
 	_dir = "res://evidence/%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count
+	Profile.open("user://verify_profile.json")
 	Events.battle_ended.connect(_on_battle_ended)
-	_battle = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_battle = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
 	add_child(_battle)
 	await get_tree().process_frame
 	_battle._start_battle(args.get("class", "mage"))
 	for p: Node in get_tree().get_nodes_in_group("players"):
-		var pilot := Autopilot.new(p as Node3D)
+		var stops := GameDB.map_layout.build_spots(Vector2.ZERO, VERIFY_BUILD_SPOTS, VERIFY_SPOT_GAP, VERIFY_ROAD_REACH)
+		var pilot := Autopilot.new(p as Node3D, stops)
 		_pilots.append(pilot)
 		(p as Player).set_move_driver(pilot.move)
 
@@ -42,7 +48,7 @@ func _process(delta: float) -> void:
 	if _build_cd <= 0.0 and _battle.state == _battle.State.RUNNING:
 		_build_cd = 1.0
 		var ids: Array = GameDB.towers.keys()
-		if not ids.is_empty() and _battle.request_build(ids[_build_turn % ids.size()]):
+		if not ids.is_empty() and _battle._ghost.valid and _battle.request_build(ids[_build_turn % ids.size()]):
 			_build_turn += 1
 	if _next_shot < SHOT_TIMES.size() and _battle.elapsed >= SHOT_TIMES[_next_shot]:
 		_shot("%03ds" % int(SHOT_TIMES[_next_shot]))

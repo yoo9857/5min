@@ -1,0 +1,24 @@
+{
+	"_comment": "지형 세트 'forest' 의 원본 아트 생성 지시 (tools/art/gen_terrain.py 가 읽는다). raw/ 에 생성 → tiles 는 이음새 제거, stamps 는 원형으로 오려 냄, decals 는 잘라서 아틀라스로 묶음.",
+	"style_ref": "art/build/terrain_style_ref.png",
+	"tiles": {
+		"grass": "Short meadow grass: many individual grass blades in several natural greens (from cool green to warm yellow-green), a few tiny clover leaves and specks of soil between the blades. Medium green overall, believable rather than neon.",
+		"lush": "Lush, dense, taller grass in deeper cooler greens with a hint of blue-green, some broad leaves and dark gaps between clumps. Clearly darker and richer than ordinary meadow grass.",
+		"sunny": "Sun-warmed short grass: light yellow-green blades mixed with some dry straw-coloured blades and tiny specks of bare light soil. Brighter and warmer than ordinary meadow grass.",
+		"flowers": "Meadow grass densely sprinkled with small wildflowers seen from above: white daisies, pink clover heads, yellow buttercups and tiny blue forget-me-nots, evenly scattered in small clusters.",
+		"forest": "Forest floor: dark green moss cushions, fallen leaves in browns, ochres and faded reds, small twigs, flattened fern fronds and patches of dark rich soil. Darker and earthier than any meadow.",
+		"road": "Packed dirt road surface: warm tan-brown earth with fine cracks, many small rounded pebbles, a few slightly darker damp spots and faint scuffs. No wheel ruts, no tracks, no lines, nothing that has a direction.",
+		"path": "Trampled footpath ground: cooler brown soil mixed with sparse, flattened small grass tufts, little stones and a few fallen leaves. Rougher and greener than a dirt road.",
+		"bank": "River bank: pale sand and fine gravel with rounded pebbles of different sizes and colours, small darker wet patches, a few tiny shell and twig fragments."
+	},
+	"stamps": {
+		"plaza": "An ancient ROUND stone plaza seen from directly above, a perfect circle filling the square edge to edge: concentric rings of worn grey flagstones, a carved rune ring, a small round centre stone, moss and grass between the stones. The four corners outside the circle are short meadow grass.",
+		"ford": "A shallow stream ford seen from directly above, a round area filling the square: flat grey stepping stones scattered across wet darker sand and pebbles, a few small puddles. The four corners are pale river sand.",
+		"cave": "A rocky cave mouth seen from directly above, round, filling the square: a deep dark hole in the middle surrounded by mossy grey boulders and rocks of different sizes. The four corners are dark forest floor with moss."
+	},
+	"decals": {
+		"prompt": "Exactly 8 different items arranged in a 4 by 2 grid, each about the same size: a small muddy puddle reflecting the sky; a cluster of rounded pebbles; a patch of clover leaves; a scatter of fallen autumn leaves; a fairy ring of small red-capped mushrooms; a flat mossy stone; a small patch of white daisies; a patch of cracked dry earth.",
+		"count": 8,
+		"cell": 256
+	}
+}

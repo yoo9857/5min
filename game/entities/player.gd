@@ -1,11 +1,10 @@
-## 꼬마 용사. 이동은 PlayerInput, 공격은 자동.
+## 꼬마 용사. 이동은 PlayerInput, 공격은 자동. 그림은 HeroRig (맨손 몸 + 손에 든 무기, 없으면 무장 그림).
 ## 능력치는 stats 딕셔너리 하나에 모아 두고 성장 카드가 이걸 고친다.
 class_name Player
 extends Node3D
 
 const TAG := "Player"
 const SPRITE_HEIGHT := 2.8
-const ATTACK_POSE_SEC := 0.25
 const DOWNED_TINT := Color(0.35, 0.35, 0.35)
 
 var class_id: String = ""
@@ -13,18 +12,24 @@ var stats: Dictionary = {}
 var hp: float = 1.0
 var hit_radius: float = 0.5
 var downed := false
-var _arena_radius := 10.0
+var _bounds := Rect2(-10, -10, 20, 20)
 var _invuln_sec := 0.4
 var _invuln := 0.0
 var _attack_cd := 0.0
+## 타격 프레임을 기다리는 공격: 퍼짐 각(라디안)들 + 노린 몬스터 + 노린 방향(몬스터가 사라졌을 때)
+var _pending_shots: Array[float] = []
+var _pending_target: Monster
+var _pending_dir := Vector3.FORWARD
+var _pending_age := 0.0
 var _projectile_pool: ObjectPool
 var _input: PlayerInput
 var _mesh: MeshInstance3D
-var _sprite: SpriteVisual
+var _sprite: HeroRig
 var _color := Color.WHITE
 
 
-func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, arena_radius: float, invuln_sec: float) -> void:
+## bounds: 이동 가능 범위 (x, z). weapon_id: 손에 든 무기 ("" = 그 직업의 기본 무기) — 겉모습만, 능력치는 HeroWeapons.apply
+func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bounds: Rect2, invuln_sec: float, weapon_id: String = "") -> void:
 	class_id = p_class_id
 	var atk: Dictionary = def.get("attack", {})
 	stats = {
@@ -39,15 +44,16 @@ func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, are
 	}
 	hp = stats["max_hp"]
 	_projectile_pool = projectile_pool
-	_arena_radius = arena_radius
+	_bounds = bounds
 	_invuln_sec = invuln_sec
 	_color = Visuals.parse_color(def.get("color"), Color.CORNFLOWER_BLUE)
-	_sprite = SpriteVisual.create(p_class_id, SPRITE_HEIGHT)
+	_sprite = HeroRig.create(p_class_id, weapon_id, height())
 	if _sprite != null:
 		add_child(_sprite)
 	else:
 		_mesh = Visuals.capsule(hit_radius, 1.4, _color)
 		add_child(_mesh)
+	add_child(Visuals.blob_shadow(1.1, 0.55))
 	_input = PlayerInput.new()
 	add_child(_input)
 	add_to_group("players")
@@ -85,14 +91,25 @@ func apply_modifier(stat: String, op: String, value: float) -> bool:
 	return true
 
 
+## 회복 (회복 타워 등). 쓰러진 용사는 회복하지 않는다.
+func heal(amount: float) -> void:
+	if downed or amount <= 0.0 or is_nan(amount):
+		return
+	hp = minf(stats["max_hp"], hp + amount)
+	Events.player_hp_changed.emit(hp, stats["max_hp"])
+
+
 func take_damage(amount: float, _source: Node = null) -> void:
 	if downed or _invuln > 0.0 or amount <= 0.0 or is_nan(amount):
 		return
 	hp = maxf(0.0, hp - amount)
 	_invuln = _invuln_sec
+	if _sprite != null and hp > 0.0:
+		_sprite.flinch()
 	Events.player_hp_changed.emit(hp, stats["max_hp"])
 	if hp <= 0.0:
 		downed = true
+		_pending_shots.clear()
 		_tint(DOWNED_TINT)
 		Events.player_downed.emit(self)
 
@@ -104,7 +121,7 @@ func _physics_process(delta: float) -> void:
 	_move(delta)
 	_auto_attack(delta)
 	if _sprite != null:
-		_sprite.modulate.a = 0.45 if _invuln > 0.0 and fmod(_invuln, 0.12) < 0.06 else 1.0
+		_sprite.set_alpha(0.45 if _invuln > 0.0 and fmod(_invuln, 0.12) < 0.06 else 1.0)
 	else:
 		Visuals.set_color(_mesh, _color.lerp(Color.WHITE, 0.6) if _invuln > 0.0 else _color)
 
@@ -118,25 +135,52 @@ func _move(delta: float) -> void:
 		return
 	var speed: float = stats["move_speed"]
 	var pos: Vector3 = global_position + Vector3(v.x, 0.0, v.y) * speed * delta
-	var flat := Vector2(pos.x, pos.z).limit_length(_arena_radius)
-	global_position = Vector3(flat.x, 0.0, flat.y)
+	var end := _bounds.end
+	var flat := Vector2(clampf(pos.x, _bounds.position.x, end.x), clampf(pos.z, _bounds.position.y, end.y))
+	global_position = Vector3(flat.x, GameDB.map_layout.height_at(flat), flat.y)
 
 
+## 자동 공격: 공격이 시작되면 쏠 방향을 정해 두고, 그림에 타격 프레임이 있으면 그 순간(HeroRig.take_hit)에 쏜다.
+## 타격 전에 다음 공격이 오거나 공격 간격만큼 지나도 못 쐈으면 바로 쏜다 (공격이 사라지지 않게).
 func _auto_attack(delta: float) -> void:
 	_attack_cd -= delta
+	if not _pending_shots.is_empty():
+		_pending_age += delta
+		if (_sprite != null and _sprite.take_hit()) or _pending_age >= float(stats["attack_interval"]):
+			_fire_pending()
 	if _attack_cd > 0.0:
 		return
 	var target := _nearest_monster(stats["attack_range"])
 	if target == null:
 		return
+	_fire_pending()
 	_attack_cd = stats["attack_interval"]
 	var base_dir := target.global_position - global_position
-	if _sprite != null:
-		_sprite.face(base_dir.x)
-		_sprite.play_once(&"attack", ATTACK_POSE_SEC)
 	var count := int(stats["projectile_count"])
 	for i: int in count:
-		var spread := (i - (count - 1) * 0.5) * 0.25
+		_pending_shots.append((i - (count - 1) * 0.5) * 0.25)
+	_pending_target = target
+	_pending_dir = base_dir
+	_pending_age = 0.0
+	if _sprite != null:
+		_sprite.face(base_dir.x)
+		_sprite.attack(stats["attack_interval"])
+		if _sprite.has_hit_event():
+			return
+	_fire_pending()
+
+
+## 쏠 때 노린 몬스터가 아직 살아 있으면 지금 위치로 다시 겨눈다 (예비 동작 동안 움직였을 수 있다)
+func _fire_pending() -> void:
+	if _pending_shots.is_empty():
+		return
+	var base_dir := _pending_dir
+	if is_instance_valid(_pending_target) and _pending_target.is_alive():
+		base_dir = _pending_target.global_position - global_position
+	var spreads := _pending_shots.duplicate()
+	_pending_shots.clear()
+	_pending_target = null
+	for spread: float in spreads:
 		_fire(base_dir.rotated(Vector3.UP, spread))
 
 
@@ -146,8 +190,13 @@ func _fire(dir: Vector3) -> void:
 	var p := _projectile_pool.acquire() as Projectile
 	if p == null:
 		return
+	var offset := Vector3.ZERO
+	var color := Projectile.BALL_COLOR
+	if _sprite != null and _sprite.has_muzzle():
+		offset = _sprite.muzzle_global() - (global_position + Vector3(0.0, Projectile.BALL_Y, 0.0))
+		color = _sprite.muzzle_color()
 	p.launch(global_position, dir, stats["projectile_speed"], stats["damage"],
-			stats["attack_range"] * 1.2, int(stats["pierce"]))
+			stats["attack_range"] * 1.2, int(stats["pierce"]), offset, color)
 
 
 func _nearest_monster(max_range: float) -> Monster:
@@ -161,8 +210,13 @@ func _nearest_monster(max_range: float) -> Monster:
 	return best
 
 
+## 용사 그림 높이 (월드 단위). balance visual.hero_height — 머리 위 체력 막대도 이걸 따른다.
+static func height() -> float:
+	return float(GameDB.bal("visual.hero_height", SPRITE_HEIGHT))
+
+
 func _tint(color: Color) -> void:
 	if _sprite != null:
-		_sprite.modulate = color
+		_sprite.set_tint(color)
 	else:
 		Visuals.set_color(_mesh, color)

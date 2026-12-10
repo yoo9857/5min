@@ -1,0 +1,239 @@
+## 장면 전환 (autoload Router). 게임 내용을 모르고 경로와 params 만 다룬다.
+## goto(path, params): 화면을 어둡게 → 백그라운드 스레드로 장면 로드(진행률 막대 + 팁) → 새 장면에 params 전달 → 바꿔 끼움 → 밝게.
+## 진입 규약: 새 장면에 enter(params) 가 있으면 트리에 넣기 "전에" 부른다 → 장면은 _ready 에서 params 를 쓴다.
+## 안전장치: 전환 중 같은 곳으로 또 goto 하면 거절(연타 방지), 다른 곳이면 하나만 예약했다가 지금 전환이 끝나면 이어서 간다
+## (예: 새로 들어온 장면이 _ready 에서 바로 다음 장면으로 보낼 때. 예약은 마지막 것만 남음). 로드·생성 실패면 transition_failed 후 fallback_path 로, 그것도 실패하면
+## 화면에 오류 문구를 남긴다 (검은 화면에 갇히지 않음). 전환은 항상 일시정지를 푼 상태에서 끝난다.
+## stage 가 있으면 current_scene 대신 그 노드의 자식을 바꿔 끼운다 (테스트 러너가 지워지지 않게).
+extends CanvasLayer
+
+signal transition_started(path: String)
+signal transition_finished(path: String)
+signal transition_failed(path: String, reason: String)
+signal progress_changed(ratio: float)
+
+const OVERLAY_LAYER := 100
+const OVERLAY_COLOR := Color(0.04, 0.03, 0.1)
+const PROGRESS_SHOW_DELAY := 0.15
+
+var busy := false
+var current_path := ""
+## 지금 장면에 들어올 때 받은 params (set_param 으로 갱신 가능). 같은 장면에 다시 들어갈 때(개발용 자동 갱신 등) 그대로 쓴다.
+var current_params: Dictionary = {}
+var fallback_path := ""
+var fade_sec := 0.25
+var min_loading_sec := 0.0
+var tips: PackedStringArray = []
+## 테스트처럼 current_scene 을 건드리면 안 될 때 장면을 넣을 부모
+var stage: Node = null
+var last_error := ""
+## 전환 중 들어온 다른 목적지 [path, params] (없으면 빈 배열)
+var _pending: Array = []
+var _target := ""
+
+var _overlay: ColorRect
+var _loading_box: VBoxContainer
+var _bar: ProgressBar
+var _tip: Label
+var _status: Label
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	layer = OVERLAY_LAYER
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.randomize()
+	_overlay = ColorRect.new()
+	_overlay.color = OVERLAY_COLOR
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.modulate.a = 0.0
+	add_child(_overlay)
+	_loading_box = VBoxContainer.new()
+	_loading_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_loading_box.anchor_left = 0.12
+	_loading_box.anchor_right = 0.88
+	_loading_box.offset_top = -220
+	_loading_box.offset_bottom = -120
+	_loading_box.add_theme_constant_override("separation", 14)
+	_loading_box.visible = false
+	_overlay.add_child(_loading_box)
+	_tip = Label.new()
+	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_loading_box.add_child(_tip)
+	_bar = ProgressBar.new()
+	_bar.show_percentage = false
+	_bar.custom_minimum_size = Vector2(0, 16)
+	_loading_box.add_child(_bar)
+	_status = Label.new()
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.set_anchors_preset(Control.PRESET_CENTER)
+	_status.anchor_left = 0.1
+	_status.anchor_right = 0.9
+	_status.visible = false
+	_overlay.add_child(_status)
+
+
+## 게임이 부팅 때 한 번 정한다: 실패하면 돌아갈 곳, 페이드·최소 로딩 시간, 팁, 화면 테마
+func configure(p_fallback: String, p_fade_sec: float, p_min_loading_sec: float, p_tips: PackedStringArray, theme: Theme = null) -> void:
+	fallback_path = p_fallback
+	fade_sec = maxf(0.0, p_fade_sec)
+	min_loading_sec = maxf(0.0, p_min_loading_sec)
+	tips = p_tips
+	if theme != null:
+		_overlay.theme = theme
+
+
+## 장면 전환. 끝까지 기다리려면 await. 전환 중이면 false, 대상이 실패해 대체 화면으로 갔어도 false.
+func goto(path: String, params: Dictionary = {}) -> bool:
+	if busy:
+		if path == _target:
+			GameLog.warn("Router", "이미 '%s' 로 가는 중이라 무시" % path)
+		else:
+			_pending = [path, params]
+			GameLog.info("Router", "전환 중 → '%s' 예약" % path)
+		return false
+	busy = true
+	_target = path
+	last_error = ""
+	transition_started.emit(path)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_status.visible = false
+	await _fade_to(1.0)
+	get_tree().paused = false
+	var ok := await _load_and_swap(path, params)
+	if not ok:
+		var recovered := false
+		if fallback_path != "" and fallback_path != path:
+			recovered = await _load_and_swap(fallback_path, {})
+		if not recovered:
+			_show_status("화면을 불러오지 못했어요.\n앱을 다시 시작해 주세요.\n(%s)" % last_error)
+			busy = false
+			_target = ""
+			_pending = []
+			return false
+	_loading_box.visible = false
+	await _fade_to(0.0)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	busy = false
+	_target = ""
+	if ok:
+		transition_finished.emit(path)
+	_run_pending()
+	return ok
+
+
+## 지금 장면의 상태 중 다시 들어올 때 살릴 것을 적어 둔다 (예: 로비가 보던 탭)
+func set_param(key: String, value: Variant) -> void:
+	current_params[key] = value
+
+
+func has_pending() -> bool:
+	return not _pending.is_empty()
+
+
+func _run_pending() -> void:
+	if _pending.is_empty():
+		return
+	var next := _pending
+	_pending = []
+	goto.call_deferred(next[0], next[1])
+
+
+func _load_and_swap(path: String, params: Dictionary) -> bool:
+	var started := Time.get_ticks_msec()
+	var packed := await _load(path)
+	if packed == null:
+		return _fail(path, last_error)
+	var scene := packed.instantiate()
+	if scene == null:
+		return _fail(path, "장면 생성 실패")
+	if scene.has_method("enter"):
+		scene.call("enter", params)
+	var wait := min_loading_sec - (Time.get_ticks_msec() - started) / 1000.0
+	if wait > 0.0:
+		await get_tree().create_timer(wait, true, false, true).timeout
+	_swap(scene)
+	current_path = path
+	current_params = params.duplicate(true)
+	return true
+
+
+func _load(path: String) -> PackedScene:
+	if not ResourceLoader.exists(path):
+		last_error = "장면 파일 없음: %s" % path
+		return null
+	var err := ResourceLoader.load_threaded_request(path, "PackedScene", true)
+	if err != OK:
+		last_error = "로드 요청 실패 (%s): %s" % [error_string(err), path]
+		return null
+	var progress := []
+	var waited := 0.0
+	while true:
+		var status := ResourceLoader.load_threaded_get_status(path, progress)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			break
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			last_error = "로드 실패 (상태 %d): %s" % [status, path]
+			return null
+		waited += get_process_delta_time()
+		if waited >= PROGRESS_SHOW_DELAY and not _loading_box.visible:
+			_show_loading()
+		_set_progress(float(progress[0]) if not progress.is_empty() else 0.0)
+		await get_tree().process_frame
+	_set_progress(1.0)
+	var res := ResourceLoader.load_threaded_get(path) as PackedScene
+	if res == null:
+		last_error = "PackedScene 이 아님: %s" % path
+	return res
+
+
+func _swap(scene: Node) -> void:
+	var parent: Node = stage if is_instance_valid(stage) else get_tree().root
+	var old: Node = null
+	if is_instance_valid(stage):
+		old = stage.get_child(stage.get_child_count() - 1) if stage.get_child_count() > 0 else null
+	else:
+		old = get_tree().current_scene
+	if old != null:
+		old.queue_free()
+	parent.add_child(scene)
+	if not is_instance_valid(stage):
+		get_tree().current_scene = scene
+
+
+func _fail(path: String, reason: String) -> bool:
+	last_error = reason
+	GameLog.error("Router", "'%s' 전환 실패: %s" % [path, reason])
+	transition_failed.emit(path, reason)
+	return false
+
+
+func _show_loading() -> void:
+	_loading_box.visible = true
+	_tip.text = tips[_rng.randi_range(0, tips.size() - 1)] if not tips.is_empty() else ""
+
+
+func _show_status(text: String) -> void:
+	_loading_box.visible = false
+	_status.text = text
+	_status.visible = true
+	_overlay.modulate.a = 1.0
+
+
+func _set_progress(ratio: float) -> void:
+	_bar.value = clampf(ratio, 0.0, 1.0) * 100.0
+	progress_changed.emit(ratio)
+
+
+func _fade_to(alpha: float) -> void:
+	if fade_sec <= 0.0:
+		_overlay.modulate.a = alpha
+		return
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(_overlay, "modulate:a", alpha, fade_sec)
+	await tw.finished

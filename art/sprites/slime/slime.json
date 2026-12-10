@@ -1,7 +1,7 @@
 {
  "name": "slime",
- "frame_w": 212,
- "frame_h": 160,
+ "frame_w": 244,
+ "frame_h": 168,
  "frame_count": 2,
  "pivot": "bottom_center",
  "anims": {

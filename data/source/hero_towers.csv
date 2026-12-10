@@ -1,0 +1,4 @@
+﻿id,name,rarity,cost,range,damage,interval,slow_sec,base,body,weapon,rune,color
+# 히어로 타워 (뽑기로 얻음, 출전 덱 3칸, 비쌈). 공격 방식은 장착한 타워 무기가 정한다. base/body/weapon/rune = 처음 장착 부품 (tower_parts.csv id)
+# 능력치 계산: 여기 기본값 → 부품 4개 mods → 조합 보너스(part_sets) → 판 안 보급 카드 (docs/DESIGN_TOWER_CRAFT.md 4장)
+guardian,수호자의 탑,legend,80,5.5,16,0.6,1.2,base_oak,body_fire,weapon_crossbow,rune_chain,#ffd36b

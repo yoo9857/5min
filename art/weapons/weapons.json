@@ -1,0 +1,78 @@
+{
+	"training_sword": {
+		"held": "held/training_sword.png",
+		"glow": "held/training_sword_glow.png",
+		"glow_pad": 40,
+		"size": [
+			249,
+			655
+		],
+		"grip": [
+			126.0,
+			526.0
+		],
+		"tip_y": 8,
+		"end_y": 646,
+		"axis_deg": -49.0,
+		"grip_from": "guard",
+		"source_md5": "0d2774143230bf70e905b07c61fa0f08",
+		"grip_ratio": 0.12
+	},
+	"oak_staff": {
+		"held": "held/oak_staff.png",
+		"glow": "held/oak_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			160,
+			644
+		],
+		"grip": [
+			77.0,
+			352.8
+		],
+		"tip_y": 8,
+		"end_y": 635,
+		"axis_deg": -50.0,
+		"grip_from": "ratio",
+		"source_md5": "43ae26195e6ed2af76fb06f0d31ebe7e",
+		"grip_ratio": 0.45
+	},
+	"obsidian_greatsword": {
+		"held": "held/obsidian_greatsword.png",
+		"glow": "held/obsidian_greatsword_glow.png",
+		"glow_pad": 40,
+		"size": [
+			211,
+			629
+		],
+		"grip": [
+			107.0,
+			506.5
+		],
+		"tip_y": 8,
+		"end_y": 620,
+		"axis_deg": -53.6,
+		"grip_from": "guard",
+		"source_md5": "22f71bd68a82f9c7e133d1b9cb8db2be",
+		"grip_ratio": 0.12
+	},
+	"starlight_staff": {
+		"held": "held/starlight_staff.png",
+		"glow": "held/starlight_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			179,
+			623
+		],
+		"grip": [
+			77.0,
+			341.3
+		],
+		"tip_y": 8,
+		"end_y": 614,
+		"axis_deg": -54.2,
+		"grip_from": "ratio",
+		"source_md5": "eb9675365894d20df4ac188dca4f3daa",
+		"grip_ratio": 0.45
+	}
+}

@@ -3,6 +3,8 @@ class_name Wallet
 extends RefCounted
 
 var gold: int = 0
+## 이번 판에 번 골드 합계 (쓴 것과 상관없이)
+var earned: int = 0
 
 
 func _init(start_gold: int = 0) -> void:
@@ -13,6 +15,7 @@ func add(amount: int) -> void:
 	if amount <= 0:
 		return
 	gold += amount
+	earned += amount
 	Events.gold_changed.emit(gold)
 
 

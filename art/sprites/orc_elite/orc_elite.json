@@ -1,7 +1,7 @@
 {
  "name": "orc_elite",
- "frame_w": 340,
- "frame_h": 360,
+ "frame_w": 292,
+ "frame_h": 344,
  "frame_count": 2,
  "pivot": "bottom_center",
  "anims": {

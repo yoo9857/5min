@@ -1,7 +1,7 @@
 {
  "name": "bat",
- "frame_w": 264,
- "frame_h": 244,
+ "frame_w": 272,
+ "frame_h": 224,
  "frame_count": 2,
  "pivot": "bottom_center",
  "anims": {

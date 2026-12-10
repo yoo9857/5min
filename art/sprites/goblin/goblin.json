@@ -1,7 +1,7 @@
 {
  "name": "goblin",
- "frame_w": 320,
- "frame_h": 256,
+ "frame_w": 312,
+ "frame_h": 292,
  "frame_count": 2,
  "pivot": "bottom_center",
  "anims": {

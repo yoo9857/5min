@@ -1,55 +1,63 @@
-## 타워 설치 규칙: 정해진 자리에만, 한 자리에 하나, 용사가 자리 근처에 있어야 하고, 골드가 충분해야 한다.
-## 노드를 모르는 순수 규칙이라 테스트에서 그대로 검증한다.
+## 타워 설치 규칙 (자유 배치): 막힌 땅(길·물·광장·숲·맵 바깥)이 아니고, 이미 지은 타워와 min_gap 이상 떨어져 있고, 골드가 충분해야 한다.
+## 막힌 땅 판정은 blocked(p: Vector2) -> int (MapLayout.placement_block) 를 받아 쓴다. 노드를 모르는 순수 규칙이라 테스트에서 그대로 검증한다.
 class_name TowerBuilder
 extends RefCounted
 
-enum Result { OK, UNKNOWN_TOWER, NOT_NEAR_SITE, NOT_ENOUGH_GOLD }
+enum Result { OK, UNKNOWN_TOWER, BLOCKED, TOO_CLOSE, NOT_ENOUGH_GOLD }
 
 const MESSAGES := {
 	Result.UNKNOWN_TOWER: "알 수 없는 타워",
-	Result.NOT_NEAR_SITE: "빈 설치 자리 가까이 가세요",
+	Result.BLOCKED: "여기에는 지을 수 없어요",
+	Result.TOO_CLOSE: "다른 타워와 너무 가까워요",
 	Result.NOT_ENOUGH_GOLD: "골드가 부족해요",
 }
+## 막힌 이유별 안내 (MapLayout.Block)
+const BLOCK_MESSAGES := {
+	MapLayout.Block.OUTSIDE: "맵 가장자리에는 지을 수 없어요",
+	MapLayout.Block.ROAD: "길 위에는 지을 수 없어요",
+	MapLayout.Block.WATER: "물가에는 지을 수 없어요",
+	MapLayout.Block.PLAZA: "광장·동굴에는 지을 수 없어요",
+	MapLayout.Block.FOREST: "숲 속에는 지을 수 없어요",
+}
 
-var sites: Array[Vector2] = []
-var site_radius: float = 1.6
-var _occupied: Dictionary = {}
-
-
-func _init(p_sites: Array[Vector2], p_site_radius: float) -> void:
-	sites = p_sites
-	site_radius = maxf(0.1, p_site_radius)
-
-
-func is_occupied(index: int) -> bool:
-	return _occupied.has(index)
-
-
-## 용사 위치에서 가장 가까운 빈 자리 (반경 안), 없으면 -1
-func free_site_near(pos: Vector2) -> int:
-	var best := -1
-	var best_d := site_radius
-	for i: int in sites.size():
-		var d := pos.distance_to(sites[i])
-		if not is_occupied(i) and d <= best_d:
-			best_d = d
-			best = i
-	return best
+var min_gap := 2.2
+var placed: Array[Vector2] = []
+var _blocked: Callable
 
 
-func check(tower: Dictionary, player_pos: Vector2, gold: int) -> Result:
+func _init(blocked: Callable, p_min_gap: float) -> void:
+	_blocked = blocked
+	min_gap = maxf(0.1, p_min_gap)
+
+
+## 땅과 간격만 본다 (미리보기 판 색, 버튼 보이기)
+func can_place(p: Vector2) -> Result:
+	if _blocked.is_valid() and int(_blocked.call(p)) != MapLayout.Block.OK:
+		return Result.BLOCKED
+	for q: Vector2 in placed:
+		if q.distance_to(p) < min_gap:
+			return Result.TOO_CLOSE
+	return Result.OK
+
+
+func check(tower: Dictionary, p: Vector2, gold: int) -> Result:
 	if tower.is_empty():
 		return Result.UNKNOWN_TOWER
-	if free_site_near(player_pos) < 0:
-		return Result.NOT_NEAR_SITE
+	var place := can_place(p)
+	if place != Result.OK:
+		return place
 	if gold < int(tower["cost"]):
 		return Result.NOT_ENOUGH_GOLD
 	return Result.OK
 
 
-## check 가 OK 일 때만 호출. 차지한 자리 번호를 돌려준다.
-func occupy_near(player_pos: Vector2) -> int:
-	var index := free_site_near(player_pos)
-	if index >= 0:
-		_occupied[index] = true
-	return index
+## 실패 안내 문구 (막힌 땅이면 무엇 때문인지까지)
+func message(result: Result, p: Vector2) -> String:
+	if result == Result.BLOCKED and _blocked.is_valid():
+		return BLOCK_MESSAGES.get(int(_blocked.call(p)), MESSAGES[result])
+	return MESSAGES.get(result, "")
+
+
+## check 가 OK 일 때만 호출
+func occupy(p: Vector2) -> void:
+	placed.append(p)

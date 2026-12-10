@@ -1,8 +1,16 @@
-﻿id,name,desc,stat,op,value,max_stack
-dmg_up,날카로운 무기,공격력 +20%,damage,mul,1.2,5
-aspd_up,빠른 손놀림,공격 속도 +15%,attack_interval,mul,0.87,5
-move_up,가벼운 신발,이동 속도 +10%,move_speed,mul,1.1,3
-hp_up,튼튼한 몸,최대 체력 +40,max_hp,add,40,5
-multishot,갈래 공격,투사체 +1,projectile_count,add,1,3
-pierce_up,관통,관통 +1,pierce,add,1,3
-range_up,긴 팔,사거리 +15%,attack_range,mul,1.15,3
+﻿id,name,desc,kind,target,stat,op,value,max_stack
+# 보급 카드 (보급 일정: balance supply). kind: tower = 타워 강화, rune = 새 능력. target: 타워 id 또는 all(모든 타워). 이미 지은 타워와 앞으로 지을 타워 모두에 적용
+arrow_dmg,날카로운 화살촉,화살 타워 공격력 +25%,tower,arrow,damage,mul,1.25,5
+arrow_rate,연사 시위,화살 타워 공격 속도 +20%,tower,arrow,interval,mul,0.83,4
+cannon_dmg,화약 증량,캐논 타워 공격력 +30%,tower,cannon,damage,mul,1.3,4
+cannon_blast,넓은 폭발,캐논 타워 폭발 범위 +0.5칸,tower,cannon,splash,add,0.5,3
+laser_ramp,과충전,레이저 타워 피해 증가 속도 +50%,tower,laser,ramp,mul,1.5,3
+laser_range,집광 렌즈,레이저 타워 사거리 +15%,tower,laser,range,mul,1.15,3
+ice_slow,혹한,얼음 타워 둔화 +10%p,tower,ice,slow_ratio,add,0.1,3
+ice_range,넓은 한기,얼음 타워 사거리 +15%,tower,ice,range,mul,1.15,3
+heal_up,축복의 샘,회복 타워 회복량 +40%,tower,heal,heal,mul,1.4,4
+all_rate,정비 완료,모든 타워 공격 속도 +10%,tower,all,interval,mul,0.9,3
+rune_chain,연쇄 룬,공격이 근처 적 1명에게 더 튐,rune,all,extra_targets,add,1,3
+rune_splash,폭발 룬,맞은 적 주변 1칸에 폭발 피해,rune,all,splash,add,1,2
+rune_crit,치명 룬,15% 확률로 큰 피해,rune,all,crit_chance,add,0.15,3
+rune_ice_spike,얼음 가시 룬,얼음 타워도 피해 6을 줌,rune,ice,damage,add,6,3
