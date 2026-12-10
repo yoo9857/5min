@@ -1,0 +1,275 @@
+{
+	"base_oak": {
+		"slot": "base",
+		"files": [
+			"base_oak.png"
+		],
+		"size": [
+			444,
+			319
+		],
+		"sit": 0,
+		"center_x": 223.0,
+		"top": 245
+	},
+	"base_stone": {
+		"slot": "base",
+		"files": [
+			"base_stone.png"
+		],
+		"size": [
+			439,
+			322
+		],
+		"sit": 0,
+		"center_x": 219.0,
+		"top": 249
+	},
+	"base_crystal": {
+		"slot": "base",
+		"files": [
+			"base_crystal.png"
+		],
+		"size": [
+			449,
+			323
+		],
+		"sit": 0,
+		"center_x": 225.0,
+		"top": 249
+	},
+	"body_fire": {
+		"slot": "body",
+		"files": [
+			"body_fire.png"
+		],
+		"size": [
+			321,
+			480
+		],
+		"sit": 55,
+		"center_x": 160.0,
+		"top": 352,
+		"rune": 250,
+		"front": "body_fire_front.png"
+	},
+	"body_frost": {
+		"slot": "body",
+		"files": [
+			"body_frost.png"
+		],
+		"size": [
+			339,
+			446
+		],
+		"sit": 53,
+		"center_x": 175.0,
+		"top": 317,
+		"rune": 232,
+		"front": "body_frost_front.png"
+	},
+	"body_storm": {
+		"slot": "body",
+		"files": [
+			"body_storm.png"
+		],
+		"size": [
+			323,
+			446
+		],
+		"sit": 52,
+		"center_x": 161.0,
+		"top": 321,
+		"rune": 232,
+		"front": "body_storm_front.png"
+	},
+	"rune_chain": {
+		"slot": "rune",
+		"files": [
+			"rune_chain.png"
+		],
+		"size": [
+			138,
+			138
+		],
+		"sit": 0,
+		"center_x": 69.0
+	},
+	"rune_blast": {
+		"slot": "rune",
+		"files": [
+			"rune_blast.png"
+		],
+		"size": [
+			138,
+			138
+		],
+		"sit": 0,
+		"center_x": 69.0
+	},
+	"rune_crit": {
+		"slot": "rune",
+		"files": [
+			"rune_crit.png"
+		],
+		"size": [
+			137,
+			138
+		],
+		"sit": 0,
+		"center_x": 68.0
+	},
+	"weapon_crossbow": {
+		"slot": "weapon",
+		"files": [
+			"weapon_crossbow_s.png",
+			"weapon_crossbow_se.png",
+			"weapon_crossbow_e.png",
+			"weapon_crossbow_ne.png",
+			"weapon_crossbow_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			240
+		],
+		"sizes": [
+			[
+				250,
+				240
+			],
+			[
+				224,
+				235
+			],
+			[
+				271,
+				224
+			],
+			[
+				219,
+				239
+			],
+			[
+				249,
+				254
+			]
+		],
+		"mount_x": [
+			126,
+			93,
+			104,
+			105,
+			126
+		],
+		"sit": 0
+	},
+	"weapon_cannon": {
+		"slot": "weapon",
+		"files": [
+			"weapon_cannon_s.png",
+			"weapon_cannon_se.png",
+			"weapon_cannon_e.png",
+			"weapon_cannon_ne.png",
+			"weapon_cannon_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			302
+		],
+		"sizes": [
+			[
+				250,
+				302
+			],
+			[
+				276,
+				301
+			],
+			[
+				297,
+				278
+			],
+			[
+				283,
+				317
+			],
+			[
+				247,
+				320
+			]
+		],
+		"mount_x": [
+			125,
+			113,
+			122,
+			123,
+			124
+		],
+		"sit": 0
+	},
+	"weapon_crystal": {
+		"slot": "weapon",
+		"files": [
+			"weapon_crystal_s.png",
+			"weapon_crystal_se.png",
+			"weapon_crystal_e.png",
+			"weapon_crystal_ne.png",
+			"weapon_crystal_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			279
+		],
+		"sizes": [
+			[
+				250,
+				279
+			],
+			[
+				256,
+				267
+			],
+			[
+				336,
+				257
+			],
+			[
+				250,
+				277
+			],
+			[
+				247,
+				300
+			]
+		],
+		"mount_x": [
+			124,
+			115,
+			135,
+			118,
+			125
+		],
+		"sit": 0
+	}
+}

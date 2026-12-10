@@ -1,0 +1,27 @@
+{
+ "name": "props_detail",
+ "frame_w": 252,
+ "frame_h": 252,
+ "frame_count": 12,
+ "pivot": "bottom_center",
+ "anims": {
+  "idle": {
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "fps": 8,
+   "loop": true
+  }
+ }
+}

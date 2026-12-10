@@ -1,0 +1,125 @@
+{
+	"swordsman": {
+		"remove": "The little swordsman from the source image, IDENTICAL in every way, except that his SWORD IS COMPLETELY REMOVED: no blade, no cross-guard, no hilt, no pommel, no sword anywhere in the picture. His sword hand stays exactly where it is, still CLOSED IN A TIGHT FIST as if gripping an invisible thin rod (a small round hole shows through the curled fingers). Paint in whatever the sword was covering. Do not change his pose, face, hair, cape, clothes, his other hand, or the size and position of the figure.",
+		"pose": "The same little swordsman from the source image, same design, colours, outlines, painting style and size, now in a proud TRIUMPHANT HERO POSE with NO weapon at all: standing firmly facing down-right, his right arm raised high beside his head with the hand CLOSED IN A TIGHT FIST as if holding up an invisible sword handle that points straight up (a small round hole shows through the curled fingers), his left hand on his hip, confident grin, cape flowing. Full body, feet on the ground, the whole figure including the raised fist fits inside the frame with empty green around it.",
+		"extend": {
+			"ref": "art/build/ref_B_swordsman.png",
+			"rows": 2,
+			"frames": [
+				"idle_b",
+				"windup",
+				"swing",
+				"follow"
+			],
+			"existing": {
+				"idle": 0,
+				"impact": 5
+			},
+			"anims": {
+				"idle": {
+					"frames": [
+						"idle",
+						"idle_b"
+					],
+					"fps": 2,
+					"loop": true,
+					"durations": [
+						1.3,
+						1.0
+					]
+				},
+				"attack": {
+					"frames": [
+						"windup",
+						"swing",
+						"impact",
+						"follow"
+					],
+					"fps": 16,
+					"loop": false,
+					"durations": [
+						1.2,
+						0.8,
+						1.4,
+						1.3
+					],
+					"hit": 2
+				}
+			},
+			"sheet": "A sprite sheet of EXACTLY the character in the attached character reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 4 frames in 2 rows of 2, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, every figure standing on the same ground line, each figure alone with a wide empty green gap around it. The sword is ALWAYS in the same hand as in the reference and always fully visible, never cut off. 1) IDLE BREATHING IN - his calm idle stance exactly like the reference, sword held low at his side pointing down-forward, chest and shoulders lifted very slightly as he breathes in. 2) SLASH WIND-UP - weight on the back foot, torso twisted back, sword arm lifted high so the sword is raised behind his head, pointing up and back over his shoulder. 3) SLASH MID-SWING - torso twisting forward, sword arm sweeping forward and down, the sword pointing up and forward at about 45 degrees in front of him, cape flaring back. 4) SLASH FOLLOW-THROUGH - right after the strike, front knee bent and leaning forward, sword arm swung all the way down in front of his body, the sword pointing down toward the ground in front of him. No motion lines, no slash effects, no sparks (the game draws effects)."
+		},
+		"fix": {
+			"ref": "art/build/ref_B_swordsman.png",
+			"rows": 1,
+			"frames": [
+				"idle_c",
+				"thrust"
+			],
+			"replace": {
+				"thrust": 5
+			},
+			"sheet": "A sprite sheet of EXACTLY the character in the attached character reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 2 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, both standing on the same ground line, each figure alone with a wide empty green gap around it. The sword is always fully visible, never cut off. 1) IDLE - his calm idle stance exactly like the reference, the sword held low at his side in the hand on the right side of the picture. 2) SWORD THRUST - lunging forward with the front knee bent and an open shouting mouth. ANATOMY IS CRITICAL: his two arms come from his TWO DIFFERENT shoulders. The sword arm comes from the shoulder on the RIGHT side of the picture (the same hand that holds the sword in the idle) and is stretched straight forward, the sword pointing straight forward to the right at shoulder height. His other arm comes from the shoulder on the LEFT side of the picture and is pulled back behind him for balance with an open hand. Never draw both arms from the same shoulder. No motion lines, no slash effects, no sparks (the game draws effects)."
+		},
+		"head": "The little swordsman from the source image, IDENTICAL in every way, except that his HEAD IS COMPLETELY REMOVED (all the hair, face and ears), like a tailor's mannequin: only the collar of his tunic and the top of the cape remain, with a short skin-coloured neck stub. Paint in the cape, collar and anything that was behind the head. Do not change his body, arms, hands, legs, cape, or the size and position of the figure.",
+		"face": "The little swordsman's HEAD ONLY, exactly as in the source image: the same hair, face, ears and expression, at the same size and position. ERASE EVERYTHING ELSE to the flat green background: the neck, the collar, the cape, the tunic, the arms, the hands, the body, the legs and the sword. The head ends at the chin and jaw line. Do not move, resize, tilt or redraw the head.",
+		"heads": {
+			"neutral": 0,
+			"shout": 5,
+			"focus": 7
+		}
+	},
+	"mage": {
+		"remove": "The little mage girl from the source image, IDENTICAL in every way, except that her STAFF IS COMPLETELY REMOVED: no wooden shaft, no crystal, no wrapping, no magic sparkles, no staff anywhere in the picture. Her staff hand stays exactly where it is, still CLOSED IN A FIST as if gripping an invisible thin rod (a small round hole shows through the curled fingers). Paint in the robe, boots, braid and anything else the staff was covering. Do not change her pose, face, hat, hair, robe, her other hand, or the size and position of the figure.",
+		"pose": "The same little mage girl from the source image, same design, colours, outlines, painting style and size, now in a cheerful TRIUMPHANT POSE with NO staff and NO weapon at all: standing facing down-right, her right arm raised high beside her hat with the hand CLOSED IN A FIST as if holding up an invisible staff that points straight up (a small round hole shows through the curled fingers), her left hand making a small happy fist near her chest, big smile, braid swinging. Full body, feet on the ground, the whole figure including the raised fist fits inside the frame with empty green around it.",
+		"extend": {
+			"ref": "art/build/ref_B_mage.png",
+			"rows": 1,
+			"frames": [
+				"idle_b",
+				"raise",
+				"recover"
+			],
+			"existing": {
+				"idle": 0,
+				"cast": 5
+			},
+			"anims": {
+				"idle": {
+					"frames": [
+						"idle",
+						"idle_b"
+					],
+					"fps": 2,
+					"loop": true,
+					"durations": [
+						1.3,
+						1.0
+					]
+				},
+				"attack": {
+					"frames": [
+						"raise",
+						"cast",
+						"recover"
+					],
+					"fps": 12,
+					"loop": false,
+					"durations": [
+						1.3,
+						1.4,
+						1.3
+					],
+					"hit": 1
+				}
+			},
+			"sheet": "A sprite sheet of EXACTLY the character in the attached character reference (the little mage girl: long pink braided hair, purple pointed wizard hat with a gold star, purple robe with gold trim, a wooden staff topped with a cyan crystal), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 3 frames in ONE row, left to right, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, every figure standing on the same ground line, each figure alone with a wide empty green gap around it. The staff is ALWAYS in the same hand as in the reference and always fully visible, never cut off. 1) IDLE BREATHING IN - her calm idle stance exactly like the reference, staff held upright at her side, shoulders lifted very slightly as she breathes in. 2) CAST WIND-UP - leaning back a little, staff arm raised high so the staff is lifted above her head and tilted back, crystal up. 3) CAST RECOVER - just after casting forward: bringing the staff back toward her body, the staff tilted forward at about 30 degrees, weight returning to both feet. No magic effects, no sparkles, no glow (the game draws effects)."
+		},
+		"head": "The little mage girl from the source image, IDENTICAL in every way, except that her HEAD IS COMPLETELY REMOVED together with the big witch hat and the long pink braid (all the hat, hair, braid, face and ears), like a tailor's mannequin: only the collar of her robe remains, with a short skin-coloured neck stub. Paint in the robe, collar and anything that was behind the head, hat and braid. Do not change her body, arms, hands, legs, robe, or the size and position of the figure.",
+		"face": "The little mage girl's HEAD ONLY, exactly as in the source image: the same big witch hat, hair, long pink braid, face, ears and expression, at the same size and position. ERASE EVERYTHING ELSE to the flat green background: the neck, the collar, the hood, the robe, the arms, the hands, the body, the legs and the staff. The head ends at the chin and jaw line. Do not move, resize, tilt or redraw the head, hat or braid.",
+		"heads": {
+			"neutral": 0,
+			"shout": 5,
+			"focus": 7
+		}
+	}
+}

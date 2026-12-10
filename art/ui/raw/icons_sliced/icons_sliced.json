@@ -1,0 +1,22 @@
+{
+ "name": "icons_sliced",
+ "frame_w": 388,
+ "frame_h": 412,
+ "frame_count": 7,
+ "pivot": "bottom_center",
+ "anims": {
+  "idle": {
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "fps": 8,
+   "loop": true
+  }
+ }
+}

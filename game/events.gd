@@ -11,12 +11,13 @@ signal circle_destroyed
 signal player_hp_changed(current: float, maximum: float)
 signal player_downed(player: Node)
 
-signal monster_killed(monster_id: String, position: Vector3, xp: int, gold: int)
+signal monster_killed(monster_id: String, position: Vector3, gold: int)
 signal boss_spawned(monster_id: String)
+signal boss_hp_changed(current: float, maximum: float)
 signal wave_started(label: String)
+## warnings: [{ name: 관문 이름, position: 관문 월드 위치 }], lead_sec: 웨이브 시작까지 남은 초
+signal gate_warning(warnings: Array[Dictionary], lead_sec: float)
 
-signal xp_changed(current: int, needed: int, level: int)
-signal level_up(new_level: int)
 
 signal gold_changed(gold: int)
 signal tower_built(tower_id: String, site_index: int)

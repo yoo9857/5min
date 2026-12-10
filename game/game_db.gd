@@ -1,19 +1,29 @@
 ## 런타임 데이터 (autoload: GameDB)
 ## - data/config/balance.json  : 손으로 고치는 설정값
 ## - data/generated/*.json     : tools/build_data.gd 가 CSV 에서 만든 검증된 압축 데이터 (직접 수정 금지)
+## - data/config/maps/<id>.json : 전투 맵 (balance 의 "map" 이 고른다)
 ## 빌드 단계에서 타입 검증이 끝났으므로 여기선 존재·교차 규칙만 확인하고, 문제 항목은 버리고 계속 진행한다.
 extends Node
 
 const TAG := "GameDB"
 const BALANCE_PATH := "res://data/config/balance.json"
 const GENERATED_DIR := "res://data/generated/"
+const MAP_DIR := "res://data/config/maps/"
 
 var balance: Dictionary = {}
 var classes: Dictionary = {}
 var monsters: Dictionary = {}
 var waves: Array = []
 var upgrades: Array = []
+## 조립형 히어로 타워 (docs/DESIGN_TOWER_CRAFT.md)
+var tower_parts: Dictionary = {}
+## 용사 무기 (로비 [무기] 탭) · 무기 종류 (손에 든 길이 · 휘두르기 · 발사 위치, docs/DESIGN_HERO_EQUIP.md)
+var weapons: Dictionary = {}
+var weapon_types: Dictionary = {}
+var hero_towers: Dictionary = {}
+var part_sets: Array = []
 var towers: Dictionary = {}
+var map_layout: MapLayout = MapLayout.new()
 var load_errors: PackedStringArray = []
 
 
@@ -26,12 +36,30 @@ func reload() -> bool:
 	balance = _read_dict(BALANCE_PATH)
 	classes = _read_dict(GENERATED_DIR + "classes.json")
 	monsters = _read_dict(GENERATED_DIR + "monsters.json")
+	map_layout = _load_map(str(balance.get("map", "")))
 	waves = _read_list(GENERATED_DIR + "waves.json").filter(_wave_ok)
-	upgrades = _read_list(GENERATED_DIR + "upgrades.json")
 	towers = _read_dict(GENERATED_DIR + "towers.json")
+	upgrades = _read_list(GENERATED_DIR + "upgrades.json").filter(_card_ok)
+	tower_parts = _read_dict(GENERATED_DIR + "tower_parts.json")
+	for id: String in tower_parts.keys():
+		if not _part_ok(id, tower_parts[id]):
+			tower_parts.erase(id)
+	hero_towers = _read_dict(GENERATED_DIR + "hero_towers.json")
+	for id: String in hero_towers.keys():
+		if not _hero_ok(id, hero_towers[id]):
+			hero_towers.erase(id)
+	part_sets = _read_list(GENERATED_DIR + "part_sets.json").filter(_set_ok)
+	weapon_types = _read_dict(GENERATED_DIR + "weapon_types.json")
+	weapons = _read_dict(GENERATED_DIR + "weapons.json")
+	for id: String in weapons.keys():
+		if not _weapon_ok(id, weapons[id]):
+			weapons.erase(id)
+	for id: String in classes:
+		_starter_ok(id)
 	if load_errors.is_empty():
-		GameLog.info(TAG, "데이터 로드: 직업 %d, 몬스터 %d, 웨이브 %d, 카드 %d, 타워 %d"
-				% [classes.size(), monsters.size(), waves.size(), upgrades.size(), towers.size()])
+		GameLog.info(TAG, "데이터 로드: 직업 %d, 몬스터 %d, 웨이브 %d, 카드 %d, 타워 %d, 맵 '%s' 관문 %d"
+				% [classes.size(), monsters.size(), waves.size(), upgrades.size(), towers.size(),
+				map_layout.map_name, map_layout.gates.size()])
 	else:
 		GameLog.warn(TAG, "데이터 문제 %d건 — 해당 항목 제외하고 진행" % load_errors.size())
 	return load_errors.is_empty()
@@ -63,6 +91,15 @@ func get_class_def(id: String) -> Dictionary:
 		return classes[id]
 	GameLog.error(TAG, "알 수 없는 직업 '%s'" % id)
 	return classes.values()[0] if not classes.is_empty() else {}
+
+
+## 그 직업의 기본 무기 id (weapons.csv starter). 아무것도 안 꼈을 때 손에 든다. 없으면 "".
+func starter_weapon(class_id: String) -> String:
+	for id: String in weapons:
+		var w: Dictionary = weapons[id]
+		if str(w.get("class", "")) == class_id and bool(w.get("starter", false)):
+			return id
+	return ""
 
 
 func get_monster(id: String) -> Dictionary:
@@ -103,12 +140,90 @@ func _read_list(path: String) -> Array:
 	return []
 
 
+func _load_map(id: String) -> MapLayout:
+	if id == "":
+		_fail("balance.map 이 없음 — 전투 맵을 고를 수 없음")
+		return MapLayout.new()
+	var layout := MapLayout.from_dict(_read_dict(MAP_DIR + id + ".json"), id)
+	if not layout.is_valid():
+		_fail("맵 '%s' 에 쓸 수 있는 관문이 없음" % id)
+	return layout
+
+
 ## CSV 한 줄 검사로는 못 잡는 교차 규칙
 func _wave_ok(e: Variant) -> bool:
 	if not (e is Dictionary) or not monsters.has(e.get("monster", "")):
 		return _fail("웨이브 몬스터 없음: %s" % str(e))
 	if float(e.get("end", 0)) <= float(e.get("start", 0)):
 		return _fail("웨이브 end ≤ start: %s" % str(e))
+	if not map_layout.knows_gate_key(str(e.get("gate", ""))):
+		return _fail("웨이브 관문 '%s' 이 맵에 없음 (all / random / 관문 id): %s" % [e.get("gate", ""), str(e)])
+	return true
+
+
+func _card_ok(c: Variant) -> bool:
+	if not (c is Dictionary):
+		return _fail("보급 카드 형식 오류: %s" % str(c))
+	var target := str(c.get("target", ""))
+	if target != UpgradeSystem.ALL and not towers.has(target):
+		return _fail("보급 카드 '%s' 대상 '%s' 이 타워 표에 없음 (all 또는 타워 id)" % [c.get("id", "?"), target])
+	return true
+
+
+func _part_ok(id: String, p: Variant) -> bool:
+	if not (p is Dictionary):
+		return _fail("부품 '%s' 형식 오류" % id)
+	var errors := PackedStringArray()
+	TowerCraft.parse_mods(str(p.get("mods", "")), errors)
+	if not errors.is_empty():
+		return _fail("부품 '%s' mods 오류: %s" % [id, " / ".join(errors)])
+	if str(p.get("slot", "")) == "weapon" and not (str(p.get("attack", "")) in TowerCraft.ATTACKS):
+		return _fail("타워 무기 '%s' 의 attack 이 없거나 틀림 (%s)" % [id, ", ".join(TowerCraft.ATTACKS)])
+	return true
+
+
+## 히어로 타워의 처음 부품은 그 부위의 부품이어야 한다 (받침 칸에 몸체 금지)
+func _hero_ok(id: String, h: Variant) -> bool:
+	if not (h is Dictionary):
+		return _fail("히어로 타워 '%s' 형식 오류" % id)
+	for slot: String in TowerCraft.SLOTS:
+		var part: Variant = tower_parts.get(str(h.get(slot, "")))
+		if not (part is Dictionary) or str(part.get("slot", "")) != slot:
+			return _fail("히어로 타워 '%s' 의 %s 칸에 %s 부품이 아님: '%s'" % [id, slot, slot, h.get(slot, "")])
+	return true
+
+
+func _weapon_ok(id: String, w: Variant) -> bool:
+	if not (w is Dictionary) or not classes.has(str((w as Dictionary).get("class", ""))):
+		return _fail("무기 '%s' 의 용사(class)가 없음" % id)
+	if not weapon_types.has(str((w as Dictionary).get("type", ""))):
+		return _fail("무기 '%s' 의 종류(type)가 weapon_types 에 없음" % id)
+	var errors := PackedStringArray()
+	TowerCraft.parse_mods(str(w.get("mods", "")), errors, HeroWeapons.STATS)
+	if not errors.is_empty():
+		return _fail("무기 '%s' mods 오류: %s" % [id, " / ".join(errors)])
+	return true
+
+
+## 직업마다 기본 무기(starter)가 꼭 하나 — 없으면 맨손 용사가 화면에 나오고, 둘이면 어느 것을 들지 모른다
+func _starter_ok(class_id: String) -> bool:
+	var n := 0
+	for id: String in weapons:
+		var w: Dictionary = weapons[id]
+		if str(w.get("class", "")) == class_id and bool(w.get("starter", false)):
+			n += 1
+	if n != 1:
+		return _fail("직업 '%s' 의 기본 무기(starter)가 %d개 (1개여야 함)" % [class_id, n])
+	return true
+
+
+func _set_ok(e: Variant) -> bool:
+	if not (e is Dictionary):
+		return _fail("조합 보너스 형식 오류: %s" % str(e))
+	var errors := PackedStringArray()
+	TowerCraft.parse_mods(str(e.get("mods", "")), errors)
+	if not errors.is_empty():
+		return _fail("조합 보너스 '%s' mods 오류: %s" % [e.get("id", "?"), " / ".join(errors)])
 	return true
 
 

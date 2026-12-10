@@ -1,0 +1,225 @@
+## 조립형 히어로 타워 그림 (docs/DESIGN_TOWER_CRAFT.md 3장). art/parts/parts.json 의 이음점으로 받침 · 몸체 · 타워 무기 · 룬을 쌓는다.
+## 로비 조립 화면(TowerAssembly)과 전투(이 노드)가 같은 layout() 을 쓴다 → 두 곳의 모습이 같다.
+## 무기는 8방향: 그림 5방향(s · se · e · ne · n) + 왼쪽 3방향은 좌우 반전. aim() 으로 몬스터 쪽, fire() 로 반동.
+## 지을 때 play_build() — 받침 → 몸체 → 무기 → 룬이 차례로 떨어져 쌓인다.
+## 몸체는 두 장: 전체(body) + 앞 난간·앞벽만 오린 그림(front, parts.json body.front). 무기를 그 사이에 그린다.
+class_name TowerArt
+extends Node3D
+
+const PARTS_DIR := "res://art/parts/"
+const META_PATH := "res://art/parts/parts.json"
+const SLOTS: Array[String] = ["base", "body", "weapon", "rune"]
+## 그리는 순서: 무기 받침대가 몸체의 앞 난간(front) 뒤에 앉아 성벽 안에 들어간 것처럼 보이게
+const LAYERS: Array[String] = ["base", "body", "weapon", "front", "rune"]
+## 8방향(동쪽부터 시계방향: 동 · 남동 · 남 · 남서 · 서 · 북서 · 북 · 북동) → [그림 칸(s=0 se=1 e=2 ne=3 n=4), 좌우 반전]
+const DIR_FRAMES := [[2, false], [1, false], [0, false], [1, true], [2, true], [3, true], [4, false], [3, false]]
+const SOUTH := 2
+## 층마다 카메라 쪽으로 더 당기는 거리 (같은 평면 깜빡임 방지 + 룬이 맨 앞)
+const LAYER_PULL := 0.035
+const RECOIL_PX := 16.0
+const RECOIL_SEC := 0.1
+const RUNE_BOB_PX := 7.0
+const RUNE_BOB_SPEED := 2.2
+const DROP_PX := 320.0
+const DROP_SEC := 0.24
+const DROP_STAGGER := 0.13
+const SQUASH := Vector2(1.16, 0.84)
+
+static var _meta: Dictionary = {}
+static var _meta_loaded := false
+
+var pull := 0.0
+var _layers: Dictionary = {}
+var _rest: Dictionary = {}
+var _equipped: Dictionary = {}
+var _dir := SOUTH
+var _recoil_t := 0.0
+var _t := 0.0
+
+
+static func meta() -> Dictionary:
+	if not _meta_loaded:
+		_meta_loaded = true
+		var data: Variant = JsonIO.read(META_PATH)["data"] if FileAccess.file_exists(META_PATH) else null
+		_meta = data if data is Dictionary else {}
+	return _meta
+
+
+## 부품 그림이 바뀌었을 때 (개발용 자동 갱신)
+static func clear_cache() -> void:
+	_meta_loaded = false
+
+
+## 조립 위치: 각 부위 그림 바닥(룬은 중심)의 높이, 받침 바닥에서 위로 픽셀. 부품이나 이음점이 없으면 빈 사전.
+static func layout(equipped: Dictionary) -> Dictionary:
+	var m := meta()
+	for slot: String in SLOTS:
+		if not m.has(str(equipped.get(slot, ""))):
+			return {}
+	var base: Dictionary = m[equipped["base"]]
+	var body: Dictionary = m[equipped["body"]]
+	var weapon: Dictionary = m[equipped["weapon"]]
+	var y_body := float(base["top"]) - float(body["sit"])
+	return {
+		"base": 0.0, "body": y_body,
+		"weapon": y_body + float(body["top"]) - float(weapon["sit"]),
+		"rune": y_body + float(body["rune"]),
+	}
+
+
+## 무기 꼭대기까지의 전체 높이 (픽셀)
+static func total_height(equipped: Dictionary) -> float:
+	var lay := layout(equipped)
+	if lay.is_empty():
+		return 0.0
+	var sizes: Array = (meta()[equipped["weapon"]] as Dictionary).get("sizes", [[0, 0]])
+	var tallest := 0.0
+	for sz: Variant in sizes:
+		tallest = maxf(tallest, float(sz[1]))
+	return float(lay["weapon"]) + tallest
+
+
+## 부품 그림 (무기는 frame = 방향 칸)
+static func texture(part_id: String, frame: int = 0) -> Texture2D:
+	var entry: Dictionary = meta().get(part_id, {})
+	var files: Array = entry.get("files", [])
+	if files.is_empty():
+		return null
+	var path := PARTS_DIR + str(files[clampi(frame, 0, files.size() - 1)])
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## 부품 그림에서 기둥 가운데(center_x)가 그림 가운데에서 얼마나 떨어져 있나 (픽셀). 장식이 한쪽으로 튀어나와도 탑 축을 맞춘다.
+static func center_offset(part_id: String) -> float:
+	var entry: Dictionary = meta().get(part_id, {})
+	var sz: Array = entry.get("size", [0, 0])
+	return float(sz[0]) * 0.5 - float(entry.get("center_x", float(sz[0]) * 0.5))
+
+
+## 몸체의 앞 난간 그림 (없으면 null — 그러면 무기가 몸체 위에 그냥 얹힌다)
+static func front_texture(body_id: String) -> Texture2D:
+	var file := str((meta().get(body_id, {}) as Dictionary).get("front", ""))
+	var path := PARTS_DIR + file
+	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else null
+
+
+## 무기 그림에서 회전축(받침대 가운데)이 그림 가운데에서 얼마나 떨어져 있나 (픽셀, 반전 반영)
+static func mount_offset(part_id: String, frame: int, flipped: bool) -> float:
+	var entry: Dictionary = meta().get(part_id, {})
+	var sizes: Array = entry.get("sizes", [])
+	var mounts: Array = entry.get("mount_x", [])
+	if frame >= sizes.size() or frame >= mounts.size():
+		return 0.0
+	var off := float(sizes[frame][0]) * 0.5 - float(mounts[frame])
+	return -off if flipped else off
+
+
+## 월드 방향(xz) → 8방향 번호 (0 동, 2 남 = 화면 아래, 4 서, 6 북 = 화면 위)
+static func dir_index(world_dir: Vector3) -> int:
+	if Vector2(world_dir.x, world_dir.z).length() < 0.001:
+		return SOUTH
+	return posmod(roundi(atan2(world_dir.z, world_dir.x) / (PI / 4.0)), 8)
+
+
+func build(equipped: Dictionary, world_height: float) -> bool:
+	var total := total_height(equipped)
+	if total <= 0.0:
+		return false
+	_equipped = equipped.duplicate()
+	var pixel := world_height / total
+	var lay := layout(equipped)
+	var grade := SpriteVisual.world_grade()
+	for slot: String in LAYERS:
+		var s := Sprite3D.new()
+		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		s.shaded = false
+		s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		s.pixel_size = pixel
+		s.modulate = grade
+		add_child(s)
+		_layers[slot] = s
+	for slot: String in ["base", "body", "front", "rune"]:
+		var s: Sprite3D = _layers[slot]
+		s.texture = front_texture(str(equipped["body"])) if slot == "front" else texture(str(equipped[slot]))
+		var h := float(s.texture.get_height()) if s.texture != null else 0.0
+		var y := float(lay["body" if slot == "front" else slot]) + (0.0 if slot == "rune" else h * 0.5)
+		_rest[slot] = Vector2(center_offset(str(equipped["body" if slot == "front" else slot])), y)
+		s.offset = _rest[slot]
+	_rest["weapon_y"] = float(lay["weapon"])
+	_apply_weapon()
+	return true
+
+
+func aim(world_dir: Vector3) -> void:
+	var d := dir_index(world_dir)
+	if d != _dir:
+		_dir = d
+		_apply_weapon()
+
+
+func facing() -> int:
+	return _dir
+
+
+func fire() -> void:
+	_recoil_t = RECOIL_SEC
+
+
+## 지을 때: 받침 → 몸체 → 무기 → 룬이 위에서 떨어져 쿵 하고 끼워진다
+func play_build() -> void:
+	for i: int in LAYERS.size():
+		var s: Sprite3D = _layers[LAYERS[i]]
+		var rest: Vector2 = s.offset
+		s.offset = rest + Vector2(0, DROP_PX)
+		s.modulate.a = 0.0
+		s.scale = Vector3.ONE
+		var tw := create_tween()
+		tw.tween_interval(DROP_STAGGER * _drop_order(LAYERS[i]))
+		tw.tween_property(s, "modulate:a", 1.0, DROP_SEC * 0.4)
+		tw.parallel().tween_property(s, "offset", rest, DROP_SEC).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(s, "scale", Vector3(SQUASH.x, SQUASH.y, 1.0), 0.06)
+		tw.tween_property(s, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## 앞 난간은 몸체와 같이 떨어진다
+static func _drop_order(layer: String) -> int:
+	return SLOTS.find("body" if layer == "front" else layer)
+
+
+func _apply_weapon() -> void:
+	var s: Sprite3D = _layers.get("weapon")
+	if s == null:
+		return
+	var frame: int = DIR_FRAMES[_dir][0]
+	var flipped: bool = DIR_FRAMES[_dir][1]
+	s.texture = texture(str(_equipped["weapon"]), frame)
+	s.flip_h = flipped
+	var h := float(s.texture.get_height()) if s.texture != null else 0.0
+	_rest["weapon"] = Vector2(mount_offset(str(_equipped["weapon"]), frame, flipped), float(_rest["weapon_y"]) + h * 0.5)
+	s.offset = _rest["weapon"]
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	var rune: Sprite3D = _layers.get("rune")
+	if rune != null and _rest.has("rune"):
+		rune.offset.y = (_rest["rune"] as Vector2).y + sin(_t * RUNE_BOB_SPEED) * RUNE_BOB_PX
+	var weapon: Sprite3D = _layers.get("weapon")
+	if weapon != null and _rest.has("weapon") and _recoil_t > 0.0:
+		_recoil_t = maxf(0.0, _recoil_t - delta)
+		var a := float(_dir) * PI / 4.0
+		var back := -Vector2(cos(a), -sin(a)) * RECOIL_PX * (_recoil_t / RECOIL_SEC)
+		weapon.offset = (_rest["weapon"] as Vector2) + back
+	_pull_layers()
+
+
+func _pull_layers() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not is_inside_tree():
+		return
+	var to_cam := (cam.global_position - global_position).normalized()
+	for i: int in LAYERS.size():
+		var s: Sprite3D = _layers.get(LAYERS[i])
+		if s != null:
+			s.position = to_cam * (pull + LAYER_PULL * i)

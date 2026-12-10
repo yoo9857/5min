@@ -1,6 +1,6 @@
 {
 	"_comment": "CSV 테이블 규칙. 테이블 순서 = 빌드 순서 (ref 로 참조되는 테이블이 먼저).",
-	"version": 1,
+	"version": 2,
 	"tables": {
 		"classes": {
 			"output": "map", "key": "id",
@@ -28,7 +28,6 @@
 				"damage": { "type": "float", "min": 0 },
 				"attack_interval": { "type": "float", "min": 0.05 },
 				"attack_range": { "type": "float", "min": 0 },
-				"xp": { "type": "int", "min": 0 },
 				"target": { "type": "enum", "values": ["circle", "player"] },
 				"radius": { "type": "float", "min": 0.1, "max": 5 },
 				"color": { "type": "color", "required": false, "default": "#ffffff" },
@@ -46,7 +45,8 @@
 				"interval": { "type": "float", "min": 0.1 },
 				"count": { "type": "int", "min": 1, "max": 50 },
 				"once": { "type": "bool", "required": false, "default": false },
-				"label": { "type": "string", "required": false, "default": "" }
+				"label": { "type": "string", "required": false, "default": "" },
+				"gate": { "type": "string", "required": false, "default": "all" }
 			}
 		},
 		"towers": {
@@ -54,13 +54,89 @@
 			"columns": {
 				"id": { "type": "string" },
 				"name": { "type": "string" },
+				"kind": { "type": "enum", "values": ["basic", "hero"] },
+				"order": { "type": "int", "min": 0, "required": false, "default": 99 },
+				"attack": { "type": "enum", "values": ["single", "splash", "beam", "heal", "slow"] },
 				"cost": { "type": "int", "min": 1 },
 				"range": { "type": "float", "min": 0.5, "max": 12 },
 				"damage": { "type": "float", "min": 0 },
 				"interval": { "type": "float", "min": 0.05 },
+				"splash": { "type": "float", "min": 0, "max": 6, "required": false, "default": 0 },
+				"ramp": { "type": "float", "min": 0, "max": 2, "required": false, "default": 0 },
+				"heal": { "type": "float", "min": 0, "required": false, "default": 0 },
 				"slow_ratio": { "type": "float", "min": 0, "max": 0.9, "required": false, "default": 0 },
 				"slow_sec": { "type": "float", "min": 0, "required": false, "default": 0 },
 				"color": { "type": "color", "required": false, "default": "#ffffff" }
+			}
+		},
+		"weapon_types": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"hands": { "type": "enum", "values": ["one", "two"] },
+				"length": { "type": "float", "min": 0.1, "max": 1.5 },
+				"grip": { "type": "float", "min": 0, "max": 1 },
+				"muzzle": { "type": "enum", "values": ["none", "tip"] },
+				"trail": { "type": "bool", "required": false, "default": false }
+			}
+		},
+		"weapons": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"class": { "type": "ref", "table": "classes" },
+				"type": { "type": "ref", "table": "weapon_types" },
+				"rarity": { "type": "enum", "values": ["common", "rare", "epic", "legend"] },
+				"starter": { "type": "bool", "required": false, "default": false },
+				"art": { "type": "string", "required": false, "default": "" },
+				"scale": { "type": "float", "min": 0.3, "max": 2.5, "required": false, "default": 1 },
+				"glow": { "type": "color", "required": false, "default": "#ffd27a" },
+				"mods": { "type": "string", "required": false, "default": "" },
+				"desc": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"tower_parts": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"slot": { "type": "enum", "values": ["base", "body", "weapon", "rune"] },
+				"name": { "type": "string" },
+				"rarity": { "type": "enum", "values": ["common", "rare", "epic", "legend"] },
+				"attack": { "type": "string", "required": false, "default": "" },
+				"element": { "type": "string", "required": false, "default": "" },
+				"mods": { "type": "string", "required": false, "default": "" },
+				"desc": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"hero_towers": {
+			"output": "map", "key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"rarity": { "type": "enum", "values": ["common", "rare", "epic", "legend"] },
+				"cost": { "type": "int", "min": 1 },
+				"range": { "type": "float", "min": 0.5, "max": 12 },
+				"damage": { "type": "float", "min": 0 },
+				"interval": { "type": "float", "min": 0.05 },
+				"slow_sec": { "type": "float", "min": 0, "required": false, "default": 0 },
+				"base": { "type": "ref", "table": "tower_parts" },
+				"body": { "type": "ref", "table": "tower_parts" },
+				"weapon": { "type": "ref", "table": "tower_parts" },
+				"rune": { "type": "ref", "table": "tower_parts" },
+				"color": { "type": "color", "required": false, "default": "#ffffff" }
+			}
+		},
+		"part_sets": {
+			"output": "list",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"body": { "type": "ref", "table": "tower_parts" },
+				"weapon": { "type": "ref", "table": "tower_parts" },
+				"mods": { "type": "string" },
+				"desc": { "type": "string", "required": false, "default": "" }
 			}
 		},
 		"upgrades": {
@@ -69,7 +145,9 @@
 				"id": { "type": "string" },
 				"name": { "type": "string" },
 				"desc": { "type": "string" },
-				"stat": { "type": "enum", "values": ["max_hp", "move_speed", "damage", "attack_interval", "attack_range", "projectile_speed", "projectile_count", "pierce"] },
+				"kind": { "type": "enum", "values": ["tower", "rune"] },
+				"target": { "type": "string" },
+				"stat": { "type": "enum", "values": ["damage", "interval", "range", "slow_ratio", "slow_sec", "extra_targets", "splash", "crit_chance", "ramp", "heal"] },
 				"op": { "type": "enum", "values": ["add", "mul"] },
 				"value": { "type": "float" },
 				"max_stack": { "type": "int", "min": 1, "max": 20 }

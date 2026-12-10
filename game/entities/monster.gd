@@ -6,6 +6,7 @@ const HIT_FLASH_SEC := 0.08
 const SPRITE_HEIGHT_PER_RADIUS := 4.5
 const ATTACK_POSE_SEC := 0.35
 const HIT_TINT := Color(1.0, 0.55, 0.55)
+const WAYPOINT_REACH := 0.6
 
 var monster_id: String = ""
 var hit_radius: float = 0.5
@@ -20,13 +21,18 @@ var _target: Node3D
 var _retarget_cd := 0.0
 var _mesh: MeshInstance3D
 var _sprite: SpriteVisual
+var _shadow: MeshInstance3D
 var _visual_id := ""
 var _slow_ratio := 0.0
 var _slow_t := 0.0
+var _path := PackedVector2Array()
+var _path_i := 0
+var _aggro_radius := 0.0
 
 
 ## hp_mult: 시간이 지날수록 강해지는 보정
-func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float) -> void:
+## path: 관문에서 마법진까지 걸어갈 길 (비어 있으면 바로 목표로). 용사를 노리는 몬스터는 aggro_radius 안에 용사가 오면 길을 버리고 쫓는다.
+func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := PackedVector2Array(), aggro_radius := 0.0) -> void:
 	monster_id = id
 	_def = def
 	max_hp = float(def.get("max_hp", 1.0)) * maxf(0.1, hp_mult)
@@ -37,12 +43,16 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float) -> void:
 	_slow_ratio = 0.0
 	_slow_t = 0.0
 	_target = null
+	_path = path
+	_path_i = 1 if path.size() > 1 else path.size()
+	_aggro_radius = aggro_radius
 	_alive = true
 	_build_visual()
 	global_position = pos
 	add_to_group("monsters")
 	if def.get("is_boss", false):
 		Events.boss_spawned.emit(id)
+		Events.boss_hp_changed.emit(hp, max_hp)
 
 
 func on_despawn() -> void:
@@ -54,6 +64,10 @@ func on_despawn() -> void:
 
 func is_alive() -> bool:
 	return _alive
+
+
+func is_marching() -> bool:
+	return _path_i < _path.size()
 
 
 ## 여러 감속이 겹치면 가장 강한 것만 적용
@@ -74,13 +88,15 @@ func take_damage(amount: float, _source: Node = null) -> void:
 		return
 	hp -= amount
 	_flash = HIT_FLASH_SEC
+	if _def.get("is_boss", false):
+		Events.boss_hp_changed.emit(maxf(0.0, hp), max_hp)
 	if hp <= 0.0:
 		_die()
 
 
 func _die() -> void:
 	_alive = false
-	Events.monster_killed.emit(monster_id, global_position, int(_def.get("xp", 0)), int(_def.get("gold", 0)))
+	Events.monster_killed.emit(monster_id, global_position, int(_def.get("gold", 0)))
 	ObjectPool.release_self(self)
 
 
@@ -93,6 +109,12 @@ func _physics_process(delta: float) -> void:
 	if _retarget_cd <= 0.0 or not _is_valid_target(_target):
 		_target = _pick_target()
 		_retarget_cd = 0.5
+	if is_marching():
+		if _sees_player():
+			_path_i = _path.size()
+		else:
+			_march(delta)
+			return
 	if _target == null:
 		return
 	var to_target := _target.global_position - global_position
@@ -102,6 +124,7 @@ func _physics_process(delta: float) -> void:
 		_sprite.face(to_target.x)
 	if to_target.length() > reach:
 		global_position += to_target.normalized() * current_speed() * delta
+		_snap_to_ground()
 		return
 	_attack_cd -= delta
 	if _attack_cd <= 0.0:
@@ -109,6 +132,29 @@ func _physics_process(delta: float) -> void:
 		_target.take_damage(float(_def.get("damage", 0.0)), self)
 		if _sprite != null:
 			_sprite.play_once(&"attack", ATTACK_POSE_SEC)
+
+
+func _march(delta: float) -> void:
+	var goal := _path[_path_i]
+	var to_goal := Vector2(goal.x - global_position.x, goal.y - global_position.z)
+	if to_goal.length() <= WAYPOINT_REACH:
+		_path_i += 1
+		return
+	if _sprite != null:
+		_sprite.face(to_goal.x)
+	var step := to_goal.normalized() * minf(current_speed() * delta, to_goal.length())
+	global_position += Vector3(step.x, 0.0, step.y)
+	_snap_to_ground()
+
+
+func _snap_to_ground() -> void:
+	global_position.y = GameDB.map_layout.height_at(Vector2(global_position.x, global_position.z))
+
+
+func _sees_player() -> bool:
+	if _aggro_radius <= 0.0 or _target == null or not _target.is_in_group("players"):
+		return false
+	return global_position.distance_to(_target.global_position) <= _aggro_radius
 
 
 ## target 이 "player" 면 가장 가까운 살아있는 용사, 없으면 마법진으로.
@@ -137,7 +183,7 @@ func _update_flash(delta: float) -> void:
 	if _flash > 0.0:
 		_flash -= delta
 		if _sprite != null:
-			_sprite.modulate = HIT_TINT if _flash > 0.0 else Color.WHITE
+			_sprite.set_tint(HIT_TINT if _flash > 0.0 else Color.WHITE)
 		else:
 			Visuals.set_color(_mesh, Color.WHITE if _flash > 0.0 else _base_color)
 
@@ -145,11 +191,16 @@ func _update_flash(delta: float) -> void:
 func _build_visual() -> void:
 	if _visual_id != monster_id:
 		_visual_id = monster_id
-		_sprite = SpriteVisual.create(monster_id, hit_radius * SPRITE_HEIGHT_PER_RADIUS)
+		_sprite = SpriteVisual.create(monster_id, hit_radius * SPRITE_HEIGHT_PER_RADIUS * float(GameDB.bal("visual.monster_scale", 1.0)))
 		if _sprite != null:
 			add_child(_sprite)
+		if _shadow == null:
+			_shadow = Visuals.blob_shadow(1.0, 0.5)
+			add_child(_shadow)
+		_shadow.scale = Vector3.ONE * hit_radius * 2.4
 	if _sprite != null:
-		_sprite.modulate = Color.WHITE
+		_sprite.set_tint(Color.WHITE)
+		_sprite.set_alpha(1.0)
 		_sprite.set_base_anim(&"idle")
 		return
 	if _mesh == null:

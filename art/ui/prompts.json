@@ -1,0 +1,17 @@
+{
+	"_comment": "UI 키트 (tools/art/gen_ui.py). 스타일: 중세 판타지 돌·양피지 (style_ref 시안 B). raw/ 에 원본 → process 가 초록 배경을 지우고 오려서 icons/<이름>.png, kit/<이름>.png + kit/kit.json(9분할 여백 margin_px = [가로, 세로], flatten = 가운데 장식을 지울 방향 x/xy). from_sheet 가 있으면 생성하지 않고 그 시안에서 오린다. 같은 이름의 그림을 직접 넣으면(구매한 UI 팩 등) 코드 수정 없이 교체된다.",
+	"style_ref": "art/ui/raw/style/B_stone_parchment.png",
+	"palette": "Colour palette: warm grey castle stone, aged parchment yellow, worn gold trim, small touches of moss green and wax red.",
+	"icons": {
+		"prompt": "Exactly 7 icons in one row of 4 and one row of 3, in this order: 1) a knight's steel helmet with a small blue plume (character menu), 2) a small round stone castle tower with battlements and a banner (tower crafting menu), 3) two crossed swords over a round wooden shield with iron rim (battle menu), 4) a sword and a wooden magic staff crossed (weapon menu), 5) a wooden treasure chest bound with iron, glowing with magic light from the gap of its lid (gacha and shop menu), 6) a worn gold coin stamped with a crown, 7) a cut ruby-red gem in a small gold setting.",
+		"names": ["character", "tower", "battle", "weapon", "gacha", "coin", "gem"]
+	},
+	"kit": {
+		"panel": { "from_sheet": ["art/ui/raw/style/B_stone_parchment.png", [80, 15, 650, 555]], "size": [192, 192], "margin_px": [54, 54], "flatten": "xy" },
+		"button_dark": { "from_sheet": ["art/ui/raw/style/B_stone_parchment.png", [722, 318, 1458, 540]], "size": [360, 120], "margin_px": [60, 40], "flatten": "x" },
+		"chip": { "from_sheet": ["art/ui/raw/style/B_stone_parchment.png", [343, 592, 1192, 730]], "size": [240, 56], "margin_px": [34, 24], "flatten": "x" },
+		"button": { "aspect": "landscape", "size": [360, 120], "margin_px": [60, 40], "flatten": "", "prompt": "A wide empty primary action button: a carved grey stone slab completely plated with shining hammered gold in the centre, thick stone rim, small gold rivets at the four corners, warm glow. It must look clearly more important and brighter than a plain stone button. Plain centre with nothing on it." },
+		"tab_cell": { "aspect": "square", "size": [144, 144], "margin_px": [40, 40], "flatten": "xy", "prompt": "One empty square bottom-menu tab slot: a dark recessed carved stone tile with a thick grey stone rim and a thin dark inner shadow, slightly worn. Plain and empty, unlit." },
+		"tab_cell_active": { "aspect": "square", "size": [144, 144], "margin_px": [40, 40], "flatten": "xy", "prompt": "One empty square bottom-menu tab slot in its SELECTED state: the same carved stone tile but lit warm from inside, an aged parchment-coloured glowing centre and a bright worn-gold frame with small gold corner studs. Plain and empty." }
+	}
+}

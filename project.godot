@@ -4,14 +4,18 @@ config_version=5
 [application]
 
 config/name="5분만 버텨! (FIVE MINUTES : LITTLE HEROES)"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
+config/version="0.1.0"
 config/features=PackedStringArray("4.7", "Mobile")
 
 [autoload]
 
 GameLog="*res://core/game_log.gd"
+Router="*res://core/scene_router.gd"
+DevReload="*res://core/dev_reload.gd"
 Events="*res://game/events.gd"
 GameDB="*res://game/game_db.gd"
+Profile="*res://game/app/profile.gd"
 
 [display]
 

@@ -1,4 +1,9 @@
-﻿id,name,cost,range,damage,interval,slow_ratio,slow_sec,color
-# 기획서 07장: 초기 전투는 타워 2종만 검증
-fire,화염 타워,25,4.5,9,0.4,,,#ff7a3d
-ice,얼음 타워,20,4.0,0,0.5,0.45,1.0,#7fd6ff
+﻿id,name,kind,order,attack,cost,range,damage,interval,splash,ramp,heal,slow_ratio,slow_sec,color
+# kind: basic = 모두가 가진 기본 타워(출전 덱 5칸), hero = 뽑기로 얻는 히어로 타워(덱 3칸, 비쌈). order = 덱·버튼 순서
+# attack: single 가장 가까운 적 / splash 맞은 적 주변 splash 칸에 범위 피해 / beam 같은 적을 계속 쏘면 한 번에 ramp 씩 피해 증가(최대 3배)
+#         heal 범위 안 용사·마법진을 interval 마다 heal 만큼 회복 / slow 범위 안 적 전부 둔화
+arrow,화살 타워,basic,1,single,15,5.0,6,0.35,,,,,,#d9b36c
+cannon,캐논 타워,basic,2,splash,30,4.5,22,1.6,1.6,,,,,#8a8f99
+laser,레이저 타워,basic,3,beam,35,4.0,3,0.12,,0.15,,,,#ff5ad1
+ice,얼음 타워,basic,4,slow,20,4.0,0,0.5,,,,0.45,1.0,#7fd6ff
+heal,회복 타워,basic,5,heal,25,4.0,0,2.0,,,12,,,#7dff9a

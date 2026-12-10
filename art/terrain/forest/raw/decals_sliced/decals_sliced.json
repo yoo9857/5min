@@ -1,0 +1,23 @@
+{
+ "name": "decals_sliced",
+ "frame_w": 356,
+ "frame_h": 332,
+ "frame_count": 8,
+ "pivot": "bottom_center",
+ "anims": {
+  "idle": {
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "fps": 8,
+   "loop": true
+  }
+ }
+}

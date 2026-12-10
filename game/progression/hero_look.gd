@@ -1,0 +1,117 @@
+## 용사 겉모습 고르기 (docs/DESIGN_HERO_EQUIP.md 6장): 몸 · 얼굴 · 무기 세 겹을 한 사전으로 — 몸 프레임(art/sprites/<직업>_body),
+## 리그(rig.json: 프레임마다 손 자리 · 머리 자리, 대표 머리들), 손에 든 무기 그림 이음점.
+## 몸 세트가 없으면 빈 사전 (게임은 도형으로 대신), 장착 무기 그림이 없으면 그 직업의 기본 무기, 그것도 없으면 맨손. 모두 warn_once 만.
+class_name HeroLook
+extends RefCounted
+
+const TAG := "HeroLook"
+const SPRITE_DIR := "res://art/sprites/"
+const WEAPON_DIR := "res://art/weapons/"
+const WEAPON_META := "res://art/weapons/weapons.json"
+const BODY_SUFFIX := "_body"
+
+static var _rigs: Dictionary = {}
+static var _held: Dictionary = {}
+static var _held_loaded := false
+
+
+## 그 용사가 지금 손에 드는 무기 id: 장착한 무기(그 용사 전용일 때) → 그 직업의 기본 무기. 없으면 "".
+static func worn(class_id: String, equipped_id: String) -> String:
+	var w: Dictionary = GameDB.weapons.get(equipped_id, {})
+	if equipped_id != "" and str(w.get("class", "")) == class_id:
+		return equipped_id
+	return GameDB.starter_weapon(class_id)
+
+
+## 무기 그림 이음점 (art/weapons/weapons.json 항목: held, glow, size, grip, tip_y, end_y …). 없으면 빈 사전.
+static func held_meta(weapon_id: String) -> Dictionary:
+	if not _held_loaded:
+		_held_loaded = true
+		var data: Variant = JsonIO.read(WEAPON_META)["data"] if FileAccess.file_exists(WEAPON_META) else null
+		_held = data if data is Dictionary else {}
+	var def: Dictionary = GameDB.weapons.get(weapon_id, {})
+	var art := str(def.get("art", ""))
+	return _held.get(art if art != "" else weapon_id, {})
+
+
+## 손 리그: art/sprites/<직업>_body/rig.json 에 rig_fix.json 을 프레임 · 키 단위로 덮어쓴 것. 없으면 빈 사전.
+static func rig(class_id: String) -> Dictionary:
+	if _rigs.has(class_id):
+		return _rigs[class_id]
+	var dir := SPRITE_DIR + class_id + BODY_SUFFIX + "/"
+	var base: Variant = JsonIO.read(dir + "rig.json")["data"] if FileAccess.file_exists(dir + "rig.json") else null
+	var out: Dictionary = (base as Dictionary).duplicate(true) if base is Dictionary else {}
+	var fix: Variant = JsonIO.read(dir + "rig_fix.json")["data"] if FileAccess.file_exists(dir + "rig_fix.json") else null
+	if fix is Dictionary and not out.is_empty():
+		var f: Dictionary = fix
+		if f.has("fist"):
+			out["fist"] = f["fist"]
+		var frames: Dictionary = out.get("frames", {})
+		var fix_frames: Dictionary = f.get("frames", {})
+		for k: String in fix_frames:
+			var entry: Dictionary = frames.get(k, {})
+			entry.merge(fix_frames[k], true)
+			frames[k] = entry
+		out["frames"] = frames
+	_rigs[class_id] = out
+	return out
+
+
+## 그릴 것: { body: 스프라이트 id, dir: 몸 폴더, rig, weapon_id, held, weapon(무기 정의), type(종류 정의) }. 몸 세트가 없으면 빈 사전
+static func resolve(class_id: String, equipped_id: String) -> Dictionary:
+	var r := rig(class_id)
+	var body := class_id + BODY_SUFFIX
+	if r.is_empty() or SpriteVisual.frames_of(body).is_empty():
+		GameLog.warn_once("look-body:" + class_id, TAG, "'%s' 몸 세트 없음 → 도형 (tools/art/rig_heroes.py)" % class_id)
+		return {}
+	var wid := worn(class_id, equipped_id)
+	var held := held_meta(wid)
+	if held.is_empty() or held_texture(held) == null:
+		GameLog.warn_once("look-held:" + wid, TAG, "무기 '%s' 그림 없음 → 기본 무기 (tools/art/gen_weapons.py)" % wid)
+		wid = GameDB.starter_weapon(class_id)
+		held = held_meta(wid)
+	if held.is_empty() or held_texture(held) == null:
+		GameLog.warn_once("look-starter:" + class_id, TAG, "'%s' 기본 무기 그림도 없음 → 맨손" % class_id)
+		held = {}
+	var weapon: Dictionary = GameDB.weapons.get(wid, {})
+	return { "body": body, "dir": SPRITE_DIR + body + "/", "rig": r, "weapon_id": wid, "held": held, "weapon": weapon,
+			"type": GameDB.weapon_types.get(str(weapon.get("type", "")), {}) }
+
+
+## 몸 폴더 안의 그림 (대표 머리 · 머리 위 덮개 · 카드 초상). 없으면 null
+static func body_texture(look: Dictionary, file: String) -> Texture2D:
+	var path := str(look.get("dir", "")) + file
+	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else null
+
+
+## 카드 초상 (art/sprites/<직업>_body/portrait.png: 몸 · 머리 · 기본 무기를 합친 대기 모습). 없으면 null
+static func portrait(class_id: String) -> Texture2D:
+	var path := SPRITE_DIR + class_id + BODY_SUFFIX + "/portrait.png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+static func held_texture(held: Dictionary) -> Texture2D:
+	return _tex(str(held.get("held", "")))
+
+
+static func glow_texture(held: Dictionary) -> Texture2D:
+	return _tex(str(held.get("glow", "")))
+
+
+## 등급 빛: [색, 세기]. 세기는 balance equip.rarity_glow
+static func glow_of(weapon: Dictionary) -> Array:
+	var strengths: Dictionary = GameDB.bal("equip.rarity_glow", {})
+	var strength := float(strengths.get(str(weapon.get("rarity", "common")), 0.0))
+	return [Color.from_string(str(weapon.get("glow", "#ffffff")), Color.WHITE), strength]
+
+
+## 그림이 바뀌었을 때 (개발용 자동 갱신)
+static func clear_cache() -> void:
+	_rigs.clear()
+	_held.clear()
+	_held_loaded = false
+
+
+static func _tex(file: String) -> Texture2D:
+	var path := WEAPON_DIR + file
+	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else null
