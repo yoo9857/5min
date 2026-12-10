@@ -2,20 +2,15 @@
  "name": "swordsman",
  "frame_w": 608,
  "frame_h": 580,
- "frame_count": 10,
+ "frame_count": 17,
  "pivot": "bottom_center",
  "anims": {
   "idle": {
    "frames": [
-    0,
-    6
+    0
    ],
-   "fps": 2,
-   "loop": true,
-   "durations": [
-    1.3,
-    1.0
-   ]
+   "fps": 1,
+   "loop": true
   },
   "run": {
    "frames": [
@@ -43,6 +38,55 @@
     1.3
    ],
    "hit": 2
+  },
+  "idle_down": {
+   "frames": [
+    10
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_right": {
+   "frames": [
+    11
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_up_right": {
+   "frames": [
+    12
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_up": {
+   "frames": [
+    13
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_up_left": {
+   "frames": [
+    14
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_left": {
+   "frames": [
+    15
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_down_left": {
+   "frames": [
+    16
+   ],
+   "fps": 1,
+   "loop": true
   }
  },
  "pad": [
@@ -50,5 +94,15 @@
   160
  ],
  "recentered": true,
- "extended": 6
+ "extended": 6,
+ "directions": 10,
+ "keep_head": [
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16
+ ]
 }

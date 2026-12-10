@@ -1,0 +1,180 @@
+{
+	"source": "art/sprites/mage/frame_00.png",
+	"height_px": 405,
+	"palette": [
+		{
+			"name": "outline",
+			"hex": "#2b231a",
+			"lab": [
+				14.29,
+				2.22,
+				7.51
+			],
+			"share": 0.2395,
+			"rows": [
+				0.002,
+				0.995
+			]
+		},
+		{
+			"name": "hat_and_robe",
+			"hex": "#9f5766",
+			"lab": [
+				45.79,
+				31.5,
+				4.78
+			],
+			"share": 0.1708,
+			"rows": [
+				0.015,
+				0.862
+			]
+		},
+		{
+			"name": "hat_and_robe_shadow",
+			"hex": "#603643",
+			"lab": [
+				28.19,
+				20.69,
+				0.39
+			],
+			"share": 0.1092,
+			"rows": [
+				0.012,
+				0.859
+			]
+		},
+		{
+			"name": "staff_wood",
+			"hex": "#9f6936",
+			"lab": [
+				49.22,
+				16.34,
+				37.02
+			],
+			"share": 0.0796,
+			"rows": [
+				0.074,
+				0.983
+			]
+		},
+		{
+			"name": "hair",
+			"hex": "#e87b6c",
+			"lab": [
+				63.54,
+				40.61,
+				27.25
+			],
+			"share": 0.0777,
+			"rows": [
+				0.069,
+				0.741
+			]
+		},
+		{
+			"name": "boots_and_belt",
+			"hex": "#643f25",
+			"lab": [
+				30.29,
+				13.31,
+				22.27
+			],
+			"share": 0.0736,
+			"rows": [
+				0.069,
+				0.985
+			]
+		},
+		{
+			"name": "hair_shadow",
+			"hex": "#a84341",
+			"lab": [
+				42.36,
+				41.74,
+				22.39
+			],
+			"share": 0.0716,
+			"rows": [
+				0.074,
+				0.815
+			]
+		},
+		{
+			"name": "gold_trim_and_star",
+			"hex": "#e0aa41",
+			"lab": [
+				72.83,
+				9.68,
+				59.4
+			],
+			"share": 0.071,
+			"rows": [
+				0.079,
+				0.886
+			]
+		},
+		{
+			"name": "skin_and_skirt",
+			"hex": "#f2c488",
+			"lab": [
+				81.87,
+				8.9,
+				36.43
+			],
+			"share": 0.0562,
+			"rows": [
+				0.138,
+				0.867
+			]
+		},
+		{
+			"name": "crystal",
+			"hex": "#57bbb0",
+			"lab": [
+				70.05,
+				-32.01,
+				-2.98
+			],
+			"share": 0.0205,
+			"rows": [
+				0.309,
+				0.447
+			]
+		},
+		{
+			"name": "",
+			"hex": "#1e3d18",
+			"lab": [
+				22.42,
+				-19.98,
+				18.73
+			],
+			"share": 0.0181,
+			"rows": [
+				0.0,
+				0.998
+			]
+		},
+		{
+			"name": "",
+			"hex": "#1a7a12",
+			"lab": [
+				44.53,
+				-46.38,
+				44.54
+			],
+			"share": 0.0122,
+			"rows": [
+				0.0,
+				0.998
+			]
+		}
+	],
+	"proportions": {
+		"full_height": "exactly the same as the reference idle figure",
+		"head": "including hat, 78% of the full height, same size in every frame",
+		"staff": "total length = 55% of the full height, same size in every frame",
+		"legs": "short chibi legs exactly as long and as thick as in the reference idle figure"
+	}
+}

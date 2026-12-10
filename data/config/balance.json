@@ -17,8 +17,8 @@
 		"룬은 이미 지은 타워에도 바로 붙어요.",
 		"마법진이 무너지면 패배! 길목에 타워를 세우세요."
 	] },
-	"visual": { "_comment": "빌보드(캐릭터·몬스터·나무·풀)는 조명을 받지 않으므로 장면 햇빛 톤에 맞춰 살짝 누른다. 용사 키는 나무(3.8)·길 폭(2.6)과의 비율.",
-		"billboard_tint": [0.93, 0.91, 0.85], "prop_saturation": 0.9, "hero_height": 2.3, "monster_scale": 0.9, "tower_height": 3.0, "hero_tower_height": 3.8, "billboard_pull": 0.9 },
+	"visual": { "_comment": "빌보드(캐릭터·몬스터·나무·풀)는 조명을 받지 않으므로 장면 햇빛 톤에 맞춰 살짝 누른다. 용사 키는 나무(3.8)·길 폭(2.6)과의 비율. hero_breath_amp·sec: 대기 숨쉬기 — 대기 그림 한 장의 몸을 발밑 기준으로 이 비율만큼 세로로 늘였다 줄임 · 한 번 숨 쉬는 초 (머리·무기는 따라 올라감).",
+		"billboard_tint": [0.93, 0.91, 0.85], "prop_saturation": 0.9, "hero_height": 2.3, "monster_scale": 0.9, "tower_height": 3.0, "hero_tower_height": 3.8, "billboard_pull": 0.9, "hero_breath_amp": 0.018, "hero_breath_sec": 2.4 },
 	"equip": { "_comment": "용사 무기 착용 (docs/DESIGN_HERO_EQUIP.md). layer_gap: 몸·무기 층 사이 거리(월드), max_length: 손에 든 무기 길이 상한(몸 높이 배수), rarity_glow: 등급별 무기 빛 세기, glow_pulse: 빛 맥동 속도, trail_sec: 휘두르기 궤적이 사라지는 시간, trail_alpha: 궤적 진하기, shot_sec: 로비 착용 샷 길이, muzzle_drop_sec: 무기 끝에서 나간 탄이 제 높이로 내려오는 시간",
 		"layer_gap": 0.02, "max_length": 0.9, "rarity_glow": { "common": 0.0, "rare": 0.3, "epic": 0.55, "legend": 0.8 }, "glow_pulse": 2.2,
 		"trail_sec": 0.14, "trail_alpha": 0.75, "shot_sec": 1.1, "muzzle_drop_sec": 0.18 },

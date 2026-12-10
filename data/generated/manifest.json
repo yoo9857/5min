@@ -7,27 +7,27 @@
 		},
 		"hero_towers": {
 			"rows": 1,
-			"source_md5": "c000d8c654771069cc934d24b802cf79"
+			"source_md5": "f97b30a1c2f7ce95e51f9195e3e04cf3"
 		},
 		"monsters": {
 			"rows": 5,
-			"source_md5": "274e3398e0f0f717158f6666a65b01d6"
+			"source_md5": "c8dbf38802c2dbf571bf0739acb76580"
 		},
 		"part_sets": {
 			"rows": 3,
-			"source_md5": "18de2bafe8eeaf576cbc010388bacb4c"
+			"source_md5": "c0da7e5b84651c69a6b51a88b00cc285"
 		},
 		"tower_parts": {
 			"rows": 12,
-			"source_md5": "12c8cd04ce6068b009f932a89636dfb0"
+			"source_md5": "8ca7b9632a2f47bcc3ac6aef2689b40d"
 		},
 		"towers": {
 			"rows": 5,
-			"source_md5": "3be43a2a9999b75015f5f98529e45ebe"
+			"source_md5": "7d1947f1627f5134d37b95217ebb7824"
 		},
 		"upgrades": {
 			"rows": 14,
-			"source_md5": "e3eb1e3438e6b17b2e344920390eda20"
+			"source_md5": "a993c6d8958d3bf665d74d27bb7531ed"
 		},
 		"waves": {
 			"rows": 9,
@@ -35,7 +35,7 @@
 		},
 		"weapon_types": {
 			"rows": 2,
-			"source_md5": "635bef1ca8683a4fd0e14170482ae491"
+			"source_md5": "47ffe1e6033786c2a046720b44380f2c"
 		},
 		"weapons": {
 			"rows": 4,

@@ -225,7 +225,8 @@ def lint_anim_events():
 
 
 def lint_hero_rigs():
-    """맨손 몸 세트(art/sprites/<직업>_body)가 있으면: 프레임마다 손 리그, rig_fix 의 프레임 번호가 실제로 있음, 재료 지문, 각도 튐."""
+    """맨손 몸 세트(art/sprites/<직업>_body)가 있으면: 프레임마다 손 리그, rig_fix 의 프레임 번호가 실제로 있음, 재료 지문, 각도 튐.
+    얼굴 자리는 keep_head(방향 대기처럼 한 장짜리라 몸 그림에 머리가 붙은 채인 프레임)를 뺀 모든 프레임."""
     for body_dir in sorted((ROOT / "art/sprites").glob("*_body")):
         cls = body_dir.name[: -len("_body")]
         meta_path = body_dir / f"{body_dir.name}.json"
@@ -234,7 +235,9 @@ def lint_hero_rigs():
         if not meta_path.exists() or not rig_path.exists():
             report(body_dir, 1, "hero-rig", f"몸 세트에 {meta_path.name} 또는 rig.json 이 없다 → {fix}")
             continue
-        anims = json.loads(meta_path.read_text(encoding="utf-8")).get("anims", {})
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        anims = meta.get("anims", {})
+        keep_head = {str(n) for n in meta.get("keep_head", [])}
         rig = json.loads(rig_path.read_text(encoding="utf-8"))
         fix_path = body_dir / "rig_fix.json"
         rig_fix = json.loads(fix_path.read_text(encoding="utf-8")) if fix_path.exists() else {}
@@ -255,7 +258,7 @@ def lint_hero_rigs():
             if "main" not in f or "deg" not in f:
                 report(rig_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 에 손 리그(main · deg)가 없다 → rig_fix.json 에 주거나 {fix}")
             hd = f.get("head", {})
-            if heads and hd.get("variant") not in heads:
+            if heads and n not in keep_head and hd.get("variant") not in heads:
                 report(rig_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 에 얼굴 자리(head)가 없다 → {fix}")
             if hd.get("over") and not (body_dir / hd["over"]).is_file():
                 report(rig_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 머리 위 덮개 {hd['over']} 없음 → {fix}")
