@@ -9,6 +9,9 @@ const CROP := Vector2i(520, 560)
 const CLOSE_CAM := Vector3(0, 7.5, 6.75)
 ## 공격 한 번을 몇 장으로 나눠 찍나 (예비 동작 → 휘두르기 → 타격 → 마무리)
 const ATTACK_STEPS := 4
+## 방향 대기: 그 방향으로 잠깐 움직였다 멈춘 모습 (화면 x 오른쪽 · y 아래)
+const IDLE_DIRS := { "se": Vector2(1, 1), "s": Vector2(0, 1), "sw": Vector2(-1, 1), "w": Vector2(-1, 0),
+		"nw": Vector2(-1, -1), "n": Vector2(0, -1), "ne": Vector2(1, -1), "e": Vector2(1, 0) }
 
 var _dir := ""
 var _errors_before := 0
@@ -53,6 +56,13 @@ func _battle_shots() -> void:
 				hero.set_move_driver(func() -> Vector2: return v)
 				await _wait(0.45 if v != Vector2.ZERO else 0.25)
 				await _shot_at(hero, "%s_%s_%s" % [cls, wid, label])
+			for dir_name: String in IDLE_DIRS:
+				var d: Vector2 = IDLE_DIRS[dir_name]
+				hero.set_move_driver(func() -> Vector2: return d)
+				await _wait(0.08)
+				hero.set_move_driver(func() -> Vector2: return Vector2.ZERO)
+				await _wait(0.2)
+				await _shot_at(hero, "%s_%s_idle_%s" % [cls, wid, dir_name])
 			hero.set_move_driver(func() -> Vector2: return Vector2.ZERO)
 			for side: float in [1.0, -1.0]:
 				if rig == null:

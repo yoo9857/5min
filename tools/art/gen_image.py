@@ -79,6 +79,16 @@ RULES = "No text, no letters, no numbers, no labels, no logos, no watermark. Not
 SIZES = {"square": "Square 1024x1024.", "landscape": "Landscape 1536x1024.", "portrait": "Portrait 1024x1536."}
 
 
+def codex_cmd() -> list[str]:
+    """Codex CLI 실행 명령: Windows npm 설치(codex.js) → PATH 의 codex (macOS Homebrew · npm 전역)"""
+    if CODEX_JS.exists():
+        return ["node", str(CODEX_JS)]
+    found = shutil.which("codex")
+    if found:
+        return [found]
+    sys.exit(f"Codex CLI 없음: {CODEX_JS} 도 PATH 의 codex 도 없음  (npm i -g @openai/codex)")
+
+
 def newest_generated(after):
     files = [p for p in GEN_DIR.rglob("*.png") if p.stat().st_mtime >= after - 2] if GEN_DIR.exists() else []
     return max(files, key=lambda p: p.stat().st_mtime) if files else None
@@ -91,13 +101,13 @@ def main():
     ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("--aspect", choices=list(SIZES), default="landscape")
     ap.add_argument("--timeout", type=int, default=900)
-    ap.add_argument("--style", choices=["default", "world"], default="default",
-                    help="world = 맵·UI 와 같은 손그림 세계관 화풍 (--ref 로 tools 가 만든 style_ref_world.png 를 준다)")
+    ap.add_argument("--style", choices=["default", "world", "char"], default="default",
+                    help="world = 맵·UI 와 같은 손그림 세계관 화풍 (--ref 로 tools 가 만든 style_ref_world.png 를 준다). "
+                         "char = 같은 화풍, --ref 는 그대로 따라 그릴 캐릭터 그림 (용사 동작 시트)")
     ap.add_argument("--allow-fallback", action="store_true",
                     help="Codex 가 복사에 실패하면 가장 최근 생성 이미지를 대신 쓴다. 병렬 실행 중에는 다른 작업의 그림을 가져올 수 있어 끄는 게 기본")
     a = ap.parse_args()
-    if not CODEX_JS.exists():
-        sys.exit(f"Codex CLI 없음: {CODEX_JS}  (npm i -g @openai/codex)")
+    codex = codex_cmd()
     refs = [Path(r).resolve() for r in a.ref]
     for r in refs:
         if not r.exists():
@@ -112,8 +122,8 @@ def main():
         if not refs:
             sys.exit(f"--kind {a.kind} 은 원본 그림을 --ref 로 줘야 한다")
         style, ref_text = "", REF_EDIT
-    elif a.style == "world" and a.kind in ("sprites", "sheet", "key"):
-        style, ref_text = WORLD_STYLE, (REF_WORLD if refs else "")
+    elif a.style in ("world", "char") and a.kind in ("sprites", "sheet", "key"):
+        style, ref_text = WORLD_STYLE, ((REF if a.style == "char" else REF_WORLD) if refs else "")
     elif a.kind in ("icons", "ui"):
         style, ref_text = UI_STYLE, (REF_UI if refs else "")
     else:
@@ -123,7 +133,7 @@ def main():
         ref_text = (REF_MAP if a.kind == "map" else REF_STYLE) if ground else REF
     full = (f"Use your image generation tool to create ONE image and do nothing else: {KINDS[a.kind]}{style} {SIZES[a.aspect]} "
             f"{ref_text if refs else ''} {RULES} SUBJECT: {a.prompt} Then copy the generated PNG to {rel} (use a shell copy command).")
-    cmd = ["node", str(CODEX_JS), "exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", str(ROOT)]
+    cmd = codex + ["exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", str(ROOT)]
     for r in refs:
         cmd += ["--image", str(r)]
     cmd += ["--", full]

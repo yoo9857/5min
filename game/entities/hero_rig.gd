@@ -15,8 +15,9 @@ const ATTACK_FIT := 0.9
 ## 프레임 사이를 궤적으로 메울 점 수 (그려진 두 프레임의 칼 사이를 호로 잇는다)
 const ARC_STEPS := 7
 const FLASH_SEC := 0.16
-const Z_TRAIL := 3.0
 const Z_FLASH := 3.5
+## 반투명 정렬에서 겹 한 칸(층 1.0)이 당겨지는 거리 (월드). 다른 물체와의 앞뒤는 거의 안 바꾸고 겹끼리 순서만 정할 만큼 작게
+const SORT_STEP := 0.01
 
 var grade := Color.WHITE
 ## 카메라 쪽으로 당기는 거리 (SpriteVisual.pull 과 같은 이유: 경사면 앞쪽 땅이 발을 가리지 않게)
@@ -42,10 +43,22 @@ var _trail_alpha := 0.75
 var _indices: Dictionary = {}
 var _events: Dictionary = {}
 var _frame_size := Vector2.ONE
+## 그림 내용 높이 (월드)
+var _height := 1.0
+## 머리 위 체력 막대의 바닥 (월드, 발밑 기준): 대기 첫 프레임 머리 그림의 꼭대기
+var _top := 1.0
 var _ps := 0.01
+## 대기 숨쉬기: 몸 세로 배율 (1 = 그대로). 대기 그림 한 장을 발밑 기준으로 늘였다 줄이고 머리 · 무기는 따라 올라간다
+## (AI 로 숨쉬는 그림을 여러 장 뽑으면 옷 색 · 다리 크기가 장마다 흔들려서 그림 대신 이걸로)
+var _breath := 1.0
+var _breath_on := 0.0
+var _breath_amp := 0.0
+var _breath_sec := 2.4
 var _wscale := 0.0
 var _gap := 0.02
 var _flip := false
+## 마지막으로 바라본 화면 방향 (처음 = 오른쪽 아래, 원본 대기 그림 방향)
+var _facing := Vector2(1.0, 1.0).normalized()
 var _base_anim := &"idle"
 var _once_t := 0.0
 var _once_anim := &""
@@ -99,6 +112,12 @@ func muzzle_global() -> Vector3:
 ## 무기 끝에서 나가는 탄 색 = 무기 빛 색 (weapons.csv glow)
 func muzzle_color() -> Color:
 	return Color.from_string(str((look.get("weapon", {}) as Dictionary).get("glow", "")), Projectile.BALL_COLOR)
+
+
+## 그림 꼭대기에서 gap(월드)만큼 위 — 화면 평면 기준이라 카메라가 내려다봐도 머리 위에 온다
+## (월드 위쪽으로 키만큼 올린 점은 기울어진 그림의 꼭대기보다 화면에서 낮아 체력 막대가 머리를 가로질렀다)
+func top_global(gap: float) -> Vector3:
+	return to_global(Vector3(0.0, _top + gap, 0.0))
 
 
 ## 지금 보이는 무기 모습 (EquipPose.solve 결과, 테스트·검증용)
@@ -158,9 +177,39 @@ func anim_length(anim: StringName) -> float:
 	return total / maxf(0.01, frames.get_animation_speed(anim))
 
 
+## 화면 방향 v(x 오른쪽, y 아래 = 월드 x · z)의 대기 그림. 돌려줌 { anim, flip, alt, alt_flip }:
+## anim = 그 방향을 직접 그린 그림, alt = 없을 때 반대쪽 그림을 뒤집어 대신 (뒤집으면 무기 든 손이 바뀌므로 직접 그린 쪽이 먼저).
+## 둘 다 없으면 호출하는 쪽이 기본 idle(오른쪽 아래)로
+static func idle_for(v: Vector2) -> Dictionary:
+	var sector := posmod(roundi(atan2(v.y, v.x) / (PI / 4.0)), 8)
+	var table: Array = [["idle_right", "idle_right", false], ["idle", "idle", false], ["idle_down", "idle_down", false],
+			["idle_down_left", "idle", true], ["idle_left", "idle_right", true], ["idle_up_left", "idle_up_right", true],
+			["idle_up", "idle_up", false], ["idle_up_right", "idle_up_right", false]]
+	var row: Array = table[sector]
+	return { "anim": StringName(row[0]), "flip": false, "alt": StringName(row[1]), "alt_flip": bool(row[2]) }
+
+
+## 바라보는 방향 (이동 · 공격 방향). 대기 그림 방향을 고르고, 좌우는 face 와 같이 뒤집는다
+func face_dir(v: Vector2) -> void:
+	if v.length() > 0.05:
+		_facing = v.normalized()
+		face(v.x)
+
+
+## 대기는 바라보는 방향의 그림으로 (그 방향 그림이 있을 때만, 좌우 뒤집기도 같이), 없는 애니메이션은 기본 대기로
+func _resolve(anim: StringName) -> StringName:
+	if anim == &"idle":
+		var d := idle_for(_facing)
+		for key: String in ["anim", "alt"]:
+			if _body.sprite_frames.has_animation(d[key]):
+				_flip = bool(d["flip" if key == "anim" else "alt_flip"])
+				_body.flip_h = _flip
+				return d[key]
+	return anim if _body.sprite_frames.has_animation(anim) else &"idle"
+
+
 func set_base_anim(anim: StringName) -> void:
-	if not _body.sprite_frames.has_animation(anim):
-		anim = &"idle"
+	anim = _resolve(anim)
 	_base_anim = anim
 	if _once_t <= 0.0 and _body.animation != anim:
 		_body.play(anim)
@@ -169,6 +218,7 @@ func set_base_anim(anim: StringName) -> void:
 func play_once(anim: StringName, sec: float) -> void:
 	if not _body.sprite_frames.has_animation(anim):
 		return
+	anim = _resolve(anim)
 	_once_t = sec
 	_once_anim = anim
 	_trail_pts.clear()
@@ -201,8 +251,12 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	_events = data.get("events", {})
 	_frame_size = Vector2(float(data["frame_w"]), float(data["frame_h"]))
 	var content_h := float(data.get("content_h", _frame_size.y))
+	_height = world_height
+	_top = world_height
 	_ps = world_height / content_h
 	_gap = float(GameDB.bal("equip.layer_gap", 0.02))
+	_breath_amp = float(GameDB.bal("visual.hero_breath_amp", 0.0))
+	_breath_sec = maxf(0.2, float(GameDB.bal("visual.hero_breath_sec", 2.4)))
 	grade = SpriteVisual.world_grade()
 	pull = maxf(0.0, float(GameDB.bal("visual.billboard_pull", 0.0)))
 	_body = AnimatedSprite3D.new()
@@ -211,6 +265,8 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	_body.offset = Vector2(0, _frame_size.y * 0.5)
 	_flat(_body)
 	add_child(_body)
+	_body.frame_changed.connect(_sync_layers)
+	_body.animation_changed.connect(_sync_layers)
 	_body.play(&"idle")
 	_build_head()
 	var held: Dictionary = look.get("held", {})
@@ -251,6 +307,22 @@ func _build_head() -> void:
 	_over.offset = Vector2(0, _frame_size.y * 0.5)
 	_flat(_over)
 	add_child(_over)
+	_top = _idle_head_top(heads)
+
+
+## 대기 첫 프레임 머리 그림의 꼭대기 (월드 높이). 시트 전체 높이는 칼을 치켜든 프레임까지 담아 막대가 붕 뜨고,
+## 프레임마다 머리를 따라가면 막대가 출렁인다 → 대기 자세 한 장으로 고정
+func _idle_head_top(heads: Dictionary) -> float:
+	var nums: Array = _indices.get("idle", [])
+	if nums.is_empty():
+		return _height
+	var hd: Dictionary = _rig_frame(int(nums[0])).get("head", {})
+	var meta: Dictionary = heads.get(str(hd.get("variant", "")), {})
+	var place := EquipPose.head_place(hd, meta, _frame_size, false)
+	if place.is_empty():
+		return _height
+	var half_h := EquipPose.vec(meta.get("size"), Vector2.ZERO).y * float(place["scale"]) * 0.5
+	return _local((place["center"] as Vector2) - Vector2(0.0, half_h), 0.0).y
 
 
 static func _flat(s: SpriteBase3D) -> void:
@@ -330,7 +402,22 @@ func _apply_tint() -> void:
 
 ## 몸 프레임 px → 이 노드의 화면 평면 좌표 (발밑 = 원점, 위 = +y, 카메라 쪽 = +z)
 func _local(p: Vector2, z: float) -> Vector3:
-	return Vector3((p.x - _frame_size.x * 0.5) * _ps, (_frame_size.y - p.y) * _ps, z * _gap)
+	return Vector3((p.x - _frame_size.x * 0.5) * _ps, (_frame_size.y - p.y) * _ps * _breath, z * _gap)
+
+
+## 대기 중일 때만 숨쉰다 (달리기 · 공격으로 바뀌면 부드럽게 멈춤). 늘이기만 해서 발은 땅에 붙어 있다
+func _update_breath(delta: float) -> void:
+	var idle := String(_body.animation).begins_with("idle") and _once_t <= 0.0
+	_breath_on = move_toward(_breath_on, 1.0 if idle else 0.0, delta * 4.0)
+	_breath = 1.0 + _breath_amp * _breath_on * (0.5 - 0.5 * cos(TAU * _t / _breath_sec))
+	_body.scale = Vector3(1.0, _breath, 1.0)
+	if _over != null:
+		_over.scale = Vector3(1.0, _breath, 1.0)
+
+
+## 지금 숨쉬기 배율 (테스트·검증용)
+func breath() -> float:
+	return _breath
 
 
 func _frame_number() -> int:
@@ -350,6 +437,31 @@ func _update_layers() -> void:
 	var frame := _rig_frame(_frame_number())
 	_update_head(frame)
 	_update_weapon(frame)
+
+
+## 몸 프레임은 자식(_body)의 내부 처리에서 넘어가 이 노드의 _process 보다 늦다 → 넘어가는 순간 얼굴 · 무기를 같이 옮긴다
+## (안 그러면 프레임이 바뀔 때마다 한 화면 동안 칼 · 얼굴이 앞 프레임 자리에 남아 손에서 떨어져 보인다)
+func _sync_layers() -> void:
+	_update_layers()
+	_sort_layers()
+
+
+## 겹 순서를 반투명 정렬에 못 박는다. Godot 는 카메라 위치 ~ 물체 중심 거리로 그리는 순서를 정하는데,
+## 카메라와 평행한 겹들은 화면 가장자리로 갈수록 그 거리가 layer_gap 보다 크게 벌어져(머리 중심이 몸 중심보다 멀어짐)
+## 몸이 얼굴 뒤가 아니라 위에 그려졌다 (목 · 옷깃이 입을 덮음). 모든 겹을 몸 가운데 한 점의 거리에서 층만큼만 당겨 정렬한다.
+func _sort_layers() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	var eye := cam.global_position
+	var ref := eye.distance_to(to_global(Vector3(0.0, _height * 0.5, 0.0)))
+	for c: Node in get_children():
+		var v := c as VisualInstance3D
+		if v == null:
+			continue
+		v.sorting_use_aabb_center = false
+		var layer := EquipPose.LAYER_TRAIL if v == _trail else v.position.z / _gap
+		v.sorting_offset = eye.distance_to(v.global_position) - ref + layer * SORT_STEP
 
 
 func _update_head(frame: Dictionary) -> void:
@@ -454,7 +566,7 @@ func _push_arc(from: Dictionary, to: Dictionary) -> void:
 func _push_sample(p: Dictionary, age: float) -> void:
 	if p.is_empty():
 		return
-	_trail_pts.append({ "a": _local(p["tip"], Z_TRAIL), "b": _local(p["blade"], Z_TRAIL), "age": age })
+	_trail_pts.append({ "a": _local(p["tip"], EquipPose.LAYER_TRAIL), "b": _local(p["blade"], EquipPose.LAYER_TRAIL), "age": age })
 	if _trail_pts.size() > TRAIL_MAX:
 		_trail_pts.pop_front()
 
@@ -495,7 +607,9 @@ func _process(delta: float) -> void:
 		if _once_t <= 0.0:
 			_once_anim = &""
 			_body.play(_base_anim)
+	_update_breath(delta)
 	_update_layers()
 	_update_glow()
 	_update_trail(delta)
 	_update_flash(delta)
+	_sort_layers()

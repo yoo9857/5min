@@ -4,6 +4,10 @@
   python tools/art/rig_heroes.py recenter <class>   # 프레임마다 머리 가로 위치를 맞춤 (공격 때 옆으로 튀지 않게, 달리기는 살짝 앞으로). 한 번만
   python tools/art/rig_heroes.py sheet    <class>   # 동작 시트(숨쉬기 · 공격 단계) 생성: 무기를 든 채로 → raw/<class>_body/action_sheet.png
   python tools/art/rig_heroes.py extend   <class>   # 동작 시트 → 머리 크기·발 선 맞춰 무장 프레임 frame_06.. 추가 + 애니메이션 표 갱신 (body_prompts.json "extend")
+  python tools/art/rig_heroes.py directions <class> # 대기 8방향 시트 생성(규격서 hex · 비율 포함) → art/sprites/<class>_dirs/idle_<방향>.png + 규격 검사 (body_prompts.json "directions")
+  python tools/art/rig_heroes.py idle-dirs <class>  # 방향 대기 그림을 무장 프레임에 붙임 (idle_<방향> 애니메이션, 얼굴은 안 뗌) + prepare
+  python tools/art/rig_heroes.py redo-dirs <class> --plan <계획>  # 일부 방향만 다시 그린 것(directions --plan)을 붙인 자리에 덮어씀 + prepare
+  python tools/art/rig_heroes.py motion   <class>   # 대기 숨쉬기 · 달리기 한 주기 시트 생성 → 무장 프레임 맨 뒤에 추가 + 애니메이션 표 + prepare (body_prompts.json "motion")
   python tools/art/rig_heroes.py fix      <class>   # 손이 틀린 프레임만 다시 그려 덮어쓰기 (body_prompts.json "fix": 시트 지시문 · 바꿀 프레임 번호)
   python tools/art/rig_heroes.py prepare  <class>   # 무장 프레임 → 고쳐 그릴 원본 (art/sprites/raw/<class>_body/src_XX.png + src.json 배치)
   python tools/art/rig_heroes.py generate <class>   # gen_image.py --kind edit 로 무기만 지운 그림 + 착용 샷(pose) 생성 (병렬)
@@ -355,6 +359,209 @@ def extend(cls: str) -> None:
     print(f"→ {cls}.json 애니메이션: " + ", ".join(f"{a} {v['frames']}" for a, v in anims.items()))
 
 
+def _motion_ref(cls: str, numbers: list[int]) -> Path:
+    """동작 시트 기준 그림: 무장 프레임 몇 장(대기 · 옛 달리기)을 초록 위에 나란히 — 얼굴 · 옷 · 무기 쥔 손을 그대로 따라 그리게"""
+    figs = [Image.open(frame_paths(cls)[n]).convert("RGBA") for n in numbers]
+    figs = [f.crop(f.getbbox()) for f in figs]
+    gap = 80
+    w = sum(f.width for f in figs) + gap * (len(figs) + 1)
+    h = max(f.height for f in figs) + gap * 2
+    canvas = Image.new("RGBA", (w, h), (0, 255, 0, 255))
+    x = gap
+    for f in figs:
+        canvas.alpha_composite(f, (x, h - gap - f.height))
+        x += f.width + gap
+    out = ROOT / "art/build" / f"ref_motion_{cls}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(out)
+    return out
+
+
+def _move_pose_heads(cls: str, old: int, new: int) -> None:
+    """착용 샷(pose) 번호 = 무장 프레임 수 → 프레임을 붙이면 뒤로 밀린다. 이미 만든 pose 의 머리 지우기 재료(head_src · head_gen)를
+    새 번호로 옮긴다 (안 옮기면 heads 가 새 무장 프레임에 pose 의 머리 지운 그림을 잘못 쓴다)"""
+    raw = RAW / f"{cls}_body"
+    for stem in ("head_src", "head_gen", "face_gen"):
+        for ext in (".png", ".json"):
+            src = raw / f"{stem}_{old:02d}{ext}"
+            if src.exists():
+                src.rename(raw / f"{stem}_{new:02d}{ext}")
+                print(f"  pose 재료 {src.name} → {stem}_{new:02d}{ext}")
+            imp = raw / f"{stem}_{old:02d}{ext}.import"
+            if imp.exists():
+                imp.unlink()
+
+
+def motion(cls: str) -> None:
+    """달리기 동작 보강 (body_prompts.json "motion"): 무장 그림을 기준으로 시트 한 장(첫 칸 = 배율 재기용 대기 + 달리기 한 주기) →
+    extend 와 같은 배율 · 자리 맞춤으로 "append" 의 그림만 무장 프레임 맨 뒤에 붙이고 애니메이션 표 갱신 → 새 프레임만 prepare.
+    대기는 그림을 늘리지 않는다 (AI 가 거의 같은 그림을 여러 장 그리면 옷 색 · 다리 크기가 흔들림) — 게임이 대기 한 장으로 숨쉰다 (HeroRig).
+    다음: generate --only <새 번호> → heads → process → preview"""
+    from gen_parts import components
+    plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["motion"]
+    meta = armed_meta(cls)
+    if meta.get("motion"):
+        sys.exit(f"{cls}: 이미 붙였음 (frame_{int(meta['motion']):02d}~) — 다시 하려면 그 프레임들과 {cls}.json 의 'motion' 을 지운다")
+    sheet_png = RAW / f"{cls}_body" / "motion_sheet.png"
+    if not sheet_png.exists():
+        from hero_spec import spec_text
+        ref = _motion_ref(cls, plan.get("ref_frames", [0]))
+        cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(sheet_png), plan["sheet"] + " " + spec_text(cls), "--kind", "sprites", "--style", "char",
+               "--aspect", "landscape", "--ref", str(ref)]
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        print((r.stdout or r.stderr).strip())
+        if not sheet_png.exists():
+            sys.exit("시트 생성 실패")
+    names = plan["frames"]
+    figs = components(chroma_key(Image.open(sheet_png), despill=True), len(names), rows=plan.get("rows", 1))
+    figs = [np.array(f.crop(f.getbbox()).convert("RGBA")) for f in figs]
+    ref = load_rgba(frame_paths(cls)[0])
+    k, val = sheet_scale(figs[0], ref)
+    print(f"  배율 {k:.3f} (첫 그림 '{names[0]}' 과 대기 실루엣 겹침 {val:.2f}) — 시트 전체에 같은 배율")
+    if val < 0.8:
+        print("  !! 첫 그림이 대기 자세와 많이 달라 배율이 불확실 — 시트를 다시 뽑는다 (motion_sheet.png 를 지우고 다시)")
+    first = len(frame_paths(cls))
+    keep = plan.get("append", names)
+    numbers = {}
+    for name, fig in zip(names, figs):
+        if name not in keep:
+            continue
+        out, v = place_like(cv2.resize(fig, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), ref)
+        n = first + len(numbers)
+        save_rgba(out, SPRITES / cls / f"frame_{n:02d}.png")
+        numbers[name] = n
+        print(f"  {name} → frame_{n:02d}.png (머리 {v:.2f})")
+    added = len(numbers)
+    numbers.update({k2: int(v2) for k2, v2 in plan.get("existing", {}).items()})
+    for anim, spec in plan["anims"].items():
+        entry = {"frames": [numbers[x] for x in spec["frames"]], "fps": spec.get("fps", 8), "loop": spec.get("loop", True)}
+        for key in ("durations", "hit"):
+            if key in spec:
+                entry[key] = spec[key]
+        meta["anims"][anim] = entry
+    meta["motion"] = first
+    meta["frame_count"] = first + added
+    (SPRITES / cls / f"{cls}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"→ {cls}.json 애니메이션: " + ", ".join(f"{a} {v['frames']}" for a, v in meta["anims"].items()))
+    _move_pose_heads(cls, first, first + added)
+    prepare(cls, list(range(first, first + added)))
+    print(f"다음: spec check {cls} → generate {cls} --only {','.join(str(n) for n in range(first, first + added))} → heads {cls} → process {cls} → preview {cls}")
+
+
+def directions(cls: str, key: str = "directions") -> None:
+    """대기 8방향 (body_prompts.json "directions"): 대기 원본을 기준으로 한 시트에 8방향(한 장에 그려야 방향끼리 색이 덜 흔들린다) →
+    첫 칸(오른쪽 아래 = 원본 방향)으로 배율을 재서 시트 전체를 같은 배율 · 같은 발 선 · 같은 가운데로 art/sprites/<class>_dirs/idle_<방향>.png.
+    지시문에 규격서(hero_spec: 부위 hex · 비율)를 붙이고, 끝나면 방향마다 규격 검사. 아직 게임은 쓰지 않는다 (사람이 보고 정한다)"""
+    from gen_parts import components
+    from hero_spec import check_image, load_spec, spec_text
+    plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls][key]
+    sheet_png = RAW / f"{cls}_body" / plan.get("file", "dir_sheet.png")
+    write = plan.get("write", plan["frames"])
+    if not sheet_png.exists():
+        ref = _motion_ref(cls, [0])
+        prompt = plan["sheet"] + " " + spec_text(cls)
+        cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(sheet_png), prompt, "--kind", "sprites", "--style", "char",
+               "--aspect", "landscape", "--ref", str(ref)]
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        print((r.stdout or r.stderr).strip())
+        if not sheet_png.exists():
+            sys.exit("시트 생성 실패")
+    names = plan["frames"]
+    figs = components(chroma_key(Image.open(sheet_png), despill=True), len(names), rows=plan.get("rows", 1))
+    figs = [np.array(f.crop(f.getbbox()).convert("RGBA")) for f in figs]
+    ref = load_rgba(frame_paths(cls)[0])
+    k, val = sheet_scale(figs[0], ref)
+    print(f"  배율 {k:.3f} (첫 그림 '{names[0]}' 과 대기 실루엣 겹침 {val:.2f})")
+    ys, xs = np.nonzero(ref[:, :, 3] > 128)
+    feet, mid = int(ys.max()), (int(xs.min()) + int(xs.max())) / 2.0
+    out_dir = SPRITES / f"{cls}_dirs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    spec = load_spec(cls)
+    for name, fig in zip(names, figs):
+        if name not in write:
+            continue
+        f = cv2.resize(fig, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+        canvas = np.zeros_like(ref)
+        h, w = f.shape[:2]
+        x0, y0 = int(round(mid - w / 2.0)), feet + 1 - h
+        cx0, cy0 = max(0, x0), max(0, y0)
+        cx1, cy1 = min(canvas.shape[1], x0 + w), min(canvas.shape[0], y0 + h)
+        canvas[cy0:cy1, cx0:cx1] = f[cy0 - y0:cy1 - y0, cx0 - x0:cx1 - x0]
+        save_rgba(canvas, out_dir / f"idle_{name}.png")
+        ok, notes = check_image(cls, canvas, spec)
+        print(f"  {'ok' if ok else '!!'} idle_{name}: " + " · ".join(notes))
+
+
+def idle_dirs(cls: str) -> None:
+    """방향 대기 (body_prompts.json "directions" "use"): directions 로 만든 art/sprites/<class>_dirs/idle_<방향>.png 를 무장 프레임 맨 뒤에 붙이고
+    애니메이션 idle_<방향> 을 만든다. 한 장짜리라 얼굴을 따로 떼지 않는다(keep_head — 머리 지우기 생성 없음, 몸 그림에 머리가 붙은 채).
+    왼쪽 방향은 게임이 오른쪽 그림을 뒤집어 쓴다. 다음: generate --only <새 번호> → process → preview"""
+    plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["directions"]
+    meta = armed_meta(cls)
+    todo = [name for name in plan["use"] if f"idle_{name}" not in meta["anims"]]
+    if not todo:
+        sys.exit(f"{cls}: 쓰는 방향이 모두 붙어 있음 — 일부 방향만 다시 그렸으면 redo-dirs {cls} --plan <계획>")
+    first = len(frame_paths(cls))
+    added = []
+    for j, name in enumerate(todo):
+        n = first + j
+        Image.open(SPRITES / f"{cls}_dirs" / f"idle_{name}.png").save(SPRITES / cls / f"frame_{n:02d}.png")
+        meta["anims"][f"idle_{name}"] = {"frames": [n], "fps": 1, "loop": True}
+        added.append(n)
+        print(f"  idle_{name} → frame_{n:02d}.png")
+    meta.setdefault("directions", first)
+    meta["keep_head"] = sorted(set(meta.get("keep_head", [])) | set(added))
+    meta["frame_count"] = first + len(added)
+    (SPRITES / cls / f"{cls}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    _move_pose_heads(cls, first, first + len(added))
+    prepare(cls, added)
+    dir_behind(cls)
+    print(f"다음: generate {cls} --only {','.join(map(str, added))} → process {cls} → preview {cls}")
+
+
+def redo_dirs(cls: str, key: str) -> None:
+    """directions --plan <key> 로 다시 그린 방향("write")을 이미 붙인 무장 프레임 자리에 덮어쓰고 prepare + 옛 무기 지운 그림 삭제.
+    뒤집어 쓰는 방향(그 이름의 idle_ 애니메이션이 없는 것, 예: up_left)은 건너뛴다. 다음: generate --only <번호> → process"""
+    plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls][key]
+    anims = armed_meta(cls)["anims"]
+    done = []
+    for name in plan.get("write", plan["frames"]):
+        for n in anims.get(f"idle_{name}", {}).get("frames", []):
+            Image.open(SPRITES / f"{cls}_dirs" / f"idle_{name}.png").save(SPRITES / cls / f"frame_{n:02d}.png")
+            (RAW / f"{cls}_body" / f"gen_{n:02d}.png").unlink(missing_ok=True)
+            done.append(n)
+            print(f"  idle_{name} → frame_{n:02d}.png (다시)")
+    if done:
+        prepare(cls, done)
+        print(f"다음: generate {cls} --only {','.join(map(str, done))} → process {cls} → preview {cls}")
+
+
+def dir_behind(cls: str) -> None:
+    """등을 보이는 방향 대기(body_prompts.json directions.behind, 예: up · up_right)는 무기가 캐릭터 앞쪽 = 카메라 반대편이라
+    몸에 가려야 한다 → rig_fix.json 에 그 프레임의 무기 머리 · 꼬리 토막을 몸 뒤로 (process 가 손 자리 측정으로 front 를 줘도 덮어씀).
+    왼쪽(↖)은 게임이 ↗ 를 뒤집어 쓰므로 같이 따라간다"""
+    plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["directions"]
+    anims = armed_meta(cls)["anims"]
+    fix_path = SPRITES / f"{cls}_body" / "rig_fix.json"
+    fix = json.loads(fix_path.read_text(encoding="utf-8")) if fix_path.exists() else {}
+    frames = fix.setdefault("frames", {})
+    behind = set(plan.get("behind", []))
+    for anim, a in anims.items():
+        if not anim.startswith("idle_"):
+            continue
+        for n in a.get("frames", []):
+            entry = frames.setdefault(str(n), {})
+            if anim[len("idle_"):] in behind:
+                entry.update({"layer": "back", "tail": "back"})
+                print(f"  {anim} (frame {n}): 무기를 몸 뒤로")
+            else:
+                entry.pop("layer", None)
+                entry.pop("tail", None)
+            if not entry:
+                frames.pop(str(n))
+    fix_path.write_text(json.dumps(fix, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+
+
 def _gen(job: tuple[Path, str, Path]) -> str:
     out, prompt, ref = job
     cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), prompt, "--kind", "edit", "--aspect", "square", "--ref", str(ref)]
@@ -363,14 +570,16 @@ def _gen(job: tuple[Path, str, Path]) -> str:
 
 
 def generate(cls: str, only: list[int], pose: bool) -> None:
+    from hero_spec import spec_text
     prompts = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]
     raw = RAW / f"{cls}_body"
+    remove = (prompts["remove"] + " " + spec_text(cls)).strip()
     jobs = []
     for src in sorted(raw.glob("src_[0-9][0-9].png")):
         i = int(src.stem[4:])
         if only and i not in only:
             continue
-        jobs.append((raw / f"gen_{i:02d}.png", prompts["remove"], src))
+        jobs.append((raw / f"gen_{i:02d}.png", remove, src))
     if pose:
         jobs.append((raw / "gen_pose.png", prompts["pose"], raw / "src_00.png"))
     with ThreadPoolExecutor(PARALLEL) as ex:
@@ -404,10 +613,11 @@ def heads(cls: str, only: list[int]) -> None:
     대표 머리 프레임은 머리만 남긴 그림(face_gen_XX.png — 어디까지가 머리인지 AI 가 정한 윤곽). 다음: process"""
     prompts = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]
     masters = set(int(n) for n in prompts["heads"].values())
+    keep = set(armed_meta(cls).get("keep_head", []))
     raw = RAW / f"{cls}_body"
     jobs = []
     for i, img in with_head_frames(cls).items():
-        if only and i not in only:
+        if (only and i not in only) or i in keep:
             continue
         src = raw / f"head_src_{i:02d}.png"
         if not src.exists() or not (raw / f"head_gen_{i:02d}.png").exists():
@@ -569,6 +779,8 @@ def split_heads(cls: str, frames_with_head: dict, rig: dict, out_dir: Path) -> b
     대표 머리는 body_prompts.json "heads" 의 프레임에서 (기본 · 외침). 머리 지우기 그림이 하나라도 없으면 False (몸 그림에 머리가 붙은 채)"""
     raw = RAW / f"{cls}_body"
     spec = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["heads"]
+    keep = set(armed_meta(cls).get("keep_head", []))
+    frames_with_head = {i: img for i, img in frames_with_head.items() if i not in keep}
     missing = [f"head_gen_{i:02d}" for i in frames_with_head if not (raw / f"head_gen_{i:02d}.png").exists()]
     missing += [f"face_gen_{int(n):02d}" for n in spec.values() if not (raw / f"face_gen_{int(n):02d}.png").exists()]
     if missing:
@@ -823,6 +1035,86 @@ def _main_parts(v: np.ndarray) -> np.ndarray:
     return np.isin(lab, keep)
 
 
+## 주먹 구멍으로 볼 범위: 끼워 맞춘 무기 축에서 옆으로 이만큼(프레임 px) 안 · 손잡이 가운데에서 날 쪽으로 무기 길이의 이 비율까지 (날 위의 틈은 주먹이 아니다)
+HOLE_SIDE = 18
+HOLE_TOWARD_TIP = 0.3
+## 주먹 범위: 구멍 둘레 색(장갑 · 손)과 비슷하거나 윤곽선인 픽셀만 주먹으로 보고, 구멍에서 무기 축을 따라 양쪽으로 주먹이 끝나는 데까지 잰다.
+## 축 옆으로 이만큼(px)의 띠에서 절반 이상이 주먹이면 주먹, 이만큼(px) 연속으로 아니면 끝, 한쪽 최대 · 최소(px)
+FIST_COLOR_DE = 24.0
+FIST_OUTLINE_L = 32.0
+FIST_STRIP = 3
+FIST_GAP = 3
+FIST_REACH = (4.0, 30.0)
+
+
+def fist_span(body: np.ndarray, centre: tuple[float, float], deg: float) -> tuple[float, float] | None:
+    """그 프레임의 주먹이 무기 축을 따라 어디까지인가: (끝 쪽으로, 손잡이 끝 쪽으로) 프레임 px. 손잡이를 숨길 구간 = 이 범위.
+    구멍은 주먹 한가운데가 아닐 수 있다(마법사는 주먹 맨 위) → 반지름 하나가 아니라 양쪽을 따로 잰다. 못 재면 None"""
+    h, w = body.shape[:2]
+    cx, cy = float(centre[0]), float(centre[1])
+    lab = cv2.cvtColor(body[:, :, :3].astype(np.float32) / 255.0, cv2.COLOR_RGB2LAB)
+    opaque = body[:, :, 3] > 128
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.hypot(xx - cx, yy - cy)
+    ring = opaque & (dist >= 3) & (dist <= 10) & (lab[:, :, 0] > FIST_OUTLINE_L + 6)
+    if ring.sum() < 12:
+        return None
+    colour = np.median(lab[ring], axis=0)
+    like = opaque & ((np.linalg.norm(lab - colour, axis=2) < FIST_COLOR_DE) | (lab[:, :, 0] < FIST_OUTLINE_L))
+    like |= dist <= 4
+    th = math.radians(deg)
+    tip = np.array([math.sin(th), -math.cos(th)])
+    side = np.array([tip[1], -tip[0]])
+    out = []
+    for sign in (1.0, -1.0):
+        reach, miss, t = 0.0, 0, 1.0
+        while t <= FIST_REACH[1] and miss < FIST_GAP:
+            hits = 0
+            for k in range(-FIST_STRIP, FIST_STRIP + 1):
+                x, y = np.array([cx, cy]) + tip * sign * t + side * k
+                xi, yi = int(round(x)), int(round(y))
+                hits += int(0 <= xi < w and 0 <= yi < h and like[yi, xi])
+            if hits * 2 >= FIST_STRIP * 2 + 1:
+                reach, miss = t, 0
+            else:
+                miss += 1
+            t += 1.0
+        out.append(float(np.clip(reach, *FIST_REACH)))
+    return out[0], out[1]
+
+
+## 칠해진 구멍(투명 대신 흰 점으로 그려진 주먹 구멍): 밝기(Lab L) 이상 · 채도(ab 거리) 이하 · 넓이 범위 · 손잡이 가운데에서 축 방향 거리(무기 길이 비율) 안
+PAINTED_L = 82.0
+PAINTED_CHROMA = 14.0
+PAINTED_AREA = (3, 160)
+PAINTED_ALONG = 0.22
+
+
+def punch_painted_hole(body: np.ndarray, entry: dict, fit: dict) -> int:
+    """AI 가 주먹 구멍을 투명(초록) 대신 흰 점으로 칠한 프레임: 무기 손잡이 근처의 작은 흰 덩어리를 진짜 구멍(투명)으로 뚫는다.
+    안 뚫으면 구멍을 못 찾아 손 자리가 어긋나고, 주먹에 흰 점이 남는다. 뚫은 픽셀 수를 돌려준다"""
+    lab = cv2.cvtColor(body[:, :, :3].astype(np.float32) / 255.0, cv2.COLOR_RGB2LAB)
+    light = (body[:, :, 3] > 128) & (lab[:, :, 0] >= PAINTED_L) & (np.hypot(lab[:, :, 1], lab[:, :, 2]) <= PAINTED_CHROMA)
+    n, comp, stats, cents = cv2.connectedComponentsWithStats(light.astype(np.uint8), 8)
+    inv = cv2.invertAffineTransform(placement(entry, fit["main"], fit["deg"], fit["s"]))
+    length = float(entry["end_y"] - entry["tip_y"])
+    done = 0
+    for i in range(1, n):
+        area = int(stats[i][4])
+        if not PAINTED_AREA[0] <= area <= PAINTED_AREA[1] or max(stats[i][2], stats[i][3]) > 18:
+            continue
+        p = inv @ np.array([cents[i][0], cents[i][1], 1.0])
+        if abs(p[0] - entry["grip"][0]) * fit["s"] >= HOLE_SIDE or abs(p[1] - entry["grip"][1]) > length * PAINTED_ALONG:
+            continue
+        ring = cv2.dilate((comp == i).astype(np.uint8), _disk(3)) > 0
+        around = ring & (comp != i)
+        if (body[:, :, 3][around] > 128).mean() < 0.95 or (lab[:, :, 0][around] < 60).mean() < 0.8:
+            continue
+        body[:, :, 3][cv2.dilate((comp == i).astype(np.uint8), _disk(1)) > 0] = 0
+        done += area
+    return done
+
+
 def _holes(body_a: np.ndarray) -> list[tuple[float, float, int]]:
     """몸 안에 갇힌 투명 구멍 (주먹 구멍 후보): (x, y, 넓이)"""
     clear = (body_a < 64).astype(np.uint8)
@@ -862,18 +1154,18 @@ def measure(v: np.ndarray, body_a: np.ndarray, entry: dict, alpha: np.ndarray, f
         else:
             i += 1
     grip_y = float(entry["grip"][1])
-    hole_y = None
+    hole_y, hole_xy = None, None
     for hx, hyy, _ in _holes(body_a):
         p = inv @ np.array([hx, hyy, 1.0])
-        if abs(p[0] - entry["grip"][0]) * fit["s"] < 14 and top <= p[1] <= end:
+        if abs(p[0] - entry["grip"][0]) * fit["s"] < HOLE_SIDE and grip_y - (end - top) * HOLE_TOWARD_TIP <= p[1] <= end:
             if hole_y is None or abs(p[1] - grip_y) < abs(hole_y - grip_y):
-                hole_y = float(p[1])
+                hole_y, hole_xy = float(p[1]), (float(hx), float(hyy))
     if not runs:
-        return {"hand_y": hole_y if hole_y is not None else grip_y, "fist": 0.0, "layer": "front", "hole": hole_y is not None}
+        return {"hand_y": hole_y if hole_y is not None else grip_y, "fist": 0.0, "layer": "front", "hole": hole_y is not None, "hole_xy": hole_xy}
     want = hole_y if hole_y is not None else grip_y
     run = min(runs, key=lambda r: 0 if r[0] <= want <= r[1] else min(abs(r[0] - want), abs(r[1] - want)))
     hand_y = hole_y if hole_y is not None else (run[0] + run[1]) * 0.5
-    return {"hand_y": hand_y, "fist": (run[1] - run[0]) * fit["s"], "hole": hole_y is not None, "run": run,
+    return {"hand_y": hand_y, "fist": (run[1] - run[0]) * fit["s"], "hole": hole_y is not None, "hole_xy": hole_xy, "run": run,
             "layer": _side(v, body_a, m, entry, 0.0, grip_y - fist_px * 0.5 / fit["s"]),
             "tail": _side(v, body_a, m, entry, grip_y + fist_px * 0.5 / fit["s"], float(entry["end_y"]) + 1.0)}
 
@@ -896,16 +1188,25 @@ def _side(v: np.ndarray, body_a: np.ndarray, m: np.ndarray, entry: dict, y_from:
     return "back" if hidden > max(4, 2 * shown) else "front"
 
 
+def grip_band(entry: dict, fist: float | list, s: float) -> tuple[float, float]:
+    """몸 뒤로 보내는 손잡이 토막의 구간 (세운 무기 그림 y). EquipPose.solve 와 같은 식.
+    fist = 그 프레임에서 잰 주먹 범위 [끝 쪽, 손잡이 끝 쪽](rig frames.N.fist) 또는 용사 기본 주먹 길이(rig fist, 가운데에서 절반씩)"""
+    gy = float(entry["grip"][1])
+    if isinstance(fist, (list, tuple)):
+        return gy - float(fist[0]) / s, gy + float(fist[1]) / s
+    half = float(fist) * 0.5 / s
+    return gy - half, gy + half
+
+
 def render(body: np.ndarray, rig: dict, fist: float, entry: dict, held: np.ndarray, s: float, deg_add: float = 0.0) -> np.ndarray:
     """주먹 샌드위치로 무기를 입힌 그림 (EquipPose 와 같은 규칙): 손잡이 토막은 몸 뒤, 머리는 layer, 꼬리는 tail 에 따라."""
     h, w = body.shape[:2]
     m = placement(entry, tuple(rig["main"]), float(rig["deg"]) + deg_add, s)
-    gy = float(entry["grip"][1])
-    half = fist * 0.5 / s
+    cut_a, cut_b = grip_band(entry, rig.get("fist", fist), s)
     rows = np.arange(held.shape[0])[:, None]
-    bands = {"grip": (rows >= gy - half) & (rows < gy + half)}
-    bands["head"] = rows < gy - half
-    bands["tail"] = rows >= gy + half
+    bands = {"grip": (rows >= cut_a) & (rows < cut_b)}
+    bands["head"] = rows < cut_a
+    bands["tail"] = rows >= cut_b
     layers = {}
     for k, band in bands.items():
         piece = held * band[:, :, None]
@@ -960,8 +1261,11 @@ def process(cls: str) -> None:
             continue
         a, body, mask, cc = r
         made.append((i, a, body, mask, cc, fit_weapon(mask, body[:, :, 3], entry, alpha)))
-    if len(made) < len(frames):
-        sys.exit(f"{cls}: {len(frames) - len(made)} 프레임이 없어 몸 세트를 만들지 않음 (게임은 무장 그림으로 돈다)")
+    missing = sorted(set(range(len(frames))) - {m[0] for m in made})
+    if missing and not set(missing) <= set(armed_meta(cls).get("keep_head", [])):
+        sys.exit(f"{cls}: {len(missing)} 프레임이 없어 몸 세트를 만들지 않음 (게임은 무장 그림으로 돈다)")
+    if missing:
+        print(f"  !! 생성 안 된 방향 대기 {missing} 은 빼고 만든다 — 그 방향은 게임이 반대쪽을 뒤집어 대신. 생성 후 다시 process")
     s_med = float(np.median([f[5]["s"] for f in made]))
     out_dir = SPRITES / f"{cls}_body"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -971,17 +1275,29 @@ def process(cls: str) -> None:
         fit = free
         if abs(free["s"] / s_med - 1.0) > FREE_SCALE_TOL:
             fit = fit_weapon(mask, body[:, :, 3], entry, alpha, s_med, free["deg"])
+        punched = punch_painted_hole(body, entry, fit)
         meas = measure(mask, body[:, :, 3], entry, alpha, fit, FIST_RATIO * content_h(cls))
-        rig["frames"][str(i)] = {"main": [round(float(fit["main"][0]), 1), round(float(fit["main"][1]), 1)],
+        hand = meas.get("hole_xy") or fit["main"]
+        moved = float(np.hypot(hand[0] - fit["main"][0], hand[1] - fit["main"][1]))
+        rig["frames"][str(i)] = {"main": [round(float(hand[0]), 1), round(float(hand[1]), 1)],
                                  "deg": round(fit["deg"], 1), "layer": meas["layer"], "tail": meas["tail"]}
+        span = fist_span(body, hand, fit["deg"]) if meas["hole"] else None
+        if span is not None:
+            rig["frames"][str(i)]["fist"] = [round(span[0], 1), round(span[1], 1)]
         hand_ratios.append((entry["end_y"] - meas["hand_y"]) / (entry["end_y"] - entry["tip_y"]))
         save_rgba(body, out_dir / f"frame_{i:02d}.png")
         ok = cc >= 0.9 and fit["iou"] >= QA_WEAPON_IOU
         report.append(ok)
-        print(f"  {'ok' if ok else '!!'} {i:02d}: 맞추기 {cc:.3f} · 무기 겹침 {fit['iou']:.2f} · 각도 {fit['deg']:.0f} · 손 {'구멍' if meas['hole'] else '가림'} · 머리 {meas['layer']} · 꼬리 {meas['tail']}")
+        print(f"  {'ok' if ok else '!!'} {i:02d}: 맞추기 {cc:.3f} · 무기 겹침 {fit['iou']:.2f} · 각도 {fit['deg']:.0f} · 손 {'구멍' if meas['hole'] else '가림'}"
+              f"{f' → 손잡이를 구멍으로 {moved:.0f}px' if meas['hole'] else ''}{f' · 주먹 끝쪽 {span[0]:.0f} · 손잡이쪽 {span[1]:.0f}px' if span else ''}{' (흰 점을 구멍으로 뚫음)' if punched else ''} · 머리 {meas['layer']} · 꼬리 {meas['tail']}")
     rig["fist"] = round(FIST_RATIO * content_h(cls), 1)
     meta = json.loads((SPRITES / cls / f"{cls}.json").read_text(encoding="utf-8"))
     meta["name"] = f"{cls}_body"
+    meta["anims"] = {k: v for k, v in meta["anims"].items() if not set(v.get("frames", [])) & set(missing)}
+    meta["keep_head"] = [n for n in meta.get("keep_head", []) if n not in missing]
+    for n in missing:
+        for stale in (out_dir / f"frame_{n:02d}.png", out_dir / f"frame_{n:02d}_over.png"):
+            stale.unlink(missing_ok=True)
     pose = pose_frame(cls, made[0][2], len(frames))
     if pose is not None:
         save_rgba(pose, out_dir / f"frame_{len(frames):02d}.png")
@@ -1019,10 +1335,9 @@ def layered(body: np.ndarray, frame: dict, heads_meta: dict, body_dir: Path, wea
     if weapon is not None:
         entry, held, s, fist = weapon
         m = placement(entry, tuple(frame["main"]), float(frame["deg"]), s)
-        gy = float(entry["grip"][1])
-        half = fist * 0.5 / s
+        cut_a, cut_b = grip_band(entry, frame.get("fist", fist), s)
         rows = np.arange(held.shape[0])[:, None]
-        for k, band in (("grip", (rows >= gy - half) & (rows < gy + half)), ("head", rows < gy - half), ("tail", rows >= gy + half)):
+        for k, band in (("grip", (rows >= cut_a) & (rows < cut_b)), ("head", rows < cut_a), ("tail", rows >= cut_b)):
             pieces[k] = cv2.warpAffine((held * band[:, :, None]).astype(np.uint8), m, (w, h), flags=cv2.INTER_LINEAR)
     back = [k for k in ("head", "tail") if k in pieces and frame.get("layer" if k == "head" else "tail", "front") == "back"]
     hd = frame.get("head")
@@ -1129,10 +1444,11 @@ def preview(cls: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["pad", "recenter", "sheet", "extend", "fix", "prepare", "generate", "heads", "process", "preview"])
+    ap.add_argument("cmd", choices=["pad", "recenter", "sheet", "extend", "motion", "directions", "idle-dirs", "redo-dirs", "fix", "prepare", "generate", "heads", "process", "preview"])
     ap.add_argument("cls")
     ap.add_argument("--only", default="", help="prepare · generate: 이 프레임 번호만 (쉼표)")
     ap.add_argument("--pose", action="store_true", help="generate: 착용 샷(pose)도")
+    ap.add_argument("--plan", default="directions", help="directions: body_prompts.json 의 어느 시트 계획 (예: back_redo — 일부 방향만 다시, \"write\" 의 방향만 덮어씀)")
     a = ap.parse_args()
     only = [int(x) for x in a.only.split(",") if x.strip()]
     if a.cmd == "pad":
@@ -1143,6 +1459,14 @@ def main() -> None:
         sheet(a.cls)
     elif a.cmd == "extend":
         extend(a.cls)
+    elif a.cmd == "motion":
+        motion(a.cls)
+    elif a.cmd == "directions":
+        directions(a.cls, a.plan)
+    elif a.cmd == "idle-dirs":
+        idle_dirs(a.cls)
+    elif a.cmd == "redo-dirs":
+        redo_dirs(a.cls, a.plan)
     elif a.cmd == "fix":
         fix(a.cls)
     elif a.cmd == "heads":

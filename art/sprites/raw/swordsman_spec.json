@@ -1,0 +1,180 @@
+{
+	"source": "art/sprites/swordsman/frame_00.png",
+	"height_px": 404,
+	"palette": [
+		{
+			"name": "outline",
+			"hex": "#2d241a",
+			"lab": [
+				14.89,
+				2.25,
+				8.09
+			],
+			"share": 0.2589,
+			"rows": [
+				0.0,
+				0.995
+			]
+		},
+		{
+			"name": "hair_and_leather",
+			"hex": "#91562c",
+			"lab": [
+				42.52,
+				20.27,
+				34.4
+			],
+			"share": 0.1606,
+			"rows": [
+				0.02,
+				0.983
+			]
+		},
+		{
+			"name": "hair_and_leather_shadow",
+			"hex": "#6d4224",
+			"lab": [
+				32.44,
+				15.48,
+				25.68
+			],
+			"share": 0.1309,
+			"rows": [
+				0.017,
+				0.983
+			]
+		},
+		{
+			"name": "cape",
+			"hex": "#4e5f6b",
+			"lab": [
+				39.29,
+				-3.37,
+				-9.06
+			],
+			"share": 0.0906,
+			"rows": [
+				0.418,
+				0.812
+			]
+		},
+		{
+			"name": "hair_highlight",
+			"hex": "#b16c33",
+			"lab": [
+				52.09,
+				22.4,
+				42.15
+			],
+			"share": 0.0847,
+			"rows": [
+				0.042,
+				0.98
+			]
+		},
+		{
+			"name": "skin_and_tunic_light",
+			"hex": "#edbe76",
+			"lab": [
+				79.74,
+				7.93,
+				42.7
+			],
+			"share": 0.0845,
+			"rows": [
+				0.267,
+				0.782
+			]
+		},
+		{
+			"name": "pants_and_belt",
+			"hex": "#4c3520",
+			"lab": [
+				24.18,
+				7.69,
+				17.04
+			],
+			"share": 0.0751,
+			"rows": [
+				0.017,
+				0.985
+			]
+		},
+		{
+			"name": "tunic_shadow",
+			"hex": "#a28051",
+			"lab": [
+				55.69,
+				7.06,
+				30.08
+			],
+			"share": 0.0418,
+			"rows": [
+				0.304,
+				0.896
+			]
+		},
+		{
+			"name": "gold_trim",
+			"hex": "#dd9a46",
+			"lab": [
+				68.67,
+				17.18,
+				52.63
+			],
+			"share": 0.0274,
+			"rows": [
+				0.082,
+				0.785
+			]
+		},
+		{
+			"name": "tunic_and_blade_light",
+			"hex": "#e2c99d",
+			"lab": [
+				82.06,
+				2.46,
+				25.27
+			],
+			"share": 0.021,
+			"rows": [
+				0.307,
+				0.899
+			]
+		},
+		{
+			"name": "",
+			"hex": "#224116",
+			"lab": [
+				24.32,
+				-21.32,
+				22.35
+			],
+			"share": 0.014,
+			"rows": [
+				0.0,
+				0.998
+			]
+		},
+		{
+			"name": "",
+			"hex": "#1d7d12",
+			"lab": [
+				45.51,
+				-46.64,
+				45.29
+			],
+			"share": 0.0105,
+			"rows": [
+				0.0,
+				0.998
+			]
+		}
+	],
+	"proportions": {
+		"full_height": "exactly the same as the reference idle figure",
+		"head": "including hair, 49% of the full height, same size in every frame",
+		"sword": "total length = 47% of the full height, same size in every frame",
+		"legs": "short chibi legs exactly as long and as thick as in the reference idle figure"
+	}
+}

@@ -129,8 +129,8 @@ func _physics_process(delta: float) -> void:
 func _move(delta: float) -> void:
 	var v := _input.get_move_vector()
 	if _sprite != null:
+		_sprite.face_dir(v)
 		_sprite.set_base_anim(&"run" if v != Vector2.ZERO else &"idle")
-		_sprite.face(v.x)
 	if v == Vector2.ZERO:
 		return
 	var speed: float = stats["move_speed"]
@@ -163,7 +163,7 @@ func _auto_attack(delta: float) -> void:
 	_pending_dir = base_dir
 	_pending_age = 0.0
 	if _sprite != null:
-		_sprite.face(base_dir.x)
+		_sprite.face_dir(Vector2(base_dir.x, base_dir.z))
 		_sprite.attack(stats["attack_interval"])
 		if _sprite.has_hit_event():
 			return
@@ -213,6 +213,13 @@ func _nearest_monster(max_range: float) -> Monster:
 ## 용사 그림 높이 (월드 단위). balance visual.hero_height — 머리 위 체력 막대도 이걸 따른다.
 static func height() -> float:
 	return float(GameDB.bal("visual.hero_height", SPRITE_HEIGHT))
+
+
+## 머리 위 체력 막대 자리 (월드). 그림이 있으면 화면을 향한 그림의 꼭대기 위, 없으면(도형) 키만큼 위
+func head_bar_point(gap: float) -> Vector3:
+	if _sprite != null:
+		return _sprite.top_global(gap)
+	return global_position + Vector3.UP * (height() + gap)
 
 
 func _tint(color: Color) -> void:

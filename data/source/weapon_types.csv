@@ -2,4 +2,4 @@ id,name,hands,length,grip,muzzle,trail
 # 용사 무기 종류 (docs/DESIGN_HERO_EQUIP.md 4.1). length: 손에 든 무기 길이(손잡이 끝~무기 끝) = 몸 그림 높이 × 이 값
 # grip: 가드가 없는 무기(지팡이)의 손잡이 위치 = 손잡이 끝에서 길이 비율. muzzle: 투사체가 나가는 곳
 sword,검,one,0.47,0.12,none,true
-staff,지팡이,one,0.61,0.45,tip,false
+staff,지팡이,one,0.55,0.45,tip,false

@@ -18,15 +18,10 @@
 			"anims": {
 				"idle": {
 					"frames": [
-						"idle",
-						"idle_b"
+						"idle"
 					],
-					"fps": 2,
-					"loop": true,
-					"durations": [
-						1.3,
-						1.0
-					]
+					"fps": 1,
+					"loop": true
 				},
 				"attack": {
 					"frames": [
@@ -66,6 +61,120 @@
 			"neutral": 0,
 			"shout": 5,
 			"focus": 7
+		},
+		"motion": {
+			"ref_frames": [
+				0,
+				1
+			],
+			"rows": 2,
+			"frames": [
+				"idle_out",
+				"idle_sway",
+				"run_1",
+				"run_2",
+				"run_3",
+				"run_4",
+				"run_5",
+				"run_6"
+			],
+			"existing": {
+				"idle": 0
+			},
+			"anims": {
+				"idle": {
+					"frames": [
+						"idle"
+					],
+					"fps": 1,
+					"loop": true
+				},
+				"run": {
+					"frames": [
+						"run_1",
+						"run_2",
+						"run_3",
+						"run_4",
+						"run_5",
+						"run_6"
+					],
+					"fps": 12,
+					"loop": true
+				}
+			},
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 8 frames in 2 rows of 4, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, every figure standing on the same ground line, each figure alone with a wide empty green gap around it. The sword is ALWAYS in the same hand as in the reference, gripped the same way, and always fully visible, never cut off; while running he carries it low at his side pointing down and back. Row 1: 1) IDLE BREATHING OUT - his calm idle stance exactly like the FIRST figure of the reference, sword held low at his side pointing down-forward, shoulders and chest dropped very slightly as he breathes out, cape hanging still. 2) IDLE SWAY - the same calm idle stance, weight shifted a tiny bit onto the back foot, cape swaying gently backward, the sword in the same place. 3) RUN CONTACT - running toward the down-right: the front leg reaching forward with the heel just touching the ground, the back leg pushing off behind, body leaning slightly forward, cape streaming back. 4) RUN DOWN - weight landing on that front leg with the knee bent, body at its LOWEST point, the back foot lifting off the ground. Row 2: 5) RUN PASSING - the standing leg straight under the body, the other knee swinging forward past it, body at its HIGHEST point. 6) RUN CONTACT, OTHER LEG - like frame 3 but with the legs swapped: the other leg now reaching forward with the heel touching down. 7) RUN DOWN, OTHER LEG - like frame 4 with the legs swapped, knee bent, body lowest. 8) RUN PASSING, OTHER LEG - like frame 5 with the legs swapped, body highest. Frames 3 to 8 form ONE smooth looping run cycle: same running speed, same forward lean, same size, the head stays the same size and shape and turned the same way, only the legs, arms, cape and sword move. No motion lines, no dust clouds, no speed effects, no shadows.",
+			"append": [
+				"run_1",
+				"run_2",
+				"run_3",
+				"run_4",
+				"run_5",
+				"run_6"
+			]
+		},
+		"directions": {
+			"rows": 2,
+			"frames": [
+				"down_right",
+				"down",
+				"down_left",
+				"left",
+				"up_left",
+				"up",
+				"up_right",
+				"right"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions, size and painting style. Exactly 8 frames in 2 rows of 4, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), every figure in the SAME calm idle standing pose as the reference, all standing on the same ground line, each figure alone with a wide empty green gap around it. Only the facing direction changes, as if the character slowly turns in place on a turntable; the pose, size, colours and outfit stay identical. Row 1: 1) facing DOWN-RIGHT - exactly the reference figure. 2) facing DOWN, straight toward the camera (front view). 3) facing DOWN-LEFT (three-quarter front view to the left). 4) facing LEFT (side profile). Row 2: 5) facing UP-LEFT (three-quarter back view, we see mostly the back). 6) facing UP, straight away from the camera (full back view: the back of the head and the blue cape covering his back ). 7) facing UP-RIGHT (three-quarter back view). 8) facing RIGHT (side profile). The sword stays in the SAME hand as in the reference the whole time, held low at his side pointing down-forward, so it appears on the correct side for each direction (in back views it may be partly hidden behind the body). No motion lines, no effects, no shadows.",
+			"use": [
+				"down",
+				"right",
+				"up_right",
+				"up",
+				"up_left",
+				"left",
+				"down_left"
+			],
+			"behind": [
+				"up_right"
+			]
+		},
+		"back_redo_ne": {
+			"file": "dir_ne_sheet.png",
+			"rows": 1,
+			"frames": [
+				"down_right",
+				"up_right"
+			],
+			"write": [
+				"up_right"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions, size and painting style. Exactly 2 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), both in the same calm idle standing pose, on the same ground line, each alone with a wide empty green gap around it. 1) facing DOWN-RIGHT - exactly the reference figure (the sword is in his LEFT hand, which is the hand on the RIGHT side of the picture when he faces the camera). 2) facing UP-RIGHT (three-quarter back view: we see his back, the blue cape and the back of his head, his face turned away toward the upper right). He STILL holds the sword in his LEFT HAND. Because his back is to us, his left hand is now on the LEFT SIDE OF THE PICTURE. He holds the sword low in front of his body on the far side from the camera, the blade pointing down and OUTWARD to his left, so his body and cape hide about half of it: only the lower part of the blade peeks out on the LEFT side of the picture beside his left leg, pointing down-left. NOTHING of the sword appears on the right side of the picture. No motion lines, no effects, no shadows."
+		},
+		"redo_sw": {
+			"file": "dir_sw_sheet.png",
+			"rows": 1,
+			"frames": [
+				"down_right",
+				"down_left"
+			],
+			"write": [
+				"down_left"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions, size and painting style. Exactly 2 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), both in the same calm idle standing pose, on the same ground line, each alone with a wide empty green gap around it. 1) facing DOWN-RIGHT - exactly the reference figure (the sword is in his LEFT hand, which is on the RIGHT side of the picture). 2) facing DOWN-LEFT (three-quarter front view turned toward the lower left, we see his face and chest). He STILL holds the sword in his LEFT HAND, and his left hand is STILL on the RIGHT SIDE OF THE PICTURE, nearer to the camera. The sword hangs low in front of his left leg, the blade pointing down and slightly forward toward the lower left, fully visible. His empty right hand is on the left side of the picture. No motion lines, no effects, no shadows."
+		},
+		"redo_nw_n": {
+			"file": "dir_nw_n_sheet.png",
+			"rows": 1,
+			"frames": [
+				"down_right",
+				"up_left",
+				"up"
+			],
+			"write": [
+				"up_left",
+				"up"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions, size and painting style. Exactly 3 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), all in the same calm idle standing pose, on the same ground line, each alone with a wide empty green gap around it. 1) facing DOWN-RIGHT - exactly the reference figure (the sword is in his LEFT hand). 2) facing UP-LEFT (three-quarter back view). 3) facing UP, straight away from the camera (full back view). In BOTH back views he holds the sword in his LEFT HAND, which is on the LEFT SIDE OF THE PICTURE: his left arm hangs relaxed at his side, slightly away from his body, and the sword points DOWN AND OUTWARD toward the LOWER LEFT of the picture at about 45 degrees. The WHOLE sword - hilt, cross-guard and blade - is clearly visible OUTSIDE his body outline: it is NOT covered by the cape, NOT behind his legs and NOT hidden by his body; only his gloved fist grips the hilt. No motion lines, no effects, no shadows."
 		}
 	},
 	"mage": {
@@ -86,15 +195,10 @@
 			"anims": {
 				"idle": {
 					"frames": [
-						"idle",
-						"idle_b"
+						"idle"
 					],
-					"fps": 2,
-					"loop": true,
-					"durations": [
-						1.3,
-						1.0
-					]
+					"fps": 1,
+					"loop": true
 				},
 				"attack": {
 					"frames": [
@@ -120,6 +224,80 @@
 			"neutral": 0,
 			"shout": 5,
 			"focus": 7
+		},
+		"motion": {
+			"ref_frames": [
+				0,
+				1
+			],
+			"rows": 2,
+			"frames": [
+				"idle_out",
+				"idle_sway",
+				"run_1",
+				"run_2",
+				"run_3",
+				"run_4",
+				"run_5",
+				"run_6"
+			],
+			"existing": {
+				"idle": 0
+			},
+			"anims": {
+				"idle": {
+					"frames": [
+						"idle"
+					],
+					"fps": 1,
+					"loop": true
+				},
+				"run": {
+					"frames": [
+						"run_1",
+						"run_2",
+						"run_3",
+						"run_4",
+						"run_5",
+						"run_6"
+					],
+					"fps": 12,
+					"loop": true
+				}
+			},
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little mage girl: long pink braided hair, purple pointed wizard hat with a gold star, purple robe with gold trim, a wooden staff topped with a cyan crystal), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 8 frames in 2 rows of 4, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, every figure standing on the same ground line, each figure alone with a wide empty green gap around it. The staff is ALWAYS in the same hand as in the reference, gripped the same way, and always fully visible, never cut off; while running she holds it upright-ish, tilted forward, crystal up. Row 1: 1) IDLE BREATHING OUT - her calm idle stance exactly like the FIRST figure of the reference, staff held upright at her side, shoulders and chest dropped very slightly as she breathes out, robe hem and braid hanging still. 2) IDLE SWAY - the same calm idle stance, weight shifted a tiny bit onto the back foot, robe hem and braid swaying gently backward, the staff in the same place. 3) RUN CONTACT - running toward the down-right: the front leg reaching forward with the heel just touching the ground, the back leg pushing off behind, body leaning slightly forward, robe hem and braid streaming back. 4) RUN DOWN - weight landing on that front leg with the knee bent, body at its LOWEST point, the back foot lifting off the ground. Row 2: 5) RUN PASSING - the standing leg straight under the body, the other knee swinging forward past it, body at its HIGHEST point. 6) RUN CONTACT, OTHER LEG - like frame 3 but with the legs swapped: the other leg now reaching forward with the heel touching down. 7) RUN DOWN, OTHER LEG - like frame 4 with the legs swapped, knee bent, body lowest. 8) RUN PASSING, OTHER LEG - like frame 5 with the legs swapped, body highest. Frames 3 to 8 form ONE smooth looping run cycle: same running speed, same forward lean, same size, the head stays the same size and shape and turned the same way, only the legs, arms, robe, braid and staff move. No motion lines, no dust clouds, no speed effects, no shadows.",
+			"append": [
+				"run_1",
+				"run_2",
+				"run_3",
+				"run_4",
+				"run_5",
+				"run_6"
+			]
+		},
+		"directions": {
+			"rows": 2,
+			"frames": [
+				"down_right",
+				"down",
+				"down_left",
+				"left",
+				"up_left",
+				"up",
+				"up_right",
+				"right"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little mage girl: long pink braided hair, purple pointed wizard hat with a gold star, purple robe with gold trim, a wooden staff topped with a cyan crystal), same face, outfit, colours, proportions, size and painting style. Exactly 8 frames in 2 rows of 4, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), every figure in the SAME calm idle standing pose as the reference, all standing on the same ground line, each figure alone with a wide empty green gap around it. Only the facing direction changes, as if the character slowly turns in place on a turntable; the pose, size, colours and outfit stay identical. Row 1: 1) facing DOWN-RIGHT - exactly the reference figure. 2) facing DOWN, straight toward the camera (front view). 3) facing DOWN-LEFT (three-quarter front view to the left). 4) facing LEFT (side profile). Row 2: 5) facing UP-LEFT (three-quarter back view, we see mostly the back). 6) facing UP, straight away from the camera (full back view: the back of the head, the hat brim and the braid hanging down her back ). 7) facing UP-RIGHT (three-quarter back view). 8) facing RIGHT (side profile). The staff stays in the SAME hand as in the reference the whole time, held upright at her side, so it appears on the correct side for each direction (in back views it may be partly hidden behind the body). No motion lines, no effects, no shadows.",
+			"use": [
+				"down",
+				"right",
+				"up_right",
+				"up"
+			],
+			"behind": [
+				"up_right",
+				"up"
+			]
 		}
 	}
 }

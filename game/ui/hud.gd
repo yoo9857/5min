@@ -260,11 +260,11 @@ func _process(delta: float) -> void:
 ## 용사 머리 위 체력 막대: 화면 좌표로 매 프레임 따라간다.
 func _update_head_bar() -> void:
 	var cam := get_viewport().get_camera_3d()
-	var player := get_tree().get_first_node_in_group("players") as Node3D
-	var on_screen := cam != null and player != null and not _modal.visible and not bool(player.get("downed"))
+	var player := get_tree().get_first_node_in_group("players") as Player
+	var on_screen := cam != null and player != null and not _modal.visible and not player.downed
 	_head_bar.visible = on_screen
 	if on_screen:
-		var head := player.global_position + Vector3.UP * (Player.height() + float(GameDB.bal("ui.head_bar_gap", 0.3)))
+		var head := player.head_bar_point(float(GameDB.bal("ui.head_bar_gap", 0.3)))
 		if cam.is_position_behind(head):
 			_head_bar.visible = false
 			return

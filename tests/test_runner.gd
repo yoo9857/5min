@@ -41,6 +41,8 @@ func _ready() -> void:
 	await test_weapons()
 	prop_equip_pose()
 	test_hero_look()
+	test_idle_directions()
+	test_fist_span()
 	await test_hero_rig_in_battle()
 	await test_attack_timing()
 	await test_weapon_try_on()
@@ -1080,12 +1082,12 @@ func prop_equip_pose() -> void:
 	check(EquipPose.layer_of(grip_piece, plain) < 0.0 and EquipPose.layer_of(grip_piece, {}) < 0.0, "겹: 손잡이는 보통 몸 뒤")
 	var lifted := EquipPose.layer_of(grip_piece, raised)
 	check(lifted > EquipPose.LAYER_HEAD and lifted < EquipPose.LAYER_OVER, "겹: 주먹이 머리 위 덮개 안이면 손잡이는 머리 위 · 덮개 아래 (주먹 구멍으로 손잡이가 보인다)")
-	var order := [EquipPose.LAYER_GLOW, EquipPose.LAYER_BACK, EquipPose.LAYER_GRIP, 0.0, EquipPose.LAYER_HEAD, EquipPose.LAYER_GRIP_OVER, EquipPose.LAYER_OVER, EquipPose.LAYER_FRONT]
+	var order := [EquipPose.LAYER_GLOW, EquipPose.LAYER_BACK, EquipPose.LAYER_GRIP, 0.0, EquipPose.LAYER_TRAIL, EquipPose.LAYER_HEAD, EquipPose.LAYER_GRIP_OVER, EquipPose.LAYER_OVER, EquipPose.LAYER_FRONT]
 	var rising := true
 	for k: int in range(1, order.size()):
 		rising = rising and float(order[k]) > float(order[k - 1])
 	check(rising and EquipPose.layer_of({ "part": "head", "behind": false }, raised) == EquipPose.LAYER_FRONT and EquipPose.layer_of({ "part": "tail", "behind": true }, raised) == EquipPose.LAYER_BACK,
-			"겹: 빛 < 무기 뒤 < 손잡이 < 몸 < 머리 < (덮개 안 손잡이) < 덮개 < 무기 앞")
+			"겹: 빛 < 무기 뒤 < 손잡이 < 몸 < 궤적 < 머리 < (덮개 안 손잡이) < 덮개 < 무기 앞")
 	var mono := true
 	for kind: String in EquipPose.EASES:
 		var prev := -1.0
@@ -1129,15 +1131,48 @@ func test_hero_look() -> void:
 		var frames := SpriteVisual.frames_of(cls + "_body")
 		var rig_frames: Dictionary = (look["rig"] as Dictionary).get("frames", {})
 		var heads: Dictionary = (look["rig"] as Dictionary).get("heads", {})
+		var body_meta: Variant = JsonIO.read("res://art/sprites/%s_body/%s_body.json" % [cls, cls])["data"]
+		var keep_head: Array = (body_meta as Dictionary).get("keep_head", []) if body_meta is Dictionary else []
 		var missing := PackedStringArray()
 		for anim: String in frames["indices"]:
 			for n: int in frames["indices"][anim]:
 				var f: Dictionary = rig_frames.get(str(n), {})
-				if not f.has("main") or not heads.has(str((f.get("head", {}) as Dictionary).get("variant", ""))):
+				var head_ok := keep_head.has(float(n)) or keep_head.has(n) or heads.has(str((f.get("head", {}) as Dictionary).get("variant", "")))
+				if not f.has("main") or not head_ok:
 					missing.append("%s:%d" % [anim, n])
-		check(missing.is_empty() and not heads.is_empty(), "겉모습: '%s' 몸 프레임마다 손 자리 + 얼굴 자리 %s" % [cls, str(missing)])
+		check(missing.is_empty() and not heads.is_empty(), "겉모습: '%s' 몸 프레임마다 손 자리 + 얼굴 자리 (한 장짜리 방향 대기 keep_head 는 얼굴이 몸에 붙은 채) %s" % [cls, str(missing)])
 		check(HeroLook.portrait(cls) != null, "겉모습: '%s' 카드 초상 (몸 · 머리 · 기본 무기)" % cls)
 	check(HeroLook.resolve("no_such_hero", "").is_empty(), "겉모습: 몸 세트가 없는 용사는 빈 사전 (옛 무장 그림으로 대신하지 않음)")
+
+
+## 주먹 범위: 그 프레임에서 잰 주먹 범위(rig frames.N.fist = [끝 쪽, 손잡이 끝 쪽])만큼만 손잡이를 몸 뒤로 — 구멍이 주먹 한가운데가 아니어도 주먹 밑에서만 가린다
+func test_fist_span() -> void:
+	var held := { "size": [100, 600], "grip": [50.0, 400.0], "tip_y": 10, "end_y": 590 }
+	var plain := EquipPose.solve({ "main": [300, 300], "deg": 0.0 }, 40.0, held, 0.5, Vector2(600, 580), false)
+	var spanned := EquipPose.solve({ "main": [300, 300], "deg": 0.0, "fist": [6.0, 24.0] }, 40.0, held, 0.5, Vector2(600, 580), false)
+	var grip_of := func(pose: Dictionary) -> Rect2:
+		for piece: Dictionary in pose["pieces"]:
+			if str(piece["part"]) == "grip":
+				return piece["region"]
+		return Rect2()
+	var a: Rect2 = grip_of.call(plain)
+	var b: Rect2 = grip_of.call(spanned)
+	check(is_equal_approx(a.position.y, 360.0) and is_equal_approx(a.size.y, 80.0), "주먹 범위: 프레임 값이 없으면 기본 주먹 길이를 손잡이 가운데에서 절반씩 (%s)" % str(a))
+	check(is_equal_approx(b.position.y, 388.0) and is_equal_approx(b.size.y, 60.0), "주먹 범위: 프레임에서 잰 범위 [끝 쪽 6, 손잡이 끝 쪽 24]px 만큼만 몸 뒤로 (%s)" % str(b))
+	check((spanned["grip"] as Vector2).is_equal_approx(Vector2(300, 300)), "주먹 범위: 손 자리(주먹 구멍)는 그대로 손잡이 가운데")
+
+
+## 방향 대기: 그 방향을 직접 그린 그림이 먼저, 없으면 반대쪽을 뒤집어 (뒤집으면 무기 든 손이 바뀐다)
+func test_idle_directions() -> void:
+	var cases := [[Vector2(1, 0), "idle_right", "idle_right", false], [Vector2(1, 1), "idle", "idle", false], [Vector2(0, 1), "idle_down", "idle_down", false],
+			[Vector2(-1, 1), "idle_down_left", "idle", true], [Vector2(-1, 0), "idle_left", "idle_right", true],
+			[Vector2(-1, -1), "idle_up_left", "idle_up_right", true], [Vector2(0, -1), "idle_up", "idle_up", false],
+			[Vector2(1, -1), "idle_up_right", "idle_up_right", false], [Vector2(0.95, 0.3), "idle_right", "idle_right", false]]
+	var ok := true
+	for c: Array in cases:
+		var d := HeroRig.idle_for(c[0])
+		ok = ok and d["anim"] == StringName(c[1]) and not bool(d["flip"]) and d["alt"] == StringName(c[2]) and bool(d["alt_flip"]) == bool(c[3])
+	check(ok, "방향 대기: 8방향 → 직접 그린 그림 먼저, 없으면 반대쪽 뒤집기 (아래 · 위는 안 뒤집음)")
 
 
 ## 전투: 용사 그림이 HeroRig, 무기를 바꾸면 손에 든 그림이 바뀌고 지팡이는 끝에서 쏜다
@@ -1164,9 +1199,33 @@ func test_hero_rig_in_battle() -> void:
 				if staff:
 					var tip := rig.muzzle_global()
 					check(tip.y > hero.global_position.y + 0.5, "전투 용사 그림: 지팡이 끝이 발보다 위 (%.2f)" % (tip.y - hero.global_position.y))
+				rig._body.play(&"idle")
+				rig._t = rig._breath_sec * 0.5
+				rig._update_breath(1.0)
+				rig._update_layers()
+				var lifted := rig._head.position.y
+				check(rig.breath() > 1.0 and is_equal_approx(rig._body.scale.y, rig.breath()), "대기 숨쉬기: 대기 한 장의 몸이 발밑 기준으로 늘어남 (%s, ×%.3f)" % [cls, rig.breath()])
+				rig._t = 0.0
+				rig._update_breath(1.0)
+				rig._update_layers()
+				check(is_equal_approx(rig.breath(), 1.0) and rig._head.position.y < lifted, "대기 숨쉬기: 내쉬면 머리도 같이 내려옴 (%s)" % cls)
 				rig.play_once(&"attack", 0.25)
 				rig._process(0.05)
 				check(not rig.pose().is_empty(), "전투 용사 그림: 휘두르는 중에도 무기가 손에 (%s)" % wid)
+				rig._t = rig._breath_sec * 0.5
+				rig._update_breath(1.0)
+				check(is_equal_approx(rig.breath(), 1.0), "대기 숨쉬기: 공격 중에는 숨쉬기 멈춤 (%s)" % cls)
+				var nums: Array = rig._indices.get("attack", [])
+				if nums.size() > 1:
+					rig._body.frame = 1
+					var want := EquipPose.vec(rig._rig_frame(int(nums[1])).get("main"), Vector2.ZERO)
+					check((rig.pose()["grip"] as Vector2).is_equal_approx(want), "전투 용사 그림: 몸 프레임이 넘어가는 그 순간 무기도 그 프레임 손 자리로 (%s, 한 화면 늦으면 칼이 손에서 떨어져 보임)" % wid)
+				battle._cam.position += Vector3(6.0, 0.0, 0.0)
+				rig._process(0.0)
+				var eye: Vector3 = battle._cam.global_position
+				var body_d := eye.distance_to(rig._body.global_position) - rig._body.sorting_offset
+				var head_d := eye.distance_to(rig._head.global_position) - rig._head.sorting_offset
+				check(head_d < body_d, "전투 용사 그림: 화면 가장자리에서도 얼굴이 몸보다 나중에 그려짐 (%s, 아니면 목 · 옷깃이 입을 덮음)" % wid)
 			get_tree().paused = false
 			battle.queue_free()
 			await get_tree().process_frame

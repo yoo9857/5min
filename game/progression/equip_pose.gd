@@ -1,8 +1,11 @@
 ## 용사 무기 착용 계산 (docs/DESIGN_HERO_EQUIP.md 5장). 노드를 모르는 순수 함수 — 로비(HeroPreview, 2D)와 전투(HeroRig, 3D)가 같이 쓴다.
 ## 좌표는 몸 프레임 픽셀(왼쪽 위 0, 아래로 +y), 각도는 위 = 0 · 시계 방향 +(도).
 ## 무기 그림은 끝이 위로 선 그림(art/weapons/held, tools/art/gen_weapons.py). 손잡이(grip)를 주먹(main)에 맞추고 deg 만큼 돌린다.
-## 주먹 샌드위치: 무기를 세 토막으로 — 손잡이 토막(주먹 길이만큼)은 몸 뒤, 머리(날·수정)는 layer, 꼬리(손잡이 끝·폼멜)는 tail 이
+## 주먹 샌드위치: 무기를 세 토막으로 — 손잡이 토막은 몸 뒤, 머리(날·수정)는 layer, 꼬리(손잡이 끝·폼멜)는 tail 이
 ## front 면 몸 앞, back 이면 몸 뒤 (tail 이 없으면 layer 를 따른다). 검을 옆구리에 들면 폼멜은 손목 뒤로 숨는다.
+## 손 자리(main)는 몸 그림의 주먹 구멍 한가운데, 손잡이 토막은 그 프레임에서 잰 주먹 범위(rig frames.N.fist = [끝 쪽, 손잡이 끝 쪽] 프레임 px,
+## 구멍이 주먹 한가운데가 아닐 수 있어 양쪽을 따로) — 없으면 용사 기본 주먹 길이 fist 를 가운데에서 절반씩.
+## 무기를 원래 그림의 무기 자리에 맞추면 AI 가 다시 그린 주먹과 어긋나 가드가 주먹을 덮고(손이 잘려 보임) 손잡이가 주먹 밖으로 나왔다.
 class_name EquipPose
 extends RefCounted
 
@@ -12,6 +15,8 @@ const EASES: Array[String] = ["linear", "in", "out", "in_out"]
 const LAYER_GLOW := -3.0
 const LAYER_BACK := -2.0
 const LAYER_GRIP := -1.0
+## 휘두르기 궤적: 몸 위 · 얼굴 아래 — 머리 위를 지나는 프레임에서 가산 궤적이 얼굴을 허옇게 덮지 않게
+const LAYER_TRAIL := 0.5
 const LAYER_HEAD := 1.0
 ## 주먹이 머리 위 덮개 안에 있는 프레임(head.fist_over)의 손잡이: 머리 위 · 덮개 아래 — 주먹 구멍으로 머리가 아니라 손잡이가 보인다
 const LAYER_GRIP_OVER := 1.25
@@ -47,7 +52,7 @@ static func ease_t(kind: String, t: float) -> float:
 	return t
 
 
-## 한 프레임의 무기 모습. rig_frame: { main: [x, y], deg, layer, tail }, fist: 주먹 길이(프레임 px), held: weapons.json 항목, s: scale_of.
+## 한 프레임의 무기 모습. rig_frame: { main: [x, y], deg, layer, tail, fist([끝 쪽, 손잡이 끝 쪽] 주먹 범위, 선택) }, fist: 주먹 길이 기본값(프레임 px), held: weapons.json 항목, s: scale_of.
 ## 돌려줌: { pieces: [{ part, region: Rect2(무기 그림 px), center: Vector2(프레임 px), deg, behind: bool }],
 ##           tip, blade, center, grip: Vector2(프레임 px), deg, flip }   — flip 이면 좌우 반전된 값(그림도 flip_h 로 그린다)
 static func solve(rig_frame: Dictionary, fist: float, held: Dictionary, s: float, frame_size: Vector2, flip: bool, deg_add: float = 0.0) -> Dictionary:
@@ -57,9 +62,9 @@ static func solve(rig_frame: Dictionary, fist: float, held: Dictionary, s: float
 	var deg := float(rig_frame.get("deg", 0.0)) + deg_add
 	var size := vec(held.get("size"), Vector2.ONE)
 	var grip := vec(held.get("grip"), size * 0.5)
-	var half := maxf(0.0, fist) * 0.5 / s
-	var cut_a := clampf(grip.y - half, 0.0, size.y)
-	var cut_b := clampf(grip.y + half, cut_a, size.y)
+	var span := vec(rig_frame.get("fist"), Vector2.ONE * maxf(0.0, fist) * 0.5)
+	var cut_a := clampf(grip.y - maxf(0.0, span.x) / s, 0.0, size.y)
+	var cut_b := clampf(grip.y + maxf(0.0, span.y) / s, cut_a, size.y)
 	var bands := { "grip": Vector2(cut_a, cut_b), "head": Vector2(0.0, cut_a), "tail": Vector2(cut_b, size.y) }
 	var back := str(rig_frame.get("layer", "front")) == "back"
 	var tail_back := str(rig_frame.get("tail", rig_frame.get("layer", "front"))) == "back"
