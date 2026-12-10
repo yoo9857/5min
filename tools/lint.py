@@ -264,8 +264,8 @@ def lint_hero_rigs():
                 report(rig_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 머리 위 덮개 {hd['over']} 없음 → {fix}")
         try:
             sys.path.insert(0, str(ROOT / "tools/art"))
-            import rig_heroes
-            fresh = rig_heroes.sources_md5(cls)
+            import rig_sources
+            fresh = rig_sources.sources_md5(cls)
             if rig.get("source_md5") != fresh:
                 report(rig_path, 1, "hero-rig", f"'{cls}' 몸 세트 재료가 바뀌었는데 몸 세트는 예전 것 → {fix}")
         except SystemExit as e:

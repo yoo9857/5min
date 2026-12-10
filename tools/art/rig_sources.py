@@ -1,0 +1,49 @@
+"""몸 세트 재료의 지문 (rig_heroes.py · lint.py 공용). 표준 라이브러리만 쓴다 — lint 는 OpenCV 없이도(CI) 돌아야 한다.
+재료(무장 프레임 · 생성 그림 · 기본 무기 이음점)가 바뀌었는데 process 를 안 돌리면 lint hero-rig 가 이 지문으로 잡는다.
+"""
+import csv, hashlib, json, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPRITES = ROOT / "art/sprites"
+RAW = SPRITES / "raw"
+WEAPON_META = ROOT / "art/weapons/weapons.json"
+
+
+def frame_paths(cls: str) -> list[Path]:
+    return sorted((SPRITES / cls).glob("frame_[0-9][0-9].png"))
+
+
+def weapon_meta() -> dict:
+    return json.loads(WEAPON_META.read_text(encoding="utf-8")) if WEAPON_META.exists() else {}
+
+
+def csv_rows(name: str) -> list[dict]:
+    path = ROOT / "data/source" / f"{name}.csv"
+    lines = [l for l in path.read_text(encoding="utf-8-sig").splitlines() if l.strip() and not l.startswith("#")]
+    return list(csv.DictReader(lines))
+
+
+def starter_of(cls: str) -> dict:
+    """그 직업의 기본 무기: { id, art, entry(weapons.json), type(weapon_types 행) }"""
+    types = {r["id"]: r for r in csv_rows("weapon_types")}
+    meta = weapon_meta()
+    for r in csv_rows("weapons"):
+        if r["class"] == cls and r.get("starter", "").strip().lower() == "true":
+            art = (r.get("art") or "").strip() or r["id"]
+            if art not in meta:
+                sys.exit(f"기본 무기 '{art}' 그림·이음점 없음 → 먼저 python tools/art/gen_weapons.py process")
+            return {"id": r["id"], "art": art, "entry": meta[art], "type": types[r["type"]], "scale": float(r.get("scale") or 1)}
+    sys.exit(f"{cls} 의 기본 무기(weapons.csv starter=true) 없음")
+
+
+def sources_md5(cls: str) -> str:
+    """몸 세트를 만든 재료(무장 프레임 · 생성 그림 · 기본 무기 이음점)의 지문 — 재료가 바뀌었는데 process 를 안 돌리면 lint 가 잡는다."""
+    h = hashlib.md5()
+    raw = RAW / f"{cls}_body"
+    files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("face_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
+    for f in files:
+        h.update(f.name.encode())
+        h.update(f.read_bytes())
+    h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
+    return h.hexdigest()

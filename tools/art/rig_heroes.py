@@ -36,6 +36,7 @@ PROMPTS = RAW / "body_prompts.json"
 BUILD = ROOT / "art/build"
 sys.path.insert(0, str(Path(__file__).parent))
 from slice_sprites import chroma_key  # noqa: E402
+from rig_sources import csv_rows, frame_paths, sources_md5, starter_of, weapon_meta  # noqa: E402,F401
 
 SRC_CANVAS = 1024
 SRC_SCALE = 2
@@ -70,10 +71,6 @@ MAIN_PART = 0.15
 QA_WEAPON_IOU = 0.6
 ## 주먹 길이(무기 축 방향) = 캐릭터 키(content_h) × 이 값. 손잡이 토막이 이만큼 몸 뒤로 들어간다. 용사마다 rig_fix.json "fist" 로 바꿀 수 있다
 FIST_RATIO = 0.075
-
-
-def frame_paths(cls: str) -> list[Path]:
-    return sorted((SPRITES / cls).glob("frame_[0-9][0-9].png"))
 
 
 def load_rgba(p: Path) -> np.ndarray:
@@ -927,29 +924,6 @@ def compose(a: np.ndarray, gw: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return out
 
 
-def weapon_meta() -> dict:
-    return json.loads(WEAPON_META.read_text(encoding="utf-8")) if WEAPON_META.exists() else {}
-
-
-def csv_rows(name: str) -> list[dict]:
-    path = ROOT / "data/source" / f"{name}.csv"
-    lines = [l for l in path.read_text(encoding="utf-8-sig").splitlines() if l.strip() and not l.startswith("#")]
-    return list(csv.DictReader(lines))
-
-
-def starter_of(cls: str) -> dict:
-    """그 직업의 기본 무기: { id, art, entry(weapons.json), type(weapon_types 행) }"""
-    types = {r["id"]: r for r in csv_rows("weapon_types")}
-    meta = weapon_meta()
-    for r in csv_rows("weapons"):
-        if r["class"] == cls and r.get("starter", "").strip().lower() == "true":
-            art = (r.get("art") or "").strip() or r["id"]
-            if art not in meta:
-                sys.exit(f"기본 무기 '{art}' 그림·이음점 없음 → 먼저 python tools/art/gen_weapons.py process")
-            return {"id": r["id"], "art": art, "entry": meta[art], "type": types[r["type"]], "scale": float(r.get("scale") or 1)}
-    sys.exit(f"{cls} 의 기본 무기(weapons.csv starter=true) 없음")
-
-
 def held_rgba(entry: dict) -> np.ndarray:
     return np.array(Image.open(ROOT / "art/weapons" / entry["held"]).convert("RGBA"))
 
@@ -1233,19 +1207,6 @@ def body_frame(cls: str, i: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, fl
     gw, cc = register(a, keyed(gen), lay)
     mask = weapon_mask(a, gw)
     return a, compose(a, gw, mask), mask, cc
-
-
-def sources_md5(cls: str) -> str:
-    """몸 세트를 만든 재료(무장 프레임 · 생성 그림 · 기본 무기 이음점)의 지문 — 재료가 바뀌었는데 process 를 안 돌리면 lint 가 잡는다."""
-    import hashlib
-    h = hashlib.md5()
-    raw = RAW / f"{cls}_body"
-    files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("face_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
-    for f in files:
-        h.update(f.name.encode())
-        h.update(f.read_bytes())
-    h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
-    return h.hexdigest()
 
 
 def process(cls: str) -> None:
