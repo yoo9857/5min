@@ -16,12 +16,13 @@
 ## 1. 구조
 ```
 HeroRig (전투, Node3D — 매 프레임 카메라와 같은 방향 = 빌보드를 직접)      HeroPreview (로비, 2D — 같은 계산)
- 층(카메라 쪽, equip.layer_gap 배수)
+ 층(카메라 쪽, equip.layer_gap 배수) — EquipPose.LAYER_* 한 곳 (로비는 z_index 로 바꿔 같은 순서)
  −3   빛 (등급, 가산) — 실루엣 둘레로만 번짐
  −2   무기 뒤 토막 (프레임 layer/tail = back 일 때)
  −1   무기 손잡이 토막 — 주먹 뒤 (주먹 샌드위치)
   0   몸 프레임
  +1   얼굴 (rig frames.N.head: 대표 머리 · 목 자리 · 기울기 · 크기)
+ +1.25 무기 손잡이 토막 — 주먹이 덮개 안인 프레임(head.fist_over)만: 주먹 구멍으로 머리가 아니라 손잡이가 보이게
  +1.5 머리 위 덮개 (원래 그림에서 머리 앞에 있던 몸 — 치켜든 주먹 등, 있을 때만)
  +2.5 무기 앞 토막 (날 · 머리 / 손잡이 끝)
  +3   휘두르기 궤적 · +3.5 무기 끝 번쩍
@@ -48,17 +49,23 @@ HeroRig (전투, Node3D — 매 프레임 카메라와 같은 방향 = 빌보드
   "frames": { "0": { "main": [345.7, 431.8], "deg": 130.3, "layer": "front", "tail": "back",
                       "head": { "variant": "neutral", "main": [281.0, 333.0], "deg": 0.0, "scale": 1.0 } } } }
 ```
-- `main · deg` = 무기 손잡이 자리 · 무기 끝 방향(위 0, 시계 +), `layer · tail` = 무기 머리 · 꼬리 토막을 몸 앞/뒤, `head.over` = 머리 위 덮개 그림. 사람이 고칠 값은 `rig_fix.json`.
+- `main · deg` = 무기 손잡이 자리 · 무기 끝 방향(위 0, 시계 +), `layer · tail` = 무기 머리 · 꼬리 토막을 몸 앞/뒤, `head.over` = 머리 위 덮개 그림, `head.fist_over` = 주먹이 덮개 안 (손잡이를 머리 위로). 사람이 고칠 값은 `rig_fix.json`.
 
 ## 3. 만드는 흐름 — `tools/art/rig_heroes.py`
 ```
 generate : 무장 프레임마다 "무기만 지운 같은 그림" (gen_image.py --kind edit)
 heads    : 무기 없는 몸 프레임마다 "머리만 지운 같은 그림" (마네킹처럼, 짧은 목)
+           + 대표 머리 프레임은 "머리만 남긴 같은 그림"(face_gen) — 어디까지가 머리인지(턱선)를 AI 가 정한다
 process  : ① 맞추기 (생성 그림을 프레임 좌표로, 배치 → ECC 아핀)
            ② 무기 마스크 → 마스크 안만 지운 그림, 밖은 원본 픽셀 → 무기 없는 몸
            ③ 기본 무기를 원래 무기 픽셀에 끼워 맞춤 → 프레임마다 손 자리 · 각도 · 앞뒤 (몸 뒤로 숨는 만큼 감점 — 뒤집힌 답 방지)
-           ④ 머리 마스크(넓혀서) → 머리 없는 몸 + 대표 머리(표정별) → 프레임마다 가장 잘 맞는 표정을 목 자리에 끼워 맞춤 (몸에 가려진 곳은 점수에서 뺌)
-           ⑤ 머리 위 덮개: 원래 그림에서 머리 위쪽 70% 안에 보이던 몸 중 머리 밖 몸에서 이어진 덩어리만 (턱 · 목 둘레 어긋남은 제외)
+           ④ 머리 마스크: 색 차이 → 이어 붙이고 구멍 메우기 → 잔 어긋남 지우기 (메우기가 먼저 — 턱 · 볼 살색은 지운 그림의 목 살색과
+              같아 차이로 안 잡히고 가는 턱 윤곽선만 잡힌다). 넓혀서 → 머리 없는 몸.
+              대표 머리(표정별) = 머리 마스크 ∩ 머리만 남긴 그림의 윤곽 (AI 가 다시 그린 옷깃 · 망토 조각을 뺀다), 픽셀은 원본.
+              프레임마다 가장 잘 맞는 표정을 목 자리에 끼워 맞춤 (몸에 가려진 곳은 점수에서 뺌)
+           ⑤ 머리 위 덮개: 머리 자리 안의 몸을 윤곽선으로 나뉜 조각(주먹 · 소맷부리 · 소매)마다 투표 — 원래 그림에서 몸이 보였으면
+              조각 전체 + 둘레 윤곽선 + 반투명 테두리 (픽셀마다 정하면 보라 소매 · 보라 모자처럼 같은 색에서 구멍이 난다).
+              머리 위쪽 70% 에 걸치고 머리 밖 몸에서 이어진 덩어리만. 손 자리가 덮개 안이면 head.fist_over
            ⑥ 카드 초상 (대기 · 얼굴 · 기본 무기)
 preview  : 프레임마다 원본 | 몸만 | 무기마다 세 겹 합친 모습 → art/build/rig_<직업>.png (사람이 직접 본다)
 ```
@@ -72,7 +79,8 @@ preview  : 프레임마다 원본 | 몸만 | 무기마다 세 겹 합친 모습 
 ## 5. 계산 — `EquipPose` (순수 함수)
 - `solve(rig_frame, fist, held, s, frame_size, flip)` → 무기 세 토막(손잡이 · 머리 · 꼬리)의 자리 · 각도 · 앞뒤, 끝 · 날 밑동 자리.
 - `head_place(head_frame, head_meta, frame_size, flip)` → 얼굴 그림 가운데 자리 · 기울기 · 크기.
-- 테스트: 400회 무작위(길이 불변 · 좌우 반전 대칭 · 세 토막의 합 · 손잡이는 늘 몸 뒤 · 머리/꼬리 층), 0도/90도 방향, 얼굴(기울기 0 이면 목 자리 그대로 · 좌우 반전 대칭 · 자리 없으면 안 그림).
+- 테스트: 400회 무작위(길이 불변 · 좌우 반전 대칭 · 세 토막의 합 · 손잡이는 늘 몸 뒤 · 머리/꼬리 층), 0도/90도 방향, 얼굴(기울기 0 이면 목 자리 그대로 · 좌우 반전 대칭 · 자리 없으면 안 그림),
+  겹 순서(빛 < 무기 뒤 < 손잡이 < 몸 < 머리 < 덮개 안 손잡이 < 덮개 < 무기 앞, fist_over 면 손잡이가 머리 위 · 덮개 아래).
 
 ## 6. 표시
 ### 6.1 전투 — `HeroRig`
@@ -95,29 +103,18 @@ preview  : 프레임마다 원본 | 몸만 | 무기마다 세 겹 합친 모습 
 - 스킨 = 몸 세트(+ 얼굴) 교체, 무기와 독립. 표정 추가 = `heads` 에 프레임 하나. 동작 추가 = `extend` 표에 프레임 이름 · 애니메이션.
 - 맞음 움찔 · 쓰러짐 · 부활 동작, 두손 대검 자세 세트.
 
-## 9. 지금 상태 · 이어서 할 일 (2026-12-10 기준, 브랜치 `feature/hero-layers`)
-**된 것**: 무기 착용 시스템 전체(데이터 · 계산 · 전투 · 로비 · 착용 샷 · 타격 프레임 · 궤적 · 지팡이 발사), 몸 프레임(검사 11 · 마법사 10, 무기 없음, 손 자리 측정),
-세 겹 코드(`HeroRig` · `HeroPreview` · `EquipPose.head_place` · lint · 테스트), 머리 분리 도구(`heads` · `process` 의 ④⑤⑥).
-검사 머리 지우기 8/11장 생성 · 확인 완료(원본과 거의 같게 합쳐짐, 표정 기본 · 외침 · 집중).
+## 9. 지금 상태 (2026-12-10, 브랜치 `feature/hero-layers`)
+**세 겹 완성**: 검사 11 · 마법사 10 몸 프레임(+ 착용 샷) 모두 머리 없는 몸 + 얼굴 자리, 대표 머리 표정 셋(기본 · 외침 · 집중)씩.
+lint 통과 · 테스트 300 통과 · 착용 증거 63장(문제 0, 오류 로그 0)을 사람 눈으로 확인 — 원본과 같게 합쳐지고, 얼굴 구멍 · 옷깃 조각 없음.
 
-**남은 것 (ChatGPT 이미지 생성 한도 때문에 멈춤)** — 이것만 하면 세 겹이 완성된다:
+다시 만들 때 (재료가 바뀌면 lint `hero-rig` 의 재료 지문이 알려 준다):
 ```
-python tools/art/rig_heroes.py heads swordsman      # 머리 지우기: 검사 8 · 9 · 10번 (이미 있는 것은 건너뜀)
-python tools/art/rig_heroes.py heads mage           # 마법사 0~9번
-python tools/art/rig_heroes.py process swordsman    # 머리 분리 → 머리 없는 몸 + 얼굴 자리 + 덮개 + 카드 초상
-python tools/art/rig_heroes.py process mage
-python tools/art/rig_heroes.py preview swordsman    # art/build/rig_<직업>.png — 해부학 · 얼굴 맞춤 · 덮개를 눈으로 확인
-python tools/art/rig_heroes.py preview mage
+python tools/art/rig_heroes.py heads <직업>      # 없는 그림만 생성 (머리 지우기 · 대표 머리의 머리만 남기기)
+python tools/art/rig_heroes.py process <직업>    # 몸 · 손 자리 · 머리 분리 · 덮개 · 카드 초상
+python tools/art/rig_heroes.py preview <직업>    # art/build/rig_<직업>.png 를 눈으로 확인
 ```
-그다음 검사 순서(CLAUDE.md): 데이터 빌드 → `python tools/lint.py` → `bash tools/check_scripts.sh <godot>` → 테스트 →
-`godot --path . --resolution 720x1280 res://tools/verify/equip_shots.tscn` 사진을 직접 본다.
-- 지금(머리 분리 전)은 lint `hero-rig` 4건(얼굴 겹 없음 · 재료 지문)과 테스트 8건(얼굴 겹 · 카드 초상)이 실패한다 — 위를 마치면 통과해야 정상.
-- 머리 분리 전에도 게임은 돈다: 몸 프레임에 머리가 붙어 있어 그대로 보이고, 무기는 손에 붙는다.
 - 틀린 프레임(팔 · 어깨)은 `art/sprites/raw/body_prompts.json "fix"` 로 그 프레임만 다시 → `generate --only N` → `heads --only N` → `process`.
+- 그림 생성: Codex CLI(`npm i -g @openai/codex`) + ChatGPT 로그인 (`tools/art/gen_image.py`). 사용 한도가 있다 — 실패한 장은 다시 돌리면 그 장만 만든다.
 
-**집에서 처음 할 것**
-- Godot 4.7.2 (`GODOT` 환경변수 또는 `tools/dev_run.py` 의 기본 경로), 받은 뒤 한 번 `godot --headless --path . --import` (클래스 목록).
-- Python 3.11 + `pip install numpy opencv-python pillow`.
-- 그림 생성: Codex CLI(`npm i -g @openai/codex`) + ChatGPT 로그인 (`tools/art/gen_image.py` 가 씀). 사용 한도가 있다 — 실패한 장은 다시 돌리면 그 장만 만든다.
-
-**알려진 것**: 칼을 머리 위로 들 때 체력바가 칼에 조금 겹친다. 마법사 프레임은 머리 분리 뒤 사람이 한 번 봐야 한다.
+**남은 다듬을 거리**: 칼을 머리 위로 들 때 체력바가 칼에 조금 겹친다. 휘두르기 궤적(맨 앞 겹)이 머리 위를 지나는 프레임에서 얼굴을 옅게 덮는다.
+process 의 보정값 제안(검 grip ≈ 0.27 · 지팡이 length ≈ 0.55)은 아직 반영하지 않았다 — 반영하면 기본 무기 크기 · 쥐는 자리가 바뀌므로 그림으로 보고 정한다.

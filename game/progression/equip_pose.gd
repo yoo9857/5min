@@ -8,6 +8,15 @@ extends RefCounted
 
 const PARTS: Array[String] = ["grip", "head", "tail"]
 const EASES: Array[String] = ["linear", "in", "out", "in_out"]
+## 겹 순서 (카메라 쪽 거리, 몸 = 0). 전투(HeroRig)는 equip.layer_gap 을 곱해 쓰고, 로비(HeroPreview)는 z_index 로 바꿔 쓴다
+const LAYER_GLOW := -3.0
+const LAYER_BACK := -2.0
+const LAYER_GRIP := -1.0
+const LAYER_HEAD := 1.0
+## 주먹이 머리 위 덮개 안에 있는 프레임(head.fist_over)의 손잡이: 머리 위 · 덮개 아래 — 주먹 구멍으로 머리가 아니라 손잡이가 보인다
+const LAYER_GRIP_OVER := 1.25
+const LAYER_OVER := 1.5
+const LAYER_FRONT := 2.5
 
 
 ## 손에 든 무기 배율 (무기 그림 px → 몸 프레임 px). 길이 = 몸 높이 × 종류 length × 무기 scale (max_length 상한)
@@ -17,6 +26,13 @@ static func scale_of(held: Dictionary, type_def: Dictionary, weapon_def: Diction
 		return 0.0
 	var ratio := minf(float(type_def.get("length", 0.5)) * float(weapon_def.get("scale", 1.0)), max_length)
 	return frame_h * maxf(ratio, 0.01) / length
+
+
+## 무기 토막(solve 의 pieces 하나)의 겹. rig_frame 은 그 프레임 (head.fist_over 를 본다)
+static func layer_of(piece: Dictionary, rig_frame: Dictionary) -> float:
+	if str(piece.get("part", "")) == "grip":
+		return LAYER_GRIP_OVER if bool((rig_frame.get("head", {}) as Dictionary).get("fist_over", false)) else LAYER_GRIP
+	return LAYER_BACK if bool(piece.get("behind", false)) else LAYER_FRONT
 
 
 ## 곡선 (0 → 1): in · out · in_out · linear — 탄이 무기 끝에서 제 높이로 내려오는 곡선 등

@@ -1,7 +1,7 @@
 ## 로비의 용사 미리보기 (docs/DESIGN_HERO_EQUIP.md 6.2): 전투(HeroRig)와 같은 세 겹(몸 · 얼굴 · 무기)과 같은 계산(EquipPose)으로 그린다
 ## → 로비에서 본 모습 = 전투 모습. show_hero(직업, 무기) 로 바로 입어 보기, 누르면 공격 동작, play_equip_shot() 은 장착 연출
 ## (무기가 돌며 날아와 손에 꽂히고 착용 샷 자세 + 빛). 몸 세트가 없으면 아무것도 그리지 않는다 (HeroLook.resolve 가 빈 사전).
-## 층(z_index): 빛 −4 · 무기 뒤 토막 −3 · 손잡이 −1 · 몸 0 · 머리 1 · 덮개 2 · 무기 앞 토막 3
+## 층(z_index): EquipPose.LAYER_* × Z_STEPS (전투와 같은 순서)
 class_name HeroPreview
 extends Control
 
@@ -12,6 +12,8 @@ const DROP_PX := 320.0
 const DROP_TURNS := 2.0
 const LAND_SEC := 0.34
 const BURST_SEC := 0.45
+## EquipPose.LAYER_* 를 정수 z_index 로 (가장 잘게 나뉜 겹 0.25 가 1 칸)
+const Z_STEPS := 4.0
 
 signal equip_shot_finished
 
@@ -53,12 +55,12 @@ func _ready() -> void:
 	_body.centered = false
 	_stage.add_child(_body)
 	_head = Sprite2D.new()
-	_head.z_index = 1
+	_head.z_index = _z(EquipPose.LAYER_HEAD)
 	_head.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_stage.add_child(_head)
 	_over = Sprite2D.new()
 	_over.centered = false
-	_over.z_index = 2
+	_over.z_index = _z(EquipPose.LAYER_OVER)
 	_stage.add_child(_over)
 	_weapon_root = Node2D.new()
 	_stage.add_child(_weapon_root)
@@ -253,6 +255,10 @@ func _frame_number() -> int:
 	return int(nums[_body.frame]) if _body.frame < nums.size() else -1
 
 
+static func _z(layer: float) -> int:
+	return roundi(layer * Z_STEPS)
+
+
 func _update_layers() -> void:
 	if look.is_empty():
 		return
@@ -299,7 +305,7 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.flip_h = _flip
 		s.position = (piece["center"] as Vector2) - grip
 		s.rotation = deg_to_rad(float(piece["deg"]))
-		s.z_index = -1 if piece["part"] == "grip" else (-3 if bool(piece["behind"]) else 3)
+		s.z_index = _z(EquipPose.layer_of(piece, frame))
 	var weapon_deg := deg_to_rad(float(_pose["deg"]))
 	for glow: Sprite2D in [_glow, _burst]:
 		if glow == null:
@@ -307,7 +313,7 @@ func _update_weapon(frame: Dictionary) -> void:
 		glow.position = (_pose["center"] as Vector2) - grip
 		glow.rotation = weapon_deg
 		glow.flip_h = _flip
-		glow.z_index = -4
+		glow.z_index = _z(EquipPose.LAYER_GLOW)
 	if _burst != null:
 		_burst.scale = Vector2(_wscale, _wscale) * (1.0 + 1.4 * _burst_grow)
 	if _glow != null:

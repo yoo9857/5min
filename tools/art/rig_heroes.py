@@ -400,16 +400,23 @@ def _crop_src(img: np.ndarray, out: Path) -> dict:
 
 
 def heads(cls: str, only: list[int]) -> None:
-    """몸 · 얼굴 · 무기 세 겹: 맨손 몸 프레임마다 머리만 지운 그림 생성 (raw/<class>_body/head_gen_XX.png). 다음: process"""
-    prompt = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["head"]
+    """몸 · 얼굴 · 무기 세 겹: 맨손 몸 프레임마다 머리만 지운 그림(raw/<class>_body/head_gen_XX.png) +
+    대표 머리 프레임은 머리만 남긴 그림(face_gen_XX.png — 어디까지가 머리인지 AI 가 정한 윤곽). 다음: process"""
+    prompts = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]
+    masters = set(int(n) for n in prompts["heads"].values())
     raw = RAW / f"{cls}_body"
     jobs = []
     for i, img in with_head_frames(cls).items():
-        if (only and i not in only) or (raw / f"head_gen_{i:02d}.png").exists():
+        if only and i not in only:
             continue
-        lay = _crop_src(img, raw / f"head_src_{i:02d}.png")
-        (raw / f"head_src_{i:02d}.json").write_text(json.dumps(lay), encoding="utf-8")
-        jobs.append((raw / f"head_gen_{i:02d}.png", prompt, raw / f"head_src_{i:02d}.png"))
+        src = raw / f"head_src_{i:02d}.png"
+        if not src.exists() or not (raw / f"head_gen_{i:02d}.png").exists():
+            lay = _crop_src(img, src)
+            (raw / f"head_src_{i:02d}.json").write_text(json.dumps(lay), encoding="utf-8")
+        if not (raw / f"head_gen_{i:02d}.png").exists():
+            jobs.append((raw / f"head_gen_{i:02d}.png", prompts["head"], src))
+        if i in masters and not (raw / f"face_gen_{i:02d}.png").exists():
+            jobs.append((raw / f"face_gen_{i:02d}.png", prompts["face"], src))
     with ThreadPoolExecutor(3) as ex:
         for line in ex.map(_gen, jobs):
             print(line)
@@ -433,29 +440,52 @@ def with_head_frames(cls: str) -> dict:
 HEAD_DIFF = 60
 ## 머리 없는 몸을 만들 때 머리 자리를 이만큼 넓혀 지운다 (원래 머리 외곽선 조각이 몸 그림에 남지 않게)
 HEAD_GROW = 4
+## 머리 마스크: 끊긴 윤곽선을 이을 반경, 덩어리 곁에서 함께 가져올 잔 차이(외곽 반투명 등)의 거리
+HEAD_CLOSE = 2
+HEAD_NEAR = 3
+## 대표 머리: 머리만 남긴 생성 그림의 윤곽을 이만큼 넓혀 쓴다
+FACE_GROW = 4
 HEAD_ROT = 25.0
 HEAD_SCALE = 0.15
 OVER_MIN = 120
 OVER_SAME = 30
-## 덮개는 머리 위쪽(이 비율)에서만 찾는다 — 턱 · 목 둘레의 옷깃은 머리를 조금 기울여 맞출 때 생기는 어긋남이지 앞에 있는 몸이 아니다
+## 덮개는 머리 위쪽(이 비율)에 걸친 조각만 — 턱 · 목 둘레의 옷깃은 머리를 조금 기울여 맞출 때 생기는 어긋남이지 앞에 있는 몸이 아니다
 OVER_TOP = 0.7
+## 덮개 조각 나누기: 이보다 어두운 픽셀은 윤곽선(조각의 경계), 조각 안 픽셀의 이 비율 이상이 '몸이 보였다'면 그 조각 전체가 앞, 이보다 작은 조각은 무시
+OVER_INK = 80
+OVER_VOTE = 0.5
+OVER_PART = 12
 
 
 def head_mask(prev: np.ndarray, gw: np.ndarray) -> np.ndarray:
-    """머리가 있는 그림에만 있는 것 = 머리. 색 차이 → 가는 어긋남 지우기 → 큰 덩어리들 → 구멍 메우기"""
+    """머리가 있는 그림에만 있는 것 = 머리. 색 차이 → 이어 붙이고 구멍 메우기 → 가는 어긋남 지우기 → 큰 덩어리들.
+    메우기가 먼저다: 턱 · 볼 살색은 지운 그림의 목 살색과 같아 차이로 안 잡히고, 둘레의 가는 턱 윤곽선만 잡힌다 —
+    윤곽선이 지워지기 전에 메워야 얼굴 안이 머리가 된다"""
     po, go = prev[:, :, 3] > 128, gw[:, :, 3] > 128
     dist = np.linalg.norm(prev[:, :, :3].astype(np.float32) - gw[:, :, :3].astype(np.float32), axis=2)
     raw = (po & ~go) | (po & go & (dist > HEAD_DIFF))
-    d = cv2.morphologyEx(raw.astype(np.uint8), cv2.MORPH_OPEN, _disk(2))
+    c = cv2.morphologyEx(raw.astype(np.uint8), cv2.MORPH_CLOSE, _disk(HEAD_CLOSE))
+    contours, _ = cv2.findContours(c, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(c, contours, -1, 1, thickness=cv2.FILLED)
+    d = cv2.morphologyEx(c, cv2.MORPH_OPEN, _disk(2))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(d, 8)
     if n <= 1:
         return np.zeros_like(po)
     areas = stats[1:, cv2.CC_STAT_AREA]
     keep = np.isin(lab, [i + 1 for i, a in enumerate(areas) if a >= areas.max() * 0.08]).astype(np.uint8)
-    contours, _ = cv2.findContours(keep, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    cv2.drawContours(keep, contours, -1, 1, thickness=cv2.FILLED)
-    near = cv2.dilate(keep, _disk(REMNANT_PX)) > 0
-    return (keep > 0) | (raw & near)
+    near = cv2.dilate(keep, _disk(HEAD_NEAR)) > 0
+    return ((keep > 0) | (raw & near)) & po
+
+
+def master_mask(prev: np.ndarray, m: np.ndarray, face: np.ndarray) -> np.ndarray:
+    """대표 머리: 차이 마스크(m)를 머리만 남긴 그림(face)의 윤곽 안으로 줄인다 — AI 가 다시 그린 옷깃 · 망토 조각은 머리가 아니다.
+    윤곽은 조금 넓혀 쓴다(생성 그림의 가장자리 어긋남). 픽셀은 언제나 원래 그림 것"""
+    inside = cv2.dilate((face[:, :, 3] > 128).astype(np.uint8), _disk(FACE_GROW)) > 0
+    out = m & inside & (prev[:, :, 3] > 128)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(out.astype(np.uint8), 8)
+    if n <= 1:
+        return out
+    return lab == (1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
 
 
 def head_anchor(head: np.ndarray) -> tuple[float, float]:
@@ -507,31 +537,42 @@ def fit_head(head: np.ndarray, target: np.ndarray, headless: np.ndarray) -> dict
 
 
 def over_head(img: np.ndarray, headless: np.ndarray, placed: np.ndarray, top: np.ndarray) -> np.ndarray:
-    """머리 위 덮개: 원래 그림에서 머리 자리 안에 보이던 몸 (치켜든 주먹 등). 조건 셋 —
-    원래 픽셀이 머리 없는 몸과 같고(몸이 보였다), 맞춘 머리와는 다르고(머리가 아니었다), 머리 밖의 몸에서 이어져 들어온 덩어리"""
+    """머리 위 덮개: 원래 그림에서 머리 자리 안에 보이던 몸 (치켜든 주먹 등).
+    픽셀마다 정하면 같은 색(보라 소매 · 보라 모자)에서 구멍이 난다 → 윤곽선으로 나뉜 조각(주먹 · 소맷부리 · 소매)마다 투표:
+    원래 픽셀이 머리 없는 몸과 같고 맞춘 머리와 다르면 '몸이 보였다'. 이긴 조각 + 그 둘레 윤곽선 + 반투명 테두리,
+    머리 밖의 몸에서 이어져 들어온 덩어리만"""
     def close(a: np.ndarray, b: np.ndarray) -> np.ndarray:
         return np.linalg.norm(a[:, :, :3].astype(np.float32) - b[:, :, :3].astype(np.float32), axis=2) < OVER_SAME
     inside = placed[:, :, 3] > 128
     body = headless[:, :, 3] > 128
-    cand = body & (img[:, :, 3] > 128) & inside & top & close(img, headless) & ~close(img, placed)
-    cand = cv2.morphologyEx(cand.astype(np.uint8), cv2.MORPH_OPEN, _disk(2))
+    ink = body & (cv2.cvtColor(np.ascontiguousarray(headless[:, :, :3]), cv2.COLOR_RGB2GRAY) < OVER_INK)
+    vote = close(img, headless) & ~close(img, placed) & (img[:, :, 3] > 128)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats((body & inside & ~ink).astype(np.uint8), connectivity=4)
+    keep = np.zeros(body.shape, bool)
+    for k in range(1, n):
+        part = lab == k
+        if stats[k, cv2.CC_STAT_AREA] >= OVER_PART and (part & top).any() and vote[part].mean() >= OVER_VOTE:
+            keep |= part
+    keep |= ink & (cv2.dilate(keep.astype(np.uint8), _disk(3)) > 0)
     outside = (body & ~cv2.dilate(inside.astype(np.uint8), _disk(1)).astype(bool)).astype(np.uint8)
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(cand, 8)
-    keep = np.zeros(cand.shape, bool)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(keep.astype(np.uint8), 8)
+    out = np.zeros(body.shape, bool)
     for k in range(1, n):
         comp = lab == k
         if stats[k, cv2.CC_STAT_AREA] >= OVER_MIN and (cv2.dilate(comp.astype(np.uint8), _disk(3)) & outside).any():
-            keep |= comp
-    return keep
+            out |= comp
+    return out | ((cv2.dilate(out.astype(np.uint8), _disk(1)) > 0) & (headless[:, :, 3] > 0))
 
 
 def split_heads(cls: str, frames_with_head: dict, rig: dict, out_dir: Path) -> bool:
     """몸 · 얼굴 · 무기 세 겹의 얼굴: 프레임마다 머리를 떼어 머리 없는 몸 + 머리 자리(rig frames.N.head) + 머리 위 덮개(frame_NN_over.png).
     대표 머리는 body_prompts.json "heads" 의 프레임에서 (기본 · 외침). 머리 지우기 그림이 하나라도 없으면 False (몸 그림에 머리가 붙은 채)"""
     raw = RAW / f"{cls}_body"
-    missing = [i for i in frames_with_head if not (raw / f"head_gen_{i:02d}.png").exists()]
+    spec = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["heads"]
+    missing = [f"head_gen_{i:02d}" for i in frames_with_head if not (raw / f"head_gen_{i:02d}.png").exists()]
+    missing += [f"face_gen_{int(n):02d}" for n in spec.values() if not (raw / f"face_gen_{int(n):02d}.png").exists()]
     if missing:
-        print(f"   머리 지우기 없음 {missing} → python tools/art/rig_heroes.py heads {cls} (그때까지 몸에 머리가 붙은 채)")
+        print(f"   머리 그림 없음 {missing} → python tools/art/rig_heroes.py heads {cls} (그때까지 몸에 머리가 붙은 채)")
         return False
     headless, heads_px = {}, {}
     for i, img in frames_with_head.items():
@@ -539,12 +580,16 @@ def split_heads(cls: str, frames_with_head: dict, rig: dict, out_dir: Path) -> b
         gw, cc = register(img, keyed(raw / f"head_gen_{i:02d}.png"), lay)
         m = head_mask(img, gw)
         headless[i] = compose(img, gw, cv2.dilate(m.astype(np.uint8), _disk(HEAD_GROW)) > 0)
-        heads_px[i] = (np.where(m[:, :, None], img, 0).astype(np.uint8), m, cc)
-    spec = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["heads"]
+        heads_px[i] = (m, cc, lay)
     masters = {}
     rig["heads"] = {}
     for variant, n in spec.items():
-        px = heads_px[int(n)][0]
+        img = frames_with_head[int(n)]
+        m, _, lay = heads_px[int(n)]
+        face, fcc = register(img, keyed(raw / f"face_gen_{int(n):02d}.png"), lay)
+        mm = master_mask(img, m, face)
+        print(f"   대표 머리 {variant}: 프레임 {int(n):02d} · 머리만 맞추기 {fcc:.3f} · 차이 마스크의 {mm.sum() / max(1, m.sum()):.0%}")
+        px = np.where(mm[:, :, None], img, 0).astype(np.uint8)
         ys, xs = np.nonzero(px[:, :, 3] > 0)
         crop = px[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         masters[variant] = crop
@@ -552,7 +597,7 @@ def split_heads(cls: str, frames_with_head: dict, rig: dict, out_dir: Path) -> b
         ax, ay = head_anchor(crop)
         rig["heads"][variant] = {"file": f"head_{variant}.png", "anchor": [round(ax, 1), round(ay, 1)], "size": [int(crop.shape[1]), int(crop.shape[0])]}
     for i, img in frames_with_head.items():
-        _, m, cc = heads_px[i]
+        m, cc, _ = heads_px[i]
         fits = {v: fit_head(head, m, headless[i]) for v, head in masters.items()}
         variant = max(fits, key=lambda v: fits[v]["iou"] + (0.02 if v == "neutral" else 0.0))
         f = fits[variant]
@@ -566,6 +611,12 @@ def split_heads(cls: str, frames_with_head: dict, rig: dict, out_dir: Path) -> b
         if over.sum() >= OVER_MIN:
             save_rgba(np.where(over[:, :, None], headless[i], 0).astype(np.uint8), out_dir / f"frame_{i:02d}_over.png")
             entry["over"] = f"frame_{i:02d}_over.png"
+            hand = rig["frames"].get(str(i), {}).get("main")
+            if hand is not None:
+                near = np.zeros(over.shape, np.uint8)
+                cv2.circle(near, (round(hand[0]), round(hand[1])), round(rig["fist"] * 0.5), 1, -1)
+                if (over & (near > 0)).any():
+                    entry["fist_over"] = True
         else:
             (out_dir / f"frame_{i:02d}_over.png").unlink(missing_ok=True)
         rig["frames"].setdefault(str(i), {})["head"] = entry
@@ -888,7 +939,7 @@ def sources_md5(cls: str) -> str:
     import hashlib
     h = hashlib.md5()
     raw = RAW / f"{cls}_body"
-    files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
+    files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("face_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
     for f in files:
         h.update(f.name.encode())
         h.update(f.read_bytes())
@@ -960,7 +1011,8 @@ def process(cls: str) -> None:
 
 
 def layered(body: np.ndarray, frame: dict, heads_meta: dict, body_dir: Path, weapon: tuple | None) -> np.ndarray:
-    """세 겹을 합친 그림 (게임과 같은 순서): 무기 손잡이 → 몸 → 머리 → 머리 위 덮개 → 무기 앞 토막. weapon = (entry, held, s, fist) 또는 None"""
+    """세 겹을 합친 그림 (게임과 같은 순서): 무기 손잡이 → 몸 → 머리 → 머리 위 덮개 → 무기 앞 토막. weapon = (entry, held, s, fist) 또는 None.
+    주먹이 덮개 안에 있으면(head.fist_over) 손잡이는 머리 위 · 덮개 아래 — 주먹 구멍으로 머리가 아니라 손잡이가 보인다"""
     h, w = body.shape[:2]
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     pieces = {}
@@ -973,16 +1025,19 @@ def layered(body: np.ndarray, frame: dict, heads_meta: dict, body_dir: Path, wea
         for k, band in (("grip", (rows >= gy - half) & (rows < gy + half)), ("head", rows < gy - half), ("tail", rows >= gy + half)):
             pieces[k] = cv2.warpAffine((held * band[:, :, None]).astype(np.uint8), m, (w, h), flags=cv2.INTER_LINEAR)
     back = [k for k in ("head", "tail") if k in pieces and frame.get("layer" if k == "head" else "tail", "front") == "back"]
-    for k in ["grip"] + back:
+    hd = frame.get("head")
+    grip_over = bool(hd and hd.get("fist_over"))
+    for k in ([] if grip_over else ["grip"]) + back:
         if k in pieces:
             out.alpha_composite(Image.fromarray(pieces[k], "RGBA"))
     out.alpha_composite(Image.fromarray(body, "RGBA"))
-    hd = frame.get("head")
     if hd:
         meta = heads_meta[hd["variant"]]
         img = load_rgba(body_dir / meta["file"])
         hm = head_matrix(tuple(meta["anchor"]), tuple(hd["main"]), float(hd["deg"]), float(hd["scale"]))
         out.alpha_composite(Image.fromarray(cv2.warpAffine(img, hm, (w, h), flags=cv2.INTER_LINEAR), "RGBA"))
+        if grip_over and "grip" in pieces:
+            out.alpha_composite(Image.fromarray(pieces["grip"], "RGBA"))
         if hd.get("over"):
             out.alpha_composite(Image.fromarray(load_rgba(body_dir / hd["over"]), "RGBA"))
     for k in ("head", "tail"):

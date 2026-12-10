@@ -3,7 +3,7 @@
 ##   얼굴 = 대표 머리 한 장(표정 몇 개)을 프레임마다 목 자리에 (rig frames.N.head) — 모든 프레임에서 얼굴이 같다
 ##   무기 = 손 자리(rig frames.N main · deg)에 세 토막(EquipPose, 주먹 샌드위치) + 등급 빛 + 휘두르기 궤적 + 끝 번쩍
 ## 원래 그림에서 머리 앞에 있던 몸(치켜든 주먹 등)은 머리 위 덮개(frames.N.head.over)로 머리 위에 다시 그린다.
-## 층(카메라 쪽 거리, equip.layer_gap 배수): 빛 −3 · 무기 뒤 토막 −2 · 손잡이 −1 · 몸 0 · 머리 1 · 덮개 1.5 · 무기 앞 토막 2.5 · 궤적 3 · 번쩍 3.5
+## 층(카메라 쪽 거리, equip.layer_gap 배수): EquipPose.LAYER_* (빛 · 무기 뒤 토막 · 손잡이 · 몸 0 · 머리 · 덮개 · 무기 앞 토막) 위에 궤적 3 · 번쩍 3.5
 ## Godot 빌보드는 노드 회전을 버려 무기 · 머리를 기울일 수 없다 → 이 노드가 매 프레임 카메라 방향을 그대로 따르고(직접 빌보드),
 ## 자식은 빌보드를 끄고 화면 평면 안에서 위치 · 회전만 받는다. SpriteVisual 과 같은 함수(set_base_anim · play_once · face · set_tint · set_alpha)를 가진다.
 class_name HeroRig
@@ -15,12 +15,6 @@ const ATTACK_FIT := 0.9
 ## 프레임 사이를 궤적으로 메울 점 수 (그려진 두 프레임의 칼 사이를 호로 잇는다)
 const ARC_STEPS := 7
 const FLASH_SEC := 0.16
-const Z_GLOW := -3.0
-const Z_WEAPON_BACK := -2.0
-const Z_GRIP := -1.0
-const Z_HEAD := 1.0
-const Z_OVER := 1.5
-const Z_WEAPON_FRONT := 2.5
 const Z_TRAIL := 3.0
 const Z_FLASH := 3.5
 
@@ -368,7 +362,7 @@ func _update_head(frame: Dictionary) -> void:
 	if _head.visible:
 		_head.texture = _head_tex[_head_pose["variant"]]
 		_head.flip_h = _flip
-		_head.position = _local(_head_pose["center"], Z_HEAD)
+		_head.position = _local(_head_pose["center"], EquipPose.LAYER_HEAD)
 		_head.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(_head_pose["deg"])))
 		var s := float(_head_pose["scale"])
 		_head.scale = Vector3(s, s, 1.0)
@@ -379,7 +373,7 @@ func _update_head(frame: Dictionary) -> void:
 			_over_tex[over_file] = HeroLook.body_texture(look, over_file)
 		_over.texture = _over_tex[over_file]
 		_over.flip_h = _flip
-		_over.position = Vector3(0.0, 0.0, Z_OVER * _gap)
+		_over.position = Vector3(0.0, 0.0, EquipPose.LAYER_OVER * _gap)
 
 
 func _update_weapon(frame: Dictionary) -> void:
@@ -398,11 +392,11 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.visible = true
 		s.region_rect = piece["region"]
 		s.flip_h = _flip
-		var z := Z_GRIP if piece["part"] == "grip" else (Z_WEAPON_BACK if bool(piece["behind"]) else Z_WEAPON_FRONT)
+		var z := EquipPose.layer_of(piece, frame)
 		s.position = _local(piece["center"], z)
 		s.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(piece["deg"])))
 	if _glow != null:
-		_glow.position = _local(_pose["center"], Z_GLOW)
+		_glow.position = _local(_pose["center"], EquipPose.LAYER_GLOW)
 		_glow.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(_pose["deg"])))
 		_glow.scale = Vector3(-1.0 if _flip else 1.0, 1.0, 1.0)
 

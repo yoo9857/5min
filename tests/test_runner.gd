@@ -1074,6 +1074,18 @@ func prop_equip_pose() -> void:
 	check((l["center"] as Vector2).is_equal_approx(Vector2(600.0 - (r["center"] as Vector2).x, (r["center"] as Vector2).y)) and is_equal_approx(float(l["deg"]), -float(r["deg"])),
 			"얼굴 겹: 좌우 반전 대칭 (자리 · 기울기)")
 	check(EquipPose.head_place({}, head_meta, Vector2(600, 580), false).is_empty(), "얼굴 겹: 그 프레임 머리 자리가 없으면 그리지 않음")
+	var grip_piece := { "part": "grip", "behind": true }
+	var plain := { "head": { "variant": "neutral" } }
+	var raised := { "head": { "variant": "focus", "over": "frame_09_over.png", "fist_over": true } }
+	check(EquipPose.layer_of(grip_piece, plain) < 0.0 and EquipPose.layer_of(grip_piece, {}) < 0.0, "겹: 손잡이는 보통 몸 뒤")
+	var lifted := EquipPose.layer_of(grip_piece, raised)
+	check(lifted > EquipPose.LAYER_HEAD and lifted < EquipPose.LAYER_OVER, "겹: 주먹이 머리 위 덮개 안이면 손잡이는 머리 위 · 덮개 아래 (주먹 구멍으로 손잡이가 보인다)")
+	var order := [EquipPose.LAYER_GLOW, EquipPose.LAYER_BACK, EquipPose.LAYER_GRIP, 0.0, EquipPose.LAYER_HEAD, EquipPose.LAYER_GRIP_OVER, EquipPose.LAYER_OVER, EquipPose.LAYER_FRONT]
+	var rising := true
+	for k: int in range(1, order.size()):
+		rising = rising and float(order[k]) > float(order[k - 1])
+	check(rising and EquipPose.layer_of({ "part": "head", "behind": false }, raised) == EquipPose.LAYER_FRONT and EquipPose.layer_of({ "part": "tail", "behind": true }, raised) == EquipPose.LAYER_BACK,
+			"겹: 빛 < 무기 뒤 < 손잡이 < 몸 < 머리 < (덮개 안 손잡이) < 덮개 < 무기 앞")
 	var mono := true
 	for kind: String in EquipPose.EASES:
 		var prev := -1.0
