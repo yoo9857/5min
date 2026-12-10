@@ -16,7 +16,13 @@
 		"axis_deg": -49.0,
 		"grip_from": "guard",
 		"source_md5": "0d2774143230bf70e905b07c61fa0f08",
-		"grip_ratio": 0.12
+		"grip_ratio": 0.12,
+		"handle_w": 83.0,
+		"handle": [
+			454,
+			646
+		],
+		"width": 1.0
 	},
 	"oak_staff": {
 		"held": "held/oak_staff.png",
@@ -34,8 +40,14 @@
 		"end_y": 635,
 		"axis_deg": -50.0,
 		"grip_from": "ratio",
-		"source_md5": "43ae26195e6ed2af76fb06f0d31ebe7e",
-		"grip_ratio": 0.45
+		"source_md5": "8d0fbc63f4ad3e221255ea846ebbac93",
+		"grip_ratio": 0.45,
+		"handle_w": 61.0,
+		"handle": [
+			229,
+			635
+		],
+		"width": 1.0
 	},
 	"obsidian_greatsword": {
 		"held": "held/obsidian_greatsword.png",
@@ -54,25 +66,37 @@
 		"axis_deg": -53.6,
 		"grip_from": "guard",
 		"source_md5": "22f71bd68a82f9c7e133d1b9cb8db2be",
-		"grip_ratio": 0.12
+		"grip_ratio": 0.12,
+		"handle_w": 44.0,
+		"handle": [
+			445,
+			620
+		],
+		"width": 1.0
 	},
 	"starlight_staff": {
 		"held": "held/starlight_staff.png",
 		"glow": "held/starlight_staff_glow.png",
 		"glow_pad": 40,
 		"size": [
-			179,
-			623
+			260,
+			622
 		],
 		"grip": [
-			77.0,
-			341.3
+			113.0,
+			340.8
 		],
 		"tip_y": 8,
-		"end_y": 614,
+		"end_y": 613,
 		"axis_deg": -54.2,
 		"grip_from": "ratio",
 		"source_md5": "eb9675365894d20df4ac188dca4f3daa",
-		"grip_ratio": 0.45
+		"grip_ratio": 0.45,
+		"width": 1.45,
+		"handle_w": 45.0,
+		"handle": [
+			234,
+			582
+		]
 	}
 }

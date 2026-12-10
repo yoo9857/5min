@@ -57,6 +57,15 @@ HeroRig (전투, Node3D — 매 프레임 카메라와 같은 방향 = 빌보드
 ### 2.3 무기 — `art/weapons/<그림>.png` (한 장이 아이콘이자 손에 든 그림)
 - `tools/art/gen_weapons.py process` → `held/<그림>.png`(끝이 위) · `held/<그림>_glow.png` · `weapons.json`
   (주성분 축으로 세움, 가드 = 아래쪽 절반에서 가장 넓은 줄, 손잡이 = 가드 아래 좁은 구간 가운데, 가드가 없으면 `weapon_types.csv grip` 비율).
+### 2.6 무기 규격 — 새 무기를 넣어도 자연스럽게 바뀌게
+- **그리는 규칙**: 초록 배경, 손잡이 왼쪽 아래 → 끝 오른쪽 위 대각선 (`gen_image.py --kind icons`). 가공(`gen_weapons.py process`)이 세워서 이음점을 잰다.
+- **치수 (weapons.json, 세운 그림 px)**: `tip_y · end_y`(끝 · 손잡이 끝) · `grip`(주먹 한가운데가 올 자리) · `handle_w`(쥐는 곳 굵기) · `handle`(그 굵기가 이어지는 구간).
+- **크기**: 전체 길이 = 몸 높이 × `weapon_types.length` × `weapons.scale`. 주먹은 몸 그림에 그려져 있어 무기마다 바뀌지 않는다 →
+  **쥐는 곳 굵기**가 종류별 허용 범위(`weapon_types.handle_min · handle_max`, 몸 높이 비율) 안이어야 손에 맞는다 (가늘면 헐렁, 굵으면 주먹을 넘친다).
+  lint `equip-art` 가 검사하고, 밖이면 `weapons.csv width`(굵기만 배수, 길이는 그대로)를 얼마로 하라고 알려 준다 → `process <그림>`.
+- **색 · 질감**: 기본 무기는 캐릭터 원본 그림이 들고 있던 무기와 같은 물건으로 보여야 한다 → `art/weapons/tone.json`(나무 평균색 · 나뭇결 세기) → `gen_weapons.py tone`.
+- 손 쪽 규격은 rig: `main`(주먹 구멍 한가운데) · `deg` · `fist`(주먹 범위) · `layer · tail`(앞뒤). 무기를 바꿔도 이 값은 그대로라 무기 그림만 규격을 지키면 된다.
+
 ### 2.5 규격서 — `art/sprites/raw/<직업>_spec.json` (`tools/art/hero_spec.py`)
 - 대기 원본(무장 frame_00) 한 장에서 잰다: 색 무리 12개(Lab k-평균 → hex · 차지 비율 · 사람이 붙인 부위 이름), 키, 비율(머리 = 키의 %, 무기 길이 %).
 - 생성 지시문(동작 시트 · 방향 시트 · 무기 지우기)에 부위 hex · 비율이 자동으로 붙는다 (`spec_text`). AI 가 정확히 지키지 않으므로 기계가 이어서:
@@ -145,8 +154,7 @@ python tools/art/rig_heroes.py preview <직업>    # art/build/rig_<직업>.png 
 **2026-12-10 밤 고친 것**: 몸이 얼굴 위에 그려짐(반투명 정렬) · 칼 · 얼굴이 한 화면 늦게 따라옴 · 체력바가 머리를 가로지름 · 궤적이 얼굴을 덮음 (1장 끝 참고),
 지팡이 length 0.61 → 0.55 (검 grip 제안값은 가드가 있는 검에는 쓰이지 않는 값이라 그대로). 대기 = 한 장 + 숨쉬기, 방향 대기 8방향(`directions` → `idle-dirs`).
 
-**달리기 6장 (보류)**: `art/sprites/raw/<직업>_body/motion_sheet.png` 에 한 주기(디딤 → 낮아짐 → 지나감 × 양발)가 생성돼 있다. `motion` → `hero_spec lock`
-→ `generate --only` → `heads` → `process` 로 넣는다 (생성 24장). 달리기 · 공격 방향은 그다음.
+**달리기**: 검사 ↘ 한 방향이 새 방식(10장)으로 들어가 있다 (12장 · 한 바퀴 0.8초). 나머지 방향 · 마법사는 같은 도구로 방향당 생성 2장.
 
 방향 대기 다시 만들 때:
 ```
@@ -155,3 +163,38 @@ python tools/art/rig_heroes.py directions <직업>    # 8방향 시트 생성(�
 python tools/art/rig_heroes.py idle-dirs <직업>     # 쓰는 방향(body_prompts.json directions.use)을 무장 프레임에 붙임
 python tools/art/rig_heroes.py generate <직업> --only <새 번호>  →  process <직업>  →  preview <직업>
 ```
+
+## 9.1 이어서 할 일 (2026-12-11 기준)
+- **마법사 방향 대기 (그림만 뽑아 둠, 게임 미반영)**: `art/sprites/mage_dirs/` 에 8방향 모두 왼손으로 다시 뽑은 그림이 있다
+  (6시 · 3시 · 9시는 머리가 후드 깃에 붙게 `redo_head`, 7시 · 1시는 `redo_left_hand`). 남은 순서:
+  `body_prompts.json mage.directions.use` 에 left · up_left · down_left 추가 → `redo-dirs mage --plan redo_head` · `--plan redo_left_hand` → `idle-dirs mage`
+  → `generate mage --only <바뀐 번호>` (무기 지우기 6장) → `process mage`. 그림을 넣기 전에 사람이 먼저 본다.
+- **검사 달리기 나머지 7방향**: `body_prompts.json swordsman.run.dirs` 에 방향(toward · hand · side · point · head)을 넣고 `hero_run.py sheet → swap → build → preview`.
+  ↘ 말고는 대표 머리(head)가 없다 — 그 방향은 head 를 빼고 만들거나 방향별 대표 머리를 먼저 정한다. 지금 왼쪽 방향은 ↘ 를 뒤집어 써서 칼 든 손이 바뀐다.
+- **마법사 달리기**: `mage.run` 계획이 아직 없다. 색 열쇠는 분홍 말고 다른 색(머리가 분홍 · 옷이 보라 — build 가 겹침을 검사한다).
+- 대기 ↔ 달리기 사이에 칼 각도가 한 번에 바뀐다 (대기는 아래, 달리기는 사선 위).
+- 무기 규격은 쥐는 곳 굵기만 검사한다 (손잡이 길이 · 가드 크기는 아직).
+
+**그림 도구 준비**: `pip install -r tools/art/requirements.txt` (OpenCV · NumPy · Pillow) + Codex CLI(`npm i -g @openai/codex`) 로그인.
+생성은 Codex 설정의 모델을 그대로 쓴다 (2026-12 기록: gpt-6.2-astra · 추론 강도 xhigh — 한 장 1~12분). lint · 테스트는 이 준비 없이도 돈다.
+
+## 10. 달리기 — `tools/art/hero_run.py`
+```
+sheet <직업> <방향>   : 한 걸음 6장 시트 (디딤 → 낮아짐 → 지나감 → 박차기 → 뻗기 → 내딛기). 무기는 그리되 전체를 색 열쇠(run.key)로 칠하게 한다
+swap  <직업> <방향>   : 그 시트에서 빈 팔만 반대로 고쳐 그린 시트 (둘째 걸음)
+build <직업> [방향…]  : 시트 → 프레임 · 리그 · 검수 → art/sprites/<직업>_run/<방향>/ (frame_NN.png · run.json)
+preview <직업> <방향> : 그 용사의 무기마다 입혀 본 모습 → art/build/run_<직업>_<방향>.png · .webp
+→ rig_heroes.py process <직업> : 검수를 통과한 세트를 몸 세트에 합친다 (프레임 100 + 방향 순서 × 20 ~, 애니메이션 run · run_<방향>)
+```
+- **색 열쇠 무기**: 열쇠색을 골라내 원래 무기 자리 · 각도를 읽고(`fit_weapon`) 지운다 → 프레임마다 "무기 지운 그림"을 생성하지 않는다. 가는 막대를 쥐게 하면
+  쥔 손이 바뀌거나 양손에 그려졌다. 열쇠색이 캐릭터 규격색과 겹치면 build 가 멈춘다 (마법사는 분홍 머리라 다른 색).
+- **둘째 걸음 = 첫 걸음 + 빈 팔만**: AI 에게 "좌우를 바꿔 한 걸음 더"를 시키면 둘째 걸음이 틀어지고, 고쳐 그린 시트는 통째로 다시 그려져
+  얼굴 · 머리카락 · 몸 색이 달라진다 → 첫 걸음 그림을 그대로 쓰고 바뀐 팔 부분만 가져와 색을 맞추고 경계를 섞는다 (`merge_arm`).
+- **머리 · 색 고정**: 대기와 같은 대표 머리 한 장을 모든 장에 씌우고(rig `head`), 부위 색은 규격색으로 (`hero_spec`).
+- **앞뒤 · 주먹 범위는 달리기 전체에서 하나**: 같은 손 모양인데 장마다 다르면 손잡이 끝이 생겼다 사라진다(지글거림).
+- **장별 시간**: 다음 장까지의 변화량에 비례 (`durations`) — 움직임 속도가 고르다. 다리를 뻗는 장은 발이 뜬다(머리 높이는 고르게).
+- **검수 (`QA`, 하나라도 미달이면 몸 세트에 안 합침)**: 무기 맞춤 · 대표 머리 맞춤 · 머리 흔들림 · 장 사이 색 흔들림 · 규격색 차이 · 장 사이 변화량 ·
+  두 걸음 같은 장 차이 · 남은 열쇠색 · 무기 손 순간이동.
+- **게임**: `HeroRig.dir_anims` — 대기와 같은 규칙으로 그 방향 달리기가 있으면 그것, 없으면 반대쪽 뒤집기, 그것도 없으면 `run`(↘).
+- 달릴 때 무기 자세는 방향마다 `run.dirs.<방향>.point` (검사: 칼끝이 앞쪽 위 사선). 대기 ↔ 달리기 사이에 무기 각도가 바뀐다.
+

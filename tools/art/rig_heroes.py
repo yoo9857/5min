@@ -7,7 +7,6 @@
   python tools/art/rig_heroes.py directions <class> # 대기 8방향 시트 생성(규격서 hex · 비율 포함) → art/sprites/<class>_dirs/idle_<방향>.png + 규격 검사 (body_prompts.json "directions")
   python tools/art/rig_heroes.py idle-dirs <class>  # 방향 대기 그림을 무장 프레임에 붙임 (idle_<방향> 애니메이션, 얼굴은 안 뗌) + prepare
   python tools/art/rig_heroes.py redo-dirs <class> --plan <계획>  # 일부 방향만 다시 그린 것(directions --plan)을 붙인 자리에 덮어씀 + prepare
-  python tools/art/rig_heroes.py motion   <class>   # 대기 숨쉬기 · 달리기 한 주기 시트 생성 → 무장 프레임 맨 뒤에 추가 + 애니메이션 표 + prepare (body_prompts.json "motion")
   python tools/art/rig_heroes.py fix      <class>   # 손이 틀린 프레임만 다시 그려 덮어쓰기 (body_prompts.json "fix": 시트 지시문 · 바꿀 프레임 번호)
   python tools/art/rig_heroes.py prepare  <class>   # 무장 프레임 → 고쳐 그릴 원본 (art/sprites/raw/<class>_body/src_XX.png + src.json 배치)
   python tools/art/rig_heroes.py generate <class>   # gen_image.py --kind edit 로 무기만 지운 그림 + 착용 샷(pose) 생성 (병렬)
@@ -36,7 +35,7 @@ PROMPTS = RAW / "body_prompts.json"
 BUILD = ROOT / "art/build"
 sys.path.insert(0, str(Path(__file__).parent))
 from slice_sprites import chroma_key  # noqa: E402
-from rig_sources import csv_rows, frame_paths, sources_md5, starter_of, weapon_meta  # noqa: E402,F401
+from rig_sources import RUN_BASE, RUN_DIRS, RUN_SLOT, csv_rows, frame_paths, run_sets, sources_md5, starter_of, weapon_meta  # noqa: E402,F401
 
 SRC_CANVAS = 1024
 SRC_SCALE = 2
@@ -357,7 +356,7 @@ def extend(cls: str) -> None:
 
 
 def _motion_ref(cls: str, numbers: list[int]) -> Path:
-    """동작 시트 기준 그림: 무장 프레임 몇 장(대기 · 옛 달리기)을 초록 위에 나란히 — 얼굴 · 옷 · 무기 쥔 손을 그대로 따라 그리게"""
+    """시트 기준 그림: 무장 프레임 몇 장을 초록 위에 나란히 — 얼굴 · 옷 · 무기 쥔 손을 그대로 따라 그리게 (방향 대기 · 달리기 hero_run.py)"""
     figs = [Image.open(frame_paths(cls)[n]).convert("RGBA") for n in numbers]
     figs = [f.crop(f.getbbox()) for f in figs]
     gap = 80
@@ -387,62 +386,6 @@ def _move_pose_heads(cls: str, old: int, new: int) -> None:
             imp = raw / f"{stem}_{old:02d}{ext}.import"
             if imp.exists():
                 imp.unlink()
-
-
-def motion(cls: str) -> None:
-    """달리기 동작 보강 (body_prompts.json "motion"): 무장 그림을 기준으로 시트 한 장(첫 칸 = 배율 재기용 대기 + 달리기 한 주기) →
-    extend 와 같은 배율 · 자리 맞춤으로 "append" 의 그림만 무장 프레임 맨 뒤에 붙이고 애니메이션 표 갱신 → 새 프레임만 prepare.
-    대기는 그림을 늘리지 않는다 (AI 가 거의 같은 그림을 여러 장 그리면 옷 색 · 다리 크기가 흔들림) — 게임이 대기 한 장으로 숨쉰다 (HeroRig).
-    다음: generate --only <새 번호> → heads → process → preview"""
-    from gen_parts import components
-    plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["motion"]
-    meta = armed_meta(cls)
-    if meta.get("motion"):
-        sys.exit(f"{cls}: 이미 붙였음 (frame_{int(meta['motion']):02d}~) — 다시 하려면 그 프레임들과 {cls}.json 의 'motion' 을 지운다")
-    sheet_png = RAW / f"{cls}_body" / "motion_sheet.png"
-    if not sheet_png.exists():
-        from hero_spec import spec_text
-        ref = _motion_ref(cls, plan.get("ref_frames", [0]))
-        cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(sheet_png), plan["sheet"] + " " + spec_text(cls), "--kind", "sprites", "--style", "char",
-               "--aspect", "landscape", "--ref", str(ref)]
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print((r.stdout or r.stderr).strip())
-        if not sheet_png.exists():
-            sys.exit("시트 생성 실패")
-    names = plan["frames"]
-    figs = components(chroma_key(Image.open(sheet_png), despill=True), len(names), rows=plan.get("rows", 1))
-    figs = [np.array(f.crop(f.getbbox()).convert("RGBA")) for f in figs]
-    ref = load_rgba(frame_paths(cls)[0])
-    k, val = sheet_scale(figs[0], ref)
-    print(f"  배율 {k:.3f} (첫 그림 '{names[0]}' 과 대기 실루엣 겹침 {val:.2f}) — 시트 전체에 같은 배율")
-    if val < 0.8:
-        print("  !! 첫 그림이 대기 자세와 많이 달라 배율이 불확실 — 시트를 다시 뽑는다 (motion_sheet.png 를 지우고 다시)")
-    first = len(frame_paths(cls))
-    keep = plan.get("append", names)
-    numbers = {}
-    for name, fig in zip(names, figs):
-        if name not in keep:
-            continue
-        out, v = place_like(cv2.resize(fig, None, fx=k, fy=k, interpolation=cv2.INTER_AREA), ref)
-        n = first + len(numbers)
-        save_rgba(out, SPRITES / cls / f"frame_{n:02d}.png")
-        numbers[name] = n
-        print(f"  {name} → frame_{n:02d}.png (머리 {v:.2f})")
-    added = len(numbers)
-    numbers.update({k2: int(v2) for k2, v2 in plan.get("existing", {}).items()})
-    for anim, spec in plan["anims"].items():
-        entry = {"frames": [numbers[x] for x in spec["frames"]], "fps": spec.get("fps", 8), "loop": spec.get("loop", True)}
-        for key in ("durations", "hit"):
-            if key in spec:
-                entry[key] = spec[key]
-        meta["anims"][anim] = entry
-    meta["motion"] = first
-    meta["frame_count"] = first + added
-    (SPRITES / cls / f"{cls}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"→ {cls}.json 애니메이션: " + ", ".join(f"{a} {v['frames']}" for a, v in meta["anims"].items()))
-    _move_pose_heads(cls, first, first + added)
-    prepare(cls, list(range(first, first + added)))
-    print(f"다음: spec check {cls} → generate {cls} --only {','.join(str(n) for n in range(first, first + added))} → heads {cls} → process {cls} → preview {cls}")
 
 
 def directions(cls: str, key: str = "directions") -> None:
@@ -1209,6 +1152,29 @@ def body_frame(cls: str, i: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, fl
     return a, compose(a, gw, mask), mask, cc
 
 
+def merge_runs(cls: str, meta: dict, rig: dict, out_dir: Path) -> None:
+    """검수를 통과한 달리기 세트(hero_run.py build)를 몸 세트에 합친다: 프레임은 RUN_BASE 부터의 번호로 복사, 리그 · 애니메이션(run · run_<방향>) 추가.
+    ↘ 방향 세트가 있으면 옛 달리기(run)를 대신한다. 검수 미달 세트는 건너뛴다 (그 방향은 게임이 가진 달리기로 대신)"""
+    for old in out_dir.glob("frame_[0-9][0-9][0-9].png"):
+        old.unlink()
+    for path in run_sets(cls):
+        run = json.loads(path.read_text(encoding="utf-8"))
+        direction = run["dir"]
+        if not run.get("pass"):
+            print(f"   !! 달리기 {direction}: 검수 미달 → 합치지 않음 (hero_run.py build {cls} {direction} 로 확인)")
+            continue
+        base = RUN_BASE + RUN_DIRS.index(direction) * RUN_SLOT
+        numbers = []
+        for i, f in enumerate(run["frames"]):
+            n = base + i
+            save_rgba(load_rgba(path.parent / f"frame_{i:02d}.png"), out_dir / f"frame_{n}.png")
+            rig["frames"][str(n)] = f
+            numbers.append(n)
+        name = "run" if direction == "down_right" else f"run_{direction}"
+        meta["anims"][name] = {"frames": numbers, "fps": run["fps"], "loop": True, "durations": run["durations"]}
+        print(f"   달리기 {direction} → {name} {numbers[0]}~{numbers[-1]} ({len(numbers)}장, {run['fps']}fps)")
+
+
 def process(cls: str) -> None:
     frames = frame_paths(cls)
     st = starter_of(cls)
@@ -1276,6 +1242,7 @@ def process(cls: str) -> None:
     layered = split_heads(cls, with_head, rig, out_dir)
     if layered:
         save_portrait(cls, out_dir, rig)
+    merge_runs(cls, meta, rig, out_dir)
     (out_dir / f"{cls}_body.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     rig["source_md5"] = sources_md5(cls)
     (out_dir / "rig.json").write_text(json.dumps(rig, ensure_ascii=False, indent="\t"), encoding="utf-8")
@@ -1405,7 +1372,7 @@ def preview(cls: str) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["pad", "recenter", "sheet", "extend", "motion", "directions", "idle-dirs", "redo-dirs", "fix", "prepare", "generate", "heads", "process", "preview"])
+    ap.add_argument("cmd", choices=["pad", "recenter", "sheet", "extend", "directions", "idle-dirs", "redo-dirs", "fix", "prepare", "generate", "heads", "process", "preview"])
     ap.add_argument("cls")
     ap.add_argument("--only", default="", help="prepare · generate: 이 프레임 번호만 (쉼표)")
     ap.add_argument("--pose", action="store_true", help="generate: 착용 샷(pose)도")
@@ -1420,8 +1387,6 @@ def main() -> None:
         sheet(a.cls)
     elif a.cmd == "extend":
         extend(a.cls)
-    elif a.cmd == "motion":
-        motion(a.cls)
     elif a.cmd == "directions":
         directions(a.cls, a.plan)
     elif a.cmd == "idle-dirs":

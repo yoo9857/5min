@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtwog2sw0r0s0"
-path="res://.godot/imported/motion_sheet.png-2f8ba31a313c9795563e812acc5ff07e.ctex"
+uid="uid://c0ec2v68x4ty8"
+path="res://.godot/imported/frame_108.png-b431d9d572dd69cb4c7bfc8e787a05d4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/sprites/raw/swordsman_body/motion_sheet.png"
-dest_files=["res://.godot/imported/motion_sheet.png-2f8ba31a313c9795563e812acc5ff07e.ctex"]
+source_file="res://art/sprites/swordsman_body/frame_108.png"
+dest_files=["res://.godot/imported/frame_108.png-b431d9d572dd69cb4c7bfc8e787a05d4.ctex"]
 
 [params]
 

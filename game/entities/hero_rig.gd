@@ -177,16 +177,23 @@ func anim_length(anim: StringName) -> float:
 	return total / maxf(0.01, frames.get_animation_speed(anim))
 
 
-## 화면 방향 v(x 오른쪽, y 아래 = 월드 x · z)의 대기 그림. 돌려줌 { anim, flip, alt, alt_flip }:
+## 방향마다 그림이 따로 있을 수 있는 동작 (↘ 방향 그림은 접미사 없이 그 이름 그대로, 나머지는 _<방향>)
+const DIRECTIONAL: Array[StringName] = [&"idle", &"run"]
+
+
+## 화면 방향 v(x 오른쪽, y 아래 = 월드 x · z)의 동작 그림 이름. 돌려줌 { anim, flip, alt, alt_flip }:
 ## anim = 그 방향을 직접 그린 그림, alt = 없을 때 반대쪽 그림을 뒤집어 대신 (뒤집으면 무기 든 손이 바뀌므로 직접 그린 쪽이 먼저).
-## 둘 다 없으면 호출하는 쪽이 기본 idle(오른쪽 아래)로
-static func idle_for(v: Vector2) -> Dictionary:
+## 둘 다 없으면 호출하는 쪽이 기본 그림(↘, 접미사 없는 이름)으로
+static func dir_anims(base: StringName, v: Vector2) -> Dictionary:
 	var sector := posmod(roundi(atan2(v.y, v.x) / (PI / 4.0)), 8)
-	var table: Array = [["idle_right", "idle_right", false], ["idle", "idle", false], ["idle_down", "idle_down", false],
-			["idle_down_left", "idle", true], ["idle_left", "idle_right", true], ["idle_up_left", "idle_up_right", true],
-			["idle_up", "idle_up", false], ["idle_up_right", "idle_up_right", false]]
+	var table: Array = [["right", "right", false], ["", "", false], ["down", "down", false], ["down_left", "", true],
+			["left", "right", true], ["up_left", "up_right", true], ["up", "up", false], ["up_right", "up_right", false]]
 	var row: Array = table[sector]
-	return { "anim": StringName(row[0]), "flip": false, "alt": StringName(row[1]), "alt_flip": bool(row[2]) }
+	return { "anim": _dir_name(base, row[0]), "flip": false, "alt": _dir_name(base, row[1]), "alt_flip": bool(row[2]) }
+
+
+static func _dir_name(base: StringName, suffix: String) -> StringName:
+	return base if suffix == "" else StringName("%s_%s" % [base, suffix])
 
 
 ## 바라보는 방향 (이동 · 공격 방향). 대기 그림 방향을 고르고, 좌우는 face 와 같이 뒤집는다
@@ -196,10 +203,11 @@ func face_dir(v: Vector2) -> void:
 		face(v.x)
 
 
-## 대기는 바라보는 방향의 그림으로 (그 방향 그림이 있을 때만, 좌우 뒤집기도 같이), 없는 애니메이션은 기본 대기로
+## 대기 · 달리기는 바라보는 방향의 그림으로 (그 방향 그림이 있을 때만, 좌우 뒤집기도 같이). 없으면 기본 그림(↘) — 이때 좌우는 face 가 정한 대로.
+## 없는 애니메이션은 기본 대기로
 func _resolve(anim: StringName) -> StringName:
-	if anim == &"idle":
-		var d := idle_for(_facing)
+	if anim in DIRECTIONAL:
+		var d := dir_anims(anim, _facing)
 		for key: String in ["anim", "alt"]:
 			if _body.sprite_frames.has_animation(d[key]):
 				_flip = bool(d["flip" if key == "anim" else "alt_flip"])

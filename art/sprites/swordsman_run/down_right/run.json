@@ -1,0 +1,311 @@
+{
+	"dir": "down_right",
+	"fps": 15,
+	"durations": [
+		0.99,
+		0.76,
+		1.07,
+		1.11,
+		0.88,
+		1.14,
+		0.93,
+		0.72,
+		1.13,
+		1.13,
+		0.91,
+		1.22
+	],
+	"frames": [
+		{
+			"main": [
+				357.7,
+				421.6
+			],
+			"deg": 38.8,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					289.7,
+					361.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				350.6,
+				421.0
+			],
+			"deg": 40.5,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					363.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				348.7,
+				413.2
+			],
+			"deg": 41.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					362.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				341.0,
+				408.5
+			],
+			"deg": 40.8,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					356.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				356.1,
+				405.3
+			],
+			"deg": 39.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					356.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				354.3,
+				404.6
+			],
+			"deg": 40.5,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					356.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				357.7,
+				421.6
+			],
+			"deg": 38.8,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					289.7,
+					361.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				350.6,
+				421.0
+			],
+			"deg": 40.5,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					363.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				348.7,
+				413.2
+			],
+			"deg": 41.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					362.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				341.0,
+				408.5
+			],
+			"deg": 40.8,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					356.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				356.1,
+				405.3
+			],
+			"deg": 39.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					356.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		},
+		{
+			"main": [
+				354.3,
+				404.6
+			],
+			"deg": 40.5,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				9.5,
+				27.0
+			],
+			"head": {
+				"main": [
+					290.7,
+					356.4
+				],
+				"deg": 0.0,
+				"scale": 1.0,
+				"variant": "neutral"
+			}
+		}
+	],
+	"floats": [
+		0,
+		1,
+		1,
+		2,
+		29,
+		0,
+		0,
+		1,
+		1,
+		2,
+		29,
+		0
+	],
+	"qa": {
+		"weapon_iou_min": 0.79,
+		"head_score_min": 0.971,
+		"head_bob_max": 6,
+		"colour_drift_max": 1.6,
+		"spec_de_max": 4.5,
+		"change_max": 28,
+		"pair_diff_max": 3,
+		"key_left_max": 0,
+		"hand_step_max": 17
+	},
+	"pass": true,
+	"source_md5": "9a43414759e485352addc06174bda134"
+}

@@ -8,6 +8,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SPRITES = ROOT / "art/sprites"
 RAW = SPRITES / "raw"
 WEAPON_META = ROOT / "art/weapons/weapons.json"
+## 달리기 세트(art/sprites/<직업>_run/<방향>/, hero_run.py)를 몸 세트에 합칠 때의 프레임 번호: RUN_BASE + 방향 순서 × RUN_SLOT + 장 번호
+RUN_DIRS = ["down_right", "down", "down_left", "left", "up_left", "up", "up_right", "right"]
+RUN_BASE = 100
+RUN_SLOT = 20
 
 
 def frame_paths(cls: str) -> list[Path]:
@@ -46,4 +50,13 @@ def sources_md5(cls: str) -> str:
         h.update(f.name.encode())
         h.update(f.read_bytes())
     h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
+    for f in run_sets(cls):
+        h.update(f.parent.name.encode())
+        h.update(f.read_bytes())
     return h.hexdigest()
+
+
+def run_sets(cls: str) -> list[Path]:
+    """그 직업의 달리기 세트 run.json 들 (방향 순서대로)"""
+    found = {f.parent.name: f for f in (SPRITES / f"{cls}_run").glob("*/run.json")}
+    return [found[d] for d in RUN_DIRS if d in found]

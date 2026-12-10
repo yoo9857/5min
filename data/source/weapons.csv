@@ -1,8 +1,9 @@
-﻿id,name,class,type,rarity,starter,scale,glow,mods,desc
+﻿id,name,class,type,rarity,starter,scale,width,glow,mods,desc
 # 용사 무기 (로비 [무기] 탭에서 장착, 그 용사 전용). starter: 아무것도 안 꼈을 때 손에 드는 기본 무기 (직업마다 하나)
 # 그림: art/weapons/<art 또는 id>.png → tools/art/gen_weapons.py process. scale: 종류 길이에 곱함. glow: 등급 빛 색
+# width: 그림을 세울 때 굵기만 이 배수로 (길이는 그대로) — 손잡이 굵기가 종류 허용 범위(weapon_types handle_min · max)보다 가늘 때 맞춘다. 바꾸면 gen_weapons.py process <그림>
 # mods: 용사 능력치 보정 ; 로 구분, stat*배율 또는 stat+값. stat: max_hp move_speed damage attack_interval attack_range projectile_speed projectile_count pierce
-training_sword,수련용 검,swordsman,sword,common,true,1,#ffffff,,손에 익은 평범한 강철 검
-oak_staff,참나무 지팡이,mage,staff,common,true,1,#9ff3ff,,하늘빛 수정을 얹은 참나무 지팡이
-obsidian_greatsword,흑요석 대검,swordsman,sword,epic,false,1.25,#ff8a3d,damage*1.35;attack_range+0.4,불씨 룬이 새겨진 무거운 대검. 한 번에 크게 벤다
-starlight_staff,별빛 지팡이,mage,staff,epic,false,1,#8fd6ff,projectile_count+1;attack_interval*0.88,별빛 수정이 마력 탄을 하나 더 쏜다
+training_sword,수련용 검,swordsman,sword,common,true,1,1,#ffffff,,손에 익은 평범한 강철 검
+oak_staff,참나무 지팡이,mage,staff,common,true,1,1,#9ff3ff,,하늘빛 수정을 얹은 참나무 지팡이
+obsidian_greatsword,흑요석 대검,swordsman,sword,epic,false,1.25,1,#ff8a3d,damage*1.35;attack_range+0.4,불씨 룬이 새겨진 무거운 대검. 한 번에 크게 벤다
+starlight_staff,별빛 지팡이,mage,staff,epic,false,1,1.45,#8fd6ff,projectile_count+1;attack_interval*0.88,별빛 수정이 마력 탄을 하나 더 쏜다

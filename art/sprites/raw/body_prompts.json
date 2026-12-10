@@ -62,56 +62,6 @@
 			"shout": 5,
 			"focus": 7
 		},
-		"motion": {
-			"ref_frames": [
-				0,
-				1
-			],
-			"rows": 2,
-			"frames": [
-				"idle_out",
-				"idle_sway",
-				"run_1",
-				"run_2",
-				"run_3",
-				"run_4",
-				"run_5",
-				"run_6"
-			],
-			"existing": {
-				"idle": 0
-			},
-			"anims": {
-				"idle": {
-					"frames": [
-						"idle"
-					],
-					"fps": 1,
-					"loop": true
-				},
-				"run": {
-					"frames": [
-						"run_1",
-						"run_2",
-						"run_3",
-						"run_4",
-						"run_5",
-						"run_6"
-					],
-					"fps": 12,
-					"loop": true
-				}
-			},
-			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 8 frames in 2 rows of 4, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, every figure standing on the same ground line, each figure alone with a wide empty green gap around it. The sword is ALWAYS in the same hand as in the reference, gripped the same way, and always fully visible, never cut off; while running he carries it low at his side pointing down and back. Row 1: 1) IDLE BREATHING OUT - his calm idle stance exactly like the FIRST figure of the reference, sword held low at his side pointing down-forward, shoulders and chest dropped very slightly as he breathes out, cape hanging still. 2) IDLE SWAY - the same calm idle stance, weight shifted a tiny bit onto the back foot, cape swaying gently backward, the sword in the same place. 3) RUN CONTACT - running toward the down-right: the front leg reaching forward with the heel just touching the ground, the back leg pushing off behind, body leaning slightly forward, cape streaming back. 4) RUN DOWN - weight landing on that front leg with the knee bent, body at its LOWEST point, the back foot lifting off the ground. Row 2: 5) RUN PASSING - the standing leg straight under the body, the other knee swinging forward past it, body at its HIGHEST point. 6) RUN CONTACT, OTHER LEG - like frame 3 but with the legs swapped: the other leg now reaching forward with the heel touching down. 7) RUN DOWN, OTHER LEG - like frame 4 with the legs swapped, knee bent, body lowest. 8) RUN PASSING, OTHER LEG - like frame 5 with the legs swapped, body highest. Frames 3 to 8 form ONE smooth looping run cycle: same running speed, same forward lean, same size, the head stays the same size and shape and turned the same way, only the legs, arms, cape and sword move. No motion lines, no dust clouds, no speed effects, no shadows.",
-			"append": [
-				"run_1",
-				"run_2",
-				"run_3",
-				"run_4",
-				"run_5",
-				"run_6"
-			]
-		},
 		"directions": {
 			"rows": 2,
 			"frames": [
@@ -175,6 +125,25 @@
 				"up"
 			],
 			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a plain steel sword with a gold cross-guard), same face, outfit, colours, proportions, size and painting style. Exactly 3 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), all in the same calm idle standing pose, on the same ground line, each alone with a wide empty green gap around it. 1) facing DOWN-RIGHT - exactly the reference figure (the sword is in his LEFT hand). 2) facing UP-LEFT (three-quarter back view). 3) facing UP, straight away from the camera (full back view). In BOTH back views he holds the sword in his LEFT HAND, which is on the LEFT SIDE OF THE PICTURE: his left arm hangs relaxed at his side, slightly away from his body, and the sword points DOWN AND OUTWARD toward the LOWER LEFT of the picture at about 45 degrees. The WHOLE sword - hilt, cross-guard and blade - is clearly visible OUTSIDE his body outline: it is NOT covered by the cape, NOT behind his legs and NOT hidden by his body; only his gloved fist grips the hilt. No motion lines, no effects, no shadows."
+		},
+		"run": {
+			"key": "#FF00FF",
+			"key_name": "MAGENTA",
+			"fps": 15,
+			"who": "the little swordsman: brown spiky hair, blue cape, beige tunic, brown leather belt, gloves and boots, a sword with a cross-guard",
+			"weapon": "sword",
+			"cloth": "cape",
+			"dirs": {
+				"down_right": {
+					"toward": "toward the lower right of the picture (three-quarter front view, we see his face)",
+					"hand": "his left hand, on the right side of the picture",
+					"side": "RIGHT",
+					"point": "diagonally UP and FORWARD at about 45 degrees - toward the upper right of the picture, the tip well above his shoulder and clear of his face",
+					"head": "neutral"
+				}
+			},
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference ({who}), same face, outfit, colours, proportions, size and painting style. Exactly 6 frames in 2 rows of 3, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), every figure standing on the same ground line of its row, each figure alone with a wide empty green gap around it. The character runs {toward}. The 6 frames are ONE running step drawn as consecutive frames of fluid hand-drawn animation; each frame flows naturally into the next, and frame 6 flows straight back into frame 1 so the step loops. 1) CONTACT - the front leg is stretched forward with its heel touching the ground, the rear leg stretched back with its toes on the ground; the free arm is swung FORWARD in front of his chest. 2) DOWN - the front foot is flat on the ground, its knee bent, taking the weight (body at its lowest); the rear foot has just left the ground behind him. 3) PASSING - he stands on the supporting leg, which is straight under his body with its foot flat on the ground; the other knee swings forward past it; the free arm hangs beside his body. 4) PUSH-OFF - the supporting leg is stretched back, pushing off the ground with its toes; the other knee is lifted high in front; the free arm starts to swing back. 5) STRIDE - the legs are spread wide: the leading leg reaches far forward just above the ground, the trailing leg is stretched back with its toes leaving the ground; the free arm is swung BACK behind his body. 6) REACH - the leading leg stretches down, its heel about to touch the ground; the trailing leg is still back; the free arm is fully BACK. In frames 1, 2, 3 and 4 at least one foot is firmly ON the ground line; no figure floats above the ground. It is a fast, athletic, GROUNDED run like a classic action-RPG hero: the body leans clearly forward, the shoulders twist a little with each step, and the head and chest stay almost level (no bouncing up and down). HANDS: both hands are clenched fists with clearly drawn fingers and thumb. The {cloth} streams out behind him and ripples, its shape changing a little in every frame. The head keeps exactly the same size and shape, attached to the body exactly like in the reference. WEAPON: he runs with his {weapon} held READY at a DIAGONAL: he grips it in {hand}, the fist at waist height beside his body, and the {weapon} points {point}. It is NOT vertical, NOT horizontal, and it never points at the ground. The {weapon} arm is alive: the fist rises and falls slightly and the {weapon} sways a few degrees with each step, but the {weapon} hand ALWAYS stays on the {side} side of the picture and the {weapon} never changes hands; there is only ONE {weapon}. It is the same {weapon}, same size and same grip as in the reference, but the WHOLE {weapon} (every part of it) is painted flat bright {key_name} ({key}) with no shading and no outline, as a colour-key placeholder; his fingers, wrapped around the handle, keep their normal colour. Nothing else in the picture has that colour. No motion lines, no dust, no effects, no shadows.",
+			"arm_swap": "The same sprite sheet of 6 running frames as the source image, IDENTICAL in every way - the same six figures in the same positions, the same legs, bodies, heads, capes and the same flat colour-key {weapon} in the same hand - except for his FREE arm (the arm that does NOT hold the {weapon}): redraw ONLY that arm so that it swings the opposite way. In frame 1 and frame 2 the free arm is swung BACK behind his body; in frame 3 it hangs beside his body; in frames 4, 5 and 6 it is swung FORWARD in front of his chest with the fist clenched and the fingers clearly drawn. Do not move or change anything else: not the legs, not the {weapon} arm, not the {weapon}, not the size or position of any figure."
 		}
 	},
 	"mage": {
@@ -225,56 +194,6 @@
 			"shout": 5,
 			"focus": 7
 		},
-		"motion": {
-			"ref_frames": [
-				0,
-				1
-			],
-			"rows": 2,
-			"frames": [
-				"idle_out",
-				"idle_sway",
-				"run_1",
-				"run_2",
-				"run_3",
-				"run_4",
-				"run_5",
-				"run_6"
-			],
-			"existing": {
-				"idle": 0
-			},
-			"anims": {
-				"idle": {
-					"frames": [
-						"idle"
-					],
-					"fps": 1,
-					"loop": true
-				},
-				"run": {
-					"frames": [
-						"run_1",
-						"run_2",
-						"run_3",
-						"run_4",
-						"run_5",
-						"run_6"
-					],
-					"fps": 12,
-					"loop": true
-				}
-			},
-			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little mage girl: long pink braided hair, purple pointed wizard hat with a gold star, purple robe with gold trim, a wooden staff topped with a cyan crystal), same face, outfit, colours, proportions (3 heads tall), size and painting style. Exactly 8 frames in 2 rows of 4, read left-to-right then top-to-bottom, all at the same scale, same three-quarter top-down game camera (from above at about 45 degrees), facing down-right, every figure standing on the same ground line, each figure alone with a wide empty green gap around it. The staff is ALWAYS in the same hand as in the reference, gripped the same way, and always fully visible, never cut off; while running she holds it upright-ish, tilted forward, crystal up. Row 1: 1) IDLE BREATHING OUT - her calm idle stance exactly like the FIRST figure of the reference, staff held upright at her side, shoulders and chest dropped very slightly as she breathes out, robe hem and braid hanging still. 2) IDLE SWAY - the same calm idle stance, weight shifted a tiny bit onto the back foot, robe hem and braid swaying gently backward, the staff in the same place. 3) RUN CONTACT - running toward the down-right: the front leg reaching forward with the heel just touching the ground, the back leg pushing off behind, body leaning slightly forward, robe hem and braid streaming back. 4) RUN DOWN - weight landing on that front leg with the knee bent, body at its LOWEST point, the back foot lifting off the ground. Row 2: 5) RUN PASSING - the standing leg straight under the body, the other knee swinging forward past it, body at its HIGHEST point. 6) RUN CONTACT, OTHER LEG - like frame 3 but with the legs swapped: the other leg now reaching forward with the heel touching down. 7) RUN DOWN, OTHER LEG - like frame 4 with the legs swapped, knee bent, body lowest. 8) RUN PASSING, OTHER LEG - like frame 5 with the legs swapped, body highest. Frames 3 to 8 form ONE smooth looping run cycle: same running speed, same forward lean, same size, the head stays the same size and shape and turned the same way, only the legs, arms, robe, braid and staff move. No motion lines, no dust clouds, no speed effects, no shadows.",
-			"append": [
-				"run_1",
-				"run_2",
-				"run_3",
-				"run_4",
-				"run_5",
-				"run_6"
-			]
-		},
 		"directions": {
 			"rows": 2,
 			"frames": [
@@ -298,6 +217,36 @@
 				"up_right",
 				"up"
 			]
+		},
+		"redo_left_hand": {
+			"file": "dir_lh_sheet.png",
+			"rows": 1,
+			"frames": [
+				"down_right",
+				"down_left",
+				"up_right"
+			],
+			"write": [
+				"down_left",
+				"up_right"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little mage girl: long pink braided hair, purple pointed wizard hat with a gold star, purple robe with gold trim, a wooden staff topped with a cyan crystal), same face, outfit, colours, proportions, size and painting style. Exactly 3 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), all in the same calm idle standing pose, on the same ground line, each alone with a wide empty green gap around it. The staff is the SAME size in every frame and is ALWAYS held upright in her LEFT HAND, gripped in a closed fist around the middle of the shaft, crystal on top. 1) facing DOWN-RIGHT - exactly the reference figure (her left hand, holding the staff, is on the RIGHT side of the picture). 2) facing DOWN-LEFT (three-quarter front view turned toward the lower left, we see her face): her left hand with the staff is STILL on the RIGHT SIDE OF THE PICTURE, nearer the camera, the staff upright beside her; her empty right hand is on the left side of the picture. 3) facing UP-RIGHT (three-quarter back view: we see her back, the braid and the back of the hat, her face turned away toward the upper right): because her back is to us, her left hand with the staff is now on the LEFT SIDE OF THE PICTURE, the staff upright beside her on the left; nothing of the staff appears on the right side of the picture. No magic effects, no sparkles, no shadows."
+		},
+		"redo_head": {
+			"file": "dir_head_sheet.png",
+			"rows": 1,
+			"frames": [
+				"down_right",
+				"down",
+				"right",
+				"left"
+			],
+			"write": [
+				"down",
+				"right",
+				"left"
+			],
+			"sheet": "A sprite sheet of EXACTLY the character in the attached reference (the little mage girl: long pink braided hair, purple pointed wizard hat with a gold star, purple hooded robe with gold trim, a wooden staff topped with a cyan crystal), same face, outfit, colours, proportions, size and painting style. Exactly 4 frames in ONE row, left to right, same scale, same three-quarter top-down game camera (from above at about 45 degrees), all in the same calm idle standing pose, on the same ground line, each alone with a wide empty green gap around it. 1) facing DOWN-RIGHT - exactly the reference figure. 2) facing DOWN, straight toward the camera (front view). 3) facing RIGHT (side profile). 4) facing LEFT (side profile). IMPORTANT - in EVERY frame her head is attached to her body exactly like in the reference: the head sits LOW and snug on her shoulders with NO visible neck and NO gap; her chin and cheeks sink INTO the purple hood collar, and the hood wraps closely around the back and sides of her head; the head is centred directly above her shoulders (never pushed forward in front of the body, never floating above it); the big hat sits firmly on the head, brim tilted like in the reference; head and hat are exactly the same size as in the reference. The staff is the same size in every frame, held upright in her LEFT HAND in a closed fist: in frame 2 her left hand is on the RIGHT side of the picture; in frame 3 (facing right) her left hand is on the far side, so the staff stands upright just in front of her body; in frame 4 (facing left) her left hand is on the near side, the staff upright in front of her on the left of the picture. No magic effects, no sparkles, no shadows."
 		}
 	}
 }

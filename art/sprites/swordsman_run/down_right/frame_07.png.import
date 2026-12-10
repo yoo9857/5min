@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dcev0f7eni1tm"
-path="res://.godot/imported/motion_sheet.png-fc7e64b7a4d0d985915f62f65f6b6904.ctex"
+uid="uid://c2vmpki13t40r"
+path="res://.godot/imported/frame_07.png-05b197e5d787d0b198f3d70fd43e8cde.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/sprites/raw/mage_body/motion_sheet.png"
-dest_files=["res://.godot/imported/motion_sheet.png-fc7e64b7a4d0d985915f62f65f6b6904.ctex"]
+source_file="res://art/sprites/swordsman_run/down_right/frame_07.png"
+dest_files=["res://.godot/imported/frame_07.png-05b197e5d787d0b198f3d70fd43e8cde.ctex"]
 
 [params]
 

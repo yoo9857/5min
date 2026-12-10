@@ -1162,17 +1162,20 @@ func test_fist_span() -> void:
 	check((spanned["grip"] as Vector2).is_equal_approx(Vector2(300, 300)), "주먹 범위: 손 자리(주먹 구멍)는 그대로 손잡이 가운데")
 
 
-## 방향 대기: 그 방향을 직접 그린 그림이 먼저, 없으면 반대쪽을 뒤집어 (뒤집으면 무기 든 손이 바뀐다)
+## 방향 그림: 그 방향을 직접 그린 그림이 먼저, 없으면 반대쪽을 뒤집어 (뒤집으면 무기 든 손이 바뀐다). 대기 · 달리기 같은 규칙
 func test_idle_directions() -> void:
-	var cases := [[Vector2(1, 0), "idle_right", "idle_right", false], [Vector2(1, 1), "idle", "idle", false], [Vector2(0, 1), "idle_down", "idle_down", false],
-			[Vector2(-1, 1), "idle_down_left", "idle", true], [Vector2(-1, 0), "idle_left", "idle_right", true],
-			[Vector2(-1, -1), "idle_up_left", "idle_up_right", true], [Vector2(0, -1), "idle_up", "idle_up", false],
-			[Vector2(1, -1), "idle_up_right", "idle_up_right", false], [Vector2(0.95, 0.3), "idle_right", "idle_right", false]]
-	var ok := true
-	for c: Array in cases:
-		var d := HeroRig.idle_for(c[0])
-		ok = ok and d["anim"] == StringName(c[1]) and not bool(d["flip"]) and d["alt"] == StringName(c[2]) and bool(d["alt_flip"]) == bool(c[3])
-	check(ok, "방향 대기: 8방향 → 직접 그린 그림 먼저, 없으면 반대쪽 뒤집기 (아래 · 위는 안 뒤집음)")
+	var cases := [[Vector2(1, 0), "right", "right", false], [Vector2(1, 1), "", "", false], [Vector2(0, 1), "down", "down", false],
+			[Vector2(-1, 1), "down_left", "", true], [Vector2(-1, 0), "left", "right", true],
+			[Vector2(-1, -1), "up_left", "up_right", true], [Vector2(0, -1), "up", "up", false],
+			[Vector2(1, -1), "up_right", "up_right", false], [Vector2(0.95, 0.3), "right", "right", false]]
+	for base: String in ["idle", "run"]:
+		var ok := true
+		for c: Array in cases:
+			var d := HeroRig.dir_anims(StringName(base), c[0])
+			var want := StringName(base if str(c[1]) == "" else "%s_%s" % [base, c[1]])
+			var want_alt := StringName(base if str(c[2]) == "" else "%s_%s" % [base, c[2]])
+			ok = ok and d["anim"] == want and not bool(d["flip"]) and d["alt"] == want_alt and bool(d["alt_flip"]) == bool(c[3])
+		check(ok, "방향 그림(%s): 8방향 → 직접 그린 그림 먼저, 없으면 반대쪽 뒤집기 (아래 · 위는 안 뒤집음)" % base)
 
 
 ## 전투: 용사 그림이 HeroRig, 무기를 바꾸면 손에 든 그림이 바뀌고 지팡이는 끝에서 쏜다

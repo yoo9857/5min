@@ -6,7 +6,7 @@
   python tools/art/hero_spec.py check   <class> [번호…]   # 프레임마다 부위 색 차이(ΔE) · 부위 크기 비율 → 통과/탈락. 탈락은 다음 생성(무기 · 머리 지우기)으로 보내지 않는다
   python tools/art/hero_spec.py lock    <class> [번호…]   # 부위마다 평균 색을 규격 색으로 옮긴다 (질감 · 명암은 그대로) → 무장 프레임 덮어쓰기 + prepare
 
-번호를 안 주면 무장 json 의 "motion" 부터 끝까지 (motion 으로 붙인 프레임).
+번호를 안 주면 무장 json 의 "directions" 부터 끝까지 (idle-dirs 로 붙인 방향 대기 프레임). 달리기는 hero_run.py 가 같은 식으로 색을 고정 · 검수한다.
 """
 import argparse, json, sys
 from pathlib import Path
@@ -194,7 +194,7 @@ def targets(cls: str, given: list[int]) -> list[int]:
     if given:
         return given
     meta = json.loads((SPRITES / cls / f"{cls}.json").read_text(encoding="utf-8"))
-    first = int(meta.get("motion", 0))
+    first = int(meta.get("directions", 0))
     count = len(sorted((SPRITES / cls).glob("frame_[0-9][0-9].png")))
     return list(range(first, count)) if first else []
 

@@ -1,0 +1,4 @@
+# 그림 도구(tools/art/*.py)용. lint · 테스트 · 게임은 필요 없다
+numpy
+opencv-python-headless
+Pillow

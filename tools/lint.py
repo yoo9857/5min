@@ -203,6 +203,20 @@ def lint_weapon_art():
         for key in ("held", "glow"):
             if not (ROOT / "art/weapons" / str(e.get(key, ""))).is_file():
                 report(meta_path, 1, "equip-art", f"무기 '{art}' {key} 그림 없음 → {fix}")
+        width = float(r.get("width") or 1)
+        if abs(float(e.get("width", 1.0)) - width) > 1e-6:
+            report(meta_path, 1, "equip-art", f"무기 '{art}' 굵기 배수(width {width})가 손에 든 그림({e.get('width', 1.0)})과 다르다 → python tools/art/gen_weapons.py process {art}")
+        t = types.get(r.get("type", ""), {})
+        if "handle_w" not in e:
+            report(meta_path, 1, "equip-art", f"무기 '{art}' 규격 치수(handle_w)가 없다 → python tools/art/gen_weapons.py measure")
+        elif t:
+            thick = float(e["handle_w"]) * float(t.get("length") or 0) * float(r.get("scale") or 1) / max(1.0, float(e["end_y"]) - float(e["tip_y"]))
+            lo, hi = float(t.get("handle_min") or 0), float(t.get("handle_max") or 1)
+            if not lo <= thick <= hi:
+                want = (lo if thick < lo else hi) / thick * width
+                report(meta_path, 1, "equip-art",
+                       f"무기 '{art}' 손잡이 굵기가 규격 밖 (몸 높이의 {thick:.3f}, '{r.get('type')}' 허용 {lo}~{hi}) — 주먹에 안 맞아 헐렁하거나 넘친다 "
+                       f"→ weapons.csv width 를 {want:.2f} 쯤으로 하고 python tools/art/gen_weapons.py process {art}, 또는 그림을 다시")
 
 
 ## 되풀이 애니메이션(대기 · 달리기)에서 이웃 프레임끼리 무기 각도가 이보다 더 튀면 리그가 잘못 잰 것.
