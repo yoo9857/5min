@@ -1,7 +1,7 @@
-"""용사 달리기 (docs/DESIGN_HERO_EQUIP.md 10장): 한 걸음 시트 + 빈 팔만 바꾼 시트 → 두 걸음 한 바퀴.
+"""용사 달리기 (docs/DESIGN_HERO_EQUIP.md 10장): 한 걸음 시트 + 다리 좌우 · 빈 팔을 바꾼 시트 → 두 걸음 한 바퀴.
 
   python tools/art/hero_run.py sheet   <class> <방향>    # 한 걸음 6장 시트 생성 → art/sprites/raw/<class>_body/run_<방향>_a.png
-  python tools/art/hero_run.py swap    <class> <방향>    # 그 시트에서 빈 팔만 반대로 고쳐 그림 → run_<방향>_b.png
+  python tools/art/hero_run.py swap    <class> <방향>    # 그 시트에서 다리 앞뒤 · 빈 팔을 바꿔 고쳐 그림 → run_<방향>_b.png
   python tools/art/hero_run.py build   <class> [방향…]   # 시트 → 프레임 · 리그 · 검수 → art/sprites/<class>_run/<방향>/ (frame_NN.png · run.json)
   python tools/art/hero_run.py preview <class> <방향>    # 그 용사의 무기마다 입혀 본 모습 → art/build/run_<class>_<방향>.png · _<무기>.webp
   다음: python tools/art/rig_heroes.py process <class>   # 검수를 통과한 달리기를 몸 세트에 합친다 (애니메이션 run · run_<방향>)
@@ -9,8 +9,8 @@
 왜 이렇게 만드나 (2026-12 시범에서 겪은 것):
 - 무기는 시트에 그리되 전체를 색 열쇠(body_prompts.json run.key)로 칠하게 한다. 그 색을 골라내 원래 무기 자리 · 각도를 읽고(rig_heroes.fit_weapon) 지운다
   → 프레임마다 "무기 지운 그림"을 따로 생성하지 않는다. 가는 막대를 쥐게 하면 쥔 손이 바뀌거나 양손에 그려졌다.
-- AI 에게 "좌우를 바꿔 한 걸음 더"를 시키면 둘째 걸음이 틀어진다 → 한 걸음만 그리고, 둘째 걸음은 그 시트에서 빈 팔만 고쳐 그리게 한다(swap).
-- 고쳐 그린 시트는 통째로 다시 그려져 얼굴 · 머리카락 · 몸 색이 달라진다 → 둘째 걸음 = 첫 걸음 그림 그대로 + 바뀐 팔 부분만(merge_arm).
+- AI 에게 "좌우를 바꿔 한 걸음 더"를 시키면 둘째 걸음이 틀어진다 → 한 걸음만 그리고, 둘째 걸음은 그 시트에서 다리 앞뒤 · 빈 팔만 고쳐 그리게 한다(swap). 팔만 바꾸면 같은 발만 앞으로 나간다.
+- 고쳐 그린 시트는 통째로 다시 그려져 얼굴 · 머리카락 · 몸 색이 달라진다 → 둘째 걸음 = 첫 걸음 그림 그대로 + 바뀐 다리 · 팔 부분만(merge_arm).
 - 머리는 장마다 조금씩 달라진다 → 대기와 같은 대표 머리 한 장을 모든 장에 씌운다(rig frames.N.head). 색은 규격색으로 고정(hero_spec).
 - 같은 손 모양인데 장마다 무기 앞뒤 판정 · 주먹 범위가 다르면 손잡이 끝이 생겼다 사라진다 → 달리기 전체에서 하나로.
 """
@@ -41,6 +41,9 @@ KEY_GROW = 7
 GREEN_OVER = 30
 ## 놓기: 머리 너비를 재는 위 띠(키 비율), 발이 땅에서 뜰 수 있는 최대(px — 다리를 뻗는 장은 뜬다)
 HEAD_BAND = 0.3
+## 둘째 걸음 검수에서 상체로 보는 위쪽 비율 · 다리로 보는 아래쪽 비율 (키 기준)
+UPPER_SHARE = 0.55
+LEG_SHARE = 0.3
 ## 대표 머리 밖 그 장의 머리카락을 지울 때 머리카락 색으로 보는 거리 (Lab ΔE, 대표 머리 윗부분 중앙값 기준)
 HAIR_DE = 30.0
 MAX_FLOAT = 40
@@ -66,7 +69,8 @@ QA = {
     "colour_drift_max": 3.0,     # 장 사이 부위 색 흔들림 (ΔE)
     "spec_de_max": H.TOL_DE,     # 규격색 대비 (ΔE)
     "change_max": 40,            # 앞 장과 다른 픽셀 (%)
-    "pair_diff_max": 6,          # 첫 걸음 ↔ 둘째 걸음 같은 장 (%)
+    "pair_diff_max": 6,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 상체(위 UPPER_SHARE) 차이 (%) — 다리 · 빈 팔 말고는 그대로여야
+    "leg_swap_min": 15,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 다리(아래 LEG_SHARE) 차이 (%) — 작으면 다리가 안 바뀌어 같은 발만 앞으로 나간다
     "key_left_max": 10,          # 남은 열쇠색 픽셀
     "hand_step_max": 26,         # 이웃 장 사이 무기 손 자리 이동 (px) — 손이 순간이동하면 무기가 다른 손으로 넘어간 것
     "fist_span_min": 16,         # 무기 축을 따라 잰 주먹 길이 (px, 양쪽 합) — 작으면 주먹이 열쇠색 손잡이와 함께 지워져 손잡이가 통째로 드러난 것
@@ -121,7 +125,7 @@ def swap(cls: str, direction: str) -> None:
     if out.exists():
         sys.exit(f"이미 있음: {out.relative_to(ROOT)} (다시 뽑으려면 지운다)")
     plan = plan_of(cls)
-    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["arm_swap"].format(weapon=plan["weapon"]), "--kind", "edit",
+    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["arm_swap"].format(weapon=plan["weapon"], cloth=plan["cloth"]), "--kind", "edit",
            "--aspect", "landscape", "--ref", str(src)]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or r.stderr).strip())
@@ -183,6 +187,13 @@ def _put(ref: np.ndarray, big: np.ndarray, rb: np.ndarray, x0: int, y0: int) -> 
 def _scaled(fig: np.ndarray, r: np.ndarray, k: float) -> tuple[np.ndarray, np.ndarray]:
     big = cv2.resize(fig, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
     return big, cv2.resize(r.astype(np.uint8), (big.shape[1], big.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
+
+
+def _band_diff(a: np.ndarray, b: np.ndarray, lo: float, hi: float) -> float:
+    """두 실루엣의 차이 (%) — a 의 키를 기준으로 위에서 lo~hi 비율 구간만"""
+    ys = np.nonzero(a.any(axis=1))[0]
+    y0, y1 = ys.min() + int((ys.max() - ys.min()) * lo), ys.min() + int((ys.max() - ys.min()) * hi) + 1
+    return 100.0 * (a[y0:y1] ^ b[y0:y1]).sum() / max(1, a[y0:y1].sum())
 
 
 def _lab(img: np.ndarray) -> np.ndarray:
@@ -406,7 +417,8 @@ def build(cls: str, direction: str) -> bool:
         "colour_drift_max": round(float(np.ptp(means, axis=0).max()), 1),
         "spec_de_max": round(float(np.linalg.norm(means - centers[major][None], axis=2).max()), 1),
         "change_max": round(float(change.max())),
-        "pair_diff_max": round(max(100.0 * (opaque[i] ^ opaque[i + STEP]).sum() / opaque[i].sum() for i in range(STEP))),
+        "pair_diff_max": round(max(_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP))),
+        "leg_swap_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 1.0 - LEG_SHARE, 1.0) for i in range(STEP)]))),
         "key_left_max": max(int((key_mask(b[:, :, :3].astype(int), key, False) & (b[:, :, 3] > 40)).sum()) for b in bodies),
         "fist_span_min": round(sum(frames[0].get("fist", [0.0, 0.0])), 1),
         "hand_step_max": round(max(math.hypot(hands[i][0] - hands[(i + 1) % n][0], hands[i][1] - hands[(i + 1) % n][1]) for i in range(n))),

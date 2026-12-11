@@ -1172,6 +1172,9 @@ def merge_runs(cls: str, meta: dict, rig: dict, out_dir: Path) -> None:
             numbers.append(n)
         name = "run" if direction == "down_right" else f"run_{direction}"
         meta["anims"][name] = {"frames": numbers, "fps": run["fps"], "loop": True, "durations": run["durations"]}
+        own_head = [n for n, f in zip(numbers, run["frames"]) if "head" not in f]
+        if own_head:  # 대표 머리를 안 쓰는 방향: 얼굴이 몸 그림에 붙은 채
+            meta["keep_head"] = sorted(set(meta.get("keep_head", [])) | set(own_head))
         print(f"   달리기 {direction} → {name} {numbers[0]}~{numbers[-1]} ({len(numbers)}장, {run['fps']}fps)")
 
 

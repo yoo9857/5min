@@ -1,0 +1,205 @@
+{
+	"dir": "down_left",
+	"fps": 15,
+	"durations": [
+		0.93,
+		1.11,
+		0.92,
+		1.46,
+		0.71,
+		1.39,
+		0.71,
+		1.25,
+		0.93,
+		0.76,
+		0.71,
+		1.13
+	],
+	"frames": [
+		{
+			"main": [
+				348.5,
+				459.3
+			],
+			"deg": 39.9,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				346.4,
+				463.0
+			],
+			"deg": 43.2,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				349.2,
+				456.4
+			],
+			"deg": 44.2,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				354.3,
+				453.0
+			],
+			"deg": 44.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				357.2,
+				453.4
+			],
+			"deg": 42.9,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				352.1,
+				454.1
+			],
+			"deg": 44.0,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				348.5,
+				459.3
+			],
+			"deg": 39.9,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				346.4,
+				463.0
+			],
+			"deg": 43.2,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				349.2,
+				456.4
+			],
+			"deg": 44.2,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				354.3,
+				453.0
+			],
+			"deg": 44.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				357.2,
+				453.4
+			],
+			"deg": 42.9,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				352.1,
+				454.1
+			],
+			"deg": 44.0,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				30.0
+			]
+		}
+	],
+	"floats": [
+		0,
+		4,
+		4,
+		9,
+		9,
+		0,
+		14,
+		9,
+		9,
+		11,
+		10,
+		21
+	],
+	"qa": {
+		"weapon_iou_min": 0.91,
+		"head_score_min": 1.0,
+		"head_bob_max": 6,
+		"colour_drift_max": 0.9,
+		"spec_de_max": 6.9,
+		"change_max": 31,
+		"pair_diff_max": 3,
+		"leg_swap_min": 61,
+		"key_left_max": 0,
+		"fist_span_min": 41.0,
+		"hand_step_max": 7
+	},
+	"pass": true,
+	"source_md5": "7c4dfcc8fa8fa3542cdfa320e4ad9b08"
+}
