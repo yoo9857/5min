@@ -43,6 +43,7 @@ GREEN_OVER = 30
 HEAD_BAND = 0.3
 ## 둘째 걸음 검수에서 상체로 보는 위쪽 비율 · 다리로 보는 아래쪽 비율 (키 기준)
 UPPER_SHARE = 0.55
+HEAD_K_TOL = 0.12  # 머리 폭으로 잰 배율이 키로 잰 배율과 이만큼 넘게 다르면 키를 쓴다
 LEG_SHARE = 0.3
 ## 대표 머리 밖 그 장의 머리카락을 지울 때 머리카락 색으로 보는 거리 (Lab ΔE, 대표 머리 윗부분 중앙값 기준)
 HAIR_DE = 30.0
@@ -73,6 +74,8 @@ QA = {
     "leg_swap_min": 15,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 다리(아래 LEG_SHARE) 차이 (%) — 작으면 다리가 안 바뀌어 같은 발만 앞으로 나간다
     "key_left_max": 10,          # 남은 열쇠색 픽셀
     "hand_step_max": 26,         # 이웃 장 사이 무기 손 자리 이동 (px) — 손이 순간이동하면 무기가 다른 손으로 넘어간 것
+    "height_min": 0.9,           # 달리는 몸 키 ÷ 그 방향 대기 키 (중앙값) — 방향마다 캐릭터 크기가 달라 보이면 안 된다
+    "height_max": 1.12,
     "fist_span_min": 16,         # 무기 축을 따라 잰 주먹 길이 (px, 양쪽 합) — 작으면 주먹이 열쇠색 손잡이와 함께 지워져 손잡이가 통째로 드러난 것
 }
 
@@ -315,6 +318,10 @@ def build(cls: str, direction: str) -> bool:
     figs_a = slice_sheet(pa, key)
     est = float(np.median([np.ptp(np.nonzero((f[:, :, 3] > 128) & ~r)[0]) + 1 for f, r, _ in figs_a]))
     k = float(np.median([ref_hw / _head_w((f[:, :, 3] > 128) & ~r, int(ref_h * HEAD_BAND / (ref_h / est))) for f, r, _ in figs_a]))
+    k_h = ref_h / est
+    if abs(k / k_h - 1.0) > HEAD_K_TOL:  # 머리 폭 재기가 빗나감 (비스듬한 방향) → 키로 맞춘다
+        print(f"   배율: 머리 폭 {k:.3f} 가 키 {k_h:.3f} 와 {abs(k / k_h - 1) * 100:.0f}% 달라 키를 쓴다")
+        k = k_h
     cols = STEP // ROWS
     ground = {row: max(b for _, _, b in figs_a[row * cols:row * cols + cols]) for row in range(ROWS)}
     canv, rods = [], []
@@ -420,6 +427,8 @@ def build(cls: str, direction: str) -> bool:
         "pair_diff_max": round(max(_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP))),
         "leg_swap_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 1.0 - LEG_SHARE, 1.0) for i in range(STEP)]))),
         "key_left_max": max(int((key_mask(b[:, :, :3].astype(int), key, False) & (b[:, :, 3] > 40)).sum()) for b in bodies),
+        "height_min": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
+        "height_max": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
         "fist_span_min": round(sum(frames[0].get("fist", [0.0, 0.0])), 1),
         "hand_step_max": round(max(math.hypot(hands[i][0] - hands[(i + 1) % n][0], hands[i][1] - hands[(i + 1) % n][1]) for i in range(n))),
     }

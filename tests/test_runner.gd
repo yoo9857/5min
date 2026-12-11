@@ -1176,6 +1176,9 @@ func test_idle_directions() -> void:
 			var want_alt := StringName(base if str(c[2]) == "" else "%s_%s" % [base, c[2]])
 			ok = ok and d["anim"] == want and not bool(d["flip"]) and d["alt"] == want_alt and bool(d["alt_flip"]) == bool(c[3])
 		check(ok, "방향 그림(%s): 8방향 → 직접 그린 그림 먼저, 없으면 반대쪽 뒤집기 (아래 · 위는 안 뒤집음)" % base)
+	check(HeroRig._same_motion(&"run", &"run_up_right") and HeroRig._same_motion(&"idle_left", &"idle")
+			and not HeroRig._same_motion(&"run", &"idle_up"),
+		"방향 그림: 같은 동작끼리 방향이 바뀌면 걸음 위치를 이어 간다 (처음부터 다시 틀면 같은 장면이 되풀이)")
 
 
 ## 전투: 용사 그림이 HeroRig, 무기를 바꾸면 손에 든 그림이 바뀌고 지팡이는 끝에서 쏜다

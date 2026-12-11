@@ -220,7 +220,22 @@ func set_base_anim(anim: StringName) -> void:
 	anim = _resolve(anim)
 	_base_anim = anim
 	if _once_t <= 0.0 and _body.animation != anim:
-		_body.play(anim)
+		_play_keep_phase(anim)
+
+
+## 같은 동작의 다른 방향(run → run_up 등)으로 바뀌면 걸음 위치를 이어 간다 — 처음부터 다시 틀면 방향이 바뀔 때마다 같은 장면이 되풀이된다
+func _play_keep_phase(anim: StringName) -> void:
+	var prev := _body.animation
+	var keep := _same_motion(prev, anim) and _body.is_playing()
+	var idx := _body.frame
+	var prog := _body.frame_progress
+	_body.play(anim)
+	if keep:
+		_body.set_frame_and_progress(idx % maxi(1, _body.sprite_frames.get_frame_count(anim)), prog)
+
+
+static func _same_motion(a: StringName, b: StringName) -> bool:
+	return str(a).get_slice("_", 0) == str(b).get_slice("_", 0)
 
 
 func play_once(anim: StringName, sec: float) -> void:

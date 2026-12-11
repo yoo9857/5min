@@ -305,6 +305,8 @@
 		"pair_diff_max": 2,
 		"leg_swap_min": 26,
 		"key_left_max": 0,
+		"height_min": 0.94,
+		"height_max": 0.94,
 		"fist_span_min": 33.0,
 		"hand_step_max": 10
 	},
