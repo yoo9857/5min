@@ -41,6 +41,8 @@ KEY_GROW = 7
 GREEN_OVER = 30
 ## 놓기: 머리 너비를 재는 위 띠(키 비율), 발이 땅에서 뜰 수 있는 최대(px — 다리를 뻗는 장은 뜬다)
 HEAD_BAND = 0.3
+## 대표 머리 밖 그 장의 머리카락을 지울 때 머리카락 색으로 보는 거리 (Lab ΔE, 대표 머리 윗부분 중앙값 기준)
+HAIR_DE = 30.0
 MAX_FLOAT = 40
 ## 팔 합치기: 같은 자리로 보는 색 차이(ΔE) · 바뀐 것으로 보는 색 차이 · 바뀐 덩어리 최소 넓이(px) · 경계를 섞는 폭(px)
 ARM_SAME_DE = 14.0
@@ -215,7 +217,11 @@ def merge_arm(a_img: np.ndarray, b_img: np.ndarray, rod: np.ndarray) -> np.ndarr
     bc[:, :, :3] = np.clip(cv2.cvtColor(lb, cv2.COLOR_LAB2RGB) * 255.0 + 0.5, 0, 255).astype(np.uint8)
     near = cv2.dilate(rod.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
     changed = ((both & (np.linalg.norm(la - lb, axis=2) > ARM_CHANGED_DE)) | (aa ^ ab)) & ~near
-    changed = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    # 옛 팔과 새 팔이 같은 색(장갑)으로 겹치면 테두리만 바뀐 곳으로 잡힌다 → 테두리로 닫힌 안쪽도 채워야 옛 주먹이 남지 않는다
+    changed = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    outside = changed.copy()
+    cv2.floodFill(outside, np.zeros((outside.shape[0] + 2, outside.shape[1] + 2), np.uint8), (0, 0), 1)
+    changed = cv2.morphologyEx(changed | (1 - outside), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     n, comp, stats, _ = cv2.connectedComponentsWithStats(changed, 8)
     keep = np.zeros(changed.shape, bool)
     for j in range(1, n):
@@ -274,7 +280,11 @@ def fit_head(body: np.ndarray, head: np.ndarray, anchor: list[float]) -> dict:
     m = np.zeros(body.shape[:2], bool)
     m[hy:hy + head.shape[0], hx:hx + head.shape[1]] = head[:, :, 3] > 128
     zone = (cv2.dilate(m.astype(np.uint8), np.ones((17, 17), np.uint8)) > 0) & (np.arange(body.shape[0])[:, None] < hy + anchor[1] - 35)
-    body[:, :, 3] = np.where(zone & ~m, 0, body[:, :, 3])
+    # 지우는 건 머리카락 색만 — 머리 뒤로 올라온 망토 · 모자 같은 다른 부위까지 깎지 않게
+    top_rows = head[: max(1, int(head.shape[0] * HEAD_BAND))]
+    hair = np.median(_lab(top_rows)[top_rows[:, :, 3] > 128], axis=0)
+    hairish = np.linalg.norm(_lab(body) - hair, axis=2) < HAIR_DE
+    body[:, :, 3] = np.where(zone & ~m & hairish, 0, body[:, :, 3])
     return {"main": [round(hx + anchor[0], 1), round(hy + anchor[1], 1)], "deg": 0.0, "scale": 1.0, "score": round(float(score), 3)}
 
 
