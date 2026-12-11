@@ -67,6 +67,7 @@ QA = {
     "pair_diff_max": 6,          # 첫 걸음 ↔ 둘째 걸음 같은 장 (%)
     "key_left_max": 10,          # 남은 열쇠색 픽셀
     "hand_step_max": 26,         # 이웃 장 사이 무기 손 자리 이동 (px) — 손이 순간이동하면 무기가 다른 손으로 넘어간 것
+    "fist_span_min": 16,         # 무기 축을 따라 잰 주먹 길이 (px, 양쪽 합) — 작으면 주먹이 열쇠색 손잡이와 함께 지워져 손잡이가 통째로 드러난 것
 }
 
 
@@ -397,6 +398,7 @@ def build(cls: str, direction: str) -> bool:
         "change_max": round(float(change.max())),
         "pair_diff_max": round(max(100.0 * (opaque[i] ^ opaque[i + STEP]).sum() / opaque[i].sum() for i in range(STEP))),
         "key_left_max": max(int((key_mask(b[:, :, :3].astype(int), key, False) & (b[:, :, 3] > 40)).sum()) for b in bodies),
+        "fist_span_min": round(sum(frames[0].get("fist", [0.0, 0.0])), 1),
         "hand_step_max": round(max(math.hypot(hands[i][0] - hands[(i + 1) % n][0], hands[i][1] - hands[(i + 1) % n][1]) for i in range(n))),
     }
     fails = [name for name, limit in QA.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
