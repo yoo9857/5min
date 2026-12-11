@@ -32,6 +32,7 @@ ROOT = R.ROOT
 from rig_sources import RUN_DIRS as DIRS  # noqa: E402 — 방향 순서 = 몸 세트에 합칠 때의 번호 자리
 ## 시트 한 장의 그림 수 · 줄 수 (한 걸음)
 STEP = 6
+DROP_IN_STEP = (STEP - 1,)  # 걸음 안에서 게임에 안 쓰는 장 (내딛기 = 다음 디딤과 같은 자세)
 ROWS = 2
 ## 색 열쇠로 볼 픽셀: 열쇠색과의 RGB 거리 이하, 또는 (열쇠색의 센 채널 − 약한 채널)이 이 값 이상 (가장자리의 탁한 열쇠색). 가장자리까지 넓힐 픽셀
 KEY_DIST = 95
@@ -70,7 +71,8 @@ QA = {
     "colour_drift_max": 3.0,     # 장 사이 부위 색 흔들림 (ΔE)
     "spec_de_max": H.TOL_DE,     # 규격색 대비 (ΔE)
     "change_max": 40,            # 앞 장과 다른 픽셀 (%)
-    "pair_diff_max": 6,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 상체(위 UPPER_SHARE) 차이 (%) — 다리 · 빈 팔 말고는 그대로여야
+    "pair_diff_max": 30,         # 첫 걸음 ↔ 둘째 걸음 같은 장의 상체(위 UPPER_SHARE) 차이 (%) 가장 큰 장 — 넘으면 다른 사람 그림
+    "upper_vary_min": 7,         # 같은 상체 차이의 중앙값 — 작으면 망토 · 머리칼 · 몸이 첫 걸음 그대로라 한 바퀴에 같은 그림이 두 번 나온 것처럼 보인다
     "leg_swap_min": 15,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 다리(아래 LEG_SHARE) 차이 (%) — 작으면 다리가 안 바뀌어 같은 발만 앞으로 나간다
     "key_left_max": 10,          # 남은 열쇠색 픽셀
     "hand_step_max": 26,         # 이웃 장 사이 무기 손 자리 이동 (px) — 손이 순간이동하면 무기가 다른 손으로 넘어간 것
@@ -425,6 +427,7 @@ def build(cls: str, direction: str) -> bool:
         "spec_de_max": round(float(np.linalg.norm(means - centers[major][None], axis=2).max()), 1),
         "change_max": round(float(change.max())),
         "pair_diff_max": round(max(_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP))),
+        "upper_vary_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP)]))),
         "leg_swap_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 1.0 - LEG_SHARE, 1.0) for i in range(STEP)]))),
         "key_left_max": max(int((key_mask(b[:, :, :3].astype(int), key, False) & (b[:, :, 3] > 40)).sum()) for b in bodies),
         "height_min": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
@@ -432,7 +435,14 @@ def build(cls: str, direction: str) -> bool:
         "fist_span_min": round(sum(frames[0].get("fist", [0.0, 0.0])), 1),
         "hand_step_max": round(max(math.hypot(hands[i][0] - hands[(i + 1) % n][0], hands[i][1] - hands[(i + 1) % n][1]) for i in range(n))),
     }
-    fails = [name for name, limit in QA.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
+    # 방향별 검수 예외 (run.dirs.<방향>.qa): 뒷모습은 망토가 등을 덮고 빈 팔이 가려 둘째 걸음 상체가 덜 바뀐다
+    qa = {**QA, **plan["dirs"][direction].get("qa", {})}
+    fails = [name for name, limit in qa.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
+    # 걸음 끝 '내딛기' 는 다음 걸음 첫 장 '디딤' 과 같은 자세라 이어 틀면 같은 그림이 두 번 나온다 → 빼고, 한 바퀴 길이는 그대로
+    keep = [i for i in range(n) if i % STEP not in DROP_IN_STEP]
+    bodies, frames, opaque = [bodies[i] for i in keep], [frames[i] for i in keep], [opaque[i] for i in keep]
+    dur = dur[keep] * (n / len(keep))
+    n = len(keep)
     out = out_dir(cls, direction)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("frame_*.png"):
@@ -449,7 +459,7 @@ def build(cls: str, direction: str) -> bool:
         "floats": [feet - int(np.nonzero(a)[0].max()) for a in opaque], "qa": got, "pass": not fails, "source_md5": src,
     }, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     print(f"{cls} {direction}: 배율 {k:.3f} · 한 바퀴 {sum(1000 / plan.get('fps', 15) * x for x in dur):.0f}ms · 둘째 걸음 겹침 {min(pair_iou):.2f}~{max(pair_iou):.2f}")
-    for name, limit in QA.items():
+    for name, limit in qa.items():
         print(f"  {'!!' if name in fails else 'ok'} {name}: {got[name]} (기준 {'≥' if name.endswith('_min') else '≤'} {limit})")
     print(f"→ {out.relative_to(ROOT)} ({n}장) — " + ("검수 통과. 다음: rig_heroes.py process " + cls if not fails else f"검수 미달 {fails} — 몸 세트에 합치지 않는다"))
     return not fails
