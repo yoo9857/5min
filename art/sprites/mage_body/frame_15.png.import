@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctcl4a3i5ynq4"
-path="res://.godot/imported/head_gen_13.png-ab890b9fb0f5878638167be3a131fd80.ctex"
+uid="uid://bj7olskpfmqkf"
+path="res://.godot/imported/frame_15.png-e4bb548d0183367f90f142c6169e5649.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/sprites/raw/mage_body/head_gen_13.png"
-dest_files=["res://.godot/imported/head_gen_13.png-ab890b9fb0f5878638167be3a131fd80.ctex"]
+source_file="res://art/sprites/mage_body/frame_15.png"
+dest_files=["res://.godot/imported/frame_15.png-e4bb548d0183367f90f142c6169e5649.ctex"]
 
 [params]
 

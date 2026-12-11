@@ -135,7 +135,7 @@
 			"cloth": "cape",
 			"dirs": {
 				"down_right": {
-					"toward": "toward the lower right of the picture (three-quarter front view, we see his face)",
+					"toward": "DIAGONALLY toward the lower right corner of the picture, coming toward the camera (three-quarter front view, we see his face and the front of his chest). This is NOT a side view and he does NOT run straight to the right: his hips, chest and feet are turned about 45 degrees toward the viewer, his toes point to the lower right, and every stride is foreshortened along that diagonal - the forward foot lands LOWER in the picture and to the right, the rear foot is HIGHER in the picture and to the left, so the two feet are never side by side on a horizontal line. The cape trails behind him toward the upper left",
 					"hand": "his left hand, on the right side of the picture",
 					"side": "RIGHT",
 					"point": "diagonally UP and FORWARD at about 45 degrees - toward the upper right of the picture, the tip well above his shoulder and clear of his face",
@@ -211,7 +211,10 @@
 				"down",
 				"right",
 				"up_right",
-				"up"
+				"up",
+				"left",
+				"up_left",
+				"down_left"
 			],
 			"behind": [
 				"up_right",

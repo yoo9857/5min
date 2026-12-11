@@ -165,10 +165,9 @@ python tools/art/rig_heroes.py generate <직업> --only <새 번호>  →  proce
 ```
 
 ## 9.1 이어서 할 일 (2026-12-11 기준)
-- **마법사 방향 대기 (그림만 뽑아 둠, 게임 미반영)**: `art/sprites/mage_dirs/` 에 8방향 모두 왼손으로 다시 뽑은 그림이 있다
-  (6시 · 3시 · 9시는 머리가 후드 깃에 붙게 `redo_head`, 7시 · 1시는 `redo_left_hand`). 남은 순서:
-  `body_prompts.json mage.directions.use` 에 left · up_left · down_left 추가 → `redo-dirs mage --plan redo_head` · `--plan redo_left_hand` → `idle-dirs mage`
-  → `generate mage --only <바뀐 번호>` (무기 지우기 6장) → `process mage`. 그림을 넣기 전에 사람이 먼저 본다.
+- ~~마법사 방향 대기~~ (2026-12-11 반영): 8방향 모두 게임에 들어감 (frame 13~15 = 왼쪽 · 왼쪽 위 · 왼쪽 아래).
+- **달리기 방향 설명(toward)은 옆모습이 되지 않게 쓴다** (2026-12-11): ↘ 를 "오른쪽 아래로"만 쓰면 옆으로 달리는 그림이 나왔다.
+  몸 · 발끝이 45도 돌아 있고, 앞발은 그림에서 더 아래, 뒷발은 더 위 — 두 발이 가로 한 줄에 서지 않는다고 적는다 (swordsman.run.dirs.down_right 참고).
 - **검사 달리기 나머지 7방향**: `body_prompts.json swordsman.run.dirs` 에 방향(toward · hand · side · point · head)을 넣고 `hero_run.py sheet → swap → build → preview`.
   ↘ 말고는 대표 머리(head)가 없다 — 그 방향은 head 를 빼고 만들거나 방향별 대표 머리를 먼저 정한다. 지금 왼쪽 방향은 ↘ 를 뒤집어 써서 칼 든 손이 바뀐다.
 - **마법사 달리기**: `mage.run` 계획이 아직 없다. 색 열쇠는 분홍 말고 다른 색(머리가 분홍 · 옷이 보라 — build 가 겹침을 검사한다).
