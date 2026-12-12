@@ -301,8 +301,8 @@ func test_pause_and_hud() -> void:
 	var s1 := hud.skill_rect(1)
 	check(hud._skill_buttons.size() == int(GameDB.bal("ui.skill_slots", 2)) and s0.end.x <= view.end.x and s0.end.y <= view.end.y
 			and s0.get_center().x > view.get_center().x and s0.get_center().y > view.get_center().y and not s0.intersects(s1)
-			and is_equal_approx(s1.get_center().x, s0.get_center().x) and s1.end.y <= s0.position.y and s0.size.x > s1.size.x,
-			"HUD: 기술 버튼 2개가 오른쪽에 세로로 놓임 (첫째가 아래 · 더 큼, 둘째가 그 위)")
+			and is_equal_approx(s1.get_center().x, s0.get_center().x) and s1.end.y <= s0.position.y and is_equal_approx(s0.size.x, s1.size.x),
+			"HUD: 기술 버튼 2개가 오른쪽에 같은 크기로 세로로 놓임 (둘째가 첫째 위)")
 	var tray := hud._build_bar.get_global_rect()
 	check(tray.end.y <= view.end.y and tray.size.x > view.size.x * 0.9 and not s0.intersects(tray) and not s1.intersects(tray)
 			and not s0.intersects(hud._build_hint.get_global_rect()),
@@ -315,6 +315,22 @@ func test_pause_and_hud() -> void:
 	hud.set_skill_cooldown(0, 3.0, 8.0)
 	check(not hud._skill_buttons[0].is_empty() and not hud._skill_buttons[0].is_ready() and hud._skill_buttons[1].is_empty(), "HUD: 기술을 끼우면 채워지고 쿨타임 중에는 준비 안 됨")
 	hud.set_skill(0, "")
+	hud.set_skill_cooldown(0, 0.0, 0.0)
+	var fired: Array[int] = []
+	hud.skill_fired.connect(func(slot: int) -> void: fired.append(slot))
+	check(hud.start_skill(0, "돌진", 0.5, 2.0) and hud._skill_buttons[0].is_casting() and fired.is_empty(), "기술 시전: 누르면 버튼 둘레 고리가 차기 시작 (아직 발동 전)")
+	check(not hud.start_skill(0, "돌진", 0.5, 2.0), "기술 시전: 시전 중에는 다시 못 씀")
+	hud._update_skill_runs(0.3)
+	check(hud._skill_buttons[0].is_casting() and is_equal_approx(hud._cast_bar.value, 0.3) and hud._cast_name.text == "돌진" and fired.is_empty(),
+			"기술 시전: 시전 막대가 흐른 시간만큼 참 + 기술 이름")
+	hud._update_skill_runs(0.3)
+	check(fired.has(0) and not hud._skill_buttons[0].is_casting() and hud.is_skill_busy(0) and not hud.is_casting(), "기술 시전: 다 차면 발동 → 고리 · 막대가 사라지고 쿨타임")
+	hud._update_skill_runs(2.5)
+	hud._update_skill_runs(0.1)
+	check(not hud.is_skill_busy(0), "기술 시전: 쿨타임이 끝나면 다시 쓸 수 있음")
+	check(hud._minimap.get_global_rect().position.y < hud._circle_bar.get_global_rect().position.y
+			and hud._minimap.get_global_rect().end.x > view.end.x - 40.0 and not hud._minimap.get_global_rect().intersects(hud._circle_pct.get_global_rect()),
+			"HUD: 미니맵은 오른쪽 위 모서리 (마법진 막대와 겹치지 않음)")
 	var small := hud._minimap.size.x
 	hud.toggle_minimap()
 	check(hud.is_minimap_big() and hud._minimap.size.x > small * 2.0, "HUD: 미니맵을 누르면 크게")

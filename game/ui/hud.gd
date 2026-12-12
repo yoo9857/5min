@@ -1,10 +1,12 @@
 ## 전투 HUD + 직업 선택 / 성장 카드 / 일시정지 / 결과 화면.
 ## 게임 로직을 모르고, Events 를 듣고 화면만 그린다. 버튼 결과는 신호로 돌려준다.
-## 배치 (세로 화면): 맨 위 한 줄 = 골드 칩(왼쪽) · 남은 시간 판(가운데) · 일시정지(오른쪽) → 마법진 체력 → (보스가 나오면) 보스 체력 → 오른쪽 미니맵(누르면 크게).
+## 배치 (세로 화면): 맨 위 한 줄 = 골드 칩(왼쪽) · 남은 시간 판(가운데) · 오른쪽 위 모서리 미니맵(누르면 크게) → 마법진 체력 → (보스가 나오면) 보스 체력.
+## 일시정지 버튼은 없다 — 뒤로 가기 · Esc · 앱이 뒤로 갈 때 일시정지 메뉴(계속 · 다시 · 로비 · 옵션)가 열린다.
 ## 그 아래 한 줄: 다음 적 예고 ("다음 적 0:12 · 고블린").
 ## 아래: 타워 설치 판(가진 타워만, 한 줄)이 처음부터 늘 보인다. 칸을 한 번 누르면 고름(사거리 미리 보기 + 판 위 한 줄 설명), 같은 칸을 한 번 더 누르면 설치.
 ## 지을 수 없는 땅이면 판이 흐려지고 판 위 한 줄에 이유가 나온다. 골드가 모자란 칸은 값이 빨갛다.
-## 그 위 오른쪽에 기술 버튼(ui.skill_slots 개)을 세로로 쌓는다 (엄지 자리, 첫 칸이 아래 · 크게).
+## 그 위 오른쪽에 기술 버튼(ui.skill_slots 개)을 같은 크기로 세로로 쌓는다 (엄지 자리, 첫 칸이 아래).
+## 기술을 쓰면 시전 표시: 버튼 둘레를 금색 고리가 돌며 차고 용사 머리 위에 시전 막대(기술 이름) → 다 차면 발동 → 쿨타임 부채꼴.
 ## 디펜스가 목표라 용사 레벨·경험치는 보여 주지 않는다.
 ## 가운데는 비워 둔다: 안내 문구는 위쪽(ui.banner_y), 용사 체력은 머리 위.
 ## 모달(카드·일시정지·결과)이 열리면 뒤를 어둡게 덮고 안내·경고·타워 버튼·조이스틱을 숨긴다.
@@ -18,13 +20,15 @@ signal lobby_requested
 signal build_requested(tower_id: String)
 ## 설치 판에서 타워를 골랐다 (빈 문자열 = 고르기 취소). 전투가 사거리 미리 보기와 설명을 준다
 signal build_selected(tower_id: String)
-signal pause_requested
 signal resume_requested
 signal skill_requested(slot: int)
+## 시전이 끝나 기술이 발동하는 순간
+signal skill_fired(slot: int)
 
 const MARGIN := 20.0
 const BAR_HEIGHT := 24.0
-const CIRCLE_BAR_WIDTH := 0.6
+## 마법진 막대 줄의 좌우 끝 (화면 폭 비율) — 오른쪽 위 모서리의 미니맵을 피한다
+const CIRCLE_ROW_SPAN := Vector2(0.18, 0.76)
 const HEAD_BAR_SIZE := Vector2(104, 16)
 const TOP_ROW_HEIGHT := 64.0
 const CHIP_ICON := 34.0
@@ -48,10 +52,13 @@ const SHORT_COLOR := Color(1.0, 0.45, 0.4)
 const TOWER_ICON := "res://art/sprites/tower_%s/frame_00.png"
 const TRAY_COLOR := Color(0.07, 0.06, 0.16, 0.78)
 ## 기술 버튼: 오른쪽에 세로로 쌓는다 (첫 칸이 아래, 다음 칸이 그 위)
-const SKILL_SIZES: Array[float] = [128.0, 104.0]
+const SKILL_SIZE := 116.0
+const CAST_BAR_SIZE := Vector2(120, 14)
+const CAST_BAR_GAP := 6.0
+const CAST_COLOR := Color(1.0, 0.82, 0.32)
 const SKILL_GAP := 14.0
+const MINIMAP_TOP := 14.0
 const SKILL_LIFT_GAP := 14.0
-const PAUSE_BUTTON_SIZE := 64.0
 const WARN_LINGER_SEC := 2.0
 const WARN_EDGE_MARGIN := 40.0
 const WARN_COLOR := Color(1.0, 0.3, 0.25)
@@ -103,7 +110,10 @@ var _selected := ""
 var _build_styles: Dictionary = {}
 var _wave_label: Label
 var _gold := 0
-var _pause_button: Button
+var _cast_bar: GaugeBar
+var _cast_name: Label
+## 칸 → { title, fired, cast, cast_total, cool, cool_total } 진행 중인 기술
+var _skill_runs: Dictionary = {}
 var _joystick: JoystickView
 var _warn_layer: Control
 var _warnings: Array[Dictionary] = []
@@ -132,6 +142,13 @@ func _ready() -> void:
 	_head_bar.size = HEAD_BAR_SIZE
 	_head_bar.visible = false
 	_play_layer.add_child(_head_bar)
+	_cast_bar = GaugeBar.create(CAST_COLOR, CAST_BAR_SIZE.y)
+	_cast_bar.size = CAST_BAR_SIZE
+	_cast_bar.visible = false
+	_play_layer.add_child(_cast_bar)
+	_cast_name = _label("", 18)
+	_cast_name.visible = false
+	_play_layer.add_child(_cast_name)
 	_banner = _label("", 38)
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.anchor_top = float(GameDB.bal("ui.banner_y", 0.27))
@@ -206,23 +223,11 @@ func _build_header(root: Control) -> void:
 	right.alignment = BoxContainer.ALIGNMENT_END
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(right)
-	_pause_button = Button.new()
-	_pause_button.text = "II"
-	_pause_button.focus_mode = Control.FOCUS_NONE
-	_pause_button.custom_minimum_size = Vector2(PAUSE_BUTTON_SIZE, PAUSE_BUTTON_SIZE)
-	_pause_button.add_theme_font_size_override("font_size", 26)
-	var round_style := UiTheme.box(UiTheme.PANEL, UiTheme.PANEL_EDGE, 3, 4, int(PAUSE_BUTTON_SIZE * 0.5))
-	_pause_button.add_theme_stylebox_override("normal", round_style)
-	_pause_button.add_theme_stylebox_override("hover", round_style)
-	_pause_button.add_theme_stylebox_override("pressed", UiTheme.box(UiTheme.PANEL.lightened(0.15), UiTheme.ACCENT, 3, 4, int(PAUSE_BUTTON_SIZE * 0.5)))
-	_pause_button.visible = false
-	_pause_button.pressed.connect(func() -> void: pause_requested.emit())
-	right.add_child(_pause_button)
 
 	var circle_row := HBoxContainer.new()
 	circle_row.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	circle_row.anchor_left = (1.0 - CIRCLE_BAR_WIDTH) * 0.5
-	circle_row.anchor_right = 1.0 - circle_row.anchor_left
+	circle_row.anchor_left = CIRCLE_ROW_SPAN.x
+	circle_row.anchor_right = CIRCLE_ROW_SPAN.y
 	circle_row.offset_left = 0
 	circle_row.offset_right = 0
 	circle_row.offset_top = row.offset_bottom + 6.0
@@ -283,17 +288,17 @@ func _plate(min_size: Vector2) -> PanelContainer:
 ## 오른쪽 아래 기술 버튼 (ui.skill_slots 개). 아직 기술이 없는 칸은 빈 칸으로 보인다 — set_skill 로 끼운다.
 func _build_skill_buttons() -> void:
 	for i: int in int(GameDB.bal("ui.skill_slots", 2)):
-		var btn := SkillButton.create(i, SKILL_SIZES[mini(i, SKILL_SIZES.size() - 1)])
+		var btn := SkillButton.create(i, SKILL_SIZE)
 		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		btn.pressed_slot.connect(func(slot: int) -> void: skill_requested.emit(slot))
 		_play_layer.add_child(btn)
 		_skill_buttons.append(btn)
 
 
-## 타워 설치 판(과 그 위 한 줄 설명) 바로 위, 오른쪽 가장자리에 세로로. 첫 칸이 아래 · 크게, 가운데를 맞춘다
+## 타워 설치 판(과 그 위 한 줄 설명) 바로 위, 오른쪽 가장자리에 세로로. 같은 크기, 첫 칸이 아래
 func _place_skill_buttons() -> void:
 	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 24.0))
-	var center_x := -MARGIN - SKILL_SIZES[0] * 0.5
+	var center_x := -MARGIN - SKILL_SIZE * 0.5
 	var bottom := -bottom_gap - BUILD_BAR_HEIGHT - BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
 	for btn: SkillButton in _skill_buttons:
 		var d := btn.custom_minimum_size.x
@@ -312,6 +317,55 @@ func set_skill(slot: int, title: String, icon: Texture2D = null) -> void:
 func set_skill_cooldown(slot: int, remain: float, total: float) -> void:
 	if slot >= 0 and slot < _skill_buttons.size():
 		_skill_buttons[slot].set_cooldown(remain, total)
+
+
+## 기술을 쓴다 (화면 표시): cast_sec 동안 시전(버튼 둘레 고리 + 머리 위 시전 막대) → 발동 → cooldown_sec 쿨타임.
+## 시전 · 쿨타임 중이거나 없는 칸이면 false. 발동 순간은 skill_fired(slot) 로 알린다
+func start_skill(slot: int, title: String, cast_sec: float, cooldown_sec: float) -> bool:
+	if slot < 0 or slot >= _skill_buttons.size() or _skill_runs.has(slot):
+		return false
+	_skill_runs[slot] = { "title": title, "fired": false, "cast": maxf(0.0, cast_sec), "cast_total": maxf(0.0, cast_sec),
+			"cool": maxf(0.0, cooldown_sec), "cool_total": maxf(0.0, cooldown_sec) }
+	_update_skill_runs(0.0)
+	return true
+
+
+func is_casting() -> bool:
+	return _cast_bar.visible
+
+
+func is_skill_busy(slot: int) -> bool:
+	return _skill_runs.has(slot)
+
+
+## 시전 → 쿨타임 진행. 멈춘 동안(일시정지 · 카드 고르기)은 흐르지 않는다
+func _update_skill_runs(delta: float) -> void:
+	var step := 0.0 if get_tree().paused else delta
+	var casting := {}
+	for slot: int in _skill_runs.keys():
+		var run: Dictionary = _skill_runs[slot]
+		var btn := _skill_buttons[slot]
+		if not bool(run["fired"]):
+			run["cast"] = float(run["cast"]) - step
+			if float(run["cast"]) > 0.0:
+				casting = run
+				btn.set_cast(float(run["cast_total"]) - float(run["cast"]), float(run["cast_total"]))
+				continue
+			run["fired"] = true
+			btn.set_cast(0.0, 0.0)
+			btn.set_cooldown(float(run["cool"]), float(run["cool_total"]))
+			skill_fired.emit(slot)
+			continue
+		run["cool"] = float(run["cool"]) - step
+		btn.set_cooldown(float(run["cool"]), float(run["cool_total"]))
+		if float(run["cool"]) <= 0.0:
+			_skill_runs.erase(slot)
+	_cast_bar.visible = not casting.is_empty() and _head_bar.visible
+	_cast_name.visible = _cast_bar.visible
+	if not casting.is_empty():
+		_cast_bar.max_value = float(casting["cast_total"])
+		_cast_bar.value = float(casting["cast_total"]) - float(casting["cast"])
+		_cast_name.text = str(casting["title"])
 
 
 func skill_rect(slot: int) -> Rect2:
@@ -357,6 +411,7 @@ func _process(delta: float) -> void:
 		_banner.modulate.a = clampf(_banner_t, 0.0, 1.0)
 	_update_warnings(delta)
 	_update_head_bar()
+	_update_skill_runs(delta)
 	if _boss_hide_t > 0.0:
 		_boss_hide_t -= delta
 		if _boss_hide_t <= 0.0:
@@ -380,6 +435,8 @@ func _update_head_bar() -> void:
 			_head_bar.visible = false
 			return
 		_head_bar.position = cam.unproject_position(head) - HEAD_BAR_SIZE * 0.5
+		_cast_bar.position = _head_bar.position + Vector2((HEAD_BAR_SIZE.x - CAST_BAR_SIZE.x) * 0.5, -CAST_BAR_SIZE.y - CAST_BAR_GAP)
+		_cast_name.position = _cast_bar.position + Vector2((CAST_BAR_SIZE.x - _cast_name.size.x) * 0.5, -_cast_name.size.y)
 
 
 func show_class_select(classes: Dictionary) -> void:
@@ -425,7 +482,7 @@ func _place_minimap() -> void:
 	var width := float(GameDB.bal("ui.minimap_width", 130.0)) * (float(GameDB.bal("ui.minimap_zoom", 2.4)) if _minimap_big else 1.0)
 	_minimap.offset_left = -width - MARGIN
 	_minimap.offset_right = -MARGIN
-	_minimap.offset_top = _header_bottom + 14.0
+	_minimap.offset_top = MINIMAP_TOP
 	_minimap.offset_bottom = _minimap.offset_top + width * half.y / half.x
 
 
@@ -633,7 +690,6 @@ func _add_options() -> void:
 
 func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
 	_pending_cards = []
-	_pause_button.visible = false
 	_open_modal("승리!" if victory else "패배...")
 	_modal_box.add_child(_label(reason, 26))
 	var t := int(summary.get("survived_sec", 0))
@@ -729,7 +785,6 @@ func _update_warnings(delta: float) -> void:
 
 
 func _on_time(remaining: float, total: float) -> void:
-	_pause_button.visible = remaining > 0.0
 	var s := ceili(remaining)
 	_time_label.text = "%02d:%02d" % [s / 60, s % 60]
 	_time_label.modulate = Color(1, 0.35, 0.35) if remaining <= LOW_TIME_SEC else Color.WHITE

@@ -1,4 +1,5 @@
-## 기술 버튼 (둥근 돌 테 + 금 테두리). 기술이 없으면 빈 칸(자물쇠 느낌의 흐린 번호), 있으면 이름 · 쿨타임 부채꼴 + 남은 초.
+## 기술 버튼 (둥근 돌 테 + 금 테두리). 기술이 없으면 빈 칸(흐린 번호), 있으면 이름 · 쿨타임 부채꼴 + 남은 초.
+## 시전 중(set_cast)에는 둘레를 밝은 금색 고리가 12시부터 시계 방향으로 차오른다 — 다 차면 발동.
 ## 누르면 pressed_slot(slot). 터치는 GUI 가 먼저 받으므로 조이스틱(_unhandled_input)과 겹치지 않는다.
 class_name SkillButton
 extends Control
@@ -15,6 +16,8 @@ const INNER_RIM := 0.86
 const LABEL_SHARE := 0.2
 const COUNT_SHARE := 0.34
 const ARC_STEPS := 48
+const CAST_RING := Color(1.0, 0.9, 0.45)
+const CAST_WIDTH := 9.0
 
 var slot := 0
 var _title := ""
@@ -23,6 +26,8 @@ var _tint := UiTheme.GOLD
 var _remain := 0.0
 var _total := 0.0
 var _down := false
+var _cast_done := 0.0
+var _cast_total := 0.0
 
 
 static func create(p_slot: int, diameter: float) -> SkillButton:
@@ -46,6 +51,17 @@ func set_cooldown(remain: float, total: float) -> void:
 	_remain = maxf(0.0, remain)
 	_total = maxf(0.0, total)
 	queue_redraw()
+
+
+## 시전 진행 (done / total 초). total 이 0 이면 고리를 지운다
+func set_cast(done: float, total: float) -> void:
+	_cast_done = maxf(0.0, done)
+	_cast_total = maxf(0.0, total)
+	queue_redraw()
+
+
+func is_casting() -> bool:
+	return _cast_total > 0.0
 
 
 func is_empty() -> bool:
@@ -84,6 +100,8 @@ func _draw() -> void:
 	draw_arc(c, r, 0.0, TAU, ARC_STEPS, UiTheme.INK, RIM_WIDTH + 4.0, true)
 	draw_arc(c, r, 0.0, TAU, ARC_STEPS, edge, RIM_WIDTH, true)
 	draw_arc(c, r * INNER_RIM, 0.0, TAU, ARC_STEPS, Color(edge, 0.35), 2.0, true)
+	if _cast_total > 0.0:
+		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(_cast_done / _cast_total, 0.0, 1.0), ARC_STEPS, CAST_RING, CAST_WIDTH, true)
 	var font := get_theme_default_font()
 	if is_empty():
 		_text(font, "기술 %d" % (slot + 1), c, int(size.x * LABEL_SHARE), EMPTY_TEXT)

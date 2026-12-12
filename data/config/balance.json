@@ -26,6 +26,7 @@
 		"footprint": 1.6, "min_gap": 2.2, "road_margin": 0.6, "water_margin": 0.5, "plaza_margin": 1.0, "bounds_margin": 1.5 },
 	"deck": { "hero_slots": 3, "basic_slots": 5 },
 	"ui": { "banner_y": 0.27, "minimap_width": 130, "minimap_zoom": 2.4, "head_bar_gap": 0.3, "build_bar_bottom": 24, "skill_slots": 2 },
+	"skills": { "cast_sec": 0.6, "cooldown_sec": 5 },
 	"supply": { "at_sec": [60, 120, 180, 240], "on_boss_kill": true, "choices": 3, "pause": true, "auto_pick_sec": 10 },
 	"revive": { "window_sec": 15, "channel_sec": 2, "hp_ratio": 0.4, "invuln_sec": 2 }
 }

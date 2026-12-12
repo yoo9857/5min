@@ -75,7 +75,6 @@ func _ready() -> void:
 	_hud.lobby_requested.connect(_to_lobby)
 	_hud.build_requested.connect(request_build)
 	_hud.build_selected.connect(_on_build_selected)
-	_hud.pause_requested.connect(pause)
 	_hud.resume_requested.connect(resume)
 	_hud.skill_requested.connect(_on_skill_requested)
 	if GameDB.classes.is_empty():
@@ -409,10 +408,10 @@ func _fail_fast(msg: String) -> void:
 	_hud.show_fatal(msg)
 
 
-## 기술 버튼(오른쪽 아래)을 눌렀다. 기술 데이터가 붙기 전까지는 자리만 있고 안내만 한다
+## 기술 버튼을 눌렀다. 기술 데이터가 붙기 전까지는 효과 없이 시전 표시 → 쿨타임만 돈다 (skills.cast_sec · cooldown_sec 임시 값)
 func _on_skill_requested(slot: int) -> void:
 	if state == State.RUNNING:
-		_hud.notify("기술 %d — 아직 배우지 않았다" % (slot + 1))
+		_hud.start_skill(slot, "기술 %d" % (slot + 1), float(GameDB.bal("skills.cast_sec", 0.6)), float(GameDB.bal("skills.cooldown_sec", 5.0)))
 
 
 ## 일시정지 (II 버튼, 앱이 백그라운드로 갈 때). 계속하기를 눌러야 풀린다.
@@ -434,5 +433,11 @@ func resume() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		pause()
+
+
+## 화면에 일시정지 버튼이 없다 → Esc(PC) · 뒤로 가기(폰)로 일시정지 메뉴를 연다
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
 		pause()
