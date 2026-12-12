@@ -222,7 +222,7 @@ func _setup_towers() -> void:
 	_ghost.setup(float(placement.get("footprint", 1.6)))
 	_ghost.visible = false
 	_hero_defs = deck_heroes()
-	_hud.show_build_bar(deck_basic(), _hero_defs.values())
+	_hud.show_build_bar(deck_basic(), _hero_defs.values(), int(GameDB.bal("deck.hero_slots", 3)))
 	_hud.show_minimap(_layout, _cam_offset.z)
 	Events.gold_changed.emit(_wallet.gold)
 

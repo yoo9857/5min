@@ -268,8 +268,16 @@ func test_pause_and_hud() -> void:
 	check(all_off, "HUD: 골드가 모자라면 타워 설치 칸이 꺼짐 (값이 빨갛게)")
 	hud.set_build_available(false)
 	var heroes := Profile.hero_deck().size()
-	check(hud._hero_row.get_child_count() == heroes and hud._hero_row.visible == (heroes > 0) and hud._basic_row.get_child_count() == 5
-			and hud._build_buttons.size() == 5 + heroes, "HUD: 덱 버튼 한 줄 — 가진 히어로 타워 %d칸(없으면 묶음 숨김) + 기본 타워 5칸, 잠긴 칸 없음" % heroes)
+	var empty_slots := hud._hero_row.get_children().filter(func(c: Node) -> bool: return (c as Button).disabled and (c as Button).text == Hud.EMPTY_SLOT_TEXT)
+	check(hud._hero_row.get_child_count() == 3 and empty_slots.size() == 3 - heroes and hud._basic_row.get_child_count() == 5
+			and hud._build_buttons.size() == 5 + heroes, "설치 판: 일반 5칸 + 특별 3칸(만든 특별 타워 %d + 빈 칸)" % heroes)
+	check(not hud.is_special_deck() and hud._basic_row.visible and not hud._hero_row.visible, "설치 판: 처음에는 일반 타워 묶음")
+	(hud._build_buttons["arrow"] as Button).pressed.emit()
+	hud._swap_button.pressed.emit()
+	check(hud.is_special_deck() and hud._hero_row.visible and not hud._basic_row.visible and hud.selected_tower() == ""
+			and hud._swap_button.text == Hud.SWAP_TEXT[true], "설치 판: 교체 버튼 → 특별 타워 묶음으로 (고르던 타워는 풀림, 버튼은 돌아갈 쪽 이름)")
+	hud.swap_deck()
+	check(not hud.is_special_deck() and hud._basic_row.visible and not hud._hero_row.visible, "설치 판: 한 번 더 → 일반 타워 묶음으로")
 	Events.gold_changed.emit(9999)
 	hud.set_build_available(true)
 	var asked_build: Array[String] = []

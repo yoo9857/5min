@@ -3,7 +3,9 @@
 ## 배치 (세로 화면): 맨 위 한 줄 = 골드 칩(왼쪽) · 남은 시간 판(가운데) · 오른쪽 위 모서리 미니맵(누르면 크게) → 마법진 체력 → (보스가 나오면) 보스 체력.
 ## 일시정지 버튼은 없다 — 뒤로 가기 · Esc · 앱이 뒤로 갈 때 일시정지 메뉴(계속 · 다시 · 로비 · 옵션)가 열린다.
 ## 그 아래 한 줄: 다음 적 예고 ("다음 적 0:12 · 고블린").
-## 아래: 타워 설치 판(가진 타워만, 한 줄)이 처음부터 늘 보인다. 칸을 한 번 누르면 고름(사거리 미리 보기 + 판 위 한 줄 설명), 같은 칸을 한 번 더 누르면 설치.
+## 아래: 타워 설치 판이 처음부터 늘 보인다. 한 번에 한 묶음 — 일반 타워(기본 5) 또는 특별 타워(deck.hero_slots 칸).
+## 판 왼쪽의 교체 버튼을 누르면 두 묶음이 연출과 함께 바뀐다 (칸이 차례로 튀어 오르고 판 테두리가 금색 ↔ 보라, 번쩍).
+## 칸을 한 번 누르면 고름(사거리 미리 보기 + 판 위 한 줄 설명), 같은 칸을 한 번 더 누르면 설치.
 ## 지을 수 없는 땅이면 판이 흐려지고 판 위 한 줄에 이유가 나온다. 골드가 모자란 칸은 값이 빨갛다.
 ## 그 위 오른쪽에 기술 버튼(ui.skill_slots 개)을 같은 크기로 세로로 쌓는다 (엄지 자리, 첫 칸이 아래).
 ## 기술을 쓰면 시전 표시: 버튼 둘레를 금색 고리가 돌며 차고 용사 머리 위에 시전 막대(기술 이름) → 다 차면 발동 → 쿨타임 부채꼴.
@@ -37,7 +39,16 @@ const GOLD_POP_SEC := 0.18
 const BUILD_ROW_HEIGHT := 116.0
 const BUILD_PAD := 10.0
 const BUILD_SLOT_GAP := 6
-const BUILD_GROUP_GAP := 14
+const BUILD_GROUP_GAP := 10
+const SWAP_WIDTH := 96.0
+const SWAP_FONT := 22
+const SWAP_TEXT := { false: "특별\n타워", true: "일반\n타워" }
+const EMPTY_SLOT_TEXT := "빈 칸\n타워 탭에서\n제작"
+## 교체 연출: 칸이 아래에서 차례로 튀어 오르고(POP_SEC, 칸마다 POP_STAGGER 늦게) 판이 번쩍인다
+const POP_SEC := 0.26
+const POP_STAGGER := 0.05
+const FLASH := Color(1.7, 1.6, 1.3)
+const FLASH_SEC := 0.3
 ## 타워 설치 판: 덱 버튼 한 줄 (왼쪽 히어로 타워, 오른쪽 기본 타워)
 const BUILD_BAR_HEIGHT := BUILD_ROW_HEIGHT + BUILD_PAD * 2.0
 const BUILD_FONT := 19
@@ -108,6 +119,9 @@ var _build_hint: Label
 var _build_info := ""
 var _selected := ""
 var _build_styles: Dictionary = {}
+var _deck_special := false
+var _swap_button: Button
+var _swap_tween: Tween
 var _wave_label: Label
 var _gold := 0
 var _cast_bar: GaugeBar
@@ -372,7 +386,7 @@ func skill_rect(slot: int) -> Rect2:
 	return _skill_buttons[slot].get_global_rect()
 
 
-## 아래: 타워 설치 판. 처음부터 늘 보인다 — 왼쪽 히어로 타워 칸, 오른쪽 기본 타워 칸 (칸 수 비율대로 폭을 나눈다)
+## 아래: 타워 설치 판. 처음부터 늘 보인다 — 왼쪽에 교체 버튼, 오른쪽에 지금 묶음(일반 또는 특별)의 칸
 func _build_build_bar() -> void:
 	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 24.0))
 	_build_bar = PanelContainer.new()
@@ -381,17 +395,27 @@ func _build_build_bar() -> void:
 	_build_bar.offset_right = -MARGIN * 0.5
 	_build_bar.offset_top = -BUILD_BAR_HEIGHT - bottom_gap
 	_build_bar.offset_bottom = -bottom_gap
-	_build_bar.add_theme_stylebox_override("panel", UiTheme.box(TRAY_COLOR, UiTheme.PANEL_EDGE, 3, int(BUILD_PAD), 20))
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", BUILD_GROUP_GAP)
 	_build_bar.add_child(box)
+	_swap_button = _button("")
+	_swap_button.custom_minimum_size = Vector2(SWAP_WIDTH, BUILD_ROW_HEIGHT)
+	_swap_button.focus_mode = Control.FOCUS_NONE
+	_swap_button.add_theme_font_size_override("font_size", SWAP_FONT)
+	_swap_button.pressed.connect(swap_deck)
+	box.add_child(_swap_button)
+	var area := Control.new()
+	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	area.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
+	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(area)
 	_hero_row = HBoxContainer.new()
 	_basic_row = HBoxContainer.new()
 	for row: HBoxContainer in [_hero_row, _basic_row]:
 		row.add_theme_constant_override("separation", BUILD_SLOT_GAP)
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
-		box.add_child(row)
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		area.add_child(row)
+	_apply_deck_look()
 	_play_layer.add_child(_build_bar)
 	_build_hint = _label("", BUILD_HINT_FONT)
 	_build_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -486,22 +510,72 @@ func _place_minimap() -> void:
 	_minimap.offset_bottom = _minimap.offset_top + width * half.y / half.x
 
 
-## 출전 덱 버튼을 만든다. 가진 타워만: 왼쪽 히어로 타워(없으면 그 묶음은 숨김), 오른쪽 기본 타워(basic, 순서대로).
+## 출전 덱 버튼을 만든다. 일반 묶음: 기본 타워(basic, 순서대로). 특별 묶음: hero_slots 칸 — 만든 특별 타워, 모자란 칸은 빈 칸.
 ## 칸 = 타워 그림 + 이름 + 값. 골드가 모자라면 꺼지고 값이 빨갛게, 지을 수 없는 땅이면 판 전체가 흐려지고 꺼진다.
-func show_build_bar(basic: Array[Dictionary], heroes: Array) -> void:
+func show_build_bar(basic: Array[Dictionary], heroes: Array, hero_slots: int) -> void:
 	for row: HBoxContainer in [_hero_row, _basic_row]:
 		for c: Node in row.get_children():
 			c.queue_free()
 	_build_buttons.clear()
 	_build_styles.clear()
-	for def: Dictionary in heroes:
-		_hero_row.add_child(_deck_button(def))
+	for i: int in hero_slots:
+		if i < heroes.size():
+			_hero_row.add_child(_deck_button(heroes[i]))
+		else:
+			var empty := _button(EMPTY_SLOT_TEXT)
+			empty.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
+			empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			empty.add_theme_font_size_override("font_size", BUILD_FONT - 2)
+			empty.focus_mode = Control.FOCUS_NONE
+			empty.add_theme_stylebox_override("disabled", UiTheme.box(Color(0.12, 0.11, 0.2, 0.7), Color(UiTheme.GOLD_DARK, 0.8), 2, 6, 14))
+			empty.disabled = true
+			_hero_row.add_child(empty)
 	for def: Dictionary in basic:
 		_basic_row.add_child(_deck_button(def))
-	_hero_row.visible = not heroes.is_empty()
-	_hero_row.size_flags_stretch_ratio = maxf(1.0, heroes.size())
-	_basic_row.size_flags_stretch_ratio = maxf(1.0, basic.size())
+	_deck_special = false
+	_apply_deck_look()
 	_select("")
+
+
+## 일반 타워 ↔ 특별 타워 묶음을 바꾼다 (교체 버튼). 고르던 타워는 풀리고, 새 묶음의 칸이 차례로 튀어 오르며 판이 번쩍인다
+func swap_deck() -> void:
+	_deck_special = not _deck_special
+	_apply_deck_look()
+	_select("")
+	if _swap_tween != null:
+		_swap_tween.kill()
+	_swap_tween = create_tween().set_parallel(true)
+	_build_bar.self_modulate = FLASH
+	_swap_tween.tween_property(_build_bar, "self_modulate", Color.WHITE, FLASH_SEC)
+	var row := _hero_row if _deck_special else _basic_row
+	var i := 0
+	for card: Control in row.get_children():
+		card.scale = Vector2(1.0, 0.0)
+		card.modulate.a = 0.0
+		var delay := POP_STAGGER * i
+		_swap_tween.tween_callback(func() -> void: card.pivot_offset = Vector2(card.size.x * 0.5, card.size.y)).set_delay(delay)
+		_swap_tween.tween_property(card, "scale", Vector2.ONE, POP_SEC).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_swap_tween.tween_property(card, "modulate:a", 1.0, POP_SEC * 0.5).set_delay(delay)
+		i += 1
+
+
+func is_special_deck() -> bool:
+	return _deck_special
+
+
+## 지금 묶음에 맞춘 모습: 보이는 줄, 교체 버튼 글자(바꿀 쪽 이름) · 색, 판 테두리(특별 = 금색)
+func _apply_deck_look() -> void:
+	_hero_row.visible = _deck_special
+	_basic_row.visible = not _deck_special
+	var edge := UiTheme.GOLD if _deck_special else UiTheme.PANEL_EDGE
+	_build_bar.add_theme_stylebox_override("panel", UiTheme.box(TRAY_COLOR, edge, 3, int(BUILD_PAD), 20))
+	_swap_button.text = SWAP_TEXT[_deck_special]
+	var to_edge := UiTheme.PANEL_EDGE if _deck_special else UiTheme.GOLD
+	var fill := UiTheme.PANEL if _deck_special else Color(UiTheme.GOLD_DARK, 0.9)
+	var look := UiTheme.box(fill, to_edge, 3, 6, 16)
+	_swap_button.add_theme_stylebox_override("normal", look)
+	_swap_button.add_theme_stylebox_override("hover", look)
+	_swap_button.add_theme_stylebox_override("pressed", UiTheme.box(fill.lightened(0.2), to_edge, 3, 6, 16))
 
 
 func _deck_button(def: Dictionary) -> Button:

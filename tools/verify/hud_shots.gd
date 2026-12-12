@@ -31,6 +31,13 @@ func _ready() -> void:
 	hud._select("")
 	Events.gold_changed.emit(22)
 	await _shot("build_short")
+	Events.gold_changed.emit(120)
+	hud.swap_deck()
+	await _wait(0.12)
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_dir + "swap_mid.png")
+	await _shot("build_special")
+	hud.swap_deck()
 	hud.set_build_reason("길 위에는 지을 수 없어요")
 	hud.set_build_available(false)
 	await _shot("build_blocked")
