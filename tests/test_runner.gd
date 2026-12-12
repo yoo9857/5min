@@ -249,19 +249,28 @@ func test_pause_and_hud() -> void:
 	check(battle.state == battle.State.CHOOSING_UPGRADE and hud.is_modal_open(), "보급: 전투 60초에 카드 창이 열림")
 	hud._pick(hud._pending_cards[0])
 	check(battle.state == battle.State.RUNNING and not get_tree().paused, "보급: 카드를 고르면 전투 재개")
+	Events.gold_changed.emit(9999)
 	hud.set_build_available(true)
-	check(hud.is_build_bar_shown(), "HUD: 설치 자리 근처면 타워 버튼이 올라옴")
+	var all_on := hud.is_build_ready() and hud._build_bar.visible
+	for btn: Button in hud._build_buttons.values():
+		all_on = all_on and not btn.disabled
+	check(all_on, "HUD: 지을 수 있는 땅이면 타워 설치 칸이 모두 켜짐")
 	hud.set_build_available(false)
-	check(not hud.is_build_bar_shown(), "HUD: 자리에서 멀어지면 타워 버튼이 내려감")
+	var all_dim := not hud.is_build_ready() and hud._build_bar.visible
+	for btn: Button in hud._build_buttons.values():
+		all_dim = all_dim and btn.disabled
+	check(all_dim, "HUD: 지을 수 없는 땅이어도 타워 설치 판은 그대로 보이고 칸만 꺼짐")
+	hud.set_build_available(true)
 	Events.gold_changed.emit(0)
 	var all_off := true
-	for btn: Button in hud._build_buttons.values():
-		all_off = all_off and btn.disabled and btn.text.ends_with("부족")
-	check(all_off, "HUD: 골드가 모자라면 타워 버튼이 꺼지고 모자란 금액 표시")
+	for id: String in hud._build_buttons:
+		all_off = all_off and (hud._build_buttons[id] as Button).disabled and hud.is_short(id)
+	check(all_off, "HUD: 골드가 모자라면 타워 설치 칸이 꺼짐 (값이 빨갛게)")
+	hud.set_build_available(false)
 	var locked := hud._hero_row.get_children().filter(func(c: Node) -> bool: return (c as Button).disabled and (c as Button).text == Hud.LOCKED_TEXT)
 	var heroes := Profile.hero_deck().size()
 	check(locked.size() == 3 - heroes and hud._hero_row.get_child_count() == 3 and hud._basic_row.get_child_count() == 5
-			and hud._build_buttons.size() == 5 + heroes, "HUD: 덱 버튼 두 줄 — 히어로 3칸(가진 히어로 %d + 잠긴 칸) + 기본 타워 5개" % heroes)
+			and hud._build_buttons.size() == 5 + heroes, "HUD: 덱 버튼 한 줄 — 히어로 3칸(가진 히어로 %d + 잠긴 칸) + 기본 타워 5개" % heroes)
 	check(not hud.is_boss_bar_shown(), "HUD: 보스가 없으면 가운데 위 보스 막대 숨김")
 	Events.boss_spawned.emit("golem_boss")
 	Events.boss_hp_changed.emit(500.0, 1000.0)
@@ -273,12 +282,12 @@ func test_pause_and_hud() -> void:
 	var s0 := hud.skill_rect(0)
 	var s1 := hud.skill_rect(1)
 	check(hud._skill_buttons.size() == int(GameDB.bal("ui.skill_slots", 2)) and s0.end.x <= view.end.x and s0.end.y <= view.end.y
-			and s0.get_center().x > view.get_center().x and s0.get_center().y > view.get_center().y and not s0.intersects(s1) and s1.position.x < s0.position.x,
-			"HUD: 기술 버튼 2개가 오른쪽 아래에 겹치지 않게 놓임 (둘째는 왼쪽 위)")
-	hud._place_build_bar(1.0)
+			and s0.get_center().x > view.get_center().x and s0.get_center().y > view.get_center().y and not s0.intersects(s1)
+			and is_equal_approx(s1.position.x, s0.position.x) and s1.end.y <= s0.position.y,
+			"HUD: 기술 버튼 2개가 오른쪽에 세로로 놓임 (둘째가 첫째 위)")
 	var tray := hud._build_bar.get_global_rect()
-	check(not hud.skill_rect(0).intersects(tray) and not hud.skill_rect(1).intersects(tray), "HUD: 타워 설치 판이 올라오면 기술 버튼이 그 위로 비킴")
-	hud._place_build_bar(0.0)
+	check(tray.end.y <= view.end.y and tray.size.x > view.size.x * 0.9 and not s0.intersects(tray) and not s1.intersects(tray),
+			"HUD: 타워 설치 판은 화면 아래에 늘 있고 기술 버튼은 그 위")
 	var asked: Array[int] = []
 	hud.skill_requested.connect(func(slot: int) -> void: asked.append(slot))
 	hud._skill_buttons[1].pressed_slot.emit(1)
