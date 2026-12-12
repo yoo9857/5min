@@ -18,6 +18,9 @@ const TRANSITIONS := {
 	State.ENDED: [],
 }
 
+## 설치 판 설명에 쓰는 공격 방식 이름 (towers.csv attack)
+const ATTACK_LABELS := { "single": "단일", "splash": "범위", "beam": "광선" }
+
 var state: State = State.CLASS_SELECT
 var elapsed := 0.0
 var duration := 300.0
@@ -71,6 +74,7 @@ func _ready() -> void:
 	_hud.restart_requested.connect(_restart)
 	_hud.lobby_requested.connect(_to_lobby)
 	_hud.build_requested.connect(request_build)
+	_hud.build_selected.connect(_on_build_selected)
 	_hud.pause_requested.connect(pause)
 	_hud.resume_requested.connect(resume)
 	_hud.skill_requested.connect(_on_skill_requested)
@@ -219,7 +223,7 @@ func _setup_towers() -> void:
 	_ghost.setup(float(placement.get("footprint", 1.6)))
 	_ghost.visible = false
 	_hero_defs = deck_heroes()
-	_hud.show_build_bar(deck_basic(), _hero_defs.values(), int(GameDB.bal("deck.hero_slots", 3)))
+	_hud.show_build_bar(deck_basic(), _hero_defs.values())
 	_hud.show_minimap(_layout, _cam_offset.z)
 	Events.gold_changed.emit(_wallet.gold)
 
@@ -269,14 +273,37 @@ static func deck_heroes() -> Dictionary:
 	return out
 
 
-## 용사 발밑 미리보기 판(초록/빨강)과 하단 타워 버튼: 지을 수 있는 땅일 때만 버튼이 올라온다
+## 용사 발밑 미리보기 판(초록/빨강)과 하단 타워 설치 판: 지을 수 있는 땅이면 칸이 켜지고, 아니면 이유를 알려준다
 func _update_build_preview() -> void:
 	if _players.is_empty() or _builder == null:
 		return
 	var hero := _players[0].global_position
-	var ok := _builder.can_place(Vector2(hero.x, hero.z)) == TowerBuilder.Result.OK
+	var at := Vector2(hero.x, hero.z)
+	var result := _builder.can_place(at)
+	var ok := result == TowerBuilder.Result.OK
 	_ghost.show_at(hero, ok)
+	_hud.set_build_reason("" if ok else _builder.message(result, at))
 	_hud.set_build_available(ok)
+
+
+## 설치 판에서 타워를 골랐다: 발밑에 사거리 원 + 판 위 한 줄 설명 (강화가 반영된 수치). 빈 id = 고르기 취소
+func _on_build_selected(tower_id: String) -> void:
+	var def: Dictionary = GameDB.towers.get(tower_id, _hero_defs.get(tower_id, {}))
+	if _ghost == null or def.is_empty():
+		if _ghost != null:
+			_ghost.show_range(0.0)
+		return
+	var stats := _tower_stats(tower_id)
+	_ghost.show_range(float(stats["range"]))
+	_hud.set_build_info(build_info(def, stats))
+
+
+## "화살 타워 · 단일 6 · 사거리 5.0 — 한 번 더 누르면 설치"
+static func build_info(def: Dictionary, stats: Dictionary) -> String:
+	var attack := str(def.get("attack", ""))
+	var power := "회복 %d" % roundi(float(stats["heal"])) if attack == "heal" else ("둔화 %d%%" % roundi(float(stats["slow_ratio"]) * 100.0) if attack == "slow"
+			else "%s %d" % [str(ATTACK_LABELS.get(attack, "공격")), roundi(float(stats["damage"]))])
+	return "%s · %s · 사거리 %.1f — 한 번 더 누르면 설치" % [str(def.get("name", "")), power, float(stats["range"])]
 
 
 func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) -> ObjectPool:

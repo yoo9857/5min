@@ -1,8 +1,10 @@
 ## 전투 HUD + 직업 선택 / 성장 카드 / 일시정지 / 결과 화면.
 ## 게임 로직을 모르고, Events 를 듣고 화면만 그린다. 버튼 결과는 신호로 돌려준다.
 ## 배치 (세로 화면): 맨 위 한 줄 = 골드 칩(왼쪽) · 남은 시간 판(가운데) · 일시정지(오른쪽) → 마법진 체력 → (보스가 나오면) 보스 체력 → 오른쪽 미니맵(누르면 크게).
-## 아래: 타워 설치 판(덱 8칸 한 줄: 히어로 3 + 기본 5)이 처음부터 늘 보인다 — 지을 수 없는 땅이거나 골드가 모자라면 칸이 꺼질 뿐.
-## 그 위 오른쪽에 기술 버튼(ui.skill_slots 개)을 세로로 쌓는다 (엄지 자리, 첫 칸이 아래).
+## 그 아래 한 줄: 다음 적 예고 ("다음 적 0:12 · 고블린").
+## 아래: 타워 설치 판(가진 타워만, 한 줄)이 처음부터 늘 보인다. 칸을 한 번 누르면 고름(사거리 미리 보기 + 판 위 한 줄 설명), 같은 칸을 한 번 더 누르면 설치.
+## 지을 수 없는 땅이면 판이 흐려지고 판 위 한 줄에 이유가 나온다. 골드가 모자란 칸은 값이 빨갛다.
+## 그 위 오른쪽에 기술 버튼(ui.skill_slots 개)을 세로로 쌓는다 (엄지 자리, 첫 칸이 아래 · 크게).
 ## 디펜스가 목표라 용사 레벨·경험치는 보여 주지 않는다.
 ## 가운데는 비워 둔다: 안내 문구는 위쪽(ui.banner_y), 용사 체력은 머리 위.
 ## 모달(카드·일시정지·결과)이 열리면 뒤를 어둡게 덮고 안내·경고·타워 버튼·조이스틱을 숨긴다.
@@ -14,6 +16,8 @@ signal upgrade_chosen(card: Dictionary)
 signal restart_requested
 signal lobby_requested
 signal build_requested(tower_id: String)
+## 설치 판에서 타워를 골랐다 (빈 문자열 = 고르기 취소). 전투가 사거리 미리 보기와 설명을 준다
+signal build_selected(tower_id: String)
 signal pause_requested
 signal resume_requested
 signal skill_requested(slot: int)
@@ -26,23 +30,27 @@ const TOP_ROW_HEIGHT := 64.0
 const CHIP_ICON := 34.0
 const GOLD_POP := Vector2(1.25, 1.25)
 const GOLD_POP_SEC := 0.18
-const BUILD_ROW_HEIGHT := 104.0
+const BUILD_ROW_HEIGHT := 116.0
 const BUILD_PAD := 10.0
 const BUILD_SLOT_GAP := 6
 const BUILD_GROUP_GAP := 14
 ## 타워 설치 판: 덱 버튼 한 줄 (왼쪽 히어로 타워, 오른쪽 기본 타워)
 const BUILD_BAR_HEIGHT := BUILD_ROW_HEIGHT + BUILD_PAD * 2.0
-const BUILD_FONT := 16
-const BUILD_ICON_WIDTH := 30
+const BUILD_FONT := 19
+const BUILD_ICON_WIDTH := 36
+const BUILD_HINT_HEIGHT := 34.0
+const BUILD_HINT_FONT := 22
+const SELECT_EDGE := 6
+const WAVE_ROW_HEIGHT := 26.0
+const WAVE_SOON_SEC := 10.0
 const BUILD_OFF_TINT := Color(0.7, 0.7, 0.78, 0.82)
 const SHORT_COLOR := Color(1.0, 0.45, 0.4)
 const TOWER_ICON := "res://art/sprites/tower_%s/frame_00.png"
 const TRAY_COLOR := Color(0.07, 0.06, 0.16, 0.78)
 ## 기술 버튼: 오른쪽에 세로로 쌓는다 (첫 칸이 아래, 다음 칸이 그 위)
-const SKILL_SIZE := 116.0
-const SKILL_STEP := Vector2(0.0, -130.0)
+const SKILL_SIZES: Array[float] = [128.0, 104.0]
+const SKILL_GAP := 14.0
 const SKILL_LIFT_GAP := 14.0
-const LOCKED_TEXT := "잠김\n뽑기"
 const PAUSE_BUTTON_SIZE := 64.0
 const WARN_LINGER_SEC := 2.0
 const WARN_EDGE_MARGIN := 40.0
@@ -88,6 +96,12 @@ var _build_buttons: Dictionary = {}
 var _build_costs: Dictionary = {}
 var _build_names: Dictionary = {}
 var _build_available := false
+var _build_reason := ""
+var _build_hint: Label
+var _build_info := ""
+var _selected := ""
+var _build_styles: Dictionary = {}
+var _wave_label: Label
 var _gold := 0
 var _pause_button: Button
 var _joystick: JoystickView
@@ -224,7 +238,13 @@ func _build_header(root: Control) -> void:
 	_circle_pct = _label("100%", 22)
 	_circle_pct.custom_minimum_size = Vector2(64, 0)
 	circle_row.add_child(_circle_pct)
-	_header_bottom = circle_row.offset_bottom
+	_wave_label = _label("", 20)
+	_wave_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_wave_label.offset_top = circle_row.offset_bottom + 2.0
+	_wave_label.offset_bottom = _wave_label.offset_top + WAVE_ROW_HEIGHT
+	_wave_label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	root.add_child(_wave_label)
+	_header_bottom = _wave_label.offset_bottom
 
 	_boss_row = HBoxContainer.new()
 	_boss_row.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -263,24 +283,25 @@ func _plate(min_size: Vector2) -> PanelContainer:
 ## 오른쪽 아래 기술 버튼 (ui.skill_slots 개). 아직 기술이 없는 칸은 빈 칸으로 보인다 — set_skill 로 끼운다.
 func _build_skill_buttons() -> void:
 	for i: int in int(GameDB.bal("ui.skill_slots", 2)):
-		var btn := SkillButton.create(i, SKILL_SIZE)
+		var btn := SkillButton.create(i, SKILL_SIZES[mini(i, SKILL_SIZES.size() - 1)])
 		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		btn.pressed_slot.connect(func(slot: int) -> void: skill_requested.emit(slot))
 		_play_layer.add_child(btn)
 		_skill_buttons.append(btn)
 
 
-## 타워 설치 판 바로 위, 오른쪽 가장자리에 세로로
+## 타워 설치 판(과 그 위 한 줄 설명) 바로 위, 오른쪽 가장자리에 세로로. 첫 칸이 아래 · 크게, 가운데를 맞춘다
 func _place_skill_buttons() -> void:
 	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 24.0))
-	var center := Vector2(-MARGIN - SKILL_SIZE * 0.5, -bottom_gap - BUILD_BAR_HEIGHT - SKILL_LIFT_GAP - SKILL_SIZE * 0.5)
-	for i: int in _skill_buttons.size():
-		var btn := _skill_buttons[i]
-		var at := center + SKILL_STEP * float(i)
-		btn.offset_left = at.x - SKILL_SIZE * 0.5
-		btn.offset_right = at.x + SKILL_SIZE * 0.5
-		btn.offset_top = at.y - SKILL_SIZE * 0.5
-		btn.offset_bottom = at.y + SKILL_SIZE * 0.5
+	var center_x := -MARGIN - SKILL_SIZES[0] * 0.5
+	var bottom := -bottom_gap - BUILD_BAR_HEIGHT - BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
+	for btn: SkillButton in _skill_buttons:
+		var d := btn.custom_minimum_size.x
+		btn.offset_left = center_x - d * 0.5
+		btn.offset_right = center_x + d * 0.5
+		btn.offset_bottom = bottom
+		btn.offset_top = bottom - d
+		bottom -= d + SKILL_GAP
 
 
 func set_skill(slot: int, title: String, icon: Texture2D = null) -> void:
@@ -317,9 +338,15 @@ func _build_build_bar() -> void:
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
 		box.add_child(row)
-	_hero_row.size_flags_stretch_ratio = float(GameDB.bal("deck.hero_slots", 3))
-	_basic_row.size_flags_stretch_ratio = float(GameDB.bal("deck.basic_slots", 5))
 	_play_layer.add_child(_build_bar)
+	_build_hint = _label("", BUILD_HINT_FONT)
+	_build_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_build_hint.offset_left = MARGIN
+	_build_hint.offset_right = -MARGIN
+	_build_hint.offset_bottom = _build_bar.offset_top
+	_build_hint.offset_top = _build_hint.offset_bottom - BUILD_HINT_HEIGHT
+	_build_hint.clip_text = true
+	_play_layer.add_child(_build_hint)
 	_place_skill_buttons()
 	_apply_build_state()
 
@@ -402,28 +429,22 @@ func _place_minimap() -> void:
 	_minimap.offset_bottom = _minimap.offset_top + width * half.y / half.x
 
 
-## 출전 덱 버튼을 만든다. 왼쪽: 히어로 타워 hero_slots 칸(가진 것이 없으면 잠긴 칸), 오른쪽: 기본 타워(basic, 순서대로).
+## 출전 덱 버튼을 만든다. 가진 타워만: 왼쪽 히어로 타워(없으면 그 묶음은 숨김), 오른쪽 기본 타워(basic, 순서대로).
 ## 칸 = 타워 그림 + 이름 + 값. 골드가 모자라면 꺼지고 값이 빨갛게, 지을 수 없는 땅이면 판 전체가 흐려지고 꺼진다.
-func show_build_bar(basic: Array[Dictionary], heroes: Array, hero_slots: int) -> void:
+func show_build_bar(basic: Array[Dictionary], heroes: Array) -> void:
 	for row: HBoxContainer in [_hero_row, _basic_row]:
 		for c: Node in row.get_children():
 			c.queue_free()
 	_build_buttons.clear()
-	for i: int in hero_slots:
-		if i < heroes.size():
-			_hero_row.add_child(_deck_button(heroes[i]))
-		else:
-			var locked := _button(LOCKED_TEXT)
-			locked.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
-			locked.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			locked.add_theme_font_size_override("font_size", BUILD_FONT)
-			locked.focus_mode = Control.FOCUS_NONE
-			locked.add_theme_stylebox_override("disabled", UiTheme.box(Color(0.12, 0.11, 0.2, 0.7), Color(0.4, 0.38, 0.55, 0.7), 2, 6, 14))
-			locked.disabled = true
-			_hero_row.add_child(locked)
+	_build_styles.clear()
+	for def: Dictionary in heroes:
+		_hero_row.add_child(_deck_button(def))
 	for def: Dictionary in basic:
 		_basic_row.add_child(_deck_button(def))
-	_refresh_build_buttons()
+	_hero_row.visible = not heroes.is_empty()
+	_hero_row.size_flags_stretch_ratio = maxf(1.0, heroes.size())
+	_basic_row.size_flags_stretch_ratio = maxf(1.0, basic.size())
+	_select("")
 
 
 func _deck_button(def: Dictionary) -> Button:
@@ -459,7 +480,12 @@ func _deck_button(def: Dictionary) -> Button:
 	off.bg_color = Color(0.2, 0.2, 0.2, 0.85)
 	off.border_color = Color(0.45, 0.45, 0.45)
 	btn.add_theme_stylebox_override("disabled", off)
-	btn.pressed.connect(func() -> void: build_requested.emit(id))
+	var picked := style.duplicate() as StyleBoxFlat
+	picked.bg_color = tint.darkened(0.25)
+	picked.border_color = UiTheme.GOLD
+	picked.set_border_width_all(SELECT_EDGE)
+	_build_styles[id] = [style, picked]
+	btn.pressed.connect(_on_card_pressed.bind(id))
 	_build_buttons[id] = btn
 	_build_costs[id] = int(def["cost"])
 	_build_names[id] = str(def["name"]).trim_suffix(" 타워")
@@ -478,9 +504,57 @@ func is_build_ready() -> bool:
 	return _build_available
 
 
+## 못 짓는 이유 (전투가 발밑 땅을 보고 알려준다). 판 위 한 줄에 나온다
+func set_build_reason(reason: String) -> void:
+	if reason != _build_reason:
+		_build_reason = reason
+		_refresh_build_hint()
+
+
+## 고른 타워의 한 줄 설명 (전투가 강화가 반영된 수치로 써 준다)
+func set_build_info(text: String) -> void:
+	_build_info = text
+	_refresh_build_hint()
+
+
+func selected_tower() -> String:
+	return _selected
+
+
+## 칸을 한 번 누르면 고르고, 고른 칸을 한 번 더 누르면 설치를 요청한다
+func _on_card_pressed(id: String) -> void:
+	if _selected == id:
+		_select("")
+		build_requested.emit(id)
+	else:
+		_select(id)
+
+
+func _select(id: String) -> void:
+	_selected = id
+	_build_info = ""
+	for other: String in _build_buttons:
+		var styles: Array = _build_styles[other]
+		var look: StyleBoxFlat = styles[1] if other == id else styles[0]
+		(_build_buttons[other] as Button).add_theme_stylebox_override("normal", look)
+		(_build_buttons[other] as Button).add_theme_stylebox_override("hover", look)
+	_refresh_build_buttons()
+	_refresh_build_hint()
+	build_selected.emit(id)
+
+
 func _apply_build_state() -> void:
 	_build_bar.modulate = Color.WHITE if _build_available else BUILD_OFF_TINT
 	_refresh_build_buttons()
+	_refresh_build_hint()
+
+
+func _refresh_build_hint() -> void:
+	if _build_hint == null:
+		return
+	var blocked := not _build_available and _build_reason != ""
+	_build_hint.text = _build_reason if blocked else _build_info
+	_build_hint.add_theme_color_override("font_color", SHORT_COLOR if blocked else UiTheme.TEXT)
 
 
 func _refresh_build_buttons() -> void:
@@ -489,7 +563,7 @@ func _refresh_build_buttons() -> void:
 		var cost: int = _build_costs[id]
 		var short := _gold < cost
 		btn.disabled = short or not _build_available
-		btn.text = "%s\n%d" % [_build_names[id], cost]
+		btn.text = "%s\n%s" % [_build_names[id], "설치!" if id == _selected and not btn.disabled else str(cost)]
 		btn.add_theme_color_override("font_disabled_color", SHORT_COLOR if short else UiTheme.TEXT_DIM)
 
 
@@ -654,11 +728,32 @@ func _update_warnings(delta: float) -> void:
 		tag.modulate.a = blink
 
 
-func _on_time(remaining: float, _total: float) -> void:
+func _on_time(remaining: float, total: float) -> void:
 	_pause_button.visible = remaining > 0.0
 	var s := ceili(remaining)
 	_time_label.text = "%02d:%02d" % [s / 60, s % 60]
 	_time_label.modulate = Color(1, 0.35, 0.35) if remaining <= LOW_TIME_SEC else Color.WHITE
+	_refresh_next_wave(total - remaining)
+
+
+## 다음에 시작할 웨이브까지 남은 시간과 몬스터 이름. 임박하면(WAVE_SOON_SEC) 빨갛게
+func _refresh_next_wave(elapsed: float) -> void:
+	var next: Dictionary = {}
+	for e: Dictionary in GameDB.waves:
+		var start := float(e.get("start", 0.0))
+		if start > elapsed and (next.is_empty() or start < float(next["start"])):
+			next = e
+	if next.is_empty():
+		_wave_label.text = ""
+		return
+	var left := ceili(float(next["start"]) - elapsed)
+	var who := str(GameDB.monsters.get(str(next.get("monster", "")), {}).get("name", "적"))
+	_wave_label.text = "다음 적 %d:%02d · %s" % [left / 60, left % 60, who]
+	_wave_label.add_theme_color_override("font_color", WARN_COLOR if left <= WAVE_SOON_SEC else UiTheme.TEXT_DIM)
+
+
+func next_wave_text() -> String:
+	return _wave_label.text
 
 
 func _on_gold(gold: int) -> void:

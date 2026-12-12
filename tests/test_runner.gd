@@ -267,10 +267,28 @@ func test_pause_and_hud() -> void:
 		all_off = all_off and (hud._build_buttons[id] as Button).disabled and hud.is_short(id)
 	check(all_off, "HUD: 골드가 모자라면 타워 설치 칸이 꺼짐 (값이 빨갛게)")
 	hud.set_build_available(false)
-	var locked := hud._hero_row.get_children().filter(func(c: Node) -> bool: return (c as Button).disabled and (c as Button).text == Hud.LOCKED_TEXT)
 	var heroes := Profile.hero_deck().size()
-	check(locked.size() == 3 - heroes and hud._hero_row.get_child_count() == 3 and hud._basic_row.get_child_count() == 5
-			and hud._build_buttons.size() == 5 + heroes, "HUD: 덱 버튼 한 줄 — 히어로 3칸(가진 히어로 %d + 잠긴 칸) + 기본 타워 5개" % heroes)
+	check(hud._hero_row.get_child_count() == heroes and hud._hero_row.visible == (heroes > 0) and hud._basic_row.get_child_count() == 5
+			and hud._build_buttons.size() == 5 + heroes, "HUD: 덱 버튼 한 줄 — 가진 히어로 타워 %d칸(없으면 묶음 숨김) + 기본 타워 5칸, 잠긴 칸 없음" % heroes)
+	Events.gold_changed.emit(9999)
+	hud.set_build_available(true)
+	var asked_build: Array[String] = []
+	hud.build_requested.connect(func(id: String) -> void: asked_build.append(id))
+	(hud._build_buttons["arrow"] as Button).pressed.emit()
+	check(hud.selected_tower() == "arrow" and asked_build.is_empty() and battle._ghost.range_shown > 0.0
+			and hud._build_hint.text.contains("화살") and (hud._build_buttons["arrow"] as Button).text.ends_with("설치!"),
+			"설치 판: 칸을 한 번 누르면 고르기만 — 사거리 원 + 한 줄 설명, 아직 짓지 않음")
+	(hud._build_buttons["cannon"] as Button).pressed.emit()
+	check(hud.selected_tower() == "cannon" and asked_build.is_empty(), "설치 판: 다른 칸을 누르면 그 타워로 바꿔 고름")
+	(hud._build_buttons["cannon"] as Button).pressed.emit()
+	check(asked_build == ["cannon"] and hud.selected_tower() == "" and is_zero_approx(battle._ghost.range_shown), "설치 판: 고른 칸을 한 번 더 누르면 설치 요청 + 고르기 해제")
+	hud.set_build_reason("길 위에는 지을 수 없어요")
+	hud.set_build_available(false)
+	check(hud._build_hint.text == "길 위에는 지을 수 없어요", "설치 판: 못 짓는 땅이면 판 위에 이유 한 줄")
+	hud.set_build_reason("")
+	Events.time_changed.emit(280.0, 300.0)
+	check(hud.next_wave_text().begins_with("다음 적 0:10"), "HUD: 다음 적 예고 — 20초 시점에 30초 웨이브까지 0:10 (%s)" % hud.next_wave_text())
+	Events.gold_changed.emit(0)
 	check(not hud.is_boss_bar_shown(), "HUD: 보스가 없으면 가운데 위 보스 막대 숨김")
 	Events.boss_spawned.emit("golem_boss")
 	Events.boss_hp_changed.emit(500.0, 1000.0)
@@ -283,10 +301,11 @@ func test_pause_and_hud() -> void:
 	var s1 := hud.skill_rect(1)
 	check(hud._skill_buttons.size() == int(GameDB.bal("ui.skill_slots", 2)) and s0.end.x <= view.end.x and s0.end.y <= view.end.y
 			and s0.get_center().x > view.get_center().x and s0.get_center().y > view.get_center().y and not s0.intersects(s1)
-			and is_equal_approx(s1.position.x, s0.position.x) and s1.end.y <= s0.position.y,
-			"HUD: 기술 버튼 2개가 오른쪽에 세로로 놓임 (둘째가 첫째 위)")
+			and is_equal_approx(s1.get_center().x, s0.get_center().x) and s1.end.y <= s0.position.y and s0.size.x > s1.size.x,
+			"HUD: 기술 버튼 2개가 오른쪽에 세로로 놓임 (첫째가 아래 · 더 큼, 둘째가 그 위)")
 	var tray := hud._build_bar.get_global_rect()
-	check(tray.end.y <= view.end.y and tray.size.x > view.size.x * 0.9 and not s0.intersects(tray) and not s1.intersects(tray),
+	check(tray.end.y <= view.end.y and tray.size.x > view.size.x * 0.9 and not s0.intersects(tray) and not s1.intersects(tray)
+			and not s0.intersects(hud._build_hint.get_global_rect()),
 			"HUD: 타워 설치 판은 화면 아래에 늘 있고 기술 버튼은 그 위")
 	var asked: Array[int] = []
 	hud.skill_requested.connect(func(slot: int) -> void: asked.append(slot))
