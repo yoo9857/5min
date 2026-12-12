@@ -1,8 +1,9 @@
 ## 전투 HUD + 직업 선택 / 성장 카드 / 일시정지 / 결과 화면.
 ## 게임 로직을 모르고, Events 를 듣고 화면만 그린다. 버튼 결과는 신호로 돌려준다.
-## 배치 (세로 화면): 남은 시간 · 이번 판 골드 · 일시정지 한 줄 → 마법진 체력 → (보스가 나오면) 보스 체력 → 오른쪽 미니맵.
+## 배치 (세로 화면): 맨 위 한 줄 = 골드 칩(왼쪽) · 남은 시간 판(가운데) · 일시정지(오른쪽) → 마법진 체력 → (보스가 나오면) 보스 체력 → 오른쪽 미니맵(누르면 크게).
+## 아래: 오른쪽 아래에 기술 버튼(ui.skill_slots 개, 엄지 자리), 타워 설치 판은 지을 수 있는 땅일 때만 아래에서 올라오고 기술 버튼은 그만큼 위로 비킨다.
 ## 디펜스가 목표라 용사 레벨·경험치는 보여 주지 않는다.
-## 가운데는 비워 둔다: 안내 문구는 위쪽(ui.banner_y), 용사 체력은 머리 위, 타워 버튼은 빈 설치 자리 근처일 때만 아래에서 올라온다.
+## 가운데는 비워 둔다: 안내 문구는 위쪽(ui.banner_y), 용사 체력은 머리 위.
 ## 모달(카드·일시정지·결과)이 열리면 뒤를 어둡게 덮고 안내·경고·타워 버튼·조이스틱을 숨긴다.
 class_name Hud
 extends CanvasLayer
@@ -14,16 +15,30 @@ signal lobby_requested
 signal build_requested(tower_id: String)
 signal pause_requested
 signal resume_requested
+signal skill_requested(slot: int)
 
 const MARGIN := 20.0
-const BAR_HEIGHT := 18.0
+const BAR_HEIGHT := 24.0
 const CIRCLE_BAR_WIDTH := 0.6
-const HEAD_BAR_SIZE := Vector2(96, 12)
+const HEAD_BAR_SIZE := Vector2(104, 16)
+const TOP_ROW_HEIGHT := 64.0
+const CHIP_ICON := 34.0
+const GOLD_POP := Vector2(1.25, 1.25)
+const GOLD_POP_SEC := 0.18
 const BUILD_ROW_HEIGHT := 92.0
-const BUILD_ROW_GAP := 10.0
-## 덱 버튼 두 줄 (위: 히어로 타워, 아래: 기본 타워)
-const BUILD_BAR_HEIGHT := BUILD_ROW_HEIGHT * 2.0 + BUILD_ROW_GAP
-const BUILD_FONT := 22
+const BUILD_ROW_GAP := 8.0
+const BUILD_PAD := 12.0
+const BUILD_TITLE_HEIGHT := 26.0
+## 타워 설치 판: 제목 + 덱 버튼 두 줄 (위: 히어로 타워, 아래: 기본 타워)
+const BUILD_BAR_HEIGHT := BUILD_ROW_HEIGHT * 2.0 + BUILD_ROW_GAP * 2.0 + BUILD_TITLE_HEIGHT + BUILD_PAD * 2.0
+const BUILD_FONT := 19
+const BUILD_ICON_WIDTH := 38
+const TOWER_ICON := "res://art/sprites/tower_%s/frame_00.png"
+const TRAY_COLOR := Color(0.07, 0.06, 0.16, 0.78)
+## 기술 버튼: 첫 칸이 크고(엄지 바로 아래) 다음 칸은 왼쪽 위로 비껴 놓는다
+const SKILL_SIZES: Array[float] = [132.0, 108.0]
+const SKILL_STEP := Vector2(-128.0, -40.0)
+const SKILL_LIFT_GAP := 14.0
 const LOCKED_TEXT := "히어로\n뽑기로 획득"
 const BUILD_SLIDE_SEC := 0.18
 const PAUSE_BUTTON_SIZE := 64.0
@@ -47,11 +62,11 @@ var _time_label: Label
 var _gold_label: Label
 var _boss_row: HBoxContainer
 var _boss_name: Label
-var _boss_bar: ProgressBar
+var _boss_bar: GaugeBar
 var _boss_hide_t := 0.0
-var _circle_bar: ProgressBar
+var _circle_bar: GaugeBar
 var _circle_pct: Label
-var _head_bar: ProgressBar
+var _head_bar: GaugeBar
 var _banner: Label
 var _banner_t := 0.0
 var _modal: PanelContainer
@@ -60,7 +75,11 @@ var _auto_pick_t := 0.0
 var _auto_pick_label: Label
 var _pending_cards: Array = []
 var _play_layer: Control
-var _build_bar: VBoxContainer
+var _build_bar: PanelContainer
+var _skill_buttons: Array[SkillButton] = []
+var _gold_tween: Tween
+var _minimap: Minimap
+var _minimap_big := false
 var _hero_row: HBoxContainer
 var _basic_row: HBoxContainer
 var _build_buttons: Dictionary = {}
@@ -94,7 +113,7 @@ func _ready() -> void:
 	_warn_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_warn_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_play_layer.add_child(_warn_layer)
-	_head_bar = _bar(HP_COLOR, HEAD_BAR_SIZE.y)
+	_head_bar = GaugeBar.create(HP_COLOR, HEAD_BAR_SIZE.y)
 	_head_bar.size = HEAD_BAR_SIZE
 	_head_bar.visible = false
 	_play_layer.add_child(_head_bar)
@@ -106,6 +125,7 @@ func _ready() -> void:
 	_banner.modulate.a = 0.0
 	_play_layer.add_child(_banner)
 	_build_header(root)
+	_build_skill_buttons()
 	_build_build_bar()
 
 	_modal = PanelContainer.new()
@@ -135,38 +155,51 @@ func _ready() -> void:
 	Events.boss_hp_changed.connect(_on_boss_hp)
 
 
-## 맨 위: 남은 시간(가운데) · 이번 판 골드 + 일시정지(오른쪽) / 마법진 체력(가운데 60%) / 보스 체력(보스가 있을 때만)
+## 맨 위 한 줄: 골드 칩(왼쪽) · 남은 시간 판(가운데) · 일시정지(오른쪽) / 마법진 체력(가운데 60%) / 보스 체력(보스가 있을 때만)
 func _build_header(root: Control) -> void:
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	row.offset_left = MARGIN
 	row.offset_right = -MARGIN
-	row.offset_top = 12.0
-	row.offset_bottom = row.offset_top + PAUSE_BUTTON_SIZE
+	row.offset_top = 14.0
+	row.offset_bottom = row.offset_top + TOP_ROW_HEIGHT
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
-	var left := Control.new()
+	var left := HBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(left)
-	_time_label = _label("05:00", 54)
-	_time_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_time_label.size_flags_stretch_ratio = 1.2
-	row.add_child(_time_label)
+	var gold_chip := _plate(Vector2(150, 0))
+	left.add_child(gold_chip)
+	var gold_row := HBoxContainer.new()
+	gold_row.add_theme_constant_override("separation", 8)
+	gold_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gold_chip.add_child(gold_row)
+	var coin := IconView.create("coin", CHIP_ICON, GOLD_COLOR)
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	gold_row.add_child(coin)
+	_gold_label = _label("0", 30)
+	_gold_label.add_theme_color_override("font_color", GOLD_COLOR)
+	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gold_row.add_child(_gold_label)
+	var time_plate := _plate(Vector2(190, 0))
+	row.add_child(time_plate)
+	_time_label = _label("05:00", 44)
+	time_plate.add_child(_time_label)
 	var right := HBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_stretch_ratio = 1.0
 	right.alignment = BoxContainer.ALIGNMENT_END
-	right.add_theme_constant_override("separation", 14)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(right)
-	_gold_label = _label("0 G", 30)
-	_gold_label.add_theme_color_override("font_color", GOLD_COLOR)
-	right.add_child(_gold_label)
 	_pause_button = Button.new()
 	_pause_button.text = "II"
+	_pause_button.focus_mode = Control.FOCUS_NONE
 	_pause_button.custom_minimum_size = Vector2(PAUSE_BUTTON_SIZE, PAUSE_BUTTON_SIZE)
 	_pause_button.add_theme_font_size_override("font_size", 26)
+	var round_style := UiTheme.box(UiTheme.PANEL, UiTheme.PANEL_EDGE, 3, 4, int(PAUSE_BUTTON_SIZE * 0.5))
+	_pause_button.add_theme_stylebox_override("normal", round_style)
+	_pause_button.add_theme_stylebox_override("hover", round_style)
+	_pause_button.add_theme_stylebox_override("pressed", UiTheme.box(UiTheme.PANEL.lightened(0.15), UiTheme.ACCENT, 3, 4, int(PAUSE_BUTTON_SIZE * 0.5)))
 	_pause_button.visible = false
 	_pause_button.pressed.connect(func() -> void: pause_requested.emit())
 	right.add_child(_pause_button)
@@ -183,7 +216,7 @@ func _build_header(root: Control) -> void:
 	circle_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(circle_row)
 	circle_row.add_child(_label("마법진", 22))
-	_circle_bar = _bar(CIRCLE_COLOR, BAR_HEIGHT)
+	_circle_bar = GaugeBar.create(CIRCLE_COLOR, BAR_HEIGHT)
 	_circle_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_circle_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	circle_row.add_child(_circle_bar)
@@ -207,37 +240,98 @@ func _build_header(root: Control) -> void:
 	_boss_name = _label("", 24)
 	_boss_name.add_theme_color_override("font_color", BOSS_COLOR.lightened(0.4))
 	_boss_row.add_child(_boss_name)
-	_boss_bar = _bar(BOSS_COLOR, BAR_HEIGHT + 4.0)
+	_boss_bar = GaugeBar.create(BOSS_COLOR, BAR_HEIGHT + 4.0)
 	_boss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_boss_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_boss_row.add_child(_boss_bar)
 
 
-## 아래: 타워 버튼 줄. 빈 설치 자리 근처일 때만 아래에서 올라온다 (set_build_available).
+## 재화 · 시간 판: 칩 그림(art/ui/kit/chip.png)이 있으면 그것, 없으면 어두운 둥근 판
+func _plate(min_size: Vector2) -> PanelContainer:
+	var plate := PanelContainer.new()
+	var style := UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.5), UiTheme.PANEL_EDGE, 2, 6, 28))
+	style.set_content_margin_all(6)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	plate.add_theme_stylebox_override("panel", style)
+	plate.custom_minimum_size = min_size
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return plate
+
+
+## 오른쪽 아래 기술 버튼 (ui.skill_slots 개). 아직 기술이 없는 칸은 빈 칸으로 보인다 — set_skill 로 끼운다.
+func _build_skill_buttons() -> void:
+	for i: int in int(GameDB.bal("ui.skill_slots", 2)):
+		var btn := SkillButton.create(i, SKILL_SIZES[mini(i, SKILL_SIZES.size() - 1)])
+		btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		btn.pressed_slot.connect(func(slot: int) -> void: skill_requested.emit(slot))
+		_play_layer.add_child(btn)
+		_skill_buttons.append(btn)
+
+
+## lift: 타워 설치 판이 올라온 만큼(px) 위로 비킨다
+func _place_skill_buttons(lift: float) -> void:
+	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 40.0))
+	var first := SKILL_SIZES[0]
+	var center := Vector2(-MARGIN - first * 0.5, -bottom_gap - first * 0.5 - lift)
+	for i: int in _skill_buttons.size():
+		var btn := _skill_buttons[i]
+		var d := btn.custom_minimum_size.x
+		var at := center + SKILL_STEP * float(i)
+		btn.offset_left = at.x - d * 0.5
+		btn.offset_right = at.x + d * 0.5
+		btn.offset_top = at.y - d * 0.5
+		btn.offset_bottom = at.y + d * 0.5
+
+
+func set_skill(slot: int, title: String, icon: Texture2D = null) -> void:
+	if slot >= 0 and slot < _skill_buttons.size():
+		_skill_buttons[slot].set_skill(title, icon)
+
+
+func set_skill_cooldown(slot: int, remain: float, total: float) -> void:
+	if slot >= 0 and slot < _skill_buttons.size():
+		_skill_buttons[slot].set_cooldown(remain, total)
+
+
+func skill_rect(slot: int) -> Rect2:
+	return _skill_buttons[slot].get_global_rect()
+
+
+## 아래: 타워 설치 판 (제목 + 덱 버튼 두 줄). 지을 수 있는 땅일 때만 아래에서 올라온다 (set_build_available).
 func _build_build_bar() -> void:
-	_build_bar = VBoxContainer.new()
+	_build_bar = PanelContainer.new()
 	_build_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_build_bar.offset_left = MARGIN
-	_build_bar.offset_right = -MARGIN
-	_build_bar.add_theme_constant_override("separation", int(BUILD_ROW_GAP))
+	_build_bar.offset_left = MARGIN * 0.5
+	_build_bar.offset_right = -MARGIN * 0.5
+	var tray := UiTheme.box(TRAY_COLOR, UiTheme.PANEL_EDGE, 3, int(BUILD_PAD), 22)
+	_build_bar.add_theme_stylebox_override("panel", tray)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", int(BUILD_ROW_GAP))
+	_build_bar.add_child(box)
+	var title := _label("타워 설치", 20)
+	title.custom_minimum_size = Vector2(0, BUILD_TITLE_HEIGHT)
+	title.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	box.add_child(title)
 	for i: int in 2:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		row.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
-		_build_bar.add_child(row)
-	_hero_row = _build_bar.get_child(0) as HBoxContainer
-	_basic_row = _build_bar.get_child(1) as HBoxContainer
+		box.add_child(row)
+	_hero_row = box.get_child(1) as HBoxContainer
+	_basic_row = box.get_child(2) as HBoxContainer
 	_place_build_bar(0.0)
 	_play_layer.add_child(_build_bar)
 
 
-## shown 0 = 화면 아래로 숨김, 1 = 다 올라옴
+## shown 0 = 화면 아래로 숨김, 1 = 다 올라옴. 기술 버튼은 올라온 만큼 위로 비킨다
 func _place_build_bar(shown: float) -> void:
 	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 40.0))
 	var top := -BUILD_BAR_HEIGHT - bottom_gap
 	_build_bar.offset_top = lerpf(BUILD_BAR_HEIGHT, top, shown)
 	_build_bar.offset_bottom = _build_bar.offset_top + BUILD_BAR_HEIGHT
 	_build_bar.visible = shown > 0.0
+	_place_skill_buttons((BUILD_BAR_HEIGHT + SKILL_LIFT_GAP) * shown)
 
 
 func _process(delta: float) -> void:
@@ -283,17 +377,39 @@ func show_class_select(classes: Dictionary) -> void:
 
 
 func show_minimap(layout: MapLayout, cam_back: float) -> void:
-	var map := Minimap.new()
-	var half := MapView.extent_of(layout)
-	var width := float(GameDB.bal("ui.minimap_width", 130.0))
-	map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	map.offset_left = -width - MARGIN
-	map.offset_right = -MARGIN
-	map.offset_top = _header_bottom + 14.0
-	map.offset_bottom = map.offset_top + width * half.y / half.x
-	_play_layer.add_child(map)
-	_play_layer.move_child(map, 0)
-	map.setup(layout, cam_back)
+	_minimap = Minimap.new()
+	_minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_play_layer.add_child(_minimap)
+	_play_layer.move_child(_minimap, 0)
+	_minimap.setup(layout, cam_back)
+	var tap := Button.new()
+	tap.flat = true
+	tap.focus_mode = Control.FOCUS_NONE
+	tap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	tap.pressed.connect(toggle_minimap)
+	_minimap.add_child(tap)
+	_place_minimap()
+
+
+## 미니맵을 누르면 크게(ui.minimap_zoom 배), 다시 누르면 원래대로
+func toggle_minimap() -> void:
+	_minimap_big = not _minimap_big
+	_place_minimap()
+
+
+func is_minimap_big() -> bool:
+	return _minimap_big
+
+
+func _place_minimap() -> void:
+	var half := MapView.extent_of(GameDB.map_layout)
+	var width := float(GameDB.bal("ui.minimap_width", 130.0)) * (float(GameDB.bal("ui.minimap_zoom", 2.4)) if _minimap_big else 1.0)
+	_minimap.offset_left = -width - MARGIN
+	_minimap.offset_right = -MARGIN
+	_minimap.offset_top = _header_bottom + 14.0
+	_minimap.offset_bottom = _minimap.offset_top + width * half.y / half.x
 
 
 ## 출전 덱 버튼을 만들어 둔다 (보이는 건 set_build_available). 위 줄: 히어로 타워 hero_slots 칸(가진 것이 없으면 잠긴 칸),
@@ -310,7 +426,8 @@ func show_build_bar(basic: Array[Dictionary], heroes: Array, hero_slots: int) ->
 			var locked := _button(LOCKED_TEXT)
 			locked.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
 			locked.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			locked.add_theme_font_size_override("font_size", BUILD_FONT - 4)
+			locked.add_theme_font_size_override("font_size", BUILD_FONT - 2)
+			locked.add_theme_stylebox_override("disabled", UiTheme.box(Color(0.12, 0.11, 0.2, 0.7), Color(0.4, 0.38, 0.55, 0.7), 2, 6, 14))
 			locked.disabled = true
 			_hero_row.add_child(locked)
 	for def: Dictionary in basic:
@@ -324,12 +441,20 @@ func _deck_button(def: Dictionary) -> Button:
 	btn.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.add_theme_font_size_override("font_size", BUILD_FONT)
+	btn.focus_mode = Control.FOCUS_NONE
+	var icon_path := TOWER_ICON % id
+	if ResourceLoader.exists(icon_path):
+		btn.icon = load(icon_path) as Texture2D
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", BUILD_ICON_WIDTH)
+		btn.add_theme_constant_override("h_separation", 4)
 	var tint := Color.from_string(str(def.get("color", "")), Color.WHITE)
 	var style := StyleBoxFlat.new()
-	style.bg_color = tint.darkened(0.6)
+	style.bg_color = tint.darkened(0.62)
 	style.border_color = tint
-	style.set_border_width_all(4)
+	style.set_border_width_all(3)
 	style.set_corner_radius_all(14)
+	style.set_content_margin_all(6)
 	btn.add_theme_stylebox_override("normal", style)
 	btn.add_theme_stylebox_override("hover", style)
 	var pressed := style.duplicate() as StyleBoxFlat
@@ -406,6 +531,28 @@ func show_pause() -> void:
 	resume.pressed.connect(func() -> void: resume_requested.emit())
 	_modal_box.add_child(resume)
 	_add_exit_buttons(false)
+	_add_options()
+
+
+## 일시정지 메뉴의 옵션: 소리 크기 · 진동 (로비 설정과 같은 값, Profile 에 저장)
+func _add_options() -> void:
+	_modal_box.add_child(_label("소리 크기", UiTheme.SMALL_SIZE))
+	var vol := HSlider.new()
+	vol.min_value = 0.0
+	vol.max_value = 1.0
+	vol.step = 0.05
+	vol.value = float(Profile.setting("volume"))
+	vol.custom_minimum_size = Vector2(0, 48)
+	vol.drag_ended.connect(func(_changed: bool) -> void: Profile.set_setting("volume", vol.value))
+	_modal_box.add_child(vol)
+	var vib := CheckButton.new()
+	vib.text = "진동"
+	vib.button_pressed = bool(Profile.setting("vibration"))
+	vib.toggled.connect(func(on: bool) -> void: Profile.set_setting("vibration", on))
+	vib.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		vib.add_theme_stylebox_override(state, UiTheme.box(Color(0, 0, 0, 0.35), UiTheme.PANEL_EDGE, 2, 14, 16))
+	_modal_box.add_child(vib)
 
 
 func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
@@ -513,8 +660,15 @@ func _on_time(remaining: float, _total: float) -> void:
 
 
 func _on_gold(gold: int) -> void:
+	if gold > _gold:
+		if _gold_tween != null:
+			_gold_tween.kill()
+		_gold_label.pivot_offset = _gold_label.size * 0.5
+		_gold_label.scale = GOLD_POP
+		_gold_tween = create_tween()
+		_gold_tween.tween_property(_gold_label, "scale", Vector2.ONE, GOLD_POP_SEC)
 	_gold = gold
-	_gold_label.text = "%d G" % gold
+	_gold_label.text = str(gold)
 	_refresh_build_buttons()
 
 
@@ -539,6 +693,11 @@ func _on_boss_hp(current: float, maximum: float) -> void:
 
 func is_boss_bar_shown() -> bool:
 	return _boss_row.visible
+
+
+## 화면 위쪽 안내 문구 (전투가 알릴 것이 있을 때)
+func notify(text: String) -> void:
+	_show_banner(text)
 
 
 func _show_banner(text: String) -> void:
@@ -568,7 +727,7 @@ func is_modal_open() -> bool:
 	return _modal.visible
 
 
-func _set_bar(bar: ProgressBar, current: float, maximum: float) -> void:
+func _set_bar(bar: GaugeBar, current: float, maximum: float) -> void:
 	bar.max_value = maxf(1.0, maximum)
 	bar.value = clampf(current, 0.0, bar.max_value)
 
@@ -583,23 +742,6 @@ func _label(text: String, size: int) -> Label:
 	l.add_theme_constant_override("outline_size", 6)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
-
-
-func _bar(color: Color, height: float) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.custom_minimum_size = Vector2(0, height)
-	b.show_percentage = false
-	b.value = 100
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(int(height * 0.5))
-	b.add_theme_stylebox_override("fill", fill)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = BAR_BG
-	bg.set_corner_radius_all(int(height * 0.5))
-	b.add_theme_stylebox_override("background", bg)
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return b
 
 
 func _button(text: String) -> Button:

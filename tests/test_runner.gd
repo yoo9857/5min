@@ -269,6 +269,30 @@ func test_pause_and_hud() -> void:
 	Events.boss_hp_changed.emit(0.0, 1000.0)
 	hud._process(Hud.BOSS_HIDE_DELAY + 0.1)
 	check(not hud.is_boss_bar_shown(), "HUD: 보스가 쓰러지면 잠깐 뒤 보스 막대 숨김")
+	var view := hud._warn_layer.get_rect()
+	var s0 := hud.skill_rect(0)
+	var s1 := hud.skill_rect(1)
+	check(hud._skill_buttons.size() == int(GameDB.bal("ui.skill_slots", 2)) and s0.end.x <= view.end.x and s0.end.y <= view.end.y
+			and s0.get_center().x > view.get_center().x and s0.get_center().y > view.get_center().y and not s0.intersects(s1) and s1.position.x < s0.position.x,
+			"HUD: 기술 버튼 2개가 오른쪽 아래에 겹치지 않게 놓임 (둘째는 왼쪽 위)")
+	hud._place_build_bar(1.0)
+	var tray := hud._build_bar.get_global_rect()
+	check(not hud.skill_rect(0).intersects(tray) and not hud.skill_rect(1).intersects(tray), "HUD: 타워 설치 판이 올라오면 기술 버튼이 그 위로 비킴")
+	hud._place_build_bar(0.0)
+	var asked: Array[int] = []
+	hud.skill_requested.connect(func(slot: int) -> void: asked.append(slot))
+	hud._skill_buttons[1].pressed_slot.emit(1)
+	check(asked == [1], "HUD: 기술 버튼을 누르면 그 칸 번호로 알림")
+	hud.set_skill(0, "돌진")
+	hud.set_skill_cooldown(0, 3.0, 8.0)
+	check(not hud._skill_buttons[0].is_empty() and not hud._skill_buttons[0].is_ready() and hud._skill_buttons[1].is_empty(), "HUD: 기술을 끼우면 채워지고 쿨타임 중에는 준비 안 됨")
+	hud.set_skill(0, "")
+	var small := hud._minimap.size.x
+	hud.toggle_minimap()
+	check(hud.is_minimap_big() and hud._minimap.size.x > small * 2.0, "HUD: 미니맵을 누르면 크게")
+	hud.toggle_minimap()
+	Events.gold_changed.emit(37)
+	check(hud._gold_label.text == "37", "HUD: 골드 칩은 숫자만 (동전 아이콘 옆)")
 	var area := hud.warning_area()
 	check(area.position.y >= hud._header_bottom and area.end.y < hud._warn_layer.get_rect().end.y - Hud.BUILD_BAR_HEIGHT,
 			"HUD: 관문 경고는 위 HUD·아래 버튼 자리를 피함")

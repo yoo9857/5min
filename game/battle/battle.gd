@@ -73,6 +73,7 @@ func _ready() -> void:
 	_hud.build_requested.connect(request_build)
 	_hud.pause_requested.connect(pause)
 	_hud.resume_requested.connect(resume)
+	_hud.skill_requested.connect(_on_skill_requested)
 	if GameDB.classes.is_empty():
 		_fail_fast("직업 데이터가 없습니다. data/classes.json 을 확인하세요.")
 		return
@@ -379,6 +380,12 @@ func _fail_fast(msg: String) -> void:
 	GameLog.error(TAG, msg)
 	_change_state(State.ENDED)
 	_hud.show_fatal(msg)
+
+
+## 기술 버튼(오른쪽 아래)을 눌렀다. 기술 데이터가 붙기 전까지는 자리만 있고 안내만 한다
+func _on_skill_requested(slot: int) -> void:
+	if state == State.RUNNING:
+		_hud.notify("기술 %d — 아직 배우지 않았다" % (slot + 1))
 
 
 ## 일시정지 (II 버튼, 앱이 백그라운드로 갈 때). 계속하기를 눌러야 풀린다.

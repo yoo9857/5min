@@ -6,7 +6,9 @@ extends Control
 const REFRESH_SEC := 0.15
 const VIEW_HALF := Vector2(12, 16)
 const BG := Color(0.2, 0.42, 0.22, 0.85)
-const FRAME := Color(0, 0, 0, 0.6)
+const FRAME := Color(0.05, 0.04, 0.1, 0.95)
+const FRAME_LINE := Color(0.62, 0.42, 0.08)
+const FRAME_WIDTH := 5.0
 const ROAD := Color(0.9, 0.78, 0.55)
 const WATER := Color(0.35, 0.65, 0.95)
 const FOREST := Color(0.1, 0.3, 0.12, 0.9)
@@ -74,7 +76,8 @@ func _draw() -> void:
 	if cam != null:
 		var focus := Vector2(cam.global_position.x, cam.global_position.z - _cam_back)
 		draw_rect(Rect2(_to_px(focus - VIEW_HALF), VIEW_HALF * 2.0 * k), Color.WHITE, false, 1.5)
-	draw_rect(Rect2(Vector2.ZERO, size), FRAME, false, 2.0)
+	draw_rect(Rect2(Vector2.ZERO, size).grow(FRAME_WIDTH * 0.5), FRAME, false, FRAME_WIDTH)
+	draw_rect(Rect2(Vector2.ZERO, size).grow(FRAME_WIDTH), FRAME_LINE, false, 2.0)
 
 
 func _polyline(pts: PackedVector2Array, color: Color, width: float) -> void:
