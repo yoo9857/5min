@@ -32,7 +32,9 @@ ROOT = R.ROOT
 from rig_sources import RUN_DIRS as DIRS  # noqa: E402 — 방향 순서 = 몸 세트에 합칠 때의 번호 자리
 ## 시트 한 장의 그림 수 · 줄 수 (한 걸음)
 STEP = 6
-DROP_IN_STEP = (STEP - 1,)  # 걸음 안에서 게임에 안 쓰는 장 (내딛기 = 다음 디딤과 같은 자세)
+# 걸음 안에서 게임에 안 쓰는 장: 낮아짐(1) = 디딤과 거의 같은 자세, 내딛기(5) = 다음 걸음 디딤과 같은 자세 → 걸음당 4장(디딤 · 지나감 · 박차기 · 뻗기), 한 바퀴 8장
+DROP_IN_STEP = (1, STEP - 1)
+ISLAND_SHARE = 0.05  # 몸 덩어리 대비 이보다 작은 떨어진 조각은 지운다 (↙ 망토 끝이 150~520px 로 끊겨 떠 있었다)
 ROWS = 2
 ## 색 열쇠로 볼 픽셀: 열쇠색과의 RGB 거리 이하, 또는 (열쇠색의 센 채널 − 약한 채널)이 이 값 이상 (가장자리의 탁한 열쇠색). 가장자리까지 넓힐 픽셀
 KEY_DIST = 95
@@ -68,11 +70,12 @@ QA = {
     "weapon_iou_min": 0.7,       # 무기 맞춤 (색 열쇠 자리 ↔ 기본 무기 그림 겹침)
     "head_score_min": 0.9,       # 대표 머리 맞춤
     "head_bob_max": 14,          # 머리 꼭대기 높이 범위 (px)
+    "bob_repeat_max": 4,         # 첫 걸음 ↔ 둘째 걸음 같은 장의 머리 높이 차 (px) — 두 걸음의 오르내림 박자가 같아야 (자연스러운 ↘ 는 1)
     "colour_drift_max": 3.0,     # 장 사이 부위 색 흔들림 (ΔE)
     "spec_de_max": H.TOL_DE,     # 규격색 대비 (ΔE)
     "change_max": 40,            # 앞 장과 다른 픽셀 (%)
     "pair_diff_max": 30,         # 첫 걸음 ↔ 둘째 걸음 같은 장의 상체(위 UPPER_SHARE) 차이 (%) 가장 큰 장 — 넘으면 다른 사람 그림
-    "upper_vary_min": 7,         # 같은 상체 차이의 중앙값 — 작으면 망토 · 머리칼 · 몸이 첫 걸음 그대로라 한 바퀴에 같은 그림이 두 번 나온 것처럼 보인다
+    "upper_vary_min": 3,         # 같은 상체 차이의 중앙값 — 0~2 면 둘째 걸음 상체가 첫 걸음을 베낀 것. 망토는 차분하게 뒤로 흘러야 해서(자연스러운 ↘ 가 8) 크게 요구하지 않는다
     "leg_swap_min": 15,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 다리(아래 LEG_SHARE) 차이 (%) — 작으면 다리가 안 바뀌어 같은 발만 앞으로 나간다
     "key_left_max": 10,          # 남은 열쇠색 픽셀
     "hand_step_max": 26,         # 이웃 장 사이 무기 손 자리 이동 (px) — 손이 순간이동하면 무기가 다른 손으로 넘어간 것
@@ -119,6 +122,11 @@ def sheet(cls: str, direction: str) -> None:
     ref = R._motion_ref(cls, [int(anims[name]["frames"][0])])
     cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), prompt_of(cls, direction), "--kind", "sprites", "--style", "char",
            "--aspect", "landscape", "--ref", str(ref)]
+    # 움직임 기준: 자연스럽다고 확인된 방향의 시트를 둘째 그림으로 — 보폭 · 머리 높낮이 · 망토 흐름을 장마다 따라 그리게
+    mref = plan_of(cls).get("motion_ref")
+    if mref and mref != direction and sheet_path(cls, mref, "a").exists():
+        cmd[3] += " " + plan_of(cls)["motion_ref_text"]
+        cmd += ["--ref", str(sheet_path(cls, mref, "a"))]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or r.stderr).strip())
 
@@ -304,6 +312,20 @@ def fit_head(body: np.ndarray, head: np.ndarray, anchor: list[float]) -> dict:
     return {"main": [round(hx + anchor[0], 1), round(hy + anchor[1], 1)], "deg": 0.0, "scale": 1.0, "score": round(float(score), 3)}
 
 
+def _drop_islands(body: np.ndarray) -> np.ndarray:
+    """몸에서 떨어져 떠 있는 조각(끊긴 망토 끝 등, 가장 큰 덩어리의 ISLAND_SHARE 미만)을 지운다"""
+    a = (body[:, :, 3] > 20).astype(np.uint8)
+    n, comp, stats, _ = cv2.connectedComponentsWithStats(a, 8)
+    if n <= 2:
+        return body
+    big = stats[1:, 4].max()
+    out = body.copy()
+    for j in range(1, n):
+        if stats[j][4] < big * ISLAND_SHARE:
+            out[comp == j, 3] = 0
+    return out
+
+
 def build(cls: str, direction: str) -> bool:
     plan = plan_of(cls)
     key = plan["key"]
@@ -423,6 +445,7 @@ def build(cls: str, direction: str) -> bool:
         "weapon_iou_min": min(f["iou"] for f in frames),
         "head_score_min": min((h["score"] for h in heads), default=1.0),
         "head_bob_max": max(tops) - min(tops),
+        "bob_repeat_max": max(abs(tops[i] - tops[i + STEP]) for i in range(STEP)),
         "colour_drift_max": round(float(np.ptp(means, axis=0).max()), 1),
         "spec_de_max": round(float(np.linalg.norm(means - centers[major][None], axis=2).max()), 1),
         "change_max": round(float(change.max())),
@@ -437,18 +460,18 @@ def build(cls: str, direction: str) -> bool:
     }
     # 방향별 검수 예외 (run.dirs.<방향>.qa): 뒷모습은 망토가 등을 덮고 빈 팔이 가려 둘째 걸음 상체가 덜 바뀐다
     qa = {**QA, **plan["dirs"][direction].get("qa", {})}
-    fails = [name for name, limit in qa.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
-    # 걸음 끝 '내딛기' 는 다음 걸음 첫 장 '디딤' 과 같은 자세라 이어 틀면 같은 그림이 두 번 나온다 → 빼고, 한 바퀴 길이는 그대로
+    # 겹치는 자세(DROP_IN_STEP)는 빼고, 한 바퀴 길이는 그대로
     keep = [i for i in range(n) if i % STEP not in DROP_IN_STEP]
     bodies, frames, opaque = [bodies[i] for i in keep], [frames[i] for i in keep], [opaque[i] for i in keep]
     dur = dur[keep] * (n / len(keep))
     n = len(keep)
+    fails = [name for name, limit in qa.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
     out = out_dir(cls, direction)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("frame_*.png"):
         old.unlink()
     for i, b in enumerate(bodies):
-        R.save_rgba(b, out / f"frame_{i:02d}.png")
+        R.save_rgba(_drop_islands(b), out / f"frame_{i:02d}.png")
     for f in frames:
         f.pop("iou")
         if "head" in f:

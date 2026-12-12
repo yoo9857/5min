@@ -2,16 +2,14 @@
 	"dir": "down_right",
 	"fps": 15,
 	"durations": [
-		0.82,
-		1.36,
-		1.51,
-		1.57,
-		0.9,
-		0.91,
-		1.41,
-		1.44,
-		1.45,
-		0.98
+		1.02,
+		1.89,
+		1.96,
+		1.13,
+		1.14,
+		1.8,
+		1.81,
+		1.22
 	],
 	"frames": [
 		{
@@ -30,28 +28,6 @@
 				"main": [
 					292.7,
 					358.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
-		},
-		{
-			"main": [
-				350.2,
-				407.4
-			],
-			"deg": 40.9,
-			"layer": "front",
-			"tail": "front",
-			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					357.4
 				],
 				"deg": 0.0,
 				"scale": 1.0,
@@ -140,28 +116,6 @@
 				"main": [
 					292.7,
 					358.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
-		},
-		{
-			"main": [
-				350.2,
-				407.4
-			],
-			"deg": 40.9,
-			"layer": "front",
-			"tail": "front",
-			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					357.4
 				],
 				"deg": 0.0,
 				"scale": 1.0,
@@ -238,11 +192,9 @@
 	"floats": [
 		0,
 		4,
-		4,
 		7,
 		19,
 		-3,
-		2,
 		4,
 		10,
 		19
@@ -251,6 +203,7 @@
 		"weapon_iou_min": 0.78,
 		"head_score_min": 0.903,
 		"head_bob_max": 6,
+		"bob_repeat_max": 1,
 		"colour_drift_max": 1.5,
 		"spec_de_max": 4.8,
 		"change_max": 32,
@@ -264,5 +217,5 @@
 		"hand_step_max": 10
 	},
 	"pass": true,
-	"source_md5": "90755f174710aa034c76aa2d55164311"
+	"source_md5": "3028982b9eede41c747b1c30b9b1c6ac"
 }

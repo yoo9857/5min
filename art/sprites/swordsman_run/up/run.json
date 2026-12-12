@@ -2,16 +2,14 @@
 	"dir": "up",
 	"fps": 15,
 	"durations": [
+		1.46,
+		2.19,
+		1.35,
+		1.36,
 		1.17,
-		0.84,
-		1.75,
-		1.08,
-		1.09,
-		0.94,
-		0.84,
-		1.75,
-		0.84,
-		0.84
+		2.19,
+		1.06,
+		1.06
 	],
 	"frames": [
 		{
@@ -20,19 +18,6 @@
 				419.1
 			],
 			"deg": -38.6,
-			"layer": "front",
-			"tail": "back",
-			"fist": [
-				14.0,
-				22.5
-			]
-		},
-		{
-			"main": [
-				230.2,
-				417.6
-			],
-			"deg": -38.2,
 			"layer": "front",
 			"tail": "back",
 			"fist": [
@@ -94,19 +79,6 @@
 		},
 		{
 			"main": [
-				230.2,
-				417.6
-			],
-			"deg": -38.2,
-			"layer": "front",
-			"tail": "back",
-			"fist": [
-				14.0,
-				22.5
-			]
-		},
-		{
-			"main": [
 				231.4,
 				417.6
 			],
@@ -149,9 +121,7 @@
 		0,
 		0,
 		0,
-		0,
 		24,
-		0,
 		0,
 		0,
 		-1,
@@ -161,6 +131,7 @@
 		"weapon_iou_min": 0.86,
 		"head_score_min": 1.0,
 		"head_bob_max": 10,
+		"bob_repeat_max": 0,
 		"colour_drift_max": 2.5,
 		"spec_de_max": 7.5,
 		"change_max": 28,
@@ -174,5 +145,5 @@
 		"hand_step_max": 11
 	},
 	"pass": true,
-	"source_md5": "4fe0d8b24e27e12ed8ec8100d3512201"
+	"source_md5": "1cbcd4327bad2203280a9261224766ac"
 }
