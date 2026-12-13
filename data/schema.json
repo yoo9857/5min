@@ -2,6 +2,87 @@
 	"_comment": "CSV 테이블 규칙. 테이블 순서 = 빌드 순서 (ref 로 참조되는 테이블이 먼저).",
 	"version": 2,
 	"tables": {
+		"skills": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"kind": {
+					"type": "enum",
+					"values": [
+						"passive",
+						"auto"
+					]
+				},
+				"trigger": {
+					"type": "enum",
+					"values": [
+						"always",
+						"attacks",
+						"cooldown",
+						"low_hp"
+					]
+				},
+				"every": {
+					"type": "float",
+					"min": 0,
+					"required": false,
+					"default": 0
+				},
+				"effect": {
+					"type": "enum",
+					"values": [
+						"stat",
+						"nova",
+						"volley",
+						"heal",
+						"frost",
+						"frenzy",
+						"strike"
+					]
+				},
+				"value": {
+					"type": "float",
+					"min": 0,
+					"required": false,
+					"default": 0
+				},
+				"per_level": {
+					"type": "float",
+					"min": 0,
+					"max": 1,
+					"required": false,
+					"default": 0
+				},
+				"radius": {
+					"type": "float",
+					"min": 0,
+					"required": false,
+					"default": 0
+				},
+				"duration": {
+					"type": "float",
+					"min": 0,
+					"required": false,
+					"default": 0
+				},
+				"mods": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				},
+				"desc": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				}
+			}
+		},
 		"classes": {
 			"output": "map",
 			"key": "id",
@@ -54,6 +135,24 @@
 					"min": 0,
 					"required": false,
 					"default": 0
+				},
+				"passive": {
+					"type": "ref",
+					"table": "skills",
+					"required": false,
+					"default": ""
+				},
+				"skill1": {
+					"type": "ref",
+					"table": "skills",
+					"required": false,
+					"default": ""
+				},
+				"skill2": {
+					"type": "ref",
+					"table": "skills",
+					"required": false,
+					"default": ""
 				}
 			}
 		},
@@ -320,7 +419,9 @@
 				},
 				"class": {
 					"type": "ref",
-					"table": "classes"
+					"table": "classes",
+					"required": false,
+					"default": ""
 				},
 				"type": {
 					"type": "ref",
@@ -373,6 +474,24 @@
 					"max": 2.5,
 					"required": false,
 					"default": 1
+				},
+				"passive": {
+					"type": "ref",
+					"table": "skills",
+					"required": false,
+					"default": ""
+				},
+				"skill1": {
+					"type": "ref",
+					"table": "skills",
+					"required": false,
+					"default": ""
+				},
+				"skill2": {
+					"type": "ref",
+					"table": "skills",
+					"required": false,
+					"default": ""
 				}
 			}
 		},
@@ -420,6 +539,11 @@
 					"default": ""
 				},
 				"desc": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				},
+				"art": {
 					"type": "string",
 					"required": false,
 					"default": ""
@@ -569,6 +693,195 @@
 					"type": "int",
 					"min": 1,
 					"max": 20
+				}
+			}
+		},
+		"chapters": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": {
+					"type": "string"
+				},
+				"order": {
+					"type": "int",
+					"min": 1
+				},
+				"name": {
+					"type": "string"
+				},
+				"title": {
+					"type": "string"
+				},
+				"synopsis": {
+					"type": "string"
+				},
+				"art": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				}
+			}
+		},
+		"stages": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": {
+					"type": "string"
+				},
+				"chapter": {
+					"type": "ref",
+					"table": "chapters"
+				},
+				"order": {
+					"type": "int",
+					"min": 1
+				},
+				"name": {
+					"type": "string"
+				},
+				"synopsis": {
+					"type": "string"
+				},
+				"threat": {
+					"type": "ref",
+					"table": "monsters"
+				},
+				"hp_mul": {
+					"type": "float",
+					"min": 0.1,
+					"max": 20
+				},
+				"rate_mul": {
+					"type": "float",
+					"min": 0.2,
+					"max": 5
+				},
+				"reward": {
+					"type": "int",
+					"min": 0
+				},
+				"x": {
+					"type": "float",
+					"min": 0,
+					"max": 1
+				},
+				"y": {
+					"type": "float",
+					"min": 0,
+					"max": 1
+				},
+				"boss": {
+					"type": "bool",
+					"required": false,
+					"default": false
+				}
+			}
+		},
+		"gacha": {
+			"output": "list",
+			"columns": {
+				"pool": {
+					"type": "enum",
+					"values": [
+						"character",
+						"weapon",
+						"part"
+					]
+				},
+				"item": {
+					"type": "string"
+				},
+				"rarity": {
+					"type": "enum",
+					"values": [
+						"common",
+						"rare",
+						"epic",
+						"legend"
+					]
+				},
+				"weight": {
+					"type": "float",
+					"min": 0.01
+				}
+			}
+		},
+		"gacha_seasons": {
+			"output": "list",
+			"columns": {
+				"id": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"sub": {
+					"type": "string"
+				},
+				"start": {
+					"type": "string"
+				},
+				"end": {
+					"type": "string"
+				},
+				"color": {
+					"type": "color"
+				},
+				"motif": {
+					"type": "enum",
+					"values": [
+						"snow",
+						"ember",
+						"storm",
+						"leaf"
+					]
+				},
+				"pick_character": {
+					"type": "string"
+				},
+				"pick_weapon": {
+					"type": "string"
+				},
+				"pick_part": {
+					"type": "string"
+				},
+				"boost": {
+					"type": "float",
+					"min": 1
+				}
+			}
+		},
+		"texts": {
+			"output": "map",
+			"key": "key",
+			"columns": {
+				"key": {
+					"type": "string"
+				},
+				"ko": {
+					"type": "string"
+				},
+				"en": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				},
+				"ja": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				},
+				"zh": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				},
+				"note": {
+					"type": "string",
+					"required": false,
+					"default": ""
 				}
 			}
 		}

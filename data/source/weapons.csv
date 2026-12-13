@@ -1,9 +1,39 @@
-﻿id,name,class,type,rarity,starter,scale,width,glow,mods,desc
-# 용사 무기 (로비 [무기] 탭에서 장착, 그 용사 전용). starter: 아무것도 안 꼈을 때 손에 드는 기본 무기 (직업마다 하나)
+﻿id,name,class,type,rarity,starter,scale,width,glow,mods,desc,passive,skill1,skill2
+# 용사 무기 (로비 [무기] 탭에서 장착). 무기는 능력치만 주고 어느 용사에게나 끼울 수 있다. class 는 기본 무기(starter = 그 용사 그림이 늘 들고 있는 무기, 직업마다 하나)에만 적는다
 # 그림: art/weapons/<art 또는 id>.png → tools/art/gen_weapons.py process. scale: 종류 길이에 곱함. glow: 등급 빛 색
 # width: 그림을 세울 때 굵기만 이 배수로 (길이는 그대로) — 손잡이 굵기가 종류 허용 범위(weapon_types handle_min · max)보다 가늘 때 맞춘다. 바꾸면 gen_weapons.py process <그림>
 # mods: 용사 능력치 보정 ; 로 구분, stat*배율 또는 stat+값. stat: max_hp move_speed damage attack_interval attack_range projectile_speed projectile_count pierce
-training_sword,수련용 검,swordsman,sword,common,true,1,1,#ffffff,,손에 익은 평범한 강철 검
-oak_staff,참나무 지팡이,mage,staff,common,true,1,1,#9ff3ff,,하늘빛 수정을 얹은 참나무 지팡이
-obsidian_greatsword,흑요석 대검,swordsman,sword,epic,false,1.25,1,#ff8a3d,damage*1.35;attack_range+0.4,불씨 룬이 새겨진 무거운 대검. 한 번에 크게 벤다
-starlight_staff,별빛 지팡이,mage,staff,epic,false,1,1.45,#8fd6ff,projectile_count+1;attack_interval*0.88,별빛 수정이 마력 탄을 하나 더 쏜다
+training_sword,수련용 검,swordsman,sword,common,true,1,1,#ffffff,,손에 익은 평범한 강철 검,sharp_edge,,
+oak_staff,참나무 지팡이,mage,staff,common,true,1,1,#9ff3ff,,하늘빛 수정을 얹은 참나무 지팡이,long_reach,,
+obsidian_greatsword,흑요석 대검,,sword,epic,false,1.25,1,#ff8a3d,damage*1.35;attack_range+0.4,불씨 룬이 새겨진 무거운 대검. 한 번에 크게 벤다,sharp_edge,earth_slam,battle_cry
+starlight_staff,별빛 지팡이,,staff,epic,false,1,1.45,#8fd6ff,projectile_count+1;attack_interval*0.88,별빛 수정이 마력 탄을 하나 더 쏜다,multishot,star_rain,ring_shot
+knight_sword,기사의 장검,knight,sword,common,true,1.0,1,#ffffff,,잘 벼린 기사단 표준 장검,thick_skin,,
+royal_blade,왕실 근위검,,sword,rare,false,1.05,1,#8fc8ff,damage*1.15;max_hp+20,왕실 문장이 새겨진 근위대의 검,thick_skin,whirl,
+dawn_saber,새벽의 성검,,sword,legend,false,1.15,1,#ffe28a,damage*1.4;pierce+1,새벽빛을 머금은 전설의 성검,sharp_edge,holy_light,second_wind
+hand_axe,손도끼,berserker,axe,common,true,1.0,0.97,#ffffff,,장작도 패고 적도 패는 튼튼한 도끼,sharp_edge,,
+bone_cleaver,뼈 가르개,,axe,rare,false,1.1,1,#ffb07a,damage*1.25;attack_interval*1.05,거대 짐승의 뼈로 만든 무거운 도끼,sharp_edge,earth_slam,
+rage_axe,분노의 쌍날도끼,,axe,epic,false,1.2,1,#ff5a3a,damage*1.45;attack_range+0.3,휘두를수록 붉게 달아오르는 쌍날 도끼,quick_hands,whirl,bloodlust
+iron_spear,쇠창,lancer,spear,common,true,1.0,1,#ffffff,,곧고 긴 기본 쇠창,long_reach,,
+tide_trident,파도 삼지창,,spear,rare,false,1.05,1,#7fe6ff,attack_range+0.5;pierce+1,바다의 기운이 서린 삼지창,piercing,ring_shot,
+dragon_lance,용기사의 창,,spear,epic,false,1.15,0.87,#5fffd0,damage*1.3;attack_range+0.7,용의 비늘로 감싼 날카로운 기창,long_reach,shadow_step,lightning
+war_mace,전투 철퇴,paladin,hammer,common,true,1.0,1,#ffffff,,단단한 강철 머리의 철퇴,thick_skin,,
+sun_hammer,태양 망치,,hammer,rare,false,1.1,1,#ffd76a,damage*1.2;max_hp+30,태양 문장이 빛나는 성기사의 망치,thick_skin,holy_light,
+judgement,심판의 성망치,,hammer,legend,false,1.2,1,#fff0a0,damage*1.5;max_hp+40,내려치면 빛의 파문이 이는 성망치,sharp_edge,earth_slam,meteor
+twin_dagger,단검,assassin,dagger,common,true,1.0,1,#ffffff,,가볍고 빠른 기본 단검,quick_hands,,
+venom_kris,독사 크리스,,dagger,rare,false,1.05,1.08,#9dff6a,attack_interval*0.88,물결 모양 날에 독이 스민 단검,quick_hands,shadow_step,
+shadow_fang,그림자 송곳니,,dagger,epic,false,1.1,1.1,#a77bff,damage*1.25;attack_interval*0.85,그림자에서 뽑아 든 보랏빛 단검,swift_feet,shadow_step,bloodlust
+holy_wand,성수 완드,priest,wand,common,true,1.0,1,#ffffff,,끝에 맑은 성수 구슬이 달린 완드,long_reach,,
+angel_rod,천사의 홀,,wand,rare,false,1.05,1,#bff4ff,projectile_speed*1.2;max_hp+20,작은 날개 장식이 달린 홀,thick_skin,prayer,
+seraph_wand,세라핌 완드,,wand,legend,false,1.1,1,#ffffff,projectile_count+1;damage*1.15,여섯 날개의 빛을 품은 완드,multishot,holy_light,prayer
+dark_staff,어둠의 지팡이,warlock,staff,common,true,1.0,1,#ffffff,,보랏빛 구슬을 얹은 기본 지팡이,piercing,,
+skull_staff,해골 지팡이,,staff,rare,false,1.05,1,#c88aff,damage*1.2;pierce+1,눈에서 보랏빛이 새는 해골 지팡이,piercing,void_burst,
+void_scepter,공허의 홀,,staff,epic,false,1.15,1,#9a5cff,damage*1.35;projectile_count+1,공허의 균열을 담은 검보라 홀,multishot,void_burst,star_rain
+ice_wand,얼음 완드,frost_witch,wand,common,true,1.0,1.14,#ffffff,,끝에 얼음 조각이 박힌 완드,long_reach,,
+snow_crystal,눈꽃 결정봉,,wand,rare,false,1.05,1.3,#bfefff,attack_interval*0.9;projectile_speed*1.1,눈꽃 결정이 피어난 봉,quick_hands,chill_touch,
+glacier_heart,빙하의 심장,,wand,epic,false,1.1,1,#7fd8ff,damage*1.3;projectile_count+1,얼어붙은 심장을 품은 완드,multishot,frost_nova,chill_touch
+oak_branch,참나무 가지,druid,staff,common,true,1.0,1,#ffffff,,잎이 돋아난 살아 있는 지팡이,thick_skin,,
+bloom_staff,꽃피는 지팡이,,staff,rare,false,1.05,1,#b6ff9a,max_hp+25;projectile_speed*1.1,끝에 꽃이 피어나는 지팡이,thick_skin,thorns,
+world_tree,세계수의 가지,,staff,legend,false,1.15,1,#8fff7a,damage*1.3;pierce+2,세계수에서 떨어진 신성한 가지,piercing,thorns,prayer
+ember_staff,불씨 지팡이,pyromancer,staff,common,true,1.0,1,#ffffff,,끝에서 불씨가 피어오르는 지팡이,sharp_edge,,
+phoenix_staff,불사조 지팡이,,staff,rare,false,1.05,1,#ffb35a,damage*1.2;attack_interval*0.95,불사조 깃털로 장식한 지팡이,sharp_edge,fireball,
+inferno_core,겁화의 핵,,staff,epic,false,1.15,1,#ff6a2a,damage*1.45;projectile_count+1,타오르는 태양 조각을 품은 지팡이,multishot,fireball,meteor

@@ -100,5 +100,5 @@ boot.tscn ──(Boot.fatal_problems 없음)──▶ lobby.tscn ──[출전! 
 - 새 화면 추가: `scenes/<이름>.tscn` + `game/app/<이름>.gd` (루트 Control 에 `theme = UiTheme.get_theme()`) → `Routes` 에 경로 → 부팅 검사(`Routes.ALL`)와 테스트가 파일 존재를 확인.
 - 디자인: 색·글자 크기·버튼/패널 모양은 `UiTheme` 한 곳. 주요 행동 버튼은 `UiTheme.primary()`(금색) — 화면마다 하나만.
 - 로비 탭(하단 순서): 캐릭터 · 타워(조합) · **전투**(가운데, 처음 탭, 뒤로 가기의 목적지) · 무기 · 뽑기(상점 포함). 탭을 바꿔도 장면은 그대로이고 페이지만 바뀐다.
-  새 탭 기능을 열 때: `game/app/pages/<탭>_page.gd` 를 만들고 `Lobby._build_pages` 에서 `ComingSoonPage` 대신 넣는다.
+  새 탭 기능을 열 때: `game/app/pages/<탭>_page.gd` 를 만들고 `Lobby._build_pages` 의 `_pages` 에 넣는다.
 - 재화: `Profile` 의 `wallet` — coins(판에서 번 골드가 쌓임), gems(유료). 바꾸는 곳은 `Profile._add_currency` 한 곳, 바뀌면 `currency_changed` 신호.

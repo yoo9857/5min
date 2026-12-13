@@ -14,22 +14,29 @@ var half_size := Vector2(11, 19)
 var camera_range := Rect2(-8, -8, 16, 16)
 var road_width := 2.4
 var road_smooth := 1
+## 그리는 길 폭 배율 (맵 json road_scale): 큰길(관문 → 마법진 최단 길) · 샛길. 바닥 그림과 몬스터가 걷는 줄이 같은 값을 쓴다
+var main_scale := 1.1
+var side_scale := 0.72
 var gates: Dictionary = {}
 var nodes: Dictionary = {}
 var core_node := ""
-## 길: [{ from, to, points: PackedVector2Array(from → to 곡선), length }]
+## 길: [{ from, to, points: PackedVector2Array(from → to 곡선), length, main(관문 → 마법진 최단 길에 드는 큰길인가) }]
 var edges: Array[Dictionary] = []
 var _adj: Dictionary = {}
 var _dist: Dictionary = {}
 ## 지형 원본 (강·다리·여울·숲·언덕·동굴). 그리는 쪽(MapView)과 2단계 지형 규칙이 같이 읽는다.
 var terrain: Dictionary = {}
+var lighting: Dictionary = {}
 var _hills: Array[Vector4] = []
 var _roll := FastNoiseLite.new()
 var _river_pts := PackedVector2Array()
 var _bridge_cache: Array[Dictionary] = []
 var _height_grid := PackedFloat32Array()
+var _bed_grid := PackedFloat32Array()
 var _height_origin := Vector2.ZERO
 var _height_size := Vector2i.ZERO
+## 걷는 줄이 그려진 길 반폭에서 차지하는 비율 (map_guide.py 의 WIDTH_WOBBLE 로 좁아지는 곳 + 몸 폭 여유)
+const WALK_INSET := 0.75
 const HEIGHT_CELL := 0.5
 const ROLL_AMPLITUDE := 0.55
 const ROLL_FREQUENCY := 0.045
@@ -59,16 +66,24 @@ static func from_dict(d: Dictionary, p_map_id := "") -> MapLayout:
 		m.camera_range = Rect2(cx.x, cz.x, cx.y - cx.x, cz.y - cz.x)
 	m.road_width = maxf(0.5, float(d.get("road_width", m.road_width)))
 	m.road_smooth = clampi(int(d.get("road_smooth", 1)), 1, 16)
+	var scale: Variant = d.get("road_scale")
+	if scale is Dictionary:
+		m.main_scale = clampf(float((scale as Dictionary).get("main", m.main_scale)), 0.2, 2.0)
+		m.side_scale = clampf(float((scale as Dictionary).get("side", m.side_scale)), 0.2, 2.0)
 	m._load_network(d)
 	m._load_gates(d.get("gates", {}))
+	m._mark_main_roads()
 	m._roll.seed = 7
 	m._roll.frequency = ROLL_FREQUENCY
 	m._river_pts = m.river_path()
-	m._bridge_cache = m.bridges()
 	var ext: Variant = m.terrain.get("extent")
 	var extent := _vec2(ext, m.half_size + Vector2(3, 3)) + Vector2(RIDGE_WIDTH, RIDGE_WIDTH)
 	m._build_height_grid(extent)
 	return m
+
+
+func tone(key: String, fallback: Color) -> Color:
+	return Color.from_string(str(lighting.get(key, "")), fallback)
 
 
 func _load_network(d: Dictionary) -> void:
@@ -93,7 +108,7 @@ func _load_network(d: Dictionary) -> void:
 		for i: int in pts.size() - 1:
 			length += pts[i].distance_to(pts[i + 1])
 		var index := edges.size()
-		edges.append({ "from": r["from"], "to": r["to"], "points": pts, "length": length })
+		edges.append({ "from": r["from"], "to": r["to"], "points": pts, "length": length, "main": false })
 		for pair: Array in [[r["from"], r["to"], false], [r["to"], r["from"], true]]:
 			if not _adj.has(pair[0]):
 				_adj[pair[0]] = []
@@ -133,11 +148,39 @@ func _load_gates(raw_gates: Variant) -> void:
 
 ## 관문 → 마법진 경로 하나 (곡선 점 목록). 갈림목마다 마법진에 가까워지는 길 중에서 고르되, 그 길로 가면 남는 거리가 짧을수록 자주 고른다.
 func route(gate_id: String, rng: RandomNumberGenerator) -> PackedVector2Array:
+	return _walk(gate_id, rng)["points"]
+
+
+## 몬스터 한 마리가 실제로 걷는 줄: 경로를 옆으로 side(-1..1) × 그 구간의 걷는 반폭만큼 민다.
+## 큰길은 넓게, 샛길은 좁게 — 그려진 흙길 밖(풀밭)으로 벗어나지 않는다.
+func march(gate_id: String, rng: RandomNumberGenerator, side: float) -> PackedVector2Array:
+	var walk := _walk(gate_id, rng)
+	var src: PackedVector2Array = walk["points"]
+	var halves: PackedFloat32Array = walk["halves"]
 	var out := PackedVector2Array()
+	for i: int in src.size():
+		var dir_in := (src[i] - src[i - 1]).normalized() if i > 0 else Vector2.ZERO
+		var dir_out := (src[i + 1] - src[i]).normalized() if i < src.size() - 1 else Vector2.ZERO
+		var dir := (dir_in + dir_out).normalized()
+		if dir == Vector2.ZERO:
+			dir = dir_in if dir_in != Vector2.ZERO else dir_out
+		out.append(src[i] + Vector2(-dir.y, dir.x) * clampf(side, -1.0, 1.0) * halves[i])
+	return out
+
+
+## 이 길에서 몬스터가 중심선에서 벗어날 수 있는 가장 먼 거리 (그려진 폭이 출렁여 좁아지는 곳에서도 흙길 안)
+func walk_half(edge: Dictionary) -> float:
+	return road_width * (main_scale if bool(edge.get("main", false)) else side_scale) * 0.5 * WALK_INSET
+
+
+func _walk(gate_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var out := PackedVector2Array()
+	var halves := PackedFloat32Array()
 	if not gates.has(gate_id):
-		return out
+		return { "points": out, "halves": halves }
 	var cur: String = gates[gate_id]["node"]
 	out.append(nodes[cur])
+	halves.append(0.0)
 	for step: int in nodes.size():
 		if cur == core_node:
 			break
@@ -155,9 +198,32 @@ func route(gate_id: String, rng: RandomNumberGenerator) -> PackedVector2Array:
 		if link["reversed"]:
 			pts = pts.duplicate()
 			pts.reverse()
-		out.append_array(pts.slice(1))
+		var half := walk_half(edges[link["edge"]])
+		if halves.size() == 1:
+			halves[0] = half
+		halves[halves.size() - 1] = minf(halves[halves.size() - 1], half)
+		for i: int in range(1, pts.size()):
+			out.append(pts[i])
+			halves.append(half)
 		cur = link["to"]
-	return out
+	return { "points": out, "halves": halves }
+
+
+## 큰길 표시: 관문마다 마법진까지 가장 짧은 길에 든 길 (tools/art/map_guide.py 의 main_roads 와 같은 규칙)
+func _mark_main_roads() -> void:
+	for id: String in gates:
+		var cur: String = gates[id]["node"]
+		for step: int in nodes.size():
+			if cur == core_node or not _dist.has(cur):
+				break
+			var best: Dictionary = {}
+			for link: Dictionary in _adj.get(cur, []):
+				if _dist.has(link["to"]) and (best.is_empty() or float(link["length"]) + float(_dist[link["to"]]) < float(best["length"]) + float(_dist[best["to"]])):
+					best = link
+			if best.is_empty():
+				break
+			edges[best["edge"]]["main"] = true
+			cur = best["to"]
 
 
 static func _pick_weighted(weights: Array[float], rng: RandomNumberGenerator) -> int:
@@ -170,10 +236,6 @@ static func _pick_weighted(weights: Array[float], rng: RandomNumberGenerator) ->
 		if r <= 0.0:
 			return i
 	return weights.size() - 1
-
-
-func distance_to_core(node: String) -> float:
-	return float(_dist.get(node, INF))
 
 
 func road_polylines() -> Array[PackedVector2Array]:
@@ -243,35 +305,64 @@ func river_width() -> float:
 	return float((river as Dictionary).get("width", 2.0)) if river is Dictionary else 0.0
 
 
-## 길이 강을 건너는 곳마다 다리: [{ center: Vector2, dir: 길 방향 단위벡터 }]
+## 실제 강둑에서 양쪽 길이와 상판 높이를 재서 지형·보행·구조물이 함께 사용한다.
 func bridges() -> Array[Dictionary]:
+	return _bridge_cache
+
+
+func _measure_bridges() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var river := river_path()
+	var river := _river_pts
 	for e: Dictionary in edges:
 		var path: PackedVector2Array = e["points"]
 		for i: int in path.size() - 1:
 			for j: int in river.size() - 1:
 				var hit: Variant = Geometry2D.segment_intersects_segment(path[i], path[i + 1], river[j], river[j + 1])
 				if hit is Vector2:
-					out.append({ "center": hit, "dir": (path[i + 1] - path[i]).normalized() })
+					var center: Vector2 = hit
+					if out.any(func(b: Dictionary) -> bool: return center.distance_to(b["center"]) < HEIGHT_CELL):
+						continue
+					var dir := (path[i + 1] - path[i]).normalized()
+					var back := _bank_distance(center, -dir)
+					var front := _bank_distance(center, dir)
+					var deck := maxf(ground_height_at(center - dir * back), ground_height_at(center + dir * front)) + 0.08
+					out.append({ "center": center, "dir": dir, "back": back, "front": front, "deck": deck })
 	return out
+
+
+func _bank_distance(center: Vector2, dir: Vector2) -> float:
+	var dist := river_width() * 0.5
+	while dist < river_width() * 2.0 + BANK_SLOPE and ground_height_at(center + dir * dist) < 0.02:
+		dist += HEIGHT_CELL * 0.5
+	return dist + HEIGHT_CELL * 0.5
 
 
 ## 땅 높이 (미리 계산한 격자에서 쌍선형 보간). 유닛·소품·바닥 메시가 모두 이 값을 쓴다.
 func height_at(p: Vector2) -> float:
 	if _height_grid.is_empty():
 		return _raw_height(p)
+	return _sample(_height_grid, p)
+
+
+## 바닥 메시의 높이: height_at 과 같되 다리 밑은 메우지 않는다 (강물이 다리 아래로 이어져 흐르게). 유닛은 height_at(다리 상판 높이)으로 걷는다.
+func ground_height_at(p: Vector2) -> float:
+	if _bed_grid.is_empty():
+		return height_at(p)
+	return _sample(_bed_grid, p)
+
+
+func _sample(grid: PackedFloat32Array, p: Vector2) -> float:
 	var g := (p - _height_origin) / HEIGHT_CELL
 	var x0 := clampi(floori(g.x), 0, _height_size.x - 2)
 	var z0 := clampi(floori(g.y), 0, _height_size.y - 2)
 	var f := Vector2(clampf(g.x - x0, 0.0, 1.0), clampf(g.y - z0, 0.0, 1.0))
 	var i := z0 * _height_size.x + x0
-	var top := lerpf(_height_grid[i], _height_grid[i + 1], f.x)
-	var bottom := lerpf(_height_grid[i + _height_size.x], _height_grid[i + _height_size.x + 1], f.x)
+	var top := lerpf(grid[i], grid[i + 1], f.x)
+	var bottom := lerpf(grid[i + _height_size.x], grid[i + _height_size.x + 1], f.x)
 	return lerpf(top, bottom, f.y)
 
 
-## 높이 계산식 (격자를 만들 때만 씀): 완만한 기복 + 언덕 + 맵 가장자리 숲 능선 − 강·연못 물길. 다리 위와 길은 파지 않는다.
+## 둑 끝에서 지형의 기복이 한 칸 만에 사라지지 않도록 물길 깊이에 따라 서서히 낮춘다.
 func _raw_height(p: Vector2, river_dist := INF) -> float:
 	var h := (_roll.get_noise_2dv(p) * 0.5 + 0.5) * ROLL_AMPLITUDE
 	for c: Vector4 in _hills:
@@ -293,10 +384,7 @@ func _raw_height(p: Vector2, river_dist := INF) -> float:
 		if p.distance_to(Vector2(c.x, c.y)) < c.z:
 			cut = minf(cut, FORD_DEPTH)
 	if cut > 0.0:
-		for b: Dictionary in _bridge_cache:
-			if p.distance_to(b["center"]) < river_width() * 0.5 + 1.2:
-				return maxf(h, 0.0)
-		h = minf(h, 0.0) - cut
+		h = lerpf(h, minf(h, 0.0), smoothstep(0.0, FORD_DEPTH, cut)) - cut
 	return h
 
 
@@ -324,6 +412,24 @@ func _build_height_grid(extent: Vector2) -> void:
 		for x: int in _height_size.x:
 			var k := z * _height_size.x + x
 			_height_grid[k] = _raw_height(_height_origin + Vector2(x, z) * HEIGHT_CELL, river_dist[k])
+	_bed_grid = _height_grid.duplicate()
+	_bridge_cache = _measure_bridges()
+	for b: Dictionary in _bridge_cache:
+		var center: Vector2 = b["center"]
+		var dir: Vector2 = b["dir"]
+		var half := road_width * main_scale * 0.5 + 0.26
+		var span := Vector2.ONE * (maxf(b["back"], b["front"]) + half + HEIGHT_CELL)
+		var lo := ((center - span - _height_origin) / HEIGHT_CELL).floor()
+		var hi := ((center + span - _height_origin) / HEIGHT_CELL).ceil()
+		for z: int in range(maxi(0, int(lo.y)), mini(_height_size.y, int(hi.y) + 1)):
+			for x: int in range(maxi(0, int(lo.x)), mini(_height_size.x, int(hi.x) + 1)):
+				var k := z * _height_size.x + x
+				var offset := _height_origin + Vector2(x, z) * HEIGHT_CELL - center
+				var along := offset.dot(dir)
+				var beyond := maxf(along - float(b["front"]), -along - float(b["back"]))
+				var edge := maxf(beyond, absf(offset.cross(dir)) - half)
+				if edge < HEIGHT_CELL:
+					_height_grid[k] = lerpf(float(b["deck"]), _bed_grid[k], smoothstep(0.0, HEIGHT_CELL, edge))
 
 
 func is_valid() -> bool:
@@ -378,10 +484,6 @@ static func lane_offset(src: PackedVector2Array, lane: float) -> PackedVector2Ar
 	return out
 
 
-func clamp_point(p: Vector2) -> Vector2:
-	return Vector2(clampf(p.x, -half_size.x, half_size.x), clampf(p.y, -half_size.y, half_size.y))
-
-
 func move_bounds() -> Rect2:
 	return Rect2(-half_size, half_size * 2.0)
 
@@ -396,6 +498,7 @@ static func _vec2(v: Variant, fallback: Vector2) -> Vector2:
 ## 막힘 = 맵 바깥 · 길(관문 밖 연장 포함) · 강 · 연못 · 여울 · 광장 · 동굴 · 숲. 여유 폭은 balance placement.
 enum Block { OK, OUTSIDE, ROAD, WATER, PLAZA, FOREST }
 const PLACE_CELL := 0.5
+const LANDMARK_CLEAR := 1.75
 var _place: PackedByteArray = PackedByteArray()
 var _place_origin := Vector2.ZERO
 var _place_size := Vector2i.ZERO
@@ -422,6 +525,8 @@ func configure_placement(cfg: Dictionary) -> void:
 			_paint_dot(Vector2(c.x, c.y), c.z + water, Block.WATER)
 	for c: Vector4 in circles("forests"):
 		_paint_dot(Vector2(c.x, c.y), c.z, Block.FOREST)
+	for at: Vector2 in points(terrain.get("landmarks", [])):
+		_paint_dot(at, LANDMARK_CLEAR, Block.FOREST)
 	for key: String in ["plaza", "cave"]:
 		var raw: Variant = terrain.get(key)
 		if raw is Array and (raw as Array).size() >= 3:

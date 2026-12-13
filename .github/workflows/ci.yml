@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 린트 도구 준비 (글꼴에 없는 글자 검사용)
+        run: python3 -m pip install --quiet fonttools
+
       - name: 린트 (프로젝트 규칙)
         run: python3 tools/lint.py
 

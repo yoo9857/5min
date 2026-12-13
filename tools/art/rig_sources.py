@@ -12,6 +12,9 @@ WEAPON_META = ROOT / "art/weapons/weapons.json"
 RUN_DIRS = ["down_right", "down", "down_left", "left", "up_left", "up", "up_right", "right"]
 RUN_BASE = 100
 RUN_SLOT = 20
+## 방향 공격 세트(art/sprites/<직업>_attack/<방향>/, hero_attack.py)의 프레임 번호: ATTACK_BASE + 방향 순서 × ATTACK_SLOT + 장 번호
+ATTACK_BASE = 300
+ATTACK_SLOT = 10
 
 
 def frame_paths(cls: str) -> list[Path]:
@@ -41,22 +44,39 @@ def starter_of(cls: str) -> dict:
     sys.exit(f"{cls} 의 기본 무기(weapons.csv starter=true) 없음")
 
 
+## 지문에 넣을 때 줄바꿈을 LF 로 맞추는 글자 파일 — Windows 에서 CRLF 로 쓴 파일을 git 이 LF 로 바꿔 올리면,
+## 같은 재료인데 다른 컴퓨터(macOS · CI)에서 지문이 달라져 lint hero-rig 가 "몸 세트가 예전 것"이라고 잘못 잡았다
+TEXT_SUFFIXES = {".json", ".csv", ".txt"}
+
+
+def _material(f: Path) -> bytes:
+    b = f.read_bytes()
+    return b.replace(b"\r\n", b"\n") if f.suffix in TEXT_SUFFIXES else b
+
+
 def sources_md5(cls: str) -> str:
-    """몸 세트를 만든 재료(무장 프레임 · 생성 그림 · 기본 무기 이음점)의 지문 — 재료가 바뀌었는데 process 를 안 돌리면 lint 가 잡는다."""
+    """몸 세트를 만든 재료(무장 프레임 · 생성 그림 · 기본 무기 이음점)의 지문 — 재료가 바뀌었는데 process 를 안 돌리면 lint 가 잡는다.
+    글자 파일은 줄바꿈과 무관하게 (_material)."""
     h = hashlib.md5()
     raw = RAW / f"{cls}_body"
     files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("face_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
     for f in files:
         h.update(f.name.encode())
-        h.update(f.read_bytes())
+        h.update(_material(f))
     h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
-    for f in run_sets(cls):
+    for f in run_sets(cls) + attack_sets(cls):
         h.update(f.parent.name.encode())
-        h.update(f.read_bytes())
+        h.update(_material(f))
     return h.hexdigest()
 
 
 def run_sets(cls: str) -> list[Path]:
     """그 직업의 달리기 세트 run.json 들 (방향 순서대로)"""
     found = {f.parent.name: f for f in (SPRITES / f"{cls}_run").glob("*/run.json")}
+    return [found[d] for d in RUN_DIRS if d in found]
+
+
+def attack_sets(cls: str) -> list[Path]:
+    """그 직업의 방향 공격 세트 attack.json 들 (방향 순서대로)"""
+    found = {f.parent.name: f for f in (SPRITES / f"{cls}_attack").glob("*/attack.json")}
     return [found[d] for d in RUN_DIRS if d in found]

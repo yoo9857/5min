@@ -2,7 +2,7 @@
  "name": "mage_body",
  "frame_w": 600,
  "frame_h": 580,
- "frame_count": 14,
+ "frame_count": 17,
  "pivot": "bottom_center",
  "anims": {
   "idle": {
@@ -65,9 +65,30 @@
    "fps": 1,
    "loop": true
   },
-  "pose": {
+  "idle_left": {
    "frames": [
     13
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_up_left": {
+   "frames": [
+    14
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_down_left": {
+   "frames": [
+    15
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "pose": {
+   "frames": [
+    16
    ],
    "fps": 8,
    "loop": false
@@ -84,6 +105,9 @@
   9,
   10,
   11,
-  12
+  12,
+  13,
+  14,
+  15
  ]
 }

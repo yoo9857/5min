@@ -11,12 +11,17 @@ signal circle_destroyed
 signal player_hp_changed(current: float, maximum: float)
 signal player_downed(player: Node)
 
+## 몬스터가 피해를 입을 때마다 (연출 · 소리용). crit = 타워 치명타
+signal monster_hit(position: Vector3, amount: float, crit: bool)
 signal monster_killed(monster_id: String, position: Vector3, gold: int)
+## 용사 · 무기의 자동 스킬이 터졌다 (SkillRunner → BattleFx)
+signal hero_skill_fired(skill_id: String, position: Vector3, radius: float)
 signal boss_spawned(monster_id: String)
 signal boss_hp_changed(current: float, maximum: float)
 signal wave_started(label: String)
-## warnings: [{ name: 관문 이름, position: 관문 월드 위치 }], lead_sec: 웨이브 시작까지 남은 초
+## warnings: [{ id, name: 관문 이름, position: 관문 월드 위치 }], lead_sec: 웨이브 시작까지 남은 초
 signal gate_warning(warnings: Array[Dictionary], lead_sec: float)
+signal gate_spawned(gate_id: String)
 
 
 signal gold_changed(gold: int)

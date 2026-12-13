@@ -1,0 +1,72 @@
+{
+	"_comment": "효과음 목록. 소리는 사람이 녹음한 파일이 아니라 recipe 로 합성한다: python tools/audio/gen_sfx.py → art/audio/sfx/<이름>.wav. 게임(game/audio/sfx.gd, autoload Sfx)이 이 목록을 읽어 Sfx.play(\"이름\") 으로 튼다. volume_db = 크기, min_gap_sec = 같은 소리를 다시 틀 수 있는 최소 간격(수십 마리가 한꺼번에 맞아도 시끄럽지 않게), pitch_jitter = 틀 때마다 높낮이를 ±이만큼 흔듦. recipe: wave(sine · square · saw · triangle), from → to(Hz, 미끄러짐), sec, noise(잡음 섞는 비율 0..1), notes([[Hz, 초], …] 가 있으면 음을 차례로, 0Hz = 쉼), lowpass(Hz, 0 = 끔). 목록 · 파일 · 코드에서 쓰는 이름이 어긋나면 tools/lint.py 의 sfx 규칙이 잡는다.",
+	"_layers": "소환 효과음은 sec 초 동안 여러 악기(voice)를 겹친다. at 초부터 hz 음을 step 초 간격으로 연주(0 = 화음). gain = 상대 크기, rise = 차오르는 시간, decay = 이후 여운이 잦아드는 시간. pan = 좌우 위치(-1..1), spread = 음마다 엇갈리는 좌우 폭, room = 성소 잔향의 양, quiet_sec = 끝에 남길 정적(전체 sec 안에 포함).",
+	"dir": "res://art/audio/sfx/",
+	"voices": 10,
+	"sounds": {
+		"hit":        { "volume_db": -17, "min_gap_sec": 0.07, "pitch_jitter": 0.15, "recipe": { "wave": "square", "from": 240, "to": 110, "sec": 0.07, "noise": 0.45, "lowpass": 3200 } },
+		"crit":       { "volume_db": -11, "min_gap_sec": 0.1, "pitch_jitter": 0.06, "recipe": { "wave": "square", "from": 620, "to": 1180, "sec": 0.13, "noise": 0.25, "lowpass": 5200 } },
+		"kill":       { "volume_db": -13, "min_gap_sec": 0.08, "pitch_jitter": 0.12, "recipe": { "wave": "sine", "from": 540, "to": 130, "sec": 0.17, "noise": 0.3, "lowpass": 4200 } },
+		"build":      { "volume_db": -9, "min_gap_sec": 0.1, "pitch_jitter": 0.0, "recipe": { "wave": "triangle", "notes": [[196, 0.06], [294, 0.06], [392, 0.16]], "noise": 0.2, "lowpass": 3600 } },
+		"deny":       { "volume_db": -12, "min_gap_sec": 0.4, "pitch_jitter": 0.0, "recipe": { "wave": "square", "from": 190, "to": 140, "sec": 0.16, "noise": 0.05, "lowpass": 1800 } },
+		"click":      { "volume_db": -14, "min_gap_sec": 0.03, "pitch_jitter": 0.04, "recipe": { "wave": "sine", "from": 920, "to": 680, "sec": 0.045, "noise": 0.08, "lowpass": 0 } },
+		"warn":       { "volume_db": -10, "min_gap_sec": 1.0, "pitch_jitter": 0.0, "recipe": { "wave": "square", "notes": [[440, 0.11], [0, 0.05], [440, 0.11], [0, 0.05], [587, 0.2]], "noise": 0.0, "lowpass": 2600 } },
+		"boss":       { "volume_db": -7, "min_gap_sec": 2.0, "pitch_jitter": 0.0, "recipe": { "wave": "saw", "from": 120, "to": 62, "sec": 0.9, "noise": 0.25, "lowpass": 900 } },
+		"circle_hit": { "volume_db": -10, "min_gap_sec": 0.35, "pitch_jitter": 0.08, "recipe": { "wave": "sine", "from": 150, "to": 58, "sec": 0.26, "noise": 0.35, "lowpass": 1400 } },
+		"hurt":       { "volume_db": -11, "min_gap_sec": 0.25, "pitch_jitter": 0.08, "recipe": { "wave": "saw", "from": 320, "to": 150, "sec": 0.15, "noise": 0.2, "lowpass": 2400 } },
+		"supply":     { "volume_db": -9, "min_gap_sec": 1.0, "pitch_jitter": 0.0, "recipe": { "wave": "sine", "notes": [[523, 0.08], [659, 0.08], [784, 0.08], [1047, 0.24]], "noise": 0.0, "lowpass": 0 } },
+		"win":        { "volume_db": -7, "min_gap_sec": 2.0, "pitch_jitter": 0.0, "recipe": { "wave": "triangle", "notes": [[523, 0.12], [659, 0.12], [784, 0.12], [1047, 0.14], [784, 0.1], [1047, 0.42]], "noise": 0.0, "lowpass": 0 } },
+		"lose":       { "volume_db": -7, "min_gap_sec": 2.0, "pitch_jitter": 0.0, "recipe": { "wave": "triangle", "notes": [[392, 0.2], [330, 0.2], [262, 0.2], [196, 0.5]], "noise": 0.0, "lowpass": 2200 } },
+		"gacha_charge": { "volume_db": -9, "min_gap_sec": 0.5, "pitch_jitter": 0.0, "recipe": {
+			"sec": 1.25, "quiet_sec": 0.11, "room": 0.15, "layers": [
+				{ "voice": "drum", "hz": [110], "gain": 0.65, "decay": 0.33 },
+				{ "voice": "glass", "hz": [587.33, 880], "gain": 0.48, "step": 0.072, "decay": 0.78, "spread": 0.38 },
+				{ "voice": "strings", "hz": [146.83, 220, 329.63, 440], "gain": 0.25, "rise": 0.95, "decay": 1.1, "spread": 0.44 },
+				{ "voice": "air", "hz": [370, 1650, 5250], "gain": 0.13, "step": 0.22, "rise": 0.64, "decay": 1.1, "spread": 0.64 },
+				{ "voice": "glass", "hz": [440, 659.26, 880, 1174.66, 1318.51, 1760], "gain": 0.34, "at": 0.26, "step": 0.136, "rise": 0.025, "decay": 0.55, "spread": 0.54 }
+			]
+		} },
+		"gacha_burst": { "volume_db": -7, "min_gap_sec": 0.3, "pitch_jitter": 0.0, "recipe": {
+			"sec": 0.77, "room": 0.23, "layers": [
+				{ "voice": "drum", "hz": [73.42], "gain": 1.2, "decay": 0.55 },
+				{ "voice": "air", "hz": [3200, 640], "gain": 0.32, "step": 0.018, "decay": 0.36, "spread": 0.32 },
+				{ "voice": "strings", "hz": [146.83, 220, 440], "gain": 0.30, "rise": 0.03, "decay": 0.55, "spread": 0.42 },
+				{ "voice": "glass", "hz": [587.33, 1174.66, 1760, 2349.32], "gain": 0.36, "step": 0.028, "decay": 0.73, "spread": 0.61 }
+			]
+		} },
+		"gacha_card": { "volume_db": -14, "min_gap_sec": 0.04, "pitch_jitter": 0.025, "recipe": {
+			"sec": 0.2, "room": 0.09, "layers": [
+				{ "voice": "air", "hz": [2400], "gain": 0.32, "rise": 0.012, "decay": 0.075 },
+				{ "voice": "drum", "hz": [220], "gain": 0.63, "decay": 0.065 },
+				{ "voice": "glass", "hz": [880, 1318.51], "gain": 0.35, "at": 0.014, "step": 0.014, "decay": 0.19, "spread": 0.24 }
+			]
+		} },
+		"gacha_rare": { "volume_db": -6, "min_gap_sec": 0.2, "pitch_jitter": 0.0, "recipe": {
+			"sec": 1.1, "room": 0.19, "layers": [
+				{ "voice": "drum", "hz": [73.42], "gain": 0.9, "decay": 0.52 },
+				{ "voice": "air", "hz": [1950, 6200], "gain": 0.15, "step": 0.06, "decay": 0.52, "spread": 0.66 },
+				{ "voice": "strings", "hz": [146.83, 220, 293.66, 369.99], "gain": 0.33, "rise": 0.10, "decay": 1.2, "spread": 0.54 },
+				{ "voice": "glass", "hz": [587.33, 880, 1174.66, 1479.98, 1760], "gain": 0.58, "step": 0.06, "decay": 0.93, "spread": 0.52 }
+			]
+		} },
+		"gacha_seal": { "volume_db": -9, "min_gap_sec": 0.2, "pitch_jitter": 0.0, "recipe": {
+			"sec": 0.65, "quiet_sec": 0.09, "room": 0.15, "layers": [
+				{ "voice": "drum", "hz": [110], "gain": 0.68, "decay": 0.28 },
+				{ "voice": "glass", "hz": [880, 1318.51], "gain": 0.46, "step": 0.034, "decay": 0.44, "spread": 0.47 },
+				{ "voice": "strings", "hz": [110, 220, 329.63], "gain": 0.35, "rise": 0.46, "decay": 0.75, "spread": 0.38 },
+				{ "voice": "air", "hz": [800, 4000], "gain": 0.16, "step": 0.09, "rise": 0.404, "decay": 0.52, "spread": 0.62 },
+				{ "voice": "glass", "hz": [659.26, 880, 1318.51], "gain": 0.27, "at": 0.12, "step": 0.07, "rise": 0.25, "decay": 0.48, "spread": 0.44 }
+			]
+		} },
+		"gacha_legend": { "volume_db": -5, "min_gap_sec": 0.2, "pitch_jitter": 0.0, "recipe": {
+			"sec": 1.5, "room": 0.22, "layers": [
+				{ "voice": "drum", "hz": [73.42], "gain": 1.2, "decay": 0.75 },
+				{ "voice": "air", "hz": [620, 3200, 7400], "gain": 0.18, "step": 0.032, "decay": 0.64, "spread": 0.59 },
+				{ "voice": "strings", "hz": [73.42, 146.83, 220, 293.66, 369.99], "gain": 0.37, "rise": 0.07, "decay": 1.74, "spread": 0.36 },
+				{ "voice": "strings", "hz": [440, 587.33, 739.99], "gain": 0.24, "rise": 0.36, "decay": 1.35, "spread": 0.72 },
+				{ "voice": "glass", "hz": [440, 587.33, 739.99, 880, 1174.66, 1479.98, 1760], "gain": 0.54, "step": 0.052, "decay": 1.03, "spread": 0.58 },
+				{ "voice": "glass", "hz": [1174.66, 2349.32], "gain": 0.42, "at": 0.48, "step": 0.025, "decay": 1.14, "spread": 0.46 }
+			]
+		} }
+	}
+}

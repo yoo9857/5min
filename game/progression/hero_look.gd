@@ -1,6 +1,6 @@
 ## 용사 겉모습 고르기 (docs/DESIGN_HERO_EQUIP.md 6장): 몸 · 얼굴 · 무기 세 겹을 한 사전으로 — 몸 프레임(art/sprites/<직업>_body),
 ## 리그(rig.json: 프레임마다 손 자리 · 머리 자리, 대표 머리들), 손에 든 무기 그림 이음점.
-## 몸 세트가 없으면 빈 사전 (게임은 도형으로 대신), 장착 무기 그림이 없으면 그 직업의 기본 무기, 그것도 없으면 맨손. 모두 warn_once 만.
+## 몸 세트가 없으면 빈 사전 (전투와 미리보기 모두 전신 초상을 사용), 장착 무기 그림이 없으면 그 직업의 기본 무기, 그것도 없으면 맨손.
 class_name HeroLook
 extends RefCounted
 
@@ -15,11 +15,9 @@ static var _held: Dictionary = {}
 static var _held_loaded := false
 
 
-## 그 용사가 지금 손에 드는 무기 id: 장착한 무기(그 용사 전용일 때) → 그 직업의 기본 무기. 없으면 "".
-static func worn(class_id: String, equipped_id: String) -> String:
-	var w: Dictionary = GameDB.weapons.get(equipped_id, {})
-	if equipped_id != "" and str(w.get("class", "")) == class_id:
-		return equipped_id
+## 그 용사가 그림에서 손에 드는 무기 id: 늘 그 직업의 기본 무기. 장착한 무기(equipped_id)는 능력치만 바꾸고 그림에는 나오지 않는다
+## (무기를 바꿀 때마다 용사마다 손 맞춤 그림이 필요하지 않게 — 무기 수가 용사 수와 상관없어진다). 없으면 "".
+static func worn(class_id: String, _equipped_id: String) -> String:
 	return GameDB.starter_weapon(class_id)
 
 
@@ -62,7 +60,8 @@ static func resolve(class_id: String, equipped_id: String) -> Dictionary:
 	var r := rig(class_id)
 	var body := class_id + BODY_SUFFIX
 	if r.is_empty() or SpriteVisual.frames_of(body).is_empty():
-		GameLog.warn_once("look-body:" + class_id, TAG, "'%s' 몸 세트 없음 → 도형 (tools/art/rig_heroes.py)" % class_id)
+		if portrait(class_id) == null:
+			GameLog.warn_once("look-body:" + class_id, TAG, "'%s' 몸 세트와 초상 없음 → 도형 (tools/art/rig_heroes.py)" % class_id)
 		return {}
 	var wid := worn(class_id, equipped_id)
 	var held := held_meta(wid)
@@ -84,10 +83,13 @@ static func body_texture(look: Dictionary, file: String) -> Texture2D:
 	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else null
 
 
-## 카드 초상 (art/sprites/<직업>_body/portrait.png: 몸 · 머리 · 기본 무기를 합친 대기 모습). 없으면 null
+## 카드 초상: 규격에 맞춘 art/sprites/portraits/<직업>.png (같은 캔버스 · 발바닥 · 머리 크기 — tools/art/portrait_norm.py, lint portrait)가 먼저,
+## 없으면 몸 세트의 portrait.png (몸 · 머리 · 기본 무기를 합친 대기 모습). 둘 다 없으면 null
 static func portrait(class_id: String) -> Texture2D:
-	var path := SPRITE_DIR + class_id + BODY_SUFFIX + "/portrait.png"
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+	for path: String in [SPRITE_DIR + "portraits/" + class_id + ".png", SPRITE_DIR + class_id + BODY_SUFFIX + "/portrait.png"]:
+		if ResourceLoader.exists(path):
+			return load(path) as Texture2D
+	return null
 
 
 static func held_texture(held: Dictionary) -> Texture2D:

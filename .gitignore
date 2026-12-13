@@ -9,3 +9,12 @@ Thumbs.db
 art/build/
 evidence/
 __pycache__/
+
+# 참고용으로 받은 그림 (출처 미확인 — 저장소 · 빌드에 넣지 않는다)
+art/story/raw/style_ref.png
+art/story/raw/style_ref.png.import
+art/gacha/raw/circle_ref.png
+art/gacha/raw/circle_ref.png.import
+
+# 옵시디언 개인 설정 (세계관 볼트)
+docs/world/.obsidian/

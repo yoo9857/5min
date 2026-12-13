@@ -1,0 +1,45 @@
+{
+	"_comment": "새 용사 카드 초상 (tools/art/gen_portraits.py). 기준 그림 = 검사 · 마법사 초상 (같은 화풍 · 비율 · 외곽선). look = 생김새, weapon = 기본 무기",
+	"heroes": {
+		"knight": {
+			"look": "a sturdy young knight boy in shiny silver plate armour with a blue tabard and a small round shield on his back, short blond hair, determined smile",
+			"weapon": "a plain steel longsword with a blue leather grip and a simple silver cross guard"
+		},
+		"berserker": {
+			"look": "a wild red-haired viking boy with a fur cape, leather straps and war paint on his cheeks, grinning fiercely",
+			"weapon": "a simple iron hand axe with a wooden handle wrapped in leather"
+		},
+		"lancer": {
+			"look": "a sleek teal-armoured lancer girl with a feathered helmet and a long ponytail, calm confident look",
+			"weapon": "a plain long iron spear with a wooden shaft and a leaf-shaped tip"
+		},
+		"paladin": {
+			"look": "a big-hearted paladin girl in white and gold armour with a sun emblem, short golden hair, kind smile",
+			"weapon": "a sturdy steel flanged mace with a leather-wrapped handle"
+		},
+		"assassin": {
+			"look": "a nimble assassin boy with a dark purple hood and scarf covering his mouth, sharp eyes, light leather armour",
+			"weapon": "a small plain steel dagger with a dark leather grip"
+		},
+		"priest": {
+			"look": "a gentle priestess girl in white and light blue robes with a halo-like circlet, long silver hair",
+			"weapon": "a short white wooden wand with a clear water-drop crystal on the tip"
+		},
+		"warlock": {
+			"look": "a mischievous warlock boy in a dark violet hooded robe with glowing purple runes, messy black hair",
+			"weapon": "a gnarled dark wooden staff with a small purple orb on top"
+		},
+		"frost_witch": {
+			"look": "a cool frost witch girl with an icy blue pointed hat, white fur collar and pale blue hair in twin buns",
+			"weapon": "a short pale wooden wand with a small ice shard on the tip"
+		},
+		"druid": {
+			"look": "a cheerful druid boy with a leaf and antler crown, green moss cloak and a small bird on his shoulder",
+			"weapon": "a living wooden staff made of a twisted oak branch with a few green leaves"
+		},
+		"pyromancer": {
+			"look": "a fiery pyromancer girl with flame-red hair, an orange and black robe with ember patterns and a confident smirk",
+			"weapon": "a dark wooden staff with a small glowing ember stone on top"
+		}
+	}
+}

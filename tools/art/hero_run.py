@@ -1,7 +1,7 @@
-"""용사 달리기 (docs/DESIGN_HERO_EQUIP.md 10장): 한 걸음 시트 + 빈 팔만 바꾼 시트 → 두 걸음 한 바퀴.
+"""용사 달리기 (docs/DESIGN_HERO_EQUIP.md 10장): 한 걸음 시트 + 다리 좌우 · 빈 팔을 바꾼 시트 → 두 걸음 한 바퀴.
 
   python tools/art/hero_run.py sheet   <class> <방향>    # 한 걸음 6장 시트 생성 → art/sprites/raw/<class>_body/run_<방향>_a.png
-  python tools/art/hero_run.py swap    <class> <방향>    # 그 시트에서 빈 팔만 반대로 고쳐 그림 → run_<방향>_b.png
+  python tools/art/hero_run.py swap    <class> <방향>    # 그 시트에서 다리 앞뒤 · 빈 팔을 바꿔 고쳐 그림 → run_<방향>_b.png
   python tools/art/hero_run.py build   <class> [방향…]   # 시트 → 프레임 · 리그 · 검수 → art/sprites/<class>_run/<방향>/ (frame_NN.png · run.json)
   python tools/art/hero_run.py preview <class> <방향>    # 그 용사의 무기마다 입혀 본 모습 → art/build/run_<class>_<방향>.png · _<무기>.webp
   다음: python tools/art/rig_heroes.py process <class>   # 검수를 통과한 달리기를 몸 세트에 합친다 (애니메이션 run · run_<방향>)
@@ -9,8 +9,8 @@
 왜 이렇게 만드나 (2026-12 시범에서 겪은 것):
 - 무기는 시트에 그리되 전체를 색 열쇠(body_prompts.json run.key)로 칠하게 한다. 그 색을 골라내 원래 무기 자리 · 각도를 읽고(rig_heroes.fit_weapon) 지운다
   → 프레임마다 "무기 지운 그림"을 따로 생성하지 않는다. 가는 막대를 쥐게 하면 쥔 손이 바뀌거나 양손에 그려졌다.
-- AI 에게 "좌우를 바꿔 한 걸음 더"를 시키면 둘째 걸음이 틀어진다 → 한 걸음만 그리고, 둘째 걸음은 그 시트에서 빈 팔만 고쳐 그리게 한다(swap).
-- 고쳐 그린 시트는 통째로 다시 그려져 얼굴 · 머리카락 · 몸 색이 달라진다 → 둘째 걸음 = 첫 걸음 그림 그대로 + 바뀐 팔 부분만(merge_arm).
+- AI 에게 "좌우를 바꿔 한 걸음 더"를 시키면 둘째 걸음이 틀어진다 → 한 걸음만 그리고, 둘째 걸음은 그 시트에서 다리 앞뒤 · 빈 팔만 고쳐 그리게 한다(swap). 팔만 바꾸면 같은 발만 앞으로 나간다.
+- 고쳐 그린 시트는 통째로 다시 그려져 얼굴 · 머리카락 · 몸 색이 달라진다 → 둘째 걸음 = 첫 걸음 그림 그대로 + 바뀐 다리 · 팔 부분만(merge_arm).
 - 머리는 장마다 조금씩 달라진다 → 대기와 같은 대표 머리 한 장을 모든 장에 씌운다(rig frames.N.head). 색은 규격색으로 고정(hero_spec).
 - 같은 손 모양인데 장마다 무기 앞뒤 판정 · 주먹 범위가 다르면 손잡이 끝이 생겼다 사라진다 → 달리기 전체에서 하나로.
 """
@@ -32,6 +32,9 @@ ROOT = R.ROOT
 from rig_sources import RUN_DIRS as DIRS  # noqa: E402 — 방향 순서 = 몸 세트에 합칠 때의 번호 자리
 ## 시트 한 장의 그림 수 · 줄 수 (한 걸음)
 STEP = 6
+# 걸음 안에서 게임에 안 쓰는 장: 낮아짐(1) = 디딤과 거의 같은 자세, 내딛기(5) = 다음 걸음 디딤과 같은 자세 → 걸음당 4장(디딤 · 지나감 · 박차기 · 뻗기), 한 바퀴 8장
+DROP_IN_STEP = (1, STEP - 1)
+ISLAND_SHARE = 0.05  # 몸 덩어리 대비 이보다 작은 떨어진 조각은 지운다 (↙ 망토 끝이 150~520px 로 끊겨 떠 있었다)
 ROWS = 2
 ## 색 열쇠로 볼 픽셀: 열쇠색과의 RGB 거리 이하, 또는 (열쇠색의 센 채널 − 약한 채널)이 이 값 이상 (가장자리의 탁한 열쇠색). 가장자리까지 넓힐 픽셀
 KEY_DIST = 95
@@ -41,6 +44,12 @@ KEY_GROW = 7
 GREEN_OVER = 30
 ## 놓기: 머리 너비를 재는 위 띠(키 비율), 발이 땅에서 뜰 수 있는 최대(px — 다리를 뻗는 장은 뜬다)
 HEAD_BAND = 0.3
+## 둘째 걸음 검수에서 상체로 보는 위쪽 비율 · 다리로 보는 아래쪽 비율 (키 기준)
+UPPER_SHARE = 0.55
+HEAD_K_TOL = 0.12  # 머리 폭으로 잰 배율이 키로 잰 배율과 이만큼 넘게 다르면 키를 쓴다
+LEG_SHARE = 0.3
+## 대표 머리 밖 그 장의 머리카락을 지울 때 머리카락 색으로 보는 거리 (Lab ΔE, 대표 머리 윗부분 중앙값 기준)
+HAIR_DE = 30.0
 MAX_FLOAT = 40
 ## 팔 합치기: 같은 자리로 보는 색 차이(ΔE) · 바뀐 것으로 보는 색 차이 · 바뀐 덩어리 최소 넓이(px) · 경계를 섞는 폭(px)
 ARM_SAME_DE = 14.0
@@ -61,12 +70,18 @@ QA = {
     "weapon_iou_min": 0.7,       # 무기 맞춤 (색 열쇠 자리 ↔ 기본 무기 그림 겹침)
     "head_score_min": 0.9,       # 대표 머리 맞춤
     "head_bob_max": 14,          # 머리 꼭대기 높이 범위 (px)
+    "bob_repeat_max": 4,         # 첫 걸음 ↔ 둘째 걸음 같은 장의 머리 높이 차 (px) — 두 걸음의 오르내림 박자가 같아야 (자연스러운 ↘ 는 1)
     "colour_drift_max": 3.0,     # 장 사이 부위 색 흔들림 (ΔE)
     "spec_de_max": H.TOL_DE,     # 규격색 대비 (ΔE)
     "change_max": 40,            # 앞 장과 다른 픽셀 (%)
-    "pair_diff_max": 6,          # 첫 걸음 ↔ 둘째 걸음 같은 장 (%)
+    "pair_diff_max": 30,         # 첫 걸음 ↔ 둘째 걸음 같은 장의 상체(위 UPPER_SHARE) 차이 (%) 가장 큰 장 — 넘으면 다른 사람 그림
+    "upper_vary_min": 3,         # 같은 상체 차이의 중앙값 — 0~2 면 둘째 걸음 상체가 첫 걸음을 베낀 것. 망토는 차분하게 뒤로 흘러야 해서(자연스러운 ↘ 가 8) 크게 요구하지 않는다
+    "leg_swap_min": 15,          # 첫 걸음 ↔ 둘째 걸음 같은 장의 다리(아래 LEG_SHARE) 차이 (%) — 작으면 다리가 안 바뀌어 같은 발만 앞으로 나간다
     "key_left_max": 10,          # 남은 열쇠색 픽셀
     "hand_step_max": 26,         # 이웃 장 사이 무기 손 자리 이동 (px) — 손이 순간이동하면 무기가 다른 손으로 넘어간 것
+    "height_min": 0.9,           # 달리는 몸 키 ÷ 그 방향 대기 키 (중앙값) — 방향마다 캐릭터 크기가 달라 보이면 안 된다
+    "height_max": 1.12,
+    "fist_span_min": 16,         # 무기 축을 따라 잰 주먹 길이 (px, 양쪽 합) — 작으면 주먹이 열쇠색 손잡이와 함께 지워져 손잡이가 통째로 드러난 것
 }
 
 
@@ -107,6 +122,11 @@ def sheet(cls: str, direction: str) -> None:
     ref = R._motion_ref(cls, [int(anims[name]["frames"][0])])
     cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), prompt_of(cls, direction), "--kind", "sprites", "--style", "char",
            "--aspect", "landscape", "--ref", str(ref)]
+    # 움직임 기준: 자연스럽다고 확인된 방향의 시트를 둘째 그림으로 — 보폭 · 머리 높낮이 · 망토 흐름을 장마다 따라 그리게
+    mref = plan_of(cls).get("motion_ref")
+    if mref and mref != direction and sheet_path(cls, mref, "a").exists():
+        cmd[3] += " " + plan_of(cls)["motion_ref_text"]
+        cmd += ["--ref", str(sheet_path(cls, mref, "a"))]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or r.stderr).strip())
 
@@ -118,7 +138,7 @@ def swap(cls: str, direction: str) -> None:
     if out.exists():
         sys.exit(f"이미 있음: {out.relative_to(ROOT)} (다시 뽑으려면 지운다)")
     plan = plan_of(cls)
-    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["arm_swap"].format(weapon=plan["weapon"]), "--kind", "edit",
+    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["arm_swap"].format(weapon=plan["weapon"], cloth=plan["cloth"]), "--kind", "edit",
            "--aspect", "landscape", "--ref", str(src)]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or r.stderr).strip())
@@ -145,8 +165,8 @@ def key_clash(cls: str, key: str) -> list[str]:
     return out
 
 
-def slice_sheet(path: Path, key: str) -> list[tuple[np.ndarray, np.ndarray, int]]:
-    """시트 → (그림 RGBA, 열쇠 마스크, 시트에서의 바닥 y) STEP 개, 줄 우선 · 왼→오"""
+def slice_sheet(path: Path, key: str, count: int = STEP, rows: int = ROWS) -> list[tuple[np.ndarray, np.ndarray, int]]:
+    """시트 → (그림 RGBA, 열쇠 마스크, 시트에서의 바닥 y) count 개, 줄 우선 · 왼→오 (공격 시트 hero_attack.py 도 쓴다)"""
     sheet_img = np.array(chroma_key(Image.open(path), despill=True).convert("RGBA"))
     raw = np.array(Image.open(path).convert("RGB")).astype(int)
     rod = key_mask(raw, key)
@@ -154,11 +174,11 @@ def slice_sheet(path: Path, key: str) -> list[tuple[np.ndarray, np.ndarray, int]
     sheet_img[:, :, 3] = np.where(shadow, 0, sheet_img[:, :, 3])
     alpha = (sheet_img[:, :, 3] > 40) | rod
     n, _, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(alpha.astype(np.uint8), np.ones((9, 9), np.uint8)), 8)
-    if n - 1 < STEP:
-        sys.exit(f"{path.name}: 그림이 {n - 1}개뿐 (필요 {STEP}) — 시트를 다시 뽑는다")
-    boxes = [stats[i][:4] for _, i in sorted([(stats[i][4], i) for i in range(1, n)], reverse=True)[:STEP]]
+    if n - 1 < count:
+        sys.exit(f"{path.name}: 그림이 {n - 1}개뿐 (필요 {count}) — 시트를 다시 뽑는다")
+    boxes = [stats[i][:4] for _, i in sorted([(stats[i][4], i) for i in range(1, n)], reverse=True)[:count]]
     h = sheet_img.shape[0]
-    boxes.sort(key=lambda b: ((b[1] + b[3] / 2) // (h / ROWS), b[0]))
+    boxes.sort(key=lambda b: ((b[1] + b[3] / 2) // (h / rows), b[0]))
     return [(sheet_img[y:y + bh, x:x + bw].copy(), rod[y:y + bh, x:x + bw], int(y + bh)) for (x, y, bw, bh) in boxes]
 
 
@@ -180,6 +200,13 @@ def _put(ref: np.ndarray, big: np.ndarray, rb: np.ndarray, x0: int, y0: int) -> 
 def _scaled(fig: np.ndarray, r: np.ndarray, k: float) -> tuple[np.ndarray, np.ndarray]:
     big = cv2.resize(fig, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
     return big, cv2.resize(r.astype(np.uint8), (big.shape[1], big.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
+
+
+def _band_diff(a: np.ndarray, b: np.ndarray, lo: float, hi: float) -> float:
+    """두 실루엣의 차이 (%) — a 의 키를 기준으로 위에서 lo~hi 비율 구간만"""
+    ys = np.nonzero(a.any(axis=1))[0]
+    y0, y1 = ys.min() + int((ys.max() - ys.min()) * lo), ys.min() + int((ys.max() - ys.min()) * hi) + 1
+    return 100.0 * (a[y0:y1] ^ b[y0:y1]).sum() / max(1, a[y0:y1].sum())
 
 
 def _lab(img: np.ndarray) -> np.ndarray:
@@ -214,7 +241,11 @@ def merge_arm(a_img: np.ndarray, b_img: np.ndarray, rod: np.ndarray) -> np.ndarr
     bc[:, :, :3] = np.clip(cv2.cvtColor(lb, cv2.COLOR_LAB2RGB) * 255.0 + 0.5, 0, 255).astype(np.uint8)
     near = cv2.dilate(rod.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
     changed = ((both & (np.linalg.norm(la - lb, axis=2) > ARM_CHANGED_DE)) | (aa ^ ab)) & ~near
-    changed = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    # 옛 팔과 새 팔이 같은 색(장갑)으로 겹치면 테두리만 바뀐 곳으로 잡힌다 → 테두리로 닫힌 안쪽도 채워야 옛 주먹이 남지 않는다
+    changed = cv2.morphologyEx(changed.astype(np.uint8), cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    outside = changed.copy()
+    cv2.floodFill(outside, np.zeros((outside.shape[0] + 2, outside.shape[1] + 2), np.uint8), (0, 0), 1)
+    changed = cv2.morphologyEx(changed | (1 - outside), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     n, comp, stats, _ = cv2.connectedComponentsWithStats(changed, 8)
     keep = np.zeros(changed.shape, bool)
     for j in range(1, n):
@@ -273,8 +304,26 @@ def fit_head(body: np.ndarray, head: np.ndarray, anchor: list[float]) -> dict:
     m = np.zeros(body.shape[:2], bool)
     m[hy:hy + head.shape[0], hx:hx + head.shape[1]] = head[:, :, 3] > 128
     zone = (cv2.dilate(m.astype(np.uint8), np.ones((17, 17), np.uint8)) > 0) & (np.arange(body.shape[0])[:, None] < hy + anchor[1] - 35)
-    body[:, :, 3] = np.where(zone & ~m, 0, body[:, :, 3])
+    # 지우는 건 머리카락 색만 — 머리 뒤로 올라온 망토 · 모자 같은 다른 부위까지 깎지 않게
+    top_rows = head[: max(1, int(head.shape[0] * HEAD_BAND))]
+    hair = np.median(_lab(top_rows)[top_rows[:, :, 3] > 128], axis=0)
+    hairish = np.linalg.norm(_lab(body) - hair, axis=2) < HAIR_DE
+    body[:, :, 3] = np.where(zone & ~m & hairish, 0, body[:, :, 3])
     return {"main": [round(hx + anchor[0], 1), round(hy + anchor[1], 1)], "deg": 0.0, "scale": 1.0, "score": round(float(score), 3)}
+
+
+def _drop_islands(body: np.ndarray) -> np.ndarray:
+    """몸에서 떨어져 떠 있는 조각(끊긴 망토 끝 등, 가장 큰 덩어리의 ISLAND_SHARE 미만)을 지운다"""
+    a = (body[:, :, 3] > 20).astype(np.uint8)
+    n, comp, stats, _ = cv2.connectedComponentsWithStats(a, 8)
+    if n <= 2:
+        return body
+    big = stats[1:, 4].max()
+    out = body.copy()
+    for j in range(1, n):
+        if stats[j][4] < big * ISLAND_SHARE:
+            out[comp == j, 3] = 0
+    return out
 
 
 def build(cls: str, direction: str) -> bool:
@@ -293,6 +342,10 @@ def build(cls: str, direction: str) -> bool:
     figs_a = slice_sheet(pa, key)
     est = float(np.median([np.ptp(np.nonzero((f[:, :, 3] > 128) & ~r)[0]) + 1 for f, r, _ in figs_a]))
     k = float(np.median([ref_hw / _head_w((f[:, :, 3] > 128) & ~r, int(ref_h * HEAD_BAND / (ref_h / est))) for f, r, _ in figs_a]))
+    k_h = ref_h / est
+    if abs(k / k_h - 1.0) > HEAD_K_TOL:  # 머리 폭 재기가 빗나감 (비스듬한 방향) → 키로 맞춘다
+        print(f"   배율: 머리 폭 {k:.3f} 가 키 {k_h:.3f} 와 {abs(k / k_h - 1) * 100:.0f}% 달라 키를 쓴다")
+        k = k_h
     cols = STEP // ROWS
     ground = {row: max(b for _, _, b in figs_a[row * cols:row * cols + cols]) for row in range(ROWS)}
     canv, rods = [], []
@@ -392,20 +445,33 @@ def build(cls: str, direction: str) -> bool:
         "weapon_iou_min": min(f["iou"] for f in frames),
         "head_score_min": min((h["score"] for h in heads), default=1.0),
         "head_bob_max": max(tops) - min(tops),
+        "bob_repeat_max": max(abs(tops[i] - tops[i + STEP]) for i in range(STEP)),
         "colour_drift_max": round(float(np.ptp(means, axis=0).max()), 1),
         "spec_de_max": round(float(np.linalg.norm(means - centers[major][None], axis=2).max()), 1),
         "change_max": round(float(change.max())),
-        "pair_diff_max": round(max(100.0 * (opaque[i] ^ opaque[i + STEP]).sum() / opaque[i].sum() for i in range(STEP))),
+        "pair_diff_max": round(max(_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP))),
+        "upper_vary_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP)]))),
+        "leg_swap_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 1.0 - LEG_SHARE, 1.0) for i in range(STEP)]))),
         "key_left_max": max(int((key_mask(b[:, :, :3].astype(int), key, False) & (b[:, :, 3] > 40)).sum()) for b in bodies),
+        "height_min": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
+        "height_max": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
+        "fist_span_min": round(sum(frames[0].get("fist", [0.0, 0.0])), 1),
         "hand_step_max": round(max(math.hypot(hands[i][0] - hands[(i + 1) % n][0], hands[i][1] - hands[(i + 1) % n][1]) for i in range(n))),
     }
-    fails = [name for name, limit in QA.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
+    # 방향별 검수 예외 (run.dirs.<방향>.qa): 뒷모습은 망토가 등을 덮고 빈 팔이 가려 둘째 걸음 상체가 덜 바뀐다
+    qa = {**QA, **plan["dirs"][direction].get("qa", {})}
+    # 겹치는 자세(DROP_IN_STEP)는 빼고, 한 바퀴 길이는 그대로
+    keep = [i for i in range(n) if i % STEP not in DROP_IN_STEP]
+    bodies, frames, opaque = [bodies[i] for i in keep], [frames[i] for i in keep], [opaque[i] for i in keep]
+    dur = dur[keep] * (n / len(keep))
+    n = len(keep)
+    fails = [name for name, limit in qa.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
     out = out_dir(cls, direction)
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("frame_*.png"):
         old.unlink()
     for i, b in enumerate(bodies):
-        R.save_rgba(b, out / f"frame_{i:02d}.png")
+        R.save_rgba(_drop_islands(b), out / f"frame_{i:02d}.png")
     for f in frames:
         f.pop("iou")
         if "head" in f:
@@ -416,7 +482,7 @@ def build(cls: str, direction: str) -> bool:
         "floats": [feet - int(np.nonzero(a)[0].max()) for a in opaque], "qa": got, "pass": not fails, "source_md5": src,
     }, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     print(f"{cls} {direction}: 배율 {k:.3f} · 한 바퀴 {sum(1000 / plan.get('fps', 15) * x for x in dur):.0f}ms · 둘째 걸음 겹침 {min(pair_iou):.2f}~{max(pair_iou):.2f}")
-    for name, limit in QA.items():
+    for name, limit in qa.items():
         print(f"  {'!!' if name in fails else 'ok'} {name}: {got[name]} (기준 {'≥' if name.endswith('_min') else '≤'} {limit})")
     print(f"→ {out.relative_to(ROOT)} ({n}장) — " + ("검수 통과. 다음: rig_heroes.py process " + cls if not fails else f"검수 미달 {fails} — 몸 세트에 합치지 않는다"))
     return not fails

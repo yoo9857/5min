@@ -33,7 +33,7 @@
 			"tail": "front",
 			"fist": [
 				7.0,
-				18.0
+				25.0
 			],
 			"head": {
 				"variant": "shout",
@@ -72,11 +72,11 @@
 				365.5,
 				418.0
 			],
-			"deg": 30.8,
+			"deg": 30.0,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				18.0,
+				17.0,
 				30.0
 			],
 			"head": {
@@ -94,7 +94,7 @@
 				371.3,
 				425.0
 			],
-			"deg": 29.7,
+			"deg": 29.8,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
@@ -116,7 +116,7 @@
 				395.5,
 				394.8
 			],
-			"deg": 57.3,
+			"deg": 57.4,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
@@ -157,8 +157,8 @@
 		},
 		"7": {
 			"main": [
-				418.4,
-				252.9
+				418.5,
+				253.1
 			],
 			"deg": -20.7,
 			"layer": "front",
@@ -197,41 +197,33 @@
 		},
 		"9": {
 			"main": [
-				382.9,
-				422.6
+				388.1,
+				444.4
 			],
-			"deg": 8.8,
-			"layer": "back",
-			"tail": "front",
-			"fist": [
-				10.0,
-				30.0
-			]
+			"deg": 6.3,
+			"layer": "front",
+			"tail": "front"
 		},
 		"10": {
 			"main": [
-				396.5,
-				405.5
+				391.0,
+				436.4
 			],
-			"deg": 10.6,
+			"deg": 7.6,
 			"layer": "front",
-			"tail": "front",
-			"fist": [
-				16.0,
-				22.0
-			]
+			"tail": "front"
 		},
 		"11": {
 			"main": [
-				384.8,
-				406.6
+				208.0,
+				410.8
 			],
-			"deg": 11.9,
+			"deg": -10.4,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				12.0,
-				22.0
+				13.0,
+				23.0
 			]
 		},
 		"12": {
@@ -249,6 +241,37 @@
 		},
 		"13": {
 			"main": [
+				206.6,
+				437.4
+			],
+			"deg": -6.3,
+			"layer": "front",
+			"tail": "front"
+		},
+		"14": {
+			"main": [
+				215.3,
+				408.8
+			],
+			"deg": -13.4,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				12.0,
+				17.0
+			]
+		},
+		"15": {
+			"main": [
+				361.5,
+				428.1
+			],
+			"deg": 7.5,
+			"layer": "front",
+			"tail": "front"
+		},
+		"16": {
+			"main": [
 				235.3,
 				297.4
 			],
@@ -263,7 +286,7 @@
 				],
 				"deg": 20.2,
 				"scale": 0.963,
-				"over": "frame_13_over.png",
+				"over": "frame_16_over.png",
 				"fist_over": true
 			}
 		}
@@ -303,5 +326,5 @@
 			]
 		}
 	},
-	"source_md5": "714630a6cbe03366eb20b58ea971deed"
+	"source_md5": "aee440a33a31b8c1e1d7b43d396f86e3"
 }

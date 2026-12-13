@@ -61,10 +61,6 @@ func show_parts(parts: Dictionary) -> void:
 	_place_all()
 
 
-func current_parts() -> Dictionary:
-	return _equipped.duplicate()
-
-
 func is_busy() -> bool:
 	return _busy > 0
 
@@ -217,20 +213,28 @@ func _place_all() -> void:
 		r.flip_h = layer == "weapon" and bool(TowerArt.DIR_FRAMES[_dir][1])
 
 
-## 가장 큰 조합도 들어가게 한 번 정한 배율 → 부품을 바꿔도 크기가 출렁이지 않는다
+## 가장 큰 조합도 들어가게 한 번 정한 배율 → 부품을 바꿔도 크기가 출렁이지 않는다.
+## 부위마다 "그 부위만 바꿨을 때 가장 큰 키"를 재서 더한다 (모든 조합을 다 재면 부품 수의 세제곱 — 100개씩이면 100만 번)
 func _fit_scale() -> float:
-	var tallest := 1.0
 	var by_slot := {}
 	for id: String in GameDB.tower_parts:
 		var slot := str((GameDB.tower_parts[id] as Dictionary).get("slot", ""))
 		if not by_slot.has(slot):
 			by_slot[slot] = []
 		(by_slot[slot] as Array).append(id)
-	for b: String in by_slot.get("base", []):
-		for d: String in by_slot.get("body", []):
-			for w: String in by_slot.get("weapon", []):
-				tallest = maxf(tallest, TowerArt.total_height({ "base": b, "body": d, "weapon": w, "rune": by_slot.get("rune", [""])[0] }))
-	return maxf(0.05, (size.y - BOTTOM_MARGIN) * HEIGHT_FILL / tallest)
+	var base := {}
+	for slot: String in TowerArt.SLOTS:
+		base[slot] = str(_equipped.get(slot, (by_slot.get(slot, [""]) as Array)[0]))
+	var plain := TowerArt.total_height(base)
+	var tallest := plain
+	for slot: String in ["base", "body", "weapon"]:
+		var gain := 0.0
+		for id: String in by_slot.get(slot, []):
+			var trial := base.duplicate()
+			trial[slot] = id
+			gain = maxf(gain, TowerArt.total_height(trial) - plain)
+		tallest += gain
+	return maxf(0.05, (size.y - BOTTOM_MARGIN) * HEIGHT_FILL / maxf(1.0, tallest))
 
 
 ## 이 부위를 바꾸면 같이 바뀌는 그림 층 (몸체는 앞 난간까지)

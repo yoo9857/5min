@@ -2,16 +2,24 @@
 class_name Monster
 extends Node3D
 
-const HIT_FLASH_SEC := 0.08
+const HIT_FLASH_SEC := 0.13
+const WOUND_SEC := 1.35
+const WOUNDED_GROUP := &"wounded_monsters"
 const SPRITE_HEIGHT_PER_RADIUS := 4.5
 const ATTACK_POSE_SEC := 0.35
-const HIT_TINT := Color(1.0, 0.55, 0.55)
+const HIT_TINT := Color(1.2, 0.56, 0.48)
+const CRIT_TINT := Color(1.4, 0.93, 0.48)
 const WAYPOINT_REACH := 0.6
 
 var monster_id: String = ""
 var hit_radius: float = 0.5
 var max_hp: float = 1.0
 var hp: float = 1.0
+var wound_age := WOUND_SEC
+var previous_ratio := 1.0
+var critical_hit := false
+var visual_height := 0.0
+var elite := false
 var _def: Dictionary = {}
 var _alive := false
 var _attack_cd := 0.0
@@ -28,17 +36,24 @@ var _slow_t := 0.0
 var _path := PackedVector2Array()
 var _path_i := 0
 var _aggro_radius := 0.0
+var _layout: MapLayout
 
 
 ## hp_mult: 시간이 지날수록 강해지는 보정
 ## path: 관문에서 마법진까지 걸어갈 길 (비어 있으면 바로 목표로). 용사를 노리는 몬스터는 aggro_radius 안에 용사가 오면 길을 버리고 쫓는다.
-func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := PackedVector2Array(), aggro_radius := 0.0) -> void:
+func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := PackedVector2Array(), aggro_radius := 0.0, layout: MapLayout = null) -> void:
+	_layout = layout if layout != null else GameDB.map_layout
 	monster_id = id
 	_def = def
 	max_hp = float(def.get("max_hp", 1.0)) * maxf(0.1, hp_mult)
 	hp = max_hp
 	hit_radius = float(def.get("radius", 0.5))
 	_base_color = Visuals.parse_color(def.get("color"), Color.WHITE)
+	_flash = 0.0
+	wound_age = WOUND_SEC
+	previous_ratio = 1.0
+	critical_hit = false
+	elite = bool(def.get("is_elite", false))
 	_attack_cd = 0.0
 	_slow_ratio = 0.0
 	_slow_t = 0.0
@@ -58,6 +73,8 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := Pa
 func on_despawn() -> void:
 	_alive = false
 	_target = null
+	if is_in_group(WOUNDED_GROUP):
+		remove_from_group(WOUNDED_GROUP)
 	if is_in_group("monsters"):
 		remove_from_group("monsters")
 
@@ -83,13 +100,21 @@ func current_speed() -> float:
 	return base * (1.0 - _slow_ratio) if _slow_t > 0.0 else base
 
 
-func take_damage(amount: float, _source: Node = null) -> void:
+func take_damage(amount: float, _source: Node = null, crit := false) -> void:
 	if not _alive or amount <= 0.0 or is_nan(amount):
 		return
+	if wound_age >= HIT_FLASH_SEC:
+		previous_ratio = hp / maxf(0.01, max_hp)
 	hp -= amount
+	Events.monster_hit.emit(global_position, amount, crit)
+	critical_hit = crit
 	_flash = HIT_FLASH_SEC
 	if _def.get("is_boss", false):
 		Events.boss_hp_changed.emit(maxf(0.0, hp), max_hp)
+	elif hp > 0.0:
+		wound_age = 0.0
+		if not is_in_group(WOUNDED_GROUP):
+			add_to_group(WOUNDED_GROUP)
 	if hp <= 0.0:
 		_die()
 
@@ -148,7 +173,7 @@ func _march(delta: float) -> void:
 
 
 func _snap_to_ground() -> void:
-	global_position.y = GameDB.map_layout.height_at(Vector2(global_position.x, global_position.z))
+	global_position.y = _layout.height_at(Vector2(global_position.x, global_position.z))
 
 
 func _sees_player() -> bool:
@@ -180,18 +205,24 @@ func _is_valid_target(t: Node) -> bool:
 
 
 func _update_flash(delta: float) -> void:
+	if wound_age < WOUND_SEC:
+		wound_age += delta
+		if wound_age >= WOUND_SEC:
+			remove_from_group(WOUNDED_GROUP)
 	if _flash > 0.0:
-		_flash -= delta
+		_flash = maxf(0.0, _flash - delta)
+		var strength := smoothstep(0.0, 0.74, _flash / HIT_FLASH_SEC)
 		if _sprite != null:
-			_sprite.set_tint(HIT_TINT if _flash > 0.0 else Color.WHITE)
+			_sprite.set_tint(Color.WHITE.lerp(CRIT_TINT if critical_hit else HIT_TINT, strength))
 		else:
-			Visuals.set_color(_mesh, Color.WHITE if _flash > 0.0 else _base_color)
+			Visuals.set_color(_mesh, _base_color.lerp(Color.WHITE, strength))
 
 
 func _build_visual() -> void:
 	if _visual_id != monster_id:
 		_visual_id = monster_id
-		_sprite = SpriteVisual.create(monster_id, hit_radius * SPRITE_HEIGHT_PER_RADIUS * float(GameDB.bal("visual.monster_scale", 1.0)))
+		visual_height = hit_radius * SPRITE_HEIGHT_PER_RADIUS * float(GameDB.bal("visual.monster_scale", 1.0))
+		_sprite = SpriteVisual.create(monster_id, visual_height)
 		if _sprite != null:
 			add_child(_sprite)
 		if _shadow == null:

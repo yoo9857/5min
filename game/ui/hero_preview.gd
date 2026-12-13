@@ -1,6 +1,6 @@
 ## 로비의 용사 미리보기 (docs/DESIGN_HERO_EQUIP.md 6.2): 전투(HeroRig)와 같은 세 겹(몸 · 얼굴 · 무기)과 같은 계산(EquipPose)으로 그린다
 ## → 로비에서 본 모습 = 전투 모습. show_hero(직업, 무기) 로 바로 입어 보기, 누르면 공격 동작, play_equip_shot() 은 장착 연출
-## (무기가 돌며 날아와 손에 꽂히고 착용 샷 자세 + 빛). 몸 세트가 없으면 아무것도 그리지 않는다 (HeroLook.resolve 가 빈 사전).
+## (무기가 돌며 날아와 손에 꽂히고 착용 샷 자세 + 빛). 몸 세트가 없으면 카드 초상을 대신 보여 준다 (HeroLook.resolve 가 빈 사전).
 ## 층(z_index): EquipPose.LAYER_* × Z_STEPS (전투와 같은 순서)
 class_name HeroPreview
 extends Control
@@ -47,6 +47,11 @@ var _pose: Dictionary = {}
 var _head_pose: Dictionary = {}
 
 
+## 몸 세트가 아직 없는 용사: 카드 초상을 대신 보여 준다
+var _portrait: TextureRect
+## 늘 규격 초상으로 (캐릭터 탭처럼 여러 용사를 같은 크기 · 같은 자리로 비교하는 곳). 몸 세트가 있어도 움직이는 그림 대신 초상
+var portrait_only := false
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_stage = Node2D.new()
@@ -64,6 +69,13 @@ func _ready() -> void:
 	_stage.add_child(_over)
 	_weapon_root = Node2D.new()
 	_stage.add_child(_weapon_root)
+	_portrait = TextureRect.new()
+	_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait.visible = false
+	add_child(_portrait)
 	resized.connect(_fit)
 	if class_id != "":
 		show_hero(class_id, weapon_id)
@@ -79,8 +91,10 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 	_head_tex.clear()
 	_over_tex.clear()
 	look = HeroLook.resolve(class_id, weapon_id)
-	var data := SpriteVisual.frames_of(str(look.get("body", "")))
-	if look.is_empty() or data.is_empty():
+	var data := {} if look.is_empty() or portrait_only else SpriteVisual.frames_of(str(look["body"]))
+	_portrait.visible = portrait_only or look.is_empty() or data.is_empty()
+	if _portrait.visible:
+		_portrait.texture = HeroLook.portrait(class_id)
 		_body.sprite_frames = null
 		_head.visible = false
 		_over.visible = false
@@ -145,6 +159,8 @@ func set_facing_left(left: bool) -> void:
 
 ## 공격 동작 한 번
 func play_attack() -> void:
+	if _body.sprite_frames == null:
+		return
 	_play_once(&"attack", _anim_length(&"attack"))
 
 

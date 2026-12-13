@@ -12,6 +12,7 @@ const TEST_SAVE := "user://test_save.json"
 
 func _ready() -> void:
 	_clear_save(TEST_PROFILE)
+	Profile.unlock_all = true
 	Profile.open(TEST_PROFILE)
 	test_data_loaded()
 	test_save_store()
@@ -29,11 +30,19 @@ func _ready() -> void:
 	test_upgrade_roll_and_cap()
 	await test_battle_scene_boots()
 	await test_pause_and_hud()
+	test_skill_button_input()
 	test_state_transitions()
 	test_balance_sanity()
 	test_tower_rules()
 	await test_monster_slow()
 	await test_tower_runes()
+	await test_story()
+	await test_texts_and_settings()
+	await test_story_layout_stable()
+	await test_click_fx()
+	test_gacha_rules()
+	await test_gacha_page()
+	test_gacha_reveal()
 	await test_tower_attacks()
 	test_tower_craft()
 	await test_tower_page()
@@ -46,8 +55,12 @@ func _ready() -> void:
 	await test_hero_rig_in_battle()
 	await test_attack_timing()
 	await test_weapon_try_on()
+	test_hero_skills()
+	await test_skill_runner()
 	test_map_layout()
 	test_map_terrain()
+	test_stage_maps()
+	await test_story_battle_field()
 	await test_monster_marches_and_breaks_off()
 	test_spawner_warns_before_wave()
 	prop_wallet_never_negative()
@@ -238,30 +251,104 @@ func test_pause_and_hud() -> void:
 	await get_tree().process_frame
 	battle._start_battle("swordsman")
 	var hud: Hud = battle._hud
-	battle.pause()
-	check(battle.state == battle.State.PAUSED and get_tree().paused and hud.is_modal_open(), "일시정지: 상태 PAUSED + 멈춤 + 메뉴")
+	hud._pause_button.pressed.emit()
+	check(battle.state == battle.State.PAUSED and get_tree().paused and hud.is_modal_open(), "일시정지: 골드 칩 옆 버튼 → 상태 PAUSED + 멈춤 + 메뉴")
 	battle.pause()
 	check(battle.state == battle.State.PAUSED, "일시정지: 두 번 눌러도 그대로")
+	await get_tree().process_frame
+	var menu := hud.layout_zones().filter(func(z: Dictionary) -> bool: return str(z["group"]) == "action")
+	var menu_clash := false
+	for i: int in menu.size():
+		for j: int in range(i + 1, menu.size()):
+			menu_clash = menu_clash or (menu[i]["rect"] as Rect2).grow(-0.5).intersects(menu[j]["rect"])
+	check(menu.size() == 5 and not menu_clash, "일시정지 창: 누르는 것 5개(계속 · 다시 · 로비 · 소리 슬라이더 · 진동 스위치)가 겹치지 않음 (%d개)" % menu.size())
+	var vib_before := bool(Profile.setting("vibration"))
+	var switches := menu.filter(func(z: Dictionary) -> bool: return str(z["name"]) == "스위치")
+	var toggle := ToggleSwitch.create(vib_before)
+	toggle.toggled.connect(func(on: bool) -> void: Profile.set_setting("vibration", on))
+	toggle.set_on(not vib_before)
+	check(switches.size() == 1 and bool(Profile.setting("vibration")) == (not vib_before), "설정 스위치: 누르면 값이 뒤집혀 저장됨")
+	toggle.set_on(vib_before)
+	toggle.free()
 	battle.resume()
 	check(battle.state == battle.State.RUNNING and not get_tree().paused and not hud.is_modal_open(), "계속하기: RUNNING + 다시 움직임 + 메뉴 닫힘")
 	battle.elapsed = 59.5
 	battle._process(1.0)
 	check(battle.state == battle.State.CHOOSING_UPGRADE and hud.is_modal_open(), "보급: 전투 60초에 카드 창이 열림")
+	var time_before := hud._banner_t
+	var remaining_before := hud._auto_pick_t
+	var warnings_before := hud._warnings.size()
+	hud._process(3.0)
+	check(time_before > 0.0 and is_equal_approx(hud._banner_t, time_before) and warnings_before > 0
+			and hud._warnings.size() == warnings_before and hud._auto_pick_t < remaining_before,
+			"보급: 선택 중에는 전장 안내와 관문 경고는 멈추고 자동 선택 시간만 흐름")
 	hud._pick(hud._pending_cards[0])
 	check(battle.state == battle.State.RUNNING and not get_tree().paused, "보급: 카드를 고르면 전투 재개")
+	Events.gold_changed.emit(9999)
 	hud.set_build_available(true)
-	check(hud.is_build_bar_shown(), "HUD: 설치 자리 근처면 타워 버튼이 올라옴")
+	var all_on := hud.is_build_ready() and hud._build_bar.visible
+	for btn: Button in hud._build_buttons.values():
+		all_on = all_on and not btn.disabled
+	check(all_on, "HUD: 지을 수 있는 땅이면 타워 설치 칸이 모두 켜짐")
+	var fx_card: Button = hud._build_buttons["arrow"]
+	fx_card.button_down.emit()
+	fx_card.button_up.emit()
+	check(hud.click_fx != null and hud._swap_button.has_meta("click_fx") and fx_card.has_meta("click_fx") and hud.click_fx.live_bursts() == 1
+			and fx_card.scale == Vector2.ONE, "눌림 연출: 전투 HUD 의 단추에도 붙음 — 타워 설치 칸은 이펙트만 터지고 크기는 그대로 (고르면 커지는 연출과 안 겹침)")
 	hud.set_build_available(false)
-	check(not hud.is_build_bar_shown(), "HUD: 자리에서 멀어지면 타워 버튼이 내려감")
+	var all_dim := not hud.is_build_ready() and hud._build_bar.visible
+	for btn: Button in hud._build_buttons.values():
+		all_dim = all_dim and btn.disabled
+	check(all_dim, "HUD: 지을 수 없는 땅이어도 타워 설치 판은 그대로 보이고 칸만 꺼짐")
+	hud.set_build_available(true)
 	Events.gold_changed.emit(0)
 	var all_off := true
-	for btn: Button in hud._build_buttons.values():
-		all_off = all_off and btn.disabled and btn.text.ends_with("부족")
-	check(all_off, "HUD: 골드가 모자라면 타워 버튼이 꺼지고 모자란 금액 표시")
-	var locked := hud._hero_row.get_children().filter(func(c: Node) -> bool: return (c as Button).disabled and (c as Button).text == Hud.LOCKED_TEXT)
+	for id: String in hud._build_buttons:
+		all_off = all_off and (hud._build_buttons[id] as Button).disabled and hud.is_short(id)
+	check(all_off, "HUD: 골드가 모자라면 타워 설치 칸이 꺼짐 (값이 빨갛게)")
+	battle._update_build_preview()
+	check(not hud.has_affordable_tower() and not battle._ghost.visible and not hud._build_hint.visible,
+			"설치 판: 골드가 없을 때 시작 지점의 발밑 표시와 설치 불가 사유를 모두 숨김")
+	var min_price := int(Battle.deck_basic().map(func(def: Dictionary) -> int: return int(def["cost"])).min())
+	Events.gold_changed.emit(min_price)
+	battle._update_build_preview()
+	check(hud.has_affordable_tower() and battle._ghost.visible and not battle._ghost.valid and hud._build_hint.visible,
+			"설치 판: 일반 타워 최저가에 도달하면 막힌 땅에서도 발밑 표시와 사유가 나타남")
+	hud.set_build_available(false)
 	var heroes := Profile.hero_deck().size()
-	check(locked.size() == 3 - heroes and hud._hero_row.get_child_count() == 3 and hud._basic_row.get_child_count() == 5
-			and hud._build_buttons.size() == 5 + heroes, "HUD: 덱 버튼 두 줄 — 히어로 3칸(가진 히어로 %d + 잠긴 칸) + 기본 타워 5개" % heroes)
+	var empty_slots := hud._hero_row.get_children().filter(func(c: Node) -> bool: return (c as Button).disabled and String(c.name).begins_with("Empty"))
+	check(hud._hero_row.get_child_count() == 3 and empty_slots.size() == 3 - heroes and hud._basic_row.get_child_count() == 5
+			and hud._build_buttons.size() == 5 + heroes, "설치 판: 일반 5칸 + 특별 3칸(만든 특별 타워 %d + 빈 칸)" % heroes)
+	check(not hud.is_special_deck() and hud._basic_row.visible and not hud._hero_row.visible, "설치 판: 처음에는 일반 타워 묶음")
+	(hud._build_buttons["arrow"] as Button).pressed.emit()
+	hud._swap_button.pressed.emit()
+	check(hud.is_special_deck() and hud._hero_row.visible and not hud._basic_row.visible and hud.selected_tower() == ""
+			and hud._swap_button.text == Hud.SWAP_TEXT[true], "설치 판: 교체 버튼 → 특별 타워 묶음으로 (고르던 타워는 풀림, 버튼은 돌아갈 쪽 이름)")
+	battle._update_build_preview()
+	check(not hud.has_affordable_tower() and not battle._ghost.visible and not hud._build_hint.visible,
+			"설치 판: 일반 타워 값만 있을 때 특별 묶음으로 바꾸면 표시와 사유를 숨김")
+	hud.swap_deck()
+	check(not hud.is_special_deck() and hud._basic_row.visible and not hud._hero_row.visible, "설치 판: 한 번 더 → 일반 타워 묶음으로")
+	Events.gold_changed.emit(9999)
+	hud.set_build_available(true)
+	var asked_build: Array[String] = []
+	hud.build_requested.connect(func(id: String) -> void: asked_build.append(id))
+	(hud._build_buttons["arrow"] as Button).pressed.emit()
+	check(hud.selected_tower() == "arrow" and asked_build.is_empty() and battle._ghost.range_shown > 0.0
+			and hud._build_hint.text.contains("화살") and (hud._build_labels["arrow"] as Label).text == "설치!",
+			"설치 판: 칸을 한 번 누르면 고르기만 — 사거리 원 + 한 줄 설명, 아직 짓지 않음")
+	(hud._build_buttons["cannon"] as Button).pressed.emit()
+	check(hud.selected_tower() == "cannon" and asked_build.is_empty(), "설치 판: 다른 칸을 누르면 그 타워로 바꿔 고름")
+	(hud._build_buttons["cannon"] as Button).pressed.emit()
+	check(asked_build == ["cannon"] and hud.selected_tower() == "" and is_zero_approx(battle._ghost.range_shown), "설치 판: 고른 칸을 한 번 더 누르면 설치 요청 + 고르기 해제")
+	hud.set_build_reason("길 위에는 지을 수 없어요")
+	hud.set_build_available(false)
+	check(hud._build_hint.text == "길 위에는 지을 수 없어요" and hud._build_hint.visible, "설치 판: 못 짓는 땅이면 판 위에 이유 한 줄")
+	hud.set_build_reason("")
+	check(not hud._build_hint.visible, "설치 판: 알릴 것이 없으면 안내 알약 판을 숨김")
+	Events.time_changed.emit(280.0, 300.0)
+	check(hud.next_wave_text().begins_with("다음 적 0:10"), "HUD: 다음 적 예고 — 20초 시점에 30초 웨이브까지 0:10 (%s)" % hud.next_wave_text())
+	Events.gold_changed.emit(0)
 	check(not hud.is_boss_bar_shown(), "HUD: 보스가 없으면 가운데 위 보스 막대 숨김")
 	Events.boss_spawned.emit("golem_boss")
 	Events.boss_hp_changed.emit(500.0, 1000.0)
@@ -269,12 +356,268 @@ func test_pause_and_hud() -> void:
 	Events.boss_hp_changed.emit(0.0, 1000.0)
 	hud._process(Hud.BOSS_HIDE_DELAY + 0.1)
 	check(not hud.is_boss_bar_shown(), "HUD: 보스가 쓰러지면 잠깐 뒤 보스 막대 숨김")
+	var view := hud._warn_layer.get_rect()
+	var s0 := hud.skill_rect(0)
+	var s1 := hud.skill_rect(1)
+	check(hud._skill_buttons.size() == int(GameDB.bal("ui.skill_slots", 2)) and s0.end.x <= view.end.x and s0.end.y <= view.end.y
+			and s0.get_center().x > view.get_center().x and s0.get_center().y > view.get_center().y and not s0.intersects(s1)
+			and is_equal_approx(s1.get_center().x, s0.get_center().x) and s1.end.y <= s0.position.y and is_equal_approx(s0.size.x, s1.size.x),
+			"HUD: 기술 버튼 2개가 오른쪽에 같은 크기로 세로로 놓임 (둘째가 첫째 위)")
+	var tray := hud._build_bar.get_global_rect()
+	check(tray.end.y <= view.end.y and tray.size.x > view.size.x * 0.9 and not s0.intersects(tray) and not s1.intersects(tray)
+			and not s0.intersects(hud._build_hint.get_global_rect()),
+			"HUD: 타워 설치 판은 화면 아래에 늘 있고 기술 버튼은 그 위")
+	var asked: Array[int] = []
+	hud.skill_requested.connect(func(slot: int) -> void: asked.append(slot))
+	hud._skill_buttons[1].pressed_slot.emit(1)
+	check(asked == [1], "HUD: 기술 버튼을 누르면 그 칸 번호로 알림")
+	hud.set_skill(0, "돌진")
+	hud.set_skill_cooldown(0, 3.0, 8.0)
+	check(not hud._skill_buttons[0].is_empty() and not hud._skill_buttons[0].is_ready() and hud._skill_buttons[1].is_empty(), "HUD: 기술을 끼우면 채워지고 쿨타임 중에는 준비 안 됨")
+	hud.set_skill(0, "")
+	check(not hud._skill_buttons[0].visible and hud._skill_buttons[0].mouse_filter == Control.MOUSE_FILTER_IGNORE,
+			"HUD: 쿨타임 도중 기술을 빼도 즉시 숨기고 전장 터치를 가로막지 않음")
+	hud.set_skill_cooldown(0, 0.0, 0.0)
+	var fired: Array[int] = []
+	hud.skill_fired.connect(func(slot: int) -> void: fired.append(slot))
+	check(hud.start_skill(0, "돌진", 0.5, 2.0) and hud._skill_buttons[0].is_casting() and fired.is_empty(), "기술 시전: 누르면 버튼 둘레 고리가 차기 시작 (아직 발동 전)")
+	check(not hud.start_skill(0, "돌진", 0.5, 2.0), "기술 시전: 시전 중에는 다시 못 씀")
+	hud._update_skill_runs(0.3)
+	check(hud._skill_buttons[0].is_casting() and is_equal_approx(hud._cast_bar.value, 0.3) and hud._cast_name.text == "돌진" and fired.is_empty(),
+			"기술 시전: 시전 막대가 흐른 시간만큼 참 + 기술 이름")
+	hud._update_skill_runs(0.3)
+	check(fired.has(0) and not hud._skill_buttons[0].is_casting() and hud.is_skill_busy(0) and not hud.is_casting(), "기술 시전: 다 차면 발동 → 고리 · 막대가 사라지고 쿨타임")
+	hud._update_skill_runs(2.5)
+	hud._update_skill_runs(0.1)
+	check(not hud.is_skill_busy(0), "기술 시전: 쿨타임이 끝나면 다시 쓸 수 있음")
+	check(hud._minimap.get_global_rect().position.y < hud._circle_bar.get_global_rect().position.y
+			and hud._minimap.get_global_rect().position.x < 40.0 and not hud._minimap.get_global_rect().intersects(hud._circle_pct.get_global_rect()),
+			"HUD: 미니맵은 왼쪽 위 모서리 (마법진 막대와 겹치지 않음)")
+	var small := hud._minimap.size.x
+	hud.toggle_minimap()
+	var big := hud._minimap.get_global_rect()
+	check(hud.is_minimap_big() and hud._minimap.size.x > small * 2.0, "HUD: 미니맵을 누르면 크게")
+	check(not big.intersects(hud._circle_pct.get_global_rect()) and not big.intersects(hud._circle_bar.get_global_rect())
+			and not big.intersects(hud._wave_label.get_global_rect()) and not big.intersects(hud._time_label.get_global_rect()),
+			"HUD: 펼친 미니맵은 머리줄 아래로 내려와 시간 · 마법진 체력 · 다음 적 예고를 가리지 않음")
+	hud.toggle_minimap()
+	Events.gold_changed.emit(37)
+	check(hud._gold_label.text == "37", "HUD: 골드 칩은 숫자만 (동전 아이콘 옆)")
+	var info: Array[Dictionary] = battle.details()
+	var crit_card: Dictionary = {}
+	for c: Dictionary in GameDB.upgrades:
+		if str(c.get("stat", "")) == "crit_chance":
+			crit_card = c
+	var crit_before := float(battle._tower_stats("arrow")["crit_chance"])
+	battle._upgrades.apply(crit_card)
+	var crit_after := float(battle._tower_stats("arrow")["crit_chance"])
+	var arrow_before: Array = ((info[1]["table"] as Dictionary)["rows"] as Array)[0]["values"]
+	var arrow_after: Array = ((battle.details()[1]["table"] as Dictionary)["rows"] as Array)[0]["values"]
+	check(info.size() == 4 and (info[0]["chips"] as Array).size() == 3 and ((info[1]["table"] as Dictionary)["rows"] as Array).size() >= 5
+			and (((info[2]["table"] as Dictionary)["rows"] as Array)[0]["values"] as Array).size() == Battle.HERO_COLUMNS.size()
+			and arrow_before.size() == Battle.TOWER_COLUMNS.size()
+			and str(arrow_before[3]["text"]) == "%d%%" % roundi(crit_before * 100.0) and bool(arrow_before[3]["up"]) == (crit_before > 0.0)
+			and crit_after > crit_before and str(arrow_after[3]["text"]) == "%d%%" % roundi(crit_after * 100.0) and bool(arrow_after[3]["up"])
+			and bool(arrow_after[0]["up"]) == bool(arrow_before[0]["up"])
+			and (battle.details()[3]["lines"] as Array).size() >= maxi(1, (info[3]["lines"] as Array).size()),
+			"전투 정보: 기록 3칸 · 타워 표 · 용사 표 · 고른 카드, 치명 카드를 고르면 치명 칸만 오르고 초록 표시 (%s)" % str(arrow_after[3]["text"]))
+	var heal_row := Battle.tower_row({ "attack": "heal", "heal": 12.0, "interval": 2.0, "range": 4.0, "damage": 0.0 }, { "heal": 10.0, "interval": 2.0, "range": 4.0, "damage": 0.0 })
+	var both_row := Battle.tower_row({ "attack": "splash", "damage": 20.0, "interval": 1.0, "range": 4.0, "splash": 1.6, "extra_targets": 2 }, { "damage": 20.0, "interval": 1.0, "range": 4.0, "splash": 1.6 })
+	check(str(both_row[4]["text"]).length() <= 10 and bool(both_row[4]["up"]), "전투 정보: 폭발 + 연쇄가 함께 있어도 특수 칸 글자가 짧게 (%s)" % str(both_row[4]["text"]))
+	check(str(heal_row[0]["text"]) == "+12" and bool(heal_row[0]["up"]) and not bool(heal_row[1]["up"]) and str(heal_row[3]["text"]) == Hud.DETAILS_NONE and str(heal_row[4]["text"]) == Hud.DETAILS_NONE,
+			"전투 정보: 회복 타워는 위력 칸에 회복량, 치명 · 특수 칸은 비움")
+	var fx: BattleFx = battle._fx
+	var texts_before := fx.shown_texts()
+	var hits_before := int(Sfx.played.get("hit", 0)) + int(Sfx.played.get("crit", 0))
+	var heard: Array = []
+	var listen := func(_at: Vector3, amount: float, crit: bool) -> void: heard.append([amount, crit])
+	Events.monster_hit.connect(listen)
+	battle._spawner._spawn_one("slime", 0.0, GameDB.map_layout.common_gate_ids()[0])
+	var victim: Monster = get_tree().get_nodes_in_group("monsters").back()
+	victim.take_damage(3.0, null, true)
+	Events.monster_hit.disconnect(listen)
+	check(heard.size() == 1 and is_equal_approx(float(heard[0][0]), 3.0) and bool(heard[0][1]) and fx.shown_texts() == texts_before + 1,
+			"전투 연출: 몬스터가 맞으면 monster_hit 신호(피해량 · 치명타) + 피해 숫자 하나")
+	check(int(Sfx.played.get("hit", 0)) + int(Sfx.played.get("crit", 0)) >= hits_before and Sfx._sounds.size() >= 10 and Sfx._streams.size() == Sfx._sounds.size(),
+			"효과음: 목록의 소리 파일이 모두 로드됨 (%d / %d)" % [Sfx._streams.size(), Sfx._sounds.size()])
+	Sfx._last_ms.erase("click")
+	check(Sfx.play("click") and not Sfx.play("click") and not Sfx.play("no_such_sound"), "효과음: 같은 소리는 최소 간격 안에 다시 안 틂, 목록에 없는 이름은 조용히 거절")
+	victim.take_damage(victim.hp + 1.0)
+	hud._details_button.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var column_x: Array[float] = []
+	var columns_line_up := true
+	var cells_fit := true
+	for strip: Node in hud._details_box.get_children():
+		if not (strip is PanelContainer) or not (strip.get_child(0) is HBoxContainer) or strip.get_child(0).get_child_count() != Battle.TOWER_COLUMNS.size() + 2:
+			continue
+		var crit_cell: Label = strip.get_child(0).get_child(5)
+		column_x.append(crit_cell.global_position.x)
+		columns_line_up = columns_line_up and is_equal_approx(crit_cell.global_position.x, column_x[0])
+		for cell: Node in strip.get_child(0).get_children():
+			if cell is Label:
+				var label: Label = cell
+				cells_fit = cells_fit and hud._text_width(label) <= label.size.x
+	check(column_x.size() >= 6 and columns_line_up and cells_fit, "전투 정보 표: 머리줄과 타워 줄의 열이 맞고 글자가 칸에서 잘리지 않음 (%d줄, 열 맞음 %s, 안 잘림 %s)" % [column_x.size(), columns_line_up, cells_fit])
+	check(battle.state == battle.State.PAUSED and hud.is_modal_open() and hud._modal_title.text == "전투 정보", "전투 정보 버튼: 멈추고 정보 창을 연다")
+	battle.resume()
+	check(battle.state == battle.State.RUNNING and not hud.is_modal_open(), "전투 정보 창: 닫으면 이어서 진행")
+	await get_tree().process_frame
+	var zones := hud.layout_zones()
+	var screen := get_viewport().get_visible_rect()
+	var solid := zones.filter(func(z: Dictionary) -> bool: return str(z["group"]) != "area")
+	var clashes: Array[String] = []
+	var outside: Array[String] = []
+	for i: int in solid.size():
+		var a: Rect2 = solid[i]["rect"]
+		if not screen.grow(0.5).encloses(a) or a.size.x <= 0.0 or a.size.y <= 0.0:
+			outside.append(str(solid[i]["id"]))
+		for j: int in range(i + 1, solid.size()):
+			if a.grow(-0.5).intersects(solid[j]["rect"]):
+				clashes.append("%s×%s" % [solid[i]["id"], solid[j]["id"]])
+	check(solid.size() >= 14 and clashes.is_empty() and outside.is_empty(),
+			"HUD 배치: 구역 %d개가 화면 안에 있고 서로 겹치지 않음 (겹침 %s, 화면 밖 %s)" % [solid.size(), str(clashes), str(outside)])
+	check(Hud.format_gold(0) == "0" and Hud.format_gold(1234) == "1,234" and Hud.format_gold(99999) == "99,999" and Hud.format_gold(999998) == "99.9만"
+			and Hud.format_gold(12345678) == "1234만" and Hud.format_gold(2000000000) == "20.0억",
+			"골드 표기: 10만 미만은 쉼표, 그 위는 만 · 억으로 줄임 (999,998 → %s)" % Hud.format_gold(999998))
+	var chip_before: float = hud._gold_chip.get_global_rect().size.x
+	var gold_fits := true
+	for amount: int in [99999, 999998, 12345678, 2000000000]:
+		Events.gold_changed.emit(amount)
+		await get_tree().process_frame
+		var chip: Rect2 = hud._gold_chip.get_global_rect()
+		gold_fits = gold_fits and is_equal_approx(chip.size.x, chip_before) and not chip.intersects(hud._time_plate.get_global_rect()) and chip.end.x <= screen.end.x
+	Events.gold_changed.emit(0)
+	check(gold_fits and hud._gold_chip.get_global_rect().position.x > hud._time_plate.get_global_rect().end.x, "골드 칩: 오른쪽 위에 있고, 20억이 들어와도 폭이 그대로 (시간 판을 밀지 않음)")
+	Events.circle_hp_changed.emit(640.0, 1000.0)
+	var calm: Color = hud._circle_bar.color
+	Events.circle_hp_changed.emit(400.0, 1000.0)
+	var warn: Color = hud._circle_bar.color
+	Events.circle_hp_changed.emit(200.0, 1000.0)
+	check(calm == Hud.CIRCLE_COLOR and warn == Hud.CIRCLE_WARN_COLOR and hud._circle_bar.color == Hud.CIRCLE_DANGER_COLOR
+			and hud._circle_text.text == "200 / 1000" and hud._circle_pct.text == "20%", "마법진 체력: 막대 안에 남은 양 / 전체, 절반 이하 노랑 · 4분의 1 이하 빨강")
+	Events.boss_spawned.emit("golem")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var axis: float = get_viewport().get_visible_rect().get_center().x
+	var plate_rect: Rect2 = hud._time_plate.get_global_rect()
+	var strip_rect: Rect2 = hud._circle_row.get_global_rect()
+	var boss_rect: Rect2 = hud._boss_row.get_global_rect()
+	var chip_rect: Rect2 = hud._gold_chip.get_global_rect()
+	check(absf(plate_rect.get_center().x - axis) < 1.0 and absf(strip_rect.get_center().x - axis) < 1.0
+			and absf(hud._wave_label.get_global_rect().get_center().x - axis) < 1.0 and absf(boss_rect.get_center().x - axis) < 1.0,
+			"머리줄: 시간 판 · 마법진 막대 · 다음 적 · 보스 막대가 모두 화면 가운데 축에 맞음")
+	check(is_equal_approx(strip_rect.position.x, boss_rect.position.x) and is_equal_approx(strip_rect.size.x, boss_rect.size.x)
+			and is_equal_approx(chip_rect.position.x, hud._details_button.get_global_rect().position.x)
+			and is_equal_approx(chip_rect.end.x, hud._pause_button.get_global_rect().end.x)
+			and is_equal_approx(chip_rect.position.y, strip_rect.position.y) and is_equal_approx(chip_rect.size.y, strip_rect.size.y)
+			and strip_rect.position.x > hud._minimap.get_global_rect().end.x and strip_rect.end.x < chip_rect.position.x,
+			"머리줄: 마법진 · 보스 막대는 좌우 끝이 같고, 골드 칩은 버튼 두 개와 좌우 끝 · 마법진 줄과 높이가 같음")
+	check(hud._boss_bar.get_global_rect().encloses(hud._boss_name.get_global_rect()) and strip_rect.encloses(hud._circle_pct.get_global_rect()),
+			"머리줄: 보스 이름은 막대 안, 마법진 %는 틀 안 (떠 있는 글자 없음)")
+	hud._boss_row.visible = false
+	var face := hud.rampart_face()
+	var slots := zones.filter(func(z: Dictionary) -> bool: return str(z["id"]).begins_with("slot_"))
+	var on_face := slots.all(func(z: Dictionary) -> bool: return face.grow(0.5).encloses(z["rect"]))
+	var swap_rect := hud._swap_button.get_global_rect()
+	check(slots.size() == 5 and on_face and swap_rect.end.x <= face.position.x and swap_rect.position.x >= 0.0
+			and hud._rampart.get_global_rect().grow(0.5).encloses(hud._build_bar.get_global_rect()),
+			"버튼 줄: 타워 칸 5개는 두 망루 사이 벽면 안, 묶음 교체는 왼쪽 망루 안, 버튼 줄 전체가 성벽 바탕 안")
+	var top_before: float = hud._time_plate.get_global_rect().position.y
+	var tray_before: float = hud._build_bar.get_global_rect().end.y
+	hud.apply_safe_margins({ "top": 90.0, "bottom": 40.0, "left": 0.0, "right": 0.0 })
+	await get_tree().process_frame
+	check(is_equal_approx(hud._time_plate.get_global_rect().position.y, top_before + 90.0) and is_equal_approx(hud._build_bar.get_global_rect().end.y, tray_before - 40.0)
+			and is_zero_approx(hud._modal.get_global_rect().position.y) and hud._modal.get_global_rect().end.y >= screen.size.y - 0.5, "HUD 배치: 노치 · 홈 바 여백만큼 머리줄은 내려오고 설치 판은 올라감 (모달 덮개는 화면 전체)")
+	hud.apply_safe_margins({})
+	await get_tree().process_frame
+	hud.cycle_wireframe()
+	check(hud._wireframe.visible and hud._wireframe.mode == HudWireframe.Mode.OVERLAY, "와이어프레임: 한 번 돌리면 게임 위에 겹쳐 보기")
+	hud.set_wireframe(HudWireframe.Mode.OFF)
 	var area := hud.warning_area()
 	check(area.position.y >= hud._header_bottom and area.end.y < hud._warn_layer.get_rect().end.y - Hud.BUILD_BAR_HEIGHT,
 			"HUD: 관문 경고는 위 HUD·아래 버튼 자리를 피함")
+	_check_gate_markers(battle)
 	get_tree().paused = false
 	battle.queue_free()
 	await get_tree().process_frame
+
+
+func _check_gate_markers(battle: Battle) -> void:
+	var hud := battle._hud
+	hud._update_warnings(INF)
+	hud.apply_safe_margins({ "top": 90.0, "bottom": 40.0 })
+	battle._spawner._warn({ "start": 4.0, "gate": MapLayout.GATE_ALL }, 0.0)
+	var room := hud._safe_frame.get_global_rect()
+	var band := hud._band.get_global_rect()
+	var clear := not band.intersects(hud._boss_row.get_global_rect())
+	var occupied: Array[Rect2] = [band, hud._build_hint.get_global_rect()]
+	for warning: Dictionary in hud._warnings:
+		var arrow: Control = warning["arrow"]
+		var tag: Label = warning["tag"]
+		var disc := Rect2(arrow.global_position, Vector2.ZERO).grow(Hud.GATE_MARK.RADIUS)
+		clear = clear and arrow.visible and tag.visible
+		for rect: Rect2 in [disc, tag.get_global_rect()]:
+			clear = clear and room.encloses(rect)
+			for other: Rect2 in occupied:
+				clear = clear and not rect.intersects(other)
+			occupied.append(rect)
+	check(clear and hud._warnings.size() == battle._layout.common_gate_ids().size(), "관문: 안전 영역 안에 메달과 이름표가 배너 및 설치 안내와 겹치지 않게 배치")
+	hud.toggle_minimap()
+	hud._update_warnings(0.0)
+	check(not hud._minimap.get_global_rect().intersects(hud._band.get_global_rect())
+			and hud._minimap._marked.size() == hud._warnings.size()
+			and hud._warnings.all(func(w: Dictionary) -> bool: return not w["arrow"].visible and not w["tag"].visible),
+			"관문: 큰 지도에서는 표시를 지도 안으로 옮기고 배너는 지도를 피함")
+	hud.toggle_minimap()
+	hud._update_warnings(INF)
+	check(hud._warnings.is_empty() and hud._minimap._marked.is_empty(), "관문: 경고가 끝나면 화면과 미니맵 표시를 함께 해제")
+	hud.apply_safe_margins({})
+
+
+func test_skill_button_input() -> void:
+	var btn := SkillButton.create(1, Hud.SKILL_SIZE)
+	add_child(btn)
+	var requests: Array[int] = []
+	btn.pressed_slot.connect(func(slot: int) -> void: requests.append(slot))
+	var mid := btn.size * 0.5
+	check(not btn.visible and btn.mouse_filter == Control.MOUSE_FILTER_IGNORE, "기술 버튼: 빈 칸은 전장의 이동 영역")
+	btn.set_skill("돌진")
+	check(btn.visible and btn.mouse_filter == Control.MOUSE_FILTER_STOP and btn._has_point(mid) and not btn._has_point(Vector2.ONE),
+			"기술 버튼: 장착하면 보이고 원형 안에서만 터치를 받음")
+	_touch_skill(btn, mid, true)
+	_touch_skill(btn, Vector2.ONE, false)
+	_touch_skill(btn, mid, true)
+	_touch_skill(btn, mid, false, 0, true)
+	_touch_skill(btn, mid, true)
+	btn.set_skill("방패")
+	_touch_skill(btn, mid, false)
+	check(requests.is_empty(), "기술 버튼: 원 밖에서 뗌 · 터치 취소 · 누른 채 기술 교체는 발동하지 않음")
+	_touch_skill(btn, mid, true)
+	_touch_skill(btn, mid, false, 1)
+	check(requests.is_empty(), "기술 버튼: 다른 손가락을 떼도 발동하지 않음")
+	_touch_skill(btn, mid, false)
+	check(requests == [1], "기술 버튼: 처음 누른 손가락을 떼면 해당 칸을 한 번만 요청")
+	btn.set_cooldown(1.0, 2.0)
+	_touch_skill(btn, mid, true)
+	_touch_skill(btn, mid, false)
+	check(requests == [1], "기술 버튼: 쿨타임 중에는 다시 요청하지 않음")
+	btn.set_skill("")
+	btn.set_cooldown(0.0, 0.0)
+	btn.set_skill("돌진")
+	check(btn.visible and btn.is_ready() and btn.mouse_filter == Control.MOUSE_FILTER_STOP,
+			"기술 버튼: 다시 장착하면 같은 칸의 표시와 조작이 복구됨")
+	btn.free()
+
+
+func _touch_skill(button: SkillButton, at: Vector2, pressed: bool, finger := 0, canceled := false) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = finger
+	event.position = at
+	event.pressed = pressed
+	event.canceled = canceled
+	button._gui_input(event)
 
 
 func test_state_transitions() -> void:
@@ -376,6 +719,39 @@ func test_map_layout() -> void:
 		for k: int in 60:
 			shapes[snappedf(_route_length(m.route(id, rng)), 0.1)] = true
 		check(m.gates[id]["common"] == false or shapes.size() >= 2, "맵: '%s' 관문에서 갈림길로 경로가 갈림 (%d가지)" % [id, shapes.size()])
+	var strayed := 0
+	var widest := 0.0
+	for id: String in m.gates:
+		for n: int in 30:
+			for p: Vector2 in m.march(id, rng, -1.0 if n % 2 == 0 else 1.0):
+				var on_road := false
+				for e: Dictionary in m.edges:
+					var pts: PackedVector2Array = e["points"]
+					var painted := m.road_width * (m.main_scale if bool(e["main"]) else m.side_scale) * 0.5 * 0.8
+					for i: int in pts.size() - 1:
+						var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1]))
+						if d <= painted + 0.01:
+							on_road = true
+							widest = maxf(widest, d)
+							break
+					if on_road:
+						break
+				if not on_road:
+					strayed += 1
+	check(strayed == 0 and widest > 0.5, "맵: 몬스터가 걷는 줄은 길 가장자리로 걸어도 그려진 흙길 안 (샛길에서도 풀밭으로 벗어나지 않음, 벗어난 점 %d, 가장 먼 줄 %.2f)" % [strayed, widest])
+	check(m.edges.any(func(e: Dictionary) -> bool: return bool(e["main"])) and m.edges.any(func(e: Dictionary) -> bool: return not bool(e["main"]))
+			and m.walk_half(m.edges.filter(func(e: Dictionary) -> bool: return not bool(e["main"]))[0]) < m.walk_half(m.edges.filter(func(e: Dictionary) -> bool: return bool(e["main"]))[0]),
+			"맵: 큰길 · 샛길이 나뉘고 샛길의 걷는 줄이 더 좁음 (큰길 번호 %s)" % str(range(m.edges.size()).filter(func(i: int) -> bool: return bool(m.edges[i]["main"]))))
+	var spans: Array[Dictionary] = m.bridges()
+	var bridges_ok := not spans.is_empty()
+	var nearest_pair := INF
+	for i: int in spans.size():
+		var at: Vector2 = spans[i]["center"]
+		bridges_ok = bridges_ok and m.height_at(at) >= 0.0 and m.ground_height_at(at) < MapLayout.WATER_LEVEL
+		for j: int in range(i + 1, spans.size()):
+			nearest_pair = minf(nearest_pair, at.distance_to(spans[j]["center"]))
+	check(bridges_ok, "맵: 다리 위는 걸을 수 있는 높이, 다리 밑 강바닥은 물 아래 (강물이 다리에서 끊기지 않음, 다리 %d개)" % spans.size())
+	check(nearest_pair >= 20.0, "맵: 다리끼리 한 화면에 몰려 있지 않음 (가장 가까운 두 다리 %.1f)" % nearest_pair)
 	check(m.resolve("all", rng) == m.common_gate_ids(), "맵: all → 일반 관문 전부")
 	var picked := m.resolve("random", rng)
 	check(picked.size() == 1 and picked[0] in m.common_gate_ids(), "맵: random → 일반 관문 하나")
@@ -419,6 +795,161 @@ func test_map_terrain() -> void:
 	view.free()
 
 
+## 이야기 전장마다 실제 행군 경로와 마법진 주변 건설 가능 여부를 확인한다.
+func test_stage_maps() -> void:
+	var base := GameDB.map_layout
+	check(base.map_id == "forest_edge" and GameDB.layout_for_stage("") == base and GameDB.layout_for_stage("missing_stage") == base,
+			"이야기 전장: 자유 전투와 없는 스테이지는 기본 맵으로")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4382
+	var shapes := {}
+	var view := MapView.new()
+	for n: int in range(1, 11):
+		var id := "forest_%d" % n
+		var m := GameDB.layout_for_stage(id)
+		var linked := GameDB.stages.has(id) and m != null and m.is_valid() and m.map_id == id
+		check(linked, "이야기 전장 %s: 전용 맵 연결" % id)
+		if not linked:
+			continue
+		var core: Vector2 = m.nodes[m.core_node]
+		var paths_ok := m.gates.size() == 5 and core.is_zero_approx() and m.height_at(core) > MapLayout.WATER_LEVEL
+		for wave: Dictionary in GameDB.waves:
+			paths_ok = paths_ok and m.knows_gate_key(str(wave["gate"]))
+		for gate: String in m.gates:
+			var path := m.route(gate, rng)
+			paths_ok = paths_ok and path.size() >= 2 and path[0].is_equal_approx(m.gate_position(gate)) and path[-1].is_equal_approx(core)
+		check(paths_ok, "이야기 전장 %s: 웨이브 관문 해석·관문 5개에서 중앙 마법진까지 연결" % id)
+		m.configure_placement(GameDB.bal("placement", {}))
+		var sites := 0
+		for z: int in range(-8, 9):
+			for x: int in range(-8, 9):
+				if m.placement_block(core + Vector2(x, z)) == MapLayout.Block.OK:
+					sites += 1
+		check(m.placement_block(core) != MapLayout.Block.OK and sites > 0, "이야기 전장 %s: 마법진은 건설 금지·주변은 건설 가능" % id)
+		var marks := MapLayout.points(m.terrain.get("landmarks", []))
+		for at: Vector2 in marks:
+			check(m.placement_block(at) != MapLayout.Block.OK, "이야기 전장 %s: 장식물 자리 %s에는 건설 금지" % [id, at])
+		_check_stage_crossings(m, core)
+		view._layout = m
+		var mat := view._terrain_material()
+		check(not marks.is_empty() and mat != null and mat.get_shader_parameter("has_splat") == true,
+				"이야기 전장 %s: 장식물 위치·전장 바닥 재질 연결" % id)
+		shapes[JSON.stringify([m.road_polylines(), m.river_path(), m.circles("ponds"), m.circles("hills"), m.circles("forests")])] = true
+	view.free()
+	check(shapes.size() == 10, "이야기 전장: 이름과 장식물을 빼고 비교해도 서로 다른 도로·지형 배치 %d개" % shapes.size())
+	check(GameDB.map_layout == base, "이야기 전장: 열 곳을 조회해도 자유 전투 기본 맵 유지")
+
+
+func _check_stage_crossings(m: MapLayout, core: Vector2) -> void:
+	var nearest := Vector2.INF
+	for bridge: Dictionary in m.bridges():
+		var at: Vector2 = bridge["center"]
+		var dir: Vector2 = bridge["dir"]
+		var deck := float(bridge["deck"])
+		var clear := m.ground_height_at(at) < MapLayout.WATER_LEVEL and deck > MapLayout.WATER_LEVEL
+		for distance: float in [-0.5 * float(bridge["back"]), 0.0, 0.5 * float(bridge["front"])]:
+			var p := at + dir * distance
+			clear = clear and is_equal_approx(m.height_at(p), deck) and m.placement_block(p) != MapLayout.Block.OK
+		check(clear, "이야기 전장 %s: 다리 %s 아래로 물이 흐르고 상판은 보행 가능·건설 금지" % [m.map_id, at])
+		if at.distance_to(core) < nearest.length():
+			nearest = at - core
+	if m.map_id in ["forest_5", "forest_6"]:
+		var north := m.map_id == "forest_5"
+		check(nearest.is_finite() and absf(nearest.x) <= m.road_width * 0.5 and (nearest.y < 0 if north else nearest.y > 0),
+				"이야기 전장 %s: 마법진과 가장 가까운 다리가 %s쪽 길에 있음 (%s)" % [m.map_id, "북" if north else "남", nearest])
+	## 교차점만 보면 굽은 길에서 다리 바깥으로 벗어나는 줄을 놓친다. 양 끝 줄도 지형 격자 간격으로 확인한다.
+	var wet := PackedVector2Array()
+	var spread := float(GameDB.bal("march.lane_spread", 1.0))
+	for edge: Dictionary in m.edges:
+		var half := m.walk_half(edge) * spread
+		for side: float in [-half, 0.0, half]:
+			var road := MapLayout.lane_offset(edge["points"], side)
+			for i: int in road.size() - 1:
+				var steps := maxi(1, ceili(road[i].distance_to(road[i + 1]) / MapLayout.HEIGHT_CELL))
+				for j: int in steps:
+					var p := road[i].lerp(road[i + 1], float(j) / steps)
+					if m.height_at(p) < MapLayout.WATER_LEVEL:
+						wet.append(p)
+	check(wet.is_empty(), "이야기 전장 %s: 도로 중앙과 양쪽 행군 줄에 잠긴 구간 없음 %s" % [m.map_id, wet])
+
+
+func test_story_battle_field() -> void:
+	var battle := (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
+	battle.enter({ "class_id": "swordsman", "stage_id": "forest_5" })
+	add_child(battle)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var m := battle._layout
+	var running := battle.state == Battle.State.RUNNING and not battle._players.is_empty() and m.map_id == "forest_5"
+	check(running, "이야기 전투: 1-5로 출전하면 다리 전장에서 시작")
+	if running:
+		var hud := battle._hud
+		var axis := hud._safe_frame.get_global_rect().get_center().x
+		check(not hud._circle_text.text.is_empty() and is_equal_approx(hud._circle_bar.max_value, battle._circle.max_hp),
+				"이야기 전투: 피해를 받기 전부터 마법진의 실제 체력을 표시")
+		check(hud._banner.text.begins_with("1-5") and hud._subtitle.text.contains(T.t("wave.slimes"))
+				and hud._subtitle.text.contains(T.t("gate.north.name")) and hud._minimap._marked.has("north")
+				and absf(hud._banner.get_global_rect().get_center().x - axis) < 1.0
+				and absf(hud._subtitle.get_global_rect().get_center().x - axis) < 1.0
+				and hud._band.get_global_rect().encloses(hud._subtitle.get_global_rect()),
+				"이야기 전투: 제목과 첫 관문·웨이브 부제를 가운데 한 띠에 표시")
+		var fx := battle._fx
+		var hero := battle._players[0]
+		var blocked := fx._player_bounds(battle._cam)
+		var idx := fx._next_text % fx._texts.size()
+		fx._on_monster_hit(hero.global_position, 42.0, true)
+		var avoids := fx._text_runs[idx].has("bounds") and not blocked.intersects(fx._text_runs[idx]["bounds"])
+		fx._process(0.25)
+		check(avoids and not blocked.intersects(fx._text_runs[idx]["bounds"]), "전투 연출: 용사 자리에 뜬 치명타가 커졌다가 올라갈 때도 얼굴과 체력을 피함")
+		var monsters := get_tree().get_nodes_in_group("monsters")
+		check(battle._players[0]._layout == m and battle._spawner._layout == m and battle._hud._minimap._layout == m
+				and not monsters.is_empty() and (monsters[0] as Monster)._layout == m,
+				"이야기 전투: 용사·첫 웨이브 적·미니맵에 같은 전장 적용")
+		var marks := MapLayout.points(m.terrain.get("landmarks", []))
+		check(not marks.is_empty() and battle._builder.can_place(marks[0]) == TowerBuilder.Result.BLOCKED,
+				"이야기 전투: 타워 건설 판정도 1-5 장식물 위치를 따름")
+		var circle := battle._circle
+		check(circle._stone != null and circle._ward != null and not circle.passage_open()
+				and Vector2(hero.position.x, hero.position.z).is_equal_approx(Battle.PLAYER_SPAWN_OFFSET),
+				"수호석: 광장 중앙에 생명나무와 결계가 보이고 용사는 그 옆에서 시작")
+		var gem := fx._stone_bounds(battle._cam)
+		var gem_text := fx._next_text % fx._texts.size()
+		fx._on_monster_hit(circle.global_position, 33.0, true)
+		check(gem.has_area() and not gem.intersects(blocked) and fx._text_runs[gem_text].has("bounds")
+				and not gem.intersects(fx._text_runs[gem_text]["bounds"]), "수호석: 시작 위치에서 용사와 치명타 숫자가 수정을 가리지 않음")
+		battle.set_process(false)
+		circle.set_charge(59.99 / 300.0)
+		check(circle._lit_rings == 0, "수호석: 1분 전에는 첫 고리가 켜지지 않음")
+		for minute: int in range(1, 5):
+			circle.set_charge(minute / 5.0)
+			check(circle._lit_rings == minute and not circle.passage_open(), "수호석: %d분에 고리 %d개, 귀환길은 닫힘" % [minute, minute])
+		check(circle._seal != null, "이야기 전투: 마법진에 전장용 문양 적용")
+		if circle._seal != null:
+			var safe: Color = circle._seal.get_shader_parameter("magic")
+			circle.take_damage(circle.max_hp * 0.85)
+			await get_tree().process_frame
+			var low: Color = circle._seal.get_shader_parameter("magic")
+			check(is_equal_approx(circle._seal.get_shader_parameter("health"), 0.15) and low.r > low.b and low != safe,
+					"이야기 전투: 마법진 체력 15%일 때 테두리도 15%로 줄고 붉게 빛남")
+			circle.heal(circle.max_hp)
+			await get_tree().process_frame
+			check(is_equal_approx(circle._seal.get_shader_parameter("health"), 1.0) and circle._seal.get_shader_parameter("magic") == safe,
+					"이야기 전투: 마법진을 전부 회복하면 빛과 테두리도 복원")
+		check(circle._lit_rings == 4 and is_equal_approx(circle._stone.get_shader_parameter("health"), 1.0),
+				"수호석: 피격·회복은 고리 진행에 영향을 주지 않음")
+		circle.set_charge(1.0)
+		check(circle._lit_rings == 5 and circle.passage_open(), "수호석: 5분에 귀환길 열림")
+		Events.circle_destroyed.disconnect(battle._on_circle_destroyed)
+		circle.set_charge(0.8)
+		circle.take_damage(circle.max_hp)
+		circle.heal(circle.max_hp)
+		circle.set_charge(1.0)
+		check(not circle.passage_open() and is_zero_approx(circle.hp) and not circle.is_targetable(),
+				"수호석: 파괴 후에는 결계 완성과 회복 모두 불가")
+	battle.queue_free()
+	await get_tree().process_frame
+
+
 func _route_length(route: PackedVector2Array) -> float:
 	var total := 0.0
 	for i: int in route.size() - 1:
@@ -460,7 +991,7 @@ func test_spawner_warns_before_wave() -> void:
 	var listener := func(warnings: Array[Dictionary], lead: float) -> void: got.append([warnings, lead])
 	Events.gate_warning.connect(listener)
 	var s := WaveSpawner.new()
-	var entry := { "start": 10.0, "end": 20.0, "monster": "slime", "interval": 5.0, "count": 1, "gate": "east" }
+	var entry := { "start": 10.0, "end": 20.0, "monster": "slime", "interval": 5.0, "count": 0, "gate": "east", "label": "" }
 	s.setup([entry], {}, GameDB.map_layout, 10, 0.0, 300.0, { "warn_sec": 4.0 })
 	s.update(5.0)
 	check(got.is_empty(), "예고: 시작 4초 전보다 이르면 예고 없음")
@@ -472,6 +1003,12 @@ func test_spawner_warns_before_wave() -> void:
 		check(w.size() == 1 and w[0]["name"] == GameDB.map_layout.gate_name("east"), "예고: 웨이브 표의 관문을 알려줌")
 		check(is_equal_approx(float(got[0][1]), 3.5), "예고: 남은 시간 전달 (%.1f초)" % float(got[0][1]))
 	Events.gate_warning.disconnect(listener)
+	var messages: Array[String] = []
+	var take := func(label: String) -> void: messages.append(label)
+	Events.wave_started.connect(take)
+	s.update(10.0)
+	Events.wave_started.disconnect(take)
+	check(messages.is_empty(), "예고: 제목이 비어 있는 웨이브는 빈 띠를 띄우지 않음")
 	s.free()
 
 
@@ -841,6 +1378,18 @@ func test_character_page_many() -> void:
 	check(page.viewing() == "hero_37" and picked.is_empty() and page._detail_name.text == "용사 37", "캐릭터 탭: 카드는 보기만 바꿈")
 	page.select_button.pressed.emit()
 	check(picked == ["hero_37"], "캐릭터 탭: [출전 용사로] 로 선택 신호")
+	check(not page._detail_bio.visible, "캐릭터 탭: 소개 글이 없는 용사는 소개 줄을 숨김")
+	var real := CharacterPage.new()
+	real.size = Vector2(720, 1000)
+	add_child(real)
+	await get_tree().process_frame
+	var missing := []
+	for cid: String in GameDB.classes:
+		real.view(cid)
+		if T.data("class", cid, "hero", "") == "" or not real._detail_bio.text.begins_with(T.data("class", cid, "hero", "") + " · "):
+			missing.append(cid)
+	check(missing.is_empty(), "캐릭터 탭: 모든 용사에 이름 · 한 줄 소개가 보임 %s" % str(missing))
+	real.queue_free()
 	page.queue_free()
 	await get_tree().process_frame
 
@@ -958,8 +1507,127 @@ func test_tower_page() -> void:
 	page.equip("weapon_cannon")
 	await _until_assembled(page)
 	check(page.combo_text().contains("용의 숨결"), "조합 화면: 레시피가 맞으면 조합 배지 (%s)" % page.combo_text())
+	var fx := page._combo_fx
+	check(fx.is_playing() and fx._name.contains("용의 숨결") and fx.length() > 1.5 and fx._sparks.size() >= 20,
+			"조합 연출: 조합이 완성되면 띠 · 불꽃 연출이 시작됨 (%.1f초, 불꽃 %d개)" % [fx.length(), fx._sparks.size()])
+	fx._process(fx._n("wipe_sec") + 0.01)
+	var big := fx.name_scale()
+	fx._process(fx._n("slam_sec"))
+	check(big > 1.5 and is_equal_approx(fx.name_scale(), 1.0), "조합 연출: 조합 이름이 크게 나타나 제자리로 찍힘 (×%.1f → ×1)" % big)
+	fx._process(fx.length())
+	check(not fx.is_playing(), "조합 연출: 끝나면 스스로 사라짐")
 	check(not Profile.equip_part(page.hero_id, "base", "body_frost"), "조합 화면: 부위가 다른 부품은 거부")
 	page.queue_free()
+	await get_tree().process_frame
+	await test_tower_inventory()
+
+
+## 보관함: 부품이 수백 개여도 칸은 화면만큼만, 걸러 보기 · 정렬 · 조합 표시, 누르면 비교 판 → 장착
+func test_tower_inventory() -> void:
+	var saved_parts: Dictionary = GameDB.tower_parts.duplicate()
+	var saved_heroes: Dictionary = (Profile.data["heroes"] as Dictionary).duplicate(true)
+	var originals: Array = GameDB.tower_parts.keys()
+	var rarities: Array[String] = ["common", "rare", "epic", "legend"]
+	for i: int in 400:
+		var source := str(originals[i % originals.size()])
+		var part: Dictionary = (GameDB.tower_parts[source] as Dictionary).duplicate()
+		part["id"] = "%s_t%03d" % [source, i]
+		part["art"] = source
+		part["rarity"] = rarities[i % rarities.size()]
+		GameDB.tower_parts[part["id"]] = part
+	var started := Time.get_ticks_msec()
+	var page := TowerPage.new()
+	page.size = Vector2(720, 1040)
+	add_child(page)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Profile.equip_part(page.hero_id, "body", "body_fire")
+	Profile.equip_part(page.hero_id, "weapon", "weapon_crossbow")
+	page.select_slot("weapon")
+	await get_tree().process_frame
+	var opened_ms := Time.get_ticks_msec() - started
+	var grid := page._grid
+	check(grid.item_count() > 100 and grid.live_cells() <= 60 and grid.live_cells() < grid.item_count() and opened_ms < 3000,
+			"보관함: 부품 %d개 중 만든 칸은 %d개뿐, 여는 데 %dms" % [grid.item_count(), grid.live_cells(), opened_ms])
+	var total := grid.item_count()
+	var first := grid.item_ids()[0]
+	var second := grid.item_ids()[1]
+	check(first == "weapon_crossbow" and page.combo_with(second) != "", "보관함 정렬(추천): 장착 중인 것 → 조합이 되는 것 순 (%s, %s)" % [first, second])
+	grid.scroll.scroll_vertical = int(grid.custom_minimum_size.y)
+	grid.on_scrolled()
+	await get_tree().process_frame
+	var last_shown := 0
+	for cell: Button in grid._cells:
+		if cell.visible:
+			last_shown = maxi(last_shown, int(cell.get_meta("index", -1)))
+	check(last_shown == total - 1, "보관함: 끝까지 넘기면 마지막 부품이 칸에 들어옴 (%d / %d)" % [last_shown, total - 1])
+	page.set_filter("legend", false)
+	var only_legend := true
+	for item: Dictionary in page.shown_items("weapon"):
+		only_legend = only_legend and str(item["rarity"]) == "legend"
+	check(only_legend and grid.item_count() < total and grid.item_count() > 0, "보관함 걸러 보기: 전설만 (%d개)" % grid.item_count())
+	page.set_filter("", true)
+	var only_combo := true
+	for id: String in grid.item_ids():
+		only_combo = only_combo and page.combo_with(id) != ""
+	check(only_combo and grid.item_count() > 0, "보관함 걸러 보기: 지금 몸체와 조합이 되는 무기만 (%d개)" % grid.item_count())
+	page.set_filter("", false)
+	page.set_sort("rarity")
+	check(str(page.shown_items("weapon")[0]["rarity"]) == "legend", "보관함 정렬(등급): 전설부터")
+	page.set_sort("recommend")
+	grid.picked.emit("weapon_cannon")
+	check(page.is_sheet_open() and page.picked_part() == "weapon_cannon" and Profile.hero_parts(page.hero_id)["weapon"] == "weapon_crossbow"
+			and page._sheet_combo.visible and not page._sheet_equip.disabled, "보관함: 칸을 누르면 바로 끼우지 않고 비교 판이 뜸 (완성되는 조합 표시)")
+	page._sheet_equip.pressed.emit()
+	check(Profile.hero_parts(page.hero_id)["weapon"] == "weapon_cannon" and not page.is_sheet_open(), "보관함: 비교 판에서 [장착]을 눌러야 끼워짐")
+	await _until_assembled(page)
+	var keys_ok := true
+	for table: Dictionary in [TowerPage.RARITY_KEYS, TowerPage.SLOT_KEYS, TowerPage.ATTACK_KEYS, TowerPage.ELEMENT_KEYS, TowerPage.SORT_KEYS]:
+		for key: Variant in table.values():
+			keys_ok = keys_ok and T.has(str(key))
+	for row: Array in TowerPage.STAT_ROWS:
+		keys_ok = keys_ok and T.has(str(row[1]))
+	check(keys_ok and TowerPage.part_name("weapon_cannon") != "", "보관함 글자: 등급 · 부위 · 공격 방식 · 속성 · 정렬 · 능력치 이름이 모두 글자 표에 있음")
+	var value_label: Label = page._stat_labels["damage"]
+	var plate_rect: Rect2 = (page._stat_labels["dps"] as Label).get_parent().get_parent().get_parent().get_global_rect()
+	var inside := true
+	for key: String in page._stat_labels:
+		var text_rect: Rect2 = (page._stat_labels[key] as Label).get_global_rect()
+		inside = inside and plate_rect.grow(-TowerPage.PLATE_PAD_Y * 0.6).encloses(text_rect)
+	check(inside and value_label.get_theme_font_size("font_size") >= 24 and TowerPage.CAPTION_FONT >= 18 and TowerPage.TAG_FONT >= 18 and TowerPage.CHIP_FONT >= 18,
+			"보관함 가독성: 능력치 글자가 판의 테두리 안쪽에 있고, 작은 글자도 18 이상")
+	page.set_filter("epic", false)
+	var chip_look: StyleBox = (page._chips["epic"] as Button).get_theme_stylebox("normal")
+	check(chip_look is StyleBoxTexture, "보관함: 고른 걸러 보기 알약도 테두리 그림 (단색 상자가 아님)")
+	page.set_filter("", false)
+	var saved_presets: Variant = Profile.data.get("presets", {})
+	Profile.data["presets"] = {}
+	var set_one := Profile.hero_parts(page.hero_id)
+	check(Profile.preset_index(page.hero_id) == 0 and page.select_preset(1) and Profile.preset_index(page.hero_id) == 1
+			and Profile.hero_parts(page.hero_id) == set_one, "조립 세트: 빈 세트로 바꾸면 지금 조립으로 시작")
+	Profile.equip_part(page.hero_id, "rune", "rune_crit" if set_one["rune"] != "rune_crit" else "rune_blast")
+	var set_two := Profile.hero_parts(page.hero_id)
+	page.select_preset(0)
+	var back := Profile.hero_parts(page.hero_id)
+	page.select_preset(1)
+	check(back == set_one and Profile.hero_parts(page.hero_id) == set_two and set_one != set_two and not page.select_preset(1),
+			"조립 세트: 세트마다 조립이 따로 저장되고, 바꾸면 그 조립으로 돌아옴")
+	Profile.equip_part(page.hero_id, "weapon", "weapon_crystal")
+	var weak := float(page.stats_with(Profile.hero_parts(page.hero_id))["dps"])
+	var changed := page.auto_equip()
+	var strong := float(page.stats_with(Profile.hero_parts(page.hero_id))["dps"])
+	check(changed > 0 and strong > weak and page.auto_equip() == 0, "추천 장착: 초당 피해가 오르는 쪽으로만 바꾸고(%.1f → %.1f), 더 나아질 게 없으면 그대로" % [weak, strong])
+	Profile.data["presets"] = saved_presets
+	var copy := ""
+	for id: String in GameDB.tower_parts:
+		if id.begins_with("weapon_cannon_t"):
+			copy = id
+	var borrowed := TowerArt.total_height({ "base": "base_oak", "body": "body_fire", "weapon": copy, "rune": "rune_chain" })
+	check(copy != "" and borrowed > 0.0 and TowerArt.texture(copy, 0) != null, "부품 그림: art 로 다른 부품의 그림 · 이음점을 빌려 쓴다 (없는 그림 때문에 탑이 사라지지 않음)")
+	page.queue_free()
+	GameDB.tower_parts = saved_parts
+	Profile.data["heroes"] = saved_heroes
+	Profile.save_now()
 	await get_tree().process_frame
 
 
@@ -999,6 +1667,7 @@ func test_weapons() -> void:
 	check(GameDB.weapons.size() >= 2, "무기: 무기 표 (%d개)" % GameDB.weapons.size())
 	for id: String in GameDB.weapons:
 		check(WeaponPage.art(id) != null, "무기: '%s' 그림 있음" % id)
+	Profile.select_class("swordsman")
 	var page := WeaponPage.new()
 	page.size = Vector2(720, 1000)
 	add_child(page)
@@ -1011,7 +1680,9 @@ func test_weapons() -> void:
 	check(WeaponPage.change_text("swordsman", GameDB.weapons[sword]).contains("공격력"), "무기 탭: 능력치 변화 표시 (%s)" % WeaponPage.change_text("swordsman", GameDB.weapons[sword]).replace("\n", " / "))
 	page.equip_button.pressed.emit()
 	check(Profile.weapon_of("swordsman") == sword and page.equip_button.text == "해제", "무기 탭: [장착] → 저장되고 버튼이 '해제'")
-	check(not Profile.equip_weapon("mage", sword), "무기: 다른 용사 전용 무기는 거부")
+	check(Profile.equip_weapon("mage", sword) and Profile.worn_weapon("mage") == sword and HeroLook.worn("mage", sword) == GameDB.starter_weapon("mage"),
+			"무기: 어느 용사에게나 장착 (마법사에게 대검 — 능력치만, 그림은 마법사의 기본 무기)")
+	Profile.equip_weapon("mage", "")
 	page.queue_free()
 	var battle: Node = (load(Routes.BATTLE) as PackedScene).instantiate()
 	battle.enter({ "class_id": "swordsman" })
@@ -1020,7 +1691,9 @@ func test_weapons() -> void:
 	await get_tree().process_frame
 	var base_dmg := float(GameDB.classes["swordsman"]["attack"]["damage"])
 	var hero: Player = battle._players[0]
-	check(is_equal_approx(hero.stats["damage"], base_dmg * 1.35), "무기: 전투에서 검사에게 흑요석 대검 공격력이 붙음 (%.1f)" % hero.stats["damage"])
+	var want := float(HeroLoadout.stats("swordsman", sword)["damage"])
+	check(hero.stats["damage"] > base_dmg * 1.3 and is_equal_approx(hero.stats["damage"], want),
+			"무기: 전투에서 검사에게 흑요석 대검 공격력 + 패시브가 붙음 (%.1f, 화면 계산 %.1f)" % [hero.stats["damage"], want])
 	get_tree().paused = false
 	battle.queue_free()
 	Profile.equip_weapon("swordsman", "")
@@ -1114,15 +1787,25 @@ func test_hero_look() -> void:
 		check(starter != "" and str(GameDB.weapons[starter]["class"]) == cls, "무기 데이터: '%s' 기본 무기 '%s'" % [cls, starter])
 		check(GameDB.weapon_types.has(str(GameDB.weapons[starter]["type"])), "무기 데이터: '%s' 기본 무기 종류가 표에 있음" % cls)
 		check(HeroLook.worn(cls, "") == starter and HeroLook.worn(cls, "no_such") == starter, "겉모습: 안 꼈거나 없는 무기 → 기본 무기 (%s)" % cls)
-	var other: String = ""
-	for id: String in GameDB.weapons:
-		if str(GameDB.weapons[id]["class"]) == "mage" and not bool(GameDB.weapons[id]["starter"]):
-			other = id
-	check(HeroLook.worn("swordsman", other) == GameDB.starter_weapon("swordsman"), "겉모습: 다른 용사 전용 무기는 들지 않음")
+	check(HeroLook.worn("swordsman", "obsidian_greatsword") == GameDB.starter_weapon("swordsman"), "겉모습: 다른 무기를 껴도 그림은 늘 기본 무기 (무기는 능력치만)")
 	Profile.equip_weapon("swordsman", "obsidian_greatsword")
 	check(Profile.equip_weapon("swordsman", GameDB.starter_weapon("swordsman")) and Profile.weapon_of("swordsman") == ""
 			and Profile.worn_weapon("swordsman") == GameDB.starter_weapon("swordsman"), "프로필: 기본 무기 장착 = 해제 (저장은 빈 값, 손에는 기본 무기)")
 	for cls: String in GameDB.classes:
+		if not DirAccess.dir_exists_absolute("res://art/sprites/%s_body" % cls):
+			var single := HeroRig.create(cls, "", Player.height())
+			var portrait := HeroLook.portrait(cls)
+			check(portrait != null and single != null and single._body.sprite_frames.get_frame_texture(&"idle", 0) == portrait,
+					"겉모습: '%s' 는 전투와 카드에서 같은 전신 초상을 사용" % cls)
+			if single != null:
+				single.set_base_anim(&"run")
+				single.face_dir(Vector2.LEFT)
+				single.attack(0.5)
+				single._process(0.05)
+				check(single._body.flip_h and not single.has_hit_event() and single._top > 0.0,
+						"전신 초상: '%s' 이동 중 좌향 공격에 즉시 반응하고 체력바 높이가 있음" % cls)
+				single.free()
+			continue
 		var look := HeroLook.resolve(cls, "")
 		check(str(look.get("body", "")) == cls + "_body" and not (look["held"] as Dictionary).is_empty() and not (look["type"] as Dictionary).is_empty(),
 				"겉모습: '%s' 몸 · 얼굴 · 무기 세 겹 (%s)" % [cls, look.get("weapon_id", "")])
@@ -1162,13 +1845,233 @@ func test_fist_span() -> void:
 	check((spanned["grip"] as Vector2).is_equal_approx(Vector2(300, 300)), "주먹 범위: 손 자리(주먹 구멍)는 그대로 손잡이 가운데")
 
 
+## 이야기: 스테이지는 앞에서부터 열리고, 깨면 별 · 첫 클리어 보상 · 다음 스테이지, 별을 모으면 상자. 로비 지도는 깬 스테이지의 연출을 보여 준다
+func test_story() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	Profile.data["paid"] = []
+	var ids := GameDB.stage_ids()
+	check(ids.size() >= 5 and GameDB.stage_code(ids[0]) == "1-1" and GameDB.next_stage(ids[0]) == ids[1] and GameDB.next_stage(ids.back()) == "",
+			"이야기 데이터: 스테이지 %d개가 챕터 · 순서대로 (첫 번호 %s)" % [ids.size(), GameDB.stage_code(ids[0])])
+	check(Profile.current_stage() == ids[0] and Profile.stage_open(ids[0]) and not Profile.stage_open(ids[1]) and not Profile.select_stage(ids[1]),
+			"이야기 진행: 처음에는 첫 스테이지만 열려 있고 닫힌 스테이지는 고를 수 없음")
+	var coins := Profile.currency("coins")
+	var lost := Profile.record_stage(ids[0], false, 3)
+	check(int(lost["stars"]) == 0 and Profile.stage_stars(ids[0]) == 0 and Profile.currency("coins") == coins, "이야기 진행: 지면 별도 보상도 없음")
+	var won := Profile.record_stage(ids[0], true, 2)
+	var reward := int(GameDB.stages[ids[0]]["reward"])
+	check(bool(won["first_clear"]) and int(won["reward"]) == reward and Profile.currency("coins") == coins + reward and won["next"] == ids[1]
+			and Profile.stage_open(ids[1]) and Profile.current_stage() == ids[1], "이야기 진행: 처음 깨면 보상 코인 + 다음 스테이지가 열리고 거기로 넘어감")
+	var again := Profile.record_stage(ids[0], true, 1)
+	check(not bool(again["first_clear"]) and int(again["reward"]) == 0 and Profile.stage_stars(ids[0]) == 2 and Profile.currency("coins") == coins + reward,
+			"이야기 진행: 다시 깨면 보상은 없고 별은 낮아지지 않음")
+	check(Battle.stars_for(0.2) == 1 and Battle.stars_for(0.6) == 2 and Battle.stars_for(1.0) == 3, "이야기 별: 마법진 체력이 많이 남을수록 별 1 → 3")
+	check(BattlePage.threat_pips(1.0) == 1 and BattlePage.threat_pips(BattlePage.PIP_FULL_HP) == BattlePage.PIPS and BattlePage.threat_pips(1.6) > 1, "이야기 화면: 체력 배수가 클수록 위협 칸이 많음")
+	var chapter := str(GameDB.stages[ids[0]]["chapter"])
+	check(Profile.claim_chest(chapter, 0) == 0, "별 상자: 별이 모자라면 못 받음")
+	for id: String in GameDB.stage_ids(chapter):
+		Profile.record_stage(id, true, 3)
+	var chest_coins := Profile.claim_chest(chapter, 0)
+	check(chest_coins > 0 and Profile.claim_chest(chapter, 0) == 0 and Profile.chest_claimed(chapter, 0), "별 상자: 별을 모으면 한 번만 받음 (+%d)" % chest_coins)
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	Profile.record_stage(ids[0], true, 3)
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({ "cleared": ids[0] })
+	add_child(lobby)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var page: BattlePage = lobby._battle_page
+	var world: StageMap = page.stage_map
+	check(page.stage_id == ids[1] and page.start_button.text.contains(GameDB.stage_code(ids[1])) and world.is_celebrating(),
+			"이야기 화면: 깨고 돌아오면 다음 스테이지가 골라지고 지도 연출이 시작됨")
+	check(world.state_of(ids[0]) == "open" and world.shown_stars(ids[0]) == 0 and world.state_of(ids[1]) == "locked",
+			"지도 연출: 도장이 찍히기 전에는 아직 안 깬 모습, 다음 마디는 잠긴 모습")
+	world._process(world._phase_end(1) - 0.01)
+	check(world.state_of(ids[0]) == "clear" and world.shown_stars(ids[0]) >= 2 and world.state_of(ids[1]) == "locked", "지도 연출: 도장 뒤에 별이 차례로 뜸")
+	world._process(world._phase_end(4))
+	check(not world.is_celebrating() and world.state_of(ids[1]) == "open" and world.shown_stars(ids[0]) == 3, "지도 연출: 끝나면 다음 마디가 열린 모습")
+	page.select_stage(ids[0])
+	check(page.stage_id == ids[0] and Profile.current_stage() == ids[0], "이야기 화면: 깬 스테이지를 다시 고르면 그 스테이지로 출전")
+	page._step_chapter(1)
+	check(page.start_button.disabled and not world.chapter_open, "이야기 화면: 닫힌 챕터는 예고만 (출전 못 함)")
+	lobby.queue_free()
+	var spawner := WaveSpawner.new()
+	add_child(spawner)
+	spawner.setup([{ "start": 0.0, "end": 100.0, "monster": "slime", "interval": 2.0, "count": 1, "gate": "north" }], {}, GameDB.map_layout, 10, 0.0, 300.0, {})
+	spawner.set_stage(2.0, 2.0)
+	spawner.update(0.0)
+	check(is_equal_approx(float(spawner._entries[0]["_next"]), 1.0) and is_equal_approx(spawner._hp_mul, 2.0), "스테이지 난이도: 등장 빠르기 2배면 다음 등장까지 절반")
+	spawner.queue_free()
+	Profile.data = saved
+	Profile.save_now()
+	await get_tree().process_frame
+
+
+## 글로벌 운영 뼈대: 글자는 표에서 언어별로, 언어를 바꾸면 화면 글자가 바뀌고, 설정은 저장된다
+func test_texts_and_settings() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	var codes := GameDB.locales()
+	check(codes.size() >= 2 and "ko" in codes and "en" in codes, "언어: 지원 언어 목록 %s" % str(codes))
+	var rows: Dictionary = GameDB._read_dict(GameDB.GENERATED_DIR + "texts.json")
+	var holes := PackedStringArray()
+	for key: String in rows:
+		var first := str(rows[key][codes[0]])
+		for code: String in codes:
+			var text := str((rows[key] as Dictionary).get(code, ""))
+			if text != "" and (text.count("%s") != first.count("%s") or text.count("%d") != first.count("%d")):
+				holes.append("%s[%s]" % [key, code])
+	check(rows.size() > 40 and holes.is_empty(), "글자 표: %d개 키의 값 자리 수가 언어마다 같음 %s" % [rows.size(), str(holes)])
+	var patched := GameDB.text_in({ "key": "k", "ko": "가", "en": "A", "ja": "" }, "ja", codes) == "A" \
+			and GameDB.text_in({ "key": "k", "ko": "가", "en": "", "ja": "" }, "ja", codes) == "가" and GameDB.text_in({ "key": "k" }, "ja", codes) == "k"
+	check(patched, "글자 표 예외: 빈 칸은 영어 → 한국어 → 키 순으로 대신")
+	var errors_before := GameLog.error_count
+	var unsafe := T.t("story.start", [])
+	var wrong := T.t("story.start", ["1-1", "남는 값"])
+	check(unsafe.contains("%s") and wrong.contains("%s") and GameLog.error_count == errors_before + 1,
+			"글자 표 예외: 값 개수가 안 맞으면 멈추지 않고 값을 끼우지 않은 글을 보여 주며 오류를 남김")
+	GameLog.error_count = errors_before
+	for code: String in codes:
+		var font := UiTheme.font_for(code)
+		var sample := str((rows["chapter.forest.synopsis"] as Dictionary).get(code, ""))
+		var lost := 0
+		for i: int in sample.length():
+			if sample[i] != " " and not font.has_char(sample.unicode_at(i)):
+				lost += 1
+		check(font != null and lost == 0 and sample != "", "글꼴: %s 줄거리의 모든 글자가 그 언어 글꼴 묶음에 있음 (없는 글자 %d)" % [code, lost])
+	var first_stage := GameDB.stage_ids()[0]
+	Profile.set_setting("language", "ko")
+	var ko_start := T.t("story.start", ["1-1"])
+	var ko_name := T.data("stage", first_stage, "name", "")
+	Profile.set_setting("language", "en")
+	check(Profile.language() == "en" and T.t("story.start", ["1-1"]) != ko_start and T.t("story.start", ["1-1"]).contains("1-1")
+			and T.data("stage", first_stage, "name", "") != ko_name, "언어: 영어로 바꾸면 화면 글자 · 스테이지 이름이 영어 (%s)" % T.t("story.start", ["1-1"]))
+	check(T.data("stage", "nope", "name", "원래 값") == "원래 값", "글자 표: 표에 없는 데이터 글자는 원래 값으로")
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	check(lobby._battle_page.start_button.text == T.t("story.start", [GameDB.stage_code(lobby._battle_page.stage_id)])
+			and lobby._progress_label.text == Lobby.progress_text(), "언어: 영어 로비의 출전 단추 '%s', 상단 진행 '%s'" % [lobby._battle_page.start_button.text, lobby._progress_label.text])
+	var chips_fit := true
+	var worst := ""
+	for amount: int in [0, 9999, 61600, 999900, 12345678, 999999999]:
+		var text := Lobby._short_number(amount)
+		for row: HBoxContainer in lobby._chip_rows:
+			var number: Label = row.get_child(1)
+			number.text = text
+			var need := number.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, number.get_theme_font_size("font_size")).x
+			var room := row.size.x - (row.get_child(0) as Control).size.x - (row.get_child(2) as Control).size.x - 8.0
+			if need > room or row.size.x > (row.get_parent() as Control).size.x - Lobby.CHIP_PAD_X * 2.0 + 0.5:
+				chips_fit = false
+				worst = "%s (필요 %.0f / 자리 %.0f)" % [text, need, room]
+	check(chips_fit and lobby._chip_rows.size() == 2, "상단 재화 칩: 0 ~ 10억까지 숫자 · 아이콘 · + 가 테두리 안쪽에 들어감 %s" % worst)
+	lobby.queue_free()
+	Profile.set_setting("language", "")
+	check(Profile.language() in codes, "언어: 안 골랐으면 기기 언어(지원할 때) 또는 영어")
+	Profile.set_setting("smooth_fps", false)
+	check(Engine.max_fps == Profile.FPS_SAVER, "설정: 부드러운 화면을 끄면 %d프레임 제한" % Profile.FPS_SAVER)
+	Profile.set_setting("smooth_fps", true)
+	Profile.data["story"] = { "stars": { first_stage: 3 }, "stage": "" }
+	Profile.reset_story()
+	check(Profile.stage_stars(first_stage) == 0 and Engine.max_fps == Profile.FPS_SMOOTH, "설정: 이야기 진행 초기화는 별을 지움 (재화 · 장비는 그대로)")
+	Profile.data["paid"] = []
+	var first_pay := int(Profile.record_stage(first_stage, true, 3)["reward"])
+	Profile.reset_story()
+	var second := Profile.record_stage(first_stage, true, 3)
+	check(first_pay > 0 and int(second["reward"]) == 0 and bool(second["first_clear"]) and Profile.stage_stars(first_stage) == 3,
+			"설정: 초기화하고 다시 깨도 첫 클리어 보상은 한 번만 (%d → %d)" % [first_pay, int(second["reward"])])
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+	await get_tree().process_frame
+
+
+## 이야기 화면 배치: 언어 · 스테이지 · 줄거리 보기 · 챕터를 바꿔도 지도 · 카드 · 출전 단추 자리가 움직이지 않고, 글은 칸 안에 들어간다
+func test_story_layout_stable() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	for id: String in GameDB.stage_ids():
+		Profile.record_stage(id, true, 2)
+	var seen: Dictionary = {}
+	var moved := PackedStringArray()
+	var cramped := PackedStringArray()
+	for code: String in GameDB.locales():
+		Profile.set_setting("language", code)
+		var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+		add_child(lobby)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var page: BattlePage = lobby._battle_page
+		var steps: Array[Callable] = []
+		for id: String in GameDB.stage_ids():
+			steps.append(page.select_stage.bind(id))
+		steps.append(func() -> void: page._story_button.pressed.emit())
+		steps.append(page._step_chapter.bind(1))
+		steps.append(page._step_chapter.bind(1))
+		steps.append(page._step_chapter.bind(-2))
+		for i: int in steps.size():
+			steps[i].call()
+			for frame: int in 3:
+				await get_tree().process_frame
+				var rects := { "지도": page.stage_map.scroll.get_global_rect(), "시나리오 카드": page._card.get_global_rect(),
+						"출전 단추": page.start_button.get_global_rect(), "별 막대": page._track.get_global_rect(), "머리": page._head_box.get_global_rect() }
+				for part: String in rects:
+					if not seen.has(part):
+						seen[part] = rects[part]
+					elif not (seen[part] as Rect2).is_equal_approx(rects[part]):
+						moved.append("%s[%s #%d] %s → %s" % [part, code, i, str(seen[part]), str(rects[part])])
+			var need := BattlePage.text_need(page._stage_text, true)
+			var title_w := BattlePage.text_need(page._title, false)
+			if need > page._text_box.size.y + 0.5 or title_w > page._title_room() + 0.5:
+				cramped.append("%s #%d (글 %.0f / 칸 %.0f, 제목 %.0f / %.0f)" % [code, i, need, page._text_box.size.y, title_w, page._title_room()])
+		lobby.queue_free()
+		await get_tree().process_frame
+	check(moved.is_empty(), "이야기 화면 배치: 언어 · 스테이지 · 줄거리 · 챕터를 바꿔도 자리가 그대로 %s" % str(moved.slice(0, 3)))
+	check(cramped.is_empty(), "이야기 화면 배치: 줄거리 글 · 챕터 이름이 칸 안에 들어감 %s" % str(cramped.slice(0, 3)))
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+	await get_tree().process_frame
+
+
+## 눌림 연출: 로비의 단추는 누르면 작아지고 떼면 튀었다 제자리로, 누른 자리에서 탭 이펙트가 한 번 터졌다 사라진다. 코인 아이콘은 프레임으로 돈다
+func test_click_fx() -> void:
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fx := lobby.click_fx
+	var button := lobby._battle_page.start_button
+	var hooked := button.has_meta("click_fx")
+	var late := Button.new()
+	lobby.add_child(late)
+	check(fx != null and hooked and late.has_meta("click_fx"), "눌림 연출: 로비의 단추에 저절로 붙음 (나중에 생긴 단추도)")
+	button.button_down.emit()
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < 120:
+		await get_tree().process_frame
+	var pressed_scale := button.scale.x
+	var bursts := fx.live_bursts()
+	button.button_up.emit()
+	started = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < 700:
+		await get_tree().process_frame
+	check(pressed_scale < 0.97 and bursts == 1 and is_equal_approx(button.scale.x, 1.0) and fx.live_bursts() == 0,
+			"눌림 연출: 누르면 작아지고(×%.2f) 이펙트가 하나 터짐 → 떼면 제자리로, 이펙트는 사라짐" % pressed_scale)
+	var coin := IconView.create("coin", 30.0)
+	check(coin.spin_frames() == 0 or coin.spin_frames() >= 6, "돌아가는 아이콘: 코인 프레임 %d장 (없으면 멈춘 그림)" % coin.spin_frames())
+	coin.free()
+	late.queue_free()
+	lobby.queue_free()
+	await get_tree().process_frame
+
+
 ## 방향 그림: 그 방향을 직접 그린 그림이 먼저, 없으면 반대쪽을 뒤집어 (뒤집으면 무기 든 손이 바뀐다). 대기 · 달리기 같은 규칙
 func test_idle_directions() -> void:
 	var cases := [[Vector2(1, 0), "right", "right", false], [Vector2(1, 1), "", "", false], [Vector2(0, 1), "down", "down", false],
 			[Vector2(-1, 1), "down_left", "", true], [Vector2(-1, 0), "left", "right", true],
 			[Vector2(-1, -1), "up_left", "up_right", true], [Vector2(0, -1), "up", "up", false],
 			[Vector2(1, -1), "up_right", "up_right", false], [Vector2(0.95, 0.3), "right", "right", false]]
-	for base: String in ["idle", "run"]:
+	for base: String in ["idle", "run", "attack"]:
 		var ok := true
 		for c: Array in cases:
 			var d := HeroRig.dir_anims(StringName(base), c[0])
@@ -1176,6 +2079,9 @@ func test_idle_directions() -> void:
 			var want_alt := StringName(base if str(c[2]) == "" else "%s_%s" % [base, c[2]])
 			ok = ok and d["anim"] == want and not bool(d["flip"]) and d["alt"] == want_alt and bool(d["alt_flip"]) == bool(c[3])
 		check(ok, "방향 그림(%s): 8방향 → 직접 그린 그림 먼저, 없으면 반대쪽 뒤집기 (아래 · 위는 안 뒤집음)" % base)
+	check(HeroRig._same_motion(&"run", &"run_up_right") and HeroRig._same_motion(&"idle_left", &"idle")
+			and not HeroRig._same_motion(&"run", &"idle_up"),
+		"방향 그림: 같은 동작끼리 방향이 바뀌면 걸음 위치를 이어 간다 (처음부터 다시 틀면 같은 장면이 되풀이)")
 
 
 ## 전투: 용사 그림이 HeroRig, 무기를 바꾸면 손에 든 그림이 바뀌고 지팡이는 끝에서 쏜다
@@ -1225,10 +2131,10 @@ func test_hero_rig_in_battle() -> void:
 					check((rig.pose()["grip"] as Vector2).is_equal_approx(want), "전투 용사 그림: 몸 프레임이 넘어가는 그 순간 무기도 그 프레임 손 자리로 (%s, 한 화면 늦으면 칼이 손에서 떨어져 보임)" % wid)
 				battle._cam.position += Vector3(6.0, 0.0, 0.0)
 				rig._process(0.0)
-				var eye: Vector3 = battle._cam.global_position
-				var body_d := eye.distance_to(rig._body.global_position) - rig._body.sorting_offset
-				var head_d := eye.distance_to(rig._head.global_position) - rig._head.sorting_offset
-				check(head_d < body_d, "전투 용사 그림: 화면 가장자리에서도 얼굴이 몸보다 나중에 그려짐 (%s, 아니면 목 · 옷깃이 입을 덮음)" % wid)
+				check(rig._head.no_depth_test and rig._body.no_depth_test and rig._body.render_priority > 0
+						and rig._head.render_priority > rig._body.render_priority
+						and rig._over.render_priority > rig._head.render_priority,
+						"전투 용사 그림: 화면 가장자리에서도 적 위에 몸 · 얼굴 · 덮개 순서로 그려짐 (%s)" % wid)
 			get_tree().paused = false
 			battle.queue_free()
 			await get_tree().process_frame
@@ -1236,9 +2142,10 @@ func test_hero_rig_in_battle() -> void:
 	Profile.equip_weapon("mage", "")
 
 
-## 로비 [무기] 탭: 카드를 누르면 미리보기가 그 무기를 든 모습, 기본 무기 카드는 [기본 무기](못 누름), 장착하면 착용 샷
+## 로비 [무기] 탭: 카드를 누르면 큰 무기 그림이 그 무기로, 기본 무기 카드는 [기본 무기](못 누름), 장착 대상은 출전 용사
 func test_weapon_try_on() -> void:
 	Profile.equip_weapon("swordsman", "")
+	Profile.select_class("swordsman")
 	var page := WeaponPage.new()
 	page.size = Vector2(720, 1000)
 	add_child(page)
@@ -1247,10 +2154,10 @@ func test_weapon_try_on() -> void:
 	page.view(starter)
 	check(page.equip_button.text == "기본 무기" and page.equip_button.disabled, "무기 탭: 들고 있는 기본 무기는 [기본 무기] (못 누름)")
 	page.view("obsidian_greatsword")
-	check(page.preview.class_id == "swordsman" and str(page.preview.look.get("weapon_id", "")) == "obsidian_greatsword" and page.preview.has_weapon(),
-			"무기 탭: 카드를 누르면 그 무기를 든 모습으로 미리보기 (%s)" % str(page.preview.look.get("weapon_id", "")))
+	check(page.art_view.texture() == WeaponPage.art("obsidian_greatsword") and page.art_view.texture() != null and WeaponPage.target() == "swordsman",
+			"무기 탭: 카드를 누르면 큰 그림이 그 무기로, 장착 대상은 출전 용사")
 	page.equip_button.pressed.emit()
-	check(Profile.worn_weapon("swordsman") == "obsidian_greatsword", "무기 탭: [장착] → 손에 든 무기가 바뀜")
+	check(Profile.worn_weapon("swordsman") == "obsidian_greatsword", "무기 탭: [장착] → 출전 용사의 무기가 바뀜")
 	page.equip_button.pressed.emit()
 	check(Profile.worn_weapon("swordsman") == starter and page.equip_button.text == "장착", "무기 탭: [해제] → 기본 무기로")
 	page.queue_free()
@@ -1304,7 +2211,26 @@ func test_attack_timing() -> void:
 		rig.attack(1.0)
 		hero._invuln = 0.0
 		hero.take_damage(1.0)
-		check(rig._body.animation == &"attack", "맞음: %s 공격 중에 맞아도 공격 동작은 끊기지 않음" % cls)
+		check(HeroRig._same_motion(rig._body.animation, &"attack"), "맞음: %s 공격 중에 맞아도 공격 동작은 끊기지 않음" % cls)
+		var drawn := 0
+		var dir_ok := true
+		var facing_before := rig._facing
+		var dir_views := { "right": Vector2(1, 0), "down": Vector2(0, 1), "down_left": Vector2(-1, 1), "left": Vector2(-1, 0),
+				"up_left": Vector2(-1, -1), "up": Vector2(0, -1), "up_right": Vector2(1, -1) }
+		for dir_name: String in dir_views:
+			var anim := "attack_%s" % dir_name
+			if not rig._body.sprite_frames.has_animation(anim):
+				continue
+			drawn += 1
+			rig.face_dir(dir_views[dir_name])
+			rig.attack(1.0)
+			dir_ok = dir_ok and rig._body.animation == StringName(anim) and not rig._body.flip_h and rig._attacking() 					and rig._hit_index == int((rig._events.get(anim, {}) as Dictionary).get("hit", -2))
+		check(dir_ok, "방향 공격: %s 그 방향을 그린 공격 그림 %d개는 뒤집지 않고 그대로, 타격 프레임도 그 그림의 것" % [cls, drawn])
+		rig.face_dir(Vector2(1, 1))
+		rig.attack(1.0)
+		check(rig._body.animation == &"attack" and not rig._body.flip_h, "방향 공격: %s 오른쪽 아래는 원래 공격 그림" % cls)
+		rig.face_dir(facing_before)
+		rig.attack(1.0)
 		rig.play_once(&"idle", 0.0)
 		rig._process(0.5)
 		hero._invuln = 0.0
@@ -1314,3 +2240,376 @@ func test_attack_timing() -> void:
 		get_tree().paused = false
 		battle.queue_free()
 		await get_tree().process_frame
+
+
+## 뽑기 규칙: 확률표가 실제 물건 · 등급과 맞고 합이 100%, 천장 안에 최고 등급이 반드시 나오고, 값 · 무료 · 보유 기록이 맞다
+func test_gacha_rules() -> void:
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	Gacha.date_override = "2026-12-15"
+	var frost := Gacha.season()
+	var plain := 0.0
+	var boosted := 0.0
+	for row: Dictionary in Gacha.rates("character"):
+		if str(row["item"]) == "mage":
+			boosted = float(row["percent"])
+	Gacha.date_override = "2030-06-01"
+	for row: Dictionary in Gacha.rates("character"):
+		if str(row["item"]) == "mage":
+			plain = float(row["percent"])
+	check(Gacha.season().is_empty() and Gacha.pickup("character") == "" and Gacha.next_season().is_empty(), "뽑기 시즌: 기간 밖의 날은 시즌 없음 (표 그대로, 픽업 없음)")
+	Gacha.date_override = "2026-12-15"
+	check(str(frost.get("id", "")) == "frost" and Gacha.pickup("character") == "mage" and str(Gacha.season_at("2026-11-01").get("id", "")) == "harvest"
+			and str(Gacha.next_season().get("id", "")) == "ember" and Gacha.days_until(str(frost["end"])) == 27 and Gacha.days_until("2026-12-15") == 0,
+			"뽑기 시즌: 12월 15일 = 서리 축제(끝까지 %d일), 다음은 %s, 11월 1일은 수확의 달" % [Gacha.days_until(str(frost["end"])), str(Gacha.next_season().get("id", ""))])
+	var first_epic: Dictionary = Gacha.rates("character").filter(func(row: Dictionary) -> bool: return str(row["rarity"]) == "epic")[0]
+	check(boosted > plain * 1.8 and bool(first_epic["pickup"]) and str(first_epic["item"]) == "mage",
+			"뽑기 픽업: 시즌 픽업의 확률이 오름 (마법사 %.1f%% → %.1f%%), 같은 등급의 맨 위에" % [plain, boosted])
+	var seasons_ok := GameDB.gacha_seasons.size() >= 2
+	for i: int in GameDB.gacha_seasons.size() - 1:
+		seasons_ok = seasons_ok and str(GameDB.gacha_seasons[i]["end"]) < str(GameDB.gacha_seasons[i + 1]["start"])
+	check(seasons_ok, "뽑기 시즌 표: 날짜 순이고 기간이 겹치지 않음 (%d개)" % GameDB.gacha_seasons.size())
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
+	var table_ok := GameDB.gacha.size() > 0
+	for row: Dictionary in GameDB.gacha:
+		var item := str(row["item"])
+		var own: Dictionary = GameDB.weapons.get(item, {}) if str(row["pool"]) == "weapon" else GameDB.tower_parts.get(item, {}) if str(row["pool"]) == "part" else {}
+		table_ok = table_ok and Gacha.item_exists(str(row["pool"]), item) and (own.is_empty() or str(own.get("rarity", "")) == str(row["rarity"]))
+	check(table_ok, "뽑기 표: 모든 줄의 물건이 있고 등급이 무기 · 부품 표와 같음 (%d줄)" % GameDB.gacha.size())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261213
+	for pool: String in Gacha.POOLS:
+		var total := 0.0
+		for row: Dictionary in Gacha.rates(pool):
+			total += float(row["percent"])
+		var limit := Gacha.pity_limit(pool)
+		var top := Gacha.top_rarity(pool)
+		var ids := Gacha.rows(pool).map(func(row: Dictionary) -> String: return str(row["item"]))
+		var rolled := Gacha.roll(pool, 2000, rng, 0)
+		var dry := 0
+		var worst := 0
+		var inside := true
+		var seen := {}
+		for got: Dictionary in rolled["items"]:
+			inside = inside and str(got["item"]) in ids
+			seen[got["item"]] = true
+			dry = 0 if str(got["rarity"]) == top else dry + 1
+			worst = maxi(worst, dry)
+		check(absf(total - 100.0) < 0.001 and Gacha.cost(pool, 1) > 0 and Gacha.cost(pool, Gacha.ten_count()) <= Gacha.cost(pool, 1) * Gacha.ten_count() and limit > 0,
+				"뽑기 %s: 확률 합 %.2f%%, 값이 있고 묶음이 낱개보다 비싸지 않음, 천장 %d회" % [pool, total, limit])
+		check(inside and seen.size() == ids.size() and worst < limit and int(rolled["pity"]) == dry,
+				"뽑기 %s: 2000번 — 표의 물건만, 전부 한 번은 나옴, 최고 등급 없이 가장 길게 %d번 (천장 %d 미만)" % [pool, worst, limit])
+	var forced := Gacha.roll("part", 1, rng, Gacha.pity_limit("part") - 1)
+	check(str((forced["items"] as Array)[0]["rarity"]) == Gacha.top_rarity("part") and int(forced["pity"]) == 0, "뽑기 천장: 마지막 한 번은 최고 등급 확정 → 횟수 0 으로")
+	Profile.data["wallet"] = { "coins": Gacha.cost("part", 1) * 2, "gems": 0 }
+	check(Gacha.free_ready("part") and Gacha.any_free(), "뽑기 무료: 오늘 아직 안 썼으면 남아 있음")
+	var free_pull := Gacha.pull("part", 1, rng)
+	check(str(free_pull["error"]) == Gacha.OK and bool(free_pull["free"]) and Profile.currency("coins") == Gacha.cost("part", 1) * 2 and not Gacha.free_ready("part"),
+			"뽑기 무료: 한 번은 값 없이, 쓰고 나면 오늘은 끝")
+	var first: Dictionary = (free_pull["items"] as Array)[0]
+	check(bool(first["new"]) and int(first["count"]) == 1 and Profile.owned("part", str(first["item"])) == 1, "뽑기 기록: 처음 얻은 물건은 new, 보유 1")
+	var paid := Gacha.pull("part", 1, rng)
+	check(str(paid["error"]) == Gacha.OK and not bool(paid["free"]) and Profile.currency("coins") == Gacha.cost("part", 1), "뽑기 값: 무료를 쓴 뒤에는 코인이 1회 값만큼 줄어듦")
+	var before := Profile.currency("coins")
+	var short := Gacha.pull("part", Gacha.ten_count(), rng)
+	check(str(short["error"]) == Gacha.ERR_SHORT and (short["items"] as Array).is_empty() and Profile.currency("coins") == before, "뽑기 값: 모자라면 뽑히지 않고 코인도 그대로")
+	check(str(Gacha.pull("nothing", 1, rng)["error"]) == Gacha.ERR_POOL and not Profile.spend("coins", before + 1) and Profile.spend("coins", 0), "뽑기 예외: 없는 묶음 거부, 모자란 값은 치르지 않음")
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
+	Profile.unlock_all = false
+	var own_all: Variant = (GameDB.balance["gacha"] as Dictionary).get("own_everything", false)
+	(GameDB.balance["gacha"] as Dictionary)["own_everything"] = false
+	var worn_before := Profile.weapon_of("swordsman")
+	check(Profile.has("character", "swordsman") and not Profile.has("character", "mage") and Profile.has("weapon", "training_sword") and not Profile.has("weapon", "obsidian_greatsword")
+			and Profile.has("part", "base_oak") and not Profile.has("part", "base_crystal"), "보유: 첫 용사 · 기본 무기 · 히어로 타워의 처음 부품은 처음부터, 나머지는 뽑아야")
+	check(not Profile.equip_weapon("swordsman", "obsidian_greatsword") and not Profile.equip_part("guardian", "base", "base_crystal") and Profile.weapon_of("swordsman") == ""
+			and str(Profile.hero_parts("guardian")["base"]) == "base_oak", "보유: 얻지 못한 무기 · 부품은 장착되지 않음 (저장돼 있던 것도 기본으로)")
+	Profile.gain("weapon", "obsidian_greatsword")
+	Profile.gain("character", "mage")
+	check(Profile.has("weapon", "obsidian_greatsword") and Profile.equip_weapon("swordsman", "obsidian_greatsword") and Profile.has("character", "mage"), "보유: 뽑아서 얻으면 장착 · 출전할 수 있음")
+	Profile.equip_weapon("swordsman", "")
+	Profile.unlock_all = true
+	(GameDB.balance["gacha"] as Dictionary)["own_everything"] = own_all
+	Profile.equip_weapon("swordsman", worn_before)
+	Gacha.date_override = ""
+	Profile.data["wallet"] = wallet
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
+
+
+## 초상 규격이나 여백이 바뀌면 눈꺼풀과 손끝 효과가 그림에서 벗어날 수 있다. 원본 픽셀로 확인한다.
+func _summon_pose_matches(id: String, rig: Dictionary) -> bool:
+	var art := Gacha.item_texture("character", id)
+	if art == null or rig.is_empty():
+		return false
+	var image := Image.new()
+	var extent: Array = rig.get("size", [])
+	if extent.size() != 2 or image.load_png_from_buffer(FileAccess.get_file_as_bytes(art.resource_path)) != OK:
+		return false
+	if image.get_size() != Vector2i(int(extent[0]), int(extent[1])):
+		return false
+	for key: String in ["eye_l", "eye_r", "focus", "hand"]:
+		var v: Array = rig.get(key, [])
+		if v.size() < 2 or not Rect2i(Vector2i.ZERO, image.get_size()).has_point(Vector2i(roundi(v[0]), roundi(v[1]))):
+			return false
+		var pixel := image.get_pixel(roundi(v[0]), roundi(v[1]))
+		if pixel.a < 0.5 or (key.begins_with("eye") and (v.size() != 4 or pixel.get_luminance() > 0.42)):
+			return false
+	return rig["eye_l"][0] < rig["eye_r"][0]
+
+
+## 뽑기 탭: 종류 칸 셋 · 무대 · 확률 표 · 뽑으면 연출이 돌고 스스로 끝남 · 건너뛰기 · 무료 점 · 값이 모자라면 안내
+func test_gacha_page() -> void:
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	Gacha.date_override = "2026-12-15"
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
+	Profile.data["wallet"] = { "coins": 100000, "gems": 0 }
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({ "tab": "gacha" })
+	add_child(lobby)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var page := lobby._gacha_page
+	page.animate_switch = false
+	var home := page.home
+	check(page.is_visible_in_tree() and page.is_home() and home.carousel.slide_count() == Gacha.POOLS.size() + 2 and home.rows.size() == Gacha.POOLS.size()
+			and home.carousel.current_id() == GachaHome.SEASON_SLIDE and lobby.tab_badge("gacha"), "뽑기 첫 화면: 배너 %d장(시즌 + 이벤트 + 뽑기마다, 처음은 시즌) · 목록 %d줄, 무료가 남아 [뽑기] 칸에 알림 점" % [home.carousel.slide_count(), home.rows.size()])
+	check(GachaHome.free_left() == Gacha.POOLS.size() and not home.free_button.disabled and GachaHome.clock_text(3723) == "01:02:03"
+			and GachaHome.seconds_to_reset() > 0 and GachaHome.seconds_to_reset() <= GachaHome.DAY_SEC, "뽑기 이벤트: 매일 무료 %d번 남음, 초기화까지 %s" % [GachaHome.free_left(), GachaHome.clock_text(GachaHome.seconds_to_reset())])
+	var before_slide := home.carousel.index()
+	home.carousel.go(1)
+	var slide_started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - slide_started < 700:
+		await get_tree().process_frame
+	check(home.carousel.index() == (before_slide + 1) % home.carousel.slide_count() and not home.carousel.is_moving(), "뽑기 캐러셀: 다음 배너로 넘어가 멈춤 (%d → %d)" % [before_slide, home.carousel.index()])
+	home.carousel.tap()
+	check(not page.is_home() and page.pool() == Gacha.POOLS[0] and page.stage.motif() == "snow" and page.stage.featured_rarity() == Gacha.top_rarity(Gacha.POOLS[0]),
+			"뽑기 캐러셀: 배너를 누르면 무대로 — 시즌 분위기(%s), 대표는 가장 높은 등급(%s)" % [page.stage.motif(), page.stage.featured()])
+	var preview_wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	var preview_book: Dictionary = (Profile.data["gacha"] as Dictionary).duplicate(true)
+	var stage := page.stage
+	var poses: Dictionary = JsonIO.read(GachaStage.Portrait.POSES).get("data", {})
+	var misaligned: Array[String] = []
+	for row: Dictionary in Gacha.rates("character"):
+		var hero := str(row["item"])
+		if not _summon_pose_matches(hero, poses.get(hero, {})):
+			misaligned.append(hero)
+	check(misaligned.is_empty(), "뽑기 미리보기: 초상 크기·두 눈·손·빛 위치가 어긋난 용사 %s" % [misaligned])
+	for pool: String in Gacha.POOLS:
+		page.select_pool(pool)
+		var rates := Gacha.rates(pool)
+		check(not stage.is_reacting() and stage.feature_index() == 0, "뽑기 미리보기 %s: 종류를 바꾸면 반응 종료·첫 칸으로 초기화" % pool)
+		var ordered := not rates.is_empty() and stage.feature_count() == rates.size()
+		for row: Dictionary in rates:
+			ordered = ordered and stage.featured() == str(row["item"]) and stage.featured_pickup() == bool(row["pickup"])
+			stage.step(1)
+		check(ordered and stage.featured() == str(rates[0]["item"]), "뽑기 미리보기 %s: 확률표 순서대로 마지막에서 처음까지 순환" % pool)
+		stage.step(-1)
+		stage.react()
+		check(stage.is_reacting() and not rates.is_empty() and stage.featured() == str(rates.back()["item"]), "뽑기 미리보기 %s: 처음에서 이전으로 가면 마지막 물건이 반응" % pool)
+	page.select_pool(Gacha.POOLS[0])
+	check(not page.reveal.is_playing() and Profile.data["wallet"] == preview_wallet and Profile.data["gacha"] == preview_book,
+			"뽑기 미리보기: 이동·반응 중 추첨 없이 재화와 보유·무료·천장 기록 유지")
+	page.back_button.pressed.emit()
+	check(page.is_home(), "뽑기 무대: [목록] 칸으로 첫 화면에 돌아옴")
+	home.free_button.pressed.emit()
+	check(not page.is_home() and page.pool() == Gacha.POOLS[0], "뽑기 이벤트: [받기] → 무료가 남은 첫 뽑기로")
+	page.show_home(false)
+	(home.rows["weapon"] as Button).pressed.emit()
+	check(not page.is_home() and page.pool() == "weapon" and page.banner_buttons.size() == Gacha.POOLS.size(), "뽑기 목록: 줄을 누르면 그 무대로, 무대 위에는 종류 칸 %d개" % page.banner_buttons.size())
+	(page.banner_buttons["part"] as Button).pressed.emit()
+	check(page.pool() == "part" and page.stage.pool() == "part" and page.stage.feature_count() == Gacha.rows("part").size()
+			and page.stage.featured_rarity() == Gacha.top_rarity("part"), "뽑기 탭: 칸을 누르면 무대가 그 종류로 (대표는 가장 높은 등급부터)")
+	page.rates_button.pressed.emit()
+	check(page.is_rates_open() and page.rate_row_count() == Gacha.rows("part").size() + Gacha.rarity_rates("part").size(), "뽑기 확률 표: 모든 물건 + 등급별 합계 %d줄" % page.rate_row_count())
+	page.close_rates()
+	var notices: Array[String] = []
+	page.notice_requested.connect(func(text: String) -> void: notices.append(text))
+	page.one_button.pressed.emit()
+	check(page.reveal.is_playing() and page.reveal.is_waiting() and not page.reveal.is_done() and page.reveal.item_count() == 1 and Profile.currency("coins") == 100000,
+			"뽑기 1회: 마법진이 기다림(눌러서 소환), 오늘 첫 번은 무료")
+	check(not page.pull(1), "뽑기: 연출이 도는 동안에는 또 뽑히지 않음")
+	page.reveal.open()
+	check(not page.reveal.is_waiting() and not page.reveal.is_done(), "뽑기 연출: 누르면 차오르기 시작")
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < int(page.reveal.length() * 1000.0) + 400:
+		await get_tree().process_frame
+	check(page.reveal.is_done() and page.reveal.flipped_count() == 1 and page.reveal.ok_button.is_visible_in_tree(), "뽑기 연출: %.1f초 뒤 스스로 끝나고 단추가 나옴" % page.reveal.length())
+	page.reveal.again_button.pressed.emit()
+	check(page.reveal.is_playing() and page.reveal.is_waiting() and Profile.currency("coins") == 100000 - Gacha.cost("part", 1), "뽑기 한 번 더: 값을 치르고 연출을 다시")
+	var high: Array[Dictionary] = [{ "item": "rune_crit", "rarity": "epic", "pickup": false, "new": true, "count": 1 }]
+	page.reveal.play("part", high)
+	page.reveal.open()
+	var cut_seen := false
+	var cut_started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - cut_started < int(page.reveal.length() * 1000.0) + 400:
+		cut_seen = cut_seen or page.reveal.cutin_index() == 0
+		await get_tree().process_frame
+	check(cut_seen and page.reveal.is_done() and page.reveal.cutin_index() == -1, "뽑기 컷인: 높은 등급은 뒤집힐 때 컷인이 돌고, 끝나면 사라짐")
+	page.reveal.ok_button.pressed.emit()
+	check(not page.reveal.is_playing() and not page.reveal.visible, "뽑기 연출: [확인] 으로 닫힘")
+	page.ten_button.pressed.emit()
+	await get_tree().process_frame
+	page.reveal.skip()
+	check(page.reveal.is_done() and page.reveal.item_count() == Gacha.ten_count() and page.reveal.flipped_count() == Gacha.ten_count()
+			and Profile.currency("coins") == 100000 - Gacha.cost("part", 1) - Gacha.cost("part", Gacha.ten_count()), "뽑기 %d회: 건너뛰면 모두 뒤집힌 끝 장면" % Gacha.ten_count())
+	page.reveal.close()
+	check(not (page._dots["part"] as Panel).visible and (page._dots["weapon"] as Panel).visible, "뽑기 무료 점: 쓴 종류는 꺼지고 남은 종류는 켜져 있음")
+	(page.banner_buttons["weapon"] as Button).pressed.emit()
+	page.ten_button.pressed.emit()
+	check(not page.reveal.is_playing() and notices.size() == 1 and notices[0] == T.t("gacha.short.gems"), "뽑기: 보석이 모자라면 연출 없이 안내")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Gacha.date_override = ""
+	Profile.data["wallet"] = wallet
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
+
+
+## 정해진 결과를 재생해 공개 순서와 경계를 확인한다. 실제 시간이나 추첨 결과에 의존하지 않는다.
+func test_gacha_reveal() -> void:
+	var book: Dictionary = (Profile.data["gacha"] as Dictionary).duplicate(true)
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	var reveal := GachaReveal.new()
+	add_child(reveal)
+	var common := { "item": "oak_staff", "rarity": "common" }
+	var rare := { "item": "royal_blade", "rarity": "rare" }
+	var epic := { "item": "starlight_staff", "rarity": "epic" }
+	var legend := { "item": "dawn_saber", "rarity": "legend" }
+	var ten: Array[Dictionary] = [common, rare, epic, legend, common, rare, common, rare, common, epic]
+	reveal.play("weapon", [epic])
+	var epic_sec := reveal.length()
+	reveal.play("weapon", [legend])
+	check(reveal.length() > epic_sec, "뽑기 연출: 전설 한 장은 영웅 한 장보다 길게 공개")
+	reveal.play("weapon", ten)
+	reveal._process(float(GameDB.bal("gacha.reveal.ready_auto_sec", 5.0)))
+	check(not reveal.is_waiting() and reveal.best_rarity() == "legend", "뽑기 연출: 입력이 없어도 자동 시작, 최고 등급은 전설")
+	var seals: Array[int] = []
+	var cuts: Array[int] = []
+	var order_ok := true
+	var flipped := 0
+	var first_seal_sec := 0.0
+	for frame: int in ceili(reveal.length() * 60.0) + 1:
+		reveal._process(1.0 / 60.0)
+		var seal := reveal.seal_index()
+		var cut := reveal.cutin_index()
+		var count := reveal.flipped_count()
+		order_ok = order_ok and count >= flipped and count <= flipped + 1
+		if seal >= 0:
+			order_ok = order_ok and cut == -1 and count == seal
+			if seals.is_empty():
+				first_seal_sec = (frame + 1) / 60.0
+			if seals.is_empty() or seals.back() != seal:
+				seals.append(seal)
+		if cut >= 0:
+			order_ok = order_ok and count == cut + 1 and cut in seals
+			if cuts.is_empty() or cuts.back() != cut:
+				order_ok = order_ok and flipped == cut
+				cuts.append(cut)
+		flipped = count
+	check(order_ok and seals == [2, 3, 9] and cuts == seals, "뽑기 연출: 영웅·전설만 순서대로 봉인 후 공개와 동시에 컷인 (봉인 %s, 컷인 %s)" % [seals, cuts])
+	check(reveal.is_done() and flipped == ten.size() and reveal.cutin_index() == -1, "뽑기 연출: 마지막 고등급의 컷인이 끝난 뒤 열 장 모두 공개")
+	reveal.play("weapon", ten)
+	reveal.open()
+	reveal._process(first_seal_sec + 0.01)
+	check(reveal.seal_index() == 2, "뽑기 연출: 첫 고등급의 봉인 중 건너뛰기 준비")
+	reveal.skip()
+	check(reveal.is_done() and reveal.flipped_count() == ten.size() and reveal.seal_index() == -1 and reveal.cutin_index() == -1,
+			"뽑기 연출: 봉인 중 건너뛰면 곧바로 결과만 표시")
+	reveal.play("weapon", [rare])
+	check(reveal.is_waiting() and reveal.flipped_count() == 0 and reveal.best_rarity() == "rare" and not reveal.ok_button.is_visible_in_tree(),
+			"뽑기 연출: 다시 시작하면 이전 등급·뒤집은 수·결과 단추 초기화")
+	reveal.open()
+	reveal._process(reveal.length() + 1.0)
+	check(reveal.is_done() and reveal.flipped_count() == 1 and reveal.ok_button.is_visible_in_tree(), "뽑기 연출: 한 프레임에 끝까지 지나도 결과와 단추 표시")
+	reveal.close()
+	reveal.queue_free()
+	check(Profile.data["gacha"] == book and Profile.data["wallet"] == wallet, "뽑기 연출: 재생과 건너뛰기로 보유·천장·무료 기록과 재화가 바뀌지 않음")
+
+
+## 무기 · 용사 스킬 표 · 강화: 모든 용사 · 무기의 스킬이 표에 있고, 패시브는 강화할수록 세지고, 강화는 코인 · 중복을 정확히 쓴다
+func test_hero_skills() -> void:
+	var refs_ok := true
+	for table: Dictionary in [GameDB.classes, GameDB.weapons]:
+		for id: String in table:
+			for slot: String in HeroSkills.SLOTS:
+				var sid := str((table[id] as Dictionary).get(slot, ""))
+				refs_ok = refs_ok and (sid == "" or GameDB.skills.has(sid))
+	var hero_full := GameDB.classes.keys().all(func(id: String) -> bool: return HeroSkills.of(GameDB.classes[id], 0).size() == 3)
+	check(refs_ok and hero_full and GameDB.skills.size() >= 20, "스킬 표: 용사 · 무기의 스킬이 모두 표에 있고, 용사는 모두 패시브 1 + 자동 2 (%d종)" % GameDB.skills.size())
+	var keen: Dictionary = GameDB.skills["sharp_edge"]
+	var low := float(HeroSkills.passive_mods(keen, 0)[0]["value"])
+	var high := float(HeroSkills.passive_mods(keen, 10)[0]["value"])
+	var opened := HeroSkills.of(GameDB.classes["swordsman"], 0).filter(func(s: Dictionary) -> bool: return bool(s["open"])).size()
+	var opened_max := HeroSkills.of(GameDB.classes["swordsman"], 10).filter(func(s: Dictionary) -> bool: return bool(s["open"])).size()
+	check(is_equal_approx(low, 1.08) and high > low + 0.05 and opened == 2 and opened_max == 3,
+			"스킬 강화: 패시브 ×%.2f → +10 에서 ×%.2f, 자동 스킬은 처음 1개 · 강화하면 2개 열림" % [low, high])
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	var gacha_book: Variant = Profile.data.get("gacha", {}).duplicate(true)
+	var enhance_book: Variant = Profile.data.get("enhance", {}).duplicate(true)
+	Profile.data["enhance"] = { "levels": {}, "spent": {} }
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
+	Profile.data["wallet"] = { "coins": 0, "gems": 0 }
+	var w := "obsidian_greatsword"
+	check(Enhance.check("weapon", w) == Enhance.ERR_COINS and Enhance.run("weapon", w) == Enhance.ERR_COINS and Enhance.level("weapon", w) == 0, "강화: 코인이 없으면 실패하고 아무것도 안 바뀜")
+	Profile.data["wallet"] = { "coins": 1000000, "gems": 0 }
+	var first_cost := Enhance.cost("weapon", w)
+	var ran := 0
+	while Enhance.run("weapon", w) == Enhance.OK:
+		ran += 1
+	check(ran == 2 and Enhance.check("weapon", w) == Enhance.ERR_DUPES and Profile.currency("coins") < 1000000 - first_cost,
+			"강화: +3 으로 가려면 중복이 필요 (코인만으로 +%d 에서 멈춤)" % ran)
+	for i: int in 7:
+		Profile.gain("weapon", w)
+	while Enhance.run("weapon", w) == Enhance.OK:
+		ran += 1
+	check(Enhance.level("weapon", w) == Enhance.max_level() and Enhance.check("weapon", w) == Enhance.ERR_MAX and Profile.spent_dupes("weapon", w) == 6
+			and Enhance.dupes_have("weapon", w) == 0, "강화: 중복 6개(+3 · +6 · +10)로 +%d 까지, 더는 안 올라감" % Enhance.level("weapon", w))
+	check(Enhance.cost("character", "pyromancer") > Enhance.cost("character", "knight"), "강화: 높은 등급일수록 비쌈")
+	var before := float(HeroLoadout.stats("swordsman", w)["damage"])
+	Profile.data["enhance"] = { "levels": {}, "spent": {} }
+	check(before > float(HeroLoadout.stats("swordsman", w)["damage"]) * 1.4, "강화: +10 무기는 공격력이 크게 오름 (%.1f)" % before)
+	Profile.data["wallet"] = wallet
+	Profile.data["gacha"] = gacha_book
+	Profile.data["enhance"] = enhance_book
+
+
+## 전투: 자동 스킬이 조건대로 터진다 — 공격 N번마다 · 쿨타임마다 · 체력이 낮을 때, 효과(주변 피해 · 회복 · 광폭)가 실제로 들어간다
+func test_skill_runner() -> void:
+	var battle: Node = (load(Routes.BATTLE) as PackedScene).instantiate()
+	battle.enter({ "class_id": "swordsman" })
+	add_child(battle)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hero: Player = battle._players[0]
+	var runner: SkillRunner = battle._skills
+	check(runner != null and runner.skill_count() >= 1, "스킬: 전투 용사에게 열린 자동 스킬이 붙음 (%d개)" % runner.skill_count())
+	var fired: Array[String] = []
+	var heard := func(id: String, _at: Vector3, _r: float) -> void: fired.append(id)
+	Events.hero_skill_fired.connect(heard)
+	var whirl := { "id": "whirl", "def": GameDB.skills["whirl"], "level": 0, "count": 0, "clock": 0.0, "lock": 0.0 }
+	runner._runs = [whirl]
+	for i: int in int(GameDB.skills["whirl"]["every"]) - 1:
+		hero.attacked.emit()
+	var early := fired.size()
+	hero.attacked.emit()
+	check(early == 0 and fired == ["whirl"], "스킬: '회전 베기'는 공격 5번째에 터짐 (4번까지는 조용)")
+	var meteor := { "id": "earth_slam", "def": GameDB.skills["earth_slam"], "level": 0, "count": 0, "clock": 0.0, "lock": 0.0 }
+	runner._runs = [meteor]
+	runner._process(float(GameDB.skills["earth_slam"]["every"]) + 0.01)
+	check(fired.size() == 2 and fired[1] == "earth_slam", "스킬: 쿨타임 스킬은 그 초가 지나면 터짐")
+	var cure := { "id": "second_wind", "def": GameDB.skills["second_wind"], "level": 0, "count": 0, "clock": 0.0, "lock": 0.0 }
+	runner._runs = [cure]
+	hero.hp = float(hero.stats["max_hp"]) * 0.2
+	var low_hp := hero.hp
+	runner._process(0.016)
+	var healed := hero.hp
+	runner._process(0.016)
+	check(healed > low_hp and fired.size() == 3, "스킬: 체력이 낮으면 '재기'로 회복 (%.0f → %.0f), 잠금 시간 동안은 다시 안 터짐" % [low_hp, healed])
+	var speed := float(hero.stats["attack_interval"])
+	var cry := { "id": "battle_cry", "def": GameDB.skills["battle_cry"], "level": 0, "count": 0, "clock": 0.0, "lock": 0.0 }
+	runner.fire(cry)
+	var fast := float(hero.stats["attack_interval"])
+	runner._runs = []
+	runner._process(float(GameDB.skills["battle_cry"]["duration"]) + 0.1)
+	check(fast < speed and is_equal_approx(float(hero.stats["attack_interval"]), speed), "스킬: '함성' 동안 공격이 빨라졌다가 끝나면 원래대로 (%.2f → %.2f → %.2f)" % [speed, fast, float(hero.stats["attack_interval"])])
+	Events.hero_skill_fired.disconnect(heard)
+	get_tree().paused = false
+	battle.queue_free()
+	await get_tree().process_frame

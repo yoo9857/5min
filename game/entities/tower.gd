@@ -8,6 +8,7 @@ class_name Tower
 extends Node3D
 
 const RUNE_COLOR := Color(0.75, 0.45, 1.0)
+const COVERAGE_SEC := 1.15
 const RUNE_ORBIT := 0.6
 ## 타워 그림이 없을 때의 캡슐 높이 기준 (그림이 있으면 visual.tower_height)
 const RUNE_HEIGHT := 2.1
@@ -15,16 +16,18 @@ const SPRITE_PREFIX := "tower_"
 const RUNE_SPIN := 1.6
 const HIT_SEC := 0.12
 const BURST_SEC := 0.25
-const CRIT_SCALE := 1.8
-const BEAM_WIDTH := 0.09
-const BEAM_FROM_RATIO := 0.85
+const SHOT_FX := preload("res://game/entities/tower_shot.gdshader")
+const SHOT_FROM_RATIO := 0.78
+const HIT_HEIGHT_RATIO := 0.46
 const HEAL_PULSE_SEC := 0.4
 
 var tower_id: String = ""
 var stats: Dictionary = {}
 var _cd: float = 0.0
 var _color := Color.ORANGE
-var _aura: MeshInstance3D
+var _aura: BuildGhost
+var _coverage_left := 0.0
+var _comparing := false
 var _hits: Array[MeshInstance3D] = []
 var _hit_t: float = 0.0
 var _bursts: Array[MeshInstance3D] = []
@@ -34,14 +37,14 @@ var _rune_pivot: Node3D
 var _rng := RandomNumberGenerator.new()
 var _beam_target: Monster
 var _beam_hits := 0
-var _beam_line: MeshInstance3D
+var _pull := 0.0
 ## 타워 꼭대기 높이 (룬 구슬·레이저가 나가는 곳)
 var _top := RUNE_HEIGHT
 ## 조립형 히어로 타워면 부품 그림 (무기가 8방향으로 몬스터를 본다)
 var _craft: TowerArt
 
 
-func setup(def: Dictionary, p_stats: Dictionary) -> void:
+func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> void:
 	tower_id = def.get("id", "")
 	add_to_group("towers")
 	_color = Visuals.parse_color(def.get("color"), Color.ORANGE)
@@ -69,24 +72,30 @@ func setup(def: Dictionary, p_stats: Dictionary) -> void:
 	_rune_pivot.position.y = height
 	add_child(_rune_pivot)
 	_rng.randomize()
-	_beam_line = Visuals.box(Vector3(BEAM_WIDTH, BEAM_WIDTH, 1.0), _color.lightened(0.5))
-	_beam_line.top_level = true
-	_beam_line.visible = false
-	add_child(_beam_line)
+	_pull = float(GameDB.bal("visual.billboard_pull", 0.0))
+	if layout != null:
+		_aura = BuildGhost.new()
+		add_child(_aura)
+		_aura.setup(0.0, layout)
+		_aura.coverage_color(_color)
+		_aura.show_at(global_position, true, false)
 	apply_stats(p_stats)
 
 
 ## 보급 카드를 고를 때마다 battle 이 새 능력치로 다시 부른다 (사거리 원·룬 구슬·타격 표시 수도 따라 바뀜).
 func apply_stats(p_stats: Dictionary) -> void:
 	stats = p_stats
-	if _aura == null:
-		_aura = Visuals.disc(1.0, Color(_color, 0.12))
-		_aura.position.y = 0.03
-		add_child(_aura)
 	var r := float(stats.get("range", 4.0))
-	_aura.scale = Vector3(r, 1.0, r)
-	_resize_pool(_hits, 1 + int(stats.get("extra_targets", 0)), func() -> MeshInstance3D: return Visuals.sphere(0.25, _color.lightened(0.4)))
-	_resize_pool(_bursts, 1 + int(stats.get("extra_targets", 0)), func() -> MeshInstance3D: return Visuals.disc(1.0, Color(_color.lightened(0.2), 0.45)))
+	if _aura != null and not is_equal_approx(_aura.range_shown, r):
+		_aura.show_range(r)
+		_coverage_left = COVERAGE_SEC
+	var count := 1 + int(stats.get("extra_targets", 0))
+	if float(stats.get("damage", 0.0)) > 0.0:
+		_resize_pool(_hits, count, false)
+	if float(stats.get("splash", 0.0)) > 0.0:
+		_resize_pool(_bursts, count, true)
+	elif str(stats.get("attack", "")) in ["heal", "slow"]:
+		_resize_pool(_bursts, 1, true)
 	while _runes.size() < int(stats.get("runes", 0)):
 		var orb := Visuals.sphere(0.16, RUNE_COLOR)
 		_rune_pivot.add_child(orb)
@@ -96,23 +105,57 @@ func apply_stats(p_stats: Dictionary) -> void:
 		_runes[i].position = Vector3(cos(a), 0.0, sin(a)) * RUNE_ORBIT
 
 
-func _resize_pool(pool: Array[MeshInstance3D], want: int, make: Callable) -> void:
+## 피격 섬광과 궤적은 한 장에 그린다. 폭발과 회복은 중심이 빈 고리만 지면에 남긴다.
+func _resize_pool(pool: Array[MeshInstance3D], want: int, ring: bool) -> void:
 	while pool.size() < want:
-		var mi: MeshInstance3D = make.call()
+		var mi := MeshInstance3D.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = SHOT_FX
+		mat.set_shader_parameter("tint", _color)
+		mat.set_shader_parameter("ring", ring)
+		if ring:
+			mi.mesh = PlaneMesh.new()
+		else:
+			mi.mesh = QuadMesh.new()
+			mi.extra_cull_margin = UpgradeSystem.RANGE_LIMIT.y + _top
+			mat.render_priority = 3
+			mat.set_shader_parameter("pull", _pull)
+			mat.set_shader_parameter("beam", pool.is_empty() and stats.get("attack") == "beam")
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.top_level = true
 		mi.visible = false
 		add_child(mi)
 		pool.append(mi)
 
 
+func _fade(pool: Array[MeshInstance3D], fraction: float) -> void:
+	for mi: MeshInstance3D in pool:
+		if mi.visible:
+			mi.visible = fraction > 0.0
+			(mi.material_override as ShaderMaterial).set_shader_parameter("life", maxf(0.0, fraction))
+
+
+## 평소에는 전장을 비워 두고 타워 선택·설치 직후·사거리 강화 때에만 경계를 비교한다.
+func show_coverage(enabled: bool) -> void:
+	_comparing = enabled
+	if _aura != null:
+		_aura.visible = enabled or _coverage_left > 0.0
+		_aura.transparency = 0.0
+
+
 func _physics_process(delta: float) -> void:
-	_hit_t -= delta
-	_burst_t -= delta
-	for h: MeshInstance3D in _hits:
-		h.visible = h.visible and _hit_t > 0.0
-	_beam_line.visible = _beam_line.visible and _hit_t > 0.0
-	for b: MeshInstance3D in _bursts:
-		b.visible = b.visible and _burst_t > 0.0
+	if _coverage_left > 0.0:
+		_coverage_left = maxf(0.0, _coverage_left - delta)
+		if not _comparing:
+			_aura.transparency = 1.0 - smoothstep(0.0, 0.38, _coverage_left)
+			_aura.visible = _coverage_left > 0.0
+	if _hit_t > 0.0:
+		_hit_t -= delta
+		_fade(_hits, _hit_t / HIT_SEC)
+	if _burst_t > 0.0:
+		_burst_t -= delta
+		_fade(_bursts, _burst_t / _pulse_sec())
 	_rune_pivot.rotation.y += RUNE_SPIN * delta
 	_cd -= delta
 	if _cd > 0.0:
@@ -128,6 +171,8 @@ func _physics_process(delta: float) -> void:
 	if slow > 0.0:
 		for m: Monster in in_range:
 			m.apply_slow(slow, float(stats.get("slow_sec", 0.0)))
+		if stats.get("attack") == "slow" and float(stats.get("damage", 0.0)) <= 0.0:
+			_show_burst(0, global_position, float(stats.get("range", 4.0)))
 	if float(stats.get("damage", 0.0)) > 0.0:
 		_attack(in_range)
 
@@ -136,6 +181,10 @@ func _physics_process(delta: float) -> void:
 func _attack(in_range: Array[Monster]) -> void:
 	var targets := in_range.slice(0, 1 + int(stats.get("extra_targets", 0)))
 	var splash := float(stats.get("splash", 0.0))
+	if _hit_t > 0.0:
+		_fade(_hits, 0.0)
+	if _burst_t > 0.0 and splash > 0.0:
+		_fade(_bursts, 0.0)
 	for i: int in targets.size():
 		var target: Monster = targets[i]
 		if not target.is_alive():
@@ -147,10 +196,10 @@ func _attack(in_range: Array[Monster]) -> void:
 			_craft.fire()
 		if i == 0 and str(stats.get("attack", "")) == "beam":
 			dmg *= _beam_mult(target)
-			_show_beam(target.global_position)
 		var at := target.global_position
-		target.take_damage(dmg, self)
-		_show_hit(i, at, crit)
+		var height := target.visual_height * HIT_HEIGHT_RATIO
+		target.take_damage(dmg, self, crit)
+		_show_hit(i, at, height, crit)
 		if splash > 0.0:
 			for m: Monster in monsters_near(at, splash, target):
 				m.take_damage(dmg * float(stats.get("splash_ratio", 0.5)), self)
@@ -171,19 +220,6 @@ func beam_hits() -> int:
 	return _beam_hits
 
 
-func _show_beam(at: Vector3) -> void:
-	var from := global_position + Vector3.UP * (_top * BEAM_FROM_RATIO)
-	var to := at + Vector3.UP * 0.5
-	var length := from.distance_to(to)
-	if length < 0.05:
-		return
-	_beam_line.global_position = (from + to) * 0.5
-	_beam_line.look_at(to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.FORWARD)
-	_beam_line.scale = Vector3(1.0, 1.0, length)
-	_beam_line.visible = true
-	_hit_t = HIT_SEC
-
-
 ## 회복: 사거리 안 용사와 마법진을 heal 만큼 (가득 찬 대상은 그대로)
 func _heal_allies() -> void:
 	var amount := float(stats.get("heal", 0.0))
@@ -196,25 +232,33 @@ func _heal_allies() -> void:
 			if target != null and target.has_method("heal") and _flat_dist2(target.global_position) <= r2:
 				target.call("heal", amount)
 	_show_burst(0, global_position, float(stats.get("range", 4.0)))
-	_burst_t = HEAL_PULSE_SEC
 
 
 func _flat_dist2(p: Vector3) -> float:
 	return Vector2(p.x - global_position.x, p.z - global_position.z).length_squared()
 
 
-func _show_hit(i: int, at: Vector3, crit: bool) -> void:
-	_hits[i].global_position = at + Vector3.UP * 0.5
-	_hits[i].scale = Vector3.ONE * (CRIT_SCALE if crit else 1.0)
+func _show_hit(i: int, at: Vector3, height: float, crit: bool) -> void:
+	var mat := _hits[i].material_override as ShaderMaterial
+	mat.set_shader_parameter("origin", global_position)
+	mat.set_shader_parameter("heights", Vector2(_top * SHOT_FROM_RATIO, height))
+	mat.set_shader_parameter("critical", crit)
+	mat.set_shader_parameter("life", 1.0)
+	_hits[i].global_position = at
 	_hits[i].visible = true
 	_hit_t = HIT_SEC
 
 
+func _pulse_sec() -> float:
+	return HEAL_PULSE_SEC if stats.get("attack") == "heal" else BURST_SEC
+
+
 func _show_burst(i: int, at: Vector3, radius: float) -> void:
+	(_bursts[i].material_override as ShaderMaterial).set_shader_parameter("life", 1.0)
 	_bursts[i].global_position = at + Vector3.UP * 0.05
 	_bursts[i].scale = Vector3(radius, 1.0, radius)
 	_bursts[i].visible = true
-	_burst_t = BURST_SEC
+	_burst_t = _pulse_sec()
 
 
 func monsters_near(at: Vector3, radius: float, except: Monster) -> Array[Monster]:

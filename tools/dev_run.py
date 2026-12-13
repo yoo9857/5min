@@ -8,6 +8,7 @@
   data/config/maps/*.json    → 바닥 스플랫 굽기(tools/art/map_guide.py) + 가져오기
   그림·글꼴(png/jpg/ttf…)     → Godot 가져오기(--import) 후 화면 다시 들어감
   일반 스크립트·장면·설정     → 게임이 다시 컴파일하고 화면 다시 들어감
+  새로 생긴 스크립트(.gd)      → 가져오기로 이름(class_name)을 등록한 뒤 게임 재시작 (떠 있는 게임은 새 이름을 모른다)
   핵심 스크립트(autoload)·project.godot → 게임 재시작 (항상 떠 있어서 안전하게 바꿔 끼울 수 없음)
 게임 쪽은 core/dev_reload.gd (autoload DevReload). 알림은 .godot/dev_reload.json, 살아 있음 표시는 .godot/dev_alive.
 """
@@ -63,7 +64,7 @@ def run(cmd, label):
     return r.returncode == 0
 
 
-def handle(changed, godot, autoloads):
+def handle(changed, godot, autoloads, new_scripts=()):
     paths = sorted(changed)
     print("변경: " + ", ".join(p.relative_to(ROOT).as_posix() for p in paths))
     res = [res_path(p) for p in paths]
@@ -76,9 +77,10 @@ def handle(changed, godot, autoloads):
     if maps:
         run([sys.executable, "tools/art/map_guide.py"] + [p.stem for p in maps], "바닥 스플랫 굽기")
         res += [res_path(p) for p in (ROOT / "art/map").rglob("splat*")]
-    if any(p.suffix.lower() in ART_EXTS for p in paths) or maps:
+    if any(p.suffix.lower() in ART_EXTS for p in paths) or maps or new_scripts:
         run([godot, "--headless", "--path", ".", "--import"], "가져오기")
-    restart = any(r in autoloads for r in res) or any(p.name == "project.godot" for p in paths)
+    # 새로 생긴 스크립트(class_name)는 떠 있는 게임이 이름을 모른다 → 가져오기로 등록한 뒤 게임을 다시 띄운다 (안 그러면 그 이름을 쓰는 화면이 빈 화면으로 뜬다)
+    restart = any(r in autoloads for r in res) or any(p.name == "project.godot" for p in paths) or bool(new_scripts)
     FLAG.write_text(json.dumps({"stamp": time.time(), "paths": sorted(set(res)), "restart": restart}, ensure_ascii=False), encoding="utf-8")
     print("  → 게임 " + ("재시작" if restart else "화면 다시 들어감"))
 
@@ -108,8 +110,9 @@ def main():
         time.sleep(SETTLE_SEC)
         now = snapshot()
         changed |= {p for p, m in now.items() if seen.get(p) != m}
+        new_scripts = [p for p in changed if p.suffix == ".gd" and p not in seen]
         seen = now
-        handle(changed, godot, autoloads)
+        handle(changed, godot, autoloads, new_scripts)
         seen = snapshot()
 
 

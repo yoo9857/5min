@@ -1,0 +1,149 @@
+{
+	"dir": "right",
+	"fps": 15,
+	"durations": [
+		1.09,
+		1.58,
+		1.89,
+		1.13,
+		1.37,
+		1.62,
+		1.75,
+		1.09
+	],
+	"frames": [
+		{
+			"main": [
+				351.2,
+				402.6
+			],
+			"deg": 39.7,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				349.1,
+				399.3
+			],
+			"deg": 41.0,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				350.6,
+				395.5
+			],
+			"deg": 41.0,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				353.1,
+				395.6
+			],
+			"deg": 40.3,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				349.4,
+				401.3
+			],
+			"deg": 40.7,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				349.0,
+				400.1
+			],
+			"deg": 40.9,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				350.6,
+				395.5
+			],
+			"deg": 41.0,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		},
+		{
+			"main": [
+				353.1,
+				395.6
+			],
+			"deg": 40.3,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				11.0,
+				23.0
+			]
+		}
+	],
+	"floats": [
+		0,
+		0,
+		2,
+		21,
+		2,
+		3,
+		2,
+		15
+	],
+	"qa": {
+		"weapon_iou_min": 0.81,
+		"head_score_min": 1.0,
+		"head_bob_max": 6,
+		"bob_repeat_max": 1,
+		"colour_drift_max": 3.0,
+		"spec_de_max": 7.4,
+		"change_max": 37,
+		"pair_diff_max": 8,
+		"upper_vary_min": 6,
+		"leg_swap_min": 24,
+		"key_left_max": 0,
+		"height_min": 0.99,
+		"height_max": 0.99,
+		"fist_span_min": 34.0,
+		"hand_step_max": 6
+	},
+	"pass": true,
+	"source_md5": "b4d2a4d3b93166bf73ae286b383553a9"
+}

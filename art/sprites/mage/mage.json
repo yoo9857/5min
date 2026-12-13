@@ -2,7 +2,7 @@
  "name": "mage",
  "frame_w": 600,
  "frame_h": 580,
- "frame_count": 13,
+ "frame_count": 16,
  "pivot": "bottom_center",
  "anims": {
   "idle": {
@@ -64,6 +64,27 @@
    ],
    "fps": 1,
    "loop": true
+  },
+  "idle_left": {
+   "frames": [
+    13
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_up_left": {
+   "frames": [
+    14
+   ],
+   "fps": 1,
+   "loop": true
+  },
+  "idle_down_left": {
+   "frames": [
+    15
+   ],
+   "fps": 1,
+   "loop": true
   }
  },
  "pad": [
@@ -77,6 +98,9 @@
   9,
   10,
   11,
-  12
+  12,
+  13,
+  14,
+  15
  ]
 }

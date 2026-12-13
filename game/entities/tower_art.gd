@@ -50,9 +50,24 @@ static func clear_cache() -> void:
 	_meta_loaded = false
 
 
+## 그 부품의 그림 · 이음점을 가진 id: tower_parts 의 art 가 있으면 그것(그림을 빌려 씀), 없으면 자기 id
+static func art_id(part_id: String) -> String:
+	var part: Variant = GameDB.tower_parts.get(part_id)
+	var borrowed := str((part as Dictionary).get("art", "")) if part is Dictionary else ""
+	return borrowed if borrowed != "" else part_id
+
+
+static func _art_ids(equipped: Dictionary) -> Dictionary:
+	var out := {}
+	for slot: String in equipped:
+		out[slot] = art_id(str(equipped[slot]))
+	return out
+
+
 ## 조립 위치: 각 부위 그림 바닥(룬은 중심)의 높이, 받침 바닥에서 위로 픽셀. 부품이나 이음점이 없으면 빈 사전.
 static func layout(equipped: Dictionary) -> Dictionary:
 	var m := meta()
+	equipped = _art_ids(equipped)
 	for slot: String in SLOTS:
 		if not m.has(str(equipped.get(slot, ""))):
 			return {}
@@ -72,7 +87,7 @@ static func total_height(equipped: Dictionary) -> float:
 	var lay := layout(equipped)
 	if lay.is_empty():
 		return 0.0
-	var sizes: Array = (meta()[equipped["weapon"]] as Dictionary).get("sizes", [[0, 0]])
+	var sizes: Array = (meta()[art_id(str(equipped["weapon"]))] as Dictionary).get("sizes", [[0, 0]])
 	var tallest := 0.0
 	for sz: Variant in sizes:
 		tallest = maxf(tallest, float(sz[1]))
@@ -81,7 +96,7 @@ static func total_height(equipped: Dictionary) -> float:
 
 ## 부품 그림 (무기는 frame = 방향 칸)
 static func texture(part_id: String, frame: int = 0) -> Texture2D:
-	var entry: Dictionary = meta().get(part_id, {})
+	var entry: Dictionary = meta().get(art_id(part_id), {})
 	var files: Array = entry.get("files", [])
 	if files.is_empty():
 		return null
@@ -91,21 +106,21 @@ static func texture(part_id: String, frame: int = 0) -> Texture2D:
 
 ## 부품 그림에서 기둥 가운데(center_x)가 그림 가운데에서 얼마나 떨어져 있나 (픽셀). 장식이 한쪽으로 튀어나와도 탑 축을 맞춘다.
 static func center_offset(part_id: String) -> float:
-	var entry: Dictionary = meta().get(part_id, {})
+	var entry: Dictionary = meta().get(art_id(part_id), {})
 	var sz: Array = entry.get("size", [0, 0])
 	return float(sz[0]) * 0.5 - float(entry.get("center_x", float(sz[0]) * 0.5))
 
 
 ## 몸체의 앞 난간 그림 (없으면 null — 그러면 무기가 몸체 위에 그냥 얹힌다)
 static func front_texture(body_id: String) -> Texture2D:
-	var file := str((meta().get(body_id, {}) as Dictionary).get("front", ""))
+	var file := str((meta().get(art_id(body_id), {}) as Dictionary).get("front", ""))
 	var path := PARTS_DIR + file
 	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else null
 
 
 ## 무기 그림에서 회전축(받침대 가운데)이 그림 가운데에서 얼마나 떨어져 있나 (픽셀, 반전 반영)
 static func mount_offset(part_id: String, frame: int, flipped: bool) -> float:
-	var entry: Dictionary = meta().get(part_id, {})
+	var entry: Dictionary = meta().get(art_id(part_id), {})
 	var sizes: Array = entry.get("sizes", [])
 	var mounts: Array = entry.get("mount_x", [])
 	if frame >= sizes.size() or frame >= mounts.size():

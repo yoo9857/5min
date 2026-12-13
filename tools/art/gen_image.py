@@ -1,4 +1,8 @@
-"""ChatGPT 이미지 생성(Codex CLI)으로 아트 1장을 만든다. 기준 이미지(--ref)로 캐릭터·화풍을 통일.
+"""이미지 생성으로 아트 1장을 만든다. 기준 이미지(--ref)로 캐릭터·화풍을 통일.
+엔진: codex = ChatGPT (Codex CLI, 기본) / agy = Gemini (Antigravity CLI 의 image-generator, 나노 바나나).
+  고르기: --engine agy, 또는 환경 변수 GEN_IMAGE_ENGINE=agy (다른 도구가 이 스크립트를 부를 때도 그대로 먹는다).
+  agy 는 그림을 자기 폴더(~/.gemini/antigravity-cli/brain/<대화>/)에 JPEG 로 저장하고 답을 먼저 끝낸다 → 새 그림이 생길 때까지 기다렸다가 PNG 로 옮긴다.
+  한 번에 하나씩만 돌린다 (새로 생긴 그림을 시간으로 찾으므로 동시에 돌리면 서로의 그림을 집는다).
 
   python tools/art/gen_image.py <out.png> "<내용>" --kind sheet|sprites|key [--ref art/concept/opening_a.png] [--aspect portrait|landscape|square]
 
@@ -7,6 +11,7 @@
   key      키아트 한 장면
   map      맵 바닥 텍스처 (정수리에서 내려다본 평면, 그림자·원근 없음) — --ref 로 배치도(map_guide.py)를 준다
   tile     지형 재질 (반복해서 깔 바닥 한 종류, 방향·큰 무늬 없음) → make_tileable.py 로 이음새를 없앤다
+  storymap 챕터 지도 (비스듬히 내려다본 세밀한 손그림 월드맵, 인물 · UI 없음) — --ref 첫 장 = 배치 안내 그림(gen_story.py, 마디 자리를 지킨다), 둘째 장 = 화풍 기준
   ui       게임 UI 부품 한 개 (초록 배경, 정면, 글자 없음, 가운데) → gen_ui.py 가 오려서 9분할 테두리로
   icons    게임 UI 아이콘 시트 (초록 배경, 정면, 칸마다 하나) → slice_sprites.py 로 자름
   decals   바닥에 납작하게 찍을 무늬 시트 (초록 배경, 위에서 내려다봄) → slice_sprites.py 로 자름
@@ -20,6 +25,11 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 ROOT = Path(__file__).resolve().parents[2]
 CODEX_JS = Path(os.environ.get("APPDATA", "")) / "npm" / "node_modules" / "@openai" / "codex" / "bin" / "codex.js"
 GEN_DIR = Path.home() / ".codex" / "generated_images"
+AGY_EXE = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "bin" / "agy.exe"
+AGY_BRAIN = Path.home() / ".gemini" / "antigravity-cli" / "brain"
+## agy: 그림 파일이 다 써졌다고 보는 조용한 시간(초), 새 그림을 살피는 간격(초)
+AGY_SETTLE_SEC = 3.0
+AGY_POLL_SEC = 2.0
 
 STYLE = ("Cute, trendy 3D cartoon render (modern Pixar / kawaii mobile game look), chibi 2-3 heads tall, big expressive eyes, "
          "rounded chunky shapes, soft colours with bright accents, clean readable silhouettes that read at small mobile size.")
@@ -49,6 +59,14 @@ KINDS = {
              "background, no gradient, no floor). Keep the same framing, the same camera, the same size and position of the subject, the "
              "same character design, colours, bold outlines and hand-painted rendering, so the result can be laid exactly over the "
              "original. Change ONLY what the SUBJECT asks for. "),
+    "storymap": ("A richly detailed illustrated FANTASY WORLD MAP for a premium mobile game's chapter-select screen: a hand-painted "
+                 "bird's-eye map seen from high above at a slight three-quarter angle, so buildings, trees and rocks show their fronts and "
+                 "roofs as tiny chunky miniatures standing on the land. Dense with lovingly painted detail - individual trees, bushes, "
+                 "flowers, rocks, fences, little bridges, lily pads, boats - with crisp clean shapes, soft painterly shading, small drop "
+                 "shadows under every object, vivid saturated colours, and deep teal-blue water with lighter shallows hugging the "
+                 "shorelines. Winding sandy dirt paths link the places. Professional game-illustration polish, readable at phone size. "
+                 "It is NOT a photo, NOT a flat top-down tiling texture, NOT a parchment sketch and NOT a game screenshot. No characters, "
+                 "no monsters, no UI, no icons, no path markers, no frame, no border: the land and water fill the whole canvas. "),
     "map": ("A seamless GROUND TEXTURE for a game map, seen from DIRECTLY ABOVE (orthographic top-down, camera pointing straight "
             "down, no perspective, no horizon, no sky, no tilted view, no cast shadows longer than a few pixels). It is the flat ground "
             "only: it will be laid on a flat plane in a 3D engine, and 3D trees, water and props are placed on top later. "),
@@ -69,6 +87,13 @@ UI_STYLE = ("Hand-painted MEDIEVAL FANTASY game UI art in the style of a storybo
             "chunky shapes that read at small mobile size. Not glossy plastic, not candy, not sci-fi, not neon.")
 REF_UI = ("The attached image is the STYLE reference for the whole UI kit: match its materials, painting style, outline thickness, "
           "lighting and colours exactly so the new piece belongs to the same set; do not copy its layout. ")
+REF_STORYMAP = ("The FIRST attached image is the LAYOUT GUIDE (a rough diagram, not a style reference): every white circle marks the "
+                "exact place of one landmark clearing, and the grey line shows the dirt path that links them in order from the bottom to "
+                "the top. Keep every clearing and the path exactly where the guide shows them, but do NOT draw the white circles, the grey "
+                "line or the flat guide colours themselves - paint the real map there instead. If a SECOND image is attached it is the "
+                "ART STYLE reference: match its camera angle, level of detail, rendering, colour richness and the way water, shores, paths "
+                "and miniature buildings are painted, as if the same artist made this map for the same game - but do NOT copy its "
+                "layout, its islands or any of its buildings; the content must be the new one described in the SUBJECT. ")
 REF_EDIT = ("The first attached image is the SOURCE to edit (any other attached image is only a style reference): match it exactly "
             "except for the requested change. ")
 REF_STYLE = ("The attached image is only a STYLE reference: match its hand-painted rendering, level of detail and scale of "
@@ -94,6 +119,50 @@ def newest_generated(after):
     return max(files, key=lambda p: p.stat().st_mtime) if files else None
 
 
+def agy_images() -> dict:
+    """agy 가 지금까지 만든 그림 파일 → 고친 시각"""
+    if not AGY_BRAIN.exists():
+        return {}
+    return {p: p.stat().st_mtime for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp") for p in AGY_BRAIN.rglob(ext)
+            if ".system_generated" not in p.parts}
+
+
+def run_agy(full: str, refs: list, out: Path, timeout: int, log) -> None:
+    """Antigravity CLI 로 그림 한 장: 답은 먼저 끝나고 그림은 뒤에 생기므로, 새 그림 파일이 생겨 크기가 멈출 때까지 기다렸다가 out 으로 옮긴다."""
+    from PIL import Image
+    if not AGY_EXE.exists():
+        sys.exit(f"Antigravity CLI 없음: {AGY_EXE}  (irm https://antigravity.google/cli/install.ps1 | iex → agy login)")
+    before = agy_images()
+    ask = ("Use your image-generator subagent to create ONE image and do nothing else. Do not run shell commands, do not write code, "
+           "do not ask questions. Pass the brief below to the subagent word for word.")
+    if refs:
+        ask += (" REFERENCE IMAGES: first look at these image files and give them to the subagent as reference images, in this order: "
+                + "; ".join(str(r) for r in refs) + ".")
+    ask += " BRIEF: " + full + " When the image exists, reply with only its file path."
+    cmd = [str(AGY_EXE), "-p", ask, "--mode", "accept-edits", "--print-timeout", f"{timeout}s"]
+    for folder in sorted({str(r.parent) for r in refs}):
+        cmd += ["--add-dir", folder]
+    t0 = time.time()
+    try:
+        subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        log.write("\n[timeout]\n")
+    newest, seen_size, quiet_since = None, -1, 0.0
+    while time.time() - t0 < timeout:
+        fresh = [p for p, m in agy_images().items() if p not in before or m > before[p] + 0.5]
+        if fresh:
+            pick = max(fresh, key=lambda p: p.stat().st_mtime)
+            size = pick.stat().st_size
+            if pick != newest or size != seen_size:
+                newest, seen_size, quiet_since = pick, size, time.time()
+            elif size > 0 and time.time() - quiet_since >= AGY_SETTLE_SEC:
+                Image.open(pick).convert("RGB").save(out)
+                log.write(f"\n[agy] {pick} → {out}\n")
+                return
+        time.sleep(AGY_POLL_SEC)
+    log.write("\n[agy] 새 그림이 생기지 않았다\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out"); ap.add_argument("prompt")
@@ -101,13 +170,15 @@ def main():
     ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("--aspect", choices=list(SIZES), default="landscape")
     ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--engine", choices=["codex", "agy"], default=os.environ.get("GEN_IMAGE_ENGINE", "codex"),
+                    help="codex = ChatGPT (Codex CLI) / agy = Gemini (Antigravity CLI). 기본은 환경 변수 GEN_IMAGE_ENGINE, 없으면 codex")
     ap.add_argument("--style", choices=["default", "world", "char"], default="default",
                     help="world = 맵·UI 와 같은 손그림 세계관 화풍 (--ref 로 tools 가 만든 style_ref_world.png 를 준다). "
                          "char = 같은 화풍, --ref 는 그대로 따라 그릴 캐릭터 그림 (용사 동작 시트)")
     ap.add_argument("--allow-fallback", action="store_true",
                     help="Codex 가 복사에 실패하면 가장 최근 생성 이미지를 대신 쓴다. 병렬 실행 중에는 다른 작업의 그림을 가져올 수 있어 끄는 게 기본")
     a = ap.parse_args()
-    codex = codex_cmd()
+    codex = codex_cmd() if a.engine == "codex" else []
     refs = [Path(r).resolve() for r in a.ref]
     for r in refs:
         if not r.exists():
@@ -124,6 +195,8 @@ def main():
         style, ref_text = "", REF_EDIT
     elif a.style in ("world", "char") and a.kind in ("sprites", "sheet", "key"):
         style, ref_text = WORLD_STYLE, ((REF if a.style == "char" else REF_WORLD) if refs else "")
+    elif a.kind == "storymap":
+        style, ref_text = WORLD_STYLE, (REF_STORYMAP if refs else "")
     elif a.kind in ("icons", "ui"):
         style, ref_text = UI_STYLE, (REF_UI if refs else "")
     else:
@@ -131,8 +204,9 @@ def main():
     if style is None:
         style = MAP_STYLE if ground else STYLE
         ref_text = (REF_MAP if a.kind == "map" else REF_STYLE) if ground else REF
-    full = (f"Use your image generation tool to create ONE image and do nothing else: {KINDS[a.kind]}{style} {SIZES[a.aspect]} "
-            f"{ref_text if refs else ''} {RULES} SUBJECT: {a.prompt} Then copy the generated PNG to {rel} (use a shell copy command).")
+    brief = f"{KINDS[a.kind]}{style} {SIZES[a.aspect]} {ref_text if refs else ''} {RULES} SUBJECT: {a.prompt}"
+    full = (f"Use your image generation tool to create ONE image and do nothing else: {brief} "
+            f"Then copy the generated PNG to {rel} (use a shell copy command).")
     cmd = codex + ["exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", str(ROOT)]
     for r in refs:
         cmd += ["--image", str(r)]
@@ -141,10 +215,13 @@ def main():
         out.unlink()
     t0 = time.time()
     with open(build / "logs" / f"{out.stem}.txt", "w", encoding="utf-8", errors="replace") as lf:
-        try:
-            subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, timeout=a.timeout)
-        except subprocess.TimeoutExpired:
-            lf.write("\n[timeout]\n")
+        if a.engine == "agy":
+            run_agy(brief, refs, out, a.timeout, lf)
+        else:
+            try:
+                subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=lf, stderr=subprocess.STDOUT, timeout=a.timeout)
+            except subprocess.TimeoutExpired:
+                lf.write("\n[timeout]\n")
     log_text = (build / "logs" / f"{out.stem}.txt").read_text(encoding="utf-8", errors="replace")
     limited = "usage limit" in log_text
     if not out.exists() and not limited and "ERROR:" not in log_text and a.allow_fallback:
@@ -156,7 +233,7 @@ def main():
     ok = out.exists()
     with open(build / "gen_log.jsonl", "a", encoding="utf-8") as jf:
         jf.write(json.dumps({"time": time.strftime("%Y-%m-%d %H:%M"), "out": rel, "kind": a.kind, "refs": [str(r) for r in refs],
-                             "prompt": a.prompt, "ok": ok, "sec": round(time.time() - t0)}, ensure_ascii=False) + "\n")
+                             "prompt": a.prompt, "ok": ok, "sec": round(time.time() - t0), "engine": a.engine}, ensure_ascii=False) + "\n")
     print(("ok   " if ok else "FAIL ") + rel + f"  ({round(time.time() - t0)} s)")
     sys.exit(0 if ok else 1)
 

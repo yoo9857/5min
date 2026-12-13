@@ -1,4 +1,4 @@
-## 꼬마 용사. 이동은 PlayerInput, 공격은 자동. 그림은 HeroRig (맨손 몸 + 손에 든 무기, 없으면 무장 그림).
+## 꼬마 용사. 이동은 PlayerInput, 공격은 자동. HeroRig는 몸·얼굴·무기 세트가 없으면 전신 초상을 쓴다.
 ## 능력치는 stats 딕셔너리 하나에 모아 두고 성장 카드가 이걸 고친다.
 class_name Player
 extends Node3D
@@ -6,6 +6,11 @@ extends Node3D
 const TAG := "Player"
 const SPRITE_HEIGHT := 2.8
 const DOWNED_TINT := Color(0.35, 0.35, 0.35)
+## 피격 중에도 뒤의 적이 비치지 않게 색만 바꾼다.
+const HIT_TINT := Color(1.55, 0.84, 0.76)
+
+## 공격을 한 번 시작할 때마다 (자동 스킬의 "공격 N번마다" — SkillRunner)
+signal attacked
 
 var class_id: String = ""
 var stats: Dictionary = {}
@@ -26,10 +31,12 @@ var _input: PlayerInput
 var _mesh: MeshInstance3D
 var _sprite: HeroRig
 var _color := Color.WHITE
+var _layout: MapLayout
 
 
 ## bounds: 이동 가능 범위 (x, z). weapon_id: 손에 든 무기 ("" = 그 직업의 기본 무기) — 겉모습만, 능력치는 HeroWeapons.apply
-func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bounds: Rect2, invuln_sec: float, weapon_id: String = "") -> void:
+func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bounds: Rect2, invuln_sec: float, weapon_id: String = "", layout: MapLayout = null) -> void:
+	_layout = layout if layout != null else GameDB.map_layout
 	class_id = p_class_id
 	var atk: Dictionary = def.get("attack", {})
 	stats = {
@@ -110,6 +117,8 @@ func take_damage(amount: float, _source: Node = null) -> void:
 	if hp <= 0.0:
 		downed = true
 		_pending_shots.clear()
+		if _sprite != null:
+			_sprite.set_base_anim(&"idle")
 		_tint(DOWNED_TINT)
 		Events.player_downed.emit(self)
 
@@ -121,7 +130,7 @@ func _physics_process(delta: float) -> void:
 	_move(delta)
 	_auto_attack(delta)
 	if _sprite != null:
-		_sprite.set_alpha(0.45 if _invuln > 0.0 and fmod(_invuln, 0.12) < 0.06 else 1.0)
+		_sprite.set_tint(HIT_TINT if _invuln > 0.0 and fmod(_invuln, 0.12) < 0.06 else Color.WHITE)
 	else:
 		Visuals.set_color(_mesh, _color.lerp(Color.WHITE, 0.6) if _invuln > 0.0 else _color)
 
@@ -137,7 +146,7 @@ func _move(delta: float) -> void:
 	var pos: Vector3 = global_position + Vector3(v.x, 0.0, v.y) * speed * delta
 	var end := _bounds.end
 	var flat := Vector2(clampf(pos.x, _bounds.position.x, end.x), clampf(pos.z, _bounds.position.y, end.y))
-	global_position = Vector3(flat.x, GameDB.map_layout.height_at(flat), flat.y)
+	global_position = Vector3(flat.x, _layout.height_at(flat), flat.y)
 
 
 ## 자동 공격: 공격이 시작되면 쏠 방향을 정해 두고, 그림에 타격 프레임이 있으면 그 순간(HeroRig.take_hit)에 쏜다.
@@ -155,6 +164,7 @@ func _auto_attack(delta: float) -> void:
 		return
 	_fire_pending()
 	_attack_cd = stats["attack_interval"]
+	attacked.emit()
 	var base_dir := target.global_position - global_position
 	var count := int(stats["projectile_count"])
 	for i: int in count:
@@ -197,6 +207,12 @@ func _fire(dir: Vector3) -> void:
 		color = _sprite.muzzle_color()
 	p.launch(global_position, dir, stats["projectile_speed"], stats["damage"],
 			stats["attack_range"] * 1.2, int(stats["pierce"]), offset, color)
+
+
+## 둘레로 고르게 count 발 (스킬 volley)
+func fire_ring(count: int) -> void:
+	for i: int in maxi(1, count):
+		_fire(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / maxi(1, count)))
 
 
 func _nearest_monster(max_range: float) -> Monster:

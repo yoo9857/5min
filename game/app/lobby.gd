@@ -12,16 +12,12 @@ const NOTICE_SEC := 4.0
 const BG_RAISE := 230.0
 const HOME_TAB := "battle"
 const TABS: Array[Dictionary] = [
-	{ "id": "character", "label": "캐릭터" },
-	{ "id": "tower", "label": "타워" },
-	{ "id": "battle", "label": "전투" },
-	{ "id": "weapon", "label": "무기" },
-	{ "id": "gacha", "label": "뽑기" },
+	{ "id": "character", "label": "nav.character" },
+	{ "id": "tower", "label": "nav.tower" },
+	{ "id": "battle", "label": "nav.battle" },
+	{ "id": "weapon", "label": "nav.weapon" },
+	{ "id": "gacha", "label": "nav.gacha" },
 ]
-const COMING_SOON := {
-	"gacha": ["뽑기 · 상점", "부품과 무기를 뽑고, 보석으로 패키지와 이펙트 스킨을 사요.",
-		["모든 확률을 게임 안에서 공개", "천장(확정) 있음", "능력치 없는 이펙트 스킨"]],
-}
 const TOP_BAR_HEIGHT := 92.0
 const NAV_HEIGHT := 150.0
 const NAV_GAP := 6
@@ -34,7 +30,19 @@ const NAV_BACK := Color(0.08, 0.07, 0.09)
 const NAV_IDLE_TINT := Color(0.62, 0.6, 0.66)
 const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
-const CHIP_ICON := 34.0
+const CHIP_ICON := 30.0
+## 상단 칩: 테두리 그림 안쪽으로 내용을 들이는 여백(양옆) · 재화 칩 너비 (가장 긴 표기 "999.9K" 가 들어가는 폭)
+const CHIP_PAD_X := 20.0
+const CHIP_WIDTH := 178.0
+## 설정 단추: 가장 짧은 너비 · 글자 양옆 여백 (언어에 따라 글자 길이가 달라져도 테두리 안에)
+const GEAR_MIN_WIDTH := 104.0
+const GEAR_PAD_X := 30.0
+## 설정 창이 페이지 안의 겹쳐 그린 것(용사 그림의 무기 · 모자 층)보다 위에 오게
+const OVERLAY_Z := 100
+const SETTING_CONTROL_WIDTH := 250.0
+const SETTING_BUTTON_HEIGHT := 64.0
+## 언어 단추를 한 줄에 몇 개 (언어가 늘어도 단추 너비가 줄지 않게 여러 줄로)
+const LANGUAGE_COLUMNS := 2
 
 var _params: Dictionary = {}
 var _pages: Dictionary = {}
@@ -44,10 +52,16 @@ var _battle_page: BattlePage
 var _tower_page: TowerPage
 var _weapon_page: WeaponPage
 var _character_page: CharacterPage
+var _gacha_page: GachaPage
 var _page_host: Control
 var _settings: Control
 var _notice: Label
 var _notice_t := 0.0
+var _progress_label: Label
+## 눌림 연출 (이 화면의 모든 단추에 붙는다)
+var click_fx: ClickFx
+var _chip_rows: Array[HBoxContainer] = []
+var _reset_armed := false
 var _coin_label: Label
 var _gem_label: Label
 var _safe := { "top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0 }
@@ -90,7 +104,10 @@ func _ready() -> void:
 	if notice != "":
 		show_notice(notice)
 	_select_class(Profile.selected_class())
+	_battle_page.celebrate(str(_params.get("cleared", "")))
 	select_tab(str(_params.get("tab", HOME_TAB)), false)
+	_refresh_gacha_badge()
+	click_fx = ClickFx.attach(self)
 
 
 func _process(delta: float) -> void:
@@ -139,16 +156,18 @@ func _tab_index(id: String) -> int:
 func _build_pages() -> void:
 	_character_page = CharacterPage.new()
 	_character_page.class_selected.connect(_select_class)
+	_character_page.notice_requested.connect(show_notice)
 	_battle_page = BattlePage.new()
 	_battle_page.start_requested.connect(_on_start)
-	_battle_page.change_hero_requested.connect(func() -> void: select_tab("character"))
+	_battle_page.notice_requested.connect(show_notice)
 	_tower_page = TowerPage.new()
 	_weapon_page = WeaponPage.new()
 	_weapon_page.weapon_equipped.connect(_on_weapon_equipped)
-	_pages = { "character": _character_page, "battle": _battle_page, "tower": _tower_page, "weapon": _weapon_page }
-	for id: String in COMING_SOON:
-		var info: Array = COMING_SOON[id]
-		_pages[id] = ComingSoonPage.create(id, info[0], info[1], PackedStringArray(info[2]))
+	_weapon_page.notice_requested.connect(show_notice)
+	_gacha_page = GachaPage.new()
+	_gacha_page.notice_requested.connect(show_notice)
+	_gacha_page.free_changed.connect(_refresh_gacha_badge)
+	_pages = { "character": _character_page, "battle": _battle_page, "tower": _tower_page, "weapon": _weapon_page, "gacha": _gacha_page }
 	for tab: Dictionary in TABS:
 		var page: Control = _pages[tab["id"]]
 		page.visible = false
@@ -183,7 +202,7 @@ func _build_nav() -> void:
 		row.add_child(cell)
 		var icon := IconView.create(id, NAV_ICON, Color.WHITE)
 		cell.add_child(icon)
-		var label := UiTheme.label(str(tab["label"]), UiTheme.SMALL_SIZE, UiTheme.GOLD)
+		var label := UiTheme.label(T.t(str(tab["label"])), UiTheme.SMALL_SIZE, UiTheme.GOLD)
 		label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		label.offset_top = -NAV_LABEL_HEIGHT
 		label.offset_bottom = -6
@@ -216,6 +235,11 @@ func set_tab_badge(id: String, on: bool) -> void:
 		((_nav[id] as Dictionary)["dot"] as Panel).visible = on
 
 
+## 오늘의 무료 뽑기가 남아 있으면 [뽑기] 칸에 빨간 점
+func _refresh_gacha_badge() -> void:
+	set_tab_badge("gacha", Gacha.any_free())
+
+
 func tab_badge(id: String) -> bool:
 	return _nav.has(id) and ((_nav[id] as Dictionary)["dot"] as Panel).visible
 
@@ -246,21 +270,34 @@ func _build_top_bar() -> void:
 	var badge := PanelContainer.new()
 	var badge_style := UiTheme.skin_or("chip", UiTheme.box(UiTheme.PANEL, UiTheme.PANEL_EDGE, 3, 8, 36))
 	badge_style.set_content_margin_all(8)
+	badge_style.content_margin_left = CHIP_PAD_X
+	badge_style.content_margin_right = CHIP_PAD_X
 	badge.add_theme_stylebox_override("panel", badge_style)
 	var badge_row := HBoxContainer.new()
 	badge_row.add_theme_constant_override("separation", 8)
 	badge.add_child(badge_row)
-	badge_row.add_child(IconView.create("character", CHIP_ICON, UiTheme.ACCENT))
-	badge_row.add_child(UiTheme.label("%d판" % int(Profile.stat("plays")), UiTheme.SMALL_SIZE))
+	var flag := TextureRect.new()
+	flag.texture = StoryArt.tex("flag_clear")
+	flag.custom_minimum_size = Vector2(CHIP_ICON, CHIP_ICON)
+	flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if flag.texture != null:
+		badge_row.add_child(flag)
+	else:
+		flag.free()
+		badge_row.add_child(IconView.create("character", CHIP_ICON, UiTheme.ACCENT))
+	_progress_label = UiTheme.label(progress_text(), UiTheme.SMALL_SIZE)
+	badge_row.add_child(_progress_label)
 	bar.add_child(badge)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(spacer)
 	_coin_label = _currency_chip(bar, "coin", UiTheme.GOLD)
 	_gem_label = _currency_chip(bar, "gem", Color(0.95, 0.5, 1.0))
-	var gear := UiTheme.button("설정", 56)
-	gear.custom_minimum_size = Vector2(96, 56)
+	var gear := UiTheme.button(T.t("top.settings"), 56)
 	gear.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
+	var gear_text := gear.get_theme_font("font").get_string_size(gear.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.SMALL_SIZE).x
+	gear.custom_minimum_size = Vector2(maxf(GEAR_MIN_WIDTH, gear_text + GEAR_PAD_X * 2.0), 56)
 	gear.pressed.connect(func() -> void: _settings.visible = true)
 	bar.add_child(gear)
 
@@ -276,9 +313,9 @@ func _currency_chip(bar: HBoxContainer, kind: String, color: Color) -> Label:
 	bar.add_child(chip)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 8
-	row.offset_right = -8
-	row.add_theme_constant_override("separation", 6)
+	row.offset_left = CHIP_PAD_X
+	row.offset_right = -CHIP_PAD_X
+	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(row)
 	var icon := IconView.create(kind, CHIP_ICON, color)
@@ -288,7 +325,9 @@ func _currency_chip(bar: HBoxContainer, kind: String, color: Color) -> Label:
 	amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(amount)
 	row.add_child(UiTheme.label("+", UiTheme.FONT_SIZE, color))
-	chip.custom_minimum_size = Vector2(150, 56)
+	chip.custom_minimum_size = Vector2(CHIP_WIDTH, 56)
+	amount.clip_text = true
+	_chip_rows.append(row)
 	return amount
 
 
@@ -345,6 +384,7 @@ func _build_settings() -> Control:
 	dim.color = Color(0, 0, 0, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.visible = false
+	dim.z_index = OVERLAY_Z
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
@@ -352,28 +392,106 @@ func _build_settings() -> Control:
 	panel.custom_minimum_size = Vector2(560, 0)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 20)
+	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
-	box.add_child(UiTheme.panel_label("설정", UiTheme.HEADING_SIZE))
-	box.add_child(UiTheme.panel_label("소리 크기", UiTheme.SMALL_SIZE, "dim"))
+	box.add_child(UiTheme.panel_label(T.t("settings.title"), UiTheme.HEADING_SIZE))
+	_settings_section(box, "settings.sound")
+	var vol_row := _settings_row(box, "settings.volume")
 	var vol := HSlider.new()
 	vol.min_value = 0.0
 	vol.max_value = 1.0
 	vol.step = 0.05
 	vol.value = float(Profile.setting("volume"))
-	vol.custom_minimum_size = Vector2(0, 48)
-	vol.drag_ended.connect(func(_changed: bool) -> void: Profile.set_setting("volume", vol.value))
-	box.add_child(vol)
-	var vib := CheckButton.new()
-	vib.text = "진동"
-	vib.button_pressed = bool(Profile.setting("vibration"))
-	vib.toggled.connect(func(on: bool) -> void: Profile.set_setting("vibration", on))
-	box.add_child(vib)
+	vol.custom_minimum_size = Vector2(SETTING_CONTROL_WIDTH, 44)
+	vol.drag_ended.connect(func(_changed: bool) -> void:
+		Profile.set_setting("volume", vol.value)
+		Sfx.play("click"))
+	vol_row.add_child(vol)
+	_settings_section(box, "settings.display")
+	_settings_toggle(box, "settings.fps", "smooth_fps")
+	_settings_toggle(box, "settings.damage_numbers", "damage_numbers")
+	_settings_section(box, "settings.controls")
+	_settings_toggle(box, "settings.vibration", "vibration")
+	_settings_section(box, "settings.language")
+	var lang_row := GridContainer.new()
+	lang_row.columns = LANGUAGE_COLUMNS
+	lang_row.add_theme_constant_override("h_separation", 10)
+	lang_row.add_theme_constant_override("v_separation", 8)
+	box.add_child(lang_row)
+	for code: String in GameDB.locales():
+		var pick := UiTheme.button(T.t("lang." + code), SETTING_BUTTON_HEIGHT)
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
+		pick.add_theme_font_override("font", UiTheme.font_for(code))
+		if code == Profile.language():
+			UiTheme.primary(pick)
+		pick.pressed.connect(_set_language.bind(code))
+		lang_row.add_child(pick)
+	_settings_section(box, "settings.data")
+	var reset := UiTheme.button(T.t("settings.reset"), SETTING_BUTTON_HEIGHT)
+	reset.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
+	reset.pressed.connect(_on_reset_pressed.bind(reset))
+	box.add_child(reset)
 	box.add_child(UiTheme.panel_label(version_text(), UiTheme.SMALL_SIZE, "dim"))
-	var close := UiTheme.button("닫기", 80)
-	close.pressed.connect(func() -> void: dim.visible = false)
+	var close := UiTheme.button(T.t("settings.close"), 76)
+	close.pressed.connect(func() -> void:
+		dim.visible = false
+		_reset_armed = false
+		reset.text = T.t("settings.reset"))
 	box.add_child(close)
 	return dim
+
+
+## 설정 창의 묶음 제목 (소리 · 화면 · 조작 · 언어 · 계정)
+func _settings_section(box: VBoxContainer, key: String) -> void:
+	var title := UiTheme.panel_label(T.t(key), UiTheme.SMALL_SIZE, "accent")
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(title)
+
+
+## 설정 한 줄: 왼쪽 이름, 오른쪽에 부르는 쪽이 조작부를 붙인다
+func _settings_row(box: VBoxContainer, key: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var caption := UiTheme.panel_label(T.t(key), UiTheme.FONT_SIZE - 2)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(caption)
+	box.add_child(row)
+	return row
+
+
+## 켜고 끄는 설정 한 줄 (Profile 설정 키에 바로 저장)
+func _settings_toggle(box: VBoxContainer, key: String, setting: String) -> void:
+	var row := _settings_row(box, key)
+	var toggle := ToggleSwitch.create(bool(Profile.setting(setting)))
+	toggle.toggled.connect(func(on: bool) -> void:
+		Profile.set_setting(setting, on)
+		Sfx.play("click"))
+	row.add_child(toggle)
+
+
+## 언어를 바꾸면 로비를 새로 만든다 (화면 글자는 만들 때 한 번 정해진다)
+func _set_language(code: String) -> void:
+	if code == Profile.language() or Router.busy:
+		return
+	Profile.set_setting("language", code)
+	Router.goto(Routes.LOBBY, { "tab": _tab })
+
+
+## 이야기 진행 초기화: 한 번 누르면 확인 글로 바뀌고, 한 번 더 누르면 초기화
+func _on_reset_pressed(button: Button) -> void:
+	if not _reset_armed:
+		_reset_armed = true
+		button.text = T.t("settings.reset_confirm")
+		return
+	_reset_armed = false
+	button.text = T.t("settings.reset")
+	Profile.reset_story()
+	_battle_page.refresh()
+	_progress_label.text = progress_text()
+	_settings.visible = false
+	show_notice(T.t("settings.reset_done"))
 
 
 func _select_class(id: String) -> void:
@@ -381,6 +499,7 @@ func _select_class(id: String) -> void:
 		return
 	_character_page.mark_selected(id)
 	_battle_page.show_hero(id)
+	_weapon_page.refresh()
 	if id != str(Profile.data.get("selected_class", "")):
 		Profile.select_class(id)
 
@@ -398,7 +517,7 @@ func _on_start() -> void:
 	if Router.busy:
 		return
 	_battle_page.start_button.disabled = true
-	Router.goto(Routes.BATTLE, { "class_id": id })
+	Router.goto(Routes.BATTLE, { "class_id": id, "stage_id": Profile.current_stage() })
 
 
 func show_notice(text: String) -> void:
@@ -420,13 +539,16 @@ func _notification(what: int) -> void:
 		select_tab(HOME_TAB)
 
 
-static func record_text() -> String:
-	var best := int(Profile.stat("best_sec"))
-	if int(Profile.stat("plays")) == 0:
-		return "첫 출전을 기다리는 중"
-	return "최고 %02d:%02d · 승리 %d / %d판 · 처치 %d" % [best / 60, best % 60, int(Profile.stat("wins")), int(Profile.stat("plays")),
-			int(Profile.stat("total_kills"))]
+## 상단 왼쪽 칩: 지금 챕터에서 깬 스테이지 수 / 전체 (예: 4 / 10)
+static func progress_text() -> String:
+	var chapter := str((GameDB.stages.get(Profile.current_stage(), {}) as Dictionary).get("chapter", ""))
+	var ids := GameDB.stage_ids(chapter)
+	var cleared := 0
+	for id: String in ids:
+		if Profile.stage_stars(id) > 0:
+			cleared += 1
+	return T.t("story.progress", [cleared, ids.size()])
 
 
 static func version_text() -> String:
-	return "버전 %s" % str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
+	return T.t("settings.version", [str(ProjectSettings.get_setting("application/config/version", "0.0.0"))])

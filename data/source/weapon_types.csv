@@ -4,3 +4,8 @@ id,name,hands,length,grip,muzzle,trail,handle_min,handle_max
 # handle_min · handle_max: 손에 쥐는 곳의 굵기 허용 범위 = 몸 그림 높이 × 이 값 (무기 규격 — 주먹은 그대로라 너무 가늘면 헐렁해 보인다. lint equip-art 가 검사)
 sword,검,one,0.47,0.12,none,true,0.040,0.070
 staff,지팡이,one,0.55,0.45,tip,false,0.040,0.065
+axe,도끼,one,0.46,0.14,none,true,0.040,0.072
+spear,창,one,0.62,0.38,none,true,0.034,0.064
+hammer,망치,one,0.46,0.14,none,true,0.040,0.075
+dagger,단검,one,0.32,0.18,none,true,0.040,0.075
+wand,완드,one,0.36,0.3,tip,false,0.034,0.064

@@ -1,7 +1,7 @@
 ## 런타임 데이터 (autoload: GameDB)
 ## - data/config/balance.json  : 손으로 고치는 설정값
 ## - data/generated/*.json     : tools/build_data.gd 가 CSV 에서 만든 검증된 압축 데이터 (직접 수정 금지)
-## - data/config/maps/<id>.json : 전투 맵 (balance 의 "map" 이 고른다)
+## - data/config/maps/<id>.json : 스테이지와 같은 id의 맵, 자유 전투는 balance.map
 ## 빌드 단계에서 타입 검증이 끝났으므로 여기선 존재·교차 규칙만 확인하고, 문제 항목은 버리고 계속 진행한다.
 extends Node
 
@@ -9,6 +9,8 @@ const TAG := "GameDB"
 const BALANCE_PATH := "res://data/config/balance.json"
 const GENERATED_DIR := "res://data/generated/"
 const MAP_DIR := "res://data/config/maps/"
+## 번역이 빈 칸일 때 먼저 대신 쓸 언어
+const FALLBACK_LOCALE := "en"
 
 var balance: Dictionary = {}
 var classes: Dictionary = {}
@@ -22,9 +24,17 @@ var weapons: Dictionary = {}
 var weapon_types: Dictionary = {}
 var hero_towers: Dictionary = {}
 var part_sets: Array = []
+var gacha: Array = []
+var skills: Dictionary = {}
+var gacha_seasons: Array = []
 var towers: Dictionary = {}
+## 이야기 (로비 [전투] 탭): 챕터 · 스테이지(한 판). 순서는 chapter_ids · stage_ids
+var chapters: Dictionary = {}
+var stages: Dictionary = {}
 var map_layout: MapLayout = MapLayout.new()
+var _lighting: Dictionary = {}
 var load_errors: PackedStringArray = []
+var _translations: Array[Translation] = []
 
 
 func _ready() -> void:
@@ -34,8 +44,13 @@ func _ready() -> void:
 func reload() -> bool:
 	load_errors.clear()
 	balance = _read_dict(BALANCE_PATH)
+	skills = _read_dict(GENERATED_DIR + "skills.json")
+	for id: String in skills.keys():
+		if not _skill_ok(id, skills[id]):
+			skills.erase(id)
 	classes = _read_dict(GENERATED_DIR + "classes.json")
 	monsters = _read_dict(GENERATED_DIR + "monsters.json")
+	_lighting = _read_dict("res://data/config/terrain/lighting.json")
 	map_layout = _load_map(str(balance.get("map", "")))
 	waves = _read_list(GENERATED_DIR + "waves.json").filter(_wave_ok)
 	towers = _read_dict(GENERATED_DIR + "towers.json")
@@ -56,6 +71,11 @@ func reload() -> bool:
 			weapons.erase(id)
 	for id: String in classes:
 		_starter_ok(id)
+	gacha = _read_list(GENERATED_DIR + "gacha.json").filter(_gacha_ok)
+	gacha_seasons = _read_list(GENERATED_DIR + "gacha_seasons.json").filter(_season_ok)
+	_load_texts()
+	chapters = _read_dict(GENERATED_DIR + "chapters.json")
+	stages = _read_dict(GENERATED_DIR + "stages.json")
 	if load_errors.is_empty():
 		GameLog.info(TAG, "데이터 로드: 직업 %d, 몬스터 %d, 웨이브 %d, 카드 %d, 타워 %d, 맵 '%s' 관문 %d"
 				% [classes.size(), monsters.size(), waves.size(), upgrades.size(), towers.size(),
@@ -102,6 +122,78 @@ func starter_weapon(class_id: String) -> String:
 	return ""
 
 
+## 지원하는 언어 (balance.json locales, 첫 번째가 기본)
+func locales() -> Array[String]:
+	var out: Array[String] = []
+	for code: Variant in bal("locales", ["ko"]):
+		out.append(str(code))
+	return out
+
+
+## 글자 표(texts.json)를 언어마다 Translation 으로 등록한다 (다시 읽으면 예전 것은 뺀다). 빈 칸은 기본 언어 글자로
+func _load_texts() -> void:
+	for old: Translation in _translations:
+		TranslationServer.remove_translation(old)
+	_translations.clear()
+	var rows := _read_dict(GENERATED_DIR + "texts.json")
+	var codes := locales()
+	for code: String in codes:
+		var table := Translation.new()
+		table.locale = code
+		for key: String in rows:
+			var row: Dictionary = rows[key]
+			table.add_message(key, text_in(row, code, codes))
+		TranslationServer.add_translation(table)
+		_translations.append(table)
+
+
+## 그 언어의 글자. 빈 칸이면 FALLBACK_LOCALE(영어) → 기본 언어(목록의 첫 번째) 순으로 대신한다 (번역이 덜 된 채로도 빈 화면이 안 나오게)
+static func text_in(row: Dictionary, code: String, codes: Array[String]) -> String:
+	for pick: String in [code, FALLBACK_LOCALE, codes[0]]:
+		var text := str(row.get(pick, ""))
+		if text != "":
+			return text
+	return str(row.get("key", ""))
+
+
+## 챕터 id 를 이야기 순서대로
+func chapter_ids() -> Array[String]:
+	var ids: Array[String] = []
+	ids.assign(chapters.keys())
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(chapters[a]["order"]) < int(chapters[b]["order"]))
+	return ids
+
+
+## 스테이지 id 를 이야기 순서대로 (chapter_id 를 주면 그 챕터 것만)
+func stage_ids(chapter_id: String = "") -> Array[String]:
+	var ids: Array[String] = []
+	for chapter: String in chapter_ids():
+		if chapter_id != "" and chapter != chapter_id:
+			continue
+		var own: Array[String] = []
+		for id: String in stages:
+			if str(stages[id]["chapter"]) == chapter:
+				own.append(id)
+		own.sort_custom(func(a: String, b: String) -> bool: return int(stages[a]["order"]) < int(stages[b]["order"]))
+		ids.append_array(own)
+	return ids
+
+
+## 이야기에서 그 다음 스테이지 ("" = 마지막)
+func next_stage(id: String) -> String:
+	var ids := stage_ids()
+	var at := ids.find(id)
+	return ids[at + 1] if at >= 0 and at + 1 < ids.size() else ""
+
+
+## 화면에 쓰는 번호 "챕터-스테이지" (예: 1-3). 모르는 id 면 ""
+func stage_code(id: String) -> String:
+	if not stages.has(id):
+		return ""
+	var stage: Dictionary = stages[id]
+	return "%d-%d" % [int((chapters.get(str(stage["chapter"]), {}) as Dictionary).get("order", 0)), int(stage["order"])]
+
+
 func get_monster(id: String) -> Dictionary:
 	if monsters.has(id):
 		return monsters[id]
@@ -116,6 +208,42 @@ func parse_json_text(text: String, context: String) -> Variant:
 		_fail(res["error"])
 	return res["data"]
 
+
+
+func _gacha_ok(row: Variant) -> bool:
+	if not (row is Dictionary) or not Gacha.item_exists(str((row as Dictionary).get("pool", "")), str((row as Dictionary).get("item", ""))):
+		_fail("gacha.csv: 없는 물건 %s" % str(row))
+		return false
+	return true
+
+
+## 시즌의 픽업은 그 묶음의 뽑기 표에 있는 물건이어야 하고, 기간은 시작 ≤ 끝
+func _season_ok(row: Variant) -> bool:
+	if not (row is Dictionary):
+		return _fail("gacha_seasons.csv: 읽을 수 없는 줄")
+	var season: Dictionary = row
+	if str(season.get("start", "")) > str(season.get("end", "")):
+		return _fail("gacha_seasons.csv: 시즌 '%s' 의 기간이 거꾸로" % str(season.get("id", "")))
+	for pool: String in Gacha.POOLS:
+		var pick := str(season.get("pick_" + pool, ""))
+		if pick != "" and not gacha.any(func(g: Dictionary) -> bool: return str(g["pool"]) == pool and str(g["item"]) == pick):
+			return _fail("gacha_seasons.csv: 시즌 '%s' 의 %s 픽업 '%s' 이 gacha.csv 에 없음" % [str(season.get("id", "")), pool, pick])
+	return true
+
+
+## 패시브는 mods 가 읽혀야 하고, 자동 스킬은 발동 조건 값(every)이 있어야 한다
+func _skill_ok(id: String, s: Variant) -> bool:
+	if not (s is Dictionary):
+		return _fail("스킬 '%s' 형식 오류" % id)
+	var skill: Dictionary = s
+	if str(skill.get("kind", "")) == "passive":
+		var errors := PackedStringArray()
+		TowerCraft.parse_mods(str(skill.get("mods", "")), errors, HeroWeapons.STATS)
+		if not errors.is_empty() or str(skill.get("mods", "")) == "":
+			return _fail("패시브 스킬 '%s' mods 오류: %s" % [id, " / ".join(errors)])
+	elif float(skill.get("every", 0.0)) <= 0.0:
+		return _fail("자동 스킬 '%s' 의 every 가 0" % id)
+	return true
 
 
 func _read_dict(path: String) -> Dictionary:
@@ -140,11 +268,29 @@ func _read_list(path: String) -> Array:
 	return []
 
 
+## 입장할 때만 높이 격자를 만든다. 다른 전투의 경로·건설 판정을 전역에 덮어쓰지 않는다.
+func layout_for_stage(stage_id: String) -> MapLayout:
+	if stage_id.is_empty() or not stages.has(stage_id):
+		return map_layout
+	if not FileAccess.file_exists(MAP_DIR + stage_id + ".json"):
+		GameLog.warn_once("layout:" + stage_id, TAG, "스테이지 맵이 없어 기본 맵 사용: %s" % stage_id)
+		return map_layout
+	var layout := _load_map(stage_id)
+	if not layout.is_valid():
+		return map_layout
+	for entry: Dictionary in waves:
+		if not layout.knows_gate_key(str(entry.get("gate", ""))):
+			_fail("스테이지 %s 에 웨이브 관문이 없음: %s" % [stage_id, entry.get("gate", "")])
+			return map_layout
+	return layout
+
+
 func _load_map(id: String) -> MapLayout:
 	if id == "":
 		_fail("balance.map 이 없음 — 전투 맵을 고를 수 없음")
 		return MapLayout.new()
 	var layout := MapLayout.from_dict(_read_dict(MAP_DIR + id + ".json"), id)
+	layout.lighting = _lighting.get(id, _lighting.get("forest_edge", {}))
 	if not layout.is_valid():
 		_fail("맵 '%s' 에 쓸 수 있는 관문이 없음" % id)
 	return layout
@@ -194,8 +340,13 @@ func _hero_ok(id: String, h: Variant) -> bool:
 
 
 func _weapon_ok(id: String, w: Variant) -> bool:
-	if not (w is Dictionary) or not classes.has(str((w as Dictionary).get("class", ""))):
-		return _fail("무기 '%s' 의 용사(class)가 없음" % id)
+	if not (w is Dictionary):
+		return _fail("무기 '%s' 형식 오류" % id)
+	var holder := str((w as Dictionary).get("class", ""))
+	if bool((w as Dictionary).get("starter", false)) and not classes.has(holder):
+		return _fail("기본 무기 '%s' 의 용사(class)가 없음" % id)
+	if holder != "" and not classes.has(holder):
+		return _fail("무기 '%s' 의 용사(class) '%s' 가 없음" % [id, holder])
 	if not weapon_types.has(str((w as Dictionary).get("type", ""))):
 		return _fail("무기 '%s' 의 종류(type)가 weapon_types 에 없음" % id)
 	var errors := PackedStringArray()

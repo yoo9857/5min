@@ -1,17 +1,405 @@
 {
-	"_comment": "UI 키트 (tools/art/gen_ui.py). 스타일: 중세 판타지 돌·양피지 (style_ref 시안 B). raw/ 에 원본 → process 가 초록 배경을 지우고 오려서 icons/<이름>.png, kit/<이름>.png + kit/kit.json(9분할 여백 margin_px = [가로, 세로], flatten = 가운데 장식을 지울 방향 x/xy). from_sheet 가 있으면 생성하지 않고 그 시안에서 오린다. 같은 이름의 그림을 직접 넣으면(구매한 UI 팩 등) 코드 수정 없이 교체된다.",
+	"_comment": "로비 UI 세트 (tools/art/gen_ui.py). 재질: 회색 성돌 테두리 + 금 안쪽 선 + 모서리 금 장식 · 파란 보석 — 지도 테두리(art/story/raw/frame_map.png)를 기준 그림(ref)으로 넘겨 같은 계열로 맞춘다 (2026-12-12 다시 뽑음, 이전 = 성벽 · 양피지 시안 B). raw/ 에 원본을 둔 뒤 process 가 초록 배경을 지우고 오려서 icons/<이름>.png, kit/<이름>.png + kit/kit.json(9분할 여백 margin_px = [가로, 세로], flatten = 늘어나는 띠에서 장식을 지울 방향 x · y)을 만든다. 부품: ref(기준 그림) · kind(기본 ui). from_sheet 는 시안 그림에서 오릴 때만 쓴다(지금은 없음).",
 	"style_ref": "art/ui/raw/style/B_stone_parchment.png",
 	"palette": "Colour palette: warm grey castle stone, aged parchment yellow, worn gold trim, small touches of moss green and wax red.",
 	"icons": {
 		"prompt": "Exactly 7 icons in one row of 4 and one row of 3, in this order: 1) a knight's steel helmet with a small blue plume (character menu), 2) a small round stone castle tower with battlements and a banner (tower crafting menu), 3) two crossed swords over a round wooden shield with iron rim (battle menu), 4) a sword and a wooden magic staff crossed (weapon menu), 5) a wooden treasure chest bound with iron, glowing with magic light from the gap of its lid (gacha and shop menu), 6) a worn gold coin stamped with a crown, 7) a cut ruby-red gem in a small gold setting.",
-		"names": ["character", "tower", "battle", "weapon", "gacha", "coin", "gem"]
+		"names": [
+			"character",
+			"tower",
+			"battle",
+			"weapon",
+			"gacha",
+			"coin",
+			"gem"
+		]
 	},
 	"kit": {
-		"panel": { "from_sheet": ["art/ui/raw/style/B_stone_parchment.png", [80, 15, 650, 555]], "size": [192, 192], "margin_px": [54, 54], "flatten": "xy" },
-		"button_dark": { "from_sheet": ["art/ui/raw/style/B_stone_parchment.png", [722, 318, 1458, 540]], "size": [360, 120], "margin_px": [60, 40], "flatten": "x" },
-		"chip": { "from_sheet": ["art/ui/raw/style/B_stone_parchment.png", [343, 592, 1192, 730]], "size": [240, 56], "margin_px": [34, 24], "flatten": "x" },
-		"button": { "aspect": "landscape", "size": [360, 120], "margin_px": [60, 40], "flatten": "", "prompt": "A wide empty primary action button: a carved grey stone slab completely plated with shining hammered gold in the centre, thick stone rim, small gold rivets at the four corners, warm glow. It must look clearly more important and brighter than a plain stone button. Plain centre with nothing on it." },
-		"tab_cell": { "aspect": "square", "size": [144, 144], "margin_px": [40, 40], "flatten": "xy", "prompt": "One empty square bottom-menu tab slot: a dark recessed carved stone tile with a thick grey stone rim and a thin dark inner shadow, slightly worn. Plain and empty, unlit." },
-		"tab_cell_active": { "aspect": "square", "size": [144, 144], "margin_px": [40, 40], "flatten": "xy", "prompt": "One empty square bottom-menu tab slot in its SELECTED state: the same carved stone tile but lit warm from inside, an aged parchment-coloured glowing centre and a bright worn-gold frame with small gold corner studs. Plain and empty." }
+		"panel": {
+			"aspect": "square",
+			"size": [
+				192,
+				192
+			],
+			"margin_px": [
+				54,
+				54
+			],
+			"flatten": "xy",
+			"ref": "art/story/raw/frame_map.png",
+			"prompt": "One empty square content PANEL: a warm-grey stone border about one tenth of the panel's width with a thin gold inner trim, a small gold corner bracket with one small round blue gem in each of the four corners (each bracket stays inside the outer fifth of the panel), filled with smooth aged parchment in a soft warm cream-yellow, evenly coloured. FAMILY RULE: it belongs to exactly the same UI kit as the frame in the attached reference - the same warm-grey carved castle stone, the same thin worn-gold inner trim line, the same chunky gold corner brackets and small round blue gems, the same bold dark outline and hand-painted rendering. No moss, no vines, no turrets, no wax seals, no cracks. The straight edges between the corners are plain, even and identical along their whole length so they can be stretched. The centre is completely plain and empty."
+		},
+		"button_dark": {
+			"aspect": "landscape",
+			"size": [
+				360,
+				120
+			],
+			"margin_px": [
+				60,
+				40
+			],
+			"flatten": "x",
+			"ref": "art/story/raw/frame_map.png",
+			"prompt": "A wide empty SECONDARY button with rounded corners: a warm-grey stone border with a thin gold inner trim and a tiny round gold stud (no gem) at each of the four corners, filled with smooth aged parchment in a soft warm cream-yellow. Calm and clearly less important than a gold button. FAMILY RULE: it belongs to exactly the same UI kit as the frame in the attached reference - the same warm-grey carved castle stone, the same thin worn-gold inner trim line, the same chunky gold corner brackets and small round blue gems, the same bold dark outline and hand-painted rendering. No moss, no vines, no turrets, no wax seals, no cracks. The straight edges between the corners are plain, even and identical along their whole length so they can be stretched. The centre is completely plain and empty."
+		},
+		"chip": {
+			"aspect": "landscape",
+			"size": [
+				240,
+				56
+			],
+			"margin_px": [
+				34,
+				24
+			],
+			"flatten": "x",
+			"ref": "art/story/raw/frame_map.png",
+			"prompt": "A slim wide empty CURRENCY CHIP in a pill shape (fully rounded ends), about four times wider than tall: a thin warm-grey stone rim with a thin gold inner trim, filled with a dark slate-blue recessed centre with a soft inner shadow. No gems. FAMILY RULE: it belongs to exactly the same UI kit as the frame in the attached reference - the same warm-grey carved castle stone, the same thin worn-gold inner trim line, the same chunky gold corner brackets and small round blue gems, the same bold dark outline and hand-painted rendering. No moss, no vines, no turrets, no wax seals, no cracks. The straight edges between the corners are plain, even and identical along their whole length so they can be stretched. The centre is completely plain and empty."
+		},
+		"button": {
+			"aspect": "landscape",
+			"size": [
+				360,
+				120
+			],
+			"margin_px": [
+				60,
+				40
+			],
+			"flatten": "",
+			"ref": "art/story/raw/frame_map.png",
+			"prompt": "A wide empty PRIMARY ACTION button with rounded corners: a warm-grey stone border with a bright gold inner trim, a gold corner bracket with one small round blue gem at each of the four corners, and the whole centre plated with shining hammered gold with a warm glow. It must look clearly brighter and more important than a parchment button. FAMILY RULE: it belongs to exactly the same UI kit as the frame in the attached reference - the same warm-grey carved castle stone, the same thin worn-gold inner trim line, the same chunky gold corner brackets and small round blue gems, the same bold dark outline and hand-painted rendering. No moss, no vines, no turrets, no wax seals, no cracks. The straight edges between the corners are plain, even and identical along their whole length so they can be stretched. The centre is completely plain and empty."
+		},
+		"tab_cell": {
+			"aspect": "square",
+			"size": [
+				144,
+				144
+			],
+			"margin_px": [
+				40,
+				40
+			],
+			"flatten": "xy",
+			"ref": "art/story/raw/frame_map.png",
+			"prompt": "One empty square bottom-menu TAB SLOT, unselected: a warm-grey stone rim with a thin dull-gold inner trim, and a dark slate-blue recessed stone centre with a soft inner shadow. No gems, unlit, quiet. FAMILY RULE: it belongs to exactly the same UI kit as the frame in the attached reference - the same warm-grey carved castle stone, the same thin worn-gold inner trim line, the same chunky gold corner brackets and small round blue gems, the same bold dark outline and hand-painted rendering. No moss, no vines, no turrets, no wax seals, no cracks. The straight edges between the corners are plain, even and identical along their whole length so they can be stretched. The centre is completely plain and empty."
+		},
+		"tab_cell_active": {
+			"aspect": "square",
+			"size": [
+				144,
+				144
+			],
+			"margin_px": [
+				40,
+				40
+			],
+			"flatten": "xy",
+			"ref": "art/story/raw/frame_map.png",
+			"prompt": "One empty square bottom-menu TAB SLOT in its SELECTED state: the same stone rim but with a bright polished gold inner frame, a gold corner bracket with one small round blue gem in each of the four corners, and a warm glowing parchment-gold centre lit from inside. FAMILY RULE: it belongs to exactly the same UI kit as the frame in the attached reference - the same warm-grey carved castle stone, the same thin worn-gold inner trim line, the same chunky gold corner brackets and small round blue gems, the same bold dark outline and hand-painted rendering. No moss, no vines, no turrets, no wax seals, no cracks. The straight edges between the corners are plain, even and identical along their whole length so they can be stretched. The centre is completely plain and empty."
+		},
+		"chip_active": {
+			"aspect": "landscape",
+			"size": [
+				240,
+				56
+			],
+			"margin_px": [
+				34,
+				24
+			],
+			"flatten": "x",
+			"ref": "art/ui/kit/chip.png",
+			"prompt": "The SELECTED state of the slim CURRENCY CHIP in the attached reference: exactly the same pill shape, size, warm-grey stone rim and gold inner trim, but the recessed centre is a bright warm gold-parchment plate lit from inside instead of dark slate-blue. Plain and empty. (2026-12-12: the current file was made by recolouring chip.png, not generated.)"
+		},
+		"button_pressed": {
+			"aspect": "landscape",
+			"size": [
+				360,
+				120
+			],
+			"margin_px": [
+				60,
+				40
+			],
+			"flatten": "",
+			"kind": "edit",
+			"ref": "art/ui/raw/button.png",
+			"prompt": "The same UI piece as the source image in its PRESSED-DOWN state: exactly the same shape, size, position, stone rim, gold trim and corner ornaments, but the centre plate is pushed in - noticeably darker and a little more saturated, with a soft dark inner shadow along its top and left inner edges and a thin bright line along its bottom inner edge, as if a finger is holding it down. Do not move, resize or redraw the rim. Plain centre with nothing on it."
+		},
+		"button_dark_pressed": {
+			"aspect": "landscape",
+			"size": [
+				360,
+				120
+			],
+			"margin_px": [
+				60,
+				40
+			],
+			"flatten": "x",
+			"kind": "edit",
+			"ref": "art/ui/raw/button_dark.png",
+			"prompt": "The same UI piece as the source image in its PRESSED-DOWN state: exactly the same shape, size, position, stone rim, gold trim and corner ornaments, but the centre plate is pushed in - noticeably darker and a little more saturated, with a soft dark inner shadow along its top and left inner edges and a thin bright line along its bottom inner edge, as if a finger is holding it down. Do not move, resize or redraw the rim. Plain centre with nothing on it."
+		},
+		"tab_cell_pressed": {
+			"aspect": "square",
+			"size": [
+				144,
+				144
+			],
+			"margin_px": [
+				40,
+				40
+			],
+			"flatten": "xy",
+			"kind": "edit",
+			"ref": "art/ui/raw/tab_cell.png",
+			"prompt": "The same UI piece as the source image in its PRESSED-DOWN state: exactly the same shape, size, position, stone rim, gold trim and corner ornaments, but the centre plate is pushed in - noticeably darker and a little more saturated, with a soft dark inner shadow along its top and left inner edges and a thin bright line along its bottom inner edge, as if a finger is holding it down. Do not move, resize or redraw the rim. Plain centre with nothing on it."
+		}
+	},
+	"_comment_battle": "battle_kit = 전투 HUD 전용 테두리 세트 (python tools/art/gen_ui.py generate|process --set battle → raw/battle/ → kit_battle/<이름>.png + kit_battle/kit.json). 로비 키트(kit)와 같은 돌 · 금 화풍이되 전장을 덜 가리게 테가 얇고 안쪽이 어둡다(흰 글자가 읽히게). 어디에 쓰는지는 use, 화면 배치는 docs/HUD_LAYOUT.md. margin_px 가 [0, 0] 이면 9분할 없이 통째로 그린다(둥근 기술 버튼).",
+	"battle_kit": {
+		"plate": {
+			"use": "맨 위 골드 칩 · 남은 시간 판",
+			"aspect": "landscape",
+			"size": [
+				240,
+				64
+			],
+			"margin_px": [
+				30,
+				24
+			],
+			"flatten": "x",
+			"prompt": "A wide empty HUD plate shaped like a long capsule: dark slate centre, thin carved grey stone rim with a fine worn-gold inner line and two small gold end caps on the left and right. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
+		},
+		"key": {
+			"use": "위쪽 HUD 의 따로 뜬 버튼 (일시정지)",
+			"aspect": "square",
+			"size": [
+				96,
+				96
+			],
+			"margin_px": [
+				30,
+				30
+			],
+			"flatten": "xy",
+			"prompt": "One small empty square HUD button with rounded corners: dark slate centre, thin carved grey stone rim with a fine worn-gold inner line, slightly raised like a pressable key. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
+		},
+		"card": {
+			"use": "보급 카드",
+			"aspect": "landscape",
+			"size": [
+				360,
+				150
+			],
+			"margin_px": [
+				44,
+				44
+			],
+			"flatten": "xy",
+			"prompt": "A wide empty reward card with rounded corners: dark slate centre, thin carved light-grey stone rim with a fine worn-gold inner line and small ornate gold corner brackets at the four corners. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
+		},
+		"pill": {
+			"use": "전장 위 작은 글자 판 (다음 적 예고 · 관문 이름 · 설치 안내)",
+			"aspect": "landscape",
+			"size": [
+				200,
+				48
+			],
+			"margin_px": [
+				24,
+				20
+			],
+			"flatten": "x",
+			"prompt": "A small empty label capsule (fully rounded ends): very dark slate centre with a very thin worn-gold outline, plain and quiet. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
+		},
+		"ring": {
+			"use": "기술 버튼 (둥근 테, 9분할 없음)",
+			"aspect": "square",
+			"size": [
+				256,
+				256
+			],
+			"margin_px": [
+				0,
+				0
+			],
+			"flatten": "",
+			"prompt": "One empty perfectly ROUND skill button: a circular carved grey stone ring with a fine worn-gold inner ring, around a dark recessed slate disc. Perfect circle, nothing outside it. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
+		},
+		"map_frame": {
+			"use": "미니맵 테두리 (안쪽이 뚫린 틀)",
+			"aspect": "square",
+			"size": [
+				192,
+				192
+			],
+			"margin_px": [
+				30,
+				30
+			],
+			"flatten": "xy",
+			"prompt": "An empty square PICTURE FRAME only, with rounded corners: a thin carved grey stone frame with a fine worn-gold inner line and small gold corner studs. The INSIDE of the frame is a HOLE filled with exactly the same flat pure green (#00FF00) as the background, so only the frame itself is painted. No moss, no towers, no shield, no seal."
+		},
+		"rampart": {
+			"use": "아래 타워 설치 버튼 줄의 뒤 배경 (성벽 — 테두리가 아니라 바탕. 위쪽 성가퀴 · 양 끝 망루는 그대로 두고 벽면만 늘린다: Hud.RAMPART_*)",
+			"aspect": "landscape",
+			"size": [
+				720,
+				192
+			],
+			"margin_px": [
+				0,
+				0
+			],
+			"flatten": "",
+			"prompt": "A very wide, short CASTLE RAMPART WALL banner for the bottom edge of a fantasy game screen, seen straight from the front: one long low stretch of grey stone castle wall with square crenellated battlements (merlons) running along the whole top edge, and one small round stone turret with battlements and a tiny banner at the far left end and at the far right end. The wall face below the battlements is plain DARK blue-grey stone blocks with low contrast and no windows, doors or decorations, so that buttons placed on top of it stand out clearly. A thin worn-gold trim line runs just under the battlements. The wall is about four times wider than it is tall, perfectly straight and horizontal, and its bottom edge is cut flat. No ground, no sky, no moss, no characters."
+		},
+		"dialog": {
+			"use": "모달 창(일시정지 · 설정 · 결과 · 오류)의 판",
+			"aspect": "square",
+			"size": [
+				240,
+				240
+			],
+			"margin_px": [
+				64,
+				64
+			],
+			"flatten": "xy",
+			"prompt": "An empty square DIALOG WINDOW panel with rounded corners for a castle fantasy game: a smooth dark blue-grey slate interior (almost uniform, so white text is readable), framed by a carved grey castle-stone border of medium thickness with a fine worn-gold inner line and ornate worn-gold corner brackets at the four corners. No moss, no towers, no shield, no wax seal, no gem and no ornament in the middle of any side (the sides must be plain and straight so the piece can be stretched)."
+		},
+		"ribbon": {
+			"use": "모달 창 제목 띠",
+			"aspect": "landscape",
+			"size": [
+				420,
+				96
+			],
+			"margin_px": [
+				120,
+				40
+			],
+			"flatten": "x",
+			"prompt": "An empty heraldic TITLE BANNER for a castle fantasy game: a perfectly straight horizontal deep crimson cloth ribbon with a thin worn-gold trim along its top and bottom edges, the middle part is a plain flat crimson band, and both ends fold back into darker swallow-tail tips. Wide and short. No moss, no towers, no shield, no wax seal, no gem and no ornament in the middle of any side (the sides must be plain and straight so the piece can be stretched)."
+		},
+		"btn": {
+			"use": "모달 창의 일반 버튼 (다시 하기 · 로비로 · 직업 고르기)",
+			"aspect": "landscape",
+			"size": [
+				300,
+				96
+			],
+			"margin_px": [
+				44,
+				36
+			],
+			"flatten": "x",
+			"prompt": "A wide empty secondary BUTTON with rounded corners: a raised slate-blue stone slab with a soft top highlight and a darker bottom lip so it looks pressable, a thin carved grey stone rim with a fine worn-gold inner line. Calm and quiet. No moss, no towers, no shield, no wax seal, no gem and no ornament in the middle of any side (the sides must be plain and straight so the piece can be stretched)."
+		},
+		"btn_primary": {
+			"use": "모달 창의 주요 버튼 (계속하기 · 다시 하기)",
+			"aspect": "landscape",
+			"size": [
+				300,
+				96
+			],
+			"margin_px": [
+				44,
+				36
+			],
+			"flatten": "x",
+			"prompt": "A wide empty PRIMARY action BUTTON with rounded corners: a raised slab plated with warm shining hammered gold with a bright top highlight and a darker amber bottom lip so it looks pressable, a thin carved grey stone rim and small gold rivets only at the four corners. Clearly brighter and more important than a stone button. No moss, no towers, no shield, no wax seal, no gem and no ornament in the middle of any side (the sides must be plain and straight so the piece can be stretched)."
+		},
+		"niche": {
+			"use": "타워 설치 칸 (평소 · 꺼진 칸은 어둡게 입힘): 성벽에 판 아치형 벽감 + 아래 놋쇠 명판",
+			"kind": "ui",
+			"ref": "art/ui/raw/battle/rampart.png",
+			"aspect": "portrait",
+			"size": [
+				200,
+				268
+			],
+			"margin_px": [
+				0,
+				0
+			],
+			"flatten": "",
+			"prompt": "WHAT: one empty ARCHED WALL NICHE button for a tower-defence game's build bar; a tower figure will be drawn standing inside it by the game, and a short name and price will be written on its plaque. SHAPE: an upright rectangular stone tile, about 6 wide by 7 tall, with slightly rounded corners and a raised chunky stone border. LAYOUT in three zones from top to bottom: (1) the top three quarters is a deep ROUND-ARCHED ALCOVE: a semicircular arch of five wedge-shaped voussoir stones with a slightly larger plain keystone in the centre, straight stone jambs down both sides, and a small protruding stone sill ledge at the bottom of the alcove for a statue to stand on; the inside of the alcove is a very dark warm umber-brown shadowed recess, darkest at the top under the arch, plain and empty; (2) directly under the sill, a narrow gap of wall stone; (3) the bottom fifth is a horizontal blank NAME PLAQUE: a dark aged-bronze plate with a thin worn-gold rim and one small round rivet at its left and right end, flat and empty, spanning almost the full width. MATERIAL: exactly the same warm brown-grey hand-painted castle ashlar stone as the attached reference wall (same block size feel, same bold dark outline thickness, same painterly brush texture, same worn-gold trim colour); it must look cut from that very wall. LIGHTING: soft warm light from the upper left, a thin bright bevel on upper-left edges and a darker lower-right edge so the piece reads as raised and pressable. FORBIDDEN: no statue, no tower, no figure, no text, no numbers, no coin, no moss, no flag, no blue or slate colours, no glossy plastic."
+		},
+		"niche_lit": {
+			"use": "타워 설치 칸 (고른 칸): 같은 벽감에 횃불빛 + 금 머릿돌",
+			"kind": "edit",
+			"ref": "art/ui/raw/battle/niche.png",
+			"aspect": "portrait",
+			"size": [
+				200,
+				268
+			],
+			"margin_px": [
+				0,
+				0
+			],
+			"flatten": "",
+			"prompt": "Make this niche look SELECTED and lit, changing nothing about its shape, size, stone layout or position: the inside of the alcove now glows with warm golden torchlight (bright amber-gold at the bottom near the sill, fading to deep orange-brown at the top), the keystone at the top of the arch and the rim and rivets of the plaque become bright polished gold, a thin bright gold line runs along the inner edge of the arch and jambs, and the plaque plate itself becomes a slightly brighter warm bronze. The stone border stays the same stone. Still completely empty: no statue, no flame object, no text."
+		},
+		"gate": {
+			"use": "묶음 교체 버튼: 왼쪽 망루 몸통의 아치문",
+			"kind": "ui",
+			"ref": "art/ui/raw/battle/rampart.png",
+			"aspect": "portrait",
+			"size": [
+				148,
+				264
+			],
+			"margin_px": [
+				0,
+				0
+			],
+			"flatten": "",
+			"prompt": "WHAT: one small ARCHED CASTLE DOOR button that sits on the shaft of a round stone turret; pressing it swaps the set of towers, and the game writes two short words on the door. SHAPE: an upright narrow rectangle, about 2 wide by 3 tall, with slightly rounded corners. LAYOUT: a round-arched stone doorway of wedge-shaped voussoir stones with a plain keystone, filling the whole tile; inside it a closed door of four vertical dark oak planks, bound by two horizontal wrought-iron strap hinges with small round studs, with a small iron ring handle low on the right side; the upper two thirds of the planks are kept plain and uncluttered (dark warm brown, low contrast) so white text is readable on it. MATERIAL: exactly the same warm brown-grey hand-painted castle ashlar stone as the attached reference wall (same block size feel, same bold dark outline thickness, same painterly brush texture, same worn-gold trim colour); it must look cut from that very wall. LIGHTING: soft warm light from the upper left, a thin bright bevel on upper-left edges and a darker lower-right edge so the piece reads as raised and pressable. FORBIDDEN: no statue, no tower, no figure, no text, no numbers, no coin, no moss, no blue or slate colours, no glossy plastic."
+		},
+		"timer": {
+			"use": "맨 위 가운데 남은 시간 판 (화면의 중심 장식 — 9분할 없이 통째로)",
+			"kind": "ui",
+			"ref": "art/ui/raw/battle/plate.png",
+			"aspect": "landscape",
+			"size": [
+				416,
+				152
+			],
+			"margin_px": [
+				0,
+				0
+			],
+			"flatten": "",
+			"prompt": "WHAT: the TIMER PLAQUE at the top centre of a castle-fantasy game HUD; the game writes a big countdown like 05:00 in its middle, so it is the visual centrepiece of the top bar. SHAPE: a wide, short heraldic cartouche about 11 wide by 4 tall, perfectly symmetrical: a horizontal plate whose left and right ends taper into small pointed tips, with a shallow downward point at the bottom centre like the tip of a shield. LAYOUT: a large plain DARK blue-grey slate field fills the whole middle (uniform, low contrast, completely empty) for the digits; around it a thin carved grey stone rim with a fine worn-gold inner line; a small worn-gold three-point crown ornament sits on the top edge at the centre, rising only slightly above the rim; one small round gold stud at the left tip and one at the right tip. MATERIAL: exactly the same slate, carved grey stone and worn gold as the attached reference plate (same outline thickness, same hand-painted brush texture) so it belongs to the same HUD set. LIGHTING: soft light from the upper left, thin bright bevel on upper edges, darker lower edge. FORBIDDEN: no numbers, no text, no clock face, no hourglass, no moss, no gem, no flag, no red."
+		}
+	},
+	"_comment_wall": "성벽 구역 부품(niche · niche_lit · gate)의 지시문 틀: [무엇 · 쓰임] → [모양 · 비율 · 구획] → [재질: ref 성벽과 같은 돌] → [빛] → [상태] → [금지]. ref 로 성벽 원본을 줘서 돌 색 · 외곽선 굵기 · 붓질을 맞추고, 상태 짝(niche_lit)은 kind=edit 로 niche 원본을 고쳐 그려 모양이 한 픽셀도 어긋나지 않게 한다.",
+	"_comment_spins": "spins = 프레임으로 트는 아이콘 · 이펙트 (tools/art/gen_spin.py generate|process <이름> → icons/<이름>_spin/frame_NN.png). kind 없음(spin): 정면 → 옆날까지 frames 장만 그리고 나머지는 뒤집어 잇는다 (ref = 정면 그림). kind burst: 왼쪽부터 차례로 커지는 이펙트 — 크기를 맞추지 않고 그대로 한 번 튼다 (tap = 버튼을 누른 자리의 터짐, game/ui/click_fx.gd).",
+	"spins": {
+		"coin": {
+			"frames": 5,
+			"fps": 12,
+			"ref": "art/ui/icons/coin.png",
+			"prompt": "Exactly FIVE drawings of THE SAME single gold coin from the attached reference, in ONE horizontal row with wide empty gaps, all exactly the same height, showing the coin SPINNING around its vertical axis like a classic game pickup. Left to right: (1) the coin facing us flat - a full circle, exactly the reference coin; (2) turned a little (about 30 degrees) - a slightly narrower ellipse, the right rim edge just visible; (3) turned half way (about 55 degrees) - a clearly narrower ellipse, the thick rim edge visible on the right; (4) turned almost side-on (about 75 degrees) - a thin tall ellipse, mostly the thick ridged edge; (5) exactly side-on (90 degrees) - only the coin's thick edge, a narrow vertical bar with a ridged gold rim. The coin never tilts forward or back, never changes size or height, and keeps the same gold colour, emblem, bold dark outline and painted style in every drawing. No sparkles, no motion lines, no shadows on the background."
+		},
+		"tap": {
+			"frames": 5,
+			"fps": 24,
+			"kind": "burst",
+			"prompt": "Exactly FIVE drawings in ONE horizontal row with wide empty gaps: the five frames of a TAP / CLICK burst effect for a fantasy game menu, getting bigger from left to right, each centred in its own space. Solid opaque painted shapes in warm white and bright gold with a thin dark-gold outline, no soft glow, no blur, no transparency. Left to right: (1) a small bright four-pointed star flash; (2) the star a little bigger inside a small thick gold ring; (3) a larger thinner gold ring with eight short spark strokes flying outward and no star; (4) a large thin broken ring with small diamond sparkles scattered just outside it; (5) only six tiny diamond sparkles spread wide apart, nothing in the centre. Nothing else in the picture."
+		},
+		"summon_flash": {
+			"frames": 5,
+			"fps": 16,
+			"kind": "burst",
+			"prompt": "Exactly FIVE drawings in ONE horizontal row with wide empty gaps: the five frames of a big MAGIC LIGHT BURST effect for a fantasy summoning scene, getting bigger from left to right, each centred in its own space. (1) a small bright white-gold glowing orb, (2) a larger orb with a four-pointed star flare and short rays, (3) a wide starburst with many long sharp light rays and a ring, (4) a huge soft bloom with long thin rays and a broken ring of light, (5) a fading wide ring of scattered light sparkles and dots. Solid opaque painted shapes in warm white, pale gold and light cyan with a thin gold outline, no text."
+		}
 	}
 }

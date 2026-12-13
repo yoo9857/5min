@@ -24,6 +24,7 @@ var _problems: Array[String] = []
 
 
 func _ready() -> void:
+	Profile.unlock_all = true
 	_dir = "res://evidence/equip_%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count

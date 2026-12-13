@@ -22,7 +22,7 @@
 | `tower_parts.csv` | id, slot(base/body/weapon/rune), name, rarity, element, attack_mod, stat, op, value, art, socket | 부품. 능력치 보정은 보급 카드와 같은 `stat·op·value` 형식 |
 | `part_sets.csv` | id, name, body, weapon, rune(선택), stat, op, value, desc | 조합 보너스(레시피) |
 | `enhance.csv` | level, cost_coins, mult, fx_tier | 강화 단계별 비용·배율·이펙트 단계 |
-| `gacha.csv` | pool, item_kind(tower/part), item_id, weight, pity | 뽑기 확률(게임 안에 그대로 공개) |
+| `gacha.csv` | pool(character · weapon · part), item, rarity, weight | 뽑기 확률(게임 안에 그대로 공개). 값 · 천장은 `balance.json` `gacha.pools` |
 - `schema.json` 에 표 추가, `ref` 로 부품·타워 상호 참조 검증(없는 부품을 기본 장착하면 빌드 실패).
 
 ### 프로필(세이브) 추가 — `Profile` (SaveStore 버전 1 → 2 마이그레이션)
