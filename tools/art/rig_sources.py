@@ -60,6 +60,10 @@ def sources_md5(cls: str) -> str:
     h = hashlib.md5()
     raw = RAW / f"{cls}_body"
     files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("face_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
+    sheets = raw / "motion_sheets.json"
+    if sheets.exists():
+        files.extend([sheets, RAW / f"{cls}_spec.json"])
+        files.extend(raw / name for name in sorted(json.loads(sheets.read_text(encoding="utf-8"))["sheets"]))
     for f in files:
         h.update(f.name.encode())
         h.update(_material(f))

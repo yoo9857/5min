@@ -57,6 +57,7 @@ func _ready() -> void:
 	prop_equip_pose()
 	test_hero_look()
 	test_idle_directions()
+	test_hero_directions()
 	test_fist_span()
 	await test_hero_rig_in_battle()
 	await test_attack_timing()
@@ -75,6 +76,7 @@ func _ready() -> void:
 	prop_supply_schedule_invariants()
 	prop_upgrade_roll_invariants()
 	prop_csv_never_crashes()
+	await preload("res://tools/verify/shot_audio.gd").drain(get_tree())
 	print("\n결과: 통과 %d / 실패 %d" % [_passes, _fails])
 	get_tree().quit(_fails)
 
@@ -2092,6 +2094,88 @@ func test_idle_directions() -> void:
 		"방향 그림: 같은 동작끼리 방향이 바뀌면 걸음 위치를 이어 간다 (처음부터 다시 틀면 같은 장면이 되풀이)")
 
 
+## 기본 두 용사는 대기 · 달리기 · 공격 모두 방향별 그림이 있어야 한다. 공격은 타격 장을 한 번만 소비한다.
+func test_hero_directions() -> void:
+	var directions := [Vector2.RIGHT, Vector2(1, 1), Vector2.DOWN, Vector2(-1, 1),
+			Vector2.LEFT, Vector2(-1, -1), Vector2.UP, Vector2(1, -1)]
+	for cls: String in ["swordsman", "mage"]:
+		var rig := HeroRig.create(cls, "", Player.height())
+		if rig == null:
+			check(false, "방향 그림: %s 리그 없음" % cls)
+			continue
+		var body := rig._body
+		var frames := body.sprite_frames
+		var run_count := frames.get_frame_count(&"run")
+		var run_sec := rig.anim_length(&"run")
+		for direction: Vector2 in directions:
+			rig.face_dir(direction)
+			for motion: StringName in [&"idle", &"run"]:
+				var expected: StringName = HeroRig.dir_anims(motion, direction)["anim"]
+				rig.set_base_anim(motion)
+				check(body.animation == expected and not body.flip_h and frames.get_animation_loop(expected)
+						and frames.get_frame_count(expected) >= (2 if motion == &"run" else 1),
+						"방향 그림: %s %s 직접 재생 · 반복" % [cls, expected])
+			var half_sec := 0.0
+			for i: int in range(run_count >> 1):
+				half_sec += frames.get_frame_duration(body.animation, i) / frames.get_animation_speed(body.animation)
+			check(frames.get_frame_count(body.animation) == run_count and is_equal_approx(rig.anim_length(body.animation), run_sec)
+					and is_equal_approx(2.0 * half_sec, run_sec),
+					"달리기: %s %s 방향에 관계없이 같은 주기로 양발을 번갈아 디딤" % [cls, body.animation])
+			body.set_frame_and_progress(run_count - 1, 0.375)
+			var attack: StringName = HeroRig.dir_anims(&"attack", direction)["anim"]
+			rig.attack(0.2)
+			var hit := int((rig._events.get(String(attack), {}) as Dictionary).get("hit", -1))
+			var count := frames.get_frame_count(body.animation)
+			check(body.animation == attack and not body.flip_h and not frames.get_animation_loop(attack)
+					and rig._attacking() and rig.has_hit_event() and rig._hit_index == hit and hit > 0 and hit < count - 1,
+					"방향 공격: %s %s 직접 재생 · 준비 → 타격 → 마무리" % [cls, attack])
+			var shown := rig.anim_length(body.animation) / body.speed_scale
+			var grip: Vector2 = rig.pose().get("grip", Vector2.ZERO)
+			rig.face_dir(Vector2.LEFT)
+			var locked := not body.flip_h
+			rig.set_base_anim(&"run")
+			rig._update_layers()
+			check(locked and not body.flip_h and body.animation == attack and rig.pose().get("grip") == grip,
+					"방향 공격: %s %s 이동 입력에도 공격 자세와 손 위치 유지" % [cls, attack])
+			var hits: Array[int] = []
+			var flash_pos := Vector3.ZERO
+			var trail_ok := true
+			for i: int in count:
+				body.frame = i
+				if rig._trail != null:
+					var priority := rig._trail.material_override.render_priority
+					trail_ok = trail_ok and (priority < rig._head.render_priority if rig._head.visible else priority < body.render_priority)
+				for poll: int in 2:
+					if rig.take_hit():
+						hits.append(i)
+						if rig.has_muzzle():
+							flash_pos = rig._local(rig.pose()["tip"], HeroRig.Z_FLASH)
+			if rig.has_muzzle():
+				rig._update_flash(0.05)
+				check(rig._flash.visible and rig._flash.position.is_equal_approx(flash_pos),
+						"방향 공격: %s 발사광이 마무리 자세로 튀지 않음" % attack)
+			if rig._trail != null:
+				check(trail_ok, "방향 공격: %s 검 궤적을 얼굴 뒤에 표시" % attack)
+			check(hits == [hit], "방향 공격: %s %s 타격은 %d번 장에서 한 번만 (%s)" % [cls, attack, hit, str(hits)])
+			rig._process(0.2)
+			check(shown <= 0.2 * HeroRig.ATTACK_FIT + 0.001 and not rig._attacking() and body.animation == &"run_left"
+					and not body.flip_h and is_equal_approx(body.speed_scale, 1.0),
+					"방향 공격: %s %s 공속에 맞춰 끝낸 뒤 최근 이동 방향으로 정상 속도 복귀" % [cls, attack])
+			check(body.frame == run_count - 1 and is_equal_approx(body.frame_progress, 0.375),
+					"달리기: %s %s 공격 도중 방향을 바꿔도 이전 발과 진행률 유지" % [cls, attack])
+		rig.face_dir(Vector2.UP)
+		rig.set_base_anim(&"run")
+		check(body.animation == &"run_up" and body.frame == run_count - 1 and is_equal_approx(body.frame_progress, 0.375),
+				"달리기: %s 왼쪽에서 위로 꺾을 때 걸음 유지" % cls)
+		rig.attack(0.2)
+		rig.set_base_anim(&"idle")
+		rig.set_base_anim(&"run")
+		rig._process(0.2)
+		check(body.animation == &"run_up" and body.frame == 0 and is_zero_approx(body.frame_progress),
+				"달리기: %s 공격 중 한 번 멈췄다가 출발하면 새 걸음" % cls)
+		rig.free()
+
+
 ## 전투: 용사 그림이 HeroRig, 무기를 바꾸면 손에 든 그림이 바뀌고 지팡이는 끝에서 쏜다
 func test_hero_rig_in_battle() -> void:
 	for cls: String in ["swordsman", "mage"]:
@@ -2194,8 +2278,14 @@ func test_attack_timing() -> void:
 		battle._world.add_child(target)
 		target.spawn("slime", GameDB.get_monster("slime"), hero.global_position + Vector3(2.0, 0, 0), 50.0)
 		target.set_physics_process(false)
+		hero.set_move_driver(func() -> Vector2: return Vector2.LEFT)
+		hero._move(0.0)
 		hero._attack_cd = 0.0
 		hero._auto_attack(0.0)
+		hero.set_move_driver(func() -> Vector2: return Vector2.ZERO)
+		hero._move(0.0)
+		check(hero._pending_target == target and rig._body.animation == &"attack_right" and not rig._body.flip_h,
+				"공격 방향: %s 왼쪽으로 이동 중 오른쪽 몬스터를 노리고 공격" % cls)
 		if rig.has_hit_event():
 			check(not hero._pending_shots.is_empty(), "공격 타이밍: %s 타격 프레임 전에는 쏘지 않고 기다림" % cls)
 			var waited := 0.0
@@ -2220,27 +2310,8 @@ func test_attack_timing() -> void:
 		hero._invuln = 0.0
 		hero.take_damage(1.0)
 		check(HeroRig._same_motion(rig._body.animation, &"attack"), "맞음: %s 공격 중에 맞아도 공격 동작은 끊기지 않음" % cls)
-		var drawn := 0
-		var dir_ok := true
-		var facing_before := rig._facing
-		var dir_views := { "right": Vector2(1, 0), "down": Vector2(0, 1), "down_left": Vector2(-1, 1), "left": Vector2(-1, 0),
-				"up_left": Vector2(-1, -1), "up": Vector2(0, -1), "up_right": Vector2(1, -1) }
-		for dir_name: String in dir_views:
-			var anim := "attack_%s" % dir_name
-			if not rig._body.sprite_frames.has_animation(anim):
-				continue
-			drawn += 1
-			rig.face_dir(dir_views[dir_name])
-			rig.attack(1.0)
-			dir_ok = dir_ok and rig._body.animation == StringName(anim) and not rig._body.flip_h and rig._attacking() 					and rig._hit_index == int((rig._events.get(anim, {}) as Dictionary).get("hit", -2))
-		check(dir_ok, "방향 공격: %s 그 방향을 그린 공격 그림 %d개는 뒤집지 않고 그대로, 타격 프레임도 그 그림의 것" % [cls, drawn])
-		rig.face_dir(Vector2(1, 1))
-		rig.attack(1.0)
-		check(rig._body.animation == &"attack" and not rig._body.flip_h, "방향 공격: %s 오른쪽 아래는 원래 공격 그림" % cls)
-		rig.face_dir(facing_before)
-		rig.attack(1.0)
-		rig.play_once(&"idle", 0.0)
-		rig._process(0.5)
+		rig._process(1.0)
+		check(rig._body.animation == &"idle_left" and not rig._body.flip_h, "공격 복귀: %s 멈춘 뒤 마지막 이동 방향으로 대기" % cls)
 		hero._invuln = 0.0
 		hero.take_damage(1.0)
 		var has_hit := rig._body.sprite_frames.has_animation(&"hit")

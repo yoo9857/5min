@@ -11,7 +11,7 @@ const CLOSE_CAM := Vector3(0, 7.5, 6.75)
 const ATTACK_STEPS := 4
 ## 방향 대기: 그 방향으로 잠깐 움직였다 멈춘 모습 (화면 x 오른쪽 · y 아래)
 ## 달리기 연속 사진: 그 방향으로 달리는 동안 RUN_GAP_SEC 마다 RUN_STEPS 장 (한 바퀴의 서로 다른 자세가 찍히게)
-const RUN_DIRS := { "se": Vector2(1, 1), "sw": Vector2(-1, 1) }
+const RUN_DIRS := { "se": Vector2(1, 1), "sw": Vector2(-1, 1), "ne": Vector2(1, -1), "nw": Vector2(-1, -1) }
 const RUN_STEPS := 6
 const RUN_GAP_SEC := 0.14
 const IDLE_DIRS := { "se": Vector2(1, 1), "s": Vector2(0, 1), "sw": Vector2(-1, 1), "w": Vector2(-1, 0),

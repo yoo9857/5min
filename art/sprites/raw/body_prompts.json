@@ -141,7 +141,7 @@
 					"hand": "his left hand, on the right side of the picture",
 					"side": "RIGHT",
 					"point": "diagonally UP and FORWARD at about 45 degrees - toward the upper right of the picture, the tip well above his shoulder and clear of his face",
-					"head": "neutral"
+					"whole_poses": [0, 2, 3, 4, 6, 8, 9, 10]
 				},
 				"down": {
 					"toward": "straight DOWN the picture, coming toward the camera (front view, we see his face and the front of his chest). This is NOT a side view: his chest, hips and toes all face the viewer, and every stride is foreshortened up and down the picture - the forward foot lands LOWER in the picture, the rear foot is HIGHER, both feet stay roughly under his body and are never spread sideways. The cape trails behind his back, its edges flapping out at both sides of his body",
@@ -150,6 +150,7 @@
 					"point": "diagonally UP and OUTWARD at about 45 degrees - toward the upper right of the picture, beside his body, the tip above his shoulder and clear of his face"
 				},
 				"down_left": {
+					"whole_poses": [0, 2, 3, 4, 5, 8, 9, 10],
 					"toward": "DIAGONALLY toward the lower left corner of the picture, coming toward the camera (three-quarter front view, we see his face and the front of his chest). This is NOT a side view: his hips, chest and feet are turned about 45 degrees, his toes point to the lower left, and every stride is foreshortened along that diagonal - the forward foot lands LOWER in the picture and to the left, the rear foot is HIGHER in the picture and to the right, so the two feet are never side by side on a horizontal line. The cape trails behind him toward the upper right",
 					"hand": "his left hand, on the right side of the picture",
 					"side": "RIGHT",

@@ -35,6 +35,7 @@ PROMPTS = RAW / "body_prompts.json"
 BUILD = ROOT / "art/build"
 sys.path.insert(0, str(Path(__file__).parent))
 from slice_sprites import chroma_key  # noqa: E402
+from hero_spec import spec_text  # noqa: E402
 from rig_sources import ATTACK_BASE, ATTACK_SLOT, RUN_BASE, RUN_DIRS, RUN_SLOT, attack_sets, csv_rows, frame_paths, run_sets, sources_md5, starter_of, weapon_meta  # noqa: E402,F401
 
 SRC_CANVAS = 1024
@@ -287,7 +288,7 @@ def recenter(cls: str) -> None:
 def sheet(cls: str) -> None:
     plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["extend"]
     out = RAW / f"{cls}_body" / "action_sheet.png"
-    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["sheet"], "--kind", "sprites", "--style", "world",
+    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["sheet"] + " " + spec_text(cls), "--kind", "sprites", "--style", "world",
            "--aspect", "landscape", "--ref", str(ROOT / "art/build/style_ref_world.png"), "--ref", str(ROOT / plan["ref"])]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or r.stderr).strip())
@@ -299,7 +300,7 @@ def fix(cls: str) -> None:
     plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]["fix"]
     out = RAW / f"{cls}_body" / "fix_sheet.png"
     if not out.exists():
-        cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["sheet"], "--kind", "sprites", "--style", "world",
+        cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["sheet"] + " " + spec_text(cls), "--kind", "sprites", "--style", "world",
                "--aspect", "landscape", "--ref", str(ROOT / "art/build/style_ref_world.png"), "--ref", str(ROOT / plan["ref"])]
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
         print((r.stdout or r.stderr).strip())
@@ -393,7 +394,7 @@ def directions(cls: str, key: str = "directions") -> None:
     첫 칸(오른쪽 아래 = 원본 방향)으로 배율을 재서 시트 전체를 같은 배율 · 같은 발 선 · 같은 가운데로 art/sprites/<class>_dirs/idle_<방향>.png.
     지시문에 규격서(hero_spec: 부위 hex · 비율)를 붙이고, 끝나면 방향마다 규격 검사. 아직 게임은 쓰지 않는다 (사람이 보고 정한다)"""
     from gen_parts import components
-    from hero_spec import check_image, load_spec, spec_text
+    from hero_spec import check_image, load_spec
     plan = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls][key]
     sheet_png = RAW / f"{cls}_body" / plan.get("file", "dir_sheet.png")
     write = plan.get("write", plan["frames"])
@@ -510,7 +511,6 @@ def _gen(job: tuple[Path, str, Path]) -> str:
 
 
 def generate(cls: str, only: list[int], pose: bool) -> None:
-    from hero_spec import spec_text
     prompts = json.loads(PROMPTS.read_text(encoding="utf-8"))[cls]
     raw = RAW / f"{cls}_body"
     remove = (prompts["remove"] + " " + spec_text(cls)).strip()
@@ -521,7 +521,7 @@ def generate(cls: str, only: list[int], pose: bool) -> None:
             continue
         jobs.append((raw / f"gen_{i:02d}.png", remove, src))
     if pose:
-        jobs.append((raw / "gen_pose.png", prompts["pose"], raw / "src_00.png"))
+        jobs.append((raw / "gen_pose.png", prompts["pose"] + " " + spec_text(cls), raw / "src_00.png"))
     with ThreadPoolExecutor(PARALLEL) as ex:
         for line in ex.map(_gen, jobs):
             print(line)
@@ -564,9 +564,9 @@ def heads(cls: str, only: list[int]) -> None:
             lay = _crop_src(img, src)
             (raw / f"head_src_{i:02d}.json").write_text(json.dumps(lay), encoding="utf-8")
         if not (raw / f"head_gen_{i:02d}.png").exists():
-            jobs.append((raw / f"head_gen_{i:02d}.png", prompts["head"], src))
+            jobs.append((raw / f"head_gen_{i:02d}.png", prompts["head"] + " " + spec_text(cls), src))
         if i in masters and not (raw / f"face_gen_{i:02d}.png").exists():
-            jobs.append((raw / f"face_gen_{i:02d}.png", prompts["face"], src))
+            jobs.append((raw / f"face_gen_{i:02d}.png", prompts["face"] + " " + spec_text(cls), src))
     with ThreadPoolExecutor(3) as ex:
         for line in ex.map(_gen, jobs):
             print(line)
@@ -1271,6 +1271,10 @@ def process(cls: str) -> None:
         save_portrait(cls, out_dir, rig)
     merge_runs(cls, meta, rig, out_dir)
     merge_attacks(cls, meta, rig, out_dir)
+    from hero_sheets import merge_sheets
+    merge_sheets(cls, meta, rig, out_dir)
+    from hero_palette import lock_body_set
+    lock_body_set(cls, meta, out_dir)
     (out_dir / f"{cls}_body.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     rig["source_md5"] = sources_md5(cls)
     (out_dir / "rig.json").write_text(json.dumps(rig, ensure_ascii=False, indent="\t"), encoding="utf-8")

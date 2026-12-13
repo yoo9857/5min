@@ -36,6 +36,7 @@
 | `godot --path . res://tools/verify/hud_shots.tscn` | HUD 25장. 관문 한 곳·여러 곳·화면 안·모서리·확대 지도와 보스·결과 상태를 재현한다. | `evidence/hud_<시각>/` |
 | `godot --path . --resolution 720x1280 res://tools/verify/stage_map_shots.tscn` | 1-1~1-10 입장·마법진·대표 장식물, 1-5 다리와 비교표 3장. 총 34장 | `evidence/stage_maps_<시각>/` |
 | `godot --path . --resolution 720x1280 res://tools/verify/field_lineup.tscn` | 12직업 대기·공격 비교표, 검사·마법사 가장자리, 4개 언어 입장 화면. 실제 공격 신호도 검사한다. | `evidence/lineup_<시각>/` |
+| `godot --path . res://tools/verify/hero_directions.tscn -- --strips` | 검사·마법사 8방향 대기·달리기·공격 비교표, 투명 PNG 16장, 프레임별 미리보기와 ZIP | `evidence/hero_directions_<시각>/` |
 | `godot --path . res://tools/verify/verify_run.tscn -- --class=swordsman --speed=8` | 자동 조종 한 판 | `evidence/<시각>/` |
 
 ## 고치는 곳 (코드를 열지 않고 숫자 · 목록만)

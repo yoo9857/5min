@@ -173,9 +173,8 @@ func _auto_attack(delta: float) -> void:
 	_pending_dir = base_dir
 	_pending_age = 0.0
 	if _sprite != null:
-		_sprite.face_dir(Vector2(base_dir.x, base_dir.z))
-		_sprite.attack(stats["attack_interval"])
-		if _sprite.has_hit_event():
+		_sprite.attack(stats["attack_interval"], Vector2(base_dir.x, base_dir.z))
+		if _sprite.has_hit_event() and not _sprite.take_hit():
 			return
 	_fire_pending()
 

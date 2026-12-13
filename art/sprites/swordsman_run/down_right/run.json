@@ -2,59 +2,41 @@
 	"dir": "down_right",
 	"fps": 15,
 	"durations": [
-		1.02,
-		1.89,
-		1.96,
-		1.13,
-		1.14,
-		1.8,
-		1.81,
-		1.22
+		1.67,
+		1.39,
+		1.47,
+		1.47,
+		1.67,
+		1.39,
+		1.47,
+		1.47
 	],
 	"frames": [
 		{
 			"main": [
-				351.8,
-				408.9
+				351.7,
+				408.7
 			],
-			"deg": 40.7,
+			"deg": 40.8,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					358.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
-				350.3,
-				404.9
+				349.0,
+				405.1
 			],
-			"deg": 41.4,
+			"deg": 41.8,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					353.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
@@ -65,18 +47,9 @@
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					351.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
@@ -87,106 +60,61 @@
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					352.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
-				351.8,
-				408.9
+				349.2,
+				409.0
 			],
-			"deg": 40.7,
+			"deg": 41.3,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					358.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
-				350.3,
-				404.9
+				347.2,
+				404.0
 			],
-			"deg": 41.4,
+			"deg": 42.5,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					353.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
-				352.6,
-				396.2
+				350.7,
+				398.2
 			],
 			"deg": 41.8,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					351.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		},
 		{
 			"main": [
-				351.6,
-				395.2
+				350.0,
+				396.5
 			],
-			"deg": 42.2,
+			"deg": 42.4,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
-				11.0,
-				22.0
-			],
-			"head": {
-				"main": [
-					292.7,
-					352.4
-				],
-				"deg": 0.0,
-				"scale": 1.0,
-				"variant": "neutral"
-			}
+				10.5,
+				26.5
+			]
 		}
 	],
 	"floats": [
@@ -197,25 +125,25 @@
 		-3,
 		4,
 		10,
-		19
+		20
 	],
 	"qa": {
 		"weapon_iou_min": 0.78,
-		"head_score_min": 0.903,
-		"head_bob_max": 6,
+		"head_score_min": 1.0,
+		"head_bob_max": 7,
 		"bob_repeat_max": 1,
-		"colour_drift_max": 1.5,
-		"spec_de_max": 4.8,
-		"change_max": 32,
-		"pair_diff_max": 16,
-		"upper_vary_min": 8,
+		"colour_drift_max": 2.2,
+		"spec_de_max": 3.2,
+		"change_max": 36,
+		"pair_diff_max": 17,
+		"upper_vary_min": 10,
 		"leg_swap_min": 22,
 		"key_left_max": 0,
 		"height_min": 0.95,
 		"height_max": 0.95,
-		"fist_span_min": 33.0,
-		"hand_step_max": 10
+		"fist_span_min": 37.0,
+		"hand_step_max": 14
 	},
 	"pass": true,
-	"source_md5": "3028982b9eede41c747b1c30b9b1c6ac"
+	"source_md5": "5a4597a599a51df347813cc096c4fa33"
 }

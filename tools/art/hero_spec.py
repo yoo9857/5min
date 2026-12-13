@@ -3,6 +3,7 @@
 
   python tools/art/hero_spec.py extract <class>          # 대기 원본(무장 frame_00) → 색 무리(Lab k-평균) · 크기 → art/sprites/raw/<class>_spec.json
                                                          #   + 색표 art/build/spec_<class>.png (사람이 보고 무리마다 "name" 을 붙인다, 다시 extract 해도 이름 유지)
+  python tools/art/hero_spec.py prompt  <class>          # 직접 생성 · 편집에도 붙이는 부위별 HEX와 크기 지시문
   python tools/art/hero_spec.py check   <class> [번호…]   # 프레임마다 부위 색 차이(ΔE) · 부위 크기 비율 → 통과/탈락. 탈락은 다음 생성(무기 · 머리 지우기)으로 보내지 않는다
   python tools/art/hero_spec.py lock    <class> [번호…]   # 부위마다 평균 색을 규격 색으로 옮긴다 (질감 · 명암은 그대로) → 무장 프레임 덮어쓰기 + prepare
 
@@ -242,7 +243,7 @@ def spec_text(cls: str) -> str:
     if not spec_path(cls).exists():
         return ""
     spec = json.loads(spec_path(cls).read_text(encoding="utf-8"))
-    cols = [f"{p['name'].replace('_', ' ')} {p['hex']}" for p in spec["palette"] if p["name"] and p["share"] >= MAJOR_SHARE]
+    cols = [f"{p['name'].replace('_', ' ')} {p['hex']}" for p in spec["palette"] if p["name"]]
     props = spec.get("proportions", {})
     parts = []
     if cols:
@@ -255,12 +256,17 @@ def spec_text(cls: str) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["extract", "check", "lock"])
+    ap.add_argument("cmd", choices=["extract", "prompt", "check", "lock"])
     ap.add_argument("cls")
     ap.add_argument("frames", nargs="*", type=int)
     a = ap.parse_args()
     if a.cmd == "extract":
         extract(a.cls)
+    elif a.cmd == "prompt":
+        prompt = spec_text(a.cls)
+        if not prompt or "#" not in prompt:
+            ap.error(f"{a.cls}: 대표색이 없습니다. extract 후 규격서의 부위 이름을 확인하세요.")
+        print(prompt)
     elif a.cmd == "check":
         sys.exit(0 if check(a.cls, a.frames) else 1)
     else:

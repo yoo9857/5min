@@ -3,7 +3,7 @@
 ##   얼굴 = 대표 머리 한 장(표정 몇 개)을 프레임마다 목 자리에 (rig frames.N.head) — 모든 프레임에서 얼굴이 같다
 ##   무기 = 손 자리(rig frames.N main · deg)에 세 토막(EquipPose, 주먹 샌드위치) + 등급 빛 + 휘두르기 궤적 + 끝 번쩍
 ## 원래 그림에서 머리 앞에 있던 몸(치켜든 주먹 등)은 머리 위 덮개(frames.N.head.over)로 머리 위에 다시 그린다.
-## 층은 EquipPose.LAYER_* 순서다. 궤적은 몸과 얼굴 사이에, 번쩍임은 맨 앞에 둔다.
+## 층은 EquipPose.LAYER_* 순서다. 궤적은 얼굴 뒤에, 번쩍임은 맨 앞에 둔다.
 ## Godot 빌보드는 노드 회전을 버려 무기 · 머리를 기울일 수 없다 → 이 노드가 매 프레임 카메라 방향을 그대로 따르고(직접 빌보드),
 ## 자식은 빌보드를 끄고 화면 평면 안에서 위치 · 회전만 받는다. SpriteVisual 과 같은 함수(set_base_anim · play_once · face · set_tint · set_alpha)를 가진다.
 class_name HeroRig
@@ -62,6 +62,9 @@ var _flip := false
 ## 마지막으로 바라본 화면 방향 (처음 = 오른쪽 아래, 원본 대기 그림 방향)
 var _facing := Vector2(1.0, 1.0).normalized()
 var _base_anim := &"idle"
+var _base_flip := false
+var _resume_frame := -1
+var _resume_progress := 0.0
 var _once_t := 0.0
 var _once_anim := &""
 var _tint := Color.WHITE
@@ -169,21 +172,19 @@ func head_pose() -> Dictionary:
 
 ## 공격: 공격 애니메이션 전체(예비 동작 → 휘두르기 → 타격 → 마무리)를 공격 간격 안에 맞춰 재생한다.
 ## 타격 순간(애니메이션 hit 프레임)은 take_hit() 으로 알린다.
-func attack(interval: float) -> void:
+func attack(interval: float, aim := Vector2.ZERO) -> void:
 	_rim_t = interval + RIM_FADE
 	if _portrait:
-		_attack_flip = _flip
+		_attack_flip = aim.x < 0.0 if absf(aim.x) > 0.05 else _flip
 		_recoil = minf(interval, FLASH_SEC)
 		return
-	if not _body.sprite_frames.has_animation(&"attack"):
+	var view := _resolve(&"attack", aim)
+	var anim: StringName = view["anim"]
+	if not _same_motion(anim, &"attack"):
 		return
-	var anim := _resolve(&"attack")
 	var length := anim_length(anim)
 	var speed := maxf(1.0, length / maxf(0.05, interval * ATTACK_FIT))
-	play_once(&"attack", length / speed)
-	_body.speed_scale = speed
-	_hit_index = int((_events.get(String(anim), {}) as Dictionary).get("hit", -1))
-	_hit_done = _hit_index < 0
+	_start_once(view, length / speed, speed)
 
 
 ## 맞았을 때 움찔 (그림에 hit 애니메이션이 있을 때만, 공격 중에는 공격을 끊지 않는다)
@@ -196,7 +197,10 @@ func flinch() -> void:
 
 ## 공격 애니메이션에 타격 프레임이 있나 (있으면 투사체를 그때 쏜다)
 func has_hit_event() -> bool:
-	return (_events.get("attack", {}) as Dictionary).has("hit")
+	if _attacking():
+		return _hit_index >= 0
+	var anim: StringName = _resolve(&"attack")["anim"]
+	return _same_motion(anim, &"attack") and (_events.get(String(anim), {}) as Dictionary).has("hit")
 
 
 ## 이번 공격의 타격 프레임에 막 닿았으면 한 번만 true (무기 끝이 있으면 그 자리에서 번쩍)
@@ -204,7 +208,8 @@ func take_hit() -> bool:
 	if _hit_done or not _same_motion(_body.animation, &"attack") or _body.frame < _hit_index:
 		return false
 	_hit_done = true
-	if has_muzzle():
+	if _flash != null and not _pose.is_empty():
+		_flash.position = _local(_pose["tip"], Z_FLASH)
 		_flash_t = FLASH_SEC
 	return true
 
@@ -239,34 +244,47 @@ static func _dir_name(base: StringName, suffix: String) -> StringName:
 	return base if suffix == "" else StringName("%s_%s" % [base, suffix])
 
 
-## 바라보는 방향 (이동 · 공격 방향). 대기 그림 방향을 고르고, 좌우는 face 와 같이 뒤집는다
+## 이동 방향은 계속 기억하되 재생 중인 공격의 몸 · 얼굴 · 무기 방향은 바꾸지 않는다.
 func face_dir(v: Vector2) -> void:
 	if v.length() > 0.05:
 		_facing = v.normalized()
-		face(v.x)
+		if _portrait and absf(v.x) > 0.05:
+			_flip = v.x < 0.0
 
 
-## 대기 · 달리기 · 공격은 바라보는 방향의 그림으로 (그 방향 그림이 있을 때만, 좌우 뒤집기도 같이). 없으면 기본 그림(↘) — 이때 좌우는 face 가 정한 대로.
-## 없는 애니메이션은 기본 대기로
-func _resolve(anim: StringName) -> StringName:
+## 방향 그림과 뒤집기를 함께 고른다. 실제 적용은 그 동작을 시작할 때만 한다.
+func _resolve(anim: StringName, aim := Vector2.ZERO) -> Dictionary:
+	var flip := _flip
 	if anim in DIRECTIONAL:
-		var d := dir_anims(anim, _facing)
-		for key: String in ["anim", "alt"]:
-			if _body.sprite_frames.has_animation(d[key]):
-				_flip = bool(d["flip" if key == "anim" else "alt_flip"])
-				_body.flip_h = _flip
-				return d[key]
-	return anim if _body.sprite_frames.has_animation(anim) else &"idle"
+		var facing := aim.normalized() if aim.length() > 0.05 else _facing
+		var d := dir_anims(anim, facing)
+		if _body.sprite_frames.has_animation(d["anim"]):
+			return d
+		if _body.sprite_frames.has_animation(d["alt"]):
+			return { "anim": d["alt"], "flip": d["alt_flip"] }
+		flip = facing.x < -0.05
+	return { "anim": anim if _body.sprite_frames.has_animation(anim) else &"idle", "flip": flip }
+
+
+func _set_flip(flip: bool) -> void:
+	_flip = flip
+	_body.flip_h = flip
 
 
 func set_base_anim(anim: StringName) -> void:
 	if _portrait:
 		_running = anim == &"run"
 		return
-	anim = _resolve(anim)
-	_base_anim = anim
-	if _once_t <= 0.0 and _body.animation != anim:
-		_play_keep_phase(anim)
+	var view := _resolve(anim)
+	if _resume_frame >= 0 and not _same_motion(_base_anim, view["anim"]):
+		_resume_frame = -1
+	_base_anim = view["anim"]
+	_base_flip = view["flip"]
+	if _once_t > 0.0:
+		return
+	_set_flip(_base_flip)
+	if _body.animation != _base_anim:
+		_play_keep_phase(_base_anim)
 
 
 ## 같은 동작의 다른 방향(run → run_up 등)으로 바뀌면 걸음 위치를 이어 간다 — 처음부터 다시 틀면 방향이 바뀔 때마다 같은 장면이 되풀이된다
@@ -287,21 +305,28 @@ static func _same_motion(a: StringName, b: StringName) -> bool:
 func play_once(anim: StringName, sec: float) -> void:
 	if not _body.sprite_frames.has_animation(anim):
 		return
-	anim = _resolve(anim)
+	_start_once(_resolve(anim), sec, 1.0)
+
+
+func _start_once(view: Dictionary, sec: float, speed: float) -> void:
+	if _once_t <= 0.0 and _same_motion(_body.animation, &"run"):
+		_resume_frame = _body.frame
+		_resume_progress = _body.frame_progress
 	_once_t = sec
-	_once_anim = anim
+	_once_anim = view["anim"]
+	_set_flip(view["flip"])
+	_hit_index = int((_events.get(String(_once_anim), {}) as Dictionary).get("hit", -1))
+	_hit_done = _hit_index < 0
 	_trail_pts.clear()
 	_trail_key = -1
-	_body.speed_scale = 1.0
-	_body.play(anim)
-	_body.frame = 0
+	_body.speed_scale = speed
+	_body.play(_once_anim)
+	_body.set_frame_and_progress(0, 0.0)
 	_update_layers()
 
 
 func face(dir_x: float) -> void:
-	if absf(dir_x) > 0.05:
-		_flip = dir_x < 0.0
-		_body.flip_h = _flip
+	face_dir(Vector2(dir_x, 0.0))
 
 
 func set_tint(c: Color) -> void:
@@ -554,6 +579,9 @@ func _update_layers() -> void:
 	var index := _frame_number()
 	var frame := _rig_frame(index)
 	_update_head(frame)
+	if _trail != null:
+		var layer := EquipPose.LAYER_TRAIL if _head != null and _head.visible else EquipPose.LAYER_TRAIL_BACK
+		_trail.material_override.render_priority = _priority(layer)
 	_update_weapon(frame)
 	if _rim_t > 0.0 and index >= 0 and _rim_frame != index:
 		_rim_frame = index
@@ -693,7 +721,6 @@ func _update_flash(delta: float) -> void:
 	if not _flash.visible:
 		return
 	var k := 1.0 - _flash_t / FLASH_SEC
-	_flash.position = _local(_pose["tip"], Z_FLASH)
 	_flash.scale = Vector3.ONE * lerpf(0.5, 1.5, k)
 	_flash_mat.albedo_color = Color(_glow_color.r, _glow_color.g, _glow_color.b, (1.0 - k) * _alpha)
 
@@ -705,7 +732,12 @@ func _process(delta: float) -> void:
 		_once_t -= delta
 		if _once_t <= 0.0:
 			_once_anim = &""
+			_body.speed_scale = 1.0
+			_set_flip(_base_flip)
 			_body.play(_base_anim)
+			if _resume_frame >= 0:
+				_body.set_frame_and_progress(_resume_frame % _body.sprite_frames.get_frame_count(_base_anim), _resume_progress)
+				_resume_frame = -1
 	if _portrait:
 		_update_portrait(delta)
 	else:

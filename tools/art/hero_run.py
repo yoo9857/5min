@@ -10,8 +10,9 @@
 - 무기는 시트에 그리되 전체를 색 열쇠(body_prompts.json run.key)로 칠하게 한다. 그 색을 골라내 원래 무기 자리 · 각도를 읽고(rig_heroes.fit_weapon) 지운다
   → 프레임마다 "무기 지운 그림"을 따로 생성하지 않는다. 가는 막대를 쥐게 하면 쥔 손이 바뀌거나 양손에 그려졌다.
 - AI 에게 "좌우를 바꿔 한 걸음 더"를 시키면 둘째 걸음이 틀어진다 → 한 걸음만 그리고, 둘째 걸음은 그 시트에서 다리 앞뒤 · 빈 팔만 고쳐 그리게 한다(swap). 팔만 바꾸면 같은 발만 앞으로 나간다.
-- 고쳐 그린 시트는 통째로 다시 그려져 얼굴 · 머리카락 · 몸 색이 달라진다 → 둘째 걸음 = 첫 걸음 그림 그대로 + 바뀐 다리 · 팔 부분만(merge_arm).
-- 머리는 장마다 조금씩 달라진다 → 대기와 같은 대표 머리 한 장을 모든 장에 씌운다(rig frames.N.head). 색은 규격색으로 고정(hero_spec).
+- whole_poses가 있으면 A · B 시트의 온전한 자세를 골라 쓴다. 두 그림의 팔다리 윤곽이 겹치지 않는다.
+- 그 밖에는 첫 걸음에 바뀐 다리 · 팔 부분만 겹쳐 둘째 걸음을 만든다(merge_arm).
+- head를 지정한 방향만 대기와 같은 대표 머리를 씌운다(rig frames.N.head). 색은 규격색으로 고정(hero_spec).
 - 같은 손 모양인데 장마다 무기 앞뒤 판정 · 주먹 범위가 다르면 손잡이 끝이 생겼다 사라진다 → 달리기 전체에서 하나로.
 """
 import argparse, hashlib, json, math, subprocess, sys
@@ -138,7 +139,8 @@ def swap(cls: str, direction: str) -> None:
     if out.exists():
         sys.exit(f"이미 있음: {out.relative_to(ROOT)} (다시 뽑으려면 지운다)")
     plan = plan_of(cls)
-    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), plan["arm_swap"].format(weapon=plan["weapon"], cloth=plan["cloth"]), "--kind", "edit",
+    prompt = plan["arm_swap"].format(weapon=plan["weapon"], cloth=plan["cloth"]) + " " + H.spec_text(cls)
+    cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), prompt, "--kind", "edit",
            "--aspect", "landscape", "--ref", str(src)]
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print((r.stdout or r.stderr).strip())
@@ -326,6 +328,22 @@ def _drop_islands(body: np.ndarray) -> np.ndarray:
     return out
 
 
+def _changes(opaque: list[np.ndarray]) -> np.ndarray:
+    """다음 자세와 다른 실루엣 비율(%). 마지막 장은 처음과 비교한다."""
+    return np.array([100.0 * (a ^ opaque[(i + 1) % len(opaque)]).sum() / a.sum() for i, a in enumerate(opaque)])
+
+
+def _durations(bodies: list[np.ndarray]) -> list[float]:
+    """실제로 재생할 장끼리 비교하고, 양발의 같은 단계에 같은 시간을 준다."""
+    change = _changes([b[:, :, 3] > 128 for b in bodies])
+    if not change.any():
+        raise ValueError("달리기 자세에 변화가 없음")
+    weights = np.clip(change / change.mean(), *DURATION_RANGE).reshape(2, -1).mean(axis=0)
+    # 장마다 반올림하면 한 걸음의 합이 달라진다. 누적 시각을 반올림해 양쪽 모두 정확히 STEP으로 맞춘다.
+    ends = np.rint(weights.cumsum() * (100 * STEP / weights.sum()))
+    return (np.diff(ends, prepend=0) / 100).tolist() * 2
+
+
 def build(cls: str, direction: str) -> bool:
     plan = plan_of(cls)
     key = plan["key"]
@@ -360,6 +378,12 @@ def build(cls: str, direction: str) -> bool:
         c, rc = _put(ref, big, rb, int(px.min() - sx.min()), int(py.min() - sy.min()) - lift)
         canv.append(c)
         rods.append(rc)
+    d = plan["dirs"][direction]
+    whole = d.get("whole_poses")
+    if whole is not None:
+        if (len(whole) != 2 * (STEP - len(DROP_IN_STEP)) or len(set(whole)) != len(whole)
+                or not all(isinstance(i, int) and 0 <= i < 2 * STEP for i in whole)):
+            raise ValueError(f"{cls} {direction}: whole_poses 순서 오류")
     pair_iou = []
     for i, (fig, r, _) in enumerate(slice_sheet(pb, key)):
         big, rb = _scaled(fig, r, k)
@@ -387,14 +411,20 @@ def build(cls: str, direction: str) -> bool:
                 if iou > fine[0]:
                     fine = (iou, dx, dy)
         c, rc = _put(ref, big, rb, x0 + fine[1], y0 + fine[2])
-        canv.append(merge_arm(canv[i], c, rods[i] | rc))
-        rods.append(rods[i])
+        canv.append(c if whole else merge_arm(canv[i], c, rods[i] | rc))
+        rods.append(rc if whole else rods[i])
         pair_iou.append(fine[0])
+    # A 0~5, B 6~11. 실제 재생할 장만 먼저 추려서 두 걸음과 반복 경계까지 검수한다.
+    if whole:
+        canv, rods = [canv[i] for i in whole], [rods[i] for i in whole]
+    step = len(canv) // 2
     spec = H.load_spec(cls)
     centers = np.array([p["lab"] for p in spec["palette"]], np.float32)
     bodies = [lock_colours(remove_weapon(c, rc, key), centers) for c, rc in zip(canv, rods)]
+    if whole:
+        # 두 시트의 원색이 조금씩 달라 1차 보정 뒤 남은 부위별 평균색 차이를 한 번 더 줄인다.
+        bodies = [lock_colours(b, centers) for b in bodies]
     rig = json.loads((R.SPRITES / f"{cls}_body" / "rig.json").read_text(encoding="utf-8"))
-    d = plan["dirs"][direction]
     heads = []
     if d.get("head"):
         hmeta = rig["heads"][d["head"]]
@@ -433,9 +463,6 @@ def build(cls: str, direction: str) -> bool:
             f["fist"] = [round(float(np.median(spans[:, 0])), 1), round(float(np.median(spans[:, 1])), 1)]
     opaque = [b[:, :, 3] > 128 for b in bodies]
     n = len(opaque)
-    change = np.array([100.0 * (opaque[i] ^ opaque[(i + 1) % n]).sum() / opaque[i].sum() for i in range(n)])
-    dur = np.clip(change / change.mean(), *DURATION_RANGE)
-    dur = dur / dur.mean()
     major = [j for j, p in enumerate(spec["palette"]) if p["share"] >= H.MAJOR_SHARE]
     means = np.array([[H.measure(np.array(R.layered(b, f, rig.get("heads", {}), R.SPRITES / f"{cls}_body", None)), spec)[j]["mean"] for j in major]
                       for b, f in zip(bodies, frames)])
@@ -445,13 +472,13 @@ def build(cls: str, direction: str) -> bool:
         "weapon_iou_min": min(f["iou"] for f in frames),
         "head_score_min": min((h["score"] for h in heads), default=1.0),
         "head_bob_max": max(tops) - min(tops),
-        "bob_repeat_max": max(abs(tops[i] - tops[i + STEP]) for i in range(STEP)),
+        "bob_repeat_max": max(abs(tops[i] - tops[i + step]) for i in range(step)),
         "colour_drift_max": round(float(np.ptp(means, axis=0).max()), 1),
         "spec_de_max": round(float(np.linalg.norm(means - centers[major][None], axis=2).max()), 1),
-        "change_max": round(float(change.max())),
-        "pair_diff_max": round(max(_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP))),
-        "upper_vary_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 0.0, UPPER_SHARE) for i in range(STEP)]))),
-        "leg_swap_min": round(float(np.median([_band_diff(opaque[i], opaque[i + STEP], 1.0 - LEG_SHARE, 1.0) for i in range(STEP)]))),
+        "change_max": round(float(_changes(opaque).max())),
+        "pair_diff_max": round(max(_band_diff(opaque[i], opaque[i + step], 0.0, UPPER_SHARE) for i in range(step))),
+        "upper_vary_min": round(float(np.median([_band_diff(opaque[i], opaque[i + step], 0.0, UPPER_SHARE) for i in range(step)]))),
+        "leg_swap_min": round(float(np.median([_band_diff(opaque[i], opaque[i + step], 1.0 - LEG_SHARE, 1.0) for i in range(step)]))),
         "key_left_max": max(int((key_mask(b[:, :, :3].astype(int), key, False) & (b[:, :, 3] > 40)).sum()) for b in bodies),
         "height_min": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
         "height_max": round(float(np.median([np.ptp(np.nonzero(o)[0]) + 1 for o in opaque])) / ref_h, 2),
@@ -461,9 +488,10 @@ def build(cls: str, direction: str) -> bool:
     # 방향별 검수 예외 (run.dirs.<방향>.qa): 뒷모습은 망토가 등을 덮고 빈 팔이 가려 둘째 걸음 상체가 덜 바뀐다
     qa = {**QA, **plan["dirs"][direction].get("qa", {})}
     # 겹치는 자세(DROP_IN_STEP)는 빼고, 한 바퀴 길이는 그대로
-    keep = [i for i in range(n) if i % STEP not in DROP_IN_STEP]
-    bodies, frames, opaque = [bodies[i] for i in keep], [frames[i] for i in keep], [opaque[i] for i in keep]
-    dur = dur[keep] * (n / len(keep))
+    keep = [i for i in range(n) if whole or i % STEP not in DROP_IN_STEP]
+    bodies = [_drop_islands(bodies[i]) for i in keep]
+    frames, opaque = [frames[i] for i in keep], [opaque[i] for i in keep]
+    dur = _durations(bodies)
     n = len(keep)
     fails = [name for name, limit in qa.items() if (got[name] < limit if name.endswith("_min") else got[name] > limit)]
     out = out_dir(cls, direction)
@@ -471,14 +499,14 @@ def build(cls: str, direction: str) -> bool:
     for old in out.glob("frame_*.png"):
         old.unlink()
     for i, b in enumerate(bodies):
-        R.save_rgba(_drop_islands(b), out / f"frame_{i:02d}.png")
+        R.save_rgba(b, out / f"frame_{i:02d}.png")
     for f in frames:
         f.pop("iou")
         if "head" in f:
             f["head"] = {kk: v for kk, v in f["head"].items() if kk != "score"}
     src = hashlib.md5(pa.read_bytes() + pb.read_bytes() + json.dumps(plan, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     (out / "run.json").write_text(json.dumps({
-        "dir": direction, "fps": plan.get("fps", 15), "durations": [round(float(x), 2) for x in dur], "frames": frames,
+        "dir": direction, "fps": plan.get("fps", 15), "durations": dur, "frames": frames,
         "floats": [feet - int(np.nonzero(a)[0].max()) for a in opaque], "qa": got, "pass": not fails, "source_md5": src,
     }, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     print(f"{cls} {direction}: 배율 {k:.3f} · 한 바퀴 {sum(1000 / plan.get('fps', 15) * x for x in dur):.0f}ms · 둘째 걸음 겹침 {min(pair_iou):.2f}~{max(pair_iou):.2f}")

@@ -15,7 +15,8 @@ const EASES: Array[String] = ["linear", "in", "out", "in_out"]
 const LAYER_GLOW := -3.0
 const LAYER_BACK := -2.0
 const LAYER_GRIP := -1.0
-## 휘두르기 궤적: 몸 위 · 얼굴 아래 — 머리 위를 지나는 프레임에서 가산 궤적이 얼굴을 허옇게 덮지 않게
+## 머리와 몸이 한 그림일 때는 궤적을 몸 뒤로 보내 얼굴을 가리지 않게 한다.
+const LAYER_TRAIL_BACK := -0.5
 const LAYER_TRAIL := 0.5
 const LAYER_HEAD := 1.0
 ## 주먹이 머리 위 덮개 안에 있는 프레임(head.fist_over)의 손잡이: 머리 위 · 덮개 아래 — 주먹 구멍으로 머리가 아니라 손잡이가 보인다

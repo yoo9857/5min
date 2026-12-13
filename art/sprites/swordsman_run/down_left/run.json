@@ -2,22 +2,22 @@
 	"dir": "down_left",
 	"fps": 15,
 	"durations": [
-		1.4,
-		1.58,
-		1.76,
-		1.04,
-		1.91,
-		1.4,
-		1.63,
-		1.04
+		1.79,
+		1.44,
+		1.69,
+		1.08,
+		1.79,
+		1.44,
+		1.69,
+		1.08
 	],
 	"frames": [
 		{
 			"main": [
-				374.2,
-				403.7
+				374.3,
+				403.5
 			],
-			"deg": 38.7,
+			"deg": 38.6,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
@@ -27,10 +27,10 @@
 		},
 		{
 			"main": [
-				373.3,
-				399.6
+				373.0,
+				399.4
 			],
-			"deg": 41.4,
+			"deg": 41.6,
 			"layer": "front",
 			"tail": "front",
 			"fist": [
@@ -40,60 +40,8 @@
 		},
 		{
 			"main": [
-				374.5,
-				396.6
-			],
-			"deg": 40.4,
-			"layer": "front",
-			"tail": "front",
-			"fist": [
-				17.0,
-				30.0
-			]
-		},
-		{
-			"main": [
-				381.2,
-				394.7
-			],
-			"deg": 39.7,
-			"layer": "front",
-			"tail": "front",
-			"fist": [
-				17.0,
-				30.0
-			]
-		},
-		{
-			"main": [
-				374.2,
-				403.7
-			],
-			"deg": 38.7,
-			"layer": "front",
-			"tail": "front",
-			"fist": [
-				17.0,
-				30.0
-			]
-		},
-		{
-			"main": [
-				372.6,
-				402.4
-			],
-			"deg": 40.5,
-			"layer": "front",
-			"tail": "front",
-			"fist": [
-				17.0,
-				30.0
-			]
-		},
-		{
-			"main": [
-				374.5,
-				396.6
+				374.6,
+				396.5
 			],
 			"deg": 40.4,
 			"layer": "front",
@@ -115,6 +63,58 @@
 				17.0,
 				30.0
 			]
+		},
+		{
+			"main": [
+				376.3,
+				398.4
+			],
+			"deg": 40.8,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				17.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				373.9,
+				402.3
+			],
+			"deg": 40.1,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				17.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				374.7,
+				397.8
+			],
+			"deg": 39.4,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				17.0,
+				30.0
+			]
+		},
+		{
+			"main": [
+				380.6,
+				394.6
+			],
+			"deg": 39.6,
+			"layer": "front",
+			"tail": "front",
+			"fist": [
+				17.0,
+				30.0
+			]
 		}
 	],
 	"floats": [
@@ -122,28 +122,28 @@
 		2,
 		16,
 		10,
-		-1,
+		0,
 		2,
 		9,
 		10
 	],
 	"qa": {
-		"weapon_iou_min": 0.94,
+		"weapon_iou_min": 0.93,
 		"head_score_min": 1.0,
 		"head_bob_max": 5,
-		"bob_repeat_max": 0,
-		"colour_drift_max": 2.6,
-		"spec_de_max": 6.3,
-		"change_max": 31,
-		"pair_diff_max": 4,
+		"bob_repeat_max": 4,
+		"colour_drift_max": 2.4,
+		"spec_de_max": 4.6,
+		"change_max": 28,
+		"pair_diff_max": 10,
 		"upper_vary_min": 3,
-		"leg_swap_min": 24,
+		"leg_swap_min": 20,
 		"key_left_max": 0,
 		"height_min": 1.0,
 		"height_max": 1.0,
 		"fist_span_min": 47.0,
-		"hand_step_max": 9
+		"hand_step_max": 11
 	},
 	"pass": true,
-	"source_md5": "873e5437e0d62aec0fdaaf4cae229a1f"
+	"source_md5": "eb9584124d8b1a0d19f9f0a5754ac0b4"
 }

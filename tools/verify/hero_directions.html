@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5분만 버텨! · 용사 8방향 미리보기</title>
+<style>
+:root{color-scheme:dark;--ink:#f2f5fa;--dim:#a0b0c6;--line:#2c3b50;--cyan:#8ce0e2;--gold:#ffce76}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 15% -18%,#172c40,transparent 58%),#0c121e;color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums;min-height:100vh;letter-spacing:-.015em}
+main{width:min(1480px,94%);margin:auto;padding:clamp(24px,4.5vh,54px) 0 24px}
+header,nav,.group,.head,.status,.event,button,figcaption,footer{display:flex;align-items:center}
+header,.head,footer{justify-content:space-between;gap:16px}
+header{margin:0 2px 24px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--cyan);letter-spacing:.08em}
+svg{display:block;flex-shrink:0}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(23px,2vw,31px);letter-spacing:-.045em;line-height:1.25;margin-top:6px}
+h2{font-size:20px;letter-spacing:-.035em}
+nav{gap:14px;flex-wrap:wrap}
+.group{gap:3px;background:#101a29;border:1px solid var(--line);border-radius:13px;padding:4px}
+button{justify-content:center;font:inherit;font-size:14px;font-weight:600;color:#b9c9da;border:0;border-radius:9px;background:none;cursor:pointer;padding:0 15px;min-height:36px;gap:6px;white-space:nowrap}
+button:hover{background:#25364b;color:var(--ink)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button[aria-pressed=true]{background:#283c50;color:var(--cyan)}
+#play{background:var(--cyan);color:#0c232e;width:40px;padding:0}
+#play:hover{background:#b7f4f2}
+#play .start,#play.stopped .stop{display:none}
+#play.stopped .start{display:block}
+#speed button{padding:0 11px;min-width:49px;font-size:13px}
+article{--accent:#ffcb81;background:linear-gradient(135deg,#1d2c40,#162235 75%);border:1px solid #314157;border-radius:18px;overflow:hidden;box-shadow:0 8px 30px #0002}
+article+article{margin-top:18px;--accent:#c6acff}
+.head{border-bottom:1px solid var(--line);padding:14px 22px;background:#101b2b63}
+.status,.event{gap:12px}
+.status:before{content:'';background:var(--accent);width:4px;height:20px;border-radius:4px}
+.status span{font-size:13px;color:var(--dim)}
+.event{font-size:13px;color:var(--dim)}
+.event strong{font-size:13px;font-weight:600;color:var(--gold)}
+.event.hit strong{color:#fff1c6;text-shadow:0 0 14px #ffb33cba}
+.frames{display:flex;gap:4px;width:175px}
+.frames.run{width:260px}
+.frames button{min-height:26px;min-width:0;padding:0;border:1px solid #3a4c62;background:#1f2e42;color:#b5c6da;flex:1;font-size:12px;border-radius:6px}
+.frames button.key{color:var(--gold);border-color:#977748}
+.frames button.current,.frames button:hover{color:#112335;background:#b6cde3;border-color:transparent}
+.frames button.key.current,.frames button.key:hover{background:var(--gold);color:#321f03}
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:6px 6px 16px}
+figure{display:flex;flex-direction:column;align-items:center;position:relative}
+figure+figure:before{content:'';position:absolute;left:0;top:15%;bottom:3%;width:1px;background:#90b1d31c}
+.stage{position:relative;width:100%;background:radial-gradient(closest-side,#7396b619,transparent)}
+.stage:before{content:'';position:absolute;inset:68% 22% 19%;border-radius:50%;background:radial-gradient(ellipse closest-side,#060e1eac,#060f1e00)}
+canvas{position:relative;display:block;width:100%;height:auto}
+figcaption{justify-content:center;font-size:13px;color:#c1cde0;gap:6px;line-height:18px}
+figcaption svg{color:var(--accent);width:15px;height:15px}
+footer{margin:16px 4px 0;color:var(--dim);font-size:13px;flex-wrap:wrap;gap:8px}
+footer div{display:flex;align-items:center;gap:8px}
+footer i{display:block;width:7px;height:7px;background:var(--gold);border-radius:2px}
+kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:2px 6px;color:#c6d6e9}
+#notice{padding:20px;color:var(--gold)}
+@media(max-width:940px){
+ main{width:95%;padding-top:20px}
+ header{margin-bottom:16px}
+ nav{width:100%;justify-content:space-between}
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}
+ figure:nth-child(5):before{display:none}
+ .stage{max-width:166px}
+}
+@media(max-width:620px){
+ main{width:96%;padding-top:16px}
+ header{padding:0 5px;gap:14px}
+ nav{gap:8px}
+ .group{padding:3px;gap:2px}
+ #mode{width:100%}
+ #mode button{flex:1;padding:0 4px}
+ #speed{width:100%}
+ #speed button{flex:1}
+ .head{padding:11px 12px;gap:7px;flex-wrap:wrap}
+ h2{font-size:17px}
+ .status{gap:8px}
+ .status span,.event,.event strong{font-size:12px}
+ .event{gap:7px}
+ .frames{width:128px}
+ .frames.run{width:min(65%,240px);gap:2px}
+ .frames button{min-height:28px}
+ .grid{padding:4px 1px 11px;row-gap:8px}
+ figcaption{font-size:11px;gap:3px}
+ figcaption svg{width:12px;height:12px}
+ footer{font-size:12px;margin:13px 7px}
+ footer div+div{display:none}
+ article+article{margin-top:12px}
+}
+@media(max-width:540px){
+ .head{display:block}
+ .event{margin-top:8px;justify-content:space-between}
+ .frames{width:52%}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0l2 8 6.5-4.5L16 10l8 2-8 2 4.5 6.5L14 16l-2 8-2-8-6.5 4.5L8 14l-8-2 8-2-4.5-6.5L10 8z"/></svg>
+      5분만 버텨!
+    </div>
+    <h1>용사 8방향 미리보기</h1>
+  </div>
+  <nav aria-label="재생 설정">
+    <div class="group" id="mode" role="group" aria-label="동작 선택">
+      <button data-mode="cycle" aria-pressed="true">전체 반복</button>
+      <button data-mode="idle" aria-pressed="false">대기</button>
+      <button data-mode="run" aria-pressed="false">달리기</button>
+      <button data-mode="attack" aria-pressed="false">공격</button>
+    </div>
+    <div class="group" id="speed" role="group" aria-label="재생 속도">
+      <button id="play" aria-label="일시 정지" title="일시 정지">
+        <svg class="stop" width="15" height="16" viewBox="0 0 15 16" fill="currentColor" aria-hidden="true"><rect x="2" y="1" width="4" height="14" rx="1"/><rect x="9" y="1" width="4" height="14" rx="1"/></svg>
+        <svg class="start" width="15" height="16" viewBox="0 0 15 16" fill="currentColor" aria-hidden="true"><path d="M2 1L14 8 2 15Z"/></svg>
+      </button>
+      <button data-speed="0.25" aria-pressed="false">¼×</button>
+      <button data-speed="0.5" aria-pressed="false">½×</button>
+      <button data-speed="1" aria-pressed="true">1×</button>
+    </div>
+  </nav>
+</header>
+<p id="notice" role="status">프레임을 불러오는 중입니다.</p>
+<section id="heroes" aria-label="용사 동작 비교"></section>
+<footer>
+  <div><i></i>달리기나 공격 번호를 누르면 해당 프레임에서 멈춥니다. 금색은 타격 시점입니다.</div>
+  <div><kbd>Space</kbd>재생 · 일시 정지</div>
+</footer>
+</main>
+<script>
+'use strict';
+const atlas = /*STRIP_INDEX*/null;
+const [cw,ch] = atlas.cell_px;
+const heroes = [['swordsman','검사'],['mage','마법사']];
+const dirs = [
+  ['up','위'],['up_right','오른쪽 위'],['right','오른쪽'],['down_right','오른쪽 아래'],
+  ['down','아래'],['down_left','왼쪽 아래'],['left','왼쪽'],['up_left','왼쪽 위']
+];
+const names = {idle:'대기',run:'달리기',attack:'공격'};
+const sum = list => list.reduce((n,x)=>n+x,0);
+const maxTime = action => Math.max(...Object.values(atlas.files).map(a=>sum(a[action].duration_sec)));
+const idleTime = maxTime('idle'), runTime = maxTime('run') * 3;
+const attackTime = maxTime('attack') + .18;
+const cycleTime = idleTime + runTime + attackTime * 3;
+const notice = document.getElementById('notice'), play = document.getElementById('play');
+let mode = 'cycle', speed = 1, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let time = 0, last = 0, ready = false;
+let selectedStep = null;
+const rows = [], loaded = [];
+function setPlaying(value) {
+  playing = value;
+  if(value) selectedStep = null;
+  last = performance.now();
+  play.classList.toggle('stopped',!value);
+  play.title = value ? '일시 정지' : '재생';
+  play.setAttribute('aria-label',play.title);
+}
+function choose(value, start=0, step=null) {
+  selectedStep = step;
+  mode = value; time = start; last = performance.now();
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  if(ready) draw();
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>choose(b.dataset.mode));
+document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{
+  speed = Number(b.dataset.speed);
+  document.querySelectorAll('[data-speed]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+});
+play.onclick=()=>setPlaying(!playing);
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey){
+    e.preventDefault(); setPlaying(!playing);
+  }
+});
+document.addEventListener('visibilitychange',()=>{last=performance.now()});
+setPlaying(playing);
+for (const [id,name] of heroes) {
+  const article = document.createElement('article');
+  article.innerHTML = '<div class="head"><div class="status"><h2>'+name+'</h2><span></span></div>'+
+    '<div class="event"><strong></strong><div class="frames" role="group"></div></div></div><div class="grid"></div>';
+  document.getElementById('heroes').append(article);
+  const clips = [];
+  dirs.forEach(([dir,label],i)=>{
+    const file = id+'_'+dir+'.png';
+    const figure = document.createElement('figure');
+    figure.innerHTML = '<div class="stage"><canvas width="'+cw+'" height="'+ch+'" aria-label="'+name+' '+label+'"></canvas></div>'+
+      '<figcaption><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate('+(i*45)+'deg)" aria-hidden="true"><path d="M8 14V2M3 7l5-5 5 5"/></svg>'+label+'</figcaption>';
+    article.querySelector('.grid').append(figure);
+    const image = new Image();
+    loaded.push(new Promise((resolve,reject)=>{
+      image.onload = resolve;
+      image.onerror = ()=>reject(file);
+      image.src = 'strips/'+file;
+    }));
+    clips.push({image,ctx:figure.querySelector('canvas').getContext('2d'),actions:atlas.files[file],cell:-1});
+  });
+  rows.push({name,clips,event:article.querySelector('.event'),state:article.querySelector('.status span'),prev:'',frame:-1});
+}
+function controls(row,motion) {
+  const track = motion==='run' ? 'run' : 'attack';
+  if(row.track===track) return;
+  row.track=track;
+  row.frame=-1;
+  const action=row.clips[0].actions[track], durations=action.duration_sec;
+  const group=row.event.querySelector('.frames');
+  group.replaceChildren();
+  group.setAttribute('aria-label',row.name+' '+names[track]+' 프레임');
+  group.classList.toggle('run',track==='run');
+  row.event.querySelector('strong').textContent = track==='run'
+    ? '한 바퀴 '+Math.round(sum(durations)*1000)+' ms'
+    : '타격 '+(action.hit+1)+'프레임 · '+Math.round(1000*sum(durations.slice(0,action.hit)))+' ms';
+  row.buttons=durations.map((length,i)=>{
+    const b=document.createElement('button');
+    b.textContent=i+1;
+    b.classList.toggle('key',i===action.hit);
+    const at = sum(durations.slice(0,i));
+    b.title=row.name+' '+names[track]+' '+(i+1)+'프레임';
+    b.setAttribute('aria-label',b.title);
+    b.onclick=()=>{
+      setPlaying(false);
+      choose(track,at+length/2,track==='run' ? (i+0.5)/durations.length : null);
+    };
+    group.append(b);
+    return b;
+  });
+}
+function phase() {
+  if(mode!=='cycle') return [mode,mode==='attack'?time%attackTime:time];
+  const t=time%cycleTime;
+  if(t<idleTime) return ['idle',t];
+  if(t<idleTime+runTime) return ['run',t-idleTime];
+  return ['attack',(t-idleTime-runTime)%attackTime];
+}
+function frameAt(action,t){
+  const durations=action.duration_sec;
+  if(selectedStep!==null) return Math.floor(selectedStep*durations.length);
+  if(action.loop) t%=sum(durations);
+  for(let i=0;i<durations.length-1;i++){
+    if(t<durations[i]) return i;
+    t-=durations[i];
+  }
+  return durations.length-1;
+}
+function draw(){
+  const [motion,t]=phase();
+  for(const row of rows){
+    const lead=row.clips[0].actions[motion];
+    if(row.prev!==motion){
+      controls(row,motion);
+      row.state.textContent=names[motion]+' · '+lead.duration_sec.length+'장';
+      row.prev=motion;
+    }
+    const f=motion==='idle'?-1:frameAt(lead,t);
+    if(row.frame!==f){
+      row.frame=f;
+      row.event.classList.toggle('hit',f===lead.hit);
+      row.buttons.forEach((b,i)=>{
+        b.classList.toggle('current',i===f);
+        b.setAttribute('aria-pressed',i===f);
+      });
+    }
+    for(const clip of row.clips){
+      const a=clip.actions[motion], cell=a.start+frameAt(a,t);
+      if(cell===clip.cell) continue;
+      clip.cell=cell;
+      clip.ctx.clearRect(0,0,cw,ch);
+      clip.ctx.drawImage(clip.image,cell*cw,0,cw,ch,0,0,cw,ch);
+    }
+  }
+}
+function tick(now){
+  if(playing && !document.hidden) time+=Math.max(0,now-last)*speed/1000;
+  last=now;
+  draw();
+  requestAnimationFrame(tick);
+}
+Promise.all(loaded).then(()=>{
+  notice.hidden=true; ready=true; last=performance.now(); draw(); requestAnimationFrame(tick);
+},file=>{
+  notice.textContent='strips/'+file+' 파일을 열 수 없습니다. 이 페이지와 strips 폴더를 같은 위치에 두세요.';
+});
+</script>
+</body>
+</html>
