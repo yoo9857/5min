@@ -10,10 +10,15 @@ const TEST_PROFILE := "user://test_profile.json"
 const TEST_SAVE := "user://test_save.json"
 
 
+## 테스트가 기대하는 화면 글자의 언어. 기기 언어를 따르게 두면 한국어 기기에서는 통과하고 영어 기기(CI)에서는 화면 글자 비교가 실패했다
+const TEST_LANGUAGE := "ko"
+
+
 func _ready() -> void:
 	_clear_save(TEST_PROFILE)
 	Profile.unlock_all = true
 	Profile.open(TEST_PROFILE)
+	Profile.set_setting("language", TEST_LANGUAGE)
 	test_data_loaded()
 	test_save_store()
 	test_profile()
@@ -1967,6 +1972,7 @@ func test_texts_and_settings() -> void:
 	lobby.queue_free()
 	Profile.set_setting("language", "")
 	check(Profile.language() in codes, "언어: 안 골랐으면 기기 언어(지원할 때) 또는 영어")
+	Profile.set_setting("language", TEST_LANGUAGE)
 	Profile.set_setting("smooth_fps", false)
 	check(Engine.max_fps == Profile.FPS_SAVER, "설정: 부드러운 화면을 끄면 %d프레임 제한" % Profile.FPS_SAVER)
 	Profile.set_setting("smooth_fps", true)
