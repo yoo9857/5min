@@ -406,17 +406,24 @@ def lint_world():
 
 def lint_portrait():
     """용사 카드 초상 규격 (art/sprites/portraits/standard.json): 캔버스 · 발바닥 · 크기(발→눈 · 눈 사이) · 몸 가운데.
-    용사 표(classes.csv)의 모든 용사가 규격 목록에 있어야 하고, 초상이 규격대로 놓여 있어야 한다 (어긋나면 python tools/art/portrait_norm.py)."""
+    용사 표(classes.csv)의 모든 용사가 규격 목록에 있어야 하고, 초상이 규격대로 놓여 있어야 한다 (어긋나면 python tools/art/portrait_norm.py).
+    늘 하는 검사는 지문(portrait_sources, 표준 라이브러리만 — CI), 그림 도구가 있으면 눈 위치를 재는 정밀 검사도."""
     std_path = ROOT / "art/sprites/portraits/standard.json"
     if not std_path.exists():
         return
     sys.path.insert(0, str(ROOT / "tools/art"))
-    import portrait_norm
+    import portrait_sources
     std = json.loads(std_path.read_text(encoding="utf-8"))
     ids = [r["id"] for r in csv.DictReader(l for l in (ROOT / "data/source/classes.csv").read_text(encoding="utf-8-sig").splitlines() if not l.startswith("#"))]
     for cid in ids:
         if cid not in std["heroes"]:
             report(std_path, 1, "portrait", f"용사 '{cid}' 가 초상 규격 목록(heroes)에 없다 → 넣고 python tools/art/portrait_norm.py")
+    for cid, why in portrait_sources.verify(std):
+        report(std_path, 1, "portrait", f"초상 '{cid}': {why}")
+    try:
+        import portrait_norm  # 그림 도구(OpenCV)가 있으면 눈 위치까지 재는 정밀 검사도 (CI 에는 없어도 지문 검사로 충분)
+    except ImportError:
+        return
     for cid, why in portrait_norm.check(std):
         report(std_path, 1, "portrait", f"초상 '{cid}': {why}")
 

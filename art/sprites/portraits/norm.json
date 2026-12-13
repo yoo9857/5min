@@ -1,0 +1,65 @@
+{
+	"params_md5": "3e0915f86084b1199323623cf6ba6a9e",
+	"heroes": {
+		"swordsman": {
+			"source": "art/sprites/swordsman_body/portrait.png",
+			"source_md5": "822b6d1379b5e3b55e80defd97e0281c",
+			"out_md5": "811a43bab8bf8c75f33c9e21d9a44783"
+		},
+		"mage": {
+			"source": "art/sprites/mage_body/portrait.png",
+			"source_md5": "31591d45d0bcf4587493d5a0f33dc4ae",
+			"out_md5": "430a9e08ab9b7466dc3ef9718de1eeb0"
+		},
+		"knight": {
+			"source": "art/sprites/raw/portrait_knight.png",
+			"source_md5": "0623f7cd4ef032f288a93b11a59eb19e",
+			"out_md5": "3fa6872cc380effd680b42e5ffb4238b"
+		},
+		"berserker": {
+			"source": "art/sprites/raw/portrait_berserker.png",
+			"source_md5": "79cd9fa8046ddc9e97321d3b335a0e4d",
+			"out_md5": "444f57e43b61e006a734deae173781b0"
+		},
+		"lancer": {
+			"source": "art/sprites/raw/portrait_lancer.png",
+			"source_md5": "907ef13d7b14c16d46305370b7628ef4",
+			"out_md5": "c267496f8ecac733537ec05f76abfd49"
+		},
+		"paladin": {
+			"source": "art/sprites/raw/portrait_paladin.png",
+			"source_md5": "5da79995f61d12243d082e744d053090",
+			"out_md5": "8cf55778b17044aafe6d1b4c2fe5ad48"
+		},
+		"assassin": {
+			"source": "art/sprites/raw/portrait_assassin.png",
+			"source_md5": "542fef648630f97ee3d729de3c695f94",
+			"out_md5": "cf72fc2fd81686a16fc2aa195c039111"
+		},
+		"priest": {
+			"source": "art/sprites/raw/portrait_priest.png",
+			"source_md5": "6f4f75b224582bfff20bc1a7fa9b97b1",
+			"out_md5": "ca67b35fb3fb781151339c48e7550b9f"
+		},
+		"warlock": {
+			"source": "art/sprites/raw/portrait_warlock.png",
+			"source_md5": "4b002b6b16b9b9333ba7ba14a8234b4b",
+			"out_md5": "206e739cf4db6080b6bba8ef4eec4b0e"
+		},
+		"frost_witch": {
+			"source": "art/sprites/raw/portrait_frost_witch.png",
+			"source_md5": "ced12b44b8cd65d0f90a656edc7dc4cd",
+			"out_md5": "f6af5ce7e9bbd2631a29228c0d5a9181"
+		},
+		"druid": {
+			"source": "art/sprites/raw/portrait_druid.png",
+			"source_md5": "696b292fca32d8eb4b4fc9dd8f6995fc",
+			"out_md5": "6b57c9dbffbdd2936e9242474a2925ea"
+		},
+		"pyromancer": {
+			"source": "art/sprites/raw/portrait_pyromancer.png",
+			"source_md5": "6dd6da3834b4d409d1a93591eb6aa75f",
+			"out_md5": "94f30bfc1617e94ff3adc4ca8fd35dc5"
+		}
+	}
+}

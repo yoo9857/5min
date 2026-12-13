@@ -4,7 +4,9 @@
   발을 겹쳐 놓으면 눈 높이가 한 줄이다. 머리 꼭대기로 재면 모자 · 머리 장식에 따라 달라지고, 발 크기는 신발 그림(로브 · 장화)마다 달라 더 들쭉날쭉했다.
 
   python tools/art/portrait_norm.py            # 원본 → art/sprites/portraits/<id>.png
-  python tools/art/portrait_norm.py check      # 재기만 (lint portrait 가 쓴다)
+  python tools/art/portrait_norm.py check      # 재기만 (그림 도구가 있으면 lint portrait 도 이 정밀 검사를 같이 돈다)
+  python tools/art/portrait_norm.py stamp      # 정밀 검사를 통과하면 지금 원본 · 초상의 지문만 norm.json 에 (초상은 다시 안 만든다)
+  맞추기 · stamp 는 정밀 검사를 통과했을 때만 지문을 남긴다 → lint 는 OpenCV 없이 지문으로 확인한다 (portrait_sources.py)
 
 원본: 몸 세트가 있는 용사는 art/sprites/<id>_body/portrait.png, 없는 용사는 art/sprites/raw/portrait_<id>.png (gen_portraits.py, 초록 배경).
 얼굴 가운데 = 두 눈 가운데 (살색으로 찾으면 털 · 깃털 · 은발에 속는다 → 이 화풍의 크고 진한 눈 한 쌍을 찾는다). 못 찾으면 알린다 (눈으로 확인).
@@ -19,6 +21,7 @@ from PIL import Image
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).parent))
+from portrait_sources import source, stamp  # noqa: E402 — 원본 찾기 · 지문 기록은 lint 와 같이 쓴다 (표준 라이브러리만)
 OUT = ROOT / "art/sprites/portraits"
 STD = OUT / "standard.json"
 SOLID = 40
@@ -28,14 +31,6 @@ EYE_TOP_SHARE = 0.42
 EYE_DARK = (75, 100, 125)
 ## 눈 찾기는 생성 원본과 비슷한 크기에서 맞춰 두었다 → 작은 그림은 이 키로 키워서 잰다 (작으면 외곽선이 상대적으로 굵어 눈 후보가 넘친다)
 MEASURE_HEIGHT = 1300
-
-
-def source(cid: str) -> Path | None:
-	body = ROOT / "art/sprites" / f"{cid}_body" / "portrait.png"
-	if body.exists():
-		return body
-	raw = ROOT / "art/sprites/raw" / f"portrait_{cid}.png"
-	return raw if raw.exists() else None
 
 
 def cutout(path: Path) -> Image.Image:
@@ -175,6 +170,15 @@ def check(std: dict) -> list:
 
 def main() -> None:
 	std = json.loads(STD.read_text(encoding="utf-8"))
+	if len(sys.argv) > 1 and sys.argv[1] == "stamp":
+		bad = check(std)
+		for cid, why in bad:
+			print(f"!! {cid}: {why}")
+		if bad:
+			sys.exit(f"초상 규격 위반 {len(bad)}건 — 지문을 남기지 않는다 (먼저 python tools/art/portrait_norm.py)")
+		stamp(std)
+		print("초상 규격 통과 → art/sprites/portraits/norm.json")
+		return
 	if len(sys.argv) > 1 and sys.argv[1] == "check":
 		bad = check(std)
 		for cid, why in bad:
@@ -186,6 +190,9 @@ def main() -> None:
 	bad = check(std)
 	for cid, why in bad:
 		print(f"!! {cid}: {why}")
+	if not bad:
+		stamp(std)
+		print("초상 규격 통과 → art/sprites/portraits/norm.json")
 
 
 if __name__ == "__main__":
