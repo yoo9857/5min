@@ -33,6 +33,16 @@ func stack_of(id: String) -> int:
 	return _stacks.get(id, 0)
 
 
+## 지금까지 고른 카드 (처음 고른 순서 그대로): [{ card, stack }]
+func taken() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in _stacks:
+		for c: Dictionary in _cards:
+			if str(c.get("id", "")) == id:
+				out.append({ "card": c, "stack": int(_stacks[id]) })
+	return out
+
+
 ## 아직 최대치가 아닌 카드 중 중복 없이 count 장. 남은 카드가 적으면 그만큼만.
 func roll(count: int) -> Array:
 	var pool := _cards.filter(func(c: Dictionary) -> bool: return stack_of(c["id"]) < int(c["max_stack"]))

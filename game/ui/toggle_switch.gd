@@ -1,0 +1,71 @@
+## 켜고 끄는 스위치 (설정 줄): 알약 모양 길 위를 구슬이 미끄러진다. 켜지면 길이 금색, 꺼지면 어두운 돌색.
+## 누르면 toggled(on). 구슬은 _process 에서 목표 쪽으로 부드럽게 따라간다 (멈춘 화면에서도 움직이게 늘 처리).
+class_name ToggleSwitch
+extends Control
+
+signal toggled(on: bool)
+
+const SIZE := Vector2(96, 48)
+const TRACK_ON := Color(1.0, 0.82, 0.32)
+const TRACK_OFF := Color(0.16, 0.17, 0.26)
+const EDGE := Color(0.05, 0.04, 0.1, 0.95)
+const KNOB := Color(0.96, 0.95, 1.0)
+const BORDER := 3.0
+const KNOB_INSET := 6.0
+const SLIDE_SPEED := 9.0
+
+var on := false
+var _at := 0.0
+
+
+static func create(start_on: bool) -> ToggleSwitch:
+	var t := ToggleSwitch.new()
+	t.on = start_on
+	t._at = 1.0 if start_on else 0.0
+	t.custom_minimum_size = SIZE
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_STOP
+	t.process_mode = Node.PROCESS_MODE_ALWAYS
+	return t
+
+
+func set_on(value: bool) -> void:
+	if value == on:
+		return
+	on = value
+	toggled.emit(on)
+
+
+func _gui_input(event: InputEvent) -> void:
+	var touch := event as InputEventScreenTouch
+	var click := event as InputEventMouseButton
+	if (touch != null and touch.pressed) or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
+		accept_event()
+		set_on(not on)
+
+
+func _process(delta: float) -> void:
+	var goal := 1.0 if on else 0.0
+	if is_equal_approx(_at, goal):
+		return
+	_at = move_toward(_at, goal, SLIDE_SPEED * delta)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var track := Rect2((size - SIZE) * 0.5, SIZE)
+	var edge := StyleBoxFlat.new()
+	edge.bg_color = EDGE
+	edge.set_corner_radius_all(int(SIZE.y * 0.5))
+	edge.anti_aliasing = true
+	draw_style_box(edge, track)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = TRACK_OFF.lerp(TRACK_ON, _at)
+	fill.set_corner_radius_all(int(SIZE.y * 0.5))
+	fill.anti_aliasing = true
+	draw_style_box(fill, track.grow(-BORDER))
+	var r := SIZE.y * 0.5 - KNOB_INSET
+	var from := track.position + Vector2(SIZE.y * 0.5, SIZE.y * 0.5)
+	var center := from + Vector2((SIZE.x - SIZE.y) * _at, 0.0)
+	draw_circle(center, r + 2.0, EDGE)
+	draw_circle(center, r, KNOB)

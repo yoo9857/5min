@@ -3,7 +3,7 @@
 ##   얼굴 = 대표 머리 한 장(표정 몇 개)을 프레임마다 목 자리에 (rig frames.N.head) — 모든 프레임에서 얼굴이 같다
 ##   무기 = 손 자리(rig frames.N main · deg)에 세 토막(EquipPose, 주먹 샌드위치) + 등급 빛 + 휘두르기 궤적 + 끝 번쩍
 ## 원래 그림에서 머리 앞에 있던 몸(치켜든 주먹 등)은 머리 위 덮개(frames.N.head.over)로 머리 위에 다시 그린다.
-## 층(카메라 쪽 거리, equip.layer_gap 배수): EquipPose.LAYER_* (빛 · 무기 뒤 토막 · 손잡이 · 몸 0 · 머리 · 덮개 · 무기 앞 토막) 위에 궤적 3 · 번쩍 3.5
+## 층은 EquipPose.LAYER_* 순서다. 궤적은 몸과 얼굴 사이에, 번쩍임은 맨 앞에 둔다.
 ## Godot 빌보드는 노드 회전을 버려 무기 · 머리를 기울일 수 없다 → 이 노드가 매 프레임 카메라 방향을 그대로 따르고(직접 빌보드),
 ## 자식은 빌보드를 끄고 화면 평면 안에서 위치 · 회전만 받는다. SpriteVisual 과 같은 함수(set_base_anim · play_once · face · set_tint · set_alpha)를 가진다.
 class_name HeroRig
@@ -16,8 +16,10 @@ const ATTACK_FIT := 0.9
 const ARC_STEPS := 7
 const FLASH_SEC := 0.16
 const Z_FLASH := 3.5
-## 반투명 정렬에서 겹 한 칸(층 1.0)이 당겨지는 거리 (월드). 다른 물체와의 앞뒤는 거의 안 바꾸고 겹끼리 순서만 정할 만큼 작게
-const SORT_STEP := 0.01
+## 전투 용사의 모든 겹이 전장과 설치 표시(우선순위 2) 앞에 오게 한다. 가장 뒤의 빛은 16 - 3 × 4 = 4.
+const BODY_PRIORITY := 16
+const LAYER_STEPS := 4
+const RIM_FADE := 0.3
 
 var grade := Color.WHITE
 ## 카메라 쪽으로 당기는 거리 (SpriteVisual.pull 과 같은 이유: 경사면 앞쪽 땅이 발을 가리지 않게)
@@ -74,19 +76,54 @@ var _trail_rig: Dictionary = {}
 var _flash: MeshInstance3D
 var _flash_mat: StandardMaterial3D
 var _flash_t := 0.0
+var _rim_t := 0.0
+var _rim_strength := 0.0
+var _rim_frame := -1
+var _body_rim: ShaderMaterial
+var _head_rim: ShaderMaterial
+var _portrait := false
+var _running := false
+var _step := 0.0
+var _recoil := 0.0
+var _attack_flip := false
 
 
-## 몸 그림이 없으면 null (호출하는 쪽은 도형으로 대신)
+## 몸 세트가 없는 용사도 같은 전투용 겹에 전신 초상 한 장을 올린다. 둘 다 없을 때만 도형으로 대신한다.
 static func create(class_id: String, weapon_id: String, world_height: float) -> HeroRig:
 	var l := HeroLook.resolve(class_id, weapon_id)
 	if l.is_empty():
-		return null
-	var data := SpriteVisual.frames_of(str(l["body"]))
-	if data.is_empty():
-		return null
+		var portrait := HeroLook.portrait(class_id)
+		if portrait == null:
+			return null
+		var single := HeroRig.new()
+		single._build_portrait(portrait, world_height)
+		return single
 	var r := HeroRig.new()
-	r._build(l, data, world_height)
+	r._build(l, SpriteVisual.frames_of(str(l["body"])), world_height)
 	return r
+
+
+## 규격 초상은 발을 원점에 맞추고, 카드보다 작게 그리는 전장에서만 윤곽을 부드럽게 한다.
+func _build_portrait(tex: Texture2D, world_height: float) -> void:
+	_portrait = true
+	var bounds := Rect2i(Vector2i.ZERO, Vector2i(tex.get_size()))
+	var image := tex.get_image()
+	if image != null and not image.is_empty():
+		var ink := image.get_used_rect()
+		if ink.has_area():
+			bounds = ink
+	var frames := SpriteFrames.new()
+	frames.add_animation(&"idle")
+	frames.add_frame(&"idle", tex)
+	_build({ "rig": {} }, { "frames": frames, "indices": { "idle": [0] }, "frame_w": tex.get_width(),
+			"frame_h": tex.get_height(), "content_h": (bounds.size.y + tex.get_height()) * 0.5,
+			"baseline": bounds.end.y }, world_height)
+	_top = bounds.size.y * _ps
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://game/entities/hero_portrait.gdshader")
+	mat.render_priority = BODY_PRIORITY
+	mat.set_shader_parameter("portrait", tex)
+	_body.material_override = mat
 
 
 func has_weapon() -> bool:
@@ -133,19 +170,25 @@ func head_pose() -> Dictionary:
 ## 공격: 공격 애니메이션 전체(예비 동작 → 휘두르기 → 타격 → 마무리)를 공격 간격 안에 맞춰 재생한다.
 ## 타격 순간(애니메이션 hit 프레임)은 take_hit() 으로 알린다.
 func attack(interval: float) -> void:
+	_rim_t = interval + RIM_FADE
+	if _portrait:
+		_attack_flip = _flip
+		_recoil = minf(interval, FLASH_SEC)
+		return
 	if not _body.sprite_frames.has_animation(&"attack"):
 		return
-	var length := anim_length(&"attack")
+	var anim := _resolve(&"attack")
+	var length := anim_length(anim)
 	var speed := maxf(1.0, length / maxf(0.05, interval * ATTACK_FIT))
 	play_once(&"attack", length / speed)
 	_body.speed_scale = speed
-	_hit_index = int((_events.get("attack", {}) as Dictionary).get("hit", -1))
+	_hit_index = int((_events.get(String(anim), {}) as Dictionary).get("hit", -1))
 	_hit_done = _hit_index < 0
 
 
 ## 맞았을 때 움찔 (그림에 hit 애니메이션이 있을 때만, 공격 중에는 공격을 끊지 않는다)
 func flinch() -> void:
-	if _once_anim == &"attack" and _once_t > 0.0:
+	if _attacking():
 		return
 	if _body.sprite_frames.has_animation(&"hit"):
 		play_once(&"hit", maxf(0.15, anim_length(&"hit")))
@@ -158,7 +201,7 @@ func has_hit_event() -> bool:
 
 ## 이번 공격의 타격 프레임에 막 닿았으면 한 번만 true (무기 끝이 있으면 그 자리에서 번쩍)
 func take_hit() -> bool:
-	if _hit_done or _body.animation != &"attack" or _body.frame < _hit_index:
+	if _hit_done or not _same_motion(_body.animation, &"attack") or _body.frame < _hit_index:
 		return false
 	_hit_done = true
 	if has_muzzle():
@@ -178,7 +221,7 @@ func anim_length(anim: StringName) -> float:
 
 
 ## 방향마다 그림이 따로 있을 수 있는 동작 (↘ 방향 그림은 접미사 없이 그 이름 그대로, 나머지는 _<방향>)
-const DIRECTIONAL: Array[StringName] = [&"idle", &"run"]
+const DIRECTIONAL: Array[StringName] = [&"idle", &"run", &"attack"]
 
 
 ## 화면 방향 v(x 오른쪽, y 아래 = 월드 x · z)의 동작 그림 이름. 돌려줌 { anim, flip, alt, alt_flip }:
@@ -203,7 +246,7 @@ func face_dir(v: Vector2) -> void:
 		face(v.x)
 
 
-## 대기 · 달리기는 바라보는 방향의 그림으로 (그 방향 그림이 있을 때만, 좌우 뒤집기도 같이). 없으면 기본 그림(↘) — 이때 좌우는 face 가 정한 대로.
+## 대기 · 달리기 · 공격은 바라보는 방향의 그림으로 (그 방향 그림이 있을 때만, 좌우 뒤집기도 같이). 없으면 기본 그림(↘) — 이때 좌우는 face 가 정한 대로.
 ## 없는 애니메이션은 기본 대기로
 func _resolve(anim: StringName) -> StringName:
 	if anim in DIRECTIONAL:
@@ -217,6 +260,9 @@ func _resolve(anim: StringName) -> StringName:
 
 
 func set_base_anim(anim: StringName) -> void:
+	if _portrait:
+		_running = anim == &"run"
+		return
 	anim = _resolve(anim)
 	_base_anim = anim
 	if _once_t <= 0.0 and _body.animation != anim:
@@ -285,11 +331,12 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	_body = AnimatedSprite3D.new()
 	_body.sprite_frames = data["frames"]
 	_body.pixel_size = _ps
-	_body.offset = Vector2(0, _frame_size.y * 0.5)
+	_body.offset = Vector2(0, float(data.get("baseline", _frame_size.y)) - _frame_size.y * 0.5)
 	_flat(_body)
 	add_child(_body)
-	_body.frame_changed.connect(_sync_layers)
-	_body.animation_changed.connect(_sync_layers)
+	_body_rim = _rim(_body.offset.y * _ps)
+	_body.frame_changed.connect(_update_layers)
+	_body.animation_changed.connect(_update_layers)
 	_body.play(&"idle")
 	_build_head()
 	var held: Dictionary = look.get("held", {})
@@ -323,12 +370,13 @@ func _build_head() -> void:
 			_head_tex[variant] = tex
 	_head = Sprite3D.new()
 	_head.pixel_size = _ps
-	_flat(_head)
+	_flat(_head, EquipPose.LAYER_HEAD)
 	add_child(_head)
+	_head_rim = _rim(0.0)
 	_over = Sprite3D.new()
 	_over.pixel_size = _ps
 	_over.offset = Vector2(0, _frame_size.y * 0.5)
-	_flat(_over)
+	_flat(_over, EquipPose.LAYER_OVER)
 	add_child(_over)
 	_top = _idle_head_top(heads)
 
@@ -348,10 +396,43 @@ func _idle_head_top(heads: Dictionary) -> float:
 	return _local((place["center"] as Vector2) - Vector2(0.0, half_h), 0.0).y
 
 
-static func _flat(s: SpriteBase3D) -> void:
+## 적 무리가 앞을 지나도 용사 한 명의 윤곽이 남도록, 거리 대신 로비와 같은 1/4 겹 단위로 정렬한다.
+static func _priority(layer: float) -> int:
+	return BODY_PRIORITY + roundi(layer * LAYER_STEPS)
+
+
+static func _rim(center: float) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://game/entities/hero_rim.gdshader")
+	mat.render_priority = _priority(EquipPose.LAYER_GLOW) - 1
+	mat.set_shader_parameter("center", center)
+	return mat
+
+
+## 교전 중에만 청록빛 가장자리를 몸과 얼굴 뒤에 그린다. 머리가 바뀌는 프레임까지 같이 따른다.
+func _update_rim(delta: float) -> void:
+	if _rim_t <= 0.0:
+		return
+	_rim_t = maxf(0.0, _rim_t - delta)
+	var strength := 0.82 * smoothstep(0.0, RIM_FADE, _rim_t) * _alpha
+	if strength == _rim_strength:
+		return
+	if (strength > 0.0) != (_rim_strength > 0.0):
+		_body.material_overlay = _body_rim if strength > 0.0 else null
+		if _head != null:
+			_head.material_overlay = _head_rim if strength > 0.0 else null
+	_rim_strength = strength
+	_body_rim.set_shader_parameter("strength", strength)
+	if _head != null:
+		_head_rim.set_shader_parameter("strength", strength)
+
+
+static func _flat(s: SpriteBase3D, layer := 0.0) -> void:
 	s.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	s.shaded = false
-	s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	s.no_depth_test = true
+	s.render_priority = _priority(layer)
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -366,7 +447,7 @@ func _build_glow(held: Dictionary) -> void:
 		return
 	var quad := QuadMesh.new()
 	quad.size = Vector2(tex.get_width(), tex.get_height()) * _ps * _wscale
-	_glow_mat = _additive()
+	_glow_mat = _additive(EquipPose.LAYER_GLOW)
 	_glow_mat.albedo_texture = tex
 	quad.material = _glow_mat
 	_glow = MeshInstance3D.new()
@@ -379,7 +460,7 @@ func _build_trail() -> void:
 	_trail_sec = float(GameDB.bal("equip.trail_sec", 0.14))
 	_trail_alpha = float(GameDB.bal("equip.trail_alpha", 0.75))
 	_trail_mesh = ImmediateMesh.new()
-	var mat := _additive()
+	var mat := _additive(EquipPose.LAYER_TRAIL)
 	mat.vertex_color_use_as_albedo = true
 	_trail = MeshInstance3D.new()
 	_trail.mesh = _trail_mesh
@@ -393,7 +474,7 @@ func _build_trail() -> void:
 func _build_flash() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * _frame_size.y * 0.3 * _ps
-	_flash_mat = _additive()
+	_flash_mat = _additive(Z_FLASH)
 	_flash_mat.albedo_texture = Visuals.shadow_texture()
 	quad.material = _flash_mat
 	_flash = MeshInstance3D.new()
@@ -403,13 +484,15 @@ func _build_flash() -> void:
 	add_child(_flash)
 
 
-static func _additive() -> StandardMaterial3D:
+static func _additive(layer: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	m.no_depth_test = true
+	m.render_priority = _priority(layer)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return m
 
@@ -438,6 +521,17 @@ func _update_breath(delta: float) -> void:
 		_over.scale = Vector3(1.0, _breath, 1.0)
 
 
+## 한 장 그림은 발을 축으로 조금만 기울인다. 이동과 발사 반동은 용사 위치와 공격 시각을 바꾸지 않는다.
+func _update_portrait(delta: float) -> void:
+	_recoil = maxf(0.0, _recoil - delta)
+	_body.flip_h = _attack_flip if _recoil > 0.0 else _flip
+	_step = fmod(_step + delta * 14.0, TAU) if _running else 0.0
+	var stride := sin(_step)
+	var side := -1.0 if _body.flip_h else 1.0
+	_body.position.y = _height * 0.025 * absf(stride)
+	_body.rotation.z = stride * 0.035 + side * 0.085 * smoothstep(0.0, FLASH_SEC, _recoil)
+
+
 ## 지금 숨쉬기 배율 (테스트·검증용)
 func breath() -> float:
 	return _breath
@@ -449,7 +543,7 @@ func _frame_number() -> int:
 
 
 func _attacking() -> bool:
-	return _once_t > 0.0 and _once_anim == &"attack"
+	return _once_t > 0.0 and _same_motion(_once_anim, &"attack")
 
 
 func _rig_frame(key: int) -> Dictionary:
@@ -457,34 +551,15 @@ func _rig_frame(key: int) -> Dictionary:
 
 
 func _update_layers() -> void:
-	var frame := _rig_frame(_frame_number())
+	var index := _frame_number()
+	var frame := _rig_frame(index)
 	_update_head(frame)
 	_update_weapon(frame)
-
-
-## 몸 프레임은 자식(_body)의 내부 처리에서 넘어가 이 노드의 _process 보다 늦다 → 넘어가는 순간 얼굴 · 무기를 같이 옮긴다
-## (안 그러면 프레임이 바뀔 때마다 한 화면 동안 칼 · 얼굴이 앞 프레임 자리에 남아 손에서 떨어져 보인다)
-func _sync_layers() -> void:
-	_update_layers()
-	_sort_layers()
-
-
-## 겹 순서를 반투명 정렬에 못 박는다. Godot 는 카메라 위치 ~ 물체 중심 거리로 그리는 순서를 정하는데,
-## 카메라와 평행한 겹들은 화면 가장자리로 갈수록 그 거리가 layer_gap 보다 크게 벌어져(머리 중심이 몸 중심보다 멀어짐)
-## 몸이 얼굴 뒤가 아니라 위에 그려졌다 (목 · 옷깃이 입을 덮음). 모든 겹을 몸 가운데 한 점의 거리에서 층만큼만 당겨 정렬한다.
-func _sort_layers() -> void:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return
-	var eye := cam.global_position
-	var ref := eye.distance_to(to_global(Vector3(0.0, _height * 0.5, 0.0)))
-	for c: Node in get_children():
-		var v := c as VisualInstance3D
-		if v == null:
-			continue
-		v.sorting_use_aabb_center = false
-		var layer := EquipPose.LAYER_TRAIL if v == _trail else v.position.z / _gap
-		v.sorting_offset = eye.distance_to(v.global_position) - ref + layer * SORT_STEP
+	if _rim_t > 0.0 and index >= 0 and _rim_frame != index:
+		_rim_frame = index
+		_body_rim.set_shader_parameter("frame", _body.sprite_frames.get_frame_texture(_body.animation, _body.frame))
+		if _head != null:
+			_head_rim.set_shader_parameter("frame", _head.texture)
 
 
 func _update_head(frame: Dictionary) -> void:
@@ -528,6 +603,7 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.region_rect = piece["region"]
 		s.flip_h = _flip
 		var z := EquipPose.layer_of(piece, frame)
+		s.render_priority = _priority(z)
 		s.position = _local(piece["center"], z)
 		s.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(piece["deg"])))
 	if _glow != null:
@@ -577,7 +653,7 @@ func _push_arc(from: Dictionary, to: Dictionary) -> void:
 	var b := EquipPose.vec(to.get("main"), Vector2.ZERO)
 	var da := float(from.get("deg", 0.0))
 	var turn := wrapf(float(to.get("deg", 0.0)) - da, -180.0, 180.0)
-	var step_sec := 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(&"attack") * _body.speed_scale)
+	var step_sec := 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(_body.animation) * _body.speed_scale)
 	var fist := float((look["rig"] as Dictionary).get("fist", 0.0))
 	for i: int in range(1, ARC_STEPS + 1):
 		var k := float(i) / ARC_STEPS
@@ -630,9 +706,12 @@ func _process(delta: float) -> void:
 		if _once_t <= 0.0:
 			_once_anim = &""
 			_body.play(_base_anim)
-	_update_breath(delta)
+	if _portrait:
+		_update_portrait(delta)
+	else:
+		_update_breath(delta)
 	_update_layers()
+	_update_rim(delta)
 	_update_glow()
 	_update_trail(delta)
 	_update_flash(delta)
-	_sort_layers()

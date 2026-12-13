@@ -1,0 +1,73 @@
+{
+	"_comment": "이야기 화면 그림 (tools/art/gen_story.py). art: 이름 → { kind(gen_image.py 종류), prompt, aspect, chapter(있으면 그 챕터 스테이지 자리로 배치 안내 그림을 만들어 첫 --ref 로), refs(더 줄 기준 그림: 화풍 기준 raw/style_ref.png = 사용자가 준 MAP.png), names(시트를 왼쪽부터 잘라 저장할 파일 이름들) }. ch_<챕터> = 챕터 세계 지도(chapters.csv art 와 같은 이름). 시트: flags = 스테이지 깃발(열림 · 깸 · 잠김 · 보스, 깃대 밑동이 마디 자리), marks = 별 · 발자국(길), extras = 클리어 도장 · 보상 상자. 크기 · 간격은 data/config/balance.json story.map. 게임(StageMap · StarRow · BattlePage)은 파일이 있으면 그 그림, 없으면 도형. 목록 ↔ 코드 ↔ chapters.csv 가 어긋나면 lint story-art. frame_map = 지도 둘레 테두리(frame: true → 안쪽을 비우고 9분할 여백을 art/story/meta.json 에, 로비 UI 세트 시안을 화풍 기준으로).",
+	"palette": "Colour palette: lush saturated greens, deep teal-blue water, warm sandy paths, terracotta and gold roofs, small bright flower accents.",
+	"art": {
+		"ch_forest": {
+			"kind": "storymap",
+			"chapter": "forest",
+			"aspect": "portrait",
+			"refs": [
+				"art/story/raw/style_ref.png"
+			],
+			"prompt": "WORLD MAP OF CHAPTER 1 - THE FOREST EDGE REALM: a lush green woodland archipelago. SCALE: this is a GLOBAL WORLD MAP seen from very far above, exactly the zoom level of the style reference - a whole region of the world, not a close-up scene. The land is broken into MANY small islands and peninsulas separated by winding deep-teal sea channels, rivers, lagoons and lily-pad ponds, joined by long wooden plank bridges and stone bridges. Every building, tree and rock is a TINY miniature, like a detailed board-game or strategy-game overworld: dozens of them fill the map - cottages with terracotta roofs, domed halls with gold roofs, round stone towers, windmills, shrines, market stalls, docks with rowing boats, lighthouses, statues, wells, fenced vegetable plots, flower gardens, hedge mazes, small fortresses. Sandy dirt roads wind between them everywhere. No single landmark is big: nothing takes more than about one eighth of the map's width. THEME: forest-edge country - leafy broadleaf and pine groves on every island, flower meadows, mossy ruins. Along the main road, from bottom to top, the ten plazas sit beside these small miniature sites: (1) a small glowing blue rune-stone circle with a tiny camp; (2) a small green swamp pond with reeds; (3) a tiny goblin camp of hide tents and a drum; (4) a small ruined stone watchtower with a red banner; (5) the end of the longest stone bridge, with torches; (6) a small spiked-palisade orc fort; (7) a rocky hill with a dark cave mouth; (8) a great old tree hung with lanterns; (9) a row of toppled stone pillars; (10) at the top, a ring of mossy boulders around a cracked stone circle. Between and around them, plenty of ordinary world detail: villages, mills, docks, shrines and towers as described above. COMPOSITION: a TALL portrait map that the player scrolls from the bottom to the top. The MAIN ROAD is the path shown in the layout guide: a slightly wider sandy road that crosses bridges from island to island. Where the guide shows a circle, the main road opens into a small flat round sandy plaza, completely empty (the game places its own stage medallion exactly there); the nearby miniature site stands right beside the plaza, never on it. Besides the main road there are many smaller side roads, islands and settlements, so the world feels large and lived-in. Keep the density of small details high everywhere, with no large empty areas. Even, clear daylight; no fog, no clouds covering the map, no vignette, no text."
+		},
+		"ch_pass": {
+			"kind": "storymap",
+			"aspect": "portrait",
+			"refs": [
+				"art/story/raw/style_ref.png"
+			],
+			"prompt": "WORLD MAP OF CHAPTER 2 - THE FROZEN PASS REALM: a snowy northern archipelago of icy islands and frozen fjords. SCALE: this is a GLOBAL WORLD MAP seen from very far above, exactly the zoom level of the style reference - a whole region of the world, not a close-up scene. The land is broken into MANY small islands and peninsulas separated by winding deep-teal sea channels, rivers, lagoons and lily-pad ponds, joined by long wooden plank bridges and stone bridges. Every building, tree and rock is a TINY miniature, like a detailed board-game or strategy-game overworld: dozens of them fill the map - cottages with terracotta roofs, domed halls with gold roofs, round stone towers, windmills, shrines, market stalls, docks with rowing boats, lighthouses, statues, wells, fenced vegetable plots, flower gardens, hedge mazes, small fortresses. Sandy dirt roads wind between them everywhere. No single landmark is big: nothing takes more than about one eighth of the map's width. THEME: snow-covered pines, frozen teal channels with cracked ice floes, rope bridges, snow-roofed cottages with warm lantern windows, stone watchtowers, ice-fishing huts, a frozen waterfall, a mountain shrine, and near the top a faintly glowing blue rune-stone circle half buried in snow. COMPOSITION: a TALL portrait map that the player scrolls from the bottom to the top. The MAIN ROAD is the path shown in the layout guide: a slightly wider sandy road that crosses bridges from island to island. Where the guide shows a circle, the main road opens into a small flat round sandy plaza, completely empty (the game places its own stage medallion exactly there); the nearby miniature site stands right beside the plaza, never on it. Besides the main road there are many smaller side roads, islands and settlements, so the world feels large and lived-in. Keep the density of small details high everywhere, with no large empty areas. Even, clear daylight; no fog, no clouds covering the map, no vignette, no text."
+		},
+		"ch_castle": {
+			"kind": "storymap",
+			"aspect": "portrait",
+			"refs": [
+				"art/story/raw/style_ref.png"
+			],
+			"prompt": "WORLD MAP OF CHAPTER 3 - THE ASHEN CASTLE REALM: a grey, ash-dusted archipelago around a ruined castle town. SCALE: this is a GLOBAL WORLD MAP seen from very far above, exactly the zoom level of the style reference - a whole region of the world, not a close-up scene. The land is broken into MANY small islands and peninsulas separated by winding deep-teal sea channels, rivers, lagoons and lily-pad ponds, joined by long wooden plank bridges and stone bridges. Every building, tree and rock is a TINY miniature, like a detailed board-game or strategy-game overworld: dozens of them fill the map - cottages with terracotta roofs, domed halls with gold roofs, round stone towers, windmills, shrines, market stalls, docks with rowing boats, lighthouses, statues, wells, fenced vegetable plots, flower gardens, hedge mazes, small fortresses. Sandy dirt roads wind between them everywhere. No single landmark is big: nothing takes more than about one eighth of the map's width. THEME: burnt villages, crooked graveyards, cracked stone bridges over dark teal moats, collapsed walls, bell towers, dead trees, ember-lit windows, and at the top a large dark castle keep whose courtyard holds a broken rune-stone circle. Ash-grey stone, dull purple shadows and ember-orange accents. COMPOSITION: a TALL portrait map that the player scrolls from the bottom to the top. The MAIN ROAD is the path shown in the layout guide: a slightly wider sandy road that crosses bridges from island to island. Where the guide shows a circle, the main road opens into a small flat round sandy plaza, completely empty (the game places its own stage medallion exactly there); the nearby miniature site stands right beside the plaza, never on it. Besides the main road there are many smaller side roads, islands and settlements, so the world feels large and lived-in. Keep the density of small details high everywhere, with no large empty areas. Even, clear daylight; no fog, no clouds covering the map, no vignette, no text."
+		},
+		"marks": {
+			"kind": "icons",
+			"aspect": "landscape",
+			"names": [
+				"star_on",
+				"star_off",
+				"foot_todo",
+				"foot_done"
+			],
+			"prompt": "Exactly FOUR small fantasy game map markers in ONE horizontal row. Left to right: (1) EARNED STAR - a plump shiny golden five-pointed star with a warm inner glow, a bright highlight and a thin darker gold rim; (2) EMPTY STAR SLOT - exactly the same star shape and size but an empty dark slate-blue stone socket with an inner shadow, no glow; (3) FOOTPRINT, NOT YET WALKED - ONE single small boot footprint seen from directly above, toe pointing straight UP, a simple rounded boot-sole shape with a separate heel, painted as a soft pale cream-white print with a thin dark outline; (4) FOOTPRINT, WALKED - exactly the same single boot footprint, toe pointing straight UP, but bright glowing gold with a warm halo. Each piece is centred in its own space with a wide empty gap around it, drawn in a glossy hand-painted premium mobile-game style with a bold dark outline so it stays readable when shown very small on top of a busy, colourful world map. No letters, no numbers."
+		},
+		"extras": {
+			"kind": "icons",
+			"aspect": "landscape",
+			"names": [
+				"seal_clear",
+				"chest_closed",
+				"chest_ready",
+				"chest_open"
+			],
+			"prompt": "Exactly FOUR fantasy game UI pieces in ONE horizontal row with wide gaps, each centred in its own space, bold dark outline, glossy painted mobile-game style. Left to right: (1) VICTORY SEAL - a round red wax seal with a scalloped edge, stamped with a bold raised check-mark inside a laurel wreath, with two short red ribbon tails hanging below; (2) CLOSED TREASURE CHEST - a sturdy wooden chest with iron bands and a lock, lid shut, slightly dull; (3) READY TREASURE CHEST - the same chest, lid still shut, but trimmed with gold and surrounded by a bright golden glow and sparkles, clearly ready to be opened; (4) OPENED TREASURE CHEST - the same chest with the lid open, gold coins and a few gems visible inside, already collected and calm."
+		},
+		"flags": {
+			"kind": "icons",
+			"aspect": "landscape",
+			"names": [
+				"flag_open",
+				"flag_clear",
+				"flag_locked",
+				"flag_boss"
+			],
+			"prompt": "Exactly FOUR small STAGE-MARKER BANNERS for a fantasy game's world map, in ONE horizontal row, all drawn at the same scale. Each is a slim vertical wooden pole standing upright exactly in the middle of the piece on a small round stone base, with a short crossbar at the top from which a cloth banner hangs straight down, left-right symmetrical, ending in a swallow-tail; the whole piece is clearly taller than wide, seen from the front. Left to right: (1) OPEN STAGE - a bright sky-blue banner with a glowing cyan rune circle emblem and a silver trim, a small sparkle at the pole tip, fresh and inviting; (2) CLEARED STAGE - a rich red victory banner with gold trim and a golden laurel-and-star emblem, a small golden finial at the pole tip; (3) LOCKED STAGE - a dull grey-brown faded banner, slightly tattered, with a small iron padlock emblem, no glow; (4) BOSS STAGE - a slightly taller dark crimson and black banner with ragged edges, a horned monster-skull emblem with glowing red eyes, and iron spikes on the crossbar. Each piece is centred in its own space with a wide empty gap around it, drawn in a glossy hand-painted premium mobile-game style with a bold dark outline so it stays readable when shown very small on top of a busy, colourful world map. No letters, no numbers."
+		},
+		"frame_map": {
+			"kind": "ui",
+			"aspect": "landscape",
+			"frame": true,
+			"refs": [
+				"art/ui/raw/style/B_stone_parchment.png"
+			],
+			"prompt": "An EMPTY ORNATE WINDOW FRAME that will surround a fantasy world map inside a game menu: a landscape rectangle with slightly rounded corners. ONLY the border is drawn. The border is carved warm-grey castle stone with a worn gold inner trim line, exactly the same stone, gold and painting style as the UI in the attached style reference, so it belongs to the same UI kit. Each of the four corners has a chunky gold corner bracket holding one small round blue gem. The four straight edges between the corners are plain, even and identical along their whole length (same thickness everywhere, no ornaments, no gems, no cracks in the middle of the edges) so that they can be stretched. The border is thin: its thickness is about 5 percent of the frame's height. The WHOLE INSIDE of the frame is empty and filled with exactly the same flat pure green (#00FF00) as the background outside - nothing is drawn inside, no glass, no shadow, no map."
+		}
+	}
+}

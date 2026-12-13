@@ -1,0 +1,24 @@
+{
+	"_comment": "초상 규격 (tools/art/portrait_norm.py): 캔버스 · 발바닥 기준선 · 발바닥→두 눈 높이(feet_to_eye)가 모두 같다. 가로 가운데 = 발 가운데와 얼굴 가운데의 평균.",
+	"canvas": [
+		360,
+		420
+	],
+	"baseline": 412,
+	"tolerance_px": 3,
+	"heroes": [
+		"swordsman",
+		"mage",
+		"knight",
+		"berserker",
+		"lancer",
+		"paladin",
+		"assassin",
+		"priest",
+		"warlock",
+		"frost_witch",
+		"druid",
+		"pyromancer"
+	],
+	"feet_to_eye": 240
+}

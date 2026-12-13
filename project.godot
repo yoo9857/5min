@@ -16,6 +16,7 @@ DevReload="*res://core/dev_reload.gd"
 Events="*res://game/events.gd"
 GameDB="*res://game/game_db.gd"
 Profile="*res://game/app/profile.gd"
+Sfx="*res://game/audio/sfx.gd"
 
 [display]
 

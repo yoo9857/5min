@@ -3,7 +3,7 @@
 
   python tools/lint.py          # 위반이 있으면 종료 코드 1
 """
-import json, re, sys
+import csv, json, re, sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -12,6 +12,7 @@ CORE, GAME = ROOT / "core", ROOT / "game"
 GAME_SYMBOLS = ["Events", "GameDB", "Hud", "Player", "Monster", "Projectile", "MagicCircle", "WaveSpawner",
                 "SupplySchedule", "Profile", "UiTheme", "Routes", "Lobby", "Boot", "UpgradeSystem", "Visuals", "PlayerInput", "res://game"]
 errors = []
+WORLD_TYPES = ("world", "region", "faction", "hero", "character", "monster", "chapter", "story", "moc", "rule")
 
 
 def report(path: Path, line: int, rule: str, msg: str):
@@ -295,8 +296,200 @@ def lint_hero_rigs():
                         report(rig_path, 1, "hero-rig", f"'{cls}' {name} 프레임 {x}→{y} 무기 각도가 {step:.0f}도 튄다 → preview 로 보고 rig_fix.json 으로")
 
 
+def lint_ui_kits():
+    """UI 테두리 세트: prompts.json 의 목록 ↔ 그림 파일 ↔ kit.json ↔ 코드가 부르는 이름이 서로 맞아야 한다."""
+    base = ROOT / "art/ui"
+    spec_path = base / "prompts.json"
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    sets = {"lobby": ("kit", "kit", ""), "battle": ("battle_kit", "kit_battle", " --set battle")}
+    used = {"lobby": {}, "battle": {}}
+    for f in gd_files(GAME):
+        for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            for m in re.finditer(r'\b(battle_skin|battle_texture|_card_skin|skin_or|skin)\(\s*"(\w+)"', raw):
+                kit_set = "lobby" if m.group(1) in ("skin", "skin_or") else "battle"
+                used[kit_set].setdefault(m.group(2), (f, n))
+    for kit_set, (key, folder, flag) in sets.items():
+        fix = f"python tools/art/gen_ui.py generate{flag} 후 process{flag}"
+        meta_path = base / folder / "kit.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        for name, k in spec.get(key, {}).items():
+            if not (base / folder / f"{name}.png").exists() or name not in meta:
+                report(spec_path, 1, "ui-kit", f"{kit_set} 세트의 '{name}' 그림 또는 kit.json 항목이 없다 → {fix}")
+            elif meta[name].get("size") != k["size"] or [meta[name].get("margin_x"), meta[name].get("margin_y")] != k["margin_px"]:
+                report(meta_path, 1, "ui-kit", f"{kit_set} 세트의 '{name}' 크기 · 9분할 여백이 prompts.json 과 다르다 → python tools/art/gen_ui.py process{flag}")
+            if kit_set == "battle" and not k.get("use"):
+                report(spec_path, 1, "ui-kit", f"battle_kit '{name}' 에 use(어디에 쓰는지)가 없다. 안 쓰는 그림이면 지워라.")
+            if kit_set == "battle" and name not in used[kit_set]:
+                report(spec_path, 1, "ui-kit", f"battle_kit '{name}' 을 부르는 코드가 없다 (UiTheme.battle_skin / battle_texture). 안 쓰면 목록에서 지워라.")
+        for png in sorted((base / folder).glob("*.png")):
+            if png.stem not in spec.get(key, {}):
+                report(png, 1, "ui-kit", f"{kit_set} 세트 목록(prompts.json 의 {key})에 없는 그림. 목록에 넣거나 지워라.")
+        for name, (f, n) in used[kit_set].items():
+            if name not in spec.get(key, {}):
+                report(f, n, "ui-kit", f"'{name}' 은 {kit_set} 세트 목록(art/ui/prompts.json 의 {key})에 없는 테두리 이름. 목록에 추가하고 {fix}")
+
+
+def lint_story_art():
+    """이야기 화면 그림: 목록(art/story/prompts.json) ↔ 코드가 쓰는 이름 ↔ chapters.csv 의 지도 이름이 어긋나면 그림 대신 도형이 조용히 나온다.
+    원본(raw/)은 있는데 잘라 낸 그림이 없으면 process 를 안 돌린 것."""
+    spec_path = ROOT / "art/story/prompts.json"
+    if not spec_path.exists():
+        return
+    art = json.loads(spec_path.read_text(encoding="utf-8"))["art"]
+    sheets = {n: sheet for sheet, item in art.items() for n in item.get("names", [])}
+    maps = {n for n, item in art.items() if not item.get("names")}
+    code = " ".join(f.read_text(encoding="utf-8") for f in gd_files(GAME))
+    quoted = set(re.findall(r'"(\w+)"', code))
+    for name, sheet in sheets.items():
+        if name not in quoted:
+            report(spec_path, 1, "story-art", f"'{sheet}' 시트의 '{name}' 을 쓰는 코드가 없다 (StoryArt.tex). 안 쓰면 names 에서 지워라.")
+    for f in gd_files(GAME):
+        for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if "StoryArt.tex(" in raw and not raw.lstrip().startswith("##"):
+                for name in re.findall(r'"(\w+)"', raw[raw.index("StoryArt.tex("):]):
+                    if name not in sheets and name not in maps:
+                        report(f, n, "story-art", f"StoryArt.tex(\"{name}\") — art/story/prompts.json 에 없는 그림 이름.")
+    rows = [l for l in (ROOT / "data/source/chapters.csv").read_text(encoding="utf-8-sig").splitlines() if l.strip() and not l.startswith("#")]
+    import csv as _csv
+    for row in _csv.DictReader(rows):
+        if row.get("art") and row["art"] not in maps:
+            report(ROOT / "data/source/chapters.csv", 1, "story-art", f"챕터 '{row['id']}' 의 지도 '{row['art']}' 가 art/story/prompts.json 에 없다.")
+    base = ROOT / "art/story"
+    for name in list(sheets) + list(maps):
+        raw_name = sheets.get(name, name)
+        made = any((base / f"{name}{ext}").exists() for ext in (".png", ".jpg"))
+        if (base / "raw" / f"{raw_name}.png").exists() and not made:
+            report(spec_path, 1, "story-art", f"'{name}' 원본은 있는데 잘라 낸 그림이 없다 → python tools/art/gen_story.py process")
+
+
+def lint_world():
+    """세계관 볼트(docs/world) ↔ 게임 데이터: 설정집이 데이터와 따로 놀지 않게.
+    머리말 type · status, 끊어진 [[링크]], data: 표: id 가 실제 표에 있는지, 용사 · 마물 · 챕터마다 노트가 있는지, 스킬 id · 무기 이름이 도감에 있는지."""
+    vault = ROOT / "docs/world"
+    if not vault.exists():
+        return
+    def table(name):
+        lines = [l for l in (ROOT / "data/source" / f"{name}.csv").read_text(encoding="utf-8-sig").splitlines() if not l.startswith("#")]
+        return list(csv.DictReader(lines))
+    notes = {p.stem: p for p in sorted(vault.rglob("*.md"))}
+    covered = {}
+    for stem, path in notes.items():
+        text = path.read_text(encoding="utf-8")
+        head = re.match(r"---\n(.*?)\n---", text, re.S)
+        meta = dict(re.findall(r"^(\w+):\s*(.*)$", head.group(1), re.M)) if head else {}
+        if meta.get("type") not in WORLD_TYPES or meta.get("status") not in ("canon", "draft"):
+            report(path, 1, "world", f"머리말의 type({meta.get('type')}) · status({meta.get('status')})가 규칙에 없다 (docs/world/관리/작성 규칙.md)")
+        body = re.sub(r"```.*?```|`[^`]*`", "", text, flags=re.S)
+        for n, line in enumerate(body.splitlines(), 1):
+            for link in re.findall(r"\[\[([^\]|#\\]+)", line):
+                if link.strip() and link.strip() not in notes:
+                    report(path, n, "world", f"끊어진 링크 [[{link.strip()}]]")
+        if "템플릿" in stem:
+            continue
+        for name, ident in re.findall(r"(\w+)\.csv:\s*([a-z0-9_]+)", meta.get("data", "")):
+            if not (ROOT / "data/source" / f"{name}.csv").exists() or ident not in {r["id"] for r in table(name)}:
+                report(path, 1, "world", f"data 의 {name}.csv: {ident} 가 표에 없다")
+            covered.setdefault(name, set()).add(ident)
+    for name, what in (("classes", "용사"), ("monsters", "마물"), ("chapters", "챕터")):
+        for r in table(name):
+            if r["id"] not in covered.get(name, set()):
+                report(vault / "00 홈.md", 1, "world", f"{what} '{r['id']}' 의 노트가 없다 (머리말 data: {name}.csv: {r['id']}) → 관리/템플릿")
+    for stem, name, field in (("스킬 도감", "skills", "id"), ("무기 도감", "weapons", "name"), ("등불탑과 부품", "towers", "name"), ("등불탑과 부품", "hero_towers", "name")):
+        if stem not in notes:
+            report(vault / "00 홈.md", 1, "world", f"'{stem}' 노트가 없다")
+            continue
+        text = notes[stem].read_text(encoding="utf-8")
+        for r in table(name):
+            if r[field] not in text:
+                report(notes[stem], 1, "world", f"{name}.csv 의 '{r[field]}' 가 도감에 없다")
+
+
+def lint_portrait():
+    """용사 카드 초상 규격 (art/sprites/portraits/standard.json): 캔버스 · 발바닥 · 크기(발→눈 · 눈 사이) · 몸 가운데.
+    용사 표(classes.csv)의 모든 용사가 규격 목록에 있어야 하고, 초상이 규격대로 놓여 있어야 한다 (어긋나면 python tools/art/portrait_norm.py)."""
+    std_path = ROOT / "art/sprites/portraits/standard.json"
+    if not std_path.exists():
+        return
+    sys.path.insert(0, str(ROOT / "tools/art"))
+    import portrait_norm
+    std = json.loads(std_path.read_text(encoding="utf-8"))
+    ids = [r["id"] for r in csv.DictReader(l for l in (ROOT / "data/source/classes.csv").read_text(encoding="utf-8-sig").splitlines() if not l.startswith("#"))]
+    for cid in ids:
+        if cid not in std["heroes"]:
+            report(std_path, 1, "portrait", f"용사 '{cid}' 가 초상 규격 목록(heroes)에 없다 → 넣고 python tools/art/portrait_norm.py")
+    for cid, why in portrait_norm.check(std):
+        report(std_path, 1, "portrait", f"초상 '{cid}': {why}")
+
+
+def lint_i18n():
+    """글로벌 운영(docs/GLOBAL_OPS.md): 화면 코드에 한글을 직접 쓴 줄 수는 늘어나면 안 된다 (새 글자는 data/source/texts.csv + T.t).
+    지금 있는 줄 수는 tools/i18n_baseline.json 에 적어 두고, 옮길 때마다 줄인다 (줄었으면 기준을 낮추라고 알려 준다)."""
+    base_path = ROOT / "tools/i18n_baseline.json"
+    counts = {}
+    for f in gd_files(GAME):
+        n = 0
+        for raw in f.read_text(encoding="utf-8").splitlines():
+            code = raw.split("##")[0]
+            if "GameLog." in code or "check(" in code or "_fail(" in code or "push_" in code:
+                continue
+            if any(re.search("[가-힣]", lit) for lit in re.findall(r'"([^"]*)"', code)):
+                n += 1
+        if n:
+            counts[f.relative_to(ROOT).as_posix()] = n
+    total = sum(counts.values())
+    if not base_path.exists():
+        base_path.write_text(json.dumps({"total": total, "files": counts}, ensure_ascii=False, indent="	") + chr(10), encoding="utf-8")
+        return
+    base = json.loads(base_path.read_text(encoding="utf-8"))
+    for name, n in counts.items():
+        if n > int(base["files"].get(name, 0)):
+            report(ROOT / name, 1, "i18n", f"화면 코드의 한글 줄이 {base['files'].get(name, 0)} → {n} 로 늘었다. 새 글자는 data/source/texts.csv 에 넣고 T.t(\"키\") 로 부른다.")
+    if total < int(base["total"]):
+        print(f"  i18n: 한글 줄 {base['total']} → {total} 로 줄었다. tools/i18n_baseline.json 을 지우고 lint 를 다시 돌려 기준을 낮춰라.")
+
+
+def lint_texts():
+    """화면 글자 표(data/source/texts.csv)의 구조 문제 — 규칙 · 설명은 tools/texts.py (docs/TEXT_SYSTEM.md)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import texts
+    for rule, msg in texts.problems():
+        report(texts.TABLE, 1, "texts", f"({rule}) {msg}")
+
+
+def lint_sfx():
+    """효과음: 목록(data/config/sfx.json) ↔ 합성한 파일(art/audio/sfx) ↔ 코드에서 부르는 이름이 어긋나면 소리가 조용히 안 난다."""
+    spec_path = ROOT / "data/config/sfx.json"
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    out_dir = ROOT / spec["dir"].replace("res://", "")
+    used = {}
+    for f in gd_files(GAME):
+        for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            calls = "Sfx.play(" in raw or (f.name == "sfx.gd" and "play(" in raw and "func play" not in raw)
+            if calls:
+                for name in re.findall(r'"(\w+)"', raw[raw.index("play("):]):
+                    used.setdefault(name, (f, n))
+    for name in spec["sounds"]:
+        if not (out_dir / f"{name}.wav").exists():
+            report(spec_path, 1, "sfx", f"'{name}' 의 파일이 없다 → python tools/audio/gen_sfx.py")
+        if name not in used:
+            report(spec_path, 1, "sfx", f"'{name}' 을 트는 곳이 없다. 쓰지 않으면 목록에서 지워라.")
+    for name, (f, n) in used.items():
+        if name not in spec["sounds"]:
+            report(f, n, "sfx", f"'{name}' 은 효과음 목록(data/config/sfx.json)에 없다. 목록에 추가하고 gen_sfx.py 를 돌려라.")
+    for wav in out_dir.glob("*.wav"):
+        if wav.stem not in spec["sounds"]:
+            report(wav, 1, "sfx", "효과음 목록에 없는 파일. 목록에 넣거나 지워라.")
+
+
 def main():
     lint_sources()
+    lint_sfx()
+    lint_story_art()
+    lint_i18n()
+    lint_portrait()
+    lint_world()
+    lint_texts()
+    lint_ui_kits()
     lint_weapon_art()
     lint_anim_events()
     lint_hero_rigs()

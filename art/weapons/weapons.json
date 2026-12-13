@@ -17,12 +17,12 @@
 		"grip_from": "guard",
 		"source_md5": "0d2774143230bf70e905b07c61fa0f08",
 		"grip_ratio": 0.12,
+		"width": 1.0,
 		"handle_w": 83.0,
 		"handle": [
 			454,
 			646
-		],
-		"width": 1.0
+		]
 	},
 	"oak_staff": {
 		"held": "held/oak_staff.png",
@@ -42,12 +42,12 @@
 		"grip_from": "ratio",
 		"source_md5": "8d0fbc63f4ad3e221255ea846ebbac93",
 		"grip_ratio": 0.45,
+		"width": 1.0,
 		"handle_w": 61.0,
 		"handle": [
 			229,
 			635
-		],
-		"width": 1.0
+		]
 	},
 	"obsidian_greatsword": {
 		"held": "held/obsidian_greatsword.png",
@@ -67,12 +67,12 @@
 		"grip_from": "guard",
 		"source_md5": "22f71bd68a82f9c7e133d1b9cb8db2be",
 		"grip_ratio": 0.12,
+		"width": 1.0,
 		"handle_w": 44.0,
 		"handle": [
 			445,
 			620
-		],
-		"width": 1.0
+		]
 	},
 	"starlight_staff": {
 		"held": "held/starlight_staff.png",
@@ -97,6 +97,756 @@
 		"handle": [
 			234,
 			582
+		]
+	},
+	"knight_sword": {
+		"held": "held/knight_sword.png",
+		"glow": "held/knight_sword_glow.png",
+		"glow_pad": 40,
+		"size": [
+			214,
+			619
+		],
+		"grip": [
+			107.0,
+			495.0
+		],
+		"tip_y": 8,
+		"end_y": 610,
+		"axis_deg": -54.9,
+		"grip_from": "guard",
+		"source_md5": "759feb69356471e1b6d1207b18accbbf",
+		"grip_ratio": 0.12,
+		"width": 1.0,
+		"handle_w": 55.0,
+		"handle": [
+			430,
+			610
+		]
+	},
+	"royal_blade": {
+		"held": "held/royal_blade.png",
+		"glow": "held/royal_blade_glow.png",
+		"glow_pad": 40,
+		"size": [
+			234,
+			615
+		],
+		"grip": [
+			114.0,
+			495.5
+		],
+		"tip_y": 8,
+		"end_y": 606,
+		"axis_deg": -55.6,
+		"grip_from": "guard",
+		"source_md5": "0cda1321b2e7fb59540fe109b84aebf4",
+		"grip_ratio": 0.12,
+		"width": 1.0,
+		"handle_w": 51.0,
+		"handle": [
+			441,
+			606
+		]
+	},
+	"dawn_saber": {
+		"held": "held/dawn_saber.png",
+		"glow": "held/dawn_saber_glow.png",
+		"glow_pad": 40,
+		"size": [
+			276,
+			614
+		],
+		"grip": [
+			137.0,
+			499.5
+		],
+		"tip_y": 8,
+		"end_y": 605,
+		"axis_deg": -54.6,
+		"grip_from": "guard",
+		"source_md5": "97b0746b69d303337ee13747f19d9c7a",
+		"grip_ratio": 0.12,
+		"width": 1.0,
+		"handle_w": 56.0,
+		"handle": [
+			453,
+			605
+		]
+	},
+	"hand_axe": {
+		"held": "held/hand_axe.png",
+		"glow": "held/hand_axe_glow.png",
+		"glow_pad": 40,
+		"size": [
+			242,
+			622
+		],
+		"grip": [
+			122.0,
+			528.3
+		],
+		"tip_y": 8,
+		"end_y": 613,
+		"axis_deg": -51.9,
+		"grip_from": "ratio",
+		"source_md5": "c34588ddd06ea5e668ae2595293e1a78",
+		"grip_ratio": 0.14,
+		"width": 0.97,
+		"handle_w": 93.0,
+		"handle": [
+			194,
+			613
+		]
+	},
+	"bone_cleaver": {
+		"held": "held/bone_cleaver.png",
+		"glow": "held/bone_cleaver_glow.png",
+		"glow_pad": 40,
+		"size": [
+			265,
+			604
+		],
+		"grip": [
+			137.0,
+			512.0
+		],
+		"tip_y": 8,
+		"end_y": 595,
+		"axis_deg": -54.6,
+		"grip_from": "guard",
+		"source_md5": "3254f319959fbbed22d0467d9f554890",
+		"grip_ratio": 0.14,
+		"width": 1.0,
+		"handle_w": 79.0,
+		"handle": [
+			455,
+			595
+		]
+	},
+	"rage_axe": {
+		"held": "held/rage_axe.png",
+		"glow": "held/rage_axe_glow.png",
+		"glow_pad": 40,
+		"size": [
+			341,
+			559
+		],
+		"grip": [
+			171.0,
+			385.0
+		],
+		"tip_y": 8,
+		"end_y": 550,
+		"axis_deg": -58.2,
+		"grip_from": "guard",
+		"source_md5": "e8e5b8f715c1e8df6f491267d764c24d",
+		"grip_ratio": 0.14,
+		"width": 1.0,
+		"handle_w": 64.0,
+		"handle": [
+			292,
+			550
+		]
+	},
+	"iron_spear": {
+		"held": "held/iron_spear.png",
+		"glow": "held/iron_spear_glow.png",
+		"glow_pad": 40,
+		"size": [
+			122,
+			608
+		],
+		"grip": [
+			61.0,
+			374.4
+		],
+		"tip_y": 8,
+		"end_y": 599,
+		"axis_deg": -56.9,
+		"grip_from": "ratio",
+		"source_md5": "2fe490bd52c901adb40ad7b63f5319d3",
+		"grip_ratio": 0.38,
+		"width": 1.0,
+		"handle_w": 46.0,
+		"handle": [
+			228,
+			599
+		]
+	},
+	"tide_trident": {
+		"held": "held/tide_trident.png",
+		"glow": "held/tide_trident_glow.png",
+		"glow_pad": 40,
+		"size": [
+			221,
+			587
+		],
+		"grip": [
+			110.0,
+			387.0
+		],
+		"tip_y": 8,
+		"end_y": 578,
+		"axis_deg": -59.4,
+		"grip_from": "guard",
+		"source_md5": "313c2fde11c11492618267c33865a720",
+		"grip_ratio": 0.38,
+		"width": 1.0,
+		"handle_w": 56.0,
+		"handle": [
+			263,
+			578
+		]
+	},
+	"dragon_lance": {
+		"held": "held/dragon_lance.png",
+		"glow": "held/dragon_lance_glow.png",
+		"glow_pad": 40,
+		"size": [
+			156,
+			600
+		],
+		"grip": [
+			88.0,
+			432.0
+		],
+		"tip_y": 8,
+		"end_y": 591,
+		"axis_deg": -58.7,
+		"grip_from": "guard",
+		"source_md5": "41b0dbc2e31d5e69e393332dc4bfcb86",
+		"grip_ratio": 0.38,
+		"width": 0.87,
+		"handle_w": 51.0,
+		"handle": [
+			321,
+			591
+		]
+	},
+	"war_mace": {
+		"held": "held/war_mace.png",
+		"glow": "held/war_mace_glow.png",
+		"glow_pad": 40,
+		"size": [
+			276,
+			585
+		],
+		"grip": [
+			138.0,
+			496.5
+		],
+		"tip_y": 8,
+		"end_y": 576,
+		"axis_deg": -60.2,
+		"grip_from": "ratio",
+		"source_md5": "6376eacb9789900c43109f6e3d2f527f",
+		"grip_ratio": 0.14,
+		"width": 1.0,
+		"handle_w": 83.0,
+		"handle": [
+			231,
+			576
+		]
+	},
+	"sun_hammer": {
+		"held": "held/sun_hammer.png",
+		"glow": "held/sun_hammer_glow.png",
+		"glow_pad": 40,
+		"size": [
+			297,
+			554
+		],
+		"grip": [
+			149.0,
+			469.8
+		],
+		"tip_y": 8,
+		"end_y": 545,
+		"axis_deg": -61.3,
+		"grip_from": "ratio",
+		"source_md5": "6e7c8f9dfdcbf534dc96da912c11a09d",
+		"grip_ratio": 0.14,
+		"width": 1.0,
+		"handle_w": 79.0,
+		"handle": [
+			219,
+			545
+		]
+	},
+	"judgement": {
+		"held": "held/judgement.png",
+		"glow": "held/judgement_glow.png",
+		"glow_pad": 40,
+		"size": [
+			308,
+			566
+		],
+		"grip": [
+			157.0,
+			393.0
+		],
+		"tip_y": 8,
+		"end_y": 557,
+		"axis_deg": -58.1,
+		"grip_from": "guard",
+		"source_md5": "6b9eb19dab679fbfa819d58e04ed56d7",
+		"grip_ratio": 0.14,
+		"width": 1.0,
+		"handle_w": 58.0,
+		"handle": [
+			267,
+			557
+		]
+	},
+	"twin_dagger": {
+		"held": "held/twin_dagger.png",
+		"glow": "held/twin_dagger_glow.png",
+		"glow_pad": 40,
+		"size": [
+			226,
+			598
+		],
+		"grip": [
+			113.0,
+			464.0
+		],
+		"tip_y": 8,
+		"end_y": 589,
+		"axis_deg": -57.9,
+		"grip_from": "guard",
+		"source_md5": "a05a1c16ccc6a4e21d585a7a700a4134",
+		"grip_ratio": 0.18,
+		"width": 1.0,
+		"handle_w": 84.0,
+		"handle": [
+			388,
+			589
+		]
+	},
+	"venom_kris": {
+		"held": "held/venom_kris.png",
+		"glow": "held/venom_kris_glow.png",
+		"glow_pad": 40,
+		"size": [
+			268,
+			626
+		],
+		"grip": [
+			123.0,
+			533.5
+		],
+		"tip_y": 8,
+		"end_y": 617,
+		"axis_deg": -51.6,
+		"grip_from": "guard",
+		"source_md5": "5af757fa6327782d71f38191f9b225e3",
+		"grip_ratio": 0.18,
+		"width": 1.08,
+		"handle_w": 76.0,
+		"handle": [
+			489,
+			617
+		]
+	},
+	"shadow_fang": {
+		"held": "held/shadow_fang.png",
+		"glow": "held/shadow_fang_glow.png",
+		"glow_pad": 40,
+		"size": [
+			321,
+			595
+		],
+		"grip": [
+			167.0,
+			483.5
+		],
+		"tip_y": 8,
+		"end_y": 586,
+		"axis_deg": -58.2,
+		"grip_from": "guard",
+		"source_md5": "0547c919d21c3d6b4007777ee9d1b8e5",
+		"grip_ratio": 0.18,
+		"width": 1.1,
+		"handle_w": 69.0,
+		"handle": [
+			430,
+			586
+		]
+	},
+	"holy_wand": {
+		"held": "held/holy_wand.png",
+		"glow": "held/holy_wand_glow.png",
+		"glow_pad": 40,
+		"size": [
+			165,
+			586
+		],
+		"grip": [
+			84.0,
+			406.3
+		],
+		"tip_y": 8,
+		"end_y": 577,
+		"axis_deg": -58.6,
+		"grip_from": "ratio",
+		"source_md5": "9a681d774f25c3c332473a8edfd1299d",
+		"grip_ratio": 0.3,
+		"width": 1.0,
+		"handle_w": 63.0,
+		"handle": [
+			220,
+			577
+		]
+	},
+	"angel_rod": {
+		"held": "held/angel_rod.png",
+		"glow": "held/angel_rod_glow.png",
+		"glow_pad": 40,
+		"size": [
+			306,
+			563
+		],
+		"grip": [
+			160.0,
+			390.2
+		],
+		"tip_y": 8,
+		"end_y": 554,
+		"axis_deg": -61.2,
+		"grip_from": "ratio",
+		"source_md5": "005f7174514f2fe17beb278a0cee52ed",
+		"grip_ratio": 0.3,
+		"width": 1.0,
+		"handle_w": 71.0,
+		"handle": [
+			237,
+			554
+		]
+	},
+	"seraph_wand": {
+		"held": "held/seraph_wand.png",
+		"glow": "held/seraph_wand_glow.png",
+		"glow_pad": 40,
+		"size": [
+			364,
+			599
+		],
+		"grip": [
+			204.0,
+			434.0
+		],
+		"tip_y": 8,
+		"end_y": 590,
+		"axis_deg": -57.4,
+		"grip_from": "guard",
+		"source_md5": "8379404631a47de8e72bdf15f837eaf5",
+		"grip_ratio": 0.3,
+		"width": 1.0,
+		"handle_w": 59.0,
+		"handle": [
+			348,
+			590
+		]
+	},
+	"dark_staff": {
+		"held": "held/dark_staff.png",
+		"glow": "held/dark_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			184,
+			569
+		],
+		"grip": [
+			92.0,
+			448.5
+		],
+		"tip_y": 8,
+		"end_y": 560,
+		"axis_deg": -62.2,
+		"grip_from": "guard",
+		"source_md5": "261c6692474c13c11f926f70be3cf5fb",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 61.0,
+		"handle": [
+			342,
+			560
+		]
+	},
+	"skull_staff": {
+		"held": "held/skull_staff.png",
+		"glow": "held/skull_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			203,
+			558
+		],
+		"grip": [
+			100.0,
+			305.5
+		],
+		"tip_y": 8,
+		"end_y": 549,
+		"axis_deg": -64.5,
+		"grip_from": "ratio",
+		"source_md5": "fb5201fe351b780413f1cfc429157422",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 43.0,
+		"handle": [
+			208,
+			483
+		]
+	},
+	"void_scepter": {
+		"held": "held/void_scepter.png",
+		"glow": "held/void_scepter_glow.png",
+		"glow_pad": 40,
+		"size": [
+			207,
+			566
+		],
+		"grip": [
+			106.0,
+			309.9
+		],
+		"tip_y": 8,
+		"end_y": 557,
+		"axis_deg": -65.2,
+		"grip_from": "ratio",
+		"source_md5": "9fb07bd06b60d45e91f20b47662a3baa",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 42.0,
+		"handle": [
+			248,
+			493
+		]
+	},
+	"ice_wand": {
+		"held": "held/ice_wand.png",
+		"glow": "held/ice_wand_glow.png",
+		"glow_pad": 40,
+		"size": [
+			128,
+			587
+		],
+		"grip": [
+			62.0,
+			407.0
+		],
+		"tip_y": 8,
+		"end_y": 578,
+		"axis_deg": -60.1,
+		"grip_from": "ratio",
+		"source_md5": "4846caa82f92f6dc9ac3c4c7660116e8",
+		"grip_ratio": 0.3,
+		"width": 1.14,
+		"handle_w": 56.0,
+		"handle": [
+			181,
+			578
+		]
+	},
+	"snow_crystal": {
+		"held": "held/snow_crystal.png",
+		"glow": "held/snow_crystal_glow.png",
+		"glow_pad": 40,
+		"size": [
+			303,
+			555
+		],
+		"grip": [
+			155.0,
+			384.6
+		],
+		"tip_y": 8,
+		"end_y": 546,
+		"axis_deg": -64.9,
+		"grip_from": "ratio",
+		"source_md5": "74e56ba221e3061dec7dde90aee01ddf",
+		"grip_ratio": 0.3,
+		"width": 1.3,
+		"handle_w": 51.0,
+		"handle": [
+			243,
+			479
+		]
+	},
+	"glacier_heart": {
+		"held": "held/glacier_heart.png",
+		"glow": "held/glacier_heart_glow.png",
+		"glow_pad": 40,
+		"size": [
+			226,
+			563
+		],
+		"grip": [
+			116.0,
+			390.2
+		],
+		"tip_y": 8,
+		"end_y": 554,
+		"axis_deg": -64.1,
+		"grip_from": "ratio",
+		"source_md5": "db32ee8d8a66522d3f6b44ba1ca415c2",
+		"grip_ratio": 0.3,
+		"width": 1.0,
+		"handle_w": 52.0,
+		"handle": [
+			188,
+			554
+		]
+	},
+	"oak_branch": {
+		"held": "held/oak_branch.png",
+		"glow": "held/oak_branch_glow.png",
+		"glow_pad": 40,
+		"size": [
+			180,
+			563
+		],
+		"grip": [
+			104.0,
+			308.3
+		],
+		"tip_y": 8,
+		"end_y": 554,
+		"axis_deg": -65.7,
+		"grip_from": "ratio",
+		"source_md5": "45264f0188a8b67716820d2de8303c58",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 51.0,
+		"handle": [
+			222,
+			554
+		]
+	},
+	"bloom_staff": {
+		"held": "held/bloom_staff.png",
+		"glow": "held/bloom_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			177,
+			561
+		],
+		"grip": [
+			93.0,
+			389.0
+		],
+		"tip_y": 8,
+		"end_y": 552,
+		"axis_deg": -64.3,
+		"grip_from": "guard",
+		"source_md5": "a4b99e39d7880301d0a6d514d2064d13",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 53.0,
+		"handle": [
+			271,
+			552
+		]
+	},
+	"world_tree": {
+		"held": "held/world_tree.png",
+		"glow": "held/world_tree_glow.png",
+		"glow_pad": 40,
+		"size": [
+			208,
+			548
+		],
+		"grip": [
+			105.0,
+			300.0
+		],
+		"tip_y": 8,
+		"end_y": 539,
+		"axis_deg": -64.8,
+		"grip_from": "ratio",
+		"source_md5": "f6c48c4e65246f21b94bee78dbc20d1b",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 45.0,
+		"handle": [
+			269,
+			320
+		]
+	},
+	"ember_staff": {
+		"held": "held/ember_staff.png",
+		"glow": "held/ember_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			163,
+			555
+		],
+		"grip": [
+			80.0,
+			303.9
+		],
+		"tip_y": 8,
+		"end_y": 546,
+		"axis_deg": -64.0,
+		"grip_from": "ratio",
+		"source_md5": "a1c836a1fb25111b3eb96bd414071718",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 57.0,
+		"handle": [
+			161,
+			546
+		]
+	},
+	"phoenix_staff": {
+		"held": "held/phoenix_staff.png",
+		"glow": "held/phoenix_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			198,
+			559
+		],
+		"grip": [
+			104.0,
+			306.1
+		],
+		"tip_y": 8,
+		"end_y": 550,
+		"axis_deg": -63.4,
+		"grip_from": "ratio",
+		"source_md5": "a252a725ba8026071c237db142fd37e4",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 41.0,
+		"handle": [
+			260,
+			522
+		]
+	},
+	"inferno_core": {
+		"held": "held/inferno_core.png",
+		"glow": "held/inferno_core_glow.png",
+		"glow_pad": 40,
+		"size": [
+			194,
+			567
+		],
+		"grip": [
+			97.0,
+			310.5
+		],
+		"tip_y": 8,
+		"end_y": 558,
+		"axis_deg": -62.5,
+		"grip_from": "ratio",
+		"source_md5": "7010f7bd501b000759c8ea4610915e0c",
+		"grip_ratio": 0.45,
+		"width": 1.0,
+		"handle_w": 50.0,
+		"handle": [
+			171,
+			558
 		]
 	}
 }

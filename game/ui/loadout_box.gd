@@ -1,0 +1,112 @@
+## 무기 · 용사 상세 판에 같이 쓰는 "강화 · 스킬" 상자: 스킬 세 줄(종류 딱지 · 이름 · 설명, 아직 안 열린 것은 흐리게 "+N 강화에서 열림")
+## + [강화] 단추(값 · 재화 그림 · 필요한 중복). show_item(묶음, id) 로 채우고, 강화하면 enhanced(묶음, id, 새 단계).
+## 정보라 양피지 판 글자색(panel_label)을 쓰고, 단추는 실행이라 금 단추 (로비 테두리 규칙).
+class_name LoadoutBox
+extends VBoxContainer
+
+signal enhanced(pool: String, item: String, level: int)
+signal notice_requested(text: String)
+
+const ROW_HEIGHT := 30.0
+const TAG_FONT := 14
+const NAME_FONT := 19
+const DESC_FONT := 15
+const BUTTON_HEIGHT := 70.0
+const KIND_COLORS := { "passive": Color(0.55, 0.8, 1.0), "auto": Color(1.0, 0.78, 0.35) }
+const DIM := 0.45
+
+var enhance_button: Button
+var _pool := ""
+var _item := ""
+var _rows: VBoxContainer
+var _face: Dictionary = {}
+
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 6)
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override("separation", 2)
+	add_child(_rows)
+	enhance_button = UiTheme.button("", BUTTON_HEIGHT)
+	enhance_button.focus_mode = Control.FOCUS_NONE
+	enhance_button.pressed.connect(_on_enhance)
+	add_child(enhance_button)
+	_face = GachaPage.price_face(enhance_button, true)
+
+
+func show_item(pool: String, item: String) -> void:
+	_pool = pool
+	_item = item
+	refresh()
+
+
+func refresh() -> void:
+	if _rows == null or _item == "":
+		return
+	for old: Node in _rows.get_children():
+		_rows.remove_child(old)
+		old.queue_free()
+	var owner_def: Dictionary = GameDB.weapons.get(_item, {}) if _pool == "weapon" else GameDB.classes.get(_item, {})
+	for s: Dictionary in HeroSkills.of(owner_def, Enhance.level(_pool, _item)):
+		_rows.add_child(_skill_row(s))
+	var level := Enhance.level(_pool, _item)
+	if level >= Enhance.max_level():
+		GachaPage.set_price(_face, T.t("enhance.max"), T.t("enhance.level", [level]), "", UiTheme.INK)
+		enhance_button.disabled = true
+		return
+	var dupes := Enhance.dupes_needed(_pool, _item)
+	var title := "%s  %s → %s" % [T.t("enhance.button"), T.t("enhance.level", [level]), T.t("enhance.level", [level + 1])]
+	var cost := str(Enhance.cost(_pool, _item))
+	if dupes > 0:
+		cost = "%s · %s" % [cost, T.t("enhance.need_dupe", [dupes])]
+	var why := Enhance.check(_pool, _item)
+	GachaPage.set_price(_face, title, cost, "coins", UiTheme.INK if why == Enhance.OK else UiTheme.DANGER.darkened(0.4))
+	enhance_button.disabled = why == Enhance.ERR_LOCKED
+
+
+func _on_enhance() -> void:
+	var why := Enhance.run(_pool, _item)
+	match why:
+		Enhance.OK:
+			Sfx.play("supply")
+			_pop()
+			notice_requested.emit(T.t("enhance.done", [Enhance.level(_pool, _item)]))
+			enhanced.emit(_pool, _item, Enhance.level(_pool, _item))
+		Enhance.ERR_COINS:
+			Sfx.play("deny")
+			notice_requested.emit(T.t("enhance.short_coins"))
+		Enhance.ERR_DUPES:
+			Sfx.play("deny")
+			notice_requested.emit(T.t("enhance.short_dupes"))
+	refresh()
+
+
+func _skill_row(s: Dictionary) -> Control:
+	var def: Dictionary = s["def"]
+	var kind := str(def.get("kind", "auto"))
+	var open := bool(s["open"])
+	var line := HBoxContainer.new()
+	line.custom_minimum_size = Vector2(0, ROW_HEIGHT)
+	line.add_theme_constant_override("separation", 6)
+	line.modulate.a = 1.0 if open else DIM
+	var tag := UiTheme.label(" %s " % T.t("skill.kind." + kind), TAG_FONT, UiTheme.INK)
+	tag.add_theme_stylebox_override("normal", UiTheme.box(KIND_COLORS.get(kind, Color.WHITE), UiTheme.INK, 2, 2, 8))
+	tag.add_theme_constant_override("outline_size", 0)
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(tag)
+	var title := UiTheme.panel_label(HeroSkills.skill_name(str(s["id"])), NAME_FONT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	line.add_child(title)
+	var desc := UiTheme.panel_label(HeroSkills.skill_desc(str(s["id"])) if open else T.t("skill.locked", [int(s["unlock"])]), DESC_FONT, "dim")
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desc.clip_text = true
+	line.add_child(desc)
+	line.tooltip_text = HeroSkills.skill_desc(str(s["id"]))
+	return line
+
+
+func _pop() -> void:
+	enhance_button.pivot_offset = enhance_button.size * 0.5
+	enhance_button.scale = Vector2(1.1, 1.1)
+	enhance_button.create_tween().tween_property(enhance_button, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)

@@ -2,6 +2,8 @@
 ## 키 아트(art/concept/opening_a.png → 로비 배경 art/ui/lobby_bg.jpg)의 밤하늘 남보라 + 마법진 하늘색 + 금색 강조에서 색을 땄다.
 ## 그림 테두리(skin): art/ui/kit/<이름>.png + kit.json(9분할 여백)이 있으면 그 그림, 없으면 코드로 그린 둥근 상자.
 ## 이름: panel · button(금 입힌 주요) · button_dark(양피지 일반) · chip(재화·배지) · tab_cell / tab_cell_active(하단 탭 칸).
+## 전투 HUD 는 따로 뽑은 세트(art/ui/kit_battle/, battle_skin · battle_texture)를 쓴다: plate · key · card · pill · ring · map_frame · rampart(버튼 줄 뒤 성벽 바탕) · niche / niche_lit(설치 칸 벽감) · gate(묶음 교체 문) · 모달 창 dialog · ribbon · btn · btn_primary.
+## 세트 목록 · 지시문 · 쓰는 곳은 art/ui/prompts.json 의 battle_kit, 화면 배치는 docs/HUD_LAYOUT.md. 린트(ui-kit)가 그림 · kit.json · 코드가 부르는 이름을 맞춰 본다.
 ## 글꼴: art/fonts/Jua-Regular.ttf (SIL OFL, art/fonts/OFL.txt) + 두꺼운 외곽선. tools/art/gen_ui.py 로 만들거나 산 UI 팩을 같은 이름으로 넣는다.
 class_name UiTheme
 extends RefCounted
@@ -32,24 +34,26 @@ const FONT_PATH := "res://art/fonts/Jua-Regular.ttf"
 const SLIDER_THICKNESS := 5
 
 const KIT_DIR := "res://art/ui/kit/"
+const BATTLE_KIT_DIR := "res://art/ui/kit_battle/"
 const KIT_META_FILE := "kit.json"
 const HOVER_TINT := Color(1.12, 1.12, 1.12)
 const PRESSED_TINT := Color(0.82, 0.82, 0.86)
 const DISABLED_TINT := Color(0.5, 0.5, 0.58, 0.9)
 const SKIN_PADDING := 14
+## 눌린 상태 그림이 따로 있는 세트 조각 (art/ui/prompts.json kit 의 <이름>_pressed)
+const PRESSED_SKINS: Array[String] = ["button_pressed", "button_dark_pressed", "tab_cell_pressed"]
 ## 패널 그림 테두리 두께 대비 안쪽 여백 비율 (글자가 돌 테두리 위에 올라타지 않게)
 const PANEL_INSET := 0.95
 
-## kit.json 내용 (그림 이름 → { margin_x, margin_y }). 처음 쓸 때 한 번 읽는다 (Object 가 아니라 정적 보관해도 종료 때 새지 않음).
-static var _kit: Dictionary = {}
-static var _kit_loaded := false
+## 폴더 → kit.json 내용 (그림 이름 → { margin_x, margin_y }). 폴더마다 처음 쓸 때 한 번 읽는다 (Object 가 아니라 정적 보관해도 종료 때 새지 않음).
+static var _kits: Dictionary = {}
 ## 테두리 그림 폴더 (스타일 시안 비교처럼 다른 세트를 잠깐 끼울 때 use_kit 으로 바꾼다)
 static var kit_dir := KIT_DIR
 
 
 static func use_kit(dir: String) -> void:
 	kit_dir = dir if dir.ends_with("/") else dir + "/"
-	_kit_loaded = false
+	_kits.clear()
 
 
 ## 화면마다 새로 만든다 (Theme 을 정적으로 붙잡아 두면 앱 종료 때 해제되지 않은 객체로 남는다). 그림은 ResourceLoader 가 캐시.
@@ -57,19 +61,24 @@ static func get_theme() -> Theme:
 	return _build()
 
 
-## 그림 테두리 하나. 그림이 없으면 null → 부르는 쪽이 코드 모양으로 대신한다.
-static func skin(skin_name: String, tint: Color = Color.WHITE) -> StyleBoxTexture:
-	if not _kit_loaded:
-		_kit_loaded = true
-		var meta_path := kit_dir + KIT_META_FILE
+static func _kit_meta(dir: String) -> Dictionary:
+	if not _kits.has(dir):
+		var meta_path := dir + KIT_META_FILE
 		var meta: Variant = JsonIO.read(meta_path)["data"] if FileAccess.file_exists(meta_path) else null
-		_kit = meta if meta is Dictionary else {}
-	var path := kit_dir + skin_name + ".png"
-	if not _kit.has(skin_name) or not ResourceLoader.exists(path):
+		_kits[dir] = meta if meta is Dictionary else {}
+	return _kits[dir]
+
+
+## 그림 테두리 하나 (dir 을 비우면 지금 키트 폴더). 그림이 없으면 null → 부르는 쪽이 코드 모양으로 대신한다.
+static func skin(skin_name: String, tint: Color = Color.WHITE, dir: String = "") -> StyleBoxTexture:
+	var from := kit_dir if dir == "" else dir
+	var kit := _kit_meta(from)
+	var path := from + skin_name + ".png"
+	if not kit.has(skin_name) or not ResourceLoader.exists(path):
 		return null
 	var sb := StyleBoxTexture.new()
 	sb.texture = load(path) as Texture2D
-	var meta: Dictionary = _kit[skin_name]
+	var meta: Dictionary = kit[skin_name]
 	var mx := float(meta.get("margin_x", 0))
 	var my := float(meta.get("margin_y", 0))
 	sb.texture_margin_left = mx
@@ -82,16 +91,56 @@ static func skin(skin_name: String, tint: Color = Color.WHITE) -> StyleBoxTextur
 
 
 ## 그림 테두리가 있으면 그것, 없으면 코드 모양
+## 눌린 상태의 모습: 세트에 <이름>_pressed 그림이 있으면 그것(PRESSED_SKINS), 없으면 보통 그림을 어둡게
+static func pressed_skin(skin_name: String, fallback: StyleBox) -> StyleBox:
+	var sunk := skin(skin_name + "_pressed") if (skin_name + "_pressed") in PRESSED_SKINS else null
+	return sunk if sunk != null else skin_or(skin_name, fallback, PRESSED_TINT)
+
+
 static func skin_or(skin_name: String, fallback: StyleBox, tint: Color = Color.WHITE) -> StyleBox:
 	var sb := skin(skin_name, tint)
 	return sb if sb != null else fallback
 
 
+## 전투 HUD 세트의 그림 테두리 (없으면 코드 모양)
+static func battle_skin(skin_name: String, fallback: StyleBox, tint: Color = Color.WHITE) -> StyleBox:
+	var sb := skin(skin_name, tint, BATTLE_KIT_DIR)
+	return sb if sb != null else fallback
+
+
+## 전투 HUD 세트의 통짜 그림 (9분할 없이 그리는 둥근 기술 버튼 테). 없으면 null
+static func battle_texture(skin_name: String) -> Texture2D:
+	var path := BATTLE_KIT_DIR + skin_name + ".png"
+	return load(path) as Texture2D if _kit_meta(BATTLE_KIT_DIR).has(skin_name) and ResourceLoader.exists(path) else null
+
+
+## 그 언어의 글꼴: 기본 글꼴(한글 · 라틴) + 그 언어의 보조 글꼴들 (balance.json fonts.extra.<언어>, 없으면 기본 글꼴만).
+## 보조 글꼴을 붙이면 줄 높이가 그 글꼴만큼 커진다 → 필요한 언어에만 붙인다 (한국어 · 영어 화면의 배치는 그대로).
+## 일본어 · 중국어는 같은 한자를 다르게 그리므로 언어마다 보조 글꼴 순서가 다르다 (중국어 = 중국어 글꼴 먼저).
+## 없는 파일은 건너뛴다 (경고 한 번) → 글꼴이 하나도 없으면 엔진 기본 글꼴.
+static func font_for(locale: String) -> Font:
+	var base_path := str(GameDB.bal("fonts.base", FONT_PATH))
+	if not ResourceLoader.exists(base_path):
+		GameLog.warn_once("font:" + base_path, "UiTheme", "기본 글꼴 없음 '%s' → 엔진 기본 글꼴" % base_path)
+		return null
+	var font := FontVariation.new()
+	font.base_font = load(base_path) as Font
+	var extra: Dictionary = GameDB.bal("fonts.extra", {})
+	var paths: Array = extra.get(locale.get_slice("_", 0), [])
+	var chain: Array[Font] = []
+	for path: Variant in paths:
+		if ResourceLoader.exists(str(path)):
+			chain.append(load(str(path)) as Font)
+		else:
+			GameLog.warn_once("font:" + str(path), "UiTheme", "보조 글꼴 없음 '%s' → 그 글꼴의 글자는 네모로 나올 수 있다" % str(path))
+	font.fallbacks = chain
+	return font
+
+
 static func _build() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = FONT_SIZE
-	if ResourceLoader.exists(FONT_PATH):
-		t.default_font = load(FONT_PATH) as Font
+	t.default_font = font_for(TranslationServer.get_locale())
 	for type: String in ["Label", "Button", "CheckButton"]:
 		t.set_color("font_color", type, TEXT)
 		t.set_color("font_outline_color", type, INK)
@@ -102,7 +151,7 @@ static func _build() -> Theme:
 	t.set_color("font_focus_color", "Button", TEXT)
 	t.set_stylebox("normal", "Button", skin_or("button_dark", box(PANEL, PANEL_EDGE, 3)))
 	t.set_stylebox("hover", "Button", skin_or("button_dark", box(PANEL.lightened(0.08), ACCENT, 3), HOVER_TINT))
-	t.set_stylebox("pressed", "Button", skin_or("button_dark", box(PANEL.darkened(0.2), ACCENT, 3), PRESSED_TINT))
+	t.set_stylebox("pressed", "Button", pressed_skin("button_dark", box(PANEL.darkened(0.2), ACCENT, 3)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_stylebox("disabled", "Button", skin_or("button_dark", box(DISABLED, Color(0.35, 0.34, 0.45), 3), DISABLED_TINT))
 	var panel_skin := skin("panel")
@@ -126,7 +175,7 @@ static func _build() -> Theme:
 static func primary(b: Button) -> void:
 	b.add_theme_stylebox_override("normal", skin_or("button", box(GOLD, GOLD_DARK, 4)))
 	b.add_theme_stylebox_override("hover", skin_or("button", box(GOLD.lightened(0.12), GOLD_DARK, 4), HOVER_TINT))
-	b.add_theme_stylebox_override("pressed", skin_or("button", box(GOLD.darkened(0.15), GOLD_DARK, 4), PRESSED_TINT))
+	b.add_theme_stylebox_override("pressed", pressed_skin("button", box(GOLD.darkened(0.15), GOLD_DARK, 4)))
 	b.add_theme_stylebox_override("disabled", skin_or("button", box(DISABLED, GOLD_DARK, 4), DISABLED_TINT))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_color", INK)

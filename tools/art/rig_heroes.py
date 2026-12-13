@@ -35,7 +35,7 @@ PROMPTS = RAW / "body_prompts.json"
 BUILD = ROOT / "art/build"
 sys.path.insert(0, str(Path(__file__).parent))
 from slice_sprites import chroma_key  # noqa: E402
-from rig_sources import RUN_BASE, RUN_DIRS, RUN_SLOT, csv_rows, frame_paths, run_sets, sources_md5, starter_of, weapon_meta  # noqa: E402,F401
+from rig_sources import ATTACK_BASE, ATTACK_SLOT, RUN_BASE, RUN_DIRS, RUN_SLOT, attack_sets, csv_rows, frame_paths, run_sets, sources_md5, starter_of, weapon_meta  # noqa: E402,F401
 
 SRC_CANVAS = 1024
 SRC_SCALE = 2
@@ -1178,6 +1178,30 @@ def merge_runs(cls: str, meta: dict, rig: dict, out_dir: Path) -> None:
         print(f"   달리기 {direction} → {name} {numbers[0]}~{numbers[-1]} ({len(numbers)}장, {run['fps']}fps)")
 
 
+def merge_attacks(cls: str, meta: dict, rig: dict, out_dir: Path) -> None:
+    """검수를 통과한 방향 공격 세트(hero_attack.py build)를 몸 세트에 합친다: 프레임 ATTACK_BASE 부터, 애니메이션 attack_<방향> (hit · durations 포함).
+    ↘ 는 무장 프레임의 attack 그대로. merge_runs 가 세 자리 번호 그림을 먼저 지우므로 그 뒤에 부른다"""
+    for path in attack_sets(cls):
+        atk = json.loads(path.read_text(encoding="utf-8"))
+        direction = atk["dir"]
+        if not atk.get("pass"):
+            print(f"   !! 공격 {direction}: 검수 미달 → 합치지 않음 (hero_attack.py build {cls} {direction} 로 확인)")
+            continue
+        base = ATTACK_BASE + RUN_DIRS.index(direction) * ATTACK_SLOT
+        numbers = []
+        for i, f in enumerate(atk["frames"]):
+            n = base + i
+            save_rgba(load_rgba(path.parent / f"frame_{i:02d}.png"), out_dir / f"frame_{n}.png")
+            rig["frames"][str(n)] = f
+            numbers.append(n)
+        name = "attack" if direction == "down_right" else f"attack_{direction}"
+        meta["anims"][name] = {"frames": numbers, "fps": atk["fps"], "loop": False, "durations": atk["durations"], "hit": atk["hit"]}
+        own_head = [n for n, f in zip(numbers, atk["frames"]) if "head" not in f]
+        if own_head:
+            meta["keep_head"] = sorted(set(meta.get("keep_head", [])) | set(own_head))
+        print(f"   공격 {direction} → {name} {numbers[0]}~{numbers[-1]} ({len(numbers)}장, 타격 {atk['hit']}번째)")
+
+
 def process(cls: str) -> None:
     frames = frame_paths(cls)
     st = starter_of(cls)
@@ -1246,6 +1270,7 @@ def process(cls: str) -> None:
     if layered:
         save_portrait(cls, out_dir, rig)
     merge_runs(cls, meta, rig, out_dir)
+    merge_attacks(cls, meta, rig, out_dir)
     (out_dir / f"{cls}_body.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     rig["source_md5"] = sources_md5(cls)
     (out_dir / "rig.json").write_text(json.dumps(rig, ensure_ascii=False, indent="\t"), encoding="utf-8")

@@ -1,0 +1,386 @@
+﻿key,ko,en,ja,zh,note
+# 화면 글자 (docs/TEXT_SYSTEM.md): key = 코드가 부르는 이름(T.t), 언어 열 = balance.json locales, note = 번역하는 사람에게 주는 설명(어디에 나오나 · 값의 뜻 · 길이). chapter.<id>.<칸> · stage.<id>.<칸> 은 chapters.csv · stages.csv 의 글자를 언어별로 대신한다. %s · %d 는 값이 들어갈 자리 (언어마다 개수 · 순서가 같아야 한다 — lint texts). 빈 칸은 영어 → 한국어 순으로 대신 나온다 (python tools/texts.py status 로 빈 칸 확인)
+nav.character,캐릭터,Heroes,キャラ,角色,"하단 탭 (짧게, 4글자 안쪽)"
+nav.tower,타워,Towers,タワー,防御塔,하단 탭
+nav.battle,전투,Battle,バトル,战斗,하단 탭
+nav.weapon,무기,Weapons,武器,武器,하단 탭
+nav.gacha,뽑기,Summon,ガチャ,抽取,하단 탭
+top.settings,설정,Settings,設定,设置,상단 단추
+settings.title,설정,Settings,設定,设置,설정 창 제목
+settings.sound,소리,Sound,サウンド,声音,설정 묶음 제목
+settings.volume,소리 크기,Volume,音量,音量,
+settings.display,화면,Display,画面,画面,설정 묶음 제목
+settings.fps,부드러운 화면 (60프레임),Smooth display (60 FPS),なめらか表示（60FPS）,流畅画面（60帧）,"켜면 60프레임, 끄면 30프레임"
+settings.damage_numbers,피해 숫자 표시,Show damage numbers,ダメージ数値を表示,显示伤害数字,
+settings.controls,조작,Controls,操作,操作,설정 묶음 제목
+settings.vibration,진동,Vibration,振動,振动,
+settings.language,언어,Language,言語,语言,설정 묶음 제목
+settings.data,계정 · 데이터,Account & Data,アカウント・データ,账号与数据,설정 묶음 제목
+settings.reset,이야기 진행 초기화,Reset story progress,ストーリー進行をリセット,重置剧情进度,단추
+settings.reset_confirm,한 번 더 누르면 초기화돼요,Tap again to reset,もう一度押すとリセットされます,再按一次即可重置,단추 (확인 단계)
+settings.reset_done,이야기 진행을 초기화했어요,Story progress has been reset,ストーリー進行をリセットしました,剧情进度已重置,안내 글
+settings.close,닫기,Close,閉じる,关闭,단추
+settings.version,버전 %s,Version %s,バージョン %s,版本 %s,%s = 버전 번호
+lang.ko,한국어,한국어,한국어,한국어,언어 이름은 그 언어로 (번역하지 않는다)
+lang.en,English,English,English,English,언어 이름은 그 언어로
+story.start,%s 출전!,Start %s,%s 出撃！,%s 出战！,%s = 스테이지 번호 (1-3). 큰 금색 단추
+story.preparing,준비 중,Coming soon,準備中,敬请期待,닫힌 챕터의 출전 단추
+story.chapter_soon,준비 중인 이야기,Story coming soon,準備中の物語,故事筹备中,스테이지가 없는 챕터의 지도 가운데 글
+story.chapter_locked,앞 이야기를 끝내면 열려요,Finish the previous chapter to unlock,前の章をクリアすると解放されます,通关上一章后开启,닫힌 챕터의 지도 가운데 글
+story.plot,줄거리,Story,あらすじ,剧情,작은 단추 (짧게)
+story.stage,스테이지,Stage,ステージ,关卡,작은 단추 (짧게)
+story.chapter_tag, %d장 , Ch. %d , 第%d章 , 第%d章 ,%d = 챕터 번호. 작은 꼬리표 (앞뒤 빈칸 유지)
+story.first_reward,첫 클리어 보상  +%d 코인,First clear reward  +%d coins,初回クリア報酬  +%d コイン,首次通关奖励  +%d 金币,%d = 코인 수
+story.retry_stars,클리어 완료 · 별 3개에 도전!,Cleared - go for 3 stars!,クリア済み・星3つに挑戦！,已通关 · 挑战三星！,
+story.perfect,완벽 클리어!,Perfect clear!,パーフェクトクリア！,完美通关！,
+story.stars_total,모은 별  %d / %d,Stars  %d / %d,集めた星  %d / %d,已获得星星  %d / %d,"%d = 모은 별, 전체 별"
+story.chest_notice,별 보상 상자  +%d 코인,Star chest  +%d coins,星の宝箱  +%d コイン,星星宝箱  +%d 金币,%d = 코인 수. 안내 글
+story.unknown_foe,???,???,???,???,
+story.progress,%d / %d,%d / %d,%d / %d,%d / %d,상단 칩: 깬 스테이지 / 전체
+battle.stone,수호석,Stone,守護石,守护石,전투 중 체력 막대의 짧은 이름
+battle.defend,온빛 수호석을 지켜라!,Defend the Hearthlight Stone!,灯火の守護石を守れ！,守住暖光守护石！,전투 시작 목표
+battle.stone_lost,온빛 수호석이 깨졌다...,The Hearthlight Stone shattered...,灯火の守護石が砕けた…,暖光守护石碎了……,수호석 체력이 다했을 때의 패배 사유
+battle.stone_ready,차원결계 완성!,Barrier complete!,次元結界が完成！,次元结界已完成！,다섯 번째 고리가 켜지면 표시
+supply.title,보급 도착!,Supplies arrived!,補給到着！,补给送达！,전투 중 보급 창 제목
+wave.slimes,슬라임이 몰려온다!,Slimes incoming!,スライムが押し寄せる！,史莱姆来袭！,첫 웨이브
+wave.goblins,고블린 무리 등장!,Goblins incoming!,ゴブリンの群れだ！,哥布林成群来袭！,웨이브
+wave.elite,정예 몬스터 출현!,Elite incoming!,精鋭モンスター出現！,精英怪物出现！,웨이브
+wave.bats,사방에서 박쥐 떼가!,Bats from all sides!,四方からコウモリの群れ！,蝙蝠从四面袭来！,웨이브
+wave.swarm,대규모 웨이브!,Massive wave!,大群が押し寄せる！,大波敌人来袭！,웨이브
+wave.final,최후의 공세!,Final assault!,最後の猛攻！,最后的攻势！,웨이브
+wave.boss,보스 등장!,Boss incoming!,ボス出現！,首领出现！,보스 경고
+wave.all,사방에서 적 접근!,Enemies on all sides!,四方から敵が接近！,敌人从四面接近！,여러 관문 예고
+wave.from,%s에서 적 접근!,Enemies from %s!,%sから敵が接近！,敌人从%s接近！,%s = 관문 이름
+wave.next,다음 적 %s · %s,Next %s · %s,次の敵 %s · %s,下波 %s · %s,남은 시간과 몬스터 이름
+gate.north.name,북쪽 산길,North Pass,北の山道,北部山道,관문
+gate.west.name,서쪽 숲길,West Woods,西の森道,西部林道,관문
+gate.east.name,동쪽 강변,East Bank,東の川岸,东部河岸,관문
+gate.southwest.name,남서 늪지,SW Marsh,南西の沼地,西南沼泽,관문
+gate.south.name,남쪽 동굴,South Cave,南の洞窟,南部洞穴,관문
+monster.slime.name,슬라임,Slime,スライム,史莱姆,다음 적 예고
+monster.goblin.name,고블린,Goblin,ゴブリン,哥布林,다음 적 예고
+monster.orc_elite.name,오크 정예,Elite Orc,精鋭オーク,精英兽人,다음 적 예고
+monster.bat.name,박쥐,Bat,コウモリ,蝙蝠,다음 적 예고
+monster.golem_boss.name,고대 골렘,Ancient Golem,古代ゴーレム,远古魔像,보스 이름
+supply.choose,카드를 고르세요,Choose a card,カードを選んでください,请选择一张卡牌,보급 카드 선택 안내
+supply.auto,자동 선택,Auto-pick,自動選択,自动选择,시간 만료 시 받게 될 첫 카드에 붙이는 짧은 표식
+supply.countdown,%d초 후 첫 카드를 자동 선택해요,First card auto-picked in %ds,%d秒後に一番上のカードを自動選択,%d秒后自动选择第一张卡牌,%d = 자동 선택까지 남은 초
+result.clear,%s 클리어!,%s Clear!,%s クリア！,%s 通关！,%s = 스테이지 번호. 결과 창 제목
+result.star_goal,수호석 체력 %d%%  ·  별 %d개는 %d%% 이상,Stone HP %d%%  ·  %d stars at %d%% or more,守護石のHP %d%%  ·  星%dつは%d%%以上,守护石生命值 %d%%  ·  %d星需达到%d%%,"%d = 수호석 체력 비율, 목표 별 수, 그 별에 필요한 최소 비율"
+result.first_reward,첫 클리어 보상  +%s 코인,First clear reward  +%s coins,初回クリア報酬  +%s コイン,首次通关奖励  +%s 金币,%s = 코인 수 (천 단위 표기 포함)
+result.next,다음 이야기  %s %s,Next  %s %s,次の物語  %s %s,下一段故事  %s %s,"%s = 스테이지 번호, 스테이지 이름"
+result.continue,이야기 계속,Continue,物語を続ける,继续故事,단추
+result.retry,다시 하기,Retry,もう一度,再来一次,단추
+chapter.forest.name,숲 가장자리,The Forest Edge,森のはずれ,森林边缘,챕터 이름 (큰 금색 제목)
+chapter.forest.title,길 잃은 꼬마 용사들,The Lost Little Heroes,迷子のちびっこ勇者たち,迷路的小勇者们,챕터 부제
+chapter.forest.synopsis,"혼자 집에 돌아가는 졸업 시험 날, 잿안개가 숲길을 막았다. 귀환 마법진의 온빛 수호석을 5분만 지키면 차원결계가 완성되고 귀환길이 열린다!","To graduate, each hero must walk home alone. Ash fog blocks the trail! Guard the return circle's Hearthlight Stone for five minutes to complete the dimensional barrier and open the way back.",卒業試験は一人で家に帰ること。ところが灰の霧が森の道をふさいだ。帰還の魔法陣にある灯火の守護石を5分守れば、次元結界が完成して帰り道が開く！,毕业考试要求每个人独自走回家，可灰雾挡住了林间小路。只要守住回归魔法阵里的暖光守护石5分钟，次元结界就能成形，归途也会随之开启！,챕터 줄거리 (카드 3~4줄)
+chapter.pass.name,얼어붙은 고개,The Frozen Pass,凍てつく峠,冰封山口,
+chapter.pass.title,집이 아닌 곳,Not Home,家ではない場所,这里不是家,
+chapter.pass.synopsis,마법진이 데려다 준 곳은 집이 아니었다. 눈보라 치는 고개 위에서 두 번째 마법진이 희미하게 빛난다.,"The circle did not take them home. High on a snowbound pass, a second circle glows faintly.",魔法陣が連れてきた場所は家ではなかった。吹雪の峠の上で、二つ目の魔法陣がかすかに光っている。,魔法阵带他们来到的并不是家。风雪交加的山口上，第二座魔法阵微微发光。,
+chapter.castle.name,잿빛 성,The Ashen Castle,灰色の城,灰烬城堡,
+chapter.castle.title,꺼진 마법진의 주인,Master of the Dead Circles,消えた魔法陣の主,熄灭魔法阵的主人,
+chapter.castle.synopsis,"고개 아래로 불 꺼진 성이 보인다. 누가 귀환 마법진을 망가뜨렸는지, 답은 저 안에 있다.",Below the pass stands a castle with no lights. Whoever broke the return circles is inside.,峠の下に明かりの消えた城が見える。誰が帰還の魔法陣を壊したのか、答えはあの中にある。,山口下方是一座没有灯火的城堡。是谁破坏了回归魔法阵，答案就在里面。,
+stage.forest_1.name,깨어나는 마법진,The Waking Circle,目覚める魔法陣,苏醒的魔法阵,스테이지 이름 (카드 제목 한 줄)
+stage.forest_1.synopsis,생명나무 뿌리가 감싼 온빛 수호석이 반짝인다. 그 빛을 따라 슬라임이 몰려온다!,The Hearthlight Stone glows among the roots of the Tree of Life. Slimes swarm toward its light!,命の木の根に包まれた灯火の守護石が輝く。光に引かれてスライムが押し寄せる！,生命之树的根须环抱着暖光守护石。石头一亮，史莱姆就循光涌来！,스테이지 시나리오 (카드 2~3줄)
+stage.forest_2.name,슬라임 늪,Slime Swamp,スライムの沼,史莱姆沼泽,스테이지 이름 (카드 제목 한 줄)
+stage.forest_2.synopsis,"1분에 하나씩, 다섯 고리가 다 켜질 때까지 늪에서 쏟아지는 슬라임을 막자!",One ring lights up each minute. Hold off the swamp slimes until all five glow!,1分ごとに輪が一つずつ灯る。五つとも光るまで沼からわき出すスライムを食い止めよう！,每分钟点亮一道光环。挡住沼泽里涌出的史莱姆，直到五道光环全部亮起！,스테이지 시나리오 (카드 2~3줄)
+stage.forest_3.name,고블린의 북소리,Goblin Drums,ゴブリンの太鼓,哥布林的战鼓,스테이지 이름 (카드 제목 한 줄)
+stage.forest_3.synopsis,숲 너머에서 북소리가 울린다. 고블린 무리가 길을 따라 내려온다.,Drums echo beyond the trees. A goblin warband marches down the road.,森の向こうで太鼓が鳴りひびく。ゴブリンの群れが道を下ってくる。,森林那头传来鼓声。一群哥布林正沿着道路冲下来。,스테이지 시나리오 (카드 2~3줄)
+stage.forest_4.name,부서진 감시탑,The Broken Watchtower,壊れた見張り塔,破损的瞭望塔,스테이지 이름 (카드 제목 한 줄)
+stage.forest_4.synopsis,감시탑 벽에 다섯 고리 문장이 보인다. 그때 고블린 척후병이 뿔피리를 분다!,A crest of five rings marks the watchtower wall. A goblin scout sounds the horn!,見張り塔の壁に五つの輪の紋章がある。その時、ゴブリンの斥候が角笛を吹いた！,瞭望塔的墙上刻着五环纹章。就在这时，哥布林斥候吹响了号角！,스테이지 시나리오 (카드 2~3줄)
+stage.forest_5.name,다리 위의 그림자,Shadow on the Bridge,橋の上の影,桥上的黑影,스테이지 이름 (카드 제목 한 줄)
+stage.forest_5.synopsis,강 건너 다리에 커다란 그림자가 섰다. 정예 오크가 직접 나섰다.,A huge shadow stands on the bridge across the river. The orc elite has come in person.,川の向こうの橋に大きな影が立った。精鋭オークがみずから出てきた。,河对岸的桥上站着一个巨大的黑影。精英兽人亲自出马了。,스테이지 시나리오 (카드 2~3줄)
+stage.forest_6.name,강 건너 야영지,Camp Across the River,川向こうの野営地,河对岸的营地,스테이지 이름 (카드 제목 한 줄)
+stage.forest_6.synopsis,다리를 건너자 오크 야영지다. 잠에서 깬 정예들이 한꺼번에 몰려온다.,Past the bridge lies an orc camp. The elites wake and charge all at once.,橋を渡るとオークの野営地だ。目を覚ました精鋭たちが一斉に押し寄せる。,过了桥就是兽人营地。被惊醒的精英们一拥而上。,스테이지 시나리오 (카드 2~3줄)
+stage.forest_7.name,박쥐 떼의 밤,Night of the Bats,コウモリの夜,蝙蝠之夜,스테이지 이름 (카드 제목 한 줄)
+stage.forest_7.synopsis,해가 지자 하늘이 검게 물든다. 동굴에서 박쥐 떼가 쏟아져 나온다.,"As the sun sets, the sky turns black. Bats pour out of the cave.",日が沈むと空が黒く染まる。洞窟からコウモリの群れがあふれ出す。,太阳落山，天空一片漆黑。成群的蝙蝠从洞穴里涌出。,스테이지 시나리오 (카드 2~3줄)
+stage.forest_8.name,속삭이는 고목,The Whispering Tree,ささやく古木,低语的古树,스테이지 이름 (카드 제목 한 줄)
+stage.forest_8.synopsis,박쥐 떼가 날아오른다. 고목에 귀를 댄 모스가 외친다. “옛날엔 골렘이 수호석을 지켰대!”,Bats take flight. Moss listens to the old tree and gasps. “The golem used to guard the Stone!”,コウモリが舞い上がる。古木に耳を当てたモスが叫ぶ。「昔はゴーレムが守護石を守ってたんだって！」,蝙蝠成群飞起。莫斯把耳朵贴在古树上，惊呼道：“魔像以前守护着这块石头！”,스테이지 시나리오 (카드 2~3줄)
+stage.forest_9.name,쓰러진 돌기둥 길,Road of Fallen Pillars,倒れた石柱の道,倒塌石柱之路,스테이지 이름 (카드 제목 한 줄)
+stage.forest_9.synopsis,무언가 지나간 자리마다 돌기둥이 쓰러져 있다. 커다란 발자국이 마법진 쪽으로 이어진다.,Stone pillars lie toppled wherever it passed. Giant footprints lead toward the circle.,何かが通ったあとには石柱が倒れている。大きな足あとが魔法陣のほうへ続いている。,有什么东西经过的地方，石柱纷纷倒下。巨大的脚印一路通向魔法阵。,스테이지 시나리오 (카드 2~3줄)
+stage.forest_10.name,숲의 주인,Lord of the Forest,森の主,森林之主,스테이지 이름 (카드 제목 한 줄)
+stage.forest_10.synopsis,골렘 가슴에 새겨진 건 감시탑에서 본 다섯 고리 문장이다. 그런데 왜 수호석을 부수려는 걸까?,The golem bears the same five rings as the watchtower. Why is it trying to smash the Stone?,ゴーレムの胸に見張り塔と同じ五つの輪の紋章がある。どうして守護石を壊そうとするんだろう？,魔像胸前刻着瞭望塔上那枚五环纹章。它为什么要砸碎守护石？,스테이지 시나리오 (카드 2~3줄)
+lang.ja,日本語,日本語,日本語,日本語,언어 이름은 그 언어로
+lang.zh,简体中文,简体中文,简体中文,简体中文,언어 이름은 그 언어로
+part.base_oak.name,참나무 단,Oak Platform,オークの台,橡木底座,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_oak.desc,가볍고 단단해 공격이 조금 빨라짐,Light and sturdy - attacks a little faster,軽くて丈夫。攻撃が少し速くなる,轻巧坚固，攻击稍快,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_stone.name,성벽 돌 단,Rampart Stone Platform,城壁石の台,城墙石底座,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_stone.desc,높이 쌓아 더 멀리 봄,Built tall to see farther,高く積んで遠くまで見える,垒得更高，看得更远,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_crystal.name,마법 수정 단,Magic Crystal Platform,魔法水晶の台,魔法水晶底座,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_crystal.desc,수정이 공격을 증폭해 치명타,Crystals amplify attacks into critical hits,水晶が攻撃を増幅して会心が出る,水晶增幅攻击，触发暴击,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_fire.name,화염 석탑,Flame Spire,炎の石塔,烈焰石塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_fire.desc,용암 균열이 공격을 달굼,Lava cracks heat every attack,溶岩の亀裂が攻撃を熱する,熔岩裂缝让攻击更灼热,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_frost.name,서리 석탑,Frost Spire,氷の石塔,冰霜石塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_frost.desc,맞은 적이 얼어붙듯 느려짐,Enemies hit slow as if frozen,当たった敵が凍えるように遅くなる,被击中的敌人如冻结般减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_storm.name,폭풍 석탑,Storm Spire,嵐の石塔,风暴石塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_storm.desc,번개가 옆 적에게 튐,Lightning jumps to a nearby enemy,雷が隣の敵に飛ぶ,闪电会弹向旁边的敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_crossbow.name,석궁 포탑,Crossbow Turret,クロスボウ砲塔,弩炮塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_crossbow.desc,빠르게 연사,Rapid fire,すばやく連射,快速连射,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_cannon.name,대포 포탑,Cannon Turret,大砲砲塔,加农炮塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_cannon.desc,느리지만 범위 폭발,"Slow, but explodes over an area",遅いが範囲爆発,射速慢，但会范围爆炸,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_crystal.name,수정 광선포,Crystal Beam Cannon,水晶ビーム砲,水晶光束炮,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_crystal.desc,같은 적을 오래 쏠수록 강해지는 광선,A beam that grows stronger the longer it hits one enemy,同じ敵を撃ち続けるほど強くなるビーム,持续照射同一敌人越久越强的光束,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_chain.name,연쇄 룬,Chain Rune,連鎖のルーン,连锁符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_chain.desc,공격이 근처 적에게 한 번 더 튐,Attacks bounce once more to a nearby enemy,攻撃が近くの敵にもう一度飛ぶ,攻击会再弹向附近一个敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_blast.name,폭발 룬,Blast Rune,爆発のルーン,爆炸符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_blast.desc,맞은 자리 주변이 폭발,The area around the hit explodes,当たった場所のまわりが爆発,命中处周围发生爆炸,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_crit.name,치명 룬,Critical Rune,会心のルーン,暴击符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_crit.desc,큰 피해가 자주 터짐,Big hits land often,大ダメージがよく出る,更容易打出高额伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.dragon_breath.name,용의 숨결,Dragon's Breath,竜の息吹,龙之吐息,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.dragon_breath.desc,화염 대포의 폭발이 크게 번짐,The flame cannon's blast spreads wide,炎の大砲の爆発が大きく広がる,烈焰加农炮的爆炸大幅扩散,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.frost_beam.name,빙결 광선,Freezing Beam,氷結ビーム,冰结光束,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.frost_beam.desc,얼어붙은 적을 광선이 빠르게 녹임,The beam quickly melts frozen enemies,凍った敵をビームがすばやく溶かす,光束迅速融化被冻结的敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.thunder_volley.name,천둥 연사,Thunder Volley,雷の連射,雷霆连射,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.thunder_volley.desc,번개 화살이 줄줄이 튐,Lightning bolts chain one after another,雷の矢が次々と飛ぶ,闪电箭接连弹射,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+hero_tower.guardian.name,수호자의 탑,Guardian's Tower,守護者の塔,守护者之塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+tower.none,히어로 타워가 없어요,No hero tower yet,ヒーロータワーがありません,还没有英雄塔,타워 탭이 비었을 때
+tower.slot.base,받침,Base,土台,底座,"부위 이름 (탭 · 꼬리표, 짧게)"
+tower.slot.body,몸체,Body,本体,塔身,부위 이름
+tower.slot.weapon,무기,Weapon,武器,武器,부위 이름
+tower.slot.rune,룬,Rune,ルーン,符文,부위 이름
+tower.rarity.common,일반,Common,ノーマル,普通,"등급 (작은 단추, 짧게)"
+tower.rarity.rare,희귀,Rare,レア,稀有,등급
+tower.rarity.epic,영웅,Epic,エピック,史诗,등급
+tower.rarity.legend,전설,Legend,伝説,传说,등급
+tower.attack.single,단일,Single,単体,单体,공격 방식
+tower.attack.splash,범위 폭발,Splash,範囲爆発,范围爆炸,공격 방식
+tower.attack.beam,광선,Beam,ビーム,光束,공격 방식
+tower.attack.heal,회복,Heal,回復,治疗,공격 방식
+tower.attack.slow,둔화,Slow,鈍化,减速,공격 방식
+tower.element.fire,화염,Fire,炎,火焰,속성
+tower.element.frost,서리,Frost,氷,冰霜,속성
+tower.element.storm,폭풍,Storm,嵐,风暴,속성
+tower.stat.dps,초당 피해,DPS,秒間ダメージ,每秒伤害,능력치 이름 (좁은 칸)
+tower.stat.damage,공격력,Damage,攻撃力,攻击力,능력치 이름
+tower.stat.rate,초당 공격,Attacks/s,秒間攻撃,每秒攻击,능력치 이름
+tower.stat.range,사거리,Range,射程,射程,능력치 이름
+tower.trait.element,%s 속성,%s element,%s属性,%s属性,%s = 속성 이름
+tower.trait.chain,연쇄 +%d,Chain +%d,連鎖 +%d,连锁 +%d,%d = 더 맞는 적 수
+tower.trait.splash,폭발 %s칸,Blast %s,爆発 %sマス,爆炸 %s格,%s = 폭발 범위 (소수 한 자리)
+tower.trait.crit,치명 %s,Crit %s,会心 %s,暴击 %s,%s = 확률 (20%)
+tower.trait.slow,둔화 %s,Slow %s,鈍化 %s,减速 %s,%s = 비율 (35%)
+tower.trait.ramp,광선 가속 %s,Beam ramp %s,ビーム加速 %s,光束加速 %s,%s = 비율 (18%)
+tower.combo,조합: %s,Combo: %s,コンボ: %s,组合: %s,%s = 조합 이름. 금색 배지
+tower.badge.combo,조합,Combo,コンボ,组合,격자 칸의 작은 꼬리표 (2~5글자)
+tower.badge.on,장착,On,装備,已装,격자 칸의 작은 꼬리표 (2~3글자)
+tower.sort_label,정렬 %s,Sort %s,並び %s,排序 %s,%s = 정렬 방식 이름. 작은 단추
+tower.sort.recommend,추천,Best,おすすめ,推荐,정렬 방식 (짧게)
+tower.sort.rarity,등급,Rarity,レア度,品质,정렬 방식
+tower.sort.name,이름,Name,名前,名称,정렬 방식
+tower.filter.combo,조합만,Combos,コンボ,仅组合,걸러 보기 단추 (짧게)
+tower.empty,조건에 맞는 부품이 없어요,No parts match,条件に合うパーツがありません,没有符合条件的部件,걸러 본 결과가 비었을 때
+tower.sheet.equip,장착,Equip,装備する,装备,상세 판의 큰 단추
+tower.sheet.equipped,장착 중,Equipped,装備中,已装备,상세 판의 큰 단추 (이미 낀 부품)
+tower.sheet.close,닫기,Close,閉じる,关闭,상세 판 단추
+tower.sheet.forms,조합 완성: %s,Completes combo: %s,コンボ完成: %s,可完成组合: %s,%s = 조합 이름
+tower.preset,세트 %d,Set %d,セット%d,方案%d,%d = 조립 세트 번호 (1~3). 작은 알약 단추
+tower.auto,추천 장착,Auto equip,おすすめ装備,推荐装备,가진 부품으로 초당 피해가 가장 높게 맞추는 단추
+tower.combo_title,조합 완성!,COMBO COMPLETE!,コンボ完成！,组合完成！,"조합 완성 연출의 작은 제목 (띠 위쪽, 그 아래 조합 이름이 크게 찍힌다)"
+gacha.pool.character,캐릭터,Heroes,キャラ,角色,뽑기 탭 위쪽의 종류 칸 (짧게)
+gacha.pool.weapon,무기,Weapons,武器,武器,뽑기 종류 칸
+gacha.pool.part,타워 재료,Tower Parts,タワー素材,塔材料,뽑기 종류 칸 (특별 타워를 조립하는 부품)
+gacha.title.character,용사 소환,Hero Summon,勇者召喚,勇者召唤,뽑기 무대의 큰 제목
+gacha.title.weapon,무기 단조,Weapon Forge,武器鍛造,武器锻造,뽑기 무대의 큰 제목
+gacha.title.part,재료 발굴,Part Dig,素材発掘,材料发掘,뽑기 무대의 큰 제목
+gacha.sub.character,함께 버틸 용사를 불러와요,Call heroes to hold the line,共に耐える勇者を呼ぼう,召唤并肩坚守的勇者,뽑기 무대 제목 아래 한 줄
+gacha.sub.weapon,용사 전용 무기를 얻어요,Get hero-only weapons,勇者専用の武器を手に入れよう,获得勇者专属武器,뽑기 무대 제목 아래 한 줄
+gacha.sub.part,특별 타워를 조립할 부품을 얻어요,Get parts for special towers,特別タワーの部品を手に入れよう,获得组装特殊塔的部件,뽑기 무대 제목 아래 한 줄
+gacha.pull.one,1회 뽑기,1 Pull,1回引く,抽1次,뽑기 단추 (아래 줄에 값이 붙는다)
+gacha.pull.ten,%d회 뽑기,%d Pulls,%d回引く,抽%d次,%d = 한 번에 뽑는 횟수 (10)
+gacha.pull.free,무료,FREE,無料,免费,하루 한 번 무료일 때 값 자리에 나오는 글자 (짧게)
+gacha.pity,%s 확정까지 %d회,%s guaranteed in %d,%s確定まであと%d回,距必出%s还有%d次,%s = 등급 이름 · %d = 남은 횟수 (천장 막대 위)
+gacha.rates,확률 보기,Drop rates,確率を見る,查看概率,확률 표를 여는 알약 단추
+gacha.rates.title,%s 확률,%s drop rates,%s 提供割合,%s 概率公示,%s = 뽑기 종류 이름. 확률 표의 제목
+gacha.rates.rule,%s 등급은 늦어도 %d회 안에 반드시 나와요.,A %s item is guaranteed within %d pulls.,%sは%d回以内に必ず出ます。,%s品质最迟在%d次内必出。,%s = 등급 이름 · %d = 천장 횟수. 확률 표 아래 설명
+gacha.rates.free,종류마다 하루 한 번 무료로 뽑을 수 있어요.,One free pull per banner every day.,種類ごとに1日1回、無料で引けます。,每种每天可免费抽取1次。,확률 표 아래 설명
+gacha.owned,보유 %d,Owned %d,所持 %d,持有 %d,%d = 가진 개수 (무대의 대표 물건 아래 · 확률 표)
+gacha.new,NEW,NEW,NEW,新,처음 얻은 물건의 카드에 붙는 딱지 (아주 짧게)
+gacha.short.coins,코인이 모자라요,Not enough coins,コインが足りません,金币不足,뽑기 값이 모자랄 때 안내
+gacha.short.gems,보석이 모자라요,Not enough gems,ジェムが足りません,宝石不足,뽑기 값이 모자랄 때 안내
+gacha.result.ok,확인,OK,OK,确定,뽑기 결과 화면의 단추
+gacha.result.again,한 번 더,Again,もう一度,再来一次,뽑기 결과 화면의 단추 (아래 줄에 값이 붙는다)
+gacha.skip,화면을 누르면 건너뛰어요,Tap to skip,タップでスキップ,点击跳过,뽑기 연출 중 화면 아래 안내
+gacha.close,닫기,Close,閉じる,关闭,확률 표 닫기 단추
+class.swordsman.name,검사,Swordsman,剣士,剑士,용사 이름 (classes.csv)
+class.mage.name,마법사,Mage,魔法使い,法师,용사 이름 (classes.csv)
+weapon.training_sword.name,수련용 검,Training Sword,訓練用の剣,训练剑,무기 이름 (weapons.csv)
+weapon.oak_staff.name,참나무 지팡이,Oak Staff,オークの杖,橡木法杖,무기 이름 (weapons.csv)
+weapon.obsidian_greatsword.name,흑요석 대검,Obsidian Greatsword,黒曜石の大剣,黑曜石大剑,무기 이름 (weapons.csv)
+weapon.starlight_staff.name,별빛 지팡이,Starlight Staff,星明かりの杖,星光法杖,무기 이름 (weapons.csv)
+gacha.home.events,이벤트,Events,イベント,活动,뽑기 첫 화면의 구역 제목 · 이벤트 배너의 딱지
+gacha.home.list,뽑기 목록,Summons,ガチャ一覧,抽取列表,뽑기 첫 화면의 구역 제목
+gacha.event.free.title,매일 무료 뽑기,Daily Free Pull,毎日無料ガチャ,每日免费抽取,이벤트 이름 (배너의 큰 제목 · 이벤트 판)
+gacha.event.free.desc,종류마다 하루 한 번 무료,One free pull per banner a day,種類ごとに1日1回無料,每种每天免费1次,이벤트 설명 한 줄 (짧게)
+gacha.event.free.go,받기 %d/%d,Claim %d/%d,受け取る %d/%d,领取 %d/%d,이벤트 판의 단추. %d/%d = 오늘 남은 무료 횟수 / 종류 수
+gacha.event.reset,초기화까지 %s,Resets in %s,リセットまで %s,%s 后重置,%s = 남은 시간 (05:12:33)
+gacha.go,뽑으러 가기,Go summon,引きに行く,前往抽取,배너 아래의 알약 (짧게)
+gacha.back,목록,List,一覧,列表,무대 화면에서 첫 화면으로 돌아가는 칸 (아주 짧게)
+gacha.season,시즌,Season,シーズン,赛季,시즌 배너의 딱지 (짧게)
+gacha.season.left,종료까지 %d일,%d days left,あと%d日,剩余%d天,%d = 시즌이 끝나기까지 남은 날 수
+gacha.season.last,오늘 종료,Ends today,本日終了,今日结束,시즌 마지막 날
+gacha.season.next,다음 시즌 · %s · %d일 뒤,Next season · %s · in %d days,次のシーズン · %s · %d日後,下个赛季 · %s · %d天后,%s = 다음 시즌 이름 · %d = 시작까지 남은 날 수
+gacha.pickup,PICK UP,PICK UP,PICK UP,UP,이번 시즌에 확률이 오른 물건의 딱지 (아주 짧게)
+gacha.pickup.line,확률 UP · %s,Rate UP · %s,確率UP · %s,概率UP · %s,%s = 확률이 오른 물건 이름 (뽑기 목록 줄 · 무대)
+gacha.rates.pickup,%s: 이번 시즌 확률 %s배,%s: rate x%s this season,%s: 今シーズン確率%s倍,%s: 本赛季概率%s倍,확률 표 아래 설명. 첫 %s = 물건 이름 · 둘째 %s = 배수 (3)
+gacha.tap,눌러서 소환,Tap to summon,タップで召喚,点击召唤,뽑기 연출 처음에 마법진 아래에 나오는 안내 (짧게)
+season.harvest.name,수확의 달,Harvest Moon,収穫の月,丰收之月,뽑기 시즌 이름
+season.harvest.sub,황금 들판의 용사들,Heroes of the golden fields,黄金の野の勇者たち,金色原野的勇者,뽑기 시즌 한 줄 설명
+season.frost.name,서리 축제,Frost Festival,霜の祭典,霜雪祭典,뽑기 시즌 이름
+season.frost.sub,얼어붙은 밤의 마법,Magic of the frozen night,凍てつく夜の魔法,冰封之夜的魔法,뽑기 시즌 한 줄 설명
+season.ember.name,불꽃 대장간,Ember Forge,炎の鍛冶場,烈焰锻炉,뽑기 시즌 이름
+season.ember.sub,달아오른 강철의 계절,Season of glowing steel,燃える鋼の季節,炽热钢铁的季节,뽑기 시즌 한 줄 설명
+season.storm.name,폭풍 전선,Storm Front,嵐の前線,风暴前线,뽑기 시즌 이름
+season.storm.sub,번개를 부르는 탑,Towers that call lightning,雷を呼ぶ塔,召唤雷电的高塔,뽑기 시즌 한 줄 설명
+gacha.locked,뽑기에서 획득,Get from Summon,ガチャで入手,通过抽取获得,아직 얻지 못한 용사 · 무기 · 부품의 단추 글자 (장착 · 출전 단추 자리)
+class.knight.name,기사,Knight,騎士,骑士,용사 이름 (classes.csv)
+class.berserker.name,광전사,Berserker,狂戦士,狂战士,용사 이름 (classes.csv)
+class.lancer.name,창기사,Lancer,槍騎士,枪骑士,용사 이름 (classes.csv)
+class.paladin.name,성기사,Paladin,聖騎士,圣骑士,용사 이름 (classes.csv)
+class.assassin.name,암살자,Assassin,暗殺者,刺客,용사 이름 (classes.csv)
+class.priest.name,사제,Priest,司祭,祭司,용사 이름 (classes.csv)
+class.warlock.name,흑마법사,Warlock,黒魔術師,黑魔法师,용사 이름 (classes.csv)
+class.frost_witch.name,빙결술사,Frost Witch,氷結術師,冰结术士,용사 이름 (classes.csv)
+class.druid.name,드루이드,Druid,ドルイド,德鲁伊,용사 이름 (classes.csv)
+class.pyromancer.name,화염술사,Pyromancer,炎術師,炎术士,용사 이름 (classes.csv)
+weapon.knight_sword.name,기사의 장검,Knight's Longsword,騎士の長剣,骑士长剑,무기 이름 (weapons.csv)
+weapon.royal_blade.name,왕실 근위검,Royal Guard Blade,王宮近衛剣,王室近卫剑,무기 이름 (weapons.csv)
+weapon.dawn_saber.name,새벽의 성검,Dawnbreaker,暁の聖剣,破晓圣剑,무기 이름 (weapons.csv)
+weapon.hand_axe.name,손도끼,Hand Axe,手斧,手斧,무기 이름 (weapons.csv)
+weapon.bone_cleaver.name,뼈 가르개,Bone Cleaver,骨断ち,碎骨斧,무기 이름 (weapons.csv)
+weapon.rage_axe.name,분노의 쌍날도끼,Fury Greataxe,憤怒の双刃斧,怒焰双刃斧,무기 이름 (weapons.csv)
+weapon.iron_spear.name,쇠창,Iron Spear,鉄の槍,铁枪,무기 이름 (weapons.csv)
+weapon.tide_trident.name,파도 삼지창,Tide Trident,潮の三叉槍,潮汐三叉戟,무기 이름 (weapons.csv)
+weapon.dragon_lance.name,용기사의 창,Dragoon Lance,竜騎士の槍,龙骑士长枪,무기 이름 (weapons.csv)
+weapon.war_mace.name,전투 철퇴,War Mace,戦槌,战锤,무기 이름 (weapons.csv)
+weapon.sun_hammer.name,태양 망치,Sun Hammer,太陽の槌,太阳之锤,무기 이름 (weapons.csv)
+weapon.judgement.name,심판의 성망치,Hammer of Judgement,裁きの聖槌,审判圣锤,무기 이름 (weapons.csv)
+weapon.twin_dagger.name,단검,Dagger,短剣,短剑,무기 이름 (weapons.csv)
+weapon.venom_kris.name,독사 크리스,Venom Kris,毒蛇のクリス,毒蛇波刃,무기 이름 (weapons.csv)
+weapon.shadow_fang.name,그림자 송곳니,Shadow Fang,影の牙,暗影之牙,무기 이름 (weapons.csv)
+weapon.holy_wand.name,성수 완드,Holy Wand,聖水のワンド,圣水魔杖,무기 이름 (weapons.csv)
+weapon.angel_rod.name,천사의 홀,Angel Rod,天使の笏,天使权杖,무기 이름 (weapons.csv)
+weapon.seraph_wand.name,세라핌 완드,Seraph Wand,セラフのワンド,炽天使魔杖,무기 이름 (weapons.csv)
+weapon.dark_staff.name,어둠의 지팡이,Dark Staff,闇の杖,暗影法杖,무기 이름 (weapons.csv)
+weapon.skull_staff.name,해골 지팡이,Skull Staff,髑髏の杖,骷髅法杖,무기 이름 (weapons.csv)
+weapon.void_scepter.name,공허의 홀,Void Scepter,虚無の笏,虚空权杖,무기 이름 (weapons.csv)
+weapon.ice_wand.name,얼음 완드,Ice Wand,氷のワンド,寒冰魔杖,무기 이름 (weapons.csv)
+weapon.snow_crystal.name,눈꽃 결정봉,Snowflake Rod,雪華の杖,雪花晶杖,무기 이름 (weapons.csv)
+weapon.glacier_heart.name,빙하의 심장,Glacier Heart,氷河の心臓,冰川之心,무기 이름 (weapons.csv)
+weapon.oak_branch.name,참나무 가지,Oak Branch,樫の枝,橡树枝,무기 이름 (weapons.csv)
+weapon.bloom_staff.name,꽃피는 지팡이,Blooming Staff,花咲く杖,花开法杖,무기 이름 (weapons.csv)
+weapon.world_tree.name,세계수의 가지,World Tree Bough,世界樹の枝,世界树之枝,무기 이름 (weapons.csv)
+weapon.ember_staff.name,불씨 지팡이,Ember Staff,火種の杖,火种法杖,무기 이름 (weapons.csv)
+weapon.phoenix_staff.name,불사조 지팡이,Phoenix Staff,不死鳥の杖,凤凰法杖,무기 이름 (weapons.csv)
+weapon.inferno_core.name,겁화의 핵,Inferno Core,劫火の核,劫火之核,무기 이름 (weapons.csv)
+weapon_type.axe,도끼,Axe,斧,斧,무기 종류 이름
+weapon_type.spear,창,Spear,槍,枪,무기 종류 이름
+weapon_type.hammer,망치,Hammer,槌,锤,무기 종류 이름
+weapon_type.dagger,단검,Dagger,短剣,短剑,무기 종류 이름
+weapon_type.wand,완드,Wand,ワンド,魔杖,무기 종류 이름
+weapon.list,무기 목록 (%d),Weapons (%d),武器一覧 (%d),武器列表 (%d),%d = 무기 수. 무기 탭 목록 제목
+weapon.target,%s 에게 장착,Equip on %s,%s に装備,装备给 %s,%s = 지금 출전 용사 이름. 무기 탭 상세 판
+weapon.equip,장착,Equip,装備,装备,무기 탭 실행 단추
+weapon.unequip,해제,Unequip,外す,卸下,무기 탭 실행 단추 (장착 중인 무기)
+weapon.default,기본 무기,Default,初期装備,默认武器,무기 탭 실행 단추 (그 용사의 기본 무기를 보고 있을 때 — 누를 수 없음)
+weapon.tag,장착,ON,装備中,已装备,무기 카드 왼쪽 위 작은 딱지 (아주 짧게)
+weapon.any,모든 용사가 쓸 수 있어요 · 능력치만 바뀌어요,Any hero can use it · stats only,どの勇者でも装備可 · 能力値のみ,所有勇者均可装备 · 仅改变属性,무기 탭 상세 판 안내 한 줄
+weapon.no_change,능력치 변화 없음,No stat change,能力値の変化なし,属性无变化,무기 탭: 보정이 없는 무기
+gacha.voice.swordsman,딱 5분! 등은 내게 맡겨!,Five minutes? I've got your back!,5分だな！背中は任せろ！,五分钟？背后交给我！,검사 소환 대사 한 줄
+gacha.voice.mage,네 목소릴 따라 별을 건넜어!,Your call led me across the stars!,君の声をたどって星を渡ってきたよ！,我循着你的声音穿过了星海！,마법사 소환 대사 한 줄
+gacha.voice.knight,내 방패 뒤에 한 자리 비었어!,Room for one behind my shield!,僕の盾の後ろ、あと一人入れるよ！,我的盾牌后面还空着一个位置！,기사 소환 대사 한 줄
+gacha.voice.berserker,나보다 크게 외쳐 봐! 우오오!,Bet you can't outshout me! RAAH!,俺よりでかい声出せるか？うおお！,敢跟我比嗓门吗？嗷呜！,광전사 소환 대사 한 줄
+gacha.voice.lancer,내 창끝을 봐. 길이 열릴 거야.,Watch my spear clear a path.,この穂先を見て。道が開けるわ。,看我的枪尖为你开路。,창기사 소환 대사 한 줄
+gacha.voice.paladin,해가 져도 곁을 지킬게요.,I'll stay by you past sunset.,日が沈んでもおそばにいます。,日落后我也会守在你身边。,성기사 소환 대사 한 줄
+gacha.voice.assassin,쉿. 네 그림자에 숨을게.,Shh. I'll hide in your shadow.,しっ。君の影に隠れるよ。,嘘。我就藏在你的影子里。,암살자 소환 대사 한 줄
+gacha.voice.priest,손 줘요. 같이 기도해요.,Take my hand. Let's pray together.,私の手を取って。一緒に祈りましょう。,把手给我。我们一起祈祷吧。,사제 소환 대사 한 줄
+gacha.voice.warlock,저주? 넌 빼줄게. 아마도!,Hex you? I wouldn't. Probably!,呪い？君にはかけないよ。たぶんね！,诅咒？我会放过你的。大概吧！,흑마법사 소환 대사 한 줄
+gacha.voice.frost_witch,추워? ...손 잡아 줄까?,Cold? ...Want to hold hands?,寒いの？…手、つなぐ？,冷吗？…要牵手吗？,빙결술사 소환 대사 한 줄
+gacha.voice.druid,이 새가 네 어깨에 앉고 싶대!,My bird wants a shoulder ride!,この子、君の肩に乗りたいって！,小鸟说想站到你肩上！,드루이드 소환 대사 한 줄
+gacha.voice.pyromancer,봐! 네 목소리에 불꽃이 춤춰!,Look! My flames dance to your call!,見て！君の声に合わせて炎が踊るよ！,快看！火焰正随着你的声音起舞！,화염술사 소환 대사 한 줄
+gacha.inspect,카드를 눌러 용사 다시 보기,Tap a card to see your hero,カードをタップして勇者をもう一度見る,点击卡牌再次欣赏勇者,용사 결과 화면에서 무료로 다시 보기
+gacha.return,화면을 눌러 결과로 돌아가기,Tap to return to results,タップして結果に戻る,点击返回抽取结果,용사 다시 보기에서 돌아가기
+gacha.preview.greet,용사를 눌러 인사하기,Tap the hero to say hello,勇者をタップして挨拶,点击勇者打个招呼,용사 미리보기 터치 안내
+gacha.preview.item,눌러서 등장 확률 보기,Tap to see the drop rate,タップで出現確率を見る,点击查看出现概率,무기와 재료 미리보기 안내
+gacha.preview.rate,기본 등장 확률  %s,Base drop rate  %s,基本出現確率  %s,基础出现概率  %s,시즌 픽업을 반영한 확률 (천장 보장 제외)
+skill.sharp_edge.name,예리함,Keen Edge,鋭利,锋利,스킬 이름 (skills.csv)
+skill.sharp_edge.desc,공격력이 오른다,Raises attack,攻撃力アップ,提高攻击力,스킬 설명 한 줄 (skills.csv)
+skill.thick_skin.name,강철 피부,Iron Skin,鋼の肌,钢铁之躯,스킬 이름 (skills.csv)
+skill.thick_skin.desc,최대 체력이 오른다,Raises max HP,最大HPアップ,提高最大生命,스킬 설명 한 줄 (skills.csv)
+skill.quick_hands.name,재빠른 손,Quick Hands,素早い手,快手,스킬 이름 (skills.csv)
+skill.quick_hands.desc,공격이 빨라진다,Attacks faster,攻撃が速くなる,攻击更快,스킬 설명 한 줄 (skills.csv)
+skill.long_reach.name,긴 손,Long Reach,長い腕,长臂,스킬 이름 (skills.csv)
+skill.long_reach.desc,사거리가 늘어난다,Longer range,射程アップ,射程增加,스킬 설명 한 줄 (skills.csv)
+skill.swift_feet.name,가벼운 발,Swift Feet,軽い足,轻足,스킬 이름 (skills.csv)
+skill.swift_feet.desc,이동이 빨라진다,Moves faster,移動が速くなる,移动更快,스킬 설명 한 줄 (skills.csv)
+skill.piercing.name,관통,Piercing,貫通,贯穿,스킬 이름 (skills.csv)
+skill.piercing.desc,공격이 적을 하나 더 뚫는다,Hits pierce one more enemy,攻撃が1体多く貫通,攻击多贯穿1个敌人,스킬 설명 한 줄 (skills.csv)
+skill.multishot.name,갈래 사격,Split Shot,分裂射撃,分裂射击,스킬 이름 (skills.csv)
+skill.multishot.desc,한 번에 하나 더 쏜다,Fires one more shot,1発多く撃つ,多发射1发,스킬 설명 한 줄 (skills.csv)
+skill.whirl.name,회전 베기,Whirlwind,回転斬り,旋风斩,스킬 이름 (skills.csv)
+skill.whirl.desc,5번째 공격마다 주변을 크게 벤다,Every 5th attack slashes all around,5回攻撃ごとに周囲を斬る,每第5次攻击横扫周围,스킬 설명 한 줄 (skills.csv)
+skill.earth_slam.name,대지 강타,Earth Slam,大地強打,大地猛击,스킬 이름 (skills.csv)
+skill.earth_slam.desc,6초마다 땅을 내리쳐 주변에 피해,Slams the ground every 6s,6秒ごとに地面を叩く,每6秒猛击地面,스킬 설명 한 줄 (skills.csv)
+skill.fireball.name,화염구,Fireball,火球,火球,스킬 이름 (skills.csv)
+skill.fireball.desc,4번째 공격마다 가장 가까운 적에게 큰 불덩이,Every 4th attack hurls a fireball,4回攻撃ごとに火球,每第4次攻击发射火球,스킬 설명 한 줄 (skills.csv)
+skill.meteor.name,유성,Meteor,隕石,陨石,스킬 이름 (skills.csv)
+skill.meteor.desc,9초마다 유성이 떨어져 넓게 피해,A meteor falls every 9s,9秒ごとに隕石が落ちる,每9秒降下陨石,스킬 설명 한 줄 (skills.csv)
+skill.ring_shot.name,원형 사격,Ring Shot,円形射撃,环形射击,스킬 이름 (skills.csv)
+skill.ring_shot.desc,6번째 공격마다 둘레로 여러 발,Every 6th attack fires in a ring,6回攻撃ごとに全方位射撃,每第6次攻击环形射击,스킬 설명 한 줄 (skills.csv)
+skill.star_rain.name,별비,Star Rain,星の雨,星雨,스킬 이름 (skills.csv)
+skill.star_rain.desc,7초마다 별빛 탄을 사방으로,Star bolts in all directions every 7s,7秒ごとに星弾を全方位へ,每7秒向四周发射星弹,스킬 설명 한 줄 (skills.csv)
+skill.frost_nova.name,서리 파동,Frost Nova,霜の波動,霜冻新星,스킬 이름 (skills.csv)
+skill.frost_nova.desc,8초마다 주변 적을 느리게,Slows nearby foes every 8s,8秒ごとに周囲を鈍化,每8秒减速周围敌人,스킬 설명 한 줄 (skills.csv)
+skill.chill_touch.name,냉기 손길,Chill Touch,冷気の手,寒冰之触,스킬 이름 (skills.csv)
+skill.chill_touch.desc,3번째 공격마다 주변을 얼린다,Every 3rd attack chills nearby foes,3回攻撃ごとに周囲を凍らせる,每第3次攻击冰冻周围,스킬 설명 한 줄 (skills.csv)
+skill.second_wind.name,재기,Second Wind,再起,再起,스킬 이름 (skills.csv)
+skill.second_wind.desc,체력이 40% 아래면 크게 회복 (20초에 한 번),Big heal below 40% HP (once per 20s),HP40%以下で大回復(20秒に1回),生命低于40%时大量回复(每20秒1次),스킬 설명 한 줄 (skills.csv)
+skill.prayer.name,기도,Prayer,祈り,祈祷,스킬 이름 (skills.csv)
+skill.prayer.desc,10초마다 체력을 회복,Heals every 10s,10秒ごとに回復,每10秒回复生命,스킬 설명 한 줄 (skills.csv)
+skill.battle_cry.name,함성,Battle Cry,雄叫び,战吼,스킬 이름 (skills.csv)
+skill.battle_cry.desc,12초마다 4초간 공격이 빨라진다,Attack speed up for 4s every 12s,12秒ごとに4秒間攻撃加速,每12秒攻速提升4秒,스킬 설명 한 줄 (skills.csv)
+skill.bloodlust.name,피의 갈망,Bloodlust,血の渇望,嗜血,스킬 이름 (skills.csv)
+skill.bloodlust.desc,체력이 50% 아래면 5초간 광폭 (20초에 한 번),Frenzy for 5s below 50% HP (once per 20s),HP50%以下で5秒狂乱(20秒に1回),生命低于50%时狂暴5秒(每20秒1次),스킬 설명 한 줄 (skills.csv)
+skill.holy_light.name,성광,Holy Light,聖光,圣光,스킬 이름 (skills.csv)
+skill.holy_light.desc,6번째 공격마다 빛이 터져 주변에 피해,Every 6th attack bursts holy light,6回攻撃ごとに聖光が弾ける,每第6次攻击爆发圣光,스킬 설명 한 줄 (skills.csv)
+skill.lightning.name,번개,Lightning,雷撃,闪电,스킬 이름 (skills.csv)
+skill.lightning.desc,5초마다 가장 가까운 적에게 번개,Lightning on the nearest foe every 5s,5秒ごとに最寄りの敵へ雷,每5秒雷击最近敌人,스킬 설명 한 줄 (skills.csv)
+skill.thorns.name,가시 덩굴,Thorn Vines,茨のつる,荆棘藤,스킬 이름 (skills.csv)
+skill.thorns.desc,4초마다 가시가 솟아 주변에 피해,Thorns erupt around you every 4s,4秒ごとに茨が生える,每4秒荆棘爆发,스킬 설명 한 줄 (skills.csv)
+skill.shadow_step.name,그림자 일격,Shadow Strike,影の一撃,暗影一击,스킬 이름 (skills.csv)
+skill.shadow_step.desc,4번째 공격마다 급소를 노린 일격,Every 4th attack is a vital strike,4回攻撃ごとに急所攻撃,每第4次攻击致命一击,스킬 설명 한 줄 (skills.csv)
+skill.void_burst.name,공허 폭발,Void Burst,虚無爆発,虚空爆发,스킬 이름 (skills.csv)
+skill.void_burst.desc,8초마다 공허가 터져 넓게 피해,Void bursts widely every 8s,8秒ごとに虚無が爆発,每8秒虚空爆发,스킬 설명 한 줄 (skills.csv)
+enhance.button,강화,Enhance,強化,强化,강화 단추
+enhance.max,최대 강화,MAX,最大強化,已满级,더 올릴 수 없을 때 단추 글자
+enhance.level,+%d,+%d,+%d,+%d,%d = 강화 단계 (이름 옆)
+enhance.need_dupe,중복 %d개 필요,Needs %d duplicate,重複 %d個必要,需要%d个重复,%d = 이번 강화에 드는 같은 물건 수
+enhance.short_coins,코인이 모자라요,Not enough coins,コインが足りません,金币不足,강화 값이 모자랄 때
+enhance.short_dupes,같은 것이 더 필요해요 (뽑기에서),Need more duplicates (Summon),重複が足りません (ガチャで),需要更多重复 (抽取获得),강화에 필요한 중복이 모자랄 때
+enhance.done,+%d 강화 성공!,Enhanced to +%d!,+%d 強化成功!,强化至+%d!,%d = 새 강화 단계
+skill.kind.passive,패시브,Passive,パッシブ,被动,스킬 종류 딱지 (짧게)
+skill.kind.auto,자동,Auto,自動,自动,스킬 종류 딱지 (짧게)
+skill.locked,+%d 강화에서 열림,Unlocks at +%d,+%dで解放,+%d解锁,%d = 이 스킬이 열리는 강화 단계
+class.swordsman.hero,리오,Rio,リオ,里奥,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.mage.hero,미아,Mia,ミア,米娅,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.knight.hero,테오,Theo,テオ,提奥,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.berserker.hero,비요,Bjo,ビヨ,比约,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.lancer.hero,세라,Sera,セラ,塞拉,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.paladin.hero,솔라,Sola,ソラ,索拉,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.assassin.hero,카이,Kai,カイ,凯,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.priest.hero,엘린,Elin,エリン,艾琳,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.warlock.hero,녹스,Nox,ノクス,诺克斯,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.frost_witch.hero,네바,Neva,ネヴァ,涅瓦,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.druid.hero,모스,Moss,モス,莫斯,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.pyromancer.hero,피아,Pia,ピア,皮娅,용사의 이름 (docs/world/인물/용사). 캐릭터 탭 상세
+class.swordsman.bio,밀 농가의 막내. 겁이 나면 말이 많아진다.,The youngest of a wheat farm. Talks more when scared.,麦農家の末っ子。怖いと口数が増える。,麦农家的老幺。一害怕话就多。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.mage.bio,약초집 손녀. 마법진 글자를 읽는 유일한 아이.,A herbalist's granddaughter. The only one who can read the circles.,薬草屋の孫娘。魔法陣の文字が読める唯一の子。,药草铺的孙女。唯一能读懂魔法阵文字的孩子。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.knight.bio,문지기의 아들. 언제나 맨 마지막에 마법진에 오른다.,A gatekeeper's son. Always the last to step onto the circle.,門番の息子。いつも最後に魔法陣に乗る。,守门人的儿子。总是最后一个踏上魔法阵。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.berserker.bio,대장간 집 아들. 배가 고플수록 강해진다.,A blacksmith's son. Gets stronger the hungrier he is.,鍛冶屋の息子。お腹がすくほど強くなる。,铁匠的儿子。越饿越强。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.lancer.bio,폭풍 절벽의 전령. 바람으로 길을 읽는다.,A courier of the storm cliffs. Reads the road by the wind.,嵐の崖の伝令。風で道を読む。,风暴悬崖的信使。凭风辨路。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.paladin.bio,종지기의 딸. 쓰러진 몬스터에게도 잘 자라고 인사한다.,A bell-ringer's daughter. Says good night even to fallen monsters.,鐘つきの娘。倒れたモンスターにもおやすみを言う。,敲钟人的女儿。连倒下的怪物也会道声晚安。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.assassin.bio,고향을 말하지 않는 아이. 모닥불 곁에는 꼭 있다.,Never says where home is. Always there by the campfire.,故郷を語らない子。焚き火のそばには必ずいる。,从不提起故乡。篝火旁却总有他。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.priest.bio,고개 대피소지기의 딸. 포기라는 말을 모른다.,Daughter of the pass shelter keepers. Does not know the word quit.,峠の避難小屋の娘。あきらめるという言葉を知らない。,山口避难屋人家的女儿。不知道放弃二字。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.warlock.bio,금지된 책을 읽은 장난꾸러기. 안개가 무섭지 않다.,A prankster who read the forbidden books. The fog does not scare him.,禁じられた本を読んだいたずらっ子。霧が怖くない。,读过禁书的捣蛋鬼。不怕迷雾。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.frost_witch.bio,서리 축제의 등 켜는 아이. 차가워 보여도 목도리를 내준다.,The lamp-lighter of the Frost Festival. Looks cold but lends her scarf.,霜祭りの灯をともす子。冷たく見えてマフラーを貸す。,霜雪节的点灯人。看着冷淡却会借出围巾。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.druid.bio,숲지기의 아들. 어깨의 새 콩과 늘 함께다.,A forest warden's son. Never without Bean the bird on his shoulder.,森番の息子。肩の小鳥マメといつも一緒。,守林人的儿子。肩上的小鸟豆豆形影不离。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"
+class.pyromancer.bio,화로지기의 딸. 불을 꺼뜨려 본 적이 없다.,A hearth-keeper's daughter. Has never let a fire go out.,炉番の娘。火を消したことがない。,守炉人的女儿。从没让火熄灭过。,"용사 한 줄 소개 (docs/world/인물/용사). 캐릭터 탭 상세, 두 줄 안"

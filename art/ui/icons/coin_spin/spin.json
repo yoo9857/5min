@@ -1,0 +1,14 @@
+{
+	"frames": 8,
+	"fps": 12,
+	"drawn": 5,
+	"widths": [
+		235,
+		187,
+		144,
+		103,
+		55
+	],
+	"turning": true,
+	"loop": true
+}

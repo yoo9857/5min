@@ -1,0 +1,146 @@
+{
+	"_comment": "뽑기 화면 그림 (tools/art/gen_gacha.py generate|process). banners = 캐러셀 배너 (왼쪽은 글자 자리로 비워 둔 가로 그림 → art/gacha/<이름>.jpg, 이름: season_<시즌 id> · pool_<묶음> · free). pieces = 초록 배경에서 오려 내는 조각 (→ art/gacha/<이름>.png: card_back 카드 뒷면, circle 마법진). 게임(GachaCarousel · GachaReveal · GachaStage)은 그림이 있으면 그림, 없으면 코드 도형. glows = 검은 배경에 그린 빛나는 그림 (밝기 → 투명도로 바꿔 옅은 빛까지 살린다, 흰 · 하늘빛으로 그려 게임이 색을 입힌다): circle_outer · circle_mid · circle_core = 바닥 마법진 세 겹 (따로 돌린다). raw/circle_ref.png = 사용자가 준 화풍 참고(출처 모름 — 게임 · 배포에 쓰지 않음, git 제외).",
+	"banner_style": "A WIDE game event banner illustration in exactly the same hand-painted cartoon style as the reference images (bold dark outlines, chunky rounded shapes, saturated colours, soft cel shading). COMPOSITION RULE: the LEFT 45% of the picture is calm, dark, empty background only (deep navy night colour fading darker toward the left edge) with NO characters, NO objects and NO bright spots - it is reserved for UI text. The subject is LARGE on the RIGHT half, cropped by the bottom edge. No text, no letters, no numbers, no logos, no UI, no frame, no border. ",
+	"banners": {
+		"season_frost": {
+			"refs": [
+				"art/sprites/mage_body/portrait.png",
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: the pink-haired mage girl from the first reference (purple hat with a gold star, long braid, purple robe, wooden staff with a cyan crystal) casting ice magic with a confident smile. Around her: big snowflakes, floating ice crystals, a frozen night sky with a soft aurora, tiny festival lanterns. Icy blue and white palette with her purple and pink as accents."
+		},
+		"season_ember": {
+			"refs": [
+				"art/sprites/swordsman_body/portrait.png",
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: the knight swordsman hero from the first reference (same helmet, armour and colours) raising a huge glowing obsidian greatsword with orange ember runes, standing in front of a blazing forge. Around him: flying sparks, embers, molten metal glow. Hot orange and red palette against the dark navy."
+		},
+		"season_harvest": {
+			"refs": [
+				"art/sprites/swordsman_body/portrait.png",
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: the brown-haired swordsman boy from the first reference (blue cape, short sword, leather belt) cheerfully lifting his sword over a golden wheat field at dusk under a huge harvest moon, autumn leaves swirling, pumpkins and a wooden fence. Warm gold, amber and orange palette."
+		},
+		"season_storm": {
+			"refs": [
+				"art/sprites/mage_body/portrait.png",
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: the pink-haired mage girl from the first reference (purple star hat, braid, purple robe, crystal staff) calling down purple lightning from a storm, standing in front of a stone defence tower crackling with electric blue arcs, wind blowing her cape and braid, rain streaks and dark storm clouds. Violet and electric blue palette."
+		},
+		"pool_character": {
+			"refs": [
+				"art/sprites/mage_body/portrait.png",
+				"art/sprites/swordsman_body/portrait.png"
+			],
+			"prompt": "Subject: the two heroes from the references standing back to back in heroic poses - the brown-haired swordsman boy with the blue cape and short sword, and the pink-haired mage girl with the purple star hat and crystal staff - on a glowing golden summoning circle, warm gold light rays rising behind them. Gold and warm palette."
+		},
+		"pool_weapon": {
+			"refs": [
+				"art/weapons/obsidian_greatsword.png",
+				"art/weapons/starlight_staff.png",
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: a sturdy blacksmith anvil with the dark obsidian greatsword and the starlight crystal staff from the references crossed above it, a hammer resting on the anvil, bright sparks flying, forge fire glow. Orange and ember palette."
+		},
+		"pool_part": {
+			"refs": [
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: a fantasy defence tower being assembled by magic - a round stone base with cyan crystals, a stone tower body, a crossbow turret and a glowing round rune disc floating one above another in a column of cyan light, small stone chips and sparkles around, an excavation site hinted behind. Cyan and teal palette."
+		},
+		"free": {
+			"refs": [
+				"art/ui/icons/gacha.png",
+				"art/ui/raw/lobby_key.png"
+			],
+			"prompt": "Subject: the wooden treasure chest with gold trim from the first reference, wide open and overflowing with golden light, gold coins, red gems and a ribbon bow, festive confetti and sparkles bursting out. Warm pink, red and gold palette."
+		}
+	},
+	"pieces": {
+		"card_back": {
+			"kind": "ui",
+			"aspect": "portrait",
+			"size": [
+				360,
+				512
+			],
+			"refs": [
+				"art/ui/raw/tab_cell.png"
+			],
+			"prompt": "The BACK of a fantasy collectible card, one single upright rectangle with rounded corners (width : height = 5 : 7) filling most of the picture, seen perfectly from the front. Same materials and style as the reference UI piece: a navy blue stone plate with a thick ornate gold frame and gold corner ornaments with small teal gems. In the centre a large golden four-pointed star seal inside a double gold ring, with fine diamond pattern lines on the navy plate. No text, no letters."
+		},
+		"circle": {
+			"kind": "ui",
+			"aspect": "square",
+			"size": [
+				640,
+				640
+			],
+			"refs": [],
+			"prompt": "One glowing MAGIC SUMMONING CIRCLE seen perfectly from the front (a flat perfect circle filling most of the picture), drawn with bright warm white and pale gold lines of even thickness with a thin dark gold outline: an outer double ring, a ring of small geometric tick marks and diamonds (abstract shapes only, no real letters), an inner ring, and a large four-pointed star in the centre. Solid opaque lines, nothing inside the gaps but the plain background. No glow haze, no gradient on the background."
+		}
+	},
+	"backgrounds": {
+		"summon_bg": {
+			"refs": [
+				"art/ui/raw/lobby_key.png"
+			],
+			"size": [
+				720,
+				1280
+			],
+			"prompt": "A tall PORTRAIT full-screen background for a fantasy game summoning scene, same hand-painted cartoon style as the reference: the inside of an ancient circular stone summoning sanctum at night seen from the front, tall carved pillars with glowing cyan runes on both sides, hanging golden chains and floating candles, a large round glowing magic circle engraved on the stone floor in the lower middle, a beam of soft light falling from a round opening in the high ceiling, floating dust motes and tiny sparkles. Deep navy and violet palette with gold and cyan glows. The CENTRE of the picture is calm and slightly darker (cards will be shown there). No characters, no text, no UI."
+		}
+	},
+	"glows": {
+		"circle_outer": {
+			"refs": [
+				"art/gacha/raw/circle_ref.png"
+			],
+			"size": [
+				1024,
+				1024
+			],
+			"prompt": "Same glowing magical style as the reference image (luminous thin lines with soft bloom, sparkling star dust), but drawn ONLY in pale icy white and very light cyan on a PURE BLACK background (#000000), seen perfectly from the front, perfectly circular and centred, filling the picture. Nothing outside the circle except black. No text, no real letters (invented rune-like glyphs only), no purple background, no galaxy. Draw ONLY the OUTER RING of a magic circle: a bright double outer ring, a band of evenly spaced rune-like glyphs between the two lines, four small round medallions with a glyph inside placed exactly at top, bottom, left and right on the ring, and a thin faint scribble of tiny glyphs just outside. The whole inside of the ring is EMPTY BLACK."
+		},
+		"circle_mid": {
+			"refs": [
+				"art/gacha/raw/circle_ref.png"
+			],
+			"size": [
+				1024,
+				1024
+			],
+			"prompt": "Same glowing magical style as the reference image (luminous thin lines with soft bloom, sparkling star dust), but drawn ONLY in pale icy white and very light cyan on a PURE BLACK background (#000000), seen perfectly from the front, perfectly circular and centred, filling the picture. Nothing outside the circle except black. No text, no real letters (invented rune-like glyphs only), no purple background, no galaxy. Draw ONLY a MIDDLE RUNE RING: one ring of twelve large rune-like glyphs evenly spaced around a circle, framed by a thin line inside and a thin line outside, with a fine dotted line of tiny glyphs along it. The centre is EMPTY BLACK and the ring is about 70% of the picture width."
+		},
+		"circle_core": {
+			"refs": [
+				"art/gacha/raw/circle_ref.png"
+			],
+			"size": [
+				1024,
+				1024
+			],
+			"prompt": "Same glowing magical style as the reference image (luminous thin lines with soft bloom, sparkling star dust), but drawn ONLY in pale icy white and very light cyan on a PURE BLACK background (#000000), seen perfectly from the front, perfectly circular and centred, filling the picture. Nothing outside the circle except black. No text, no real letters (invented rune-like glyphs only), no purple background, no galaxy. Draw ONLY the CORE of a magic circle: a small inner ring with a fine band of tiny glyphs, a thin cross of lines through the centre with small diamond tips, and a brilliant four-pointed star flare of light in the exact centre with soft bloom. Everything else is EMPTY BLACK. The core ring is about 45% of the picture width."
+		},
+		"rays_stage": {
+			"refs": [],
+			"size": [
+				1024,
+				1024
+			],
+			"prompt": "A hand-painted fantasy game LIGHT BURST, drawn ONLY in pale warm white and very light gold on a PURE BLACK background (#000000), seen from the front, perfectly centred, radially symmetric, soft painterly brush texture with gentle bloom, no hard geometric edges, no banding, no text, nothing else in the picture. Twelve broad soft god-ray beams spreading evenly from the centre to the edges, each beam slightly different in width and softness like real light shafts through dust, fading smoothly to black toward the picture edges, a small soft glow in the centre, faint floating dust specks along the beams."
+		},
+		"rays_result": {
+			"refs": [],
+			"size": [
+				1024,
+				1024
+			],
+			"prompt": "A hand-painted fantasy game LIGHT BURST, drawn ONLY in pale warm white and very light gold on a PURE BLACK background (#000000), seen from the front, perfectly centred, radially symmetric, soft painterly brush texture with gentle bloom, no hard geometric edges, no banding, no text, nothing else in the picture. A dramatic celebratory sunburst: about twenty long thin sharp light streaks alternating with broader soft beams, radiating from a bright soft core, fading smoothly to black at the edges, with a faint round halo ring around the core and tiny twinkling star sparkles scattered along the rays."
+		}
+	}
+}

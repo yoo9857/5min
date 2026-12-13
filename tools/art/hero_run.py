@@ -165,8 +165,8 @@ def key_clash(cls: str, key: str) -> list[str]:
     return out
 
 
-def slice_sheet(path: Path, key: str) -> list[tuple[np.ndarray, np.ndarray, int]]:
-    """시트 → (그림 RGBA, 열쇠 마스크, 시트에서의 바닥 y) STEP 개, 줄 우선 · 왼→오"""
+def slice_sheet(path: Path, key: str, count: int = STEP, rows: int = ROWS) -> list[tuple[np.ndarray, np.ndarray, int]]:
+    """시트 → (그림 RGBA, 열쇠 마스크, 시트에서의 바닥 y) count 개, 줄 우선 · 왼→오 (공격 시트 hero_attack.py 도 쓴다)"""
     sheet_img = np.array(chroma_key(Image.open(path), despill=True).convert("RGBA"))
     raw = np.array(Image.open(path).convert("RGB")).astype(int)
     rod = key_mask(raw, key)
@@ -174,11 +174,11 @@ def slice_sheet(path: Path, key: str) -> list[tuple[np.ndarray, np.ndarray, int]
     sheet_img[:, :, 3] = np.where(shadow, 0, sheet_img[:, :, 3])
     alpha = (sheet_img[:, :, 3] > 40) | rod
     n, _, stats, _ = cv2.connectedComponentsWithStats(cv2.dilate(alpha.astype(np.uint8), np.ones((9, 9), np.uint8)), 8)
-    if n - 1 < STEP:
-        sys.exit(f"{path.name}: 그림이 {n - 1}개뿐 (필요 {STEP}) — 시트를 다시 뽑는다")
-    boxes = [stats[i][:4] for _, i in sorted([(stats[i][4], i) for i in range(1, n)], reverse=True)[:STEP]]
+    if n - 1 < count:
+        sys.exit(f"{path.name}: 그림이 {n - 1}개뿐 (필요 {count}) — 시트를 다시 뽑는다")
+    boxes = [stats[i][:4] for _, i in sorted([(stats[i][4], i) for i in range(1, n)], reverse=True)[:count]]
     h = sheet_img.shape[0]
-    boxes.sort(key=lambda b: ((b[1] + b[3] / 2) // (h / ROWS), b[0]))
+    boxes.sort(key=lambda b: ((b[1] + b[3] / 2) // (h / rows), b[0]))
     return [(sheet_img[y:y + bh, x:x + bw].copy(), rod[y:y + bh, x:x + bw], int(y + bh)) for (x, y, bw, bh) in boxes]
 
 

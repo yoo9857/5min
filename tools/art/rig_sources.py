@@ -12,6 +12,9 @@ WEAPON_META = ROOT / "art/weapons/weapons.json"
 RUN_DIRS = ["down_right", "down", "down_left", "left", "up_left", "up", "up_right", "right"]
 RUN_BASE = 100
 RUN_SLOT = 20
+## 방향 공격 세트(art/sprites/<직업>_attack/<방향>/, hero_attack.py)의 프레임 번호: ATTACK_BASE + 방향 순서 × ATTACK_SLOT + 장 번호
+ATTACK_BASE = 300
+ATTACK_SLOT = 10
 
 
 def frame_paths(cls: str) -> list[Path]:
@@ -50,7 +53,7 @@ def sources_md5(cls: str) -> str:
         h.update(f.name.encode())
         h.update(f.read_bytes())
     h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
-    for f in run_sets(cls):
+    for f in run_sets(cls) + attack_sets(cls):
         h.update(f.parent.name.encode())
         h.update(f.read_bytes())
     return h.hexdigest()
@@ -59,4 +62,10 @@ def sources_md5(cls: str) -> str:
 def run_sets(cls: str) -> list[Path]:
     """그 직업의 달리기 세트 run.json 들 (방향 순서대로)"""
     found = {f.parent.name: f for f in (SPRITES / f"{cls}_run").glob("*/run.json")}
+    return [found[d] for d in RUN_DIRS if d in found]
+
+
+def attack_sets(cls: str) -> list[Path]:
+    """그 직업의 방향 공격 세트 attack.json 들 (방향 순서대로)"""
+    found = {f.parent.name: f for f in (SPRITES / f"{cls}_attack").glob("*/attack.json")}
     return [found[d] for d in RUN_DIRS if d in found]

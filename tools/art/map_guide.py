@@ -36,9 +36,15 @@ GUIDE_PPU = 16
 BANK_WIDTH = 1.1   # 강·연못 둘레 모래톱 폭 (map_layout.gd BANK_SLOPE 비탈 안쪽)
 # 들판 얼룩: 게임 좌표와 상관없는 장식이라 고정 시드 노이즈로 깐다 (같은 맵은 항상 같은 모양)
 SEED = 20261210
-MAIN_ROAD = 1.1    # 관문 → 마법진 최단 길 폭 배율 (map_view 의 소품 금지 폭 road_width/2 + 0.7 안쪽)
-SIDE_ROAD = 0.62   # 나머지 샛길 폭 배율
+MAIN_ROAD = 1.1    # 관문 → 마법진 최단 길 폭 배율의 기본값 (맵 json road_scale.main 이 우선)
+SIDE_ROAD = 0.72   # 나머지 샛길 폭 배율의 기본값 (road_scale.side)
 WIDTH_WOBBLE = 0.16  # 길 폭이 길을 따라 출렁이는 정도
+JUNCTION_SIZE = 0.66  # 갈림목의 트인 흙 반지름 (road_width 배)
+# 경계 흐림 (월드 칸, 가우시안 시그마). 들판 얼룩끼리는 넓게 스며들고, 길·모래톱은 좁게 — 칼로 자른 듯한 가장자리를 없앤다
+MEADOW = ["grass", "lush", "sunny", "flowers"]
+MEADOW_SOFT = 0.7
+EDGE_SOFT = {"road": 0.2, "path": 0.24, "bank": 0.22, "forest": 0.5}
+EDGE_SOFT_DEFAULT = 0.25
 FOREST_WOBBLE = 0.28  # 숲 바닥 가장자리 들쭉날쭉 (나무는 원 안에만 심기므로 바닥만 번진다)
 
 
@@ -217,7 +223,7 @@ def meadow_patches(c, hx, hz):
     layers = [(base > 0.6, "lush"), (base < 0.4, "sunny"), ((flower > 0.72) & (base >= 0.4), "flowers")]
     for mask, name in layers:
         m = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.5))
-        m = m.resize(c.im.size, Image.BILINEAR).point(lambda v: 255 if v > 127 else 0)
+        m = m.resize(c.im.size, Image.BICUBIC).point(lambda v: 255 if v > 127 else 0)
         c.im.paste(ZONE[name], (0, 0), m)
     c.d.rectangle((0, 0, c.im.width, round(c.px((0, -hz - 1))[1])), fill=ZONE["border"])
     c.d.rectangle((0, round(c.px((0, hz + 1))[1]), c.im.width, c.im.height), fill=ZONE["border"])
@@ -251,26 +257,28 @@ def paint(map_def, ppu=PAINT_PPU):
     if t.get("cave"):
         x, z, r = t["cave"]
         c.circle((x, z), r, ZONE["cave"])
+    scale = map_def.get("road_scale", {})
+    main_w, side_w = road_w * float(scale.get("main", MAIN_ROAD)), road_w * float(scale.get("side", SIDE_ROAD))
     main = main_roads(map_def)
     all_roads = roads(map_def)
     for k, path in enumerate(all_roads):  # 샛길 먼저, 큰길이 위에
         if k not in main:
-            wobbly_road(c, path, road_w * SIDE_ROAD, ZONE["path"], rng)
+            wobbly_road(c, path, side_w, ZONE["path"], rng)
     for k, path in enumerate(all_roads):
         if k in main:
-            wobbly_road(c, path, road_w * MAIN_ROAD, ZONE["road"], rng)
+            wobbly_road(c, path, main_w, ZONE["road"], rng)
     for path in gate_roads(map_def):
         first, second = path[0], path[1]
         dx, dz = first[0] - second[0], first[1] - second[1]
         n = math.hypot(dx, dz) or 1
-        wobbly_road(c, [(first[0] + dx / n * 6, first[1] + dz / n * 6), first], road_w * MAIN_ROAD, ZONE["road"], rng)
+        wobbly_road(c, [(first[0] + dx / n * 6, first[1] + dz / n * 6), first], main_w, ZONE["road"], rng)
     degree = {}
     for r in map_def["roads"]:
         for key in ("from", "to"):
             degree[r[key]] = degree.get(r[key], 0) + 1
     for name, deg in degree.items():  # 갈림목은 밟혀서 조금 넓게 트인 흙
         if deg >= 3 and name != map_def["core"]:
-            blob(c, map_def["nodes"][name], road_w * 0.8, ZONE["road"], rng, 0.2)
+            blob(c, map_def["nodes"][name], road_w * JUNCTION_SIZE, ZONE["road"], rng, 0.12)
     if river:
         half = (river["width"] + 1.6) / 2
         for (bx, bz), (dx, dz) in bridges(map_def):
@@ -291,8 +299,25 @@ def guide(zones: Image.Image, scale: int) -> Image.Image:
     return p.convert("RGB")
 
 
+def _blur(a, sigma):
+    """가우시안 흐림 (가로·세로 따로). 가장자리는 끝 값을 이어 붙여 어두워지지 않게."""
+    if sigma <= 0:
+        return a
+    r = max(1, int(math.ceil(sigma * 3)))
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2).astype(np.float32)
+    k /= k.sum()
+    for axis in (0, 1):
+        pad = [(r, r) if ax == axis else (0, 0) for ax in range(a.ndim)]
+        padded = np.pad(a, pad, mode="edge")
+        a = sum(k[i] * np.take(padded, range(i, i + a.shape[axis]), axis=axis) for i in range(2 * r + 1))
+    return a
+
+
 def splat(zones: Image.Image, scale: int):
-    """구역 그림 → 재질 비율 RGBA 두 장 (LAYERS 순서). scale×scale 칸 평균이라 합은 항상 255 근처."""
+    """구역 그림 → 재질 비율 RGBA 두 장 (LAYERS 순서). 합은 항상 255 근처.
+    경계가 칼로 자른 듯 보이지 않게 비율을 흐린다: 길·모래톱·숲 바닥은 EDGE_SOFT 만큼(좁게),
+    들판 얼룩(MEADOW)끼리는 MEADOW_SOFT 만큼(넓게) 서로 스며든다. 들판 얼룩의 흐림은 들판 안에서만 계산해
+    (정규화 합성곱) 길 옆 풀 색이 길 쪽으로 끌려가지 않는다."""
     idx = np.asarray(zones)
     h, w = idx.shape[0] // scale, idx.shape[1] // scale
     idx = idx[:h * scale, :w * scale]
@@ -301,7 +326,22 @@ def splat(zones: Image.Image, scale: int):
     out = np.zeros((h, w, len(LAYERS)), np.float32)
     for i in range(len(LAYERS)):
         out[..., i] = (lay == i).reshape(h, scale, w, scale).mean(axis=(1, 3))
-    out = np.round(out * 255).astype(np.uint8)
+    ppu = PAINT_PPU / scale
+    meadow = [LAYERS.index(n) for n in MEADOW]
+    hard = [i for i in range(len(LAYERS)) if i not in meadow]
+    soft = np.zeros_like(out)
+    for i in hard:
+        soft[..., i] = _blur(out[..., i], EDGE_SOFT.get(LAYERS[i], EDGE_SOFT_DEFAULT) * ppu)
+    hard_sum = soft[..., hard].sum(axis=2)
+    soft[..., hard] /= np.maximum(1.0, hard_sum)[..., None]
+    room = 1.0 - np.minimum(1.0, hard_sum)
+    share = np.stack([_blur(out[..., i], MEADOW_SOFT * ppu) for i in meadow], axis=2)
+    total = share.sum(axis=2)
+    share[..., 0] += np.where(total < 1e-4, 1.0, 0.0)
+    share /= np.maximum(share.sum(axis=2), 1e-4)[..., None]
+    for k, i in enumerate(meadow):
+        soft[..., i] = share[..., k] * room
+    out = np.round(soft * 255).astype(np.uint8)
     return [Image.fromarray(out[..., k:k + 4], "RGBA") for k in range(0, len(LAYERS), 4)]
 
 

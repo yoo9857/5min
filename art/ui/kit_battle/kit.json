@@ -1,0 +1,122 @@
+{
+	"plate": {
+		"margin_x": 30,
+		"margin_y": 24,
+		"size": [
+			240,
+			64
+		]
+	},
+	"key": {
+		"margin_x": 30,
+		"margin_y": 30,
+		"size": [
+			96,
+			96
+		]
+	},
+	"card": {
+		"margin_x": 44,
+		"margin_y": 44,
+		"size": [
+			360,
+			150
+		]
+	},
+	"pill": {
+		"margin_x": 24,
+		"margin_y": 20,
+		"size": [
+			200,
+			48
+		]
+	},
+	"ring": {
+		"margin_x": 0,
+		"margin_y": 0,
+		"size": [
+			256,
+			256
+		]
+	},
+	"map_frame": {
+		"margin_x": 30,
+		"margin_y": 30,
+		"size": [
+			192,
+			192
+		]
+	},
+	"rampart": {
+		"margin_x": 0,
+		"margin_y": 0,
+		"size": [
+			720,
+			192
+		]
+	},
+	"dialog": {
+		"margin_x": 64,
+		"margin_y": 64,
+		"size": [
+			240,
+			240
+		]
+	},
+	"ribbon": {
+		"margin_x": 120,
+		"margin_y": 40,
+		"size": [
+			420,
+			96
+		]
+	},
+	"btn": {
+		"margin_x": 44,
+		"margin_y": 36,
+		"size": [
+			300,
+			96
+		]
+	},
+	"btn_primary": {
+		"margin_x": 44,
+		"margin_y": 36,
+		"size": [
+			300,
+			96
+		]
+	},
+	"niche": {
+		"margin_x": 0,
+		"margin_y": 0,
+		"size": [
+			200,
+			268
+		]
+	},
+	"niche_lit": {
+		"margin_x": 0,
+		"margin_y": 0,
+		"size": [
+			200,
+			268
+		]
+	},
+	"gate": {
+		"margin_x": 0,
+		"margin_y": 0,
+		"size": [
+			148,
+			264
+		]
+	},
+	"timer": {
+		"margin_x": 0,
+		"margin_y": 0,
+		"size": [
+			416,
+			152
+		]
+	}
+}

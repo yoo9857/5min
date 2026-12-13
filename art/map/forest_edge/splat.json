@@ -1,7 +1,7 @@
 {
 	"extent": [
-		48,
-		64
+		54,
+		72
 	],
 	"ppu": 8,
 	"layers": [
@@ -18,5 +18,5 @@
 		"splat_a.png",
 		"splat_b.png"
 	],
-	"source_md5": "9aa999f71011e06a8bd37491c0f73dc9"
+	"source_md5": "c484df3640acf64aa586c2450d0ced40"
 }

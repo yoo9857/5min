@@ -38,9 +38,12 @@ uniform float blend_depth = 0.22;
 uniform float edge_warp = 0.55;
 uniform float macro_strength = 0.14;
 uniform float bump_strength = 0.35;
+uniform vec4 meadow : source_color = vec4(0.5, 0.74, 0.34, 1.0);
+uniform vec4 trail : source_color = vec4(0.84, 0.7, 0.5, 1.0);
 
 uniform sampler2D decal_atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform bool has_decals = false;
+uniform vec2 patch_offset;
 uniform vec2 decal_grid = vec2(4.0, 2.0);
 // per group (road, meadow, forest): x = cell size, y = chance, z = decal size, w = frame count
 uniform vec4 decal_road = vec4(3.0, 0.0, 1.0, 0.0);
@@ -70,11 +73,18 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// Adjacent noise cells must give their shared corners exactly the same value.
+float corner(vec2 p) {
+	vec3 v = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+	v += dot(v, v.yzx + 33.33);
+	return fract((v.x + v.y) * v.z);
+}
+
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+	return mix(mix(corner(i), corner(i + vec2(1.0, 0.0)), u.x), mix(corner(i + vec2(0.0, 1.0)), corner(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
 float fbm(vec2 p) {
@@ -194,17 +204,25 @@ void fragment() {
 		forest_w = w[4];
 		meadow_w = w[0] + w[1] + w[2] + w[3];
 
+		// Keep the brushwork of each albedo. Map grass and paths separately so the
+		// lane stays legible in deep shade and across the change to autumn leaves.
+		float value = luma(c);
+		vec3 grass = meadow.rgb * (value * 3.55);
+		grass *= mix(vec3(0.69, 0.92, 1.08), vec3(1.21, 1.06, 0.77), coarse);
+		c = mix(c, grass, 0.88 * min(1.0, meadow_w + forest_w));
+		c = mix(c, trail.rgb * (value * 3.45), min(0.8, road_w * 0.82));
+
 		if (has_decals) {
 			if (road_w > 0.5) {
-				vec4 d = decal(p, dpdx, dpdy, decal_road, decal_road_frames, 1.0);
+				vec4 d = decal(p + patch_offset, dpdx, dpdy, decal_road, decal_road_frames, 1.0);
 				c = mix(c, d.rgb, d.a * smoothstep(0.5, 0.8, road_w));
 			}
 			if (meadow_w > 0.5) {
-				vec4 d = decal(p, dpdx, dpdy, decal_meadow, decal_meadow_frames, 2.0);
+				vec4 d = decal(p + patch_offset, dpdx, dpdy, decal_meadow, decal_meadow_frames, 2.0);
 				c = mix(c, d.rgb, d.a * smoothstep(0.5, 0.8, meadow_w));
 			}
 			if (forest_w > 0.5) {
-				vec4 d = decal(p, dpdx, dpdy, decal_forest, decal_forest_frames, 3.0);
+				vec4 d = decal(p + patch_offset, dpdx, dpdy, decal_forest, decal_forest_frames, 3.0);
 				c = mix(c, d.rgb, d.a * smoothstep(0.5, 0.8, forest_w));
 			}
 		}
@@ -245,6 +263,14 @@ void fragment() {
 	c = mix(c, c * vec3(0.72, 0.68, 0.6), wet * 0.6);
 	c *= mix(0.9, 1.05, clamp(h, 0.0, 1.0));
 
+	// Canopy shadows travel more slowly than the little patches of light on leaves.
+	vec2 sun = p * vec2(0.24, 0.36) + vec2(0.025, 0.012) * TIME;
+	float canopy = noise(sun + vec2(0.24 * coarse, 0.12 * sin(TIME * 0.64 + p.x)));
+	float shade = smoothstep(0.35, 0.65, canopy + 0.24 * (fine - 0.5));
+	float clearing = smoothstep(2.5, 7.0, length(p));
+	c *= mix(vec3(1.04, 1.02, 0.97), vec3(0.51, 0.65, 0.78), shade * clearing * (1.0 - 0.44 * road_w));
+	float edge = 4.0 * road_w * (1.0 - road_w);
+	c *= 1.0 - 0.17 * clamp(edge, 0.0, 1.0);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;

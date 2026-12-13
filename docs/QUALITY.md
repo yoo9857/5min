@@ -35,6 +35,13 @@
 | balance-key | 코드가 읽는 밸런스 키가 balance.json 에 없음 (조용한 기본값 방지) |
 | equip-art | 용사 무기 아이콘을 바꾸고 `gen_weapons.py process` 를 안 돌림(지문), 손잡이 비율이 weapon_types.csv 와 다름 |
 | hero-rig | 몸 세트의 프레임에 손 자리 · 얼굴 자리가 없음, 대표 머리 · 덮개 그림 없음, rig_fix 의 없는 프레임, 재료가 바뀌었는데 `rig_heroes.py process` 안 돌림, 되풀이 애니메이션의 이웃 프레임 각도 튐 |
+| ui-kit | UI 테두리 세트(로비 kit · 전투 kit_battle)의 목록(prompts.json) ↔ 그림 ↔ kit.json ↔ 코드가 부르는 이름이 어긋남, 안 쓰는 전투 테두리 |
+| sfx | 효과음 목록(data/config/sfx.json) ↔ 합성 파일(art/audio/sfx) ↔ 코드의 `Sfx.play("이름")` 이 어긋남 (소리가 조용히 안 남) |
+| story-art | 이야기 화면 그림 목록(art/story/prompts.json) ↔ 코드의 `StoryArt.tex("이름")` ↔ chapters.csv 지도 이름이 어긋남, 원본만 있고 잘라 낸 그림이 없음 (그림 대신 도형이 조용히 나옴) |
+| i18n | 화면 코드에 한글을 직접 쓴 줄 수가 기준(tools/i18n_baseline.json)보다 늘어남 — 새 글자는 texts.csv + `T.t` (docs/GLOBAL_OPS.md) |
+| texts | 화면 글자 표(texts.csv): 키 형식 · 중복 · `%s` `%d` 가 언어마다 다름 · 코드가 표에 없는 키를 부름 · chapters/stages 와 어긋남(→ `python tools/texts.py sync`) · 언어 열/이름 키 없음 · 글꼴에 없는 글자 (docs/TEXT_SYSTEM.md) |
+| portrait | 용사 카드 초상이 규격(art/sprites/portraits/standard.json: 같은 캔버스 · 발바닥 높이 · 발→눈 거리와 눈 사이로 정한 크기 · 몸 가운데)에서 벗어남, 용사 표의 용사가 규격 목록에 없음 → `python tools/art/portrait_norm.py` |
+| world | 세계관 볼트(docs/world)가 게임 데이터와 어긋남: 머리말 type · status 누락, 끊어진 `[[링크]]`, `data:` 의 id 가 표에 없음, 용사 · 마물 · 챕터의 노트 없음, 스킬 id · 무기 · 타워 이름이 도감에 없음 |
 | anim-event | 스프라이트 애니메이션의 타격 프레임(hit)이 범위 밖, durations 개수가 프레임 수와 다름 |
 
 ## 실행 검증 기준선 (자동 조종: 마법진 둘레를 돌기만 함, 회피 없음)

@@ -1,9 +1,21 @@
 {
 	"schema_version": 2.0,
 	"tables": {
+		"chapters": {
+			"rows": 3,
+			"source_md5": "4dc302ea128395cbf80ebbd0380d25ea"
+		},
 		"classes": {
-			"rows": 2,
-			"source_md5": "b3c102baa5801b54b374fc0324300297"
+			"rows": 12,
+			"source_md5": "435c25b53242b627281ab71d45ae44d1"
+		},
+		"gacha": {
+			"rows": 58,
+			"source_md5": "999a90815ed8abedc67f03ed4c3085e4"
+		},
+		"gacha_seasons": {
+			"rows": 4,
+			"source_md5": "8928e87bd66f91b3380521b9a52fec32"
 		},
 		"hero_towers": {
 			"rows": 1,
@@ -17,9 +29,21 @@
 			"rows": 3,
 			"source_md5": "c0da7e5b84651c69a6b51a88b00cc285"
 		},
+		"skills": {
+			"rows": 24,
+			"source_md5": "3114d0b7d4315e72ddc77fa248cc59fc"
+		},
+		"stages": {
+			"rows": 10,
+			"source_md5": "4b25341f235fd6b39e73943643fa3a50"
+		},
+		"texts": {
+			"rows": 384,
+			"source_md5": "4b84733a99068b750e36490dbe09b923"
+		},
 		"tower_parts": {
 			"rows": 12,
-			"source_md5": "8ca7b9632a2f47bcc3ac6aef2689b40d"
+			"source_md5": "b592548b82d66dce8118b27890df3b89"
 		},
 		"towers": {
 			"rows": 5,
@@ -31,15 +55,15 @@
 		},
 		"waves": {
 			"rows": 9,
-			"source_md5": "45e148fd570a349cee69c7bac83f4035"
+			"source_md5": "c7945f092f4735d9ae8297fedc42a809"
 		},
 		"weapon_types": {
-			"rows": 2,
-			"source_md5": "26a77bc7eff6d20d1f430b17751b4502"
+			"rows": 7,
+			"source_md5": "163b99542abc841b64c064c62d9d711b"
 		},
 		"weapons": {
-			"rows": 4,
-			"source_md5": "4fc9c53b8eeeb3a9cee391caa518519f"
+			"rows": 34,
+			"source_md5": "695045c39ae477b8e67082162d8fb228"
 		}
 	}
 }

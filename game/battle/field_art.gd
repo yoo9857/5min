@@ -1,0 +1,53 @@
+## 숲 전용 환경 원화. 좌표는 원본의 투명 여백을 제외한 픽셀 단위이며 폭은 월드 단위다.
+extends RefCounted
+
+const PAINT := preload("res://game/battle/field_art.gdshader")
+const ARCANA := "res://art/terrain/landmarks/arcana.png"
+const RELICS := "res://art/terrain/landmarks/relics.png"
+const PORTAL := 0
+const SEAL := Rect2(1045, 519, 465, 462)
+const REGIONS := [
+	Rect2(6, 3, 504, 488), Rect2(1053, 8, 472, 487), Rect2(520, 6, 501, 486),
+	Rect2(7, 55, 488, 429), Rect2(581, 8, 380, 488), Rect2(1121, 12, 331, 486),
+	Rect2(2, 550, 501, 443), Rect2(3, 532, 505, 436), Rect2(512, 508, 512, 482),
+	Rect2(529, 519, 468, 486), Rect2(1027, 517, 504, 487)
+]
+const WIDTHS := [4.65, 3.15, 3.38, 3.05, 3.1, 2.25, 3.8, 4.4, 4.45, 3.45, 4.12]
+
+
+static func texture(path: String) -> Texture2D:
+	return (load(path) as Texture2D) if ResourceLoader.exists(path) else null
+
+
+static func uv_rect(tex: Texture2D, region: Rect2) -> Vector4:
+	var pos := region.position / tex.get_size()
+	var span := region.size / tex.get_size()
+	return Vector4(pos.x, pos.y, span.x, span.y)
+
+
+static func create(layout: MapLayout, kind: int, point: Vector2, factor := 1.0, flip := false) -> MeshInstance3D:
+	var tex := texture(ARCANA if kind in [PORTAL, 1, 2, 7, 8] else RELICS)
+	if tex == null:
+		return null
+	var rect: Rect2 = REGIONS[kind]
+	var width := float(WIDTHS[kind]) * factor
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width, width * rect.size.y / rect.size.x)
+	quad.center_offset.y = quad.size.y * 0.415
+	var mat := ShaderMaterial.new()
+	mat.shader = PAINT
+	mat.set_shader_parameter("atlas", tex)
+	mat.set_shader_parameter("region", uv_rect(tex, rect))
+	mat.set_shader_parameter("kind", kind)
+	mat.set_shader_parameter("flip", flip)
+	mat.set_shader_parameter("sun", layout.tone("sun", Color.WHITE))
+	mat.set_shader_parameter("shade", layout.tone("shade", Color("98b3cb")))
+	mat.set_shader_parameter("power", float(layout.lighting.get("power", 1.0)))
+	var sprite := MeshInstance3D.new()
+	sprite.name = "FieldArt_%d" % kind
+	sprite.position = Vector3(point.x, layout.ground_height_at(point), point.y)
+	sprite.mesh = quad
+	sprite.material_override = mat
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.extra_cull_margin = width
+	return sprite

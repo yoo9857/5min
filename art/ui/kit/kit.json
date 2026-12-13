@@ -46,5 +46,37 @@
 			144,
 			144
 		]
+	},
+	"chip_active": {
+		"margin_x": 34,
+		"margin_y": 24,
+		"size": [
+			240,
+			56
+		]
+	},
+	"button_pressed": {
+		"margin_x": 60,
+		"margin_y": 40,
+		"size": [
+			360,
+			120
+		]
+	},
+	"button_dark_pressed": {
+		"margin_x": 60,
+		"margin_y": 40,
+		"size": [
+			360,
+			120
+		]
+	},
+	"tab_cell_pressed": {
+		"margin_x": 40,
+		"margin_y": 40,
+		"size": [
+			144,
+			144
+		]
 	}
 }

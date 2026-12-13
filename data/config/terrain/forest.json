@@ -2,12 +2,12 @@
 	"_comment": "지형 세트 'forest': 바닥 재질 8종 + 한 번 찍는 스탬프 + 흩뿌리는 바닥 무늬. 맵 json 의 terrain.set 이 고른다. 재질 이름은 스플랫(tools/art/map_guide.py LAYERS)과 같아야 한다. tile = 텍스처 한 장이 덮는 월드 칸 수, height = 높이 섞기에서 위로 올라오는 정도(클수록 이웃 재질 위로 번짐), saturation = 채도(1 = 그대로, 0 = 흑백), tint = 채도 조절 뒤 곱하는 색(선형, 1 = 그대로). AI 그림이 지나치게 쨍해서 둘로 자연스러운 톤에 맞춘다. 아트는 tools/art/gen_terrain.py 로 만든다.",
 	"layers": {
 		"grass":   { "texture": "res://art/terrain/forest/grass.png",   "tile": 9.0, "height": 0.0,  "saturation": 0.75, "tint": [0.55, 0.73, 0.67] },
-		"lush":    { "texture": "res://art/terrain/forest/lush.png",    "tile": 9.5, "height": 0.05, "saturation": 0.65, "tint": [1.66, 1.68, 1.11] },
+		"lush":    { "texture": "res://art/terrain/forest/lush.png",    "tile": 9.5, "height": 0.05, "saturation": 0.62, "tint": [1.9, 1.88, 1.24] },
 		"sunny":   { "texture": "res://art/terrain/forest/sunny.png",   "tile": 9.0, "height": 0.0,  "saturation": 0.6, "tint": [0.4, 0.62, 0.45] },
 		"flowers": { "texture": "res://art/terrain/forest/flowers.png", "tile": 8.0, "height": 0.1,  "saturation": 0.75, "tint": [0.75, 0.86, 0.83] },
 		"forest":  { "texture": "res://art/terrain/forest/forest.png",  "tile": 9.0, "height": 0.05, "saturation": 0.6, "tint": [0.89, 1.05, 0.98] },
 		"road":    { "texture": "res://art/terrain/forest/road.png",    "tile": 7.0, "height": -0.05, "saturation": 0.6, "tint": [0.86, 1.03, 0.84] },
-		"path":    { "texture": "res://art/terrain/forest/path.png",    "tile": 6.5, "height": -0.05, "saturation": 0.75, "tint": [1.38, 1.27, 1.29] },
+		"path":    { "texture": "res://art/terrain/forest/road.png",    "tile": 6.0, "height": -0.05, "saturation": 0.55, "tint": [0.74, 0.9, 0.74] },
 		"bank":    { "texture": "res://art/terrain/forest/bank.png",    "tile": 6.0, "height": 0.0,  "saturation": 0.65, "tint": [0.75, 0.86, 0.76] }
 	},
 	"outside": "forest",

@@ -1,6 +1,8 @@
 ## 실행 검증: 실제 게임을 자동 조종으로 끝까지 돌리고 증거(스크린샷 + summary.json)를 남긴다.
 ## 사람은 코드 대신 이 증거를 본다. 화면 렌더링이 필요하므로 --headless 없이 실행:
-##   godot --path . res://tools/verify/verify_run.tscn -- --class=mage --speed=8
+##   godot --path . res://tools/verify/verify_run.tscn -- --class=mage --speed=8 [--stage=forest_3] [--immortal=1]
+## --stage 를 주면 그 이야기 스테이지의 난이도(체력 · 등장 빠르기 배수)로 돈다 → summary.json 의 stage · stars · circle_ratio.
+## 스테이지 전부를 차례로: python tools/verify/stage_sweep.py (난이도 곡선 표)
 ## 결과: evidence/<날짜_시각>/  (shot_000s.png ... , summary.json)
 extends Node
 
@@ -19,23 +21,29 @@ var _errors_before := 0
 var _pilots: Array[Autopilot] = []
 var _build_cd := 0.0
 var _build_turn := 0
+## --immortal: 용사가 맞지 않는다 → 서툰 자동 조종이 일찍 죽어 판이 끝나는 것을 막고, 타워 · 마법진만으로 난이도를 잰다
+var _immortal := false
 
 
 func _ready() -> void:
+	Profile.unlock_all = true
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := _args()
 	Engine.time_scale = float(args.get("speed", "8"))
+	_immortal = args.has("immortal")
 	_dir = "res://evidence/%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count
 	Profile.open("user://verify_profile.json")
 	Events.battle_ended.connect(_on_battle_ended)
 	_battle = (load("res://scenes/battle.tscn") as PackedScene).instantiate()
+	if args.has("stage"):
+		_battle.enter({ "stage_id": str(args["stage"]) })
 	add_child(_battle)
 	await get_tree().process_frame
 	_battle._start_battle(args.get("class", "mage"))
 	for p: Node in get_tree().get_nodes_in_group("players"):
-		var stops := GameDB.map_layout.build_spots(Vector2.ZERO, VERIFY_BUILD_SPOTS, VERIFY_SPOT_GAP, VERIFY_ROAD_REACH)
+		var stops: Array[Vector2] = _battle._layout.build_spots(Vector2.ZERO, VERIFY_BUILD_SPOTS, VERIFY_SPOT_GAP, VERIFY_ROAD_REACH)
 		var pilot := Autopilot.new(p as Node3D, stops)
 		_pilots.append(pilot)
 		(p as Player).set_move_driver(pilot.move)
@@ -44,6 +52,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _battle == null or _ended:
 		return
+	if _immortal:
+		for p: Node in get_tree().get_nodes_in_group("players"):
+			(p as Player)._invuln = 1.0
 	_build_cd -= delta
 	if _build_cd <= 0.0 and _battle.state == _battle.State.RUNNING:
 		_build_cd = 1.0
@@ -60,6 +71,7 @@ func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> voi
 	await RenderingServer.frame_post_draw
 	_shot("end")
 	_result = summary.duplicate()
+	_result["circle_ratio"] = snappedf(_battle._circle.hp / maxf(1.0, _battle._circle.max_hp), 0.01)
 	_result["victory"] = victory
 	_result["reason"] = reason
 	_result["errors_logged"] = GameLog.error_count - _errors_before
