@@ -10,7 +10,8 @@ const TEST_PROFILE := "user://test_profile.json"
 const TEST_SAVE := "user://test_save.json"
 
 
-## 테스트가 기대하는 화면 글자의 언어. 기기 언어를 따르게 두면 한국어 기기에서는 통과하고 영어 기기(CI)에서는 화면 글자 비교가 실패했다
+## 테스트가 기대하는 화면 글자의 언어. 기기 언어를 따르게 두면 한국어 기기에서는 통과하고 영어 기기(CI)에서는 화면 글자 비교가 실패했다.
+## 세이브를 지우고 프로필을 새로 열면 언어 설정도 처음(기기 언어)으로 돌아가므로, 새로 연 뒤에는 다시 둔다
 const TEST_LANGUAGE := "ko"
 
 
@@ -1235,6 +1236,7 @@ func test_profile() -> void:
 	check(Profile.recovered_notice != "" and Profile.stat("plays") >= 1, "프로필: 세이브가 깨지면 백업으로 복구하고 안내 문구")
 	_clear_save(TEST_PROFILE)
 	Profile.open(TEST_PROFILE)
+	Profile.set_setting("language", TEST_LANGUAGE)
 
 
 func test_boot_checks() -> void:
