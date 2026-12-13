@@ -137,15 +137,18 @@ func _physics_process(delta: float) -> void:
 
 func _move(delta: float) -> void:
 	var v := _input.get_move_vector()
-	if _sprite != null:
-		_sprite.face_dir(v)
-		_sprite.set_base_anim(&"run" if v != Vector2.ZERO else &"idle")
 	if v == Vector2.ZERO:
+		if _sprite != null:
+			_sprite.set_base_anim(&"idle")
 		return
 	var speed: float = stats["move_speed"]
 	var pos: Vector3 = global_position + Vector3(v.x, 0.0, v.y) * speed * delta
 	var end := _bounds.end
 	var flat := Vector2(clampf(pos.x, _bounds.position.x, end.x), clampf(pos.z, _bounds.position.y, end.y))
+	if _sprite != null:
+		var moved := flat - Vector2(global_position.x, global_position.z)
+		_sprite.face_dir(moved.normalized())
+		_sprite.set_base_anim(&"idle" if moved.is_zero_approx() else &"run", moved.length() / maxf(delta, 0.00001))
 	global_position = Vector3(flat.x, _layout.height_at(flat), flat.y)
 
 

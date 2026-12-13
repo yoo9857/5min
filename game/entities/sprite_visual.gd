@@ -4,8 +4,11 @@ class_name SpriteVisual
 extends AnimatedSprite3D
 
 const SPRITE_DIR := "res://art/sprites/"
+## 로비에서 목록을 훑어도 모든 직업의 전체 동작을 메모리에 쌓아 두지 않는다.
+const BODY_CACHE_LIMIT := 3
 
 static var _cache: Dictionary = {}
+static var _recent_bodies: Array[String] = []
 
 ## 장면 조명에 맞춘 톤 (balance visual.billboard_tint). 스프라이트는 조명을 받지 않아서 그대로 두면 주변보다 쨍하고 떠 보인다.
 ## 맞음 번쩍임·무적 깜빡임 같은 효과는 set_tint / set_alpha 로 이 위에 곱한다 (modulate 를 직접 쓰지 말 것).
@@ -60,12 +63,41 @@ func set_alpha(a: float) -> void:
 ## 그림이 바뀌었을 때 (개발용 자동 갱신) 다음 생성부터 새로 읽게
 static func clear_cache() -> void:
 	_cache.clear()
+	_recent_bodies.clear()
+
+
+## 손 위치만 다른 연속 자세는 같은 칸을 공유한다. 다른 칸은 한 텍스처의 독립된 영역이다.
+static func _atlas_frames(folder: String, page: Dictionary) -> Dictionary:
+	if page.is_empty():
+		return {}
+	var texture := load(folder + str(page["file"])) as Texture2D
+	var cell: Array = page["cell"]
+	var size := Vector2(float(cell[0]), float(cell[1]))
+	var columns := int(page["columns"])
+	var regions := {}
+	var by_index := {}
+	for key: String in page["cells"]:
+		var slot := int(page["cells"][key])
+		if not regions.has(slot):
+			var part := AtlasTexture.new()
+			part.atlas = texture
+			part.filter_clip = true
+			part.region = Rect2(Vector2(slot % columns, floori(float(slot) / columns)) * size, size)
+			regions[slot] = part
+		by_index[int(key)] = regions[slot]
+	return by_index
 
 
 static func _load(id: String) -> Dictionary:
+	if id.ends_with("_body") or id.begins_with("portrait_motion/"):
+		_recent_bodies.erase(id)
+		_recent_bodies.append(id)
+		if _recent_bodies.size() > BODY_CACHE_LIMIT:
+			_cache.erase(_recent_bodies.pop_front())
 	if _cache.has(id):
 		return _cache[id]
-	var meta_path := SPRITE_DIR + id + "/" + id + ".json"
+	var folder := SPRITE_DIR + id + "/"
+	var meta_path := folder + id.get_file() + ".json"
 	var res := JsonIO.read(meta_path)
 	var meta: Variant = res["data"]
 	if not (meta is Dictionary) or not (meta as Dictionary).has("anims"):
@@ -75,6 +107,18 @@ static func _load(id: String) -> Dictionary:
 	var frames := SpriteFrames.new()
 	frames.remove_animation(&"default")
 	var anims: Dictionary = meta["anims"]
+	var stride: Dictionary = {}
+	var keep_head: Array = meta.get("keep_head", [])
+	if FileAccess.file_exists(folder + "stride.json"):
+		stride = JsonIO.read(folder + "stride.json")["data"]
+		anims.merge(stride["anims"], true)
+		keep_head.append_array(stride.get("keep_head", []))
+	var cells := _atlas_frames(folder, stride.get("atlas", meta.get("atlas", {})))
+	var attack: Dictionary = stride.get("attack", {})
+	if not attack.is_empty():
+		anims.merge(attack["anims"], true)
+		cells.merge(_atlas_frames(folder, attack["atlas"]))
+		(stride["poses"] as Dictionary).merge(attack["poses"])
 	var indices := {}
 	var events := {}
 	for anim: String in anims:
@@ -85,9 +129,12 @@ static func _load(id: String) -> Dictionary:
 		var numbers: Array[int] = []
 		var durations: Array = a.get("durations", [])
 		var list: Array = a["frames"]
+		var body := int(a.get("body", -1))
 		for k: int in list.size():
 			var i := int(list[k])
-			var tex := load(SPRITE_DIR + "%s/frame_%02d.png" % [id, i]) as Texture2D
+			var tex := cells.get(i) as Texture2D
+			if tex == null:
+				tex = load(folder + "frame_%02d.png" % (body if body >= 0 else i)) as Texture2D
 			if tex == null:
 				GameLog.error("Sprite", "'%s' 프레임 %d 로드 실패" % [id, i])
 				continue
@@ -103,8 +150,10 @@ static func _load(id: String) -> Dictionary:
 	var pad: Array = meta.get("pad", [0, 0])
 	var frame_h := int(meta.get("frame_h", 256))
 	var data := { "frames": frames, "frame_h": frame_h, "frame_w": int(meta.get("frame_w", frame_h)),
-			"indices": indices, "events": events, "pad": Vector2(float(pad[0]), float(pad[1])),
-			"content_h": maxf(1.0, float(frame_h) - float(pad[1])) }
+			"travel_px": float(stride.get("travel_px", meta.get("travel_px", 0.0))),
+			"indices": indices, "events": events, "keep_head": keep_head, "pad": Vector2(float(pad[0]), float(pad[1])),
+			"content_h": maxf(1.0, float(frame_h) - float(pad[1])), "stride_poses": stride.get("poses", {}),
+			"arm": stride.get("arm", {}) }
 	_cache[id] = data
 	return data
 
@@ -118,10 +167,25 @@ func set_base_anim(anim: StringName) -> void:
 		play(anim)
 
 
+## 애니메이션 한 바퀴 길이 (초, speed_scale 1 기준)
+func anim_length(anim: StringName) -> float:
+	if sprite_frames == null or not sprite_frames.has_animation(anim):
+		return 0.0
+	var total := 0.0
+	for i: int in sprite_frames.get_frame_count(anim):
+		total += sprite_frames.get_frame_duration(anim, i)
+	return total / maxf(0.01, sprite_frames.get_animation_speed(anim))
+
+
 func play_once(anim: StringName, sec: float) -> void:
 	if not sprite_frames.has_animation(anim):
 		return
-	_once_t = sec
+	var anim_sec := anim_length(anim)
+	_once_t = sec if sec > 0.0 else anim_sec
+	speed_scale = maxf(1.0, anim_sec / maxf(0.05, _once_t)) if anim_sec > 0.0 else 1.0
+	stop()
+	frame = 0
+	frame_progress = 0.0
 	play(anim)
 
 
@@ -146,4 +210,5 @@ func _process(delta: float) -> void:
 	if _once_t > 0.0:
 		_once_t -= delta
 		if _once_t <= 0.0:
+			speed_scale = 1.0
 			play(_base_anim)

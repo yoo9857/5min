@@ -1,4 +1,4 @@
-## 용사 겉모습 고르기 (docs/DESIGN_HERO_EQUIP.md 6장): 몸 · 얼굴 · 무기 세 겹을 한 사전으로 — 몸 프레임(art/sprites/<직업>_body),
+## 용사 겉모습 고르기 (docs/DESIGN_HERO_EQUIP.md 6장): 몸 · 얼굴 · 무기 세 겹을 한 사전으로 — 몸 프레임(body_id),
 ## 리그(rig.json: 프레임마다 손 자리 · 머리 자리, 대표 머리들), 손에 든 무기 그림 이음점.
 ## 몸 세트가 없으면 빈 사전 (전투와 미리보기 모두 전신 초상을 사용), 장착 무기 그림이 없으면 그 직업의 기본 무기, 그것도 없으면 맨손.
 class_name HeroLook
@@ -32,11 +32,16 @@ static func held_meta(weapon_id: String) -> Dictionary:
 	return _held.get(art if art != "" else weapon_id, {})
 
 
-## 손 리그: art/sprites/<직업>_body/rig.json 에 rig_fix.json 을 프레임 · 키 단위로 덮어쓴 것. 없으면 빈 사전.
+## 검사·마법사는 기존 몸 세트와 새 걸음 시트를, 나머지는 직업별 전신 방향 시트를 쓴다.
+static func body_id(class_id: String) -> String:
+	return class_id + BODY_SUFFIX if class_id in ["swordsman", "mage"] else "portrait_motion/" + class_id
+
+
+## 손 리그와 프레임별 보정. 없으면 빈 사전.
 static func rig(class_id: String) -> Dictionary:
 	if _rigs.has(class_id):
 		return _rigs[class_id]
-	var dir := SPRITE_DIR + class_id + BODY_SUFFIX + "/"
+	var dir := SPRITE_DIR + body_id(class_id) + "/"
 	var base: Variant = JsonIO.read(dir + "rig.json")["data"] if FileAccess.file_exists(dir + "rig.json") else null
 	var out: Dictionary = (base as Dictionary).duplicate(true) if base is Dictionary else {}
 	var fix: Variant = JsonIO.read(dir + "rig_fix.json")["data"] if FileAccess.file_exists(dir + "rig_fix.json") else null
@@ -51,6 +56,10 @@ static func rig(class_id: String) -> Dictionary:
 			entry.merge(fix_frames[k], true)
 			frames[k] = entry
 		out["frames"] = frames
+	if not out.is_empty() and FileAccess.file_exists(dir + "stride.json"):
+		var data := SpriteVisual.frames_of(body_id(class_id))
+		(out["frames"] as Dictionary).merge(data.get("stride_poses", {}), true)
+		out["arm"] = data.get("arm", {})
 	_rigs[class_id] = out
 	return out
 
@@ -58,17 +67,17 @@ static func rig(class_id: String) -> Dictionary:
 ## 그릴 것: { body: 스프라이트 id, dir: 몸 폴더, rig, weapon_id, held, weapon(무기 정의), type(종류 정의) }. 몸 세트가 없으면 빈 사전
 static func resolve(class_id: String, equipped_id: String) -> Dictionary:
 	var r := rig(class_id)
-	var body := class_id + BODY_SUFFIX
+	var body := body_id(class_id)
 	if r.is_empty() or SpriteVisual.frames_of(body).is_empty():
 		if portrait(class_id) == null:
 			GameLog.warn_once("look-body:" + class_id, TAG, "'%s' 몸 세트와 초상 없음 → 도형 (tools/art/rig_heroes.py)" % class_id)
 		return {}
 	var wid := worn(class_id, equipped_id)
-	var held := held_meta(wid)
+	var held: Dictionary = r["held"] if r.has("held") else held_meta(wid)
 	if held.is_empty() or held_texture(held) == null:
 		GameLog.warn_once("look-held:" + wid, TAG, "무기 '%s' 그림 없음 → 기본 무기 (tools/art/gen_weapons.py)" % wid)
 		wid = GameDB.starter_weapon(class_id)
-		held = held_meta(wid)
+		held = {} if r.has("held") else held_meta(wid)
 	if held.is_empty() or held_texture(held) == null:
 		GameLog.warn_once("look-starter:" + class_id, TAG, "'%s' 기본 무기 그림도 없음 → 맨손" % class_id)
 		held = {}
@@ -86,17 +95,22 @@ static func body_texture(look: Dictionary, file: String) -> Texture2D:
 ## 카드 초상: 규격에 맞춘 art/sprites/portraits/<직업>.png (같은 캔버스 · 발바닥 · 머리 크기 — tools/art/portrait_norm.py, lint portrait)가 먼저,
 ## 없으면 몸 세트의 portrait.png (몸 · 머리 · 기본 무기를 합친 대기 모습). 둘 다 없으면 null
 static func portrait(class_id: String) -> Texture2D:
-	for path: String in [SPRITE_DIR + "portraits/" + class_id + ".png", SPRITE_DIR + class_id + BODY_SUFFIX + "/portrait.png"]:
+	for path: String in [SPRITE_DIR + "portraits/" + class_id + ".png", SPRITE_DIR + body_id(class_id) + "/portrait.png"]:
 		if ResourceLoader.exists(path):
 			return load(path) as Texture2D
 	return null
 
 
 static func held_texture(held: Dictionary) -> Texture2D:
+	if held.has("portrait_weapon"):
+		var path := str(held["portrait_weapon"])
+		return load(path) as Texture2D if ResourceLoader.exists(path) else null
 	return _tex(str(held.get("held", "")))
 
 
 static func glow_texture(held: Dictionary) -> Texture2D:
+	if held.has("portrait_weapon"):
+		return held_texture(held)
 	return _tex(str(held.get("glow", "")))
 
 

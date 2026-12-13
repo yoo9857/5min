@@ -34,8 +34,6 @@ const CHAPTER_STAMP_TEXT := "CHAPTER CLEAR"
 const CHAPTER_STAMP_FONT := 62
 const SEAL := 64.0
 const HERO_BOB := 4.0
-const HERO_HOPS := 5.0
-const HERO_HOP := 12.0
 ## 용사 말이 길을 걷는 빠르기 (깃발 사이 구간/초) · 아무리 멀어도 이 시간 안에 도착
 const HERO_SPEED := 1.6
 const HERO_MAX_SEC := 1.6
@@ -355,13 +353,13 @@ func _place_hero(delta: float) -> void:
 	var near_flag := minf(k, 1.0 - k) * 2.0
 	var aside := Vector2(-_px("flag") * HERO_ASIDE * (1.0 - clampf(near_flag * 3.0, 0.0, 1.0)), 0.0)
 	var lift := HERO_BOB * sin(TAU * _t / PULSE_SEC)
+	var dir := Vector2.ZERO
 	if moving:
-		lift = -absf(sin(_hero_at * PI * HERO_HOPS)) * HERO_HOP
-		var dir: Vector2 = spot["dir"] * (1.0 if _cele.is_empty() and target < _hero_at else 1.0)
+		lift = 0.0
+		dir = spot["dir"]
 		if _cele.is_empty() and target < _hero_at:
 			dir = -dir
-		if absf(dir.x) > 0.15:
-			_hero.set_facing_left(dir.x < 0.0)
+	_hero.travel(dir)
 	_hero.position = (spot["at"] as Vector2) + aside + Vector2(-_hero.size.x * 0.5, -_hero.size.y + lift)
 
 

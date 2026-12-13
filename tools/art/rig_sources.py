@@ -15,6 +15,8 @@ RUN_SLOT = 20
 ## 방향 공격 세트(art/sprites/<직업>_attack/<방향>/, hero_attack.py)의 프레임 번호: ATTACK_BASE + 방향 순서 × ATTACK_SLOT + 장 번호
 ATTACK_BASE = 300
 ATTACK_SLOT = 10
+MOTION_HEROES = ("knight", "berserker", "lancer", "paladin", "assassin", "priest",
+                 "warlock", "frost_witch", "druid", "pyromancer")
 
 
 def frame_paths(cls: str) -> list[Path]:
@@ -46,12 +48,25 @@ def starter_of(cls: str) -> dict:
 
 ## 지문에 넣을 때 줄바꿈을 LF 로 맞추는 글자 파일 — Windows 에서 CRLF 로 쓴 파일을 git 이 LF 로 바꿔 올리면,
 ## 같은 재료인데 다른 컴퓨터(macOS · CI)에서 지문이 달라져 lint hero-rig 가 "몸 세트가 예전 것"이라고 잘못 잡았다
-TEXT_SUFFIXES = {".json", ".csv", ".txt"}
+TEXT_SUFFIXES = {".json", ".csv", ".txt", ".cjs"}
 
 
 def _material(f: Path) -> bytes:
     b = f.read_bytes()
     return b.replace(b"\r\n", b"\n") if f.suffix in TEXT_SUFFIXES else b
+
+
+def stride_md5(cls: str) -> str:
+    """검사·마법사 달리기와 공격 시트의 원화·손 보정·관절 등록값을 함께 검사한다."""
+    d = SPRITES / f"{cls}_body"
+    meta = d / f"{cls}_body.json"
+    anims = json.loads(meta.read_text(encoding="utf-8"))["anims"]
+    poses = sorted({i for name, a in anims.items() if name.split("_")[0] in ("run", "attack") for i in a["frames"]})
+    files = [meta, d / "rig.json", d / "rig_fix.json", RAW / "hero_motion" / cls / "registration.json"]
+    files.extend(d / f"frame_{n:02d}.png" for n in poses)
+    files.extend(ROOT / "tools/art/hero_motion" / (x + ".cjs")
+                 for x in ("stride", "base", "sheets", "directions", "sleeves", "attack", "base_arms"))
+    return hashlib.md5(b"".join(_material(path) for path in files)).hexdigest()
 
 
 def sources_md5(cls: str) -> str:
@@ -60,6 +75,15 @@ def sources_md5(cls: str) -> str:
     h = hashlib.md5()
     raw = RAW / f"{cls}_body"
     files = frame_paths(cls) + sorted(raw.glob("gen_*.png")) + sorted(raw.glob("head_gen_*.png")) + sorted(raw.glob("face_gen_*.png")) + sorted(raw.glob("head_src_*.json"))
+    if cls in MOTION_HEROES:
+        files.append(SPRITES / "portraits" / (cls + ".png"))
+        files.append(SPRITES / "portraits" / "standard.json")
+        motion = RAW / "hero_motion" / cls
+        files.extend(motion / f for f in ("registration.json", "axes.png", "diagonals.png"))
+        if (motion / "profile_impact.png").exists():
+            files.append(motion / "profile_impact.png")
+        files.extend(sorted((ROOT / "tools/art/hero_motion").glob("*.cjs")))
+        files.extend(sorted((ROOT / "tools/art/hero_motion").glob("*.json")))
     sheets = raw / "motion_sheets.json"
     if sheets.exists():
         files.extend([sheets, RAW / f"{cls}_spec.json"])
@@ -67,7 +91,8 @@ def sources_md5(cls: str) -> str:
     for f in files:
         h.update(f.name.encode())
         h.update(_material(f))
-    h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
+    if cls not in MOTION_HEROES:
+        h.update(json.dumps(starter_of(cls)["entry"].get("grip"), sort_keys=True).encode())
     for f in run_sets(cls) + attack_sets(cls):
         h.update(f.parent.name.encode())
         h.update(_material(f))

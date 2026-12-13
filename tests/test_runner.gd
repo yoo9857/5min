@@ -58,6 +58,7 @@ func _ready() -> void:
 	test_hero_look()
 	test_idle_directions()
 	test_hero_directions()
+	test_other_hero_directions()
 	test_fist_span()
 	await test_hero_rig_in_battle()
 	await test_attack_timing()
@@ -1429,6 +1430,23 @@ func test_tower_attacks() -> void:
 	cannon._physics_process(10.0)
 	var dmg := float(GameDB.towers["cannon"]["damage"])
 	check(is_equal_approx(a.max_hp - a.hp, dmg) and is_equal_approx(b.max_hp - b.hp, dmg * 0.5), "캐논: 맞은 적 주변에 범위 피해")
+	check(cannon._sprite != null and cannon._sprite.animation == &"attack" and not cannon._sprite.flip_h, "캐논: 오른쪽 적 발포 시 attack 재생")
+	check(cannon._fire_fx != null and cannon._fire_fx.is_recoiling() and cannon._fire_fx.active_shots() == 1, "캐논: 발포 시 반동 및 포탄·폭발 연출 시작")
+	cannon._sprite._process(cannon._sprite.anim_length(&"attack") + 0.05)
+	for step_i: int in 10:
+		cannon._fire_fx._process(0.1)
+	check(cannon._sprite.animation == &"idle" and not cannon._fire_fx.is_recoiling() and cannon._fire_fx.active_shots() == 0, "캐논: 발포 동작과 폭발 연출 종료 후 원복")
+	check(cannon._sprite.scale.is_equal_approx(Vector3.ONE), "캐논: 반동 종료 후 스프라이트 스케일 원복")
+	var left_m := _dummy_monster(Vector3(-2, 0, 0))
+	a.global_position = Vector3(20, 0, 0)
+	b.global_position = Vector3(20, 0, 0)
+	cannon._cd = 0.0
+	cannon._physics_process(0.01)
+	check(cannon._sprite.animation == &"attack" and cannon._sprite.flip_h, "캐논: 왼쪽 적 발포 시 좌우 반전 후 attack 재생")
+	left_m.on_despawn()
+	left_m.queue_free()
+	a.global_position = Vector3(2, 0, 0)
+	b.global_position = Vector3(2.8, 0, 0)
 	cannon.queue_free()
 	var laser := _tower("laser")
 	var hp_before := a.hp
@@ -1464,7 +1482,16 @@ func test_tower_attacks() -> void:
 	healer._physics_process(10.0)
 	var amount := float(GameDB.towers["heal"]["heal"])
 	check(is_equal_approx(circle.hp, 50.0 + amount) and is_equal_approx(player.hp, hurt + amount), "회복 타워: 범위 안 마법진·용사 회복")
-	for n: Node in [healer, circle, player]:
+	check(healer._fire_fx != null and healer._fire_fx.is_recoiling(), "회복 타워: 발동 시 치유 파동·탄성 연출")
+	var arrow := _tower("arrow")
+	var target_a := _dummy_monster(Vector3(2.2, 0, 0))
+	arrow._physics_process(10.0)
+	check(arrow._fire_fx != null and arrow._fire_fx.is_recoiling() and arrow._fire_fx.active_shots() == 1, "화살 타워: 발포 시 바람 와류·볼트 연출")
+	var ice := _tower("ice")
+	ice._physics_process(10.0)
+	check(ice._fire_fx != null and ice._fire_fx.is_recoiling(), "얼음 타워: 발동 시 서리 파동·탄성 연출")
+	target_a.on_despawn()
+	for n: Node in [healer, arrow, ice, target_a, circle, player]:
 		n.queue_free()
 	await get_tree().process_frame
 
@@ -1744,6 +1771,17 @@ func prop_equip_pose() -> void:
 		if absf(total - size.y) > 0.01:
 			bad.append("토막 합 %d (%.1f / %.1f)" % [i, total, size.y])
 	check(bad.is_empty(), "착용 계산: 길이 불변 · 좌우 반전 대칭 · 세 토막이 무기 전체 · 손잡이는 늘 몸 뒤 · 머리/꼬리 층 (400회) %s" % str(bad.slice(0, 5)))
+	var asymmetric := { "portrait_weapon": "test", "size": [80, 120], "grip": [12, 20], "tip": [68, 96] }
+	var left_key := { "main": [82, 170], "deg": 45.0, "weapon_flip": true }
+	var direct := EquipPose.solve(left_key, 16, asymmetric, 1, frame, false)
+	var fallback := EquipPose.solve(left_key, 16, asymmetric, 1, frame, true)
+	check(direct["flip"] and not fallback["flip"] and direct["grip"] == Vector2(82, 170)
+			and (fallback["tip"] as Vector2).is_equal_approx(Vector2(frame.x - direct["tip"].x, direct["tip"].y)),
+			"착용 계산: 왼쪽 전용 그림과 몸 전체 대체 반전에서 손과 끝점 유지")
+	var wrap_keys := { "anchors": {}, "frames": {
+			"1": { "main": [12, 30], "deg": 175.0 }, "2": { "main": [12, 30], "deg": -175.0 } } }
+	check(is_equal_approx(absf(EquipPose.frame_at(wrap_keys, [1, 2], 0, 0.5)["deg"]), 180.0),
+			"착용 계산: 각도 경계를 지날 때 손목이 한 바퀴 돌지 않음")
 	var up := EquipPose.solve({ "main": [200, 200], "deg": 0.0 }, 20.0, { "size": [100, 400], "grip": [50, 300], "tip_y": 0, "end_y": 400 }, 0.5, Vector2(400, 400), false)
 	check((up["tip"] as Vector2).is_equal_approx(Vector2(200, 50)), "착용 계산: 0도 = 끝이 손 바로 위 (%s)" % str(up["tip"]))
 	var right := EquipPose.solve({ "main": [200, 200], "deg": 90.0 }, 20.0, { "size": [100, 400], "grip": [50, 300], "tip_y": 0, "end_y": 400 }, 0.5, Vector2(400, 400), false)
@@ -1801,20 +1839,8 @@ func test_hero_look() -> void:
 	check(Profile.equip_weapon("swordsman", GameDB.starter_weapon("swordsman")) and Profile.weapon_of("swordsman") == ""
 			and Profile.worn_weapon("swordsman") == GameDB.starter_weapon("swordsman"), "프로필: 기본 무기 장착 = 해제 (저장은 빈 값, 손에는 기본 무기)")
 	for cls: String in GameDB.classes:
-		if not DirAccess.dir_exists_absolute("res://art/sprites/%s_body" % cls):
-			var single := HeroRig.create(cls, "", Player.height())
-			var portrait := HeroLook.portrait(cls)
-			check(portrait != null and single != null and single._body.sprite_frames.get_frame_texture(&"idle", 0) == portrait,
-					"겉모습: '%s' 는 전투와 카드에서 같은 전신 초상을 사용" % cls)
-			if single != null:
-				single.set_base_anim(&"run")
-				single.face_dir(Vector2.LEFT)
-				single.attack(0.5)
-				single._process(0.05)
-				check(single._body.flip_h and not single.has_hit_event() and single._top > 0.0,
-						"전신 초상: '%s' 이동 중 좌향 공격에 즉시 반응하고 체력바 높이가 있음" % cls)
-				single.free()
-			continue
+		check(HeroLook.portrait(cls) != null, "겉모습: '%s' 카드 초상" % cls)
+	for cls: String in ["swordsman", "mage"]:
 		var look := HeroLook.resolve(cls, "")
 		check(str(look.get("body", "")) == cls + "_body" and not (look["held"] as Dictionary).is_empty() and not (look["type"] as Dictionary).is_empty(),
 				"겉모습: '%s' 몸 · 얼굴 · 무기 세 겹 (%s)" % [cls, look.get("weapon_id", "")])
@@ -1823,8 +1849,7 @@ func test_hero_look() -> void:
 		var frames := SpriteVisual.frames_of(cls + "_body")
 		var rig_frames: Dictionary = (look["rig"] as Dictionary).get("frames", {})
 		var heads: Dictionary = (look["rig"] as Dictionary).get("heads", {})
-		var body_meta: Variant = JsonIO.read("res://art/sprites/%s_body/%s_body.json" % [cls, cls])["data"]
-		var keep_head: Array = (body_meta as Dictionary).get("keep_head", []) if body_meta is Dictionary else []
+		var keep_head: Array = frames["keep_head"]
 		var missing := PackedStringArray()
 		for anim: String in frames["indices"]:
 			for n: int in frames["indices"][anim]:
@@ -1832,8 +1857,7 @@ func test_hero_look() -> void:
 				var head_ok := keep_head.has(float(n)) or keep_head.has(n) or heads.has(str((f.get("head", {}) as Dictionary).get("variant", "")))
 				if not f.has("main") or not head_ok:
 					missing.append("%s:%d" % [anim, n])
-		check(missing.is_empty() and not heads.is_empty(), "겉모습: '%s' 몸 프레임마다 손 자리 + 얼굴 자리 (한 장짜리 방향 대기 keep_head 는 얼굴이 몸에 붙은 채) %s" % [cls, str(missing)])
-		check(HeroLook.portrait(cls) != null, "겉모습: '%s' 카드 초상 (몸 · 머리 · 기본 무기)" % cls)
+		check(missing.is_empty() and not heads.is_empty(), "겉모습: '%s' 모든 프레임의 손 위치와 얼굴 겹 또는 전신 그림 확인 %s" % [cls, str(missing)])
 	check(HeroLook.resolve("no_such_hero", "").is_empty(), "겉모습: 몸 세트가 없는 용사는 빈 사전 (옛 무장 그림으로 대신하지 않음)")
 
 
@@ -2094,11 +2118,11 @@ func test_idle_directions() -> void:
 		"방향 그림: 같은 동작끼리 방향이 바뀌면 걸음 위치를 이어 간다 (처음부터 다시 틀면 같은 장면이 되풀이)")
 
 
-## 기본 두 용사는 대기 · 달리기 · 공격 모두 방향별 그림이 있어야 한다. 공격은 타격 장을 한 번만 소비한다.
+## 모든 직업의 방향별 대기 · 달리기 · 공격과 타격 시점을 확인한다.
 func test_hero_directions() -> void:
 	var directions := [Vector2.RIGHT, Vector2(1, 1), Vector2.DOWN, Vector2(-1, 1),
 			Vector2.LEFT, Vector2(-1, -1), Vector2.UP, Vector2(1, -1)]
-	for cls: String in ["swordsman", "mage"]:
+	for cls: String in GameDB.classes:
 		var rig := HeroRig.create(cls, "", Player.height())
 		if rig == null:
 			check(false, "방향 그림: %s 리그 없음" % cls)
@@ -2107,6 +2131,8 @@ func test_hero_directions() -> void:
 		var frames := body.sprite_frames
 		var run_count := frames.get_frame_count(&"run")
 		var run_sec := rig.anim_length(&"run")
+		check(run_count == 8, "달리기: %s 한 주기에 8장" % cls)
+		var run_slots := {}
 		for direction: Vector2 in directions:
 			rig.face_dir(direction)
 			for motion: StringName in [&"idle", &"run"]:
@@ -2115,6 +2141,24 @@ func test_hero_directions() -> void:
 				check(body.animation == expected and not body.flip_h and frames.get_animation_loop(expected)
 						and frames.get_frame_count(expected) >= (2 if motion == &"run" else 1),
 						"방향 그림: %s %s 직접 재생 · 반복" % [cls, expected])
+				var aligned := true
+				for i: int in frames.get_frame_count(expected):
+					body.frame = i
+					var hand: Vector2 = rig.pose()["grip"]
+					var tip: Vector2 = rig.pose()["tip"]
+					if direction.x != 0.0:
+						aligned = aligned and (tip.x - hand.x) * direction.x > 0.0
+						if motion == &"run" or absf(direction.y) > 0.0:
+							aligned = aligned and (hand.x - rig._frame_size.x * 0.5) * direction.x > 0.0
+					if cls == "swordsman" and motion == &"idle":
+						aligned = aligned and tip.y <= rig._frame_size.y
+					if cls == "berserker":
+						check(tip.y > hand.y and tip.y < rig._frame_size.y, "광전사 %s %d번 도끼날이 주먹 아래, 지면 위에 위치" % [expected, i])
+				check(aligned, "무기 방향: %s %s 손과 끝점의 좌우 및 대기 높이" % [cls, expected])
+			for i: int in run_count:
+				var texture := frames.get_frame_texture(body.animation, i) as AtlasTexture
+				if texture != null and texture.atlas != null and texture.filter_clip:
+					run_slots[texture.region] = true
 			var half_sec := 0.0
 			for i: int in range(run_count >> 1):
 				half_sec += frames.get_frame_duration(body.animation, i) / frames.get_animation_speed(body.animation)
@@ -2142,14 +2186,29 @@ func test_hero_directions() -> void:
 			var trail_ok := true
 			for i: int in count:
 				body.frame = i
+				if i == hit:
+					var axis: Vector2 = rig.pose()["tip"] - rig.pose()["grip"]
+					check(axis.normalized().dot(direction.normalized()) > cos(PI / 8.0),
+							"무기 방향: %s %s 타격 때 끝점이 조준 방향 안에 있음" % [cls, attack])
+				if cls == "mage" and attack == &"attack_down_left":
+					check(rig.pose()["grip"].x < rig._frame_size.x * 0.5, "마법사 왼쪽 아래 시전 중 손이 바뀌지 않음")
 				if rig._trail != null:
 					var priority := rig._trail.material_override.render_priority
 					trail_ok = trail_ok and (priority < rig._head.render_priority if rig._head.visible else priority < body.render_priority)
+					if rig._fixed_art:
+						var before := rig._trail_pts.size()
+						rig._update_trail(0.01)
+						if i == count - 1:
+							check(before > 0 and rig._trail_pts.size() == before, "무기 궤적: %s %s 대기 복귀 시 역방향 잔상 없음" % [cls, attack])
+						elif i == hit:
+							var end := rig._weapon_local(rig.pose()["tip"], EquipPose.LAYER_TRAIL)
+							check(not rig._trail_pts.is_empty() and end.distance_to(rig._trail_pts.back()["a"]) < rig._ps * 0.01,
+									"무기 궤적: %s %s 타격 끝점 일치" % [cls, attack])
 				for poll: int in 2:
 					if rig.take_hit():
 						hits.append(i)
 						if rig.has_muzzle():
-							flash_pos = rig._local(rig.pose()["tip"], HeroRig.Z_FLASH)
+							flash_pos = rig._weapon_local(rig.pose()["tip"], HeroRig.Z_FLASH)
 			if rig.has_muzzle():
 				rig._update_flash(0.05)
 				check(rig._flash.visible and rig._flash.position.is_equal_approx(flash_pos),
@@ -2163,6 +2222,23 @@ func test_hero_directions() -> void:
 					"방향 공격: %s %s 공속에 맞춰 끝낸 뒤 최근 이동 방향으로 정상 속도 복귀" % [cls, attack])
 			check(body.frame == run_count - 1 and is_equal_approx(body.frame_progress, 0.375),
 					"달리기: %s %s 공격 도중 방향을 바꿔도 이전 발과 진행률 유지" % [cls, attack])
+		check(run_slots.size() == 64, "달리기: %s 여덟 방향의 64칸이 서로 다름" % cls)
+		var speed := float(GameDB.get_class_def(cls)["move_speed"])
+		rig.set_base_anim(&"run", speed)
+		check(rig._stride_speed > 0 and is_equal_approx(rig._stride_speed * body.speed_scale, speed),
+				"달리기: %s 실제 이동 속도와 발 디딤 속도 일치" % cls)
+		rig.attack(0.2)
+		var attack_speed := body.speed_scale
+		rig.set_base_anim(&"run", speed * 0.75)
+		check(is_equal_approx(body.speed_scale, attack_speed), "달리기: %s 이동 속도가 공격 속도를 바꾸지 않음" % cls)
+		rig._process(0.2)
+		check(is_equal_approx(rig._stride_speed * body.speed_scale, speed * 0.75),
+				"달리기: %s 공격 후 새 이동 속도 반영" % cls)
+		for direction: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+			rig.face_dir(direction)
+			rig.set_base_anim(&"run")
+			check(_matches_view(body, &"run", direction) and body.frame == 7 and is_equal_approx(body.frame_progress, 0.375),
+					"달리기: %s 사선 전환 시 보폭과 진행률 유지" % cls)
 		rig.face_dir(Vector2.UP)
 		rig.set_base_anim(&"run")
 		check(body.animation == &"run_up" and body.frame == run_count - 1 and is_equal_approx(body.frame_progress, 0.375),
@@ -2173,6 +2249,402 @@ func test_hero_directions() -> void:
 		rig._process(0.2)
 		check(body.animation == &"run_up" and body.frame == 0 and is_zero_approx(body.frame_progress),
 				"달리기: %s 공격 중 한 번 멈췄다가 출발하면 새 걸음" % cls)
+		rig._breath_amp = 0.0
+		rig._update_breath(0.0)
+		for direction: Vector2 in directions:
+			_check_attack_path(cls, rig, direction, false)
+			_check_attack_path(cls, rig, direction, true)
+			if cls == "pyromancer":
+				_check_cast_tempo(rig, direction)
+			if cls in ["swordsman", "knight", "berserker", "assassin", "paladin"] and direction.y >= 0.0:
+				_check_slash_path(cls, rig, direction)
+		_check_late_turn(cls, rig)
+		rig.free()
+
+
+func _check_late_turn(cls: String, rig: HeroRig) -> void:
+	rig.face_dir(Vector2.LEFT)
+	rig.set_base_anim(&"run")
+	rig.attack(1.0, Vector2.RIGHT)
+	var body := rig._body
+	body.set_frame_and_progress(body.sprite_frames.get_frame_count(body.animation) - 1, 0.93)
+	rig._process(rig._once_t - 0.005)
+	var before := _weapon_points(rig)
+	rig.face_dir(Vector2.RIGHT)
+	rig.set_base_anim(&"run")
+	rig._update_layers()
+	var now := _weapon_points(rig)
+	rig._process(rig._once_t * 0.5)
+	var middle := _weapon_points(rig)
+	rig._process(rig._once_t + 0.001)
+	var after := _weapon_points(rig)
+	check(before[0].distance_to(now[0]) < 0.15 and before[1].distance_to(now[1]) < 0.15
+			and middle[0].distance_to((before[0] + after[0]) * 0.5) < 0.15 and body.animation == &"run_right",
+			"공격: %s 복귀 직전 입력 반전 시 보이는 손에서 출발해 새 걸음에 연결" % cls)
+
+
+func _check_cast_tempo(rig: HeroRig, aim: Vector2) -> void:
+	rig.face_dir(aim)
+	rig.set_base_anim(&"idle")
+	rig.attack(1.0, aim)
+	var body := rig._body
+	var frames := body.sprite_frames
+	var previous := _weapon_points(rig)
+	var max_turn := 0.0
+	var max_move := 0.0
+	var elapsed := 0.0
+	var sample := 0.0
+	for i: int in frames.get_frame_count(body.animation):
+		var length := frames.get_frame_duration(body.animation, i) / frames.get_animation_speed(body.animation)
+		while sample < elapsed + length:
+			body.set_frame_and_progress(i, (sample - elapsed) / length)
+			rig._update_layers()
+			var points := _weapon_points(rig)
+			max_move = maxf(max_move, previous[0].distance_to(points[0]))
+			var turn := (previous[1] - previous[0]).angle_to(points[1] - points[0])
+			max_turn = maxf(max_turn, absf(rad_to_deg(turn)))
+			previous = points
+			sample += 1.0 / 60.0
+		elapsed += length
+	check(max_turn < 26.0 and max_move < 25.0, "화염술사 %s 60fps 한 장당 최대 회전 %.2f도, 손 이동 %.2f픽셀" % [aim, max_turn, max_move])
+	rig._process(1.0)
+
+
+## 그림에 들어 있는 고유 기울기와 좌우 반전을 포함한 손→끝 방향을 실제 타격 시각 기준으로 읽는다.
+func _slash_axis(rig: HeroRig, offset_sec: float) -> Vector2:
+	var body := rig._body
+	var frames := body.sprite_frames
+	var remaining := offset_sec * frames.get_animation_speed(body.animation) * body.speed_scale
+	var frame := rig._hit_index
+	while remaining < 0.0 and frame > 0:
+		frame -= 1
+		remaining += frames.get_frame_duration(body.animation, frame)
+	while frame >= 0 and frame < frames.get_frame_count(body.animation):
+		var duration := frames.get_frame_duration(body.animation, frame)
+		if remaining < duration:
+			if remaining < 0.0:
+				return Vector2.ZERO
+			body.set_frame_and_progress(frame, remaining / duration)
+			rig._update_layers()
+			var points := _weapon_points(rig)
+			return points[1] - points[0]
+		remaining -= duration
+		frame += 1
+	return Vector2.ZERO
+
+
+func _check_slash_path(cls: String, rig: HeroRig, aim: Vector2) -> void:
+	rig.face_dir(aim)
+	rig.set_base_anim(&"idle")
+	rig.attack(1.0, aim)
+	var body := rig._body
+	var before := _slash_axis(rig, -0.045)
+	var contact := _slash_axis(rig, 0.0)
+	var after := _slash_axis(rig, 0.045)
+	var side := 1.0 if aim.x < 0.0 else -1.0
+	var approach := side * rad_to_deg(before.angle_to(contact))
+	var follow := side * rad_to_deg(contact.angle_to(after))
+	check(approach > 0.0 and follow >= 8.0 and approach + follow >= 42.0,
+			"베기: %s %s 타격 전후 45ms씩 같은 방향으로 %.2f도 + %.2f도 진행" % [cls, aim, approach, follow])
+	var highest := 0.0
+	var lowest_tip := rig._frame_size.y
+	var layered := true
+	for i: int in body.sprite_frames.get_frame_count(body.animation):
+		for sample: int in 8:
+			body.set_frame_and_progress(i, float(sample) / 8.0)
+			rig._update_layers()
+			var points := _weapon_points(rig)
+			highest = maxf(highest, points[0].y)
+			lowest_tip = minf(lowest_tip, points[1].y)
+			layered = layered and rig._arm[0].render_priority < body.render_priority and rig._arm[1].render_priority > body.render_priority
+	check(layered and lowest_tip >= 0.0, "베기: %s %s 윗팔은 갑옷 뒤, 장갑은 앞, 무기 끝은 지면 위 (최저 %.1f픽셀)" % [cls, aim, lowest_tip])
+	check(highest <= rig._frame_size.y * 0.55,
+			"베기: %s %s 손의 최고점이 얼굴 아래에 유지됨 (발에서 %.1f픽셀)" % [cls, aim, highest])
+	rig._process(1.0)
+	rig.face_dir(-aim)
+	rig.set_base_anim(&"run")
+	rig.attack(1.0, aim)
+	before = _slash_axis(rig, -0.025)
+	contact = _slash_axis(rig, 0.0)
+	after = _slash_axis(rig, 0.025)
+	check(side * before.angle_to(contact) > 0.0 and side * contact.angle_to(after) > 0.0,
+			"베기: %s %s 역방향으로 달릴 때도 날이 타격점을 그대로 통과" % [cls, aim])
+	rig._process(1.0)
+
+
+## 모든 직업에 해당 방향 전용 그림과 손 좌표가 있어야 한다.
+func _matches_view(body: AnimatedSprite3D, motion: StringName, direction: Vector2) -> bool:
+	return body.animation == HeroRig.dir_anims(motion, direction)["anim"] and not body.flip_h
+
+
+func _held_point(sprite: Sprite3D, pixel: Vector2) -> Vector2:
+	var center := sprite.region_rect.get_center() if sprite.region_enabled else sprite.texture.get_size() * 0.5
+	var offset := pixel - center
+	var p := sprite.transform * (Vector3(-offset.x if sprite.flip_h else offset.x, offset.y if sprite.flip_v else -offset.y, 0.0) * sprite.pixel_size)
+	return Vector2(p.x, p.y)
+
+
+## 실제 표시된 그림의 좌표를 발 기준 픽셀로 환산한다. 기본 용사는 손잡이와 끝이 별도 영역에 있다.
+func _weapon_points(rig: HeroRig) -> PackedVector2Array:
+	var held: Dictionary = rig.look["held"]
+	var grip := EquipPose.vec(held["grip"], Vector2.ZERO)
+	var whole := held.has("portrait_weapon")
+	var handle: Sprite3D = rig._pieces["whole" if whole else "grip"]
+	var blade: Sprite3D = rig._pieces["whole" if whole else "head"]
+	var tip := EquipPose.vec(held["tip"], grip) if whole else Vector2(grip.x, float(held["tip_y"]))
+	return PackedVector2Array([_held_point(handle, grip) / rig._ps, _held_point(blade, tip) / rig._ps])
+
+
+func _arm_joined(rig: HeroRig, grip: Vector2) -> bool:
+	if rig._arm.size() != 2 or not rig._arm[0].visible or not rig._arm[1].visible:
+		return false
+	if rig._pieces.has("whole"):
+		if not rig._pieces["whole"].visible:
+			return false
+	elif not rig._pieces["grip"].visible or not rig._pieces["head"].visible:
+		return false
+	var arm: Dictionary = rig.look["rig"]["arm"]
+	var elbow := _held_point(rig._arm[0], EquipPose.vec(arm["sleeve"]["end"], Vector2.ZERO))
+	var joint := _held_point(rig._arm[1], EquipPose.vec(arm["glove"]["start"], Vector2.ZERO))
+	var fist := _held_point(rig._arm[1], EquipPose.vec(arm["glove"]["end"], Vector2.ZERO))
+	return elbow.distance_to(joint) < rig._ps * 0.15 and (fist / rig._ps).distance_to(grip) < 0.15
+
+
+## 키 경계 양쪽에서 그려진 손과 끝을 비교한다. 보간 중에도 팔꿈치와 주먹이 이어지고 타격 장의 원래 좌표에 도달해야 한다.
+func _check_attack_path(cls: String, rig: HeroRig, aim: Vector2, moving: bool) -> void:
+	var body := rig._body
+	var base := &"run" if moving else &"idle"
+	rig.face_dir(-aim if moving else aim)
+	rig.set_base_anim(base)
+	body.set_frame_and_progress(2 if moving else 0, 0.375)
+	rig._update_layers()
+	var label := "%s %s %s" % [cls, body.animation, aim]
+	var previous := _weapon_points(rig)
+	rig.attack(1.0, aim)
+	var worst := 0.0
+	var joined := true
+	var landed := false
+	var hits: Array[int] = []
+	for i: int in body.sprite_frames.get_frame_count(body.animation):
+		for fraction: float in [0.0, 0.25, 0.5, 0.75, 0.99999]:
+			body.set_frame_and_progress(i, fraction)
+			rig._update_layers()
+			var points := _weapon_points(rig)
+			if fraction == 0.0:
+				for j: int in points.size():
+					worst = maxf(worst, previous[j].distance_to(points[j]))
+				if i == rig._hit_index:
+					var key := rig._rig_frame(rig._frame_number())
+					var hand := rig._local(EquipPose.vec(key["main"], Vector2.ZERO), 0.0)
+					landed = points[0].distance_to(Vector2(hand.x, hand.y) / rig._ps) < 0.15
+			if rig.take_hit():
+				hits.append(i)
+			joined = joined and _arm_joined(rig, points[0])
+			previous = points
+	check(landed and hits == [rig._hit_index], "공격: %s 지정된 손 위치에서 타격 한 번" % label)
+	rig._process(1.0)
+	var resumed := _weapon_points(rig)
+	for j: int in resumed.size():
+		worst = maxf(worst, previous[j].distance_to(resumed[j]))
+	check(joined and rig._arm.size() == 2 and not rig._arm[0].visible and not rig._arm[1].visible, "공격: %s 소매·장갑·손잡이 연결과 복귀" % label)
+	check(worst < 0.15 and _matches_view(body, base, -aim if moving else aim),
+			"공격: %s 진입·키 경계·복귀의 손과 끝 최대 오차 %.4f픽셀" % [label, worst])
+
+
+func _check_hero_track(label: String, rig: HeroRig, min_poses: int, aim: Vector2) -> void:
+	var body := rig._body
+	var frames := body.sprite_frames
+	var poses := {}
+	var torsos := {}
+	var angles := {}
+	rig._t = rig._breath_sec * 0.5
+	rig._update_breath(1.0)
+	for i: int in frames.get_frame_count(body.animation):
+		body.set_frame_and_progress(i, 0.375)
+		rig._update_layers()
+		var tex := frames.get_frame_texture(body.animation, i)
+		var key := rig._frame_number()
+		var frame := rig._current_frame if rig._attacking() else rig._rig_frame(key)
+		var hand := EquipPose.vec(frame.get("main"), Vector2(-1, -1))
+		if tex == null or rig.pose().is_empty() or hand.x < 0.0:
+			check(false, "%s %s %d번 장에 몸 또는 손 좌표 누락" % [label, body.animation, i])
+			return
+		var assembled := key == 0
+		check((tex is AtlasTexture) != assembled and rig._head.visible == assembled
+				and is_equal_approx(body.offset.y * 2.0, float(tex.get_height()))
+				and (tex.get_size() * body.pixel_size).is_equal_approx(rig._frame_size * rig._ps)
+				and body.position.is_zero_approx() and is_zero_approx(body.rotation.z) and not body.flip_h,
+				"%s %s %d번 장의 원화 비율과 발밑 고정" % [label, body.animation, i])
+		var held := rig._pieces["whole"] as Sprite3D
+		var grip := EquipPose.vec(rig.look["held"]["grip"], Vector2.ZERO)
+		var actual := _held_point(held, grip)
+		var expected := rig._local(hand, 0.0)
+		var tip := _held_point(held, EquipPose.vec(rig.look["held"]["tip"], Vector2.ZERO))
+		var end := rig._weapon_local(rig.pose()["tip"], 0.0)
+		check(held.flip_h == (aim.x < 0.0 or aim == Vector2.UP) and (rig.pose()["grip"] as Vector2).is_equal_approx(hand)
+				and actual.distance_to(Vector2(expected.x, expected.y)) < rig._ps * 0.15
+				and tip.distance_to(Vector2(end.x, end.y)) < rig._ps * 0.15,
+				"%s %s %d번 실제 그림의 좌우, 손잡이와 끝점 일치" % [label, body.animation, i])
+		if rig._pieces.has("tail"):
+			var tail := rig._pieces["tail"] as Sprite3D
+			var split := rig._attacking() and aim.y >= 0.0
+			check(tail.visible == split and held.region_enabled == split and (not split or (
+					tail.render_priority < body.render_priority and held.render_priority > body.render_priority
+					and _held_point(tail, grip).distance_to(actual) < rig._ps * 0.15)),
+					"%s %s %d번 긴 자루 가림과 손 위치 일치" % [label, body.animation, i])
+		torsos[tex] = true
+		poses[[tex, hand]] = true
+		angles[roundi(float(rig.pose()["deg"]) * 10.0)] = true
+	var required_torsos := 2 if rig._attacking() else min_poses
+	check(torsos.size() >= required_torsos and poses.size() >= min_poses and (min_poses == 1 or angles.size() >= 2),
+			"%s %s 몸 그림 %d개, 손을 포함한 자세 %d개, 무기 각도 %d개" % [label, body.animation, torsos.size(), poses.size(), angles.size()])
+
+
+## 이동과 반대 방향으로 공격한다. 이동 입력이 계속 들어와도 타격 전후로 공격 방향이 바뀌면 안 된다.
+func _check_hero_motion(cls: String, rig: HeroRig, aim: Vector2) -> void:
+	var body := rig._body
+	var frames := body.sprite_frames
+	var label := "%s %s" % [cls, aim]
+	rig.face_dir(aim)
+	rig.set_base_anim(&"idle")
+	rig._t = rig._breath_sec * 0.5
+	rig._update_breath(1.0)
+	check(_matches_view(body, &"idle", aim) and frames.get_animation_loop(body.animation)
+			and rig._top > 0.0 and rig.breath() > 1.0
+			and is_equal_approx(body.scale.y, rig.breath()), "대기: %s 방향 그림과 발밑 기준 호흡" % label)
+	_check_hero_track(label, rig, 1, aim)
+	rig.set_base_anim(&"run")
+	var running := (_matches_view(body, &"run", aim) and frames.get_animation_loop(body.animation)
+			and frames.get_frame_count(body.animation) >= 4 and rig.anim_length(body.animation) > 0.0)
+	check(running, "달리기: %s 방향 반복 재생" % label)
+	if not running:
+		return
+	_check_hero_track(label, rig, 8, aim)
+	rig.face_dir(-aim)
+	rig.set_base_anim(&"run")
+	body.set_frame_and_progress(2, 0.375)
+	rig.attack(0.2, aim)
+	var attack := body.animation
+	var count := frames.get_frame_count(attack)
+	var hit := int((rig._events.get(String(attack), {}) as Dictionary).get("hit", -1))
+	check(_matches_view(body, &"attack", aim) and rig._attacking() and rig.has_hit_event()
+			and not frames.get_animation_loop(attack) and hit > 0 and hit < count - 1,
+			"공격: %s 준비와 마무리 사이에 타격" % label)
+	_check_hero_track(label, rig, 3, aim)
+	var hits: Array[int] = []
+	var locked := true
+	for i: int in count:
+		body.frame = i
+		rig.face_dir(-aim)
+		rig.set_base_anim(&"run")
+		locked = locked and _matches_view(body, &"attack", aim)
+		for poll: int in 2:
+			if rig.take_hit():
+				hits.append(i)
+	check(locked and hits == [hit], "공격: %s 반대 방향 이동 중에도 타격은 %d번 장에서 한 번만 (%s)" % [label, hit, str(hits)])
+	rig._process(0.2)
+	check(not rig._attacking() and _matches_view(body, &"run", -aim) and is_equal_approx(body.speed_scale, 1.0)
+			and body.frame == 2 and is_equal_approx(body.frame_progress, 0.375), "공격 복귀: %s 반대 방향 달리기와 걸음 진행률 복원" % label)
+
+
+## 상세 화면의 전시 자세에서 세 PNG를 다시 겹치면 전신 원화의 모든 불투명 픽셀과 윤곽이 남는다.
+func _check_portrait_pixels(cls: String, rig: HeroRig) -> void:
+	rig.set_base_anim(&"pose")
+	rig._update_layers()
+	var held := rig._pieces.get("whole") as Sprite3D
+	var portrait := HeroLook.portrait(cls).get_image()
+	if held == null or held.region_enabled or rig.pose()["pieces"].size() != 1 or rig._head == null or not rig._head.visible:
+		check(false, "원화: %s 머리와 온전한 무기 한 장이 필요" % cls)
+		return
+	var body := rig._body.sprite_frames.get_frame_texture(&"pose", 0).get_image()
+	var head := rig._head.texture.get_image()
+	var weapon := held.texture.get_image()
+	var canvas := Image.create_empty(portrait.get_width(), portrait.get_height(), false, Image.FORMAT_RGBA8)
+	var weapon_at := Vector2i(((rig.pose()["center"] as Vector2) - Vector2(weapon.get_size()) * 0.5).round())
+	var head_at := Vector2i(((rig.head_pose()["center"] as Vector2) - Vector2(head.get_size()) * 0.5).round())
+	if held.render_priority < rig._body.render_priority:
+		canvas.blit_rect_mask(weapon, weapon, Rect2i(Vector2i.ZERO, weapon.get_size()), weapon_at)
+	canvas.blit_rect_mask(body, body, Rect2i(Vector2i.ZERO, body.get_size()), Vector2i.ZERO)
+	if held.render_priority > rig._body.render_priority:
+		canvas.blit_rect_mask(weapon, weapon, Rect2i(Vector2i.ZERO, weapon.get_size()), weapon_at)
+	canvas.blit_rect_mask(head, head, Rect2i(Vector2i.ZERO, head.get_size()), head_at)
+	var differences := 0
+	for y: int in portrait.get_height():
+		for x: int in portrait.get_width():
+			var src := portrait.get_pixel(x, y)
+			var restored := canvas.get_pixel(x, y)
+			if src.a8 != restored.a8 or (src.a8 == 255 and src != restored):
+				differences += 1
+	check(differences == 0, "원화: %s 세 겹 전시 자세와 전신 PNG 차이 %d픽셀" % [cls, differences])
+
+
+func test_other_hero_directions() -> void:
+	var directions := [Vector2.RIGHT, Vector2(1, 1), Vector2.DOWN, Vector2(-1, 1),
+			Vector2.LEFT, Vector2(-1, -1), Vector2.UP, Vector2(1, -1)]
+	for cls: String in ["knight", "berserker", "lancer", "paladin", "assassin", "priest", "warlock", "frost_witch", "druid", "pyromancer"]:
+		var look := HeroLook.resolve(cls, "")
+		var rig := HeroRig.create(cls, "", Player.height())
+		var linked: bool = (GameDB.classes.has(cls) and str(look.get("body", "")) == "portrait_motion/" + cls and rig != null
+				and rig.look.get("body") == look["body"] and rig._body.sprite_frames != null)
+		check(linked, "겉모습: %s 전투에 직업별 동작 그림 연결" % cls)
+		if not linked:
+			if rig != null:
+				rig.free()
+			continue
+		_check_portrait_pixels(cls, rig)
+		var stances := {}
+		for direction: Vector2 in directions:
+			_check_hero_motion(cls, rig, direction)
+			var facing: StringName = HeroRig.dir_anims(&"idle", direction)["anim"]
+			var stance := rig._body.sprite_frames.get_frame_texture(facing, 0) as AtlasTexture
+			if stance != null:
+				stances[stance.region] = true
+		check(stances.size() == 8, "대기: %s 전시 원화와 별개인 여덟 방향 전용 그림" % cls)
+		var preview := HeroPreview.new()
+		preview.size = Vector2(300, 320)
+		add_child(preview)
+		preview.show_hero(cls, "")
+		var body := preview._body
+		check(not preview._portrait.visible and body.sprite_frames == rig._body.sprite_frames
+				and body.animation == &"idle" and body.is_playing(), "로비: %s 전투와 같은 동작 세트로 대기" % cls)
+		preview.set_facing_left(true)
+		preview.play_attack()
+		check(not body.flip_h and body.animation == &"attack_down_left" and body.is_playing() and preview._once_t > 0.0,
+				"로비: %s 좌향 공격을 한 번 재생" % cls)
+		rig.face_dir(Vector2(-1, 1))
+		rig.set_base_anim(&"idle")
+		rig.attack(1.0, Vector2(-1, 1))
+		var synced := true
+		for i: int in body.sprite_frames.get_frame_count(&"attack_down_left"):
+			body.frame = i
+			rig._body.frame = i
+			synced = (synced and is_equal_approx(body.rotation, -rig._body.rotation.z)
+					and preview._pieces["whole"].flip_h and preview._glow.flip_h and preview._burst.flip_h
+					and preview.pose() == rig.pose() and preview.head_pose() == rig.head_pose())
+		check(synced, "로비: %s 프레임 전환 즉시 전투와 몸 기울기 · 머리 · 무기 일치" % cls)
+		preview._process(preview._once_t + 0.01)
+		check(body.animation == &"idle_down_left" and not body.flip_h and body.is_playing(), "로비: %s 공격 후 방향을 유지한 채 대기" % cls)
+		rig._process(1.1)
+		preview.travel(Vector2.ONE)
+		body.set_frame_and_progress(5, 0.625)
+		for direction: Vector2 in directions:
+			preview.travel(direction)
+			rig.face_dir(direction)
+			rig.set_base_anim(&"run")
+			rig._body.set_frame_and_progress(5, 0.625)
+			rig._update_layers()
+			check(body.animation == rig._body.animation and not body.flip_h and body.frame == 5
+					and is_equal_approx(body.frame_progress, 0.625) and preview.pose() == rig.pose()
+					and (body.scale * body.sprite_frames.get_frame_texture(body.animation, 5).get_size()).is_equal_approx(rig._frame_size),
+					"지도: %s %s 전투와 걸음·손·크기 일치" % [cls, direction])
+		preview.travel(Vector2.ZERO)
+		check(body.animation == &"idle_up_right" and not body.flip_h, "지도: %s 멈추면 마지막 이동 방향으로 대기" % cls)
+		preview.detail_view = true
+		preview.show_hero(cls, "")
+		preview.play_attack()
+		preview._process(preview._once_t + 0.01)
+		check(body.animation == &"pose" and preview._head.visible, "캐릭터 상세: %s 공격 후 전신 원화로 복귀" % cls)
+		preview.free()
 		rig.free()
 
 
@@ -2279,7 +2751,10 @@ func test_attack_timing() -> void:
 		target.spawn("slime", GameDB.get_monster("slime"), hero.global_position + Vector3(2.0, 0, 0), 50.0)
 		target.set_physics_process(false)
 		hero.set_move_driver(func() -> Vector2: return Vector2.LEFT)
-		hero._move(0.0)
+		# 실제 이동 거리로 방향을 정하므로 정지 전 왼쪽으로 한 틱 이동한다.
+		var start_x := hero.global_position.x
+		hero._move(1.0 / Engine.physics_ticks_per_second)
+		check(hero.global_position.x < start_x and rig._base_anim == &"run_left", "공격 준비: %s 왼쪽으로 이동" % cls)
 		hero._attack_cd = 0.0
 		hero._auto_attack(0.0)
 		hero.set_move_driver(func() -> Vector2: return Vector2.ZERO)

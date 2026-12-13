@@ -7,16 +7,21 @@ extends Node
 const DIRECTIONS := { "아래": Vector2.DOWN, "왼쪽 아래": Vector2(-1, 1), "왼쪽": Vector2.LEFT,
 		"왼쪽 위": Vector2(-1, -1), "위": Vector2.UP, "오른쪽 위": Vector2(1, -1),
 		"오른쪽": Vector2.RIGHT, "오른쪽 아래": Vector2(1, 1) }
-## 공격은 양옆으로 뻗는 칼 · 지팡이까지 담고, 대기와 달리기는 간격을 좁혀 검사도 한 장에 2048px로 맞춘다.
-const COLUMN_WIDTH := { &"idle": 132, &"run": 132, &"attack": 184 }
+## 긴 창과 지팡이가 이웃 프레임에 걸치지 않게 한다.
+const COLUMN_WIDTH := { &"idle": 144, &"run": 156, &"attack": 218 }
 const TITLES := { &"idle": "대기", &"run": "달리기", &"attack": "공격" }
 const ROW_HEIGHT := 154
 const HEADER := Vector2i(124, 60)
 const HEIGHT := 109.0
 const LINE := Color("3f506b")
 const CELL := 512
+const COLUMNS := 8
+const ATTACK_SAMPLES := 31
+## 8×8 안에 대기 1 · 걸음 8 · 제자리 공격 31 · 달리며 공격 24칸을 담는다.
+const MOVING_SAMPLES := 24
+const TRACKS: Array[StringName] = [&"idle", &"run", &"attack", &"moving"]
 const FOOT := Vector2i(256, 380)
-const EXPORT_HEIGHT := 288.0
+const EXPORT_HEIGHT := 264.0
 const MOTIONS: Array[StringName] = [&"idle", &"run", &"attack"]
 
 var _dir := ""
@@ -32,7 +37,7 @@ func _ready() -> void:
 	var before := GameLog.error_count
 	_dir = "res://evidence/hero_directions_%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
-	for id: String in ["swordsman", "mage"]:
+	for id: String in GameDB.classes:
 		await _sheet(id)
 	if "--strips" in OS.get_cmdline_user_args() and _issues.is_empty():
 		await _strips()
@@ -63,7 +68,7 @@ func _viewport(size: Vector2i, transparent := false) -> SubViewport:
 
 
 func _sheet(id: String) -> void:
-	var indices: Dictionary = SpriteVisual.frames_of(id + "_body").get("indices", {})
+	var indices: Dictionary = SpriteVisual.frames_of(HeroLook.body_id(id)).get("indices", {})
 	if HeroLook.resolve(id, "").is_empty():
 		_issues.append(id + " 리그 없음")
 		return
@@ -119,7 +124,11 @@ func _still(view: SubViewport, id: String, facing: Vector2, motion: StringName, 
 	view.add_child(rig)
 	rig.set_process(false)
 	rig.face_dir(facing)
-	if motion == &"attack":
+	if motion == &"attack" or motion == &"moving":
+		rig.set_base_anim(&"run" if motion == &"moving" else &"idle")
+		if motion == &"moving":
+			rig._body.set_frame_and_progress(0, 0.5)
+			rig._update_layers()
 		rig.attack(1.0)
 	else:
 		rig.set_base_anim(motion)
@@ -135,7 +144,8 @@ func _poses(view: SubViewport, id: String, direction: String, motion: StringName
 	var facing: Vector2 = DIRECTIONS[direction]
 	var first := _still(view, id, facing, motion, HEIGHT)
 	var body := first._body
-	if body.animation != HeroRig.dir_anims(motion, facing)["anim"] or body.flip_h:
+	var views := HeroRig.dir_anims(motion, facing)
+	if body.animation != views["anim"] or body.flip_h:
 		_issues.append("%s %s %s 방향 그림 없음" % [id, direction, motion])
 		return {}
 	var frames: Array = first._indices[body.animation]
@@ -148,7 +158,7 @@ func _poses(view: SubViewport, id: String, direction: String, motion: StringName
 	for i: int in samples:
 		var rig := first if i == 0 else _still(view, id, facing, motion, HEIGHT)
 		rig.position = Vector3(start + (i + 0.5) * step, -y - ROW_HEIGHT * 0.85, 0.0)
-		rig._body.frame = i
+		rig._body.set_frame_and_progress(i, 0.5 if motion == &"attack" and i == 0 else 0.0)
 		rig._update_layers()
 		# 칸마다 별개인 리그는 타격 이후에도 첫 take_hit()이 참이므로, 처음 참인 한 칸만 표시한다.
 		if motion == &"attack" and not result.has("hit") and rig.take_hit():
@@ -163,13 +173,16 @@ func _strips() -> void:
 	var folder := _dir + "strips/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var files := {}
+	var classes := {}
 	for id: String in _records:
+		classes[id] = GameDB.get_class_def(id)["name"]
 		for direction: String in DIRECTIONS:
 			var anim := str(HeroRig.dir_anims(&"idle", DIRECTIONS[direction])["anim"])
 			var suffix := "down_right" if anim == "idle" else anim.trim_prefix("idle_")
 			var file := "%s_%s.png" % [id, suffix]
 			files[file] = await _strip(folder + file, id, direction)
-	var index := { "cell_px": [CELL, CELL], "pivot_px": [FOOT.x, FOOT.y], "index_base": 0, "files": files }
+	var index := { "cell_px": [CELL, CELL], "columns": COLUMNS, "pivot_px": [FOOT.x, FOOT.y], "index_base": 0, "heroes": classes,
+			"height_px": EXPORT_HEIGHT, "files": files }
 	var err := JsonIO.write(folder + "index.json", index, false)
 	if err != "":
 		_issues.append(err)
@@ -207,47 +220,83 @@ func _preview(index: Dictionary) -> void:
 		_issues.append("미리보기 ZIP 저장 실패")
 
 
-## 시작 칸은 PNG의 왼쪽부터 0번, hit는 해당 동작의 첫 장부터 0번. 속도 보정을 하기 전 장별 시간을 초로 남긴다.
+## 키의 시작점(타격 포함)을 먼저 확보하고 남는 칸은 표본 간격이 긴 키부터 채운다.
+func _samples(motion: StringName, seconds: Array[float]) -> Array[int]:
+	var counts: Array[int] = []
+	counts.resize(seconds.size())
+	counts.fill(1)
+	if motion in [&"attack", &"moving"] and not seconds.is_empty():
+		var limit := ATTACK_SAMPLES if motion == &"attack" else MOVING_SAMPLES
+		var minimum := 6 if motion == &"attack" else 4
+		counts.fill(minimum)
+		for extra: int in maxi(0, limit - minimum * counts.size()):
+			var longest := 0
+			for i: int in range(1, counts.size()):
+				if seconds[i] / counts[i] > seconds[longest] / counts[longest]:
+					longest = i
+			counts[longest] += 1
+	return counts
+
+
+func _cell_origin(cell: int) -> Vector2i:
+	return Vector2i(cell % COLUMNS, floori(float(cell) / COLUMNS)) * CELL
+
+
+## PNG는 왼쪽 위부터 가로로 채운다. hit는 원본 키 번호, hit_cell은 중간 동작을 포함한 절대 칸 번호다.
 func _strip(path: String, id: String, direction: String) -> Dictionary:
 	var poses: Dictionary = _records[id][direction]
-	var frames: SpriteFrames = SpriteVisual.frames_of(id + "_body")["frames"]
+	var frames: SpriteFrames = SpriteVisual.frames_of(HeroLook.body_id(id))["frames"]
 	var metadata := {}
 	var total := 0
-	for motion: StringName in MOTIONS:
-		if (poses[motion] as Dictionary).is_empty():
+	for motion: StringName in TRACKS:
+		var source: StringName = &"attack" if motion == &"moving" else motion
+		if (poses[source] as Dictionary).is_empty():
 			return {}
-		var anim: StringName = poses[motion]["anim"]
+		var anim: StringName = poses[source]["anim"]
 		var seconds: Array[float] = []
 		for i: int in frames.get_frame_count(anim):
 			seconds.append(snappedf(frames.get_frame_duration(anim, i) / frames.get_animation_speed(anim), 0.000001))
-		metadata[motion] = { "start": total, "duration_sec": seconds, "loop": frames.get_animation_loop(anim) }
-		if poses[motion].has("hit"):
-			metadata[motion]["hit"] = poses[motion]["hit"]
-			metadata[motion]["hit_cell"] = total + int(poses[motion]["hit"])
-		total += seconds.size()
-	var view := _viewport(Vector2i(CELL * total, CELL), true)
-	for motion: StringName in MOTIONS:
-		for i: int in (poses[motion]["frames"] as Array).size():
-			var rig := _still(view, id, DIRECTIONS[direction], motion, EXPORT_HEIGHT)
-			var col := int(metadata[motion]["start"]) + i
-			rig.position = Vector3(CELL * col + FOOT.x, -FOOT.y, 0)
-			rig._body.frame = i
-			rig._update_layers()
-			if rig._glow != null:
-				rig._glow.hide()
+		var counts := _samples(motion, seconds)
+		metadata[motion] = { "start": total, "duration_sec": seconds, "samples": counts, "loop": frames.get_animation_loop(anim) }
+		for i: int in counts.size():
+			if poses[source].get("hit", -1) == i:
+				metadata[motion]["hit"] = i
+				metadata[motion]["hit_cell"] = total
+			total += counts[i]
+	var size := Vector2i(COLUMNS, ceili(float(total) / COLUMNS)) * CELL
+	var view := _viewport(size, true)
+	for motion: StringName in TRACKS:
+		var cell: int = metadata[motion]["start"]
+		var counts: Array[int] = metadata[motion]["samples"]
+		for i: int in counts.size():
+			for j: int in counts[i]:
+				var rig := _still(view, id, DIRECTIONS[direction], motion, EXPORT_HEIGHT)
+				var foot := _cell_origin(cell) + FOOT
+				rig.position = Vector3(foot.x, -foot.y, 0)
+				rig._body.set_frame_and_progress(i, float(j) / counts[i])
+				rig._update_layers()
+				if rig._glow != null:
+					rig._glow.hide()
+				cell += 1
 	await RenderingServer.frame_post_draw
 	var img := view.get_texture().get_image()
 	view.queue_free()
-	if img != null and img.get_format() != Image.FORMAT_RGBA8:
-		_straight_alpha(img)
-	if img == null or img.is_empty() or img.save_png(path) != OK:
+	if img == null or img.is_empty():
 		_issues.append(path + " 촬영 실패")
 		return {}
+	var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for i: int in total:
-		var cell := img.get_region(Rect2i(i * CELL, 0, CELL, CELL))
+		var origin := _cell_origin(i)
+		var cell := img.get_region(Rect2i(origin, Vector2i(CELL, CELL)))
+		if cell.get_format() != Image.FORMAT_RGBA8:
+			_straight_alpha(cell)
 		var ink := cell.get_used_rect()
 		if not ink.has_area() or not Rect2i(1, 1, CELL - 2, CELL - 2).encloses(ink):
 			_issues.append("%s %d번 칸이 비거나 잘림" % [path.get_file(), i])
+		out.blit_rect(cell, ink, origin + ink.position)
+	if out.save_png(path) != OK:
+		_issues.append(path + " 저장 실패")
+		return {}
 	return metadata
 
 

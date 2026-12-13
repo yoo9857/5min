@@ -1203,6 +1203,11 @@ def merge_attacks(cls: str, meta: dict, rig: dict, out_dir: Path) -> None:
 
 
 def process(cls: str) -> None:
+    from rig_sources import MOTION_HEROES
+    if cls in MOTION_HEROES:
+        from build_hero_motion import build
+        build([cls])
+        return
     frames = frame_paths(cls)
     st = starter_of(cls)
     entry, held = st["entry"], held_rgba(st["entry"])
@@ -1278,6 +1283,9 @@ def process(cls: str) -> None:
     (out_dir / f"{cls}_body.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     rig["source_md5"] = sources_md5(cls)
     (out_dir / "rig.json").write_text(json.dumps(rig, ensure_ascii=False, indent="\t"), encoding="utf-8")
+    if cls in ("swordsman", "mage"):
+        from build_hero_motion import build
+        build([cls])
     length = s_med * (entry["end_y"] - entry["tip_y"]) / content_h(cls) / st["scale"]
     print(f"→ {out_dir.relative_to(ROOT)}: 프레임 {len(made)}{' + pose' if pose is not None else ''}, 주먹 {rig['fist']}px")
     print(f"   보정값: weapon_types '{st['type']['id']}' length ≈ {length:.3f} (지금 {st['type']['length']}), "
@@ -1403,6 +1411,7 @@ def preview(cls: str) -> None:
 
 
 def main() -> None:
+    from rig_sources import MOTION_HEROES
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["pad", "recenter", "sheet", "extend", "directions", "idle-dirs", "redo-dirs", "fix", "prepare", "generate", "heads", "process", "preview"])
     ap.add_argument("cls")
@@ -1410,6 +1419,12 @@ def main() -> None:
     ap.add_argument("--pose", action="store_true", help="generate: 착용 샷(pose)도")
     ap.add_argument("--plan", default="directions", help="directions: body_prompts.json 의 어느 시트 계획 (예: back_redo — 일부 방향만 다시, \"write\" 의 방향만 덮어씀)")
     a = ap.parse_args()
+    if a.cls in MOTION_HEROES and a.cmd != "process":
+        if a.cmd == "preview":
+            print(f"전신 원화: art/sprites/portraits/{a.cls}.png")
+            print("동작 미리보기: godot --path . --fixed-fps 24 res://tools/verify/hero_motion_shots.tscn")
+            return
+        ap.error(f"{a.cls}는 전신 원화로 제작합니다. python tools/art/build_hero_motion.py {a.cls}")
     only = [int(x) for x in a.only.split(",") if x.strip()]
     if a.cmd == "pad":
         pad(a.cls)

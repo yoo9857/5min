@@ -21,7 +21,7 @@ nav{gap:14px;flex-wrap:wrap}
 .group{gap:3px;background:#101a29;border:1px solid var(--line);border-radius:13px;padding:4px}
 button{justify-content:center;font:inherit;font-size:14px;font-weight:600;color:#b9c9da;border:0;border-radius:9px;background:none;cursor:pointer;padding:0 15px;min-height:36px;gap:6px;white-space:nowrap}
 button:hover{background:#25364b;color:var(--ink)}
-button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button[aria-pressed=true]{background:#283c50;color:var(--cyan)}
 #play{background:var(--cyan);color:#0c232e;width:40px;padding:0}
 #play:hover{background:#b7f4f2}
@@ -34,6 +34,15 @@ article+article{margin-top:18px;--accent:#c6acff}
 .status,.event{gap:12px}
 .status:before{content:'';background:var(--accent);width:4px;height:20px;border-radius:4px}
 .status span{font-size:13px;color:var(--dim)}
+.picker{display:flex;align-items:center;border-radius:10px;background:#101b2b;border:1px solid #3a4c62}
+.picker select{appearance:none;cursor:pointer;color:var(--ink);background:transparent;border:0;font:inherit;letter-spacing:inherit;line-height:36px;min-height:36px;padding:0 23px 0 7px;width:100%}
+.picker option{background:#132133;color:var(--ink);font-size:16px}
+.picker h2{position:relative;font-size:18px;min-width:6em}
+.picker h2:after{content:'';position:absolute;top:38%;right:9px;width:6px;height:6px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.picker button{padding:0;width:34px;color:var(--accent)}
+.picker button:last-child svg{transform:rotate(180deg)}
+.error{color:var(--gold);padding:12px 22px}
+article[aria-busy=true] .stage{opacity:.5}
 .event{font-size:13px;color:var(--dim)}
 .event strong{font-size:13px;font-weight:600;color:var(--gold)}
 .event.hit strong{color:#fff1c6;text-shadow:0 0 14px #ffb33cba}
@@ -43,11 +52,15 @@ article+article{margin-top:18px;--accent:#c6acff}
 .frames button.key{color:var(--gold);border-color:#977748}
 .frames button.current,.frames button:hover{color:#112335;background:#b6cde3;border-color:transparent}
 .frames button.key.current,.frames button.key:hover{background:var(--gold);color:#321f03}
+.scrub{display:flex;align-items:center;gap:4px;color:var(--cyan)}
+.scrub button{min-height:28px;width:28px;padding:0;background:#24374b;color:inherit;font-size:20px}
+.scrub span{font-size:12px;text-align:center;min-width:5em}
+.scrub[hidden]{display:none}
 .grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:6px 6px 16px}
 figure{display:flex;flex-direction:column;align-items:center;position:relative}
 figure+figure:before{content:'';position:absolute;left:0;top:15%;bottom:3%;width:1px;background:#90b1d31c}
 .stage{position:relative;width:100%;background:radial-gradient(closest-side,#7396b619,transparent)}
-.stage:before{content:'';position:absolute;inset:68% 22% 19%;border-radius:50%;background:radial-gradient(ellipse closest-side,#060e1eac,#060f1e00)}
+.stage:before{content:'';position:absolute;left:var(--foot-x);top:var(--foot-y);width:56%;height:13%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse closest-side,#060e1eac,#060f1e00)}
 canvas{position:relative;display:block;width:100%;height:auto}
 figcaption{justify-content:center;font-size:13px;color:#c1cde0;gap:6px;line-height:18px}
 figcaption svg{color:var(--accent);width:15px;height:15px}
@@ -64,17 +77,28 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;p
  figure:nth-child(5):before{display:none}
  .stage{max-width:166px}
 }
+@media(max-width:820px){
+ .head,.event{flex-wrap:wrap}
+ .event{gap:8px}
+ .event{width:100%;justify-content:space-between}
+}
+@media(max-width:460px){
+ .event strong{width:100%}
+ .event{min-height:56px}
+ .frames.run{flex-grow:1}
+}
 @media(max-width:620px){
  main{width:96%;padding-top:16px}
  header{padding:0 5px;gap:14px}
  nav{gap:8px}
  .group{padding:3px;gap:2px}
  #mode{width:100%}
- #mode button{flex:1;padding:0 4px}
+ #mode button{flex:1 1 auto;padding:0 2px;font-size:12px}
  #speed{width:100%}
  #speed button{flex:1}
  .head{padding:11px 12px;gap:7px;flex-wrap:wrap}
- h2{font-size:17px}
+ .picker h2{font-size:16px}
+ .picker button{width:30px}
  .status{gap:8px}
  .status span,.event,.event strong{font-size:12px}
  .event{gap:7px}
@@ -101,7 +125,7 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;p
   <div>
     <div class="brand">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0l2 8 6.5-4.5L16 10l8 2-8 2 4.5 6.5L14 16l-2 8-2-8-6.5 4.5L8 14l-8-2 8-2-4.5-6.5L10 8z"/></svg>
-      5분만 버텨!
+      5분만 버텨! <span id="count"></span>
     </div>
     <h1>용사 8방향 미리보기</h1>
   </div>
@@ -111,6 +135,7 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;p
       <button data-mode="idle" aria-pressed="false">대기</button>
       <button data-mode="run" aria-pressed="false">달리기</button>
       <button data-mode="attack" aria-pressed="false">공격</button>
+      <button data-mode="moving" aria-pressed="false">달리며 공격</button>
     </div>
     <div class="group" id="speed" role="group" aria-label="재생 속도">
       <button id="play" aria-label="일시 정지" title="일시 정지">
@@ -126,7 +151,7 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;p
 <p id="notice" role="status">프레임을 불러오는 중입니다.</p>
 <section id="heroes" aria-label="용사 동작 비교"></section>
 <footer>
-  <div><i></i>달리기나 공격 번호를 누르면 해당 프레임에서 멈춥니다. 금색은 타격 시점입니다.</div>
+  <div><i></i>번호로 원본 키를, ‹ ›로 중간 동작을 확인하세요. 금색은 타격 시점입니다.</div>
   <div><kbd>Space</kbd>재생 · 일시 정지</div>
 </footer>
 </main>
@@ -134,22 +159,29 @@ kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;p
 'use strict';
 const atlas = /*STRIP_INDEX*/null;
 const [cw,ch] = atlas.cell_px;
-const heroes = [['swordsman','검사'],['mage','마법사']];
+const sw=cw/2, sh=ch/2;
+const ids = Object.keys(atlas.heroes);
+const [px,py] = atlas.pivot_px;
+const roster = document.getElementById('heroes');
+roster.style.setProperty('--foot-x',px*100/cw+'%');
+roster.style.setProperty('--foot-y',py*100/ch+'%');
+document.getElementById('count').textContent='· 용사 '+ids.length+'명';
 const dirs = [
   ['up','위'],['up_right','오른쪽 위'],['right','오른쪽'],['down_right','오른쪽 아래'],
   ['down','아래'],['down_left','왼쪽 아래'],['left','왼쪽'],['up_left','왼쪽 위']
 ];
-const names = {idle:'대기',run:'달리기',attack:'공격'};
+const names = {idle:'대기',run:'달리기',attack:'공격',moving:'달리며 공격'};
 const sum = list => list.reduce((n,x)=>n+x,0);
 const maxTime = action => Math.max(...Object.values(atlas.files).map(a=>sum(a[action].duration_sec)));
-const idleTime = maxTime('idle'), runTime = maxTime('run') * 3;
+const idleTime = maxTime('idle'), runTime = maxTime('run') * 2;
 const attackTime = maxTime('attack') + .18;
-const cycleTime = idleTime + runTime + attackTime * 3;
+const movingTime = maxTime('moving') + maxTime('run');
+const cycleTime = idleTime + runTime + movingTime * 3;
 const notice = document.getElementById('notice'), play = document.getElementById('play');
 let mode = 'cycle', speed = 1, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-let time = 0, last = 0, ready = false;
+let time = 0, last = 0;
 let selectedStep = null;
-const rows = [], loaded = [];
+const rows = [];
 function setPlaying(value) {
   playing = value;
   if(value) selectedStep = null;
@@ -162,7 +194,7 @@ function choose(value, start=0, step=null) {
   selectedStep = step;
   mode = value; time = start; last = performance.now();
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
-  if(ready) draw();
+  draw();
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>choose(b.dataset.mode));
 document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{
@@ -171,39 +203,116 @@ document.querySelectorAll('[data-speed]').forEach(b=>b.onclick=()=>{
 });
 play.onclick=()=>setPlaying(!playing);
 document.addEventListener('keydown',e=>{
+  if(e.target.closest('select,.picker button')) return;
   if(e.code==='Space' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey){
     e.preventDefault(); setPlaying(!playing);
   }
 });
 document.addEventListener('visibilitychange',()=>{last=performance.now()});
-setPlaying(playing);
-for (const [id,name] of heroes) {
+function makeRow(index){
   const article = document.createElement('article');
-  article.innerHTML = '<div class="head"><div class="status"><h2>'+name+'</h2><span></span></div>'+
-    '<div class="event"><strong></strong><div class="frames" role="group"></div></div></div><div class="grid"></div>';
-  document.getElementById('heroes').append(article);
-  const clips = [];
-  dirs.forEach(([dir,label],i)=>{
-    const file = id+'_'+dir+'.png';
+  const arrow='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>';
+  article.innerHTML = '<div class="head"><div class="status"><div class="picker">'+
+    '<button title="이전 용사" aria-label="이전 용사">'+arrow+'</button>'+
+    '<h2><select aria-label="'+(index+1)+'번째 용사 선택"></select></h2>'+
+    '<button title="다음 용사" aria-label="다음 용사">'+arrow+'</button></div><span></span></div>'+
+    '<div class="event"><strong></strong><div class="frames" role="group"></div>'+
+    '<div class="scrub" hidden><button aria-label="이전 표본" title="이전 표본">‹</button><span></span>'+
+    '<button aria-label="다음 표본" title="다음 표본">›</button></div></div></div>'+
+    '<p class="error" role="alert" hidden></p><div class="grid"></div>';
+  roster.append(article);
+  const select = article.querySelector('select');
+  for(const id of ids) select.add(new Option(atlas.heroes[id],id));
+  const clips=dirs.map(([dir,label],i)=>{
     const figure = document.createElement('figure');
-    figure.innerHTML = '<div class="stage"><canvas width="'+cw+'" height="'+ch+'" aria-label="'+name+' '+label+'"></canvas></div>'+
+    figure.innerHTML = '<div class="stage"><canvas width="'+sw+'" height="'+sh+'"></canvas></div>'+
       '<figcaption><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate('+(i*45)+'deg)" aria-hidden="true"><path d="M8 14V2M3 7l5-5 5 5"/></svg>'+label+'</figcaption>';
     article.querySelector('.grid').append(figure);
-    const image = new Image();
-    loaded.push(new Promise((resolve,reject)=>{
-      image.onload = resolve;
-      image.onerror = ()=>reject(file);
-      image.src = 'strips/'+file;
-    }));
-    clips.push({image,ctx:figure.querySelector('canvas').getContext('2d'),actions:atlas.files[file],cell:-1});
+    return {dir,label,ctx:figure.querySelector('canvas').getContext('2d')};
   });
-  rows.push({name,clips,event:article.querySelector('.event'),state:article.querySelector('.status span'),prev:'',frame:-1});
+  const row={article,select,clips,event:article.querySelector('.event'),error:article.querySelector('.error'),state:article.querySelector('.status span')};
+  row.scrub=article.querySelector('.scrub');
+  row.readout=row.scrub.querySelector('span');
+  row.scrub.querySelectorAll('button').forEach((b,i)=>{
+    b.onclick=()=>seekSample(row,i?1:-1);
+  });
+  select.onchange=()=>pick(row,select.value);
+  article.querySelectorAll('.picker button').forEach((button,i)=>{
+    button.onclick=()=>pick(row,ids[(select.selectedIndex+(i?1:-1)+ids.length)%ids.length]);
+  });
+  return row;
+}
+function pick(row,id){
+  if(id===row.id) return;
+  const other=rows.find(r=>r.id===id);
+  if(other) loadRow(other,row.id);
+  loadRow(row,id);
+}
+// 두 줄의 현재 선택만 보관한다. 빠르게 넘긴 경우 이전 요청은 화면을 갱신하지 않는다.
+function loadRow(row,id){
+  row.id=id;
+  row.name=atlas.heroes[id];
+  row.select.value=id;
+  row.ready=false;
+  row.track=row.prev='';
+  row.scrub.hidden=true;
+  row.event.classList.remove('hit');
+  row.error.hidden=true;
+  row.state.textContent='불러오는 중…';
+  row.article.setAttribute('aria-label',row.name);
+  row.article.setAttribute('aria-busy','true');
+  row.event.querySelector('.frames').replaceChildren();
+  row.event.querySelector('strong').textContent='';
+  let remaining=row.clips.length;
+  row.clips.forEach(clip=>{
+    if(clip.image){
+      clip.image.onload=clip.image.onerror=null;
+      clip.image.removeAttribute('src');
+    }
+    clip.sheet=null;
+    clip.ctx.clearRect(0,0,sw,sh);
+    clip.ctx.canvas.setAttribute('aria-label',row.name+' '+clip.label);
+    clip.cell=-1;
+    const file=id+'_'+clip.dir+'.png';
+    clip.actions=atlas.files[file];
+    const image=clip.image=new Image();
+    image.onerror=()=>{
+      if(image!==clip.image) return;
+      row.article.setAttribute('aria-busy','false');
+      row.state.textContent='불러오기 실패';
+      row.error.textContent='strips/'+file+' 파일을 열 수 없습니다. 이 페이지와 strips 폴더를 같은 위치에 두세요.';
+      row.error.hidden=false;
+      notice.hidden=true;
+    };
+    image.onload=()=>{
+      if(image!==clip.image) return;
+      // 재생 중에는 원본 전체를 매번 디코딩하지 않고 화면용 축소본의 한 칸만 읽는다.
+      const sheet=clip.sheet=document.createElement('canvas');
+      sheet.width=image.naturalWidth/2;
+      sheet.height=image.naturalHeight/2;
+      const ctx=sheet.getContext('2d');
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(image,0,0,sheet.width,sheet.height);
+      // 4096px 원본 16장을 축소본과 함께 메모리에 붙들어 두지 않는다.
+      image.onload=image.onerror=null;
+      image.removeAttribute('src');
+      clip.image=null;
+      if(--remaining) return;
+      row.ready=true;
+      row.article.setAttribute('aria-busy','false');
+      notice.hidden=true;
+      draw();
+    };
+    if(clip.actions) image.src='strips/'+file;
+    else image.onerror();
+  });
 }
 function controls(row,motion) {
-  const track = motion==='run' ? 'run' : 'attack';
+  const track = motion==='idle' ? 'attack' : motion;
+  row.scrub.hidden=motion==='idle'||motion==='run';
   if(row.track===track) return;
   row.track=track;
-  row.frame=-1;
+  row.frame=null;
   const action=row.clips[0].actions[track], durations=action.duration_sec;
   const group=row.event.querySelector('.frames');
   group.replaceChildren();
@@ -211,7 +320,7 @@ function controls(row,motion) {
   group.classList.toggle('run',track==='run');
   row.event.querySelector('strong').textContent = track==='run'
     ? '한 바퀴 '+Math.round(sum(durations)*1000)+' ms'
-    : '타격 '+(action.hit+1)+'프레임 · '+Math.round(1000*sum(durations.slice(0,action.hit)))+' ms';
+    : '타격 '+(action.hit+1)+'번 키 · '+Math.round(1000*sum(durations.slice(0,action.hit)))+' ms';
   row.buttons=durations.map((length,i)=>{
     const b=document.createElement('button');
     b.textContent=i+1;
@@ -221,39 +330,80 @@ function controls(row,motion) {
     b.setAttribute('aria-label',b.title);
     b.onclick=()=>{
       setPlaying(false);
-      choose(track,at+length/2,track==='run' ? (i+0.5)/durations.length : null);
+      if(track==='run') choose(track,at+length/2,(i+0.5)/durations.length);
+      else choose(track,at);
     };
     group.append(b);
     return b;
   });
 }
-function phase() {
+function seekSample(row,delta) {
+  if(!row.ready) return;
+  const action=row.clips[0].actions[row.track];
+  const count=sum(action.samples);
+  let target=row.sample<0?(delta<0?count-1:0):(row.sample+delta+count)%count;
+  let at=0;
+  for(const [i,n] of action.samples.entries()){
+    if(target<n){
+      setPlaying(false);
+      choose(row.track,at+action.duration_sec[i]*target/n);
+      return;
+    }
+    at+=action.duration_sec[i];
+    target-=n;
+  }
+}
+function phase(actions) {
+  const stride=sum(actions.run.duration_sec), entry=actions.run.duration_sec[0]/2;
+  // 두 줄은 동시에 공격한다. 달리기만 정수 바퀴를 맞춰 같은 발을 내디딜 때 연결한다.
+  function moving(t){
+    const length=sum(actions.moving.duration_sec);
+    if(t<length) return ['moving',t];
+    return ['run',entry+stride*(t-length)/(movingTime-length)];
+  }
+  if(mode==='moving') return moving(time%movingTime);
   if(mode!=='cycle') return [mode,mode==='attack'?time%attackTime:time];
   const t=time%cycleTime;
   if(t<idleTime) return ['idle',t];
-  if(t<idleTime+runTime) return ['run',t-idleTime];
-  return ['attack',(t-idleTime-runTime)%attackTime];
+  if(t<idleTime+runTime) return ['run',entry+2*stride*(t-idleTime)/runTime];
+  return moving((t-idleTime-runTime)%movingTime);
 }
 function frameAt(action,t){
-  const durations=action.duration_sec;
-  if(selectedStep!==null) return Math.floor(selectedStep*durations.length);
-  if(action.loop) t%=sum(durations);
-  for(let i=0;i<durations.length-1;i++){
-    if(t<durations[i]) return i;
-    t-=durations[i];
+  const {duration_sec:durations,samples}=action;
+  let cell=action.start;
+  if(selectedStep!==null) {
+    const i=Math.floor(selectedStep*durations.length);
+    return [i,cell+sum(samples.slice(0,i))];
   }
-  return durations.length-1;
+  if(action.loop) t%=sum(durations);
+  for(let i=0;i<durations.length;i++){
+    if(t+1e-9<durations[i]){
+      const j=Math.floor((t+1e-9)*samples[i]/durations[i]);
+      return [i,cell+j];
+    }
+    t-=durations[i];
+    cell+=samples[i];
+  }
+  // 공격을 마치면 분리된 팔이 달린 준비 그림 대신 실제 대기 그림(첫 칸)을 보여 준다.
+  return [-1,0];
 }
 function draw(){
-  const [motion,t]=phase();
   for(const row of rows){
+    if(!row.ready) continue;
+    const [motion,t]=phase(row.clips[0].actions);
     const lead=row.clips[0].actions[motion];
     if(row.prev!==motion){
       controls(row,motion);
-      row.state.textContent=names[motion]+' · '+lead.duration_sec.length+'장';
+      row.state.textContent=names[motion]+' · '+sum(lead.samples)+'장';
       row.prev=motion;
     }
-    const f=motion==='idle'?-1:frameAt(lead,t);
+    const [key,cellIndex]=frameAt(lead,t);
+    const f=motion==='idle'?-1:key;
+    const sample=f<0?-1:cellIndex-lead.start;
+    if(!row.scrub.hidden && (row.sample!==sample || row.frame===null)){
+      row.readout.textContent=(sample<0?'대기':(sample+1)+' / '+sum(lead.samples));
+    }
+    row.sample=sample;
     if(row.frame!==f){
       row.frame=f;
       row.event.classList.toggle('hit',f===lead.hit);
@@ -263,25 +413,31 @@ function draw(){
       });
     }
     for(const clip of row.clips){
-      const a=clip.actions[motion], cell=a.start+frameAt(a,t);
+      const [,cell]=frameAt(clip.actions[motion],t);
       if(cell===clip.cell) continue;
       clip.cell=cell;
-      clip.ctx.clearRect(0,0,cw,ch);
-      clip.ctx.drawImage(clip.image,cell*cw,0,cw,ch,0,0,cw,ch);
+      clip.ctx.clearRect(0,0,sw,sh);
+      clip.ctx.drawImage(clip.sheet,cell%atlas.columns*sw,Math.floor(cell/atlas.columns)*sh,sw,sh,0,0,sw,sh);
     }
   }
 }
 function tick(now){
-  if(playing && !document.hidden) time+=Math.max(0,now-last)*speed/1000;
+  if(playing && !document.hidden && rows.every(row=>row.ready || !row.error.hidden)) time+=Math.max(0,now-last)*speed/1000;
   last=now;
   draw();
   requestAnimationFrame(tick);
 }
-Promise.all(loaded).then(()=>{
-  notice.hidden=true; ready=true; last=performance.now(); draw(); requestAnimationFrame(tick);
-},file=>{
-  notice.textContent='strips/'+file+' 파일을 열 수 없습니다. 이 페이지와 strips 폴더를 같은 위치에 두세요.';
-});
+setPlaying(playing);
+const first=ids.includes('knight')?'knight':ids[0];
+const second=first!=='berserker' && ids.includes('berserker')?'berserker':ids.find(id=>id!==first);
+for(const id of [first,second]){
+  if(!id) continue;
+  const row=makeRow(rows.length);
+  rows.push(row);
+  loadRow(row,id);
+}
+choose('attack');
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>

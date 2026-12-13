@@ -114,7 +114,7 @@ func _build_detail() -> Control:
 	row.add_theme_constant_override("separation", 18)
 	panel.add_child(row)
 	preview = HeroPreview.new()
-	preview.portrait_only = true
+	preview.detail_view = true
 	preview.custom_minimum_size = Vector2(DETAIL_ART, DETAIL_HEIGHT - 24)
 	row.add_child(preview)
 	var info := VBoxContainer.new()

@@ -70,20 +70,28 @@ def read_frames(folder: Path, index: dict, cls: str) -> dict:
     for direction in RUN_DIRS:
         file = f"{cls}_{direction}.png"
         clips = index["files"][file]
+        sizes = {}
+        for motion in MOTIONS:
+            count = len(clips[motion]["duration_sec"])
+            samples = clips[motion].get("samples", [1] * count)
+            if not count or len(samples) != count or min(samples) < 1:
+                raise ValueError(f"{file} {motion} 키별 장 수 오류")
+            sizes[motion] = sum(samples)
+        total = sum(sizes.values())
+        columns = index.get("columns", total)
+        rows = (total + columns - 1) // columns
         with Image.open(folder / file) as png:
-            if png.mode != "RGBA" or png.height != h:
-                raise ValueError(f"{file} RGBA 또는 높이 불일치")
+            if png.mode != "RGBA" or png.size != (columns * w, rows * h):
+                raise ValueError(f"{file} RGBA 또는 시트 크기 불일치")
             image = np.asarray(png)
         offset = 0
         for motion in MOTIONS:
-            count = len(clips[motion]["duration_sec"])
-            if not count or clips[motion]["start"] != offset:
-                raise ValueError(f"{file} {motion} 장 수 또는 시작 칸 오류")
-            for i in range(count):
-                frames[direction, motion, i] = colours(cls, image[:, offset*w:(offset+1)*w])
+            if clips[motion]["start"] != offset:
+                raise ValueError(f"{file} {motion} 시작 칸 오류")
+            for i in range(sizes[motion]):
+                row, col = divmod(offset, columns)
+                frames[direction, motion, i] = colours(cls, image[row*h:(row+1)*h, col*w:(col+1)*w])
                 offset += 1
-        if image.shape[1] != offset * w:
-            raise ValueError(f"{file} 너비 불일치")
     return frames
 
 

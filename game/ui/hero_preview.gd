@@ -28,6 +28,8 @@ var _head_tex: Dictionary = {}
 var _over_tex: Dictionary = {}
 var _weapon_root: Node2D
 var _pieces: Dictionary = {}
+var _arm: Array[Sprite2D] = []
+var _entry: Dictionary = {}
 var _glow: Sprite2D
 var _burst: Sprite2D
 var _indices: Dictionary = {}
@@ -35,6 +37,7 @@ var _frame_size := Vector2.ONE
 var _content := Vector2.ONE
 var _wscale := 0.0
 var _flip := false
+var _view := Vector2.ONE
 var _once_t := 0.0
 var _glow_color := Color.WHITE
 var _glow_strength := 0.0
@@ -49,14 +52,19 @@ var _head_pose: Dictionary = {}
 
 ## 몸 세트가 아직 없는 용사: 카드 초상을 대신 보여 준다
 var _portrait: TextureRect
-## 늘 규격 초상으로 (캐릭터 탭처럼 여러 용사를 같은 크기 · 같은 자리로 비교하는 곳). 몸 세트가 있어도 움직이는 그림 대신 초상
+## 여러 용사를 같은 크기 · 같은 자리로 비교하는 곳은 규격 초상만 쓴다.
 var portrait_only := false
+## 상세 설명 왼쪽에서는 뻗은 무기까지 들어갈 공간을 남긴다.
+var detail_view := false
+var _content_h := 1.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_stage = Node2D.new()
 	add_child(_stage)
 	_body = AnimatedSprite2D.new()
+	_body.process_priority = process_priority - 1
+	_body.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_body.centered = false
 	_stage.add_child(_body)
 	_head = Sprite2D.new()
@@ -76,6 +84,8 @@ func _ready() -> void:
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_portrait.visible = false
 	add_child(_portrait)
+	_body.frame_changed.connect(_update_layers)
+	_body.animation_changed.connect(_update_layers)
 	resized.connect(_fit)
 	if class_id != "":
 		show_hero(class_id, weapon_id)
@@ -88,10 +98,11 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 	if _stage == null:
 		return
 	_clear_weapon()
+	_once_t = 0.0
 	_head_tex.clear()
 	_over_tex.clear()
-	look = HeroLook.resolve(class_id, weapon_id)
-	var data := {} if look.is_empty() or portrait_only else SpriteVisual.frames_of(str(look["body"]))
+	look = {} if portrait_only else HeroLook.resolve(class_id, weapon_id)
+	var data := {} if look.is_empty() else SpriteVisual.frames_of(str(look["body"]))
 	_portrait.visible = portrait_only or look.is_empty() or data.is_empty()
 	if _portrait.visible:
 		_portrait.texture = HeroLook.portrait(class_id)
@@ -100,12 +111,25 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 		_over.visible = false
 		return
 	_indices = data.get("indices", {})
+	_flip = false
+	_view = Vector2.ONE
 	_frame_size = Vector2(float(data["frame_w"]), float(data["frame_h"]))
 	var pad: Vector2 = data.get("pad", Vector2.ZERO)
 	_content = _frame_size - Vector2(pad.x * 2.0, pad.y)
+	_content_h = float(data["content_h"])
+	_body.position = Vector2(_frame_size.x * 0.5, _frame_size.y)
+	_body.offset = -_body.position
+	_body.rotation = 0.0
 	_body.sprite_frames = data["frames"]
 	_body.flip_h = _flip
-	_body.play(&"idle")
+	_body.play(_rest_anim())
+	if not (look["rig"] as Dictionary).get("arm", {}).is_empty():
+		for name_part: String in HeroArm.LINKS:
+			var link := Sprite2D.new()
+			link.texture = HeroLook.body_texture(look, name_part + ".png")
+			link.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			_stage.add_child(link)
+			_arm.append(link)
 	var heads: Dictionary = (look["rig"] as Dictionary).get("heads", {})
 	for variant: String in heads:
 		var tex := HeroLook.body_texture(look, str((heads[variant] as Dictionary).get("file", "")))
@@ -116,10 +140,9 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 		_wscale = EquipPose.scale_of(held, look["type"], look["weapon"], float(data.get("content_h", _frame_size.y)),
 				float(GameDB.bal("equip.max_length", 0.9)))
 		var tex := HeroLook.held_texture(held)
-		for part: String in EquipPose.PARTS:
+		for part: String in EquipPose.parts_of(held):
 			var s := Sprite2D.new()
 			s.texture = tex
-			s.region_enabled = true
 			s.scale = Vector2(_wscale, _wscale)
 			s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			_weapon_root.add_child(s)
@@ -141,6 +164,11 @@ func has_weapon() -> bool:
 	return not _pieces.is_empty()
 
 
+## 캐릭터 상세에선 전신 원화를 보여 준다. 지도·전투에서는 같은 방향의 전용 대기 그림을 쓴다.
+func _rest_anim() -> StringName:
+	return &"pose" if detail_view and (look["rig"] as Dictionary).has("anchors") else &"idle"
+
+
 ## 지금 보이는 무기 모습 (EquipPose.solve 결과)
 func pose() -> Dictionary:
 	return _pose
@@ -152,8 +180,34 @@ func head_pose() -> Dictionary:
 
 
 func set_facing_left(left: bool) -> void:
-	_flip = left
-	_body.flip_h = left
+	_view = Vector2(-1.0 if left else 1.0, 1.0)
+	travel(Vector2.ZERO)
+
+
+## 지도에서도 전투와 같은 방향 세트를 쓴다. 굽은 길에서 방향만 바뀌면 발을 다시 굴리지 않는다.
+func travel(dir: Vector2) -> void:
+	if _body.sprite_frames == null or _once_t > 0.0:
+		return
+	var moving := dir.length_squared() > 0.001
+	if moving:
+		_view = dir
+	var view := HeroRig.dir_anims(&"run" if moving else &"idle", _view)
+	var direct := _body.sprite_frames.has_animation(view["anim"])
+	var anim: StringName = view["anim"] if direct else view["alt"]
+	if anim == &"idle":
+		anim = _rest_anim()
+	_flip = not direct and bool(view["alt_flip"])
+	if not _body.sprite_frames.has_animation(anim):
+		anim = &"idle"
+	if _body.animation == anim and _body.flip_h == _flip:
+		return
+	var frame := _body.frame
+	var progress := _body.frame_progress
+	var keep := moving and HeroRig._same_motion(_body.animation, anim)
+	_body.flip_h = _flip
+	_body.play(anim)
+	if keep:
+		_body.set_frame_and_progress(frame % _body.sprite_frames.get_frame_count(anim), progress)
 	_update_layers()
 
 
@@ -161,7 +215,9 @@ func set_facing_left(left: bool) -> void:
 func play_attack() -> void:
 	if _body.sprite_frames == null:
 		return
-	_play_once(&"attack", _anim_length(&"attack"))
+	var view := HeroRig.dir_anims(&"attack", _view)
+	var anim: StringName = view["anim"] if _body.sprite_frames.has_animation(view["anim"]) else view["alt"]
+	_play_once(anim, _anim_length(anim))
 
 
 ## 장착 연출: 무기가 위에서 돌며 떨어져 손에 꽂히고, 착용 샷(pose, 없으면 attack) 자세 + 빛 번짐 + 살짝 출렁임
@@ -205,6 +261,7 @@ func _play_once(anim: StringName, sec: float) -> void:
 	if _body.sprite_frames == null or not _body.sprite_frames.has_animation(anim):
 		return
 	_once_t = sec
+	_entry = EquipPose.frame_at(look["rig"], _indices[String(_body.animation)], _body.frame, _body.frame_progress)
 	_body.play(anim)
 	_body.frame = 0
 	_update_layers()
@@ -233,6 +290,11 @@ func _clear_weapon() -> void:
 		return
 	for c: Node in _weapon_root.get_children():
 		c.queue_free()
+	for link: Sprite2D in _arm:
+		link.hide()
+		link.queue_free()
+	_arm.clear()
+	_entry = {}
 	_pieces.clear()
 	_glow = null
 	_burst = null
@@ -255,6 +317,9 @@ static func _additive_sprite(tex: Texture2D) -> Sprite2D:
 func _fit_scale() -> float:
 	if _content.y <= 0.0 or size.x <= 0.0 or size.y <= 0.0:
 		return 1.0
+	if detail_view:
+		var fit := 0.92 if class_id == "lancer" else 1.02
+		return minf(size.x * fit, size.y * FILL) / _content_h
 	return minf(size.x * WIDE / _content.x, size.y / _content.y) * FILL
 
 
@@ -264,11 +329,8 @@ func _fit() -> void:
 	var k := _fit_scale()
 	_stage.scale = Vector2(k, k)
 	_stage.position = Vector2((size.x - _frame_size.x * k) * 0.5, size.y - _frame_size.y * k - size.y * (1.0 - FILL) * 0.25)
-
-
-func _frame_number() -> int:
-	var nums: Array = _indices.get(String(_body.animation), [])
-	return int(nums[_body.frame]) if _body.frame < nums.size() else -1
+	if detail_view:
+		_stage.position = Vector2(size.x * 0.41 - _frame_size.x * k * 0.5, size.y * 0.5 + (_content_h * 0.5 - _frame_size.y) * k)
 
 
 static func _z(layer: float) -> int:
@@ -276,10 +338,18 @@ static func _z(layer: float) -> int:
 
 
 func _update_layers() -> void:
-	if look.is_empty():
+	if look.is_empty() or _body.sprite_frames == null or not _indices.has(String(_body.animation)):
 		return
-	var frame: Dictionary = ((look["rig"] as Dictionary).get("frames", {}) as Dictionary).get(str(_frame_number()), {})
+	var resume := _entry if detail_view and _rest_anim() == &"pose" else {}
+	var frame := EquipPose.frame_at(look["rig"], _indices[String(_body.animation)], _body.frame, _body.frame_progress, _entry, resume)
+	var tex := _body.sprite_frames.get_frame_texture(_body.animation, _body.frame)
+	if tex == null:
+		return
+	_body.scale = _frame_size / tex.get_size()
+	_body.offset = -Vector2(tex.get_width() * 0.5, tex.get_height())
+	_body.position = Vector2(_frame_size.x * 0.5, _frame_size.y)
 	_update_head(frame)
+	_update_arm(frame)
 	_update_weapon(frame)
 
 
@@ -304,6 +374,23 @@ func _update_head(frame: Dictionary) -> void:
 		_over.flip_h = _flip
 
 
+func _update_arm(frame: Dictionary) -> void:
+	if _arm.is_empty():
+		return
+	var links := HeroArm.solve(look["rig"]["arm"], frame, _frame_size, _flip)
+	for i: int in _arm.size():
+		var sprite := _arm[i]
+		sprite.visible = not links.is_empty()
+		if not sprite.visible:
+			continue
+		var link := links[i]
+		sprite.z_index = _z(link["layer"])
+		sprite.flip_v = link["flip_v"]
+		sprite.position = link["center"]
+		sprite.rotation = link["angle"]
+		sprite.scale = Vector2(link["scale"], 1.0)
+
+
 func _update_weapon(frame: Dictionary) -> void:
 	if _pieces.is_empty():
 		return
@@ -315,10 +402,14 @@ func _update_weapon(frame: Dictionary) -> void:
 	var grip: Vector2 = _pose["grip"]
 	_weapon_root.position = grip + Vector2(0.0, -DROP_PX * _drop)
 	_weapon_root.rotation = -TAU * DROP_TURNS * _drop
+	for part: String in _pieces:
+		(_pieces[part] as Sprite2D).visible = false
 	for piece: Dictionary in _pose["pieces"]:
 		var s: Sprite2D = _pieces[piece["part"]]
+		s.visible = true
+		s.region_enabled = piece["region"] != Rect2(Vector2.ZERO, s.texture.get_size())
 		s.region_rect = piece["region"]
-		s.flip_h = _flip
+		s.flip_h = _pose["flip"]
 		s.position = (piece["center"] as Vector2) - grip
 		s.rotation = deg_to_rad(float(piece["deg"]))
 		s.z_index = _z(EquipPose.layer_of(piece, frame))
@@ -328,7 +419,7 @@ func _update_weapon(frame: Dictionary) -> void:
 			continue
 		glow.position = (_pose["center"] as Vector2) - grip
 		glow.rotation = weapon_deg
-		glow.flip_h = _flip
+		glow.flip_h = _pose["flip"]
 		glow.z_index = _z(EquipPose.LAYER_GLOW)
 	if _burst != null:
 		_burst.scale = Vector2(_wscale, _wscale) * (1.0 + 1.4 * _burst_grow)
@@ -341,7 +432,7 @@ func _process(delta: float) -> void:
 	if _once_t > 0.0:
 		_once_t -= delta
 		if _once_t <= 0.0:
-			_body.play(&"idle")
+			travel(Vector2.ZERO)
 	_shot_boost = maxf(0.0, _shot_boost - delta * 1.5)
 	if _glow != null:
 		var pulse := 0.8 + 0.2 * sin(_t * _glow_speed * TAU)

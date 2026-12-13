@@ -1,7 +1,7 @@
 ## 전투의 용사 그림 (docs/DESIGN_HERO_EQUIP.md 6.1): 몸 · 얼굴 · 무기 세 겹.
 ##   몸   = 프레임 그림 (팔다리가 그려져 있음, 머리 · 무기 없음)
 ##   얼굴 = 대표 머리 한 장(표정 몇 개)을 프레임마다 목 자리에 (rig frames.N.head) — 모든 프레임에서 얼굴이 같다
-##   무기 = 손 자리(rig frames.N main · deg)에 세 토막(EquipPose, 주먹 샌드위치) + 등급 빛 + 휘두르기 궤적 + 끝 번쩍
+##   무기 = 손을 축으로 회전하는 한 장. 주먹 앞뒤 가림이 필요한 원화만 EquipPose에서 영역을 나눈다.
 ## 원래 그림에서 머리 앞에 있던 몸(치켜든 주먹 등)은 머리 위 덮개(frames.N.head.over)로 머리 위에 다시 그린다.
 ## 층은 EquipPose.LAYER_* 순서다. 궤적은 얼굴 뒤에, 번쩍임은 맨 앞에 둔다.
 ## Godot 빌보드는 노드 회전을 버려 무기 · 머리를 기울일 수 없다 → 이 노드가 매 프레임 카메라 방향을 그대로 따르고(직접 빌보드),
@@ -12,6 +12,7 @@ extends Node3D
 const TRAIL_MAX := 48
 ## 공격 애니메이션을 공격 간격의 이 비율 안에 끝낸다 (공속이 빨라지면 애니메이션도 빨라진다)
 const ATTACK_FIT := 0.9
+const REDIRECT_SEC := 0.085
 ## 프레임 사이를 궤적으로 메울 점 수 (그려진 두 프레임의 칼 사이를 호로 잇는다)
 const ARC_STEPS := 7
 const FLASH_SEC := 0.16
@@ -27,11 +28,16 @@ var pull := 0.0
 ## HeroLook.resolve 결과 (body · dir · rig · weapon_id · held · weapon · type)
 var look: Dictionary = {}
 var _body: AnimatedSprite3D
+var _body_texture: Texture2D
 var _head: Sprite3D
 var _over: Sprite3D
 var _head_tex: Dictionary = {}
 var _over_tex: Dictionary = {}
 var _pieces: Dictionary = {}
+var _arm: Array[Sprite3D] = []
+var _entry: Dictionary = {}
+var _redirect_from: Dictionary = {}
+var _redirect_duration := 0.0
 var _glow: MeshInstance3D
 var _glow_mat: StandardMaterial3D
 var _glow_color := Color.WHITE
@@ -45,6 +51,8 @@ var _trail_alpha := 0.75
 var _indices: Dictionary = {}
 var _events: Dictionary = {}
 var _frame_size := Vector2.ONE
+var _fixed_art := false
+var _current_frame: Dictionary = {}
 ## 그림 내용 높이 (월드)
 var _height := 1.0
 ## 머리 위 체력 막대의 바닥 (월드, 발밑 기준): 대기 첫 프레임 머리 그림의 꼭대기
@@ -63,6 +71,8 @@ var _flip := false
 var _facing := Vector2(1.0, 1.0).normalized()
 var _base_anim := &"idle"
 var _base_flip := false
+var _base_speed := 1.0
+var _stride_speed := 0.0
 var _resume_frame := -1
 var _resume_progress := 0.0
 var _once_t := 0.0
@@ -146,7 +156,7 @@ func has_muzzle() -> bool:
 ## 지금 무기 끝의 월드 위치 (무기가 없으면 몸 가운데)
 func muzzle_global() -> Vector3:
 	var tip: Vector2 = _pose.get("tip", _frame_size * 0.5)
-	return to_global(_local(tip, 0.0))
+	return to_global(_weapon_local(tip, 0.0))
 
 
 ## 무기 끝에서 나가는 탄 색 = 무기 빛 색 (weapons.csv glow)
@@ -209,7 +219,7 @@ func take_hit() -> bool:
 		return false
 	_hit_done = true
 	if _flash != null and not _pose.is_empty():
-		_flash.position = _local(_pose["tip"], Z_FLASH)
+		_flash.position = _weapon_local(_pose["tip"], Z_FLASH)
 		_flash_t = FLASH_SEC
 	return true
 
@@ -267,21 +277,34 @@ func _resolve(anim: StringName, aim := Vector2.ZERO) -> Dictionary:
 
 
 func _set_flip(flip: bool) -> void:
+	var changed := _flip != flip
 	_flip = flip
 	_body.flip_h = flip
+	if changed:
+		_update_layers()
 
 
-func set_base_anim(anim: StringName) -> void:
+func set_base_anim(anim: StringName, travel_speed := -1.0) -> void:
 	if _portrait:
 		_running = anim == &"run"
 		return
 	var view := _resolve(anim)
+	var recovering := _current_frame.has("recovery") and float(_current_frame.get("slash", 0.0)) == 0.0
+	if _attacking() and _base_anim != view["anim"] and (recovering or (_current_frame.has("cast") and _body.frame >= _hit_index)):
+		if _redirect_from.is_empty():
+			_once_t = maxf(_once_t, REDIRECT_SEC)
+		_redirect_duration = _once_t
+		_redirect_from = _current_frame
 	if _resume_frame >= 0 and not _same_motion(_base_anim, view["anim"]):
 		_resume_frame = -1
 	_base_anim = view["anim"]
 	_base_flip = view["flip"]
+	_base_speed = 1.0
+	if anim == &"run" and travel_speed >= 0.0 and _stride_speed > 0.0:
+		_base_speed = clampf(travel_speed / _stride_speed, 0.45, 1.65)
 	if _once_t > 0.0:
 		return
+	_body.speed_scale = _base_speed
 	_set_flip(_base_flip)
 	if _body.animation != _base_anim:
 		_play_keep_phase(_base_anim)
@@ -309,6 +332,8 @@ func play_once(anim: StringName, sec: float) -> void:
 
 
 func _start_once(view: Dictionary, sec: float, speed: float) -> void:
+	_entry = _current_frame
+	_redirect_from = {}
 	if _once_t <= 0.0 and _same_motion(_body.animation, &"run"):
 		_resume_frame = _body.frame
 		_resume_progress = _body.frame_progress
@@ -319,6 +344,7 @@ func _start_once(view: Dictionary, sec: float, speed: float) -> void:
 	_hit_done = _hit_index < 0
 	_trail_pts.clear()
 	_trail_key = -1
+	_trail_rig = {}
 	_body.speed_scale = speed
 	_body.play(_once_anim)
 	_body.set_frame_and_progress(0, 0.0)
@@ -341,6 +367,7 @@ func set_alpha(a: float) -> void:
 
 func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	look = l
+	_fixed_art = (look["rig"] as Dictionary).has("anchors")
 	_indices = data.get("indices", {})
 	_events = data.get("events", {})
 	_frame_size = Vector2(float(data["frame_w"]), float(data["frame_h"]))
@@ -354,7 +381,10 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	grade = SpriteVisual.world_grade()
 	pull = maxf(0.0, float(GameDB.bal("visual.billboard_pull", 0.0)))
 	_body = AnimatedSprite3D.new()
+	_body.process_priority = process_priority - 1
 	_body.sprite_frames = data["frames"]
+	if _body.sprite_frames.has_animation(&"run"):
+		_stride_speed = float(data.get("travel_px", 0.0)) * _ps * _body.sprite_frames.get_animation_speed(&"run")
 	_body.pixel_size = _ps
 	_body.offset = Vector2(0, float(data.get("baseline", _frame_size.y)) - _frame_size.y * 0.5)
 	_flat(_body)
@@ -364,14 +394,21 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	_body.animation_changed.connect(_update_layers)
 	_body.play(&"idle")
 	_build_head()
+	if not (look["rig"] as Dictionary).get("arm", {}).is_empty():
+		for name_part: String in HeroArm.LINKS:
+			var link := Sprite3D.new()
+			link.texture = HeroLook.body_texture(look, name_part + ".png")
+			link.pixel_size = _ps
+			_flat(link)
+			add_child(link)
+			_arm.append(link)
 	var held: Dictionary = look.get("held", {})
 	if not held.is_empty():
 		_wscale = EquipPose.scale_of(held, look["type"], look["weapon"], content_h, float(GameDB.bal("equip.max_length", 0.9)))
 		var tex := HeroLook.held_texture(held)
-		for part: String in EquipPose.PARTS:
+		for part: String in EquipPose.parts_of(held):
 			var s := Sprite3D.new()
 			s.texture = tex
-			s.region_enabled = true
 			s.pixel_size = _ps * _wscale
 			_flat(s)
 			add_child(s)
@@ -412,7 +449,7 @@ func _idle_head_top(heads: Dictionary) -> float:
 	var nums: Array = _indices.get("idle", [])
 	if nums.is_empty():
 		return _height
-	var hd: Dictionary = _rig_frame(int(nums[0])).get("head", {})
+	var hd: Dictionary = EquipPose.frame_at(look["rig"], nums, 0, 0.0).get("head", {})
 	var meta: Dictionary = heads.get(str(hd.get("variant", "")), {})
 	var place := EquipPose.head_place(hd, meta, _frame_size, false)
 	if place.is_empty():
@@ -529,11 +566,19 @@ func _apply_tint() -> void:
 			s.modulate = m
 	for part: String in _pieces:
 		(_pieces[part] as Sprite3D).modulate = m
+	for link: Sprite3D in _arm:
+		link.modulate = m
 
 
 ## 몸 프레임 px → 이 노드의 화면 평면 좌표 (발밑 = 원점, 위 = +y, 카메라 쪽 = +z)
 func _local(p: Vector2, z: float) -> Vector3:
 	return Vector3((p.x - _frame_size.x * 0.5) * _ps, (_frame_size.y - p.y) * _ps * _breath, z * _gap)
+
+
+## 호흡은 손 위치만 옮긴다. 장비 자체를 늘이지 않아야 분리된 영역과 발사광도 제자리에 남는다.
+func _weapon_local(p: Vector2, z: float) -> Vector3:
+	var hand: Vector2 = _pose.get("grip", p)
+	return _local(hand, z) + Vector3(p.x - hand.x, hand.y - p.y, 0.0) * _ps
 
 
 ## 대기 중일 때만 숨쉰다 (달리기 · 공격으로 바뀌면 부드럽게 멈춤). 늘이기만 해서 발은 땅에 붙어 있다
@@ -577,16 +622,42 @@ func _rig_frame(key: int) -> Dictionary:
 
 func _update_layers() -> void:
 	var index := _frame_number()
-	var frame := _rig_frame(index)
+	if not _portrait and index >= 0:
+		var tex := _body.sprite_frames.get_frame_texture(_body.animation, _body.frame)
+		if _body_texture != tex:
+			_body_texture = tex
+			_body.pixel_size = _ps * _frame_size.y / tex.get_height()
+			_body.offset = Vector2(0.0, tex.get_height() * 0.5)
+	var nums: Array = _indices.get(String(_body.animation), [])
+	var resume := {}
+	if _attacking() and _body.frame >= _hit_index:
+		var base: Array = _indices.get(String(_base_anim), [])
+		if not base.is_empty():
+			resume = _rig_frame(int(base[maxi(0, _resume_frame) % base.size()]))
+	_current_frame = EquipPose.frame_at(look["rig"], nums, _body.frame, _body.frame_progress, _entry, resume)
+	if not _redirect_from.is_empty() and not resume.is_empty():
+		var progress := 1.0 - _once_t / _redirect_duration
+		_current_frame = EquipPose.swing(_current_frame, _redirect_from, resume, progress, float(look["rig"]["arm"]["bias"]))
+	var frame := _current_frame
 	_update_head(frame)
 	if _trail != null:
 		var layer := EquipPose.LAYER_TRAIL if _head != null and _head.visible else EquipPose.LAYER_TRAIL_BACK
 		_trail.material_override.render_priority = _priority(layer)
 	_update_weapon(frame)
+	_update_arm(frame)
 	if _rim_t > 0.0 and index >= 0 and _rim_frame != index:
 		_rim_frame = index
-		_body_rim.set_shader_parameter("frame", _body.sprite_frames.get_frame_texture(_body.animation, _body.frame))
-		if _head != null:
+		var region := Vector4(0.0, 0.0, 1.0, 1.0)
+		var source := _body_texture
+		if source is AtlasTexture:
+			var part := source as AtlasTexture
+			source = part.atlas
+			var start := part.region.position / source.get_size()
+			var extent := part.region.size / source.get_size()
+			region = Vector4(start.x, start.y, extent.x, extent.y)
+		_body_rim.set_shader_parameter("frame", source)
+		_body_rim.set_shader_parameter("cell", region)
+		if _head != null and _head.visible:
 			_head_rim.set_shader_parameter("frame", _head.texture)
 
 
@@ -614,6 +685,24 @@ func _update_head(frame: Dictionary) -> void:
 		_over.position = Vector3(0.0, 0.0, EquipPose.LAYER_OVER * _gap)
 
 
+func _update_arm(frame: Dictionary) -> void:
+	if _arm.is_empty():
+		return
+	var links := HeroArm.solve(look["rig"]["arm"], frame, _frame_size, _flip)
+	for i: int in _arm.size():
+		var sprite := _arm[i]
+		sprite.visible = not links.is_empty()
+		if not sprite.visible:
+			continue
+		var link := links[i]
+		var layer := float(link["layer"])
+		sprite.render_priority = _priority(layer)
+		sprite.flip_v = link["flip_v"]
+		sprite.position = _weapon_local(link["center"], layer)
+		sprite.rotation.z = -float(link["angle"])
+		sprite.scale = Vector3(float(link["scale"]), 1.0, 1.0)
+
+
 func _update_weapon(frame: Dictionary) -> void:
 	if _pieces.is_empty():
 		return
@@ -628,16 +717,17 @@ func _update_weapon(frame: Dictionary) -> void:
 	for piece: Dictionary in _pose["pieces"]:
 		var s: Sprite3D = _pieces[piece["part"]]
 		s.visible = true
+		s.region_enabled = piece["region"] != Rect2(Vector2.ZERO, s.texture.get_size())
 		s.region_rect = piece["region"]
-		s.flip_h = _flip
+		s.flip_h = _pose["flip"]
 		var z := EquipPose.layer_of(piece, frame)
 		s.render_priority = _priority(z)
-		s.position = _local(piece["center"], z)
+		s.position = _weapon_local(piece["center"], z)
 		s.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(piece["deg"])))
 	if _glow != null:
-		_glow.position = _local(_pose["center"], EquipPose.LAYER_GLOW)
+		_glow.position = _weapon_local(_pose["center"], EquipPose.LAYER_GLOW)
 		_glow.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(_pose["deg"])))
-		_glow.scale = Vector3(-1.0 if _flip else 1.0, 1.0, 1.0)
+		_glow.scale = Vector3(-1.0 if _pose["flip"] else 1.0, 1.0, 1.0)
 
 
 func _face_camera() -> void:
@@ -665,7 +755,14 @@ func _update_trail(delta: float) -> void:
 	_trail_pts = _trail_pts.filter(func(p: Dictionary) -> bool: return float(p["age"]) < life)
 	if _attacking() and not _pose.is_empty():
 		var key := _frame_number()
-		if key != _trail_key:
+		if _current_frame.has("shoulder"):
+			var show_arc := _body.frame < _body.sprite_frames.get_frame_count(_body.animation) - 1
+			if _current_frame.has("slash"):
+				show_arc = float(_current_frame["slash"]) > 0.0 and float(_trail_rig.get("slash", 0.0)) > 0.0
+			if show_arc and not _trail_rig.is_empty():
+				_push_arc(_trail_rig, _current_frame, delta)
+			_trail_rig = _current_frame
+		elif key != _trail_key:
 			if _trail_key >= 0:
 				_push_arc(_trail_rig, _rig_frame(key))
 			_trail_key = key
@@ -674,18 +771,20 @@ func _update_trail(delta: float) -> void:
 
 
 ## 앞 프레임의 칼 → 지금 프레임의 칼 사이를 호로 메운다 (그려진 프레임은 몇 장뿐이라 궤적이 끊기지 않게)
-func _push_arc(from: Dictionary, to: Dictionary) -> void:
+func _push_arc(from: Dictionary, to: Dictionary, elapsed := 0.0) -> void:
 	if from.is_empty() or to.is_empty():
 		return
 	var a := EquipPose.vec(from.get("main"), Vector2.ZERO)
 	var b := EquipPose.vec(to.get("main"), Vector2.ZERO)
 	var da := float(from.get("deg", 0.0))
 	var turn := wrapf(float(to.get("deg", 0.0)) - da, -180.0, 180.0)
-	var step_sec := 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(_body.animation) * _body.speed_scale)
+	var step_sec := elapsed if elapsed > 0.0 else 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(_body.animation) * _body.speed_scale)
+	var steps := clampi(ceili(absf(turn) / 9.0), 1, ARC_STEPS) if elapsed > 0.0 else ARC_STEPS
 	var fist := float((look["rig"] as Dictionary).get("fist", 0.0))
-	for i: int in range(1, ARC_STEPS + 1):
-		var k := float(i) / ARC_STEPS
-		var mid := { "main": [lerpf(a.x, b.x, k), lerpf(a.y, b.y, k)], "deg": da + turn * k }
+	for i: int in range(1, steps + 1):
+		var k := float(i) / steps
+		var mid := { "main": [lerpf(a.x, b.x, k), lerpf(a.y, b.y, k)], "deg": da + turn * k,
+				"weapon_flip": to.get("weapon_flip", false) }
 		var pose_k := EquipPose.solve(mid, fist, look["held"], _wscale, _frame_size, _flip)
 		_push_sample(pose_k, (1.0 - k) * step_sec)
 
@@ -693,7 +792,7 @@ func _push_arc(from: Dictionary, to: Dictionary) -> void:
 func _push_sample(p: Dictionary, age: float) -> void:
 	if p.is_empty():
 		return
-	_trail_pts.append({ "a": _local(p["tip"], EquipPose.LAYER_TRAIL), "b": _local(p["blade"], EquipPose.LAYER_TRAIL), "age": age })
+	_trail_pts.append({ "a": _weapon_local(p["tip"], EquipPose.LAYER_TRAIL), "b": _weapon_local(p["blade"], EquipPose.LAYER_TRAIL), "age": age })
 	if _trail_pts.size() > TRAIL_MAX:
 		_trail_pts.pop_front()
 
@@ -732,7 +831,12 @@ func _process(delta: float) -> void:
 		_once_t -= delta
 		if _once_t <= 0.0:
 			_once_anim = &""
-			_body.speed_scale = 1.0
+			_entry = {}
+			_redirect_from = {}
+			if not _arm.is_empty():
+				_trail_pts.clear()
+				_flash_t = 0.0
+			_body.speed_scale = _base_speed
 			_set_flip(_base_flip)
 			_body.play(_base_anim)
 			if _resume_frame >= 0:

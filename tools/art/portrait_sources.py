@@ -16,9 +16,10 @@ PARAM_KEYS = ("canvas", "baseline", "feet_to_eye", "tolerance_px")
 
 def source(cid: str) -> Path | None:
 	"""초상 원본: 몸 세트가 있는 용사는 art/sprites/<id>_body/portrait.png, 없는 용사는 art/sprites/raw/portrait_<id>.png"""
-	body = ROOT / "art/sprites" / f"{cid}_body" / "portrait.png"
-	if body.exists():
-		return body
+	if cid in ("swordsman", "mage"):
+		body = ROOT / "art/sprites" / f"{cid}_body" / "portrait.png"
+		if body.exists():
+			return body
 	raw = ROOT / "art/sprites/raw" / f"portrait_{cid}.png"
 	return raw if raw.exists() else None
 

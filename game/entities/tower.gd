@@ -42,6 +42,10 @@ var _pull := 0.0
 var _top := RUNE_HEIGHT
 ## 조립형 히어로 타워면 부품 그림 (무기가 8방향으로 몬스터를 본다)
 var _craft: TowerArt
+## 기본 타워 그림 (attack 애니메이션이 있으면 발포할 때 재생)
+var _sprite: SpriteVisual
+## 기본 타워의 단전 흡기 · 팽창 파동 · 탄성 반동 · 고유 발포 연출
+var _fire_fx: TowerFireFx
 
 
 func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> void:
@@ -59,9 +63,10 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 		_craft.play_build()
 		art = _craft
 	if art == null:
-		art = SpriteVisual.create(SPRITE_PREFIX + tower_id, height)
-		if art != null:
-			add_child(art)
+		_sprite = SpriteVisual.create(SPRITE_PREFIX + tower_id, height)
+		art = _sprite
+		if _sprite != null:
+			add_child(_sprite)
 	if art != null:
 		add_child(Visuals.blob_shadow(1.4, 0.7))
 	else:
@@ -73,6 +78,10 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 	add_child(_rune_pivot)
 	_rng.randomize()
 	_pull = float(GameDB.bal("visual.billboard_pull", 0.0))
+	if _craft == null and _sprite != null:
+		_fire_fx = TowerFireFx.new()
+		add_child(_fire_fx)
+		_fire_fx.setup(_fx_kind(p_stats), _sprite, _top, _pull)
 	if layout != null:
 		_aura = BuildGhost.new()
 		add_child(_aura)
@@ -90,12 +99,17 @@ func apply_stats(p_stats: Dictionary) -> void:
 		_aura.show_range(r)
 		_coverage_left = COVERAGE_SEC
 	var count := 1 + int(stats.get("extra_targets", 0))
-	if float(stats.get("damage", 0.0)) > 0.0:
-		_resize_pool(_hits, count, false)
-	if float(stats.get("splash", 0.0)) > 0.0:
-		_resize_pool(_bursts, count, true)
-	elif str(stats.get("attack", "")) in ["heal", "slow"]:
-		_resize_pool(_bursts, 1, true)
+	if _fire_fx != null and _fire_fx.uses_custom_shot():
+		_fire_fx.ensure_slots(count)
+		if float(stats.get("splash", 0.0)) > 0.0 and tower_id != "cannon":
+			_resize_pool(_bursts, count, true)
+	else:
+		if float(stats.get("damage", 0.0)) > 0.0:
+			_resize_pool(_hits, count, false)
+		if float(stats.get("splash", 0.0)) > 0.0:
+			_resize_pool(_bursts, count, true)
+		elif str(stats.get("attack", "")) in ["heal", "slow"] and not (_fire_fx != null and _fire_fx.uses_custom_pulse()):
+			_resize_pool(_bursts, 1, true)
 	while _runes.size() < int(stats.get("runes", 0)):
 		var orb := Visuals.sphere(0.16, RUNE_COLOR)
 		_rune_pivot.add_child(orb)
@@ -159,7 +173,10 @@ func _physics_process(delta: float) -> void:
 	_rune_pivot.rotation.y += RUNE_SPIN * delta
 	_cd -= delta
 	if _cd > 0.0:
+		_update_charge()
 		return
+	if _fire_fx != null:
+		_fire_fx.set_charge(0.0)
 	_cd = float(stats.get("interval", 1.0))
 	if str(stats.get("attack", "")) == "heal":
 		_heal_allies()
@@ -172,7 +189,11 @@ func _physics_process(delta: float) -> void:
 		for m: Monster in in_range:
 			m.apply_slow(slow, float(stats.get("slow_sec", 0.0)))
 		if stats.get("attack") == "slow" and float(stats.get("damage", 0.0)) <= 0.0:
-			_show_burst(0, global_position, float(stats.get("range", 4.0)))
+			_fire_sprite()
+			if _fire_fx != null and _fire_fx.uses_custom_pulse():
+				_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
+			else:
+				_show_burst(0, global_position, float(stats.get("range", 4.0)))
 	if float(stats.get("damage", 0.0)) > 0.0:
 		_attack(in_range)
 
@@ -191,19 +212,29 @@ func _attack(in_range: Array[Monster]) -> void:
 			continue
 		var crit := _rng.randf() < float(stats.get("crit_chance", 0.0))
 		var dmg := float(stats["damage"]) * (float(stats.get("crit_mult", 1.0)) if crit else 1.0)
-		if i == 0 and _craft != null:
-			_craft.aim(target.global_position - global_position)
-			_craft.fire()
+		if i == 0:
+			if _craft != null:
+				_craft.aim(target.global_position - global_position)
+				_craft.fire()
+			elif _sprite != null:
+				_sprite.face(target.global_position.x - global_position.x)
+				_fire_sprite()
 		if i == 0 and str(stats.get("attack", "")) == "beam":
 			dmg *= _beam_mult(target)
+			if _fire_fx != null:
+				_fire_fx.pulse_beam(_beam_hits)
 		var at := target.global_position
 		var height := target.visual_height * HIT_HEIGHT_RATIO
 		target.take_damage(dmg, self, crit)
-		_show_hit(i, at, height, crit)
+		if _fire_fx != null and _fire_fx.uses_custom_shot():
+			_fire_fx.fire(i, at, height, splash, crit, i == 0)
+		else:
+			_show_hit(i, at, height, crit)
 		if splash > 0.0:
 			for m: Monster in monsters_near(at, splash, target):
 				m.take_damage(dmg * float(stats.get("splash_ratio", 0.5)), self)
-			_show_burst(i, at, splash)
+			if tower_id != "cannon" or _fire_fx == null:
+				_show_burst(i, at, splash)
 
 
 ## 레이저: 같은 적을 계속 쏘면 한 번에 ramp 씩 세지고(최대 beam_max_mult 배), 대상이 바뀌면 처음부터
@@ -231,7 +262,56 @@ func _heal_allies() -> void:
 			var target := node as Node3D
 			if target != null and target.has_method("heal") and _flat_dist2(target.global_position) <= r2:
 				target.call("heal", amount)
-	_show_burst(0, global_position, float(stats.get("range", 4.0)))
+	_fire_sprite()
+	if _fire_fx != null and _fire_fx.uses_custom_pulse():
+		_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
+	else:
+		_show_burst(0, global_position, float(stats.get("range", 4.0)))
+
+
+func _fx_kind(p_stats: Dictionary) -> String:
+	if TowerFireFx.PROFILES.has(tower_id):
+		return tower_id
+	match str(p_stats.get("attack", "")):
+		"splash":
+			return "cannon"
+		"beam":
+			return "laser"
+		"slow":
+			return "ice"
+		"heal":
+			return "heal"
+		_:
+			return "arrow"
+
+
+func _fire_sprite() -> void:
+	if _sprite == null:
+		return
+	var anim_sec := _sprite.anim_length(&"attack")
+	if anim_sec <= 0.0:
+		return
+	var cap := maxf(0.12, float(stats.get("interval", 1.0)) * 0.95)
+	_sprite.play_once(&"attack", minf(anim_sec, cap))
+
+
+func _update_charge() -> void:
+	if _fire_fx == null or _fire_fx.is_recoiling():
+		return
+	var window := _fire_fx.charge_sec()
+	if window <= 0.0 or _cd > window:
+		_fire_fx.set_charge(0.0)
+		return
+	if str(stats.get("attack", "")) == "heal":
+		_fire_fx.set_charge(1.0 - _cd / window)
+		return
+	var in_range := _monsters_in_range()
+	if in_range.is_empty():
+		_fire_fx.set_charge(0.0)
+		return
+	if _sprite != null and _fire_fx.uses_custom_shot():
+		_sprite.face(in_range[0].global_position.x - global_position.x)
+	_fire_fx.set_charge(1.0 - _cd / window)
 
 
 func _flat_dist2(p: Vector3) -> float:
@@ -240,8 +320,9 @@ func _flat_dist2(p: Vector3) -> float:
 
 func _show_hit(i: int, at: Vector3, height: float, crit: bool) -> void:
 	var mat := _hits[i].material_override as ShaderMaterial
+	var from_ratio := _fire_fx.muzzle_height_ratio() if _fire_fx != null else SHOT_FROM_RATIO
 	mat.set_shader_parameter("origin", global_position)
-	mat.set_shader_parameter("heights", Vector2(_top * SHOT_FROM_RATIO, height))
+	mat.set_shader_parameter("heights", Vector2(_top * from_ratio, height))
 	mat.set_shader_parameter("critical", crit)
 	mat.set_shader_parameter("life", 1.0)
 	_hits[i].global_position = at

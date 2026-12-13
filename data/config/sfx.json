@@ -5,6 +5,31 @@
 	"voices": 10,
 	"sounds": {
 		"hit":        { "volume_db": -17, "min_gap_sec": 0.07, "pitch_jitter": 0.15, "recipe": { "wave": "square", "from": 240, "to": 110, "sec": 0.07, "noise": 0.45, "lowpass": 3200 } },
+		"cannon_fire": { "volume_db": -9, "min_gap_sec": 0.12, "pitch_jitter": 0.09, "recipe": {
+			"sec": 0.48, "room": 0.22, "layers": [
+				{ "voice": "drum", "hz": [62, 118], "gain": 1.15, "decay": 0.34, "spread": 0.12 },
+				{ "voice": "air", "hz": [480, 1650], "gain": 0.62, "step": 0.008, "rise": 0.003, "decay": 0.26, "spread": 0.32 },
+				{ "voice": "drum", "hz": [84], "gain": 0.55, "at": 0.13, "rise": 0.004, "decay": 0.28 }
+			]
+		} },
+		"arrow_whoosh": { "volume_db": -16, "min_gap_sec": 0.11, "pitch_jitter": 0.12, "recipe": {
+			"sec": 0.20, "room": 0.08, "layers": [
+				{ "voice": "drum", "hz": [240], "gain": 0.45, "rise": 0.002, "decay": 0.045 },
+				{ "voice": "air", "hz": [2200, 4600], "gain": 0.72, "step": 0.012, "rise": 0.004, "decay": 0.13, "spread": 0.28 }
+			]
+		} },
+		"ice_pulse": { "volume_db": -14, "min_gap_sec": 0.22, "pitch_jitter": 0.08, "recipe": {
+			"sec": 0.34, "room": 0.18, "layers": [
+				{ "voice": "air", "hz": [2800, 5200], "gain": 0.48, "step": 0.015, "rise": 0.005, "decay": 0.22, "spread": 0.42 },
+				{ "voice": "glass", "hz": [1174.66, 1760, 2349.32], "gain": 0.46, "step": 0.018, "rise": 0.003, "decay": 0.26, "spread": 0.48 }
+			]
+		} },
+		"heal_chime": { "volume_db": -13, "min_gap_sec": 0.35, "pitch_jitter": 0.05, "recipe": {
+			"sec": 0.42, "room": 0.22, "layers": [
+				{ "voice": "glass", "hz": [587.33, 880, 1174.66], "gain": 0.45, "step": 0.032, "rise": 0.008, "decay": 0.34, "spread": 0.45 },
+				{ "voice": "air", "hz": [1800], "gain": 0.22, "rise": 0.03, "decay": 0.24 }
+			]
+		} },
 		"crit":       { "volume_db": -11, "min_gap_sec": 0.1, "pitch_jitter": 0.06, "recipe": { "wave": "square", "from": 620, "to": 1180, "sec": 0.13, "noise": 0.25, "lowpass": 5200 } },
 		"kill":       { "volume_db": -13, "min_gap_sec": 0.08, "pitch_jitter": 0.12, "recipe": { "wave": "sine", "from": 540, "to": 130, "sec": 0.17, "noise": 0.3, "lowpass": 4200 } },
 		"build":      { "volume_db": -9, "min_gap_sec": 0.1, "pitch_jitter": 0.0, "recipe": { "wave": "triangle", "notes": [[196, 0.06], [294, 0.06], [392, 0.16]], "noise": 0.2, "lowpass": 3600 } },

@@ -227,7 +227,8 @@ RIG_MAX_STEP_DEG = 60
 
 def lint_anim_events():
     """스프라이트 애니메이션 표의 hit(타격 프레임) · durations 가 그 애니메이션 프레임 수와 맞나 — 틀리면 공격이 영영 안 나가거나 프레임 길이가 어긋난다"""
-    for meta_path in sorted((ROOT / "art/sprites").glob("*/*.json")):
+    sprites = ROOT / "art/sprites"
+    for meta_path in sorted([*sprites.glob("*/*.json"), *sprites.glob("portrait_motion/*/*.json")]):
         if meta_path.parent.name == "raw" or meta_path.stem != meta_path.parent.name:
             continue
         anims = json.loads(meta_path.read_text(encoding="utf-8")).get("anims", {})
@@ -239,14 +240,116 @@ def lint_anim_events():
                 report(meta_path, 1, "anim-event", f"'{name}' durations {len(a['durations'])}개 ≠ 프레임 {n}개")
 
 
+def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait):
+    """모든 방향에 독립된 8칸이 있어야 한다. 대기·공격은 같은 몸에 다른 손 각도를 쓸 수 있다."""
+    atlas = sheet.get("atlas", {})
+    cols = 11 if portrait else 8
+    filename = "directions.png" if portrait else "stride.png"
+    fix = f"python tools/art/build_hero_motion.py {cls}"
+
+    def fail(reason):
+        report(path, 1, "hero-rig", f"'{cls}' {reason} → {fix}")
+
+    image = path.parent / filename
+    size = atlas.get("cell", [])
+    if (atlas.get("file") != filename or not image.is_file() or atlas.get("columns") != cols or
+            len(size) != 2 or not all(isinstance(v, int) and v > 0 for v in size)):
+        fail(f"{filename} 그림 또는 칸 규격 오류")
+        return
+    with image.open("rb") as fh:
+        png = fh.read(26)
+    if (png[:8] != b"\x89PNG\r\n\x1a\n" or png[25:26] != b"\x06" or
+            [int.from_bytes(png[n:n+4], "big") for n in (16, 20)] != [size[0]*cols, size[1]*8]):
+        fail(f"{filename} RGBA 시트 크기 오류")
+    cells = atlas.get("cells", {})
+    anims = sheet.get("anims", {})
+    keys = {str(n) for a in anims.values() for n in a.get("frames", [])}
+    if sheet.get("travel_px", 0) <= 0:
+        fail("한 장당 이동 거리 누락")
+    if keys != set(frames) or keys - ({"0"} if portrait else set()) != set(cells):
+        fail("프레임 번호와 손 위치 또는 그림 칸의 목록이 다름")
+    if any(not isinstance(c, int) or not 0 <= c < cols*8 for c in cells.values()):
+        fail("시트 범위 밖의 프레임")
+    for key in keys:
+        pose = frames.get(key, {})
+        if len(pose.get("main", [])) != 2 or not isinstance(pose.get("deg"), (float, int)):
+            fail(f"{key}번 손 위치 또는 각도 오류")
+    used = set()
+    for d in dirs:
+        suffix = "" if d == "down_right" else "_" + d
+        run = anims.get("run" + suffix, {})
+        seq = [str(n) for n in run.get("frames", [])]
+        slots = [cells.get(key) for key in seq]
+        if (len(seq) != 8 or len(set(slots)) != 8 or None in slots or used.intersection(slots) or
+                not run.get("loop") or run.get("fps", 0) <= 0 or
+                slots[0] % cols != int(portrait) or slots != list(range(slots[0], slots[0] + 8))):
+            fail(f"{d} 달리기 8칸 누락·중복 또는 순서 오류")
+            continue
+        used.update(slots)
+        if portrait:
+            idle = anims.get("idle" + suffix, {}).get("frames", [])
+            attack = anims.get("attack" + suffix, {})
+            hits = attack.get("frames", [])
+            base = slots[0] - 1
+            if (len(idle) != 1 or cells.get(str(idle[0])) != base or
+                    anims.get("pose", {}).get("frames") != [0] or
+                    len(hits) != 5 or attack.get("hit") != 2 or attack.get("loop", True) or
+                    [cells.get(str(n)) for n in hits] != [base+9, base+9, base+10, base+10, base+9]):
+                fail(f"{d} 대기 또는 공격 칸과 타격 시점 오류")
+
+
+def _lint_arm(cls, folder, arm, attacks, poses, original):
+    def fail(reason):
+        report(folder, 1, "hero-rig", f"'{cls}' {reason} → python tools/art/build_hero_motion.py {cls}")
+
+    for name in ("sleeve", "glove"):
+        part = arm.get(name, {})
+        image = folder / (name + ".png")
+        if not image.is_file() or not all(len(part.get(k, [])) == 2 for k in ("size", "start", "end")):
+            fail(f"{name} 그림 또는 관절 위치 누락")
+            continue
+        with image.open("rb") as fh:
+            png = fh.read(26)
+        if ([int.from_bytes(png[n:n+4], "big") for n in (16, 20)] != part["size"] or
+                part["start"][0] >= part["end"][0] or part["start"][1] != part["end"][1]):
+            fail(f"{name} 축이나 그림 크기 오류")
+    for name, src in original.items():
+        if not name.startswith("attack"):
+            continue
+        anim = attacks.get(name, {})
+        keys = [poses.get(str(n), {}) for n in anim.get("frames", [])]
+        if (len(keys) != len(src["frames"]) or any(anim.get(k) != src.get(k) for k in ("durations", "fps", "hit")) or
+                any(len(p.get("shoulder", [])) != 2 or len(p.get("main", [])) != 2 for p in keys) or
+                not keys or keys[-1].get("rest", {}).get("main") != keys[0].get("main")):
+            fail(f"{name} 팔 관절·복귀 위치 또는 타격 시점 오류")
+            continue
+        for phase, section in (("windup", slice(0, src["hit"])), ("recovery", slice(-2, None))):
+            durations = src["durations"][section]
+            total = sum(durations)
+            elapsed = 0
+            for key, duration in zip(keys[section], durations):
+                if duration <= 0 or total <= 0 or key.get(phase) != [elapsed / total, (elapsed + duration) / total]:
+                    fail(f"{name} {phase} 구간과 원본 프레임 시간 불일치")
+                    break
+                elapsed += duration
+
+
 def lint_hero_rigs():
     """맨손 몸 세트(art/sprites/<직업>_body)가 있으면: 프레임마다 손 리그, rig_fix 의 프레임 번호가 실제로 있음, 재료 지문, 각도 튐.
     얼굴 자리는 keep_head(방향 대기처럼 한 장짜리라 몸 그림에 머리가 붙은 채인 프레임)를 뺀 모든 프레임."""
-    for body_dir in sorted((ROOT / "art/sprites").glob("*_body")):
-        cls = body_dir.name[: -len("_body")]
+    sys.path.insert(0, str(ROOT / "tools/art"))
+    import rig_sources
+    sprites = ROOT / "art/sprites"
+    bodies = {d.name.removesuffix("_body"): d for d in sprites.glob("*_body")}
+    for cls in rig_sources.MOTION_HEROES:
+        if cls in bodies:
+            report(bodies[cls], 1, "hero-rig", f"'{cls}' 이전 조각 그림 폴더가 남음. 원화 전용 portrait_motion/{cls}만 사용")
+        bodies[cls] = sprites / "portrait_motion" / cls
+    for cls, body_dir in sorted(bodies.items()):
         meta_path = body_dir / f"{body_dir.name}.json"
         rig_path = body_dir / "rig.json"
-        fix = f"python tools/art/rig_heroes.py process {cls}"
+        fix = (f"python tools/art/build_hero_motion.py {cls}" if cls in rig_sources.MOTION_HEROES
+               else f"python tools/art/rig_heroes.py process {cls}")
         if not meta_path.exists() or not rig_path.exists():
             report(body_dir, 1, "hero-rig", f"몸 세트에 {meta_path.name} 또는 rig.json 이 없다 → {fix}")
             continue
@@ -268,8 +371,48 @@ def lint_hero_rigs():
         for variant, h in heads.items():
             if not (body_dir / h.get("file", "")).is_file():
                 report(rig_path, 1, "hero-rig", f"'{cls}' 대표 머리 '{variant}' 그림 {h.get('file')} 없음 → {fix}")
+        if cls in rig_sources.MOTION_HEROES:
+            expected = {"frame_00.png", "head_neutral.png", "weapon.png", "directions.png", "sleeve.png", "glove.png"}
+            if (rig.get("source") != f"portraits/{cls}.png" or
+                    {p.name for p in body_dir.glob("*.png")} != expected or set(heads) != {"neutral"} or
+                    rig.get("held", {}).get("portrait_weapon") != f"res://art/sprites/portrait_motion/{cls}/weapon.png" or
+                    any(len(rig.get("anchors", {}).get(p, [])) != 2 for p in ("grip", "neck"))):
+                report(rig_path, 1, "hero-rig", f"'{cls}' 전신 원화의 몸·머리·무기 연결 오류 → {fix}")
+            _lint_motion_atlas(cls, meta_path, meta, frames, rig_sources.RUN_DIRS, True)
+            _lint_arm(cls, body_dir, rig.get("arm", {}), anims, frames, anims)
+        elif cls in ("mage", "swordsman"):
+            stride_path = body_dir / "stride.json"
+            try:
+                stride = json.loads(stride_path.read_text(encoding="utf-8"))
+                poses = stride.get("poses", {})
+                _lint_motion_atlas(cls, stride_path, stride, poses, rig_sources.RUN_DIRS, False)
+                attack = stride["attack"]
+                _lint_arm(cls, body_dir, stride.get("arm", {}), attack["anims"], attack["poses"], anims)
+                embedded = set(poses)
+                for name, clip in attack["anims"].items():
+                    for src, dst in zip(anims[name]["frames"], clip["frames"]):
+                        if str(src) in keep_head:
+                            embedded.add(str(dst))
+                if {str(n) for n in stride.get("keep_head", [])} != embedded:
+                    report(stride_path, 1, "hero-rig", f"'{cls}' 달리기·공격 프레임의 머리 포함 정보가 원화와 다름")
+                if (not (body_dir / attack["atlas"]["file"]).is_file() or
+                        set(attack["poses"]) != set(attack["atlas"]["cells"]) or
+                        set(attack["poses"]).intersection(set(frames) | set(poses))):
+                    report(stride_path, 1, "hero-rig", f"'{cls}' 공격 시트 누락 또는 프레임 충돌")
+                if stride.get("source_md5") != rig_sources.stride_md5(cls) or set(poses).intersection(frames):
+                    report(stride_path, 1, "hero-rig", f"'{cls}' 달리기 재료 변경 또는 프레임 충돌 → python tools/art/build_hero_motion.py {cls}")
+                frames.update(poses)
+                anims = {**anims, **{"stride_" + k: v for k, v in stride["anims"].items()}}
+            except (OSError, KeyError, ValueError) as e:
+                report(stride_path, 1, "hero-rig", f"'{cls}' 달리기 검사 실패 {e} → python tools/art/build_hero_motion.py {cls}")
         for n in sorted(numbers, key=int):
             f = frames.get(n, {})
+            if cls in rig_sources.MOTION_HEROES:
+                if n == "0" and (f.get("head", {}).get("variant") != "neutral" or f.get("main") != rig["anchors"]["grip"]):
+                    report(rig_path, 1, "hero-rig", f"'{cls}' 기본 동작의 원화 고정점 오류 → {fix}")
+                continue
+            if not (body_dir / f"frame_{int(n):02d}.png").is_file():
+                report(meta_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 그림 없음 → {fix}")
             if "main" not in f or "deg" not in f:
                 report(rig_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 에 손 리그(main · deg)가 없다 → rig_fix.json 에 주거나 {fix}")
             hd = f.get("head", {})
@@ -278,12 +421,10 @@ def lint_hero_rigs():
             if hd.get("over") and not (body_dir / hd["over"]).is_file():
                 report(rig_path, 1, "hero-rig", f"'{cls}' 프레임 {n} 머리 위 덮개 {hd['over']} 없음 → {fix}")
         try:
-            sys.path.insert(0, str(ROOT / "tools/art"))
-            import rig_sources
             fresh = rig_sources.sources_md5(cls)
             if rig.get("source_md5") != fresh:
                 report(rig_path, 1, "hero-rig", f"'{cls}' 몸 세트 재료가 바뀌었는데 몸 세트는 예전 것 → {fix}")
-        except SystemExit as e:
+        except (SystemExit, OSError) as e:
             report(rig_path, 1, "hero-rig", f"'{cls}' 재료 확인 실패: {e}")
         for name, a in anims.items():
             if not a.get("loop", True):
