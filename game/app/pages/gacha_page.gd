@@ -430,6 +430,9 @@ func _price(face: Dictionary, title: String, count: int) -> void:
 	if count <= 1 and Gacha.free_ready(_pool):
 		set_price(face, title, T.t("gacha.pull.free"), "", UiTheme.INK if light else FREE_COLOR)
 		return
+	if Gacha.ticket_ready(_pool, count):
+		set_price(face, title, T.t("gacha.pull.ticket", [Profile.tickets(_pool)]), "", UiTheme.INK if light else FREE_COLOR)
+		return
 	var currency := Gacha.currency(_pool)
 	var cost := Gacha.cost(_pool, count)
 	var short := Profile.currency(currency) < cost
@@ -489,9 +492,11 @@ func _refresh() -> void:
 	_price(_ten_face, T.t("gacha.pull.ten", [Gacha.ten_count()]), Gacha.ten_count())
 	_one_dot.visible = Gacha.free_ready(_pool)
 	var again_free := _last_count <= 1 and Gacha.free_ready(_pool)
+	var again_ticket := not again_free and Gacha.ticket_ready(_pool, _last_count)
 	var again_cost := Gacha.cost(_pool, _last_count)
-	reveal.set_again(T.t("gacha.result.again"), T.t("gacha.pull.free") if again_free else str(again_cost), "" if again_free else Gacha.currency(_pool),
-			again_free or Profile.currency(Gacha.currency(_pool)) >= again_cost)
+	var again_text := T.t("gacha.pull.free") if again_free else T.t("gacha.pull.ticket", [Profile.tickets(_pool)]) if again_ticket else str(again_cost)
+	reveal.set_again(T.t("gacha.result.again"), again_text, "" if again_free or again_ticket else Gacha.currency(_pool),
+			again_free or again_ticket or Profile.currency(Gacha.currency(_pool)) >= again_cost)
 	home.refresh()
 	free_changed.emit()
 

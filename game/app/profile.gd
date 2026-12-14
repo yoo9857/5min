@@ -6,11 +6,15 @@ extends Node
 const TAG := "Profile"
 const PATH := "user://profile.json"
 const VERSION := 1
+## 닉네임 최대 글자 수
+const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true },
+	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true, "battle_speed_x2": true },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
 	"wallet": { "coins": 0, "gems": 0 },
+	"nickname": "",
+	"shop": { "bought": {}, "perks": [] },
 	"heroes": {},
 	"hero_deck": [],
 	"weapons": {},
@@ -180,6 +184,17 @@ func _story() -> Dictionary:
 
 
 ## 고른 직업 (없거나 사라졌거나 아직 얻지 못한 직업이면 처음 주는 용사 gacha.starter_class)
+## 닉네임 (최대 NICKNAME_MAX 글자): 정하지 않았으면 기본 이름 (글자 표 profile.default_name)
+func nickname() -> String:
+	var name_text := str(data.get("nickname", "")).left(NICKNAME_MAX)
+	return name_text if name_text != "" else T.t("profile.default_name")
+
+
+func set_nickname(name_text: String) -> void:
+	data["nickname"] = name_text.strip_edges().left(NICKNAME_MAX)
+	save_now()
+
+
 func selected_class() -> String:
 	var id := str(data.get("selected_class", ""))
 	if GameDB.classes.has(id) and has("character", id):
@@ -239,7 +254,7 @@ func _gacha() -> Dictionary:
 	if not (data.get("gacha") is Dictionary):
 		data["gacha"] = {}
 	var book: Dictionary = data["gacha"]
-	for key: String in ["owned", "pity", "free"]:
+	for key: String in ["owned", "pity", "free", "tickets"]:
 		if not (book.get(key) is Dictionary):
 			book[key] = {}
 	return book
@@ -317,6 +332,15 @@ func gacha_free_day(pool: String) -> String:
 
 
 ## 뽑기 한 번(묶음)의 끝: 천장 횟수와, 무료였으면 그 날짜를 적고 저장
+## 뽑기권 (상점 스페셜): 그 종류 뽑기에 재화 대신 쓴다
+func tickets(pool: String) -> int:
+	return int((_gacha()["tickets"] as Dictionary).get(pool, 0))
+
+
+func add_tickets(pool: String, count: int) -> void:
+	(_gacha()["tickets"] as Dictionary)[pool] = maxi(0, tickets(pool) + count)
+
+
 func record_gacha(pool: String, pity: int, free_day: String) -> void:
 	var book := _gacha()
 	(book["pity"] as Dictionary)[pool] = pity
@@ -475,3 +499,49 @@ func _apply_settings() -> void:
 func _notification(what: int) -> void:
 	if _dirty and (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST):
 		save_now()
+
+
+## 상점: 이 상품을 몇 번 샀나
+func bought(item_id: String) -> int:
+	return int((_shop()["bought"] as Dictionary).get(item_id, 0))
+
+
+## 평생 혜택 (no_ads · speed_x2)
+func has_perk(perk: String) -> bool:
+	return (_shop()["perks"] as Array).has(perk)
+
+
+## 상점 상품 지급. 원(krw) 상품은 결제가 끝난 뒤 부른다 (지금은 테스트 결제가 바로 부름) · 보석(gems) 상품은 여기서 보석을 뺀다.
+## 한 번만인 상품을 또 사거나 보석이 모자라면 false (아무것도 바뀌지 않음)
+func grant_purchase(item_id: String) -> bool:
+	var row: Dictionary = GameDB.shop.get(item_id, {})
+	if row.is_empty() or (bool(row.get("once", false)) and bought(item_id) > 0):
+		return false
+	if str(row.get("pay", "krw")) == "gems" and not spend("gems", int(row.get("price", 0))):
+		return false
+	var shop := _shop()
+	(shop["bought"] as Dictionary)[item_id] = bought(item_id) + 1
+	for perk: String in GameDB.shop_perks(row):
+		if not (shop["perks"] as Array).has(perk):
+			(shop["perks"] as Array).append(perk)
+	_add_currency("coins", int(row.get("coins", 0)))
+	_add_currency("gems", int(row.get("gems", 0)) + int(row.get("bonus", 0)))
+	for pair: Array in GameDB.shop_items(row):
+		gain(str(pair[0]), str(pair[1]))
+	var granted := GameDB.shop_tickets(row)
+	for pool: String in granted:
+		add_tickets(pool, int(granted[pool]))
+	save_now()
+	return true
+
+
+func _shop() -> Dictionary:
+	if not (data.get("shop") is Dictionary):
+		data["shop"] = { "bought": {}, "perks": [] }
+	var shop: Dictionary = data["shop"]
+	if not (shop.get("bought") is Dictionary):
+		shop["bought"] = {}
+	if not (shop.get("perks") is Array):
+		shop["perks"] = []
+	return shop
+

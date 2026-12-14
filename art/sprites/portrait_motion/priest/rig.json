@@ -1,5 +1,5 @@
 {
-  "source_md5": "b4d19be5cb18397464d98f1403a36ec1",
+  "source_md5": "ea408d83725a021dc92fbccea48b9b86",
   "source": "portraits/priest.png",
   "fist": 32,
   "anchors": {
@@ -1476,6 +1476,17 @@
   },
   "arm": {
     "bias": 15.2,
+    "weight": 0.72,
+    "lift": 18,
+    "follow": 6,
+    "hit": 2,
+    "release": [
+      0,
+      0.39999999999999997,
+      0.7000000000000001,
+      1
+    ],
+    "return_ratio": 1.4285714285714286,
     "sleeve": {
       "start": [
         34,

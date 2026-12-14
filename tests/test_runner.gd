@@ -26,6 +26,7 @@ func _ready() -> void:
 	test_boot_checks()
 	await test_router()
 	await test_lobby()
+	await test_shop()
 	await test_character_page_many()
 	await test_battle_entry()
 	test_bad_json_is_handled()
@@ -1298,6 +1299,20 @@ func test_lobby() -> void:
 	add_child(lobby)
 	await get_tree().process_frame
 	check(lobby.current_tab() == Lobby.HOME_TAB, "로비: 처음 탭은 전투")
+	check(BattlePage.SIDE_LEFT[3] == "ranking", "전투 탭: 랭킹은 왼쪽 넷째 바로 가기")
+	check(lobby._progress_label.text == Profile.nickname() and lobby._avatar.texture != null, "로비: 왼쪽 위 칩 = 용사 얼굴 + 닉네임")
+	var old_name := str(Profile.data.get("nickname", ""))
+	Profile.set_nickname("  가나다라마바사아자차  ")
+	check(Profile.nickname() == "가나다라마바사아" and Profile.nickname().length() == Profile.NICKNAME_MAX, "닉네임: 앞뒤 빈칸을 빼고 최대 8글자 (%s)" % Profile.nickname())
+	Profile.set_nickname(old_name)
+	(lobby._battle_page.side_buttons["ranking"] as Button).pressed.emit()
+	check(lobby._ranking.visible and lobby._ranking.current_mode() == "story" and lobby._ranking.rows().size() == 4, "랭킹: 트로피를 누르면 창이 열리고 이야기 기록 4줄")
+	var best_row: Array = lobby._ranking.rows()[1]
+	check(best_row[1] == RankingSheet.clock(Profile.stat("best_sec")), "랭킹: 가장 오래 버틴 시간 = 프로필 기록 (%s)" % best_row[1])
+	lobby._ranking.show_mode("endless")
+	check(lobby._ranking.rows().size() == 1 and lobby._ranking.rows()[0][1] == "—", "랭킹: 무한 모드는 기록 없이 준비 중")
+	check(RankingSheet.clock(125.0) == "2:05", "랭킹: 시간 표기 분:초")
+	lobby._ranking.visible = false
 	var ids: Array[String] = []
 	for t: Dictionary in Lobby.TABS:
 		ids.append(t["id"])
@@ -1330,6 +1345,13 @@ func test_lobby() -> void:
 	lobby._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(lobby.current_tab() == Lobby.HOME_TAB, "로비: 뒤로 가기 → 전투 탭")
 	check(lobby._notice.text == "안내 테스트", "로비: 전환 params 의 안내를 보여 줌")
+	var side_ids := BattlePage.SIDE_LEFT + BattlePage.SIDE_RIGHT
+	var notes := []
+	lobby._battle_page.notice_requested.connect(func(text: String) -> void: notes.append(text))
+	for id: String in side_ids:
+		(lobby._battle_page.side_buttons[id] as Button).pressed.emit()
+	check(side_ids.size() == 7 and notes.size() == 6 and lobby._ranking.visible, "전투 탭: 지도 양옆 바로 가기 7개 — 랭킹은 창을 열고 나머지는 준비 중 안내 (%d)" % notes.size())
+	lobby._ranking.visible = false
 	lobby._settings.visible = true
 	lobby._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(not lobby.is_settings_open() and lobby.current_tab() == Lobby.HOME_TAB, "로비: 뒤로 가기로 설정 창 먼저 닫기")
@@ -1983,7 +2005,7 @@ func test_texts_and_settings() -> void:
 	add_child(lobby)
 	await get_tree().process_frame
 	check(lobby._battle_page.start_button.text == T.t("story.start", [GameDB.stage_code(lobby._battle_page.stage_id)])
-			and lobby._progress_label.text == Lobby.progress_text(), "언어: 영어 로비의 출전 단추 '%s', 상단 진행 '%s'" % [lobby._battle_page.start_button.text, lobby._progress_label.text])
+			and lobby._progress_label.text == Lobby.badge_text(), "언어: 영어 로비의 출전 단추 '%s', 상단 진행 '%s'" % [lobby._battle_page.start_button.text, lobby._progress_label.text])
 	var chips_fit := true
 	var worst := ""
 	for amount: int in [0, 9999, 61600, 999900, 12345678, 999999999]:
@@ -2153,7 +2175,7 @@ func test_hero_directions() -> void:
 					if cls == "swordsman" and motion == &"idle":
 						aligned = aligned and tip.y <= rig._frame_size.y
 					if cls == "berserker":
-						check(tip.y > hand.y and tip.y < rig._frame_size.y, "광전사 %s %d번 도끼날이 주먹 아래, 지면 위에 위치" % [expected, i])
+						check(hand.y - tip.y > hand.distance_to(tip) * 0.5, "광전사 %s %d번 도끼날이 주먹 위로 서 있음" % [expected, i])
 				check(aligned, "무기 방향: %s %s 손과 끝점의 좌우 및 대기 높이" % [cls, expected])
 			for i: int in run_count:
 				var texture := frames.get_frame_texture(body.animation, i) as AtlasTexture
@@ -2258,8 +2280,82 @@ func test_hero_directions() -> void:
 				_check_cast_tempo(rig, direction)
 			if cls in ["swordsman", "knight", "berserker", "assassin", "paladin"] and direction.y >= 0.0:
 				_check_slash_path(cls, rig, direction)
+			if cls in ["knight", "berserker"]:
+				_check_elbow_swing(cls, rig, direction, false)
+				_check_elbow_swing(cls, rig, direction, true)
 		_check_late_turn(cls, rig)
+		_check_skipped_contact(cls, rig)
+		_check_stride_turn(cls, rig)
+		rig.face_dir(Vector2.LEFT)
+		rig.set_base_anim(&"idle")
+		rig.attack(1.0, Vector2.RIGHT)
+		rig._process(1.0)
+		check(body.animation == &"idle_right" and is_zero_approx(rig._stance.rotation.z),
+				"정지 공격: %s 연속 공격 때 마지막 목표 방향으로 똑바로 복귀" % cls)
 		rig.free()
+
+
+## 타격점과 복귀 사이에 렌더 한 장이 통째로 지나도 발사점과 이벤트는 사라지지 않는다.
+func _check_skipped_contact(cls: String, rig: HeroRig) -> void:
+	var body := rig._body
+	rig.face_dir(Vector2.LEFT)
+	rig.set_base_anim(&"run")
+	rig.attack(0.2, Vector2(1.0, -1.0))
+	var hit := rig._hit_index
+	body.set_frame_and_progress(hit, 0.0)
+	rig._update_layers()
+	var tip := rig._weapon_local(rig.pose()["tip"], 0.0)
+	body.set_frame_and_progress(hit, 0.8)
+	rig._update_layers()
+	if rig._trail != null:
+		rig._update_trail(0.01)
+		var count := rig._trail_pts.size()
+		var contact := tip + Vector3.BACK * EquipPose.LAYER_TRAIL * rig._gap
+		var landed := count > 0 and (rig._trail_pts.back()["a"] as Vector3).distance_to(contact) < rig._ps * 0.01
+		if cls in ["knight", "berserker"]:
+			for point: Dictionary in rig._trail_pts:
+				landed = landed or (point["a"] as Vector3).distance_to(contact) < rig._ps * 0.01
+			body.set_frame_and_progress(hit + 1, 0.0)
+			rig._update_layers()
+			rig._update_trail(0.01)
+			var finish := rig._stance.basis * rig._weapon_local(rig.pose()["tip"], EquipPose.LAYER_TRAIL)
+			check(rig._trail_pts.size() > count and (rig._trail_pts.back()["a"] as Vector3).distance_to(finish) < rig._ps * 0.01,
+					"궤적: %s 위쪽 내려치기도 마무리 자세까지 이어짐" % cls)
+			count = rig._trail_pts.size()
+		body.set_frame_and_progress(hit + 1, 0.5)
+		rig._update_layers()
+		rig._update_trail(0.01)
+		check(landed and rig._trail_pts.size() == count, "궤적: %s 위쪽 공격도 적중점을 포함하고 회수 중 늘지 않음" % cls)
+	rig._process(0.3)
+	check(body.animation == &"run_left" and rig.take_hit() and not rig.take_hit() and rig._hit_tip.distance_to(tip) < rig._ps * 0.01,
+			"공격: %s 낮은 화면 갱신률에서도 적중 지점과 한 번의 발사 유지" % cls)
+
+
+## 어느 발을 딛고 있든 같은 쪽으로 돌아선다. 중간 방향과 실제 손잡이·끝점도 같이 검사한다.
+func _check_stride_turn(cls: String, rig: HeroRig) -> void:
+	var body := rig._body
+	var first := Vector2.ZERO
+	var spread := 0.0
+	var aligned := true
+	for stride: int in 8:
+		rig.face_dir(Vector2.LEFT)
+		rig.set_base_anim(&"run")
+		body.set_frame_and_progress(stride, 0.375)
+		rig._update_layers()
+		rig.attack(1.0, Vector2.RIGHT)
+		var lead := 0.0
+		for i: int in rig._hit_index:
+			lead += body.sprite_frames.get_frame_duration(body.animation, i) / body.sprite_frames.get_animation_speed(body.animation)
+		var axis := _slash_axis(rig, -0.58 * lead)
+		if stride == 0:
+			first = axis
+		spread = maxf(spread, absf(rad_to_deg(first.angle_to(axis))))
+		var points := _weapon_points(rig)
+		var tip := rig._weapon_local(rig.pose()["tip"], 0.0)
+		aligned = aligned and rig._turn_body.visible and rig._turn_body.texture == body.sprite_frames.get_frame_texture(&"attack_down", 0) \
+				and _arm_joined(rig, points[0]) and points[1].distance_to(Vector2(tip.x, tip.y) / rig._ps) < 0.15
+		rig._process(1.0)
+	check(aligned and spread < 15.0, "방향 전환: %s 여덟 걸음에서 정면을 거쳐 같은 궤도 유지 (각도 차이 %.1f도)" % [cls, spread])
 
 
 func _check_late_turn(cls: String, rig: HeroRig) -> void:
@@ -2270,10 +2366,15 @@ func _check_late_turn(cls: String, rig: HeroRig) -> void:
 	body.set_frame_and_progress(body.sprite_frames.get_frame_count(body.animation) - 1, 0.93)
 	rig._process(rig._once_t - 0.005)
 	var before := _weapon_points(rig)
+	var previous_body := rig._turn_body.texture
+	var previous_angle := rig._arm[1].rotation.z
 	rig.face_dir(Vector2.RIGHT)
 	rig.set_base_anim(&"run")
 	rig._update_layers()
 	var now := _weapon_points(rig)
+	check(rig._turn_body.visible and previous_body == rig._turn_body.texture
+			and absf(angle_difference(previous_angle, rig._arm[1].rotation.z)) < 0.001,
+			"방향 전환: %s 회수 중 새 입력 첫 순간에는 몸과 팔뚝의 자세 유지" % cls)
 	rig._process(rig._once_t * 0.5)
 	var middle := _weapon_points(rig)
 	rig._process(rig._once_t + 0.001)
@@ -2358,8 +2459,9 @@ func _check_slash_path(cls: String, rig: HeroRig, aim: Vector2) -> void:
 			lowest_tip = minf(lowest_tip, points[1].y)
 			layered = layered and rig._arm[0].render_priority < body.render_priority and rig._arm[1].render_priority > body.render_priority
 	check(layered and lowest_tip >= 0.0, "베기: %s %s 윗팔은 갑옷 뒤, 장갑은 앞, 무기 끝은 지면 위 (최저 %.1f픽셀)" % [cls, aim, lowest_tip])
-	check(highest <= rig._frame_size.y * 0.55,
-			"베기: %s %s 손의 최고점이 얼굴 아래에 유지됨 (발에서 %.1f픽셀)" % [cls, aim, highest])
+	if cls not in ["knight", "berserker"]:
+		check(highest <= rig._frame_size.y * 0.55,
+				"베기: %s %s 손의 최고점이 얼굴 아래에 유지됨 (발에서 %.1f픽셀)" % [cls, aim, highest])
 	rig._process(1.0)
 	rig.face_dir(-aim)
 	rig.set_base_anim(&"run")
@@ -2369,6 +2471,48 @@ func _check_slash_path(cls: String, rig: HeroRig, aim: Vector2) -> void:
 	after = _slash_axis(rig, 0.025)
 	check(side * before.angle_to(contact) > 0.0 and side * contact.angle_to(after) > 0.0,
 			"베기: %s %s 역방향으로 달릴 때도 날이 타격점을 그대로 통과" % [cls, aim])
+	rig._process(1.0)
+
+
+## 실제 표시된 팔꿈치와 주먹, 날을 같은 좌표계에서 잰다. 위로 든 순간부터
+## 적중 뒤까지 손이 내려와야 하며, 손목만 꺾어 만든 가짜 베기는 통과할 수 없다.
+func _check_elbow_swing(cls: String, rig: HeroRig, aim: Vector2, moving: bool) -> void:
+	rig.face_dir(-aim if moving else aim)
+	rig.set_base_anim(&"run" if moving else &"idle")
+	rig.attack(1.0, aim)
+	var body := rig._body
+	var joint := EquipPose.vec(rig.look["rig"]["arm"]["glove"]["start"], Vector2.ZERO)
+	var label := "%s %s %s" % [cls, body.animation, "역방향" if moving else "정지"]
+	var pivot := Vector2.ZERO
+	var grip_angle := 0.0
+	var first := PackedVector2Array()
+	var prev := Vector2.ZERO
+	var min_clearance := rig._frame_size.y
+	var stable := true
+	for i: int in 25:
+		var phase := 1.0 + i / 12.0
+		body.set_frame_and_progress(floori(phase), phase - floorf(phase))
+		rig._update_layers()
+		var points := _weapon_points(rig)
+		var elbow := _held_point(rig._arm[1], joint) / rig._ps
+		var wrist := points[0] - elbow
+		var blade := points[1] - points[0]
+		var angle := wrist.angle_to(blade)
+		if i == 0:
+			first = points
+			pivot = elbow
+			grip_angle = angle
+			check(wrist.y > wrist.length() * 0.90 and blade.y > 0.0 and absf(points[0].x) > rig._frame_size.x * 0.18,
+					"내려치기: %s 얼굴 옆으로 주먹과 날을 함께 들어 올림" % label)
+		else:
+			stable = stable and points[0].y < prev.y and elbow.distance_to(pivot) < 0.1 and absf(angle_difference(grip_angle, angle)) < 0.001
+		if i == 12 or i == 24:
+			var drop := wrist.length() * (0.32 if i == 12 else 1.25)
+			check(first[0].y - points[0].y > drop and first[1].y - points[1].y > drop,
+					"내려치기: %s %s까지 손과 날이 함께 내려옴" % [label, "적중" if i == 12 else "마무리"])
+		prev = points[0]
+		min_clearance = minf(min_clearance, points[1].rotated(rig._stance.rotation.z).y)
+	check(stable and min_clearance > 0.0, "내려치기: %s 팔꿈치 축, 손과 날의 각도 유지, 지면 위 마무리" % label)
 	rig._process(1.0)
 
 
@@ -2410,6 +2554,39 @@ func _arm_joined(rig: HeroRig, grip: Vector2) -> bool:
 	return elbow.distance_to(joint) < rig._ps * 0.15 and (fist / rig._ps).distance_to(grip) < 0.15
 
 
+## 원화 키 사이도 60Hz로 확인한다. 팔 길이의 변화나 팔꿈치의 반전은 손잡이 오차만으로 잡히지 않는다.
+func _check_arm_motion(rig: HeroRig, label: String) -> void:
+	var body := rig._body
+	var frames := body.sprite_frames
+	var arm: Dictionary = rig.look["rig"]["arm"]
+	var length := HeroArm.link_length(arm["sleeve"]) + HeroArm.link_length(arm["glove"])
+	var previous := Vector2.ZERO
+	var wrist := Vector2.ZERO
+	var max_step := 0.0
+	var max_turn := 0.0
+	var stretch := 0.0
+	var elapsed := 0.0
+	var sample := 0.0
+	for i: int in frames.get_frame_count(body.animation):
+		var duration := frames.get_frame_duration(body.animation, i) / frames.get_animation_speed(body.animation)
+		while sample < elapsed + duration:
+			body.set_frame_and_progress(i, (sample - elapsed) / duration)
+			rig._update_layers()
+			for link: Sprite3D in rig._arm:
+				stretch = maxf(stretch, absf(link.scale.x - 1.0))
+			var forearm := Vector2.RIGHT.rotated(rig._stance.rotation.z + rig._arm[1].rotation.z)
+			var hand := _weapon_points(rig)[0].rotated(rig._stance.rotation.z)
+			if not previous.is_zero_approx():
+				max_turn = maxf(max_turn, absf(rad_to_deg(previous.angle_to(forearm))))
+				max_step = maxf(max_step, wrist.distance_to(hand) / length)
+			wrist = hand
+			previous = forearm
+			sample += 1.0 / 60.0
+		elapsed += duration
+	check(stretch < 0.001 and max_turn < 60.0, "관절: %s 길이 변화 %.4f, 60Hz 최대 회전 %.1f도" % [label, stretch, max_turn])
+	check(max_step < 0.70, "관절: %s 60Hz 한 장에 손이 이동한 최대 거리 / 팔 길이 %.3f" % [label, max_step])
+
+
 ## 키 경계 양쪽에서 그려진 손과 끝을 비교한다. 보간 중에도 팔꿈치와 주먹이 이어지고 타격 장의 원래 좌표에 도달해야 한다.
 func _check_attack_path(cls: String, rig: HeroRig, aim: Vector2, moving: bool) -> void:
 	var body := rig._body
@@ -2421,6 +2598,7 @@ func _check_attack_path(cls: String, rig: HeroRig, aim: Vector2, moving: bool) -
 	var label := "%s %s %s" % [cls, body.animation, aim]
 	var previous := _weapon_points(rig)
 	rig.attack(1.0, aim)
+	_check_arm_motion(rig, label)
 	var worst := 0.0
 	var joined := true
 	var landed := false
@@ -2436,7 +2614,7 @@ func _check_attack_path(cls: String, rig: HeroRig, aim: Vector2, moving: bool) -
 				if i == rig._hit_index:
 					var key := rig._rig_frame(rig._frame_number())
 					var hand := rig._local(EquipPose.vec(key["main"], Vector2.ZERO), 0.0)
-					landed = points[0].distance_to(Vector2(hand.x, hand.y) / rig._ps) < 0.15
+					landed = points[0].distance_to(Vector2(hand.x, hand.y) / rig._ps) < 0.15 and is_zero_approx(rig._stance.rotation.z) and body.visible
 			if rig.take_hit():
 				hits.append(i)
 			joined = joined and _arm_joined(rig, points[0])
@@ -2481,13 +2659,23 @@ func _check_hero_track(label: String, rig: HeroRig, min_poses: int, aim: Vector2
 		var expected := rig._local(hand, 0.0)
 		var tip := _held_point(held, EquipPose.vec(rig.look["held"]["tip"], Vector2.ZERO))
 		var end := rig._weapon_local(rig.pose()["tip"], 0.0)
-		check(held.flip_h == (aim.x < 0.0 or aim == Vector2.UP) and (rig.pose()["grip"] as Vector2).is_equal_approx(hand)
+		# 회전 도중에는 실제로 표시한 방향의 원화를 기준으로 검사한다. 적중 때는 반드시 조준 방향이다.
+		var view := String(body.animation)
+		if rig._turn_body.visible:
+			view = frame["turn_anim"]
+			check(i != rig._hit_index and rig._turn_body.texture == frames.get_frame_texture(view, 0),
+					"%s %s %d번 회전용 준비 그림과 타격 방향 분리" % [label, body.animation, i])
+		var left := view.ends_with("_left") or view.ends_with("_up")
+		if rig._attacking() and i == rig._hit_index:
+			check(left == (aim.x < 0.0 or aim == Vector2.UP) and _matches_view(body, &"attack", aim),
+					"%s 타격 장비와 몸의 좌우가 조준 방향에 일치" % label)
+		check(held.flip_h == left and (rig.pose()["grip"] as Vector2).is_equal_approx(hand)
 				and actual.distance_to(Vector2(expected.x, expected.y)) < rig._ps * 0.15
 				and tip.distance_to(Vector2(end.x, end.y)) < rig._ps * 0.15,
 				"%s %s %d번 실제 그림의 좌우, 손잡이와 끝점 일치" % [label, body.animation, i])
 		if rig._pieces.has("tail"):
 			var tail := rig._pieces["tail"] as Sprite3D
-			var split := rig._attacking() and aim.y >= 0.0
+			var split := rig._attacking() and not view.contains("_up")
 			check(tail.visible == split and held.region_enabled == split and (not split or (
 					tail.render_priority < body.render_priority and held.render_priority > body.render_priority
 					and _held_point(tail, grip).distance_to(actual) < rig._ps * 0.15)),
@@ -3167,3 +3355,82 @@ func test_skill_runner() -> void:
 	get_tree().paused = false
 	battle.queue_free()
 	await get_tree().process_frame
+
+
+func test_shop() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Profile.data["shop"] = { "bought": {}, "perks": [] }
+	check(GameDB.shop_ids().slice(0, 3) == ["vip", "starter", "all_in_one"] and GameDB.shop_ids().size() == 18, "상점: 패키지 3 + 재화 9 + 스페셜 6 을 표 순서대로 (%s)" % str(GameDB.shop_ids()))
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	lobby.select_tab("gacha", false)
+	var shop: ShopPage = lobby._shop_page
+	check(lobby._pages["gacha"] == shop and shop.section() == "gacha" and lobby._gacha_page == shop.gacha and shop.gacha.is_visible_in_tree(),
+			"상점: [상점] 탭은 처음에 뽑기를 보여 줌 (뽑기 화면 그대로)")
+	check(T.t("nav.gacha") == "상점", "상점: 하단 탭 이름이 상점")
+	shop.show_section("packages")
+	check(not shop.gacha.is_visible_in_tree() and shop.buy_buttons.keys().filter(func(k: String) -> bool: return (shop.buy_buttons[k] as Button).is_visible_in_tree()).size() == 3 and (shop.buy_buttons["vip"] as Button).text == "19,000원",
+			"상점: [패키지] 칩 → 상품 카드 3장, 가격 단추 (%s)" % (shop.buy_buttons["vip"] as Button).text)
+	check(not Profile.has_perk("no_ads") and not lobby._vip_tag.visible and Battle.speed_scale() == 1.0, "상점: 사기 전에는 혜택 · VIP 표시 · 2배속 없음")
+	var gems := Profile.currency("gems")
+	(shop.buy_buttons["vip"] as Button).pressed.emit()
+	check(shop.confirm_open() and Profile.bought("vip") == 0, "상점: 구매 단추는 먼저 확인 창 (아직 지급 안 함)")
+	check(shop.confirm_purchase() and Profile.bought("vip") == 1 and Profile.has_perk("no_ads") and Profile.has_perk("speed_x2"),
+			"상점: 확인하면 테스트 결제로 지급 — VIP 평생 혜택 2개")
+	check(lobby._vip_tag.visible and (shop.buy_buttons["vip"] as Button).disabled and (shop.buy_buttons["vip"] as Button).text == T.t("shop.bought"),
+			"상점: 산 뒤 프로필 칩에 VIP, 단추는 구매 완료로 잠김")
+	check(not Profile.grant_purchase("vip") and Profile.bought("vip") == 1, "상점: 한 번만 사는 상품은 다시 지급하지 않음")
+	Profile.set_setting("battle_speed_x2", true)
+	check(Battle.speed_scale() == float(GameDB.bal("shop.battle_speed", 2.0)), "상점: 2배속 혜택 + 설정 켬 → 전투 2배속")
+	Profile.set_setting("battle_speed_x2", false)
+	check(Battle.speed_scale() == 1.0, "상점: 설정에서 끄면 보통 속도")
+	var swords := Profile.owned("weapon", "obsidian_greatsword")
+	check(Profile.grant_purchase("starter") and Profile.currency("gems") == gems + 300 and Profile.owned("weapon", "obsidian_greatsword") == swords + 1,
+			"상점: 스타터 = 보석 300 + 흑요석 대검 지급 (보석 %d → %d)" % [gems, Profile.currency("gems")])
+	check(not ShopPage.contents("all_in_one").is_empty() and ShopPage.contents("all_in_one").size() == 7, "상점: 올인원 구성 줄 7개 (혜택 2 · 보석 · 코인 · 물건 3) %s" % str(ShopPage.contents("all_in_one")))
+	check(ShopPage.price_text(1234567) == "1,234,567원", "상점: 가격 쉼표")
+	shop.show_section("special")
+	check((shop.buy_buttons["hero_tickets"] as Button).is_visible_in_tree() and not (shop.buy_buttons["vip"] as Button).is_visible_in_tree()
+			and not (shop.buy_buttons["gems_60"] as Button).is_visible_in_tree(), "상점: [스페셜] 칩 → 스페셜 카드만")
+	var t0 := Profile.tickets("character")
+	shop.ask_purchase("hero_tickets")
+	check(shop.confirm_purchase() and Profile.tickets("character") == t0 + 10, "상점: 용사 소환권 10장 지급")
+	var gem_before := Profile.currency("gems")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var pulled := Gacha.pull("character", 10, rng)
+	check(pulled.get("error", "") == "" and (pulled["items"] as Array).size() == 10 and Profile.tickets("character") == t0 and Profile.currency("gems") == gem_before,
+			"뽑기권: 10회 뽑기에 보석 대신 뽑기권 10장을 씀")
+	shop.ask_purchase("hero_bundle")
+	check(shop.confirm_purchase() and Profile.owned("character", "druid") >= 1, "상점: 용사 묶음 → 네 명 지급")
+	var coins_before := Profile.currency("coins")
+	shop.ask_purchase("gold_chest")
+	check(shop.confirm_purchase() and Profile.currency("coins") == coins_before + 200000, "상점: 골드 상자 → 코인 200,000")
+	shop.show_section("gacha")
+	lobby.select_tab("battle", false)
+	lobby.open_currency_shop()
+	check(lobby.current_tab() == "gacha" and shop.section() == "currency", "상점: 위 재화 칩 [+] → 상점의 [재화] 칸")
+	check(shop.section() == "currency" and (shop.buy_buttons["gems_650"] as Button).is_visible_in_tree() and not (shop.buy_buttons["vip"] as Button).is_visible_in_tree(),
+			"상점: [재화] 칩 → 보석 · 코인 칸만")
+	check((shop.buy_buttons["coins_55k"] as Button).text == "보석 250" and (shop.buy_buttons["gems_650"] as Button).text == "11,900원", "상점: 코인은 보석 값, 보석은 원 값으로 표시")
+	var g0 := Profile.currency("gems")
+	shop.ask_purchase("gems_650")
+	check(shop.confirm_purchase() and Profile.currency("gems") == g0 + 750, "상점: 보석 650 + 보너스 100 = 750 지급 (%d → %d)" % [g0, Profile.currency("gems")])
+	shop.ask_purchase("gems_650")
+	check(shop.confirm_purchase() and Profile.bought("gems_650") == 2, "상점: 재화 상품은 여러 번 살 수 있음")
+	var c0 := Profile.currency("coins")
+	var g1 := Profile.currency("gems")
+	shop.ask_purchase("coins_55k")
+	check(shop.confirm_purchase() and Profile.currency("gems") == g1 - 250 and Profile.currency("coins") == c0 + 55000, "상점: 코인 55,000 = 보석 250 빠지고 코인 지급")
+	Profile.data["wallet"]["gems"] = 10
+	var c1 := Profile.currency("coins")
+	shop.ask_purchase("coins_120k")
+	check(not shop.confirm_purchase() and Profile.currency("gems") == 10 and Profile.currency("coins") == c1, "상점: 보석이 모자라면 아무것도 바뀌지 않음")
+	lobby.queue_free()
+	await get_tree().process_frame
+	check(Engine.time_scale == 1.0, "상점: 전투 밖에서는 시간 배율 1")
+	Profile.data = saved
+	Profile._apply_settings()
+

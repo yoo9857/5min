@@ -133,11 +133,12 @@ func refresh() -> void:
 	for id: String in rows:
 		var parts: Dictionary = _row_parts[id]
 		var free := Gacha.free_ready(id)
+		var ticket := not free and Gacha.ticket_ready(id, 1)
 		(parts["dot"] as Panel).visible = free
-		(parts["icon"] as Control).visible = not free
+		(parts["icon"] as Control).visible = not free and not ticket
 		var cost: Label = parts["cost"]
-		cost.text = T.t("gacha.pull.free") if free else str(Gacha.cost(id, 1))
-		cost.add_theme_color_override("font_color", FREE_TEXT if free else UiTheme.TEXT)
+		cost.text = T.t("gacha.pull.free") if free else T.t("gacha.pull.ticket", [Profile.tickets(id)]) if ticket else str(Gacha.cost(id, 1))
+		cost.add_theme_color_override("font_color", FREE_TEXT if free or ticket else UiTheme.TEXT)
 		var pity: Label = parts["pity"]
 		pity.visible = Gacha.pity_limit(id) > 0
 		pity.text = T.t("gacha.pity", [TowerPage.rarity_name(Gacha.top_rarity(id)), Gacha.pity_left(id)])

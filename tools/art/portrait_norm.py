@@ -168,6 +168,20 @@ def check(std: dict) -> list:
 	return bad
 
 
+FACES = OUT / "faces.json"
+
+
+def write_faces(std: dict) -> None:
+	"""초상 캔버스 위 두 눈 가운데 (px) → faces.json. 게임은 이 점을 가운데로 얼굴만 잘라 쓴다 (로비 왼쪽 위 프로필 칩)"""
+	faces = {}
+	for cid in std["heroes"]:
+		got = placement(cid, std)
+		if got is not None:
+			_, k, left, top, m = got
+			faces[cid] = [round(m["face_x"] * k + left), round(m["face_y"] * k + top)]
+	FACES.write_text(json.dumps({"_comment": "tools/art/portrait_norm.py 가 만든다. 초상 캔버스 위 두 눈 가운데 [x, y] px", "faces": faces}, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
+
+
 def main() -> None:
 	std = json.loads(STD.read_text(encoding="utf-8"))
 	if len(sys.argv) > 1 and sys.argv[1] == "stamp":
@@ -177,6 +191,7 @@ def main() -> None:
 		if bad:
 			sys.exit(f"초상 규격 위반 {len(bad)}건 — 지문을 남기지 않는다 (먼저 python tools/art/portrait_norm.py)")
 		stamp(std)
+		write_faces(std)
 		print("초상 규격 통과 → art/sprites/portraits/norm.json")
 		return
 	if len(sys.argv) > 1 and sys.argv[1] == "check":
@@ -187,6 +202,7 @@ def main() -> None:
 		sys.exit(1 if bad else 0)
 	for cid in std["heroes"]:
 		normalize(cid, std)
+	write_faces(std)
 	bad = check(std)
 	for cid, why in bad:
 		print(f"!! {cid}: {why}")

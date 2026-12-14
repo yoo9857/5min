@@ -184,12 +184,20 @@ static func _pick(list: Array, rng: RandomNumberGenerator) -> Dictionary:
 
 
 ## 실제 뽑기: 무료가 남았고 한 번이면 무료, 아니면 값을 치른다. → { error, items: [{ item, rarity, new, count }], free }
+## 뽑기권이 count 장 이상 있으면 재화 대신 쓴다 (상점 스페셜 뽑기권)
+static func ticket_ready(pool: String, count: int) -> bool:
+	return Profile.tickets(pool) >= count
+
+
 static func pull(pool: String, count: int, rng: RandomNumberGenerator) -> Dictionary:
 	if not (pool in POOLS) or rows(pool).is_empty() or count < 1:
 		GameLog.warn(TAG, "뽑을 수 없는 묶음 '%s' × %d" % [pool, count])
 		return { "error": ERR_POOL, "items": [], "free": false }
 	var free := count == 1 and free_ready(pool)
-	if not free and not Profile.spend(currency(pool), cost(pool, count)):
+	var ticket := not free and ticket_ready(pool, count)
+	if ticket:
+		Profile.add_tickets(pool, -count)
+	elif not free and not Profile.spend(currency(pool), cost(pool, count)):
 		return { "error": ERR_SHORT, "items": [], "free": false }
 	var rolled := roll(pool, count, rng, Profile.gacha_pity(pool))
 	var items: Array[Dictionary] = []

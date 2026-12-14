@@ -1,5 +1,5 @@
 {
-  "source_md5": "2b5de45a103e35bf9735e59e709fdfd3",
+  "source_md5": "2623256701e24341482fc8c13ce8351a",
   "source": "portraits/warlock.png",
   "fist": 32,
   "anchors": {
@@ -1502,6 +1502,17 @@
   },
   "arm": {
     "bias": 10.35,
+    "weight": 0.94,
+    "lift": 23,
+    "follow": 9,
+    "hit": 2,
+    "release": [
+      0,
+      0.3793103448275862,
+      0.7241379310344827,
+      1
+    ],
+    "return_ratio": 1.2775330396475773,
     "sleeve": {
       "start": [
         34,

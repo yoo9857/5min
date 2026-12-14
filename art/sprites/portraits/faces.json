@@ -1,0 +1,53 @@
+{
+	"_comment": "tools/art/portrait_norm.py 가 만든다. 초상 캔버스 위 두 눈 가운데 [x, y] px",
+	"faces": {
+		"swordsman": [
+			174,
+			172
+		],
+		"mage": [
+			195,
+			172
+		],
+		"knight": [
+			187,
+			172
+		],
+		"berserker": [
+			194,
+			172
+		],
+		"lancer": [
+			184,
+			172
+		],
+		"paladin": [
+			231,
+			172
+		],
+		"assassin": [
+			192,
+			172
+		],
+		"priest": [
+			191,
+			172
+		],
+		"warlock": [
+			191,
+			172
+		],
+		"frost_witch": [
+			194,
+			172
+		],
+		"druid": [
+			191,
+			172
+		],
+		"pyromancer": [
+			190,
+			172
+		]
+	}
+}

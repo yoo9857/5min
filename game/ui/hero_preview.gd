@@ -328,9 +328,15 @@ func _fit() -> void:
 		return
 	var k := _fit_scale()
 	_stage.scale = Vector2(k, k)
-	_stage.position = Vector2((size.x - _frame_size.x * k) * 0.5, size.y - _frame_size.y * k - size.y * (1.0 - FILL) * 0.25)
+	_place_stage()
+
+
+func _place_stage() -> void:
+	var k := _stage.scale.x
+	var foot := Vector2(size.x * 0.5, size.y - size.y * (1.0 - FILL) * 0.25)
 	if detail_view:
-		_stage.position = Vector2(size.x * 0.41 - _frame_size.x * k * 0.5, size.y * 0.5 + (_content_h * 0.5 - _frame_size.y) * k)
+		foot = Vector2(size.x * 0.41, size.y * 0.5 + _content_h * 0.5 * k)
+	_stage.position = foot - (Vector2(_frame_size.x * 0.5, _frame_size.y) * _stage.scale).rotated(_stage.rotation)
 
 
 static func _z(layer: float) -> int:
@@ -342,6 +348,10 @@ func _update_layers() -> void:
 		return
 	var resume := _entry if detail_view and _rest_anim() == &"pose" else {}
 	var frame := EquipPose.frame_at(look["rig"], _indices[String(_body.animation)], _body.frame, _body.frame_progress, _entry, resume)
+	var lean := float(frame.get("lean", 0.0)) * (-1.0 if _flip else 1.0)
+	if _stage.rotation != lean:
+		_stage.rotation = lean
+		_place_stage()
 	var tex := _body.sprite_frames.get_frame_texture(_body.animation, _body.frame)
 	if tex == null:
 		return
@@ -400,6 +410,8 @@ func _update_weapon(frame: Dictionary) -> void:
 	if _pose.is_empty():
 		return
 	var grip: Vector2 = _pose["grip"]
+	var projection: Transform2D = _pose.get("projection", Transform2D.IDENTITY)
+	var orientation := projection * Transform2D(deg_to_rad(float(_pose["deg"])), Vector2.ZERO)
 	_weapon_root.position = grip + Vector2(0.0, -DROP_PX * _drop)
 	_weapon_root.rotation = -TAU * DROP_TURNS * _drop
 	for part: String in _pieces:
@@ -410,21 +422,17 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.region_enabled = piece["region"] != Rect2(Vector2.ZERO, s.texture.get_size())
 		s.region_rect = piece["region"]
 		s.flip_h = _pose["flip"]
+		s.transform = orientation.scaled_local(Vector2.ONE * _wscale)
 		s.position = (piece["center"] as Vector2) - grip
-		s.rotation = deg_to_rad(float(piece["deg"]))
 		s.z_index = _z(EquipPose.layer_of(piece, frame))
-	var weapon_deg := deg_to_rad(float(_pose["deg"]))
 	for glow: Sprite2D in [_glow, _burst]:
 		if glow == null:
 			continue
+		var scale_factor := _wscale * (1.0 + 1.4 * _burst_grow if glow == _burst else 1.0)
+		glow.transform = orientation.scaled_local(Vector2.ONE * scale_factor)
 		glow.position = (_pose["center"] as Vector2) - grip
-		glow.rotation = weapon_deg
 		glow.flip_h = _pose["flip"]
 		glow.z_index = _z(EquipPose.LAYER_GLOW)
-	if _burst != null:
-		_burst.scale = Vector2(_wscale, _wscale) * (1.0 + 1.4 * _burst_grow)
-	if _glow != null:
-		_glow.scale = Vector2(_wscale, _wscale)
 
 
 func _process(delta: float) -> void:

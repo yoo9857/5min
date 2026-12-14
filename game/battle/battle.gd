@@ -80,6 +80,7 @@ func enter(params: Dictionary) -> void:
 ## 마법진을 만드는 순간 보내는 첫 체력 신호부터 HUD가 받는다.
 func _ready() -> void:
 	duration = float(GameDB.bal("battle_duration_sec", 300.0))
+	Engine.time_scale = speed_scale()
 	_hud = Hud.new()
 	add_child(_hud)
 	_build_stage()
@@ -487,6 +488,17 @@ func _restart() -> void:
 	if _class_id != "":
 		params["class_id"] = _class_id
 	Router.goto(Routes.BATTLE, params)
+
+
+## 2배속 혜택(상점 VIP · 올인원)이 있고 설정에서 켰으면 전투 전체를 빠르게 (balance shop.battle_speed)
+static func speed_scale() -> float:
+	if Profile.has_perk("speed_x2") and bool(Profile.setting("battle_speed_x2")):
+		return float(GameDB.bal("shop.battle_speed", 2.0))
+	return 1.0
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 func _to_lobby() -> void:

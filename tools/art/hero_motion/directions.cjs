@@ -54,7 +54,10 @@ function angles(id,d,rest,i){
  const st=styles[id], swing=Math.cos(Math.PI*i/4);
  let carry=id==='lancer'&&d.includes('up')?31:st.carry;
  if(id!=='berserker'&&(d==='up'||d==='down'))carry*=.73;
- return round((carry+3.8*swing+2.6*Math.sin(Math.PI*.5*i))*side-rest);
+ const sway=3.8*swing+2.6*Math.sin(Math.PI*.5*i);
+ // In profile the raised running fist passes just in front of the cheek.
+ if(id==='berserker'&&(d==='left'||d==='right'))return round((carry+6+sway*.45)*side-rest);
+ return round((carry+sway)*side-rest);
 }
 
 // Long staves stay in the registered fist. Only their angle is constrained

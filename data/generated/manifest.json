@@ -29,6 +29,10 @@
 			"rows": 3,
 			"source_md5": "c0da7e5b84651c69a6b51a88b00cc285"
 		},
+		"shop": {
+			"rows": 18,
+			"source_md5": "ac6d909a126ce4a3b31d0cac85876d48"
+		},
 		"skills": {
 			"rows": 24,
 			"source_md5": "3114d0b7d4315e72ddc77fa248cc59fc"
@@ -38,8 +42,8 @@
 			"source_md5": "1901a8d0efcae5209bb9d841be535273"
 		},
 		"texts": {
-			"rows": 384,
-			"source_md5": "c89934089c8f3f4c9bc715c11e5561a4"
+			"rows": 453,
+			"source_md5": "853409bcc2175ffc535bf0c60cf6e91d"
 		},
 		"tower_parts": {
 			"rows": 12,

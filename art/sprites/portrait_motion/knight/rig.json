@@ -1,5 +1,5 @@
 {
-  "source_md5": "2522cd8995c65aa92e189d8a50dbb217",
+  "source_md5": "b957f8512bfad9889214ebd4d5e45902",
   "source": "portraits/knight.png",
   "fist": 32,
   "anchors": {
@@ -160,8 +160,8 @@
     },
     "11": {
       "main": [
-        279,
-        240
+        275.89,
+        164.81
       ],
       "deg": -77.97,
       "behind": false,
@@ -171,33 +171,35 @@
         1
       ],
       "shoulder": [
-        217.16,
-        229.48
+        210.13,
+        224
       ],
       "left": false,
-      "slash": 0.4
+      "slash": 0.4,
+      "forearm": -76
     },
     "12": {
       "main": [
-        261,
-        267
+        318.81,
+        243.86
       ],
-      "deg": 18.03,
+      "deg": 17.03,
       "behind": false,
       "weapon_flip": false,
       "shoulder": [
-        203.1,
-        253.14
+        210.13,
+        224
       ],
       "left": false,
-      "slash": 0.6
+      "slash": 0.6,
+      "forearm": 19
     },
     "13": {
       "main": [
-        210,
-        278
+        296.12,
+        273.97
       ],
-      "deg": 71.03,
+      "deg": 53.03,
       "behind": false,
       "weapon_flip": false,
       "recovery": [
@@ -205,19 +207,20 @@
         0.45945945945945943
       ],
       "shoulder": [
-        203.1,
-        253.14
+        210.13,
+        224
       ],
       "left": false,
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24,
+      "forearm": 55
     },
     "14": {
       "main": [
-        227.52,
-        291.93
+        280.92,
+        289.43
       ],
-      "deg": 38.35,
+      "deg": 27.19,
       "behind": false,
       "weapon_flip": false,
       "recovery": [
@@ -238,7 +241,7 @@
         "weapon_flip": false
       },
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24
     },
     "15": {
       "main": [
@@ -338,14 +341,15 @@
         229.48
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0
     },
     "25": {
       "main": [
-        62.98,
-        213.83
+        82.72,
+        158.81
       ],
-      "deg": 103.97,
+      "deg": 163.97,
       "behind": true,
       "weapon_flip": true,
       "windup": [
@@ -353,33 +357,37 @@
         1
       ],
       "shoulder": [
-        141.39,
-        229.48
+        148.48,
+        218
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0.4,
+      "forearm": -76
     },
     "26": {
       "main": [
-        83.67,
-        195.68
+        46.32,
+        184.78
       ],
-      "deg": 123.97,
+      "deg": 120.97,
       "behind": true,
       "weapon_flip": true,
       "shoulder": [
-        155.56,
-        227.79
+        148.48,
+        218
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0.6,
+      "forearm": -33
     },
     "27": {
       "main": [
-        86.01,
-        211.34
+        41.75,
+        242.81
       ],
-      "deg": 108.97,
+      "deg": 63.97,
       "behind": true,
       "weapon_flip": true,
       "recovery": [
@@ -387,18 +395,21 @@
         0.45945945945945943
       ],
       "shoulder": [
-        155.56,
-        227.79
+        148.48,
+        218
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0,
+      "return_lift": 24,
+      "forearm": 24
     },
     "28": {
       "main": [
-        93.18,
-        259.46
+        64.02,
+        267.42
       ],
-      "deg": 61.97,
+      "deg": 45.35,
       "behind": true,
       "weapon_flip": true,
       "recovery": [
@@ -418,7 +429,9 @@
         ],
         "deg": 14.97,
         "weapon_flip": true
-      }
+      },
+      "slash": 0,
+      "return_lift": 24
     },
     "29": {
       "main": [
@@ -522,10 +535,10 @@
     },
     "39": {
       "main": [
-        97,
-        230
+        95.64,
+        185.81
       ],
-      "deg": 118.97,
+      "deg": 116.97,
       "behind": false,
       "weapon_flip": true,
       "windup": [
@@ -533,33 +546,35 @@
         1
       ],
       "shoulder": [
-        159.14,
-        252.3
+        161.4,
+        245
       ],
       "left": true,
-      "slash": 0.4
+      "slash": 0.4,
+      "forearm": -76
     },
     "40": {
       "main": [
-        67.66,
-        251
+        49.63,
+        239.68
       ],
-      "deg": 52.97,
+      "deg": 45.97,
       "behind": false,
       "weapon_flip": true,
       "shoulder": [
-        163.66,
-        253.14
+        161.4,
+        245
       ],
       "left": true,
-      "slash": 0.6
+      "slash": 0.6,
+      "forearm": -5
     },
     "41": {
       "main": [
-        101,
-        289
+        68.8,
+        289.61
       ],
-      "deg": -9.03,
+      "deg": -6.03,
       "behind": false,
       "weapon_flip": true,
       "recovery": [
@@ -567,19 +582,20 @@
         0.45945945945945943
       ],
       "shoulder": [
-        163.66,
-        253.14
+        161.4,
+        245
       ],
       "left": true,
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24,
+      "forearm": 47
     },
     "42": {
       "main": [
-        129,
-        302.11
+        109.04,
+        302.49
       ],
-      "deg": 0.09,
+      "deg": 1.95,
       "behind": false,
       "weapon_flip": true,
       "recovery": [
@@ -600,7 +616,7 @@
         "weapon_flip": true
       },
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24
     },
     "43": {
       "main": [
@@ -704,10 +720,10 @@
     },
     "53": {
       "main": [
-        263,
-        230
+        265,
+        185.81
       ],
-      "deg": -118.97,
+      "deg": -116.97,
       "behind": false,
       "weapon_flip": false,
       "windup": [
@@ -715,33 +731,35 @@
         1
       ],
       "shoulder": [
-        215.1,
-        250.54
+        199.24,
+        245
       ],
       "left": false,
-      "slash": 0.4
+      "slash": 0.4,
+      "forearm": -76
     },
     "54": {
       "main": [
-        279.38,
-        251
+        311.01,
+        239.68
       ],
-      "deg": -52.97,
+      "deg": -45.97,
       "behind": false,
       "weapon_flip": false,
       "shoulder": [
-        183.38,
-        258.21
+        199.24,
+        245
       ],
       "left": false,
-      "slash": 0.6
+      "slash": 0.6,
+      "forearm": -5
     },
     "55": {
       "main": [
-        259,
-        289
+        291.84,
+        289.61
       ],
-      "deg": 9.03,
+      "deg": 6.03,
       "behind": false,
       "weapon_flip": false,
       "recovery": [
@@ -749,19 +767,20 @@
         0.45945945945945943
       ],
       "shoulder": [
-        183.38,
-        258.21
+        199.24,
+        245
       ],
       "left": false,
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24,
+      "forearm": 47
     },
     "56": {
       "main": [
-        229.65,
-        299.42
+        250.01,
+        299.8
       ],
-      "deg": -0.09,
+      "deg": -1.95,
       "behind": false,
       "weapon_flip": false,
       "recovery": [
@@ -782,7 +801,7 @@
         "weapon_flip": false
       },
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24
     },
     "57": {
       "main": [
@@ -886,10 +905,10 @@
     },
     "67": {
       "main": [
-        268,
-        229
+        275.04,
+        167.81
       ],
-      "deg": -102.97,
+      "deg": -98.97,
       "behind": false,
       "weapon_flip": false,
       "windup": [
@@ -897,33 +916,35 @@
         1
       ],
       "shoulder": [
-        209.83,
-        222.46
+        209.28,
+        227
       ],
       "left": false,
-      "slash": 0.4
+      "slash": 0.4,
+      "forearm": -76
     },
     "68": {
       "main": [
-        292,
-        260
+        320.95,
+        233.38
       ],
-      "deg": -15.97,
+      "deg": -16.97,
       "behind": false,
       "weapon_flip": false,
       "shoulder": [
-        208.73,
-        259.9
+        209.28,
+        227
       ],
       "left": false,
-      "slash": 0.6
+      "slash": 0.6,
+      "forearm": 6
     },
     "69": {
       "main": [
-        237,
-        278
+        297.84,
+        275.07
       ],
-      "deg": 39.03,
+      "deg": 29.03,
       "behind": false,
       "weapon_flip": false,
       "recovery": [
@@ -931,19 +952,20 @@
         0.45945945945945943
       ],
       "shoulder": [
-        208.73,
-        259.9
+        209.28,
+        227
       ],
       "left": false,
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24,
+      "forearm": 52
     },
     "70": {
       "main": [
-        245.61,
-        280.49
+        283.33,
+        278.68
       ],
-      "deg": 18.51,
+      "deg": 12.31,
       "behind": false,
       "weapon_flip": false,
       "recovery": [
@@ -964,7 +986,7 @@
         "weapon_flip": false
       },
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24
     },
     "71": {
       "main": [
@@ -1068,10 +1090,10 @@
     },
     "81": {
       "main": [
-        92,
-        229
+        80.02,
+        167.81
       ],
-      "deg": 102.97,
+      "deg": 98.97,
       "behind": false,
       "weapon_flip": true,
       "windup": [
@@ -1079,33 +1101,35 @@
         1
       ],
       "shoulder": [
-        150.17,
-        222.46
+        145.78,
+        227
       ],
       "left": true,
-      "slash": 0.4
+      "slash": 0.4,
+      "forearm": -76
     },
     "82": {
       "main": [
-        68,
-        260
+        34.11,
+        233.38
       ],
-      "deg": 15.97,
+      "deg": 16.97,
       "behind": false,
       "weapon_flip": true,
       "shoulder": [
-        141.39,
-        259.9
+        145.78,
+        227
       ],
       "left": true,
-      "slash": 0.6
+      "slash": 0.6,
+      "forearm": 6
     },
     "83": {
       "main": [
-        123,
-        278
+        57.22,
+        275.07
       ],
-      "deg": -39.03,
+      "deg": -29.03,
       "behind": false,
       "weapon_flip": true,
       "recovery": [
@@ -1113,19 +1137,20 @@
         0.45945945945945943
       ],
       "shoulder": [
-        141.39,
-        259.9
+        145.78,
+        227
       ],
       "left": true,
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24,
+      "forearm": 52
     },
     "84": {
       "main": [
-        117.08,
-        283.18
+        76.3,
+        281.37
       ],
-      "deg": -18.51,
+      "deg": -12.31,
       "behind": false,
       "weapon_flip": true,
       "recovery": [
@@ -1146,7 +1171,7 @@
         "weapon_flip": true
       },
       "slash": 0,
-      "return_lift": 14
+      "return_lift": 24
     },
     "85": {
       "main": [
@@ -1246,14 +1271,15 @@
         229.48
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0
     },
     "95": {
       "main": [
-        83.16,
-        175.02
+        84.27,
+        164.81
       ],
-      "deg": 94.97,
+      "deg": 142.97,
       "behind": true,
       "weapon_flip": true,
       "windup": [
@@ -1261,33 +1287,37 @@
         1
       ],
       "shoulder": [
-        149.51,
-        229.48
+        150.03,
+        224
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0.4,
+      "forearm": -76
     },
     "96": {
       "main": [
-        63.39,
-        187.23
+        41.02,
+        205.15
       ],
-      "deg": 93.97,
+      "deg": 84.97,
       "behind": true,
       "weapon_flip": true,
       "shoulder": [
-        150.55,
-        231.17
+        150.03,
+        224
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0.6,
+      "forearm": -18
     },
     "97": {
       "main": [
-        69.56,
-        200.86
+        50.31,
+        260.71
       ],
-      "deg": 78.97,
+      "deg": 29.97,
       "behind": true,
       "weapon_flip": true,
       "recovery": [
@@ -1295,18 +1325,21 @@
         0.45945945945945943
       ],
       "shoulder": [
-        150.55,
-        231.17
+        150.03,
+        224
       ],
       "left": true,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0,
+      "return_lift": 24,
+      "forearm": 37
     },
     "98": {
       "main": [
-        88.5,
-        242.71
+        72.02,
+        269.77
       ],
-      "deg": 46.97,
+      "deg": 24.27,
       "behind": true,
       "weapon_flip": true,
       "recovery": [
@@ -1326,7 +1359,9 @@
         ],
         "deg": 14.97,
         "weapon_flip": true
-      }
+      },
+      "slash": 0,
+      "return_lift": 24
     },
     "99": {
       "main": [
@@ -1426,14 +1461,15 @@
         229.48
       ],
       "left": false,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0
     },
     "109": {
       "main": [
-        278.95,
-        175.13
+        279.87,
+        164.81
       ],
-      "deg": -94.97,
+      "deg": -142.97,
       "behind": true,
       "weapon_flip": false,
       "windup": [
@@ -1441,33 +1477,37 @@
         1
       ],
       "shoulder": [
-        211.04,
-        229.48
+        214.11,
+        224
       ],
       "left": false,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0.4,
+      "forearm": -76
     },
     "110": {
       "main": [
-        299.99,
-        193.99
+        323.12,
+        205.15
       ],
-      "deg": -93.97,
+      "deg": -84.97,
       "behind": true,
       "weapon_flip": false,
       "shoulder": [
-        217.18,
-        234.55
+        214.11,
+        224
       ],
       "left": false,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0.6,
+      "forearm": -18
     },
     "111": {
       "main": [
-        293.1,
-        208.16
+        313.83,
+        260.71
       ],
-      "deg": -78.97,
+      "deg": -29.97,
       "behind": true,
       "weapon_flip": false,
       "recovery": [
@@ -1475,18 +1515,21 @@
         0.45945945945945943
       ],
       "shoulder": [
-        217.18,
-        234.55
+        214.11,
+        224
       ],
       "left": false,
-      "arm_back": true
+      "arm_back": true,
+      "slash": 0,
+      "return_lift": 24,
+      "forearm": 37
     },
     "112": {
       "main": [
-        271.95,
-        251.67
+        289.88,
+        273.81
       ],
-      "deg": -46.97,
+      "deg": -24.27,
       "behind": true,
       "weapon_flip": false,
       "recovery": [
@@ -1506,11 +1549,24 @@
         ],
         "deg": -14.97,
         "weapon_flip": false
-      }
+      },
+      "slash": 0,
+      "return_lift": 24
     }
   },
   "arm": {
     "bias": 141.97,
+    "weight": 1.06,
+    "lift": 12,
+    "follow": 12,
+    "hit": 2,
+    "release": [
+      0,
+      0.39344262295081966,
+      0.6721311475409836,
+      1
+    ],
+    "return_ratio": 1.6052631578947367,
     "sleeve": {
       "start": [
         35,

@@ -853,6 +853,26 @@
 				}
 			}
 		},
+		"shop": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"order": { "type": "int", "min": 1 },
+				"kind": { "type": "enum", "values": ["special", "vip", "package", "currency"] },
+				"pay": { "type": "enum", "values": ["krw", "gems"] },
+				"price": { "type": "int", "min": 0 },
+				"coins": { "type": "int", "min": 0 },
+				"gems": { "type": "int", "min": 0 },
+				"bonus": { "type": "int", "min": 0 },
+				"perks": { "type": "string", "required": false, "default": "" },
+				"items": { "type": "string", "required": false, "default": "" },
+				"tickets": { "type": "string", "required": false, "default": "" },
+				"once": { "type": "bool" },
+				"color": { "type": "color" },
+				"badge": { "type": "string", "required": false, "default": "" }
+			}
+		},
 		"texts": {
 			"output": "map",
 			"key": "key",

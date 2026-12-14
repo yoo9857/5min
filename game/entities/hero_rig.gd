@@ -27,6 +27,7 @@ var grade := Color.WHITE
 var pull := 0.0
 ## HeroLook.resolve 결과 (body · dir · rig · weapon_id · held · weapon · type)
 var look: Dictionary = {}
+var _stance: Node3D
 var _body: AnimatedSprite3D
 var _body_texture: Texture2D
 var _head: Sprite3D
@@ -35,6 +36,8 @@ var _head_tex: Dictionary = {}
 var _over_tex: Dictionary = {}
 var _pieces: Dictionary = {}
 var _arm: Array[Sprite3D] = []
+var _arm_rims: Array[ShaderMaterial] = []
+var _turn_body: Sprite3D
 var _entry: Dictionary = {}
 var _redirect_from: Dictionary = {}
 var _redirect_duration := 0.0
@@ -84,8 +87,10 @@ var _pose: Dictionary = {}
 var _head_pose: Dictionary = {}
 var _hit_index := -1
 var _hit_done := true
+var _hit_tip := Vector3.INF
 var _trail_key := -1
 var _trail_rig: Dictionary = {}
+var _trail_phase := 0.0
 var _flash: MeshInstance3D
 var _flash_mat: StandardMaterial3D
 var _flash_t := 0.0
@@ -154,9 +159,11 @@ func has_muzzle() -> bool:
 
 
 ## 지금 무기 끝의 월드 위치 (무기가 없으면 몸 가운데)
-func muzzle_global() -> Vector3:
+func muzzle_global(at_hit := false) -> Vector3:
+	if at_hit and _hit_tip.is_finite():
+		return to_global(_hit_tip)
 	var tip: Vector2 = _pose.get("tip", _frame_size * 0.5)
-	return to_global(_weapon_local(tip, 0.0))
+	return _stance.to_global(_weapon_local(tip, 0.0))
 
 
 ## 무기 끝에서 나가는 탄 색 = 무기 빛 색 (weapons.csv glow)
@@ -195,6 +202,9 @@ func attack(interval: float, aim := Vector2.ZERO) -> void:
 	var length := anim_length(anim)
 	var speed := maxf(1.0, length / maxf(0.05, interval * ATTACK_FIT))
 	_start_once(view, length / speed, speed)
+	if _same_motion(_base_anim, &"idle") and aim.length() > 0.05:
+		face_dir(aim)
+		set_base_anim(&"idle")
 
 
 ## 맞았을 때 움찔 (그림에 hit 애니메이션이 있을 때만, 공격 중에는 공격을 끊지 않는다)
@@ -213,13 +223,30 @@ func has_hit_event() -> bool:
 	return _same_motion(anim, &"attack") and (_events.get(String(anim), {}) as Dictionary).has("hit")
 
 
+## 화면 갱신과 물리 틱 사이에 손이 돌아와도 발사 위치는 적중 키에 남겨 둔다.
+func _remember_hit() -> void:
+	if _hit_done or _hit_tip.is_finite() or not _same_motion(_body.animation, &"attack"):
+		return
+	var nums: Array = _indices[String(_body.animation)]
+	var rig: Dictionary = look["rig"]
+	var contact := EquipPose.frame_at(rig, nums, _hit_index, 0.0, _entry)
+	var pose_at_hit := EquipPose.solve(contact, float(rig.get("fist", 0.0)), look.get("held", {}), _wscale, _frame_size, _flip)
+	var hand: Vector2 = pose_at_hit.get("grip", _frame_size * 0.5)
+	var tip: Vector2 = pose_at_hit.get("tip", hand)
+	_hit_tip = _local(hand, 0.0) + Vector3(tip.x - hand.x, hand.y - tip.y, 0.0) * _ps
+
+
 ## 이번 공격의 타격 프레임에 막 닿았으면 한 번만 true (무기 끝이 있으면 그 자리에서 번쩍)
 func take_hit() -> bool:
-	if _hit_done or not _same_motion(_body.animation, &"attack") or _body.frame < _hit_index:
+	if _hit_done:
+		return false
+	if _body.frame >= _hit_index:
+		_remember_hit()
+	if not _hit_tip.is_finite():
 		return false
 	_hit_done = true
-	if _flash != null and not _pose.is_empty():
-		_flash.position = _weapon_local(_pose["tip"], Z_FLASH)
+	if _flash != null:
+		_flash.position = _hit_tip + Vector3.BACK * Z_FLASH * _gap
 		_flash_t = FLASH_SEC
 	return true
 
@@ -290,7 +317,8 @@ func set_base_anim(anim: StringName, travel_speed := -1.0) -> void:
 		return
 	var view := _resolve(anim)
 	var recovering := _current_frame.has("recovery") and float(_current_frame.get("slash", 0.0)) == 0.0
-	if _attacking() and _base_anim != view["anim"] and (recovering or (_current_frame.has("cast") and _body.frame >= _hit_index)):
+	var releasing := _current_frame.has("joints") and not _current_frame.has("slash") and _body.frame >= _hit_index
+	if _attacking() and _base_anim != view["anim"] and (recovering or releasing):
 		if _redirect_from.is_empty():
 			_once_t = maxf(_once_t, REDIRECT_SEC)
 		_redirect_duration = _once_t
@@ -332,7 +360,7 @@ func play_once(anim: StringName, sec: float) -> void:
 
 
 func _start_once(view: Dictionary, sec: float, speed: float) -> void:
-	_entry = _current_frame
+	_entry = _endpoint(_current_frame)
 	_redirect_from = {}
 	if _once_t <= 0.0 and _same_motion(_body.animation, &"run"):
 		_resume_frame = _body.frame
@@ -342,8 +370,10 @@ func _start_once(view: Dictionary, sec: float, speed: float) -> void:
 	_set_flip(view["flip"])
 	_hit_index = int((_events.get(String(_once_anim), {}) as Dictionary).get("hit", -1))
 	_hit_done = _hit_index < 0
+	_hit_tip = Vector3.INF
 	_trail_pts.clear()
 	_trail_key = -1
+	_trail_phase = 0.0
 	_trail_rig = {}
 	_body.speed_scale = speed
 	_body.play(_once_anim)
@@ -380,6 +410,8 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	_breath_sec = maxf(0.2, float(GameDB.bal("visual.hero_breath_sec", 2.4)))
 	grade = SpriteVisual.world_grade()
 	pull = maxf(0.0, float(GameDB.bal("visual.billboard_pull", 0.0)))
+	_stance = Node3D.new()
+	add_child(_stance)
 	_body = AnimatedSprite3D.new()
 	_body.process_priority = process_priority - 1
 	_body.sprite_frames = data["frames"]
@@ -388,19 +420,26 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 	_body.pixel_size = _ps
 	_body.offset = Vector2(0, float(data.get("baseline", _frame_size.y)) - _frame_size.y * 0.5)
 	_flat(_body)
-	add_child(_body)
+	_stance.add_child(_body)
 	_body_rim = _rim(_body.offset.y * _ps)
 	_body.frame_changed.connect(_update_layers)
 	_body.animation_changed.connect(_update_layers)
 	_body.play(&"idle")
 	_build_head()
 	if not (look["rig"] as Dictionary).get("arm", {}).is_empty():
+		_turn_body = Sprite3D.new()
+		_flat(_turn_body)
+		_turn_body.hide()
+		_stance.add_child(_turn_body)
 		for name_part: String in HeroArm.LINKS:
 			var link := Sprite3D.new()
 			link.texture = HeroLook.body_texture(look, name_part + ".png")
 			link.pixel_size = _ps
 			_flat(link)
-			add_child(link)
+			var rim := _rim(0.0)
+			rim.set_shader_parameter("frame", link.texture)
+			_arm_rims.append(rim)
+			_stance.add_child(link)
 			_arm.append(link)
 	var held: Dictionary = look.get("held", {})
 	if not held.is_empty():
@@ -411,7 +450,7 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 			s.texture = tex
 			s.pixel_size = _ps * _wscale
 			_flat(s)
-			add_child(s)
+			_stance.add_child(s)
 			_pieces[part] = s
 		_build_glow(held)
 		if bool((look["type"] as Dictionary).get("trail", false)):
@@ -433,13 +472,13 @@ func _build_head() -> void:
 	_head = Sprite3D.new()
 	_head.pixel_size = _ps
 	_flat(_head, EquipPose.LAYER_HEAD)
-	add_child(_head)
+	_stance.add_child(_head)
 	_head_rim = _rim(0.0)
 	_over = Sprite3D.new()
 	_over.pixel_size = _ps
 	_over.offset = Vector2(0, _frame_size.y * 0.5)
 	_flat(_over, EquipPose.LAYER_OVER)
-	add_child(_over)
+	_stance.add_child(_over)
 	_top = _idle_head_top(heads)
 
 
@@ -483,8 +522,12 @@ func _update_rim(delta: float) -> void:
 		_body.material_overlay = _body_rim if strength > 0.0 else null
 		if _head != null:
 			_head.material_overlay = _head_rim if strength > 0.0 else null
+		for i: int in _arm.size():
+			_arm[i].material_overlay = _arm_rims[i] if strength > 0.0 else null
 	_rim_strength = strength
 	_body_rim.set_shader_parameter("strength", strength)
+	for rim: ShaderMaterial in _arm_rims:
+		rim.set_shader_parameter("strength", strength)
 	if _head != null:
 		_head_rim.set_shader_parameter("strength", strength)
 
@@ -515,7 +558,7 @@ func _build_glow(held: Dictionary) -> void:
 	_glow = MeshInstance3D.new()
 	_glow.mesh = quad
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_glow)
+	_stance.add_child(_glow)
 
 
 func _build_trail() -> void:
@@ -561,7 +604,7 @@ static func _additive(layer: float) -> StandardMaterial3D:
 
 func _apply_tint() -> void:
 	var m := Color(_tint.r * grade.r, _tint.g * grade.g, _tint.b * grade.b, _alpha)
-	for s: SpriteBase3D in [_body, _head, _over]:
+	for s: SpriteBase3D in [_body, _head, _over, _turn_body]:
 		if s != null:
 			s.modulate = m
 	for part: String in _pieces:
@@ -620,6 +663,72 @@ func _rig_frame(key: int) -> Dictionary:
 	return ((look["rig"] as Dictionary).get("frames", {}) as Dictionary).get(str(key), {})
 
 
+## 실제로 이어지는 걸음의 방향에서 팔을 떼어 그린 준비 자세와 어깨를 찾는다.
+func _endpoint(frame: Dictionary) -> Dictionary:
+	if _arm.is_empty() or frame.is_empty():
+		return frame
+	var name_base := String(_base_anim)
+	var anim := "attack" + name_base.trim_prefix(name_base.get_slice("_", 0))
+	var keys: Array = _indices.get(anim, [])
+	if keys.is_empty():
+		return frame
+	var result := frame.duplicate()
+	result["socket"] = _rig_frame(int(keys.front()))
+	result["turn_anim"] = anim
+	if _same_motion(_base_anim, &"run") and not frame.has("joints"):
+		result["reference"] = _rig_frame(int(_indices[name_base][0]))
+	return result
+
+
+## 서로 반대인 두 방향과 그 사이에 거쳐 갈 방향. 회수 시에는 같은 길로 돌아간다.
+const HALF_TURNS := [
+	[&"attack_left", &"attack_right", &"attack_down"],
+	[&"attack_up", &"attack_down", &"attack_right"],
+	[&"attack_up_left", &"attack", &"attack_down_left"],
+	[&"attack_up_right", &"attack_down_left", &"attack"],
+]
+
+
+## 재생 시계와 타격 이벤트는 원래 공격에 두고 옆모습·정면의 앞뒤 가림만 고른다.
+func _turn(frame: Dictionary, resume: Dictionary, index: int) -> int:
+	if _turn_body == null:
+		return index
+	var endpoint := _entry if frame.has("windup") else resume
+	if not _redirect_from.is_empty() and _once_t > _redirect_duration * 0.5:
+		endpoint = _redirect_from
+	var turning := bool(frame.get("reverse", false)) and endpoint.has("turn_anim")
+	var amount := float(frame.get("turn_amount", 1.0))
+	var anim: StringName = endpoint.get("turn_anim", &"")
+	if amount > 0.21 and amount < 0.59 and _redirect_from.is_empty():
+		for path: Array in HALF_TURNS:
+			if (anim == path[0] and _body.animation == path[1]) or (anim == path[1] and _body.animation == path[0]):
+				anim = path[2]
+				turning = true
+				break
+	_turn_body.visible = turning
+	_body.visible = not turning
+	if not turning:
+		return index
+	var tex := _body.sprite_frames.get_frame_texture(anim, 0)
+	_turn_body.texture = tex
+	_turn_body.scale = _body.scale
+	_turn_body.pixel_size = _ps * _frame_size.y / tex.get_height()
+	_turn_body.offset = Vector2(0.0, tex.get_height() * 0.5)
+	var socket := _rig_frame(int(_indices[anim][0]))
+	frame["turn_anim"] = anim
+	frame["socket"] = socket
+	frame["head"] = socket.get("head", {})
+	frame["arm_back"] = socket.get("arm_back", false)
+	frame["behind"] = socket.get("behind", false)
+	frame["layer"] = socket.get("layer", "front")
+	frame["tail_behind"] = socket.get("tail_behind", false)
+	if frame.get("weapon_flip", false) != socket.get("weapon_flip", false):
+		var bias := float(look["rig"]["arm"]["bias"])
+		frame["deg"] += -2.0 * bias if frame["weapon_flip"] else 2.0 * bias
+		frame["weapon_flip"] = socket.get("weapon_flip", false)
+	return int(_indices[anim][0])
+
+
 func _update_layers() -> void:
 	var index := _frame_number()
 	if not _portrait and index >= 0:
@@ -633,12 +742,14 @@ func _update_layers() -> void:
 	if _attacking() and _body.frame >= _hit_index:
 		var base: Array = _indices.get(String(_base_anim), [])
 		if not base.is_empty():
-			resume = _rig_frame(int(base[maxi(0, _resume_frame) % base.size()]))
+			resume = _endpoint(_rig_frame(int(base[maxi(0, _resume_frame) % base.size()])))
 	_current_frame = EquipPose.frame_at(look["rig"], nums, _body.frame, _body.frame_progress, _entry, resume)
 	if not _redirect_from.is_empty() and not resume.is_empty():
 		var progress := 1.0 - _once_t / _redirect_duration
-		_current_frame = EquipPose.swing(_current_frame, _redirect_from, resume, progress, float(look["rig"]["arm"]["bias"]))
+		_current_frame = EquipPose.redirect(look["rig"]["arm"], _current_frame, _redirect_from, resume, progress)
 	var frame := _current_frame
+	_stance.rotation.z = float(frame.get("lean", 0.0)) * (1.0 if _flip else -1.0)
+	index = _turn(frame, resume, index)
 	_update_head(frame)
 	if _trail != null:
 		var layer := EquipPose.LAYER_TRAIL if _head != null and _head.visible else EquipPose.LAYER_TRAIL_BACK
@@ -648,7 +759,7 @@ func _update_layers() -> void:
 	if _rim_t > 0.0 and index >= 0 and _rim_frame != index:
 		_rim_frame = index
 		var region := Vector4(0.0, 0.0, 1.0, 1.0)
-		var source := _body_texture
+		var source := _turn_body.texture if _turn_body != null and _turn_body.visible else _body_texture
 		if source is AtlasTexture:
 			var part := source as AtlasTexture
 			source = part.atlas
@@ -714,6 +825,9 @@ func _update_weapon(frame: Dictionary) -> void:
 		_glow.visible = not _pose.is_empty()
 	if _pose.is_empty():
 		return
+	var p: Transform2D = _pose.get("projection", Transform2D.IDENTITY)
+	var project := Basis(Vector3(p.x.x, -p.x.y, 0.0), Vector3(-p.y.x, p.y.y, 0.0), Vector3.BACK)
+	var rotation_basis := project * Basis(Vector3.BACK, -deg_to_rad(float(_pose["deg"])))
 	for piece: Dictionary in _pose["pieces"]:
 		var s: Sprite3D = _pieces[piece["part"]]
 		s.visible = true
@@ -723,11 +837,10 @@ func _update_weapon(frame: Dictionary) -> void:
 		var z := EquipPose.layer_of(piece, frame)
 		s.render_priority = _priority(z)
 		s.position = _weapon_local(piece["center"], z)
-		s.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(piece["deg"])))
+		s.basis = rotation_basis
 	if _glow != null:
 		_glow.position = _weapon_local(_pose["center"], EquipPose.LAYER_GLOW)
-		_glow.rotation = Vector3(0.0, 0.0, -deg_to_rad(float(_pose["deg"])))
-		_glow.scale = Vector3(-1.0 if _pose["flip"] else 1.0, 1.0, 1.0)
+		_glow.basis = rotation_basis.scaled_local(Vector3(-1.0 if _pose["flip"] else 1.0, 1.0, 1.0))
 
 
 func _face_camera() -> void:
@@ -756,12 +869,7 @@ func _update_trail(delta: float) -> void:
 	if _attacking() and not _pose.is_empty():
 		var key := _frame_number()
 		if _current_frame.has("shoulder"):
-			var show_arc := _body.frame < _body.sprite_frames.get_frame_count(_body.animation) - 1
-			if _current_frame.has("slash"):
-				show_arc = float(_current_frame["slash"]) > 0.0 and float(_trail_rig.get("slash", 0.0)) > 0.0
-			if show_arc and not _trail_rig.is_empty():
-				_push_arc(_trail_rig, _current_frame, delta)
-			_trail_rig = _current_frame
+			_sample_swing()
 		elif key != _trail_key:
 			if _trail_key >= 0:
 				_push_arc(_trail_rig, _rig_frame(key))
@@ -770,29 +878,62 @@ func _update_trail(delta: float) -> void:
 	_draw_trail(life)
 
 
+## 실제 관절 궤도에서 원화 키 사이도 다시 계산한다. 회수 중에는 새 점을 찍지 않는다.
+## 빠른 공격이 한 번의 화면 갱신에서 적중점을 지나도 그 지점을 반드시 포함한다.
+func _sample_swing() -> void:
+	var phase := _body.frame + _body.frame_progress
+	var limit := _hit_index + (1 if _current_frame.has("slash") else 0)
+	var start := maxf(_trail_phase, _hit_index - 1)
+	var end := minf(phase, limit)
+	_trail_phase = phase
+	if end <= start:
+		return
+	var nums: Array = _indices[String(_body.animation)]
+	var frames := _body.sprite_frames
+	var fps := maxf(0.01, frames.get_animation_speed(_body.animation) * _body.speed_scale)
+	var rig: Dictionary = look["rig"]
+	var fist := float(rig.get("fist", 0.0))
+	var age := _body.frame_progress * frames.get_frame_duration(_body.animation, _body.frame) / fps
+	for i: int in range(floori(start), _body.frame):
+		age += frames.get_frame_duration(_body.animation, i) / fps
+	for i: int in range(floori(start), ceili(end)):
+		var duration := frames.get_frame_duration(_body.animation, i) / fps
+		var hi := minf(end - i, 1.0)
+		var lo := maxf(start - i, 0.0)
+		var steps := ceili((hi - lo) * 12.0)
+		for j: int in range(1, steps + 1):
+			var u := lerpf(lo, hi, float(j) / steps)
+			var key := EquipPose.frame_at(rig, nums, i, u, _entry)
+			var sample := EquipPose.solve(key, fist, look["held"], _wscale, _frame_size, _flip)
+			var lean := float(key.get("lean", 0.0)) * (1.0 if _flip else -1.0)
+			_push_sample(sample, maxf(0.0, age - u * duration), lean)
+		age -= duration
+
+
 ## 앞 프레임의 칼 → 지금 프레임의 칼 사이를 호로 메운다 (그려진 프레임은 몇 장뿐이라 궤적이 끊기지 않게)
-func _push_arc(from: Dictionary, to: Dictionary, elapsed := 0.0) -> void:
+func _push_arc(from: Dictionary, to: Dictionary) -> void:
 	if from.is_empty() or to.is_empty():
 		return
 	var a := EquipPose.vec(from.get("main"), Vector2.ZERO)
 	var b := EquipPose.vec(to.get("main"), Vector2.ZERO)
 	var da := float(from.get("deg", 0.0))
 	var turn := wrapf(float(to.get("deg", 0.0)) - da, -180.0, 180.0)
-	var step_sec := elapsed if elapsed > 0.0 else 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(_body.animation) * _body.speed_scale)
-	var steps := clampi(ceili(absf(turn) / 9.0), 1, ARC_STEPS) if elapsed > 0.0 else ARC_STEPS
+	var step_sec := 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(_body.animation) * _body.speed_scale)
 	var fist := float((look["rig"] as Dictionary).get("fist", 0.0))
-	for i: int in range(1, steps + 1):
-		var k := float(i) / steps
+	for i: int in range(1, ARC_STEPS + 1):
+		var k := float(i) / ARC_STEPS
 		var mid := { "main": [lerpf(a.x, b.x, k), lerpf(a.y, b.y, k)], "deg": da + turn * k,
 				"weapon_flip": to.get("weapon_flip", false) }
 		var pose_k := EquipPose.solve(mid, fist, look["held"], _wscale, _frame_size, _flip)
 		_push_sample(pose_k, (1.0 - k) * step_sec)
 
 
-func _push_sample(p: Dictionary, age: float) -> void:
+func _push_sample(p: Dictionary, age: float, lean := 0.0) -> void:
 	if p.is_empty():
 		return
-	_trail_pts.append({ "a": _weapon_local(p["tip"], EquipPose.LAYER_TRAIL), "b": _weapon_local(p["blade"], EquipPose.LAYER_TRAIL), "age": age })
+	var basis_at_sample := Basis(Vector3.BACK, lean)
+	_trail_pts.append({ "a": basis_at_sample * _weapon_local(p["tip"], EquipPose.LAYER_TRAIL),
+			"b": basis_at_sample * _weapon_local(p["blade"], EquipPose.LAYER_TRAIL), "age": age })
 	if _trail_pts.size() > TRAIL_MAX:
 		_trail_pts.pop_front()
 
@@ -829,6 +970,8 @@ func _process(delta: float) -> void:
 	_face_camera()
 	if _once_t > 0.0:
 		_once_t -= delta
+		if _body.frame >= _hit_index or _once_t <= 0.0:
+			_remember_hit()
 		if _once_t <= 0.0:
 			_once_anim = &""
 			_entry = {}
@@ -848,6 +991,8 @@ func _process(delta: float) -> void:
 		_update_breath(delta)
 	_update_layers()
 	_update_rim(delta)
+	if _turn_body != null and _turn_body.visible:
+		_turn_body.material_overlay = _body.material_overlay
 	_update_glow()
 	_update_trail(delta)
 	_update_flash(delta)

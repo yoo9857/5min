@@ -95,6 +95,25 @@ func _ready() -> void:
 	(lobby._weapon_page as WeaponPage).view("judgement")
 	lobby.select_tab("weapon", false)
 	await _shot("tab_weapon_new_hero")
+	(lobby._battle_page.side_buttons["ranking"] as Button).pressed.emit()
+	await _shot("ranking_story")
+	lobby._ranking.show_mode("endless")
+	await _shot("ranking_endless")
+	lobby._ranking.visible = false
+	lobby.select_tab("gacha", false)
+	await _shot("shop_gacha")
+	lobby._shop_page.show_section("packages")
+	await _shot("shop_packages")
+	lobby._shop_page.show_section("special")
+	await _shot("shop_special")
+	lobby._shop_page.show_section("currency")
+	await _shot("shop_currency")
+	lobby._shop_page.show_section("packages")
+	var shop_scroll := lobby._shop_page.buy_buttons["all_in_one"] as Button
+	(lobby._shop_page.buy_buttons["vip"] as Button).pressed.emit()
+	await _shot("shop_confirm")
+	lobby._shop_page._confirm.visible = false
+	shop_scroll.grab_focus.call_deferred()
 	lobby.queue_free()
 	Profile.data["story"] = { "stars": {}, "stage": "" }
 	Profile.data["paid"] = []

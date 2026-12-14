@@ -27,6 +27,10 @@ var part_sets: Array = []
 var gacha: Array = []
 var skills: Dictionary = {}
 var gacha_seasons: Array = []
+## 상점 상품 (data/source/shop.csv) id → 행
+var shop: Dictionary = {}
+## 상점 평생 혜택 (shop.csv perks)
+const SHOP_PERKS: Array[String] = ["no_ads", "speed_x2"]
 var towers: Dictionary = {}
 ## 이야기 (로비 [전투] 탭): 챕터 · 스테이지(한 판). 순서는 chapter_ids · stage_ids
 var chapters: Dictionary = {}
@@ -73,6 +77,10 @@ func reload() -> bool:
 		_starter_ok(id)
 	gacha = _read_list(GENERATED_DIR + "gacha.json").filter(_gacha_ok)
 	gacha_seasons = _read_list(GENERATED_DIR + "gacha_seasons.json").filter(_season_ok)
+	shop = _read_dict(GENERATED_DIR + "shop.json")
+	for id: String in shop.keys():
+		if not _shop_ok(id, shop[id]):
+			shop.erase(id)
 	_load_texts()
 	chapters = _read_dict(GENERATED_DIR + "chapters.json")
 	stages = _read_dict(GENERATED_DIR + "stages.json")
@@ -382,3 +390,54 @@ func _fail(msg: String) -> bool:
 	load_errors.append(msg)
 	GameLog.error(TAG, msg)
 	return false
+
+
+## 상점 상품: 함께 주는 물건(items: pool:id)이 뽑기 표에 있어야 하고, 혜택(perks)은 아는 것만
+func _shop_ok(id: String, row: Dictionary) -> bool:
+	for perk: String in shop_perks(row):
+		if not SHOP_PERKS.has(perk):
+			return _fail("shop.csv: '%s' 의 모르는 혜택 '%s'" % [id, perk])
+	for pool: String in shop_tickets(row):
+		if not gacha.any(func(r: Dictionary) -> bool: return str(r.get("pool", "")) == pool):
+			return _fail("shop.csv: '%s' 의 뽑기권 종류 '%s' 이 gacha.csv 에 없음" % [id, pool])
+	for pair: Array in shop_items(row):
+		if not gacha.any(func(r: Dictionary) -> bool: return str(r.get("pool", "")) == pair[0] and str(r.get("item", "")) == pair[1]):
+			return _fail("shop.csv: '%s' 의 물건 '%s:%s' 이 gacha.csv 에 없음" % [id, pair[0], pair[1]])
+	return true
+
+
+static func shop_perks(row: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for part: String in str(row.get("perks", "")).split(";", false):
+		out.append(part.strip_edges())
+	return out
+
+
+## 뽑기권 { pool: 장수 }
+static func shop_tickets(row: Dictionary) -> Dictionary:
+	var out := {}
+	for part: String in str(row.get("tickets", "")).split(";", false):
+		var bits := part.strip_edges().split(":")
+		if bits.size() == 2 and bits[1].is_valid_int():
+			out[bits[0]] = int(out.get(bits[0], 0)) + int(bits[1])
+	return out
+
+
+## [[pool, id], ...]
+static func shop_items(row: Dictionary) -> Array:
+	var out := []
+	for part: String in str(row.get("items", "")).split(";", false):
+		var bits := part.strip_edges().split(":")
+		if bits.size() == 2:
+			out.append([bits[0], bits[1]])
+	return out
+
+
+## 상점 상품 id 를 order 순으로
+func shop_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in shop:
+		ids.append(id)
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(shop[a]["order"]) < int(shop[b]["order"]))
+	return ids
+

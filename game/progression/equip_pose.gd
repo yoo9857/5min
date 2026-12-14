@@ -42,23 +42,27 @@ static func frame_at(rig: Dictionary, keys: Array, index: int, progress: float, 
 	var frames: Dictionary = rig.get("frames", {})
 	var key: Dictionary = frames.get(str(keys[index]), {})
 	if key.has("shoulder"):
-		var tween := _attack_frame(rig, keys, index, progress, entry, resume)
-		var last := index + 1 == keys.size()
-		var shoulder := vec(key["shoulder"], Vector2.ZERO)
-		if key.has("cast"):
-			var first: Dictionary = frames[str(keys.front())]
-			var release: Dictionary = frames[str(keys[2])]
-			var t := lerpf(key["cast"][0], key["cast"][1], progress)
-			var weight := smoothstep(0.0, 1.0, t if key.has("windup") else 1.0 - t)
-			shoulder = vec(first["shoulder"], shoulder).lerp(vec(release["shoulder"], shoulder), weight)
-		elif progress > 0.5 and not last:
-			var next_key: Dictionary = frames[str(keys[index + 1])]
-			shoulder = shoulder.lerp(vec(next_key["shoulder"], shoulder), 0.5 * smoothstep(0.5, 1.0, progress))
-		elif progress < 0.5 and index > 0:
-			var previous: Dictionary = frames[str(keys[index - 1])]
-			shoulder = shoulder.lerp(vec(previous["shoulder"], shoulder), 0.5 * smoothstep(0.5, 1.0, 1.0 - progress))
-		tween["shoulder"] = [shoulder.x, shoulder.y]
-		return tween
+		var first: Dictionary = frames[str(keys.front())]
+		var rest: Dictionary = frames[str(keys.back())]["rest"]
+		var arm: Dictionary = rig["arm"]
+		var start := rest if entry.is_empty() else entry
+		var end := rest if resume.is_empty() else resume
+		var hit_index := int(arm["hit"])
+		var hit: Dictionary = frames[str(keys[hit_index])]
+		var step := index - hit_index
+		var phase: Array = key["windup"] if step < 0 else arm["release"]
+		var offset := maxi(0, step)
+		var t := lerpf(phase[offset], phase[offset + 1], progress)
+		var motion: Dictionary
+		if key.has("slash"):
+			motion = _slash(frames, keys, index, progress, start, end, rest, arm)
+		else:
+			motion = _cast(key, first, start, hit, end, rest, t, arm)
+		var lateral := sin(deg_to_rad(_bearing(hit, float(arm["bias"]))))
+		var drive := float(arm.get("weight", 1.0))
+		var lean := -t * t * (1.0 - t) if step < 0 else t * pow(1.0 - t, 3.0) * float(arm["return_ratio"])
+		motion["lean"] = lateral * drive * lean * 0.28
+		return motion
 	if not rig.has("anchors") or key.is_empty() or index + 1 >= keys.size():
 		return key
 	var following: Dictionary = frames.get(str(keys[index + 1]), {})
@@ -71,117 +75,145 @@ static func frame_at(rig: Dictionary, keys: Array, index: int, progress: float, 
 	return pose
 
 
-static func _attack_frame(rig: Dictionary, keys: Array, index: int, progress: float, entry: Dictionary, resume: Dictionary) -> Dictionary:
-	var frames: Dictionary = rig["frames"]
-	var key: Dictionary = frames[str(keys[index])]
-	var bias := float(rig["arm"]["bias"])
-	var final_key: Dictionary = frames[str(keys.back())]
-	var rest: Dictionary = final_key["rest"]
-	var cross_body := _opposite_side(entry, rest, bias)
-	if key.has("cast"):
-		var hit: Dictionary = frames[str(keys[2])]
-		var source := rest if entry.is_empty() else entry
-		var destination := rest if resume.is_empty() else resume
-		return _cast(key, source, hit, destination, rest, progress, bias)
-	if key.has("slash"):
-		return _slash(frames, keys, index, progress, entry, resume, rest, bias)
-	if cross_body and key.get("layer") == "front" and key.get("arm_back", false):
-		key = key.duplicate()
-		key["arm_back"] = false
-	if key.has("windup") and cross_body:
-		var span: Array = key["windup"]
-		var t := lerpf(span[0], span[1], progress)
-		var first: Dictionary = frames[str(keys[0])]
-		var hit: Dictionary = frames[str(keys[1 if first.has("lift") else 2])]
-		return _cross_body(key, entry, hit, rest, t, bias)
-	if key.has("recovery") and not resume.is_empty() and (resume["main"] != rest["main"] or _bearing(resume, bias) != _bearing(rest, bias)):
-		var span: Array = key["recovery"]
-		var t := lerpf(span[0], span[1], progress)
-		if keys.size() <= 4:
-			t = clampf((t - 0.08) / 0.92, 0.0, 1.0)
-		if _opposite_side(resume, rest, bias):
-			return _cross_body(key, frames[str(keys[-2])], resume, rest, t, bias)
-		return swing(key, frames[str(keys[-2])], resume, t, bias)
-	var start := entry if index == 0 and not entry.is_empty() else key
-	var target: Dictionary = key["rest"] if index + 1 == keys.size() else frames[str(keys[index + 1])]
-	if key.has("lift"):
-		if progress < 0.46:
-			return swing(key, start, key["lift"], progress / 0.46, bias)
-		return swing(key, key["lift"], target, (progress - 0.46) / 0.54, bias)
-	return swing(key, start, target, progress, bias)
+## 어깨에서 먼저 힘을 주고 손목은 약간 늦게 따라온다. 양 끝에서 위치와 속도가 모두 0인 곡선.
+static func _arc(t: float) -> float:
+	return 16.0 * t * t * (1.0 - t) * (1.0 - t)
 
 
-## 0 준비, 1 베기 시작, 2 적중, 3 이후 회수. 적중 때는 속도를 0으로 되돌리지 않는다.
-## 두 구간의 실제 길이로 접선 크기를 나눠 손목과 날이 몸 자세가 바뀌는 순간에도 같은 속도로 지나간다.
-static func _slash(frames: Dictionary, keys: Array, index: int, t: float, entry: Dictionary, resume: Dictionary, rest: Dictionary, bias: float) -> Dictionary:
+## 처음과 끝에서만 가감속한다. 중간 속도가 두 번 빨라졌다 느려지면 짧은 준비 동작이 튄다.
+static func _travel(t: float) -> float:
+	const RAMP := 0.20
+	var edge := minf(t, 1.0 - t)
+	var dist := edge * edge / (2.0 * RAMP) if edge < RAMP else edge - RAMP * 0.5
+	dist /= 1.0 - RAMP
+	return dist if t < 0.5 else 1.0 - dist
+
+
+## 몸의 회전 → 위팔 → 아래팔. 선행량은 구간 양 끝에서 사라져 고속 재생과 프레임 건너뛰기에도 같은 자세를 얻는다.
+static func _drive(a: Vector4, b: Vector4, t: float) -> Vector4:
+	var k := _travel(t)
+	var offset := k * (1.0 - k)
+	var pose := a.lerp(b, k + 0.25 * offset)
+	pose.z = lerpf(a.z, b.z, k + 0.10 * offset)
+	pose.w = lerpf(a.w, b.w, k - 0.20 * offset)
+	return pose
+
+
+## 베기 준비 → 타격 → 마무리. 각속도 접선은 원화 재생 시간에 비례해 적중 시점 양쪽에서 이어진다.
+static func _slash(frames: Dictionary, keys: Array, index: int, t: float, entry: Dictionary, resume: Dictionary, rest: Dictionary, arm: Dictionary) -> Dictionary:
+	var bias := float(arm["bias"])
 	var key: Dictionary = frames[str(keys[index])]
 	var guard: Dictionary = frames[str(keys[1])]
 	var hit: Dictionary = frames[str(keys[2])]
 	var finish: Dictionary = frames[str(keys[3])]
 	var turning := index < 2 and _opposite_side(entry, rest, bias)
-	if index == 0 and not turning:
-		return swing(key, rest if entry.is_empty() else entry, guard, t, bias)
+	var chop := guard.has("forearm")
+	var ready := HeroArm.joint_key(arm, guard, guard)
+	if index == 0 and (not turning or chop):
+		var pose := swing(key, entry, guard, t, bias)
+		var start := HeroArm.joint_key(arm, key, entry, turning)
+		var joints := _drive(start, ready, t)
+		if turning:
+			joints = _turn_pose(pose, joints, t, arm)
+			pose["turn_amount"] = t * 0.70
+			pose["deg"] = lerpf(_bearing(entry, bias), _bearing(guard, bias), _travel(t)) + float(key["deg"]) - _bearing(key, bias)
+		return HeroArm.articulate(arm, pose, joints)
+	var through := HeroArm.joint_key(arm, finish, finish)
 	if index >= 3:
-		var end := rest if resume.is_empty() else resume
 		var span: Array = key["recovery"]
 		var u := t if keys.size() == 4 else lerpf(span[0], span[1], t)
-		var pose := swing(key, finish, end, u, bias)
-		var k := smoothstep(0.0, 1.0, u)
-		pose["main"][1] -= float(key.get("return_lift", 0.0)) * 4.0 * k * (1.0 - k)
-		return pose
+		var pose := swing(key, finish, resume, u, bias)
+		var reverse := _opposite_side(resume, rest, bias)
+		if not reverse or chop:
+			pose["deg"] = lerpf(_bearing(finish, bias), _bearing(resume, bias), _travel(u)) + float(key["deg"]) - _bearing(key, bias)
+		var end := HeroArm.joint_key(arm, frames[str(keys.front())], resume, reverse)
+		var joints := _drive(through, end, u)
+		var lift := float(key.get("return_lift", 0.0)) * _arc(u)
+		if reverse:
+			joints = _turn_pose(pose, joints, 1.0 - u, arm)
+		else:
+			joints.y -= lift * 0.50
+			joints.w -= lift * 0.010
+		return HeroArm.articulate(arm, pose, joints)
 	var weight := float(key["slash"])
 	var next: Dictionary = hit if index < 2 else finish
 	var source := key
-	var low_turn := turning and absf(_bearing(entry, bias)) > 80.0
-	if low_turn:
-		var ready := guard.duplicate()
-		var side := -1.0 if key["left"] else 1.0
-		ready["deg"] = float(hit["deg"]) - side * 32.0
-		if index == 0:
-			var turn := swing(key, entry, ready, t, bias)
-			var start_angle := _bearing(entry, bias)
-			var finish_angle := _bearing(ready, bias) - side * 360.0
-			turn["deg"] = lerpf(start_angle, finish_angle, smoothstep(0.0, 1.0, t)) + float(key["deg"]) - _bearing(key, bias)
-			return turn
-		source = ready
-	elif turning:
+	var contact := HeroArm.joint_key(arm, hit, hit)
+	var start := ready if index < 2 else contact
+	if chop:
+		return _elbow_swing(arm, key, start, contact if index < 2 else through, through.w - ready.w, index < 2, t)
+	if turning:
 		var span: Array = key["windup"]
 		t = lerpf(span[0], span[1], t)
 		weight = float(guard["slash"]) / (1.0 - float(guard["windup"][0]))
 		source = entry
+		start = HeroArm.joint_key(arm, frames[str(keys.front())], entry, true)
 	var pose := swing(key, source, next, t, bias)
-	if turning and not low_turn:
-		var k := smoothstep(0.0, 1.0, t)
-		pose["deg"] = lerpf(_bearing(entry, bias), _bearing(hit, bias), k) + float(key["deg"]) - _bearing(key, bias)
-		var waist := maxf(float(rest["main"][1]), float(hit["main"][1]) * 1.28)
-		pose["main"][0] = lerpf(entry["main"][0], hit["main"][0], smoothstep(0.0, 0.88, t))
-		pose["main"][1] = lerpf(pose["main"][1], waist, 4.0 * k * (1.0 - k))
+	if turning:
+		var from := _bearing(entry, bias)
+		var to := _bearing(hit, bias)
+		if absf(to - _reference(entry, bias)) > 225.0:
+			from += signf(to) * 360.0
+		var low := (to - from) * to < 0.0
+		var sweep := _travel(minf(1.0, t * 1.44)) if low else _travel(t)
+		pose["deg"] = lerpf(from, to, sweep) + float(key["deg"]) - _bearing(key, bias)
 	var tangent := (t * t * (t - 1.0) if index < 2 else t * (1.0 - t) * (1.0 - t)) * weight
-	var delta := vec(finish["main"], Vector2.ZERO) - vec(guard["main"], Vector2.ZERO)
-	pose["main"][0] += delta.x * tangent
-	pose["main"][1] += delta.y * tangent
+	var joints := _drive(start, contact if index < 2 else through, t) + (through - ready) * tangent
+	if turning:
+		joints = _turn_pose(pose, joints, t, arm)
 	pose["deg"] += (_bearing(finish, bias) - _bearing(guard, bias)) * tangent * 1.35
-	return pose
+	return HeroArm.articulate(arm, pose, joints)
 
 
-## 발사점 양쪽을 각각 하나의 곡선으로 잇는다. 준비와 회수 도중에 그림이 바뀌어도 손의 속도를 초기화하지 않는다.
-static func _cast(key: Dictionary, entry: Dictionary, hit: Dictionary, resume: Dictionary, rest: Dictionary, progress: float, bias: float) -> Dictionary:
+## 적중 전후의 회전 속도를 잇고 팔꿈치 중심의 회전량을 주먹과 날에 똑같이 적용한다.
+static func _elbow_swing(arm: Dictionary, key: Dictionary, start: Vector4, end: Vector4, arc: float, approach: bool, t: float) -> Dictionary:
+	var pose := key.duplicate()
+	var tangent := t * t * (t - 1.0) if approach else t * (1.0 - t) * (1.0 - t)
+	var joints := start.lerp(end, smoothstep(0.0, 1.0, t))
+	joints.w += arc * tangent * float(key["slash"]) * 1.35
+	pose["deg"] += rad_to_deg(joints.w - start.w) * (-1.0 if key["left"] else 1.0)
+	return HeroArm.articulate(arm, pose, joints)
+
+
+## 찌르기·시전·위쪽 공격. 몸 그림이 바뀌는 중에도 같은 시간축에서 회전한다.
+static func _cast(key: Dictionary, first: Dictionary, entry: Dictionary, hit: Dictionary, resume: Dictionary, rest: Dictionary, t: float, arm: Dictionary) -> Dictionary:
 	var prepare := key.has("windup")
-	var start := entry if prepare else hit
-	var end := hit if prepare else resume
-	var t := lerpf(key["cast"][0], key["cast"][1], progress)
-	var pose: Dictionary
-	if _opposite_side(entry if prepare else resume, rest, bias):
-		pose = _cross_body(key, start, end, rest, t, bias)
+	var bias := float(arm["bias"])
+	var side := -1.0 if key["left"] else 1.0
+	var base := entry if prepare else resume
+	var turn := _opposite_side(base, rest, bias)
+	var carry := HeroArm.joint_key(arm, first, base, turn)
+	var contact := HeroArm.joint_key(arm, hit, hit)
+	var joints := _drive(carry, contact, t) if prepare else _drive(contact, carry, t)
+	var pose := swing(key, entry if prepare else hit, hit if prepare else resume, t, bias)
+	var arc := _arc(t)
+	var lift := deg_to_rad(float(arm["lift"])) * arc
+	if turn:
+		joints = _turn_pose(pose, joints, t if prepare else 1.0 - t, arm)
+	elif prepare:
+		joints.w -= lift
+		joints.z += deg_to_rad(float(arm.get("draw_back", 0.0))) * _arc(minf(1.0, t * 1.32))
 	else:
-		pose = swing(key, start, end, t, bias)
-		var lift := 0.0 if key.get("arm_back", false) else (0.28 if prepare else 0.08)
-		var reach := vec(start["main"], Vector2.ZERO).distance_to(vec(end["main"], Vector2.ZERO))
-		pose["main"][1] -= reach * lift * sin(PI * t)
-	if key.has("tail_overlap"):
-		var tuck := smoothstep(0.0, 0.5, t if prepare else 1.0 - t)
+		joints.z += lift * 0.57
+	var follow := float(arm["follow"]) * side
+	if prepare:
+		pose["deg"] -= follow * t * t * (1.0 - t) * 3.0
+	else:
+		pose["deg"] += follow * t * (1.0 - t) * (1.0 - t) * 3.0 * float(arm["return_ratio"])
+	if key.get("tail_behind", false) and not base.get("behind", false):
+		var tuck := smoothstep(0.0, 0.55, t if prepare else 1.0 - t)
 		pose["exposed_tail"] = 1.0 - tuck
-	return pose
+	return HeroArm.articulate(arm, pose, joints)
+
+
+## 몸을 돌리는 구간. 0이면 이동 방향, 1이면 공격 방향이다.
+## 주먹은 턱 아래로 낮춰 넘기고, 팔을 뻗기 전에 장비가 먼저 옆모습을 드러낸다.
+static func _turn_pose(pose: Dictionary, joints: Vector4, amount: float, arm: Dictionary) -> Vector4:
+	pose["reverse"] = amount < 0.44
+	pose["turn_amount"] = amount
+	pose["depth"] = smoothstep(0.04, 0.37, amount) * (1.0 - smoothstep(0.48, 0.82, amount))
+	joints.y += HeroArm.link_length(arm["sleeve"]) * 0.72 * _arc(amount)
+	return joints
 
 
 static func _opposite_side(pose: Dictionary, rest: Dictionary, bias: float) -> bool:
@@ -192,15 +224,20 @@ static func _opposite_side(pose: Dictionary, rest: Dictionary, bias: float) -> b
 	return _bearing(pose, bias) * _bearing(rest, bias) < 0.0
 
 
-## 반대편으로 돌 때 위로 선 장비는 허리 높이에서 넘긴다. 단검처럼 아래로 도는 장비는 곧장 전달한다.
-static func _cross_body(key: Dictionary, start: Dictionary, end: Dictionary, rest: Dictionary, t: float, bias: float) -> Dictionary:
-	var pose := swing(key, start, end, t, bias)
-	var turn := wrapf(_bearing(end, bias) - _bearing(start, bias), -180.0, 180.0)
-	if not key.get("arm_back", false) and cos(deg_to_rad(_bearing(start, bias) + 0.5 * turn)) > 0.0:
-		var middle_y := 0.5 * (float(start["main"][1]) + float(end["main"][1]))
-		var dip := maxf(0.0, float(rest["main"][1]) - middle_y)
-		pose["main"][1] += dip * sin(PI * t)
-	return pose
+## 회수 도중 이동 방향이 바뀌면 현재의 두 관절각을 이어 쓰고, 새 걸음의 손에 정확히 맞춘다.
+static func redirect(arm: Dictionary, key: Dictionary, source: Dictionary, end: Dictionary, t: float) -> Dictionary:
+	var pose := swing(key, source, end, t, float(arm["bias"]))
+	var reverse := bool(end["socket"]["left"]) != bool(key["left"])
+	var final := HeroArm.joint_key(arm, end["socket"], end, reverse)
+	var joints := _drive(source["joints"], final, t)
+	var wrist := vec(pose["main"], Vector2.ZERO)
+	pose["reverse"] = bool(source.get("reverse", false)) if t < 0.5 else reverse
+	pose["depth"] = float(source.get("depth", 0.0)) * (1.0 - _travel(t))
+	HeroArm.articulate(arm, pose, joints)
+	var shift := wrist - vec(pose["main"], Vector2.ZERO)
+	joints.x += shift.x
+	joints.y += shift.y
+	return HeroArm.articulate(arm, pose, joints)
 
 
 ## 비대칭 그림은 좌우 반전할 때 원화의 기울기도 반대가 된다. 그림이 아니라 손→끝의 각도를 잇는다.
@@ -208,12 +245,18 @@ static func _bearing(pose: Dictionary, bias: float) -> float:
 	return float(pose["deg"]) + (-bias if pose.get("weapon_flip", false) else bias)
 
 
+## 걸음의 위아래 흔들림이 회전 방향을 뒤집지 않게 경로는 기준 자세로 고른다.
+static func _reference(pose: Dictionary, bias: float) -> float:
+	return _bearing(pose.get("reference", pose), bias)
+
+
 static func swing(key: Dictionary, a: Dictionary, b: Dictionary, progress: float, bias: float) -> Dictionary:
 	var t := clampf(progress, 0.0, 1.0)
-	var k := smoothstep(0.0, 1.0, t) if key.has("cast") or key.has("slash") else lerpf(t, smoothstep(0.0, 1.0, t), 0.58)
+	var k := _travel(t)
 	var hand := vec(a["main"], Vector2.ZERO).lerp(vec(b["main"], Vector2.ZERO), k)
 	var angle := _bearing(a, bias)
-	var turn := wrapf(_bearing(b, bias) - angle, -180.0, 180.0)
+	var ref := _reference(b, bias) - _reference(a, bias)
+	var turn := _bearing(b, bias) - angle + wrapf(ref, -180.0, 180.0) - ref
 	var out := key.duplicate()
 	out["main"] = [hand.x, hand.y]
 	out["deg"] = angle + turn * k - (-bias if key.get("weapon_flip", false) else bias)
@@ -255,9 +298,27 @@ static func ease_t(kind: String, t: float) -> float:
 ## 한 프레임의 무기 모습. rig_frame: { main: [x, y], deg, layer, tail, fist([끝 쪽, 손잡이 끝 쪽] 주먹 범위, 선택) }, fist: 주먹 길이 기본값(프레임 px), held: weapons.json 항목, s: scale_of.
 ## 돌려줌: { pieces: [{ part, region: Rect2(무기 그림 px), center: Vector2(프레임 px), deg, behind: bool }],
 ##           tip, blade, center, grip: Vector2(프레임 px), deg, flip }   — 돌려준 flip 을 무기 그림과 광원에 적용한다.
+## 몸을 돌리면서 장비가 카메라를 향할 때는 너비를 유지하고 손잡이에서 끝으로 향하는 축만 단축한다.
 static func solve(rig_frame: Dictionary, fist: float, held: Dictionary, s: float, frame_size: Vector2, flip: bool, deg_add: float = 0.0) -> Dictionary:
 	if rig_frame.is_empty() or held.is_empty() or s <= 0.0:
 		return {}
+	var pose := _place_weapon(rig_frame, fist, held, s, frame_size, flip, deg_add)
+	var depth := float(rig_frame.get("depth", 0.0))
+	var grip: Vector2 = pose["grip"]
+	var axis: Vector2 = pose["tip"] - grip
+	if depth > 0.0 and not axis.is_zero_approx():
+		var along := axis.normalized()
+		var amount := depth * clampf(1.0 - frame_size.y * 0.11 / axis.length(), 0.28, 0.76)
+		var project := Transform2D(Vector2.RIGHT - along * (amount * along.x), Vector2.DOWN - along * (amount * along.y), Vector2.ZERO)
+		for part: Dictionary in pose["pieces"]:
+			part["center"] = grip + project * (part["center"] - grip)
+		for point: String in ["center", "tip", "blade"]:
+			pose[point] = grip + project * (pose[point] - grip)
+		pose["projection"] = project
+	return pose
+
+
+static func _place_weapon(rig_frame: Dictionary, fist: float, held: Dictionary, s: float, frame_size: Vector2, flip: bool, deg_add: float) -> Dictionary:
 	var main := vec(rig_frame.get("main"), frame_size * 0.5)
 	var deg := float(rig_frame.get("deg", 0.0)) + deg_add
 	var size := vec(held.get("size"), Vector2.ONE)
@@ -273,9 +334,7 @@ static func solve(rig_frame: Dictionary, fist: float, held: Dictionary, s: float
 				"deg": angle, "behind": behind }
 		var layers: Array[Dictionary] = [front]
 		if held.get("split_tail", false) and rig_frame.get("tail_behind", false):
-			var cut := grip.y
-			if rig_frame.has("tail_overlap"):
-				cut = lerpf(grip.y + float(rig_frame["tail_overlap"]), size.y - 1.0, float(rig_frame.get("exposed_tail", 0.0)))
+			var cut := lerpf(grip.y + float(rig_frame.get("tail_overlap", 0.0)), size.y - 1.0, float(rig_frame.get("exposed_tail", 0.0)))
 			var top := Rect2(0, 0, size.x, cut)
 			var tail := Rect2(0, cut, size.x, size.y - cut)
 			front["region"] = top

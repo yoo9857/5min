@@ -17,6 +17,7 @@ const RUNE_SPIN := 1.6
 const HIT_SEC := 0.12
 const BURST_SEC := 0.25
 const SHOT_FX := preload("res://game/entities/tower_shot.gdshader")
+const GROUND := preload("res://game/entities/tower_ground.gd")
 const SHOT_FROM_RATIO := 0.78
 const HIT_HEIGHT_RATIO := 0.46
 const HEAL_PULSE_SEC := 0.4
@@ -44,7 +45,7 @@ var _top := RUNE_HEIGHT
 var _craft: TowerArt
 ## 기본 타워 그림 (attack 애니메이션이 있으면 발포할 때 재생)
 var _sprite: SpriteVisual
-## 기본 타워의 단전 흡기 · 팽창 파동 · 탄성 반동 · 고유 발포 연출
+## 기본 타워의 장치 동작 · 투사체 · 지면 연출
 var _fire_fx: TowerFireFx
 
 
@@ -67,7 +68,9 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 		art = _sprite
 		if _sprite != null:
 			add_child(_sprite)
-	if art != null:
+	if _sprite != null:
+		add_child(GROUND.shadow(tower_id, height, position, layout))
+	elif art != null:
 		add_child(Visuals.blob_shadow(1.4, 0.7))
 	else:
 		add_child(Visuals.capsule(0.45, 1.8, _color))
@@ -81,7 +84,7 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 	if _craft == null and _sprite != null:
 		_fire_fx = TowerFireFx.new()
 		add_child(_fire_fx)
-		_fire_fx.setup(_fx_kind(p_stats), _sprite, _top, _pull)
+		_fire_fx.setup(_fx_kind(p_stats), _sprite, _top, _pull, layout)
 	if layout != null:
 		_aura = BuildGhost.new()
 		add_child(_aura)
@@ -166,7 +169,8 @@ func _physics_process(delta: float) -> void:
 			_aura.visible = _coverage_left > 0.0
 	if _hit_t > 0.0:
 		_hit_t -= delta
-		_fade(_hits, _hit_t / HIT_SEC)
+		_fade(_hits, _hit_t / _hit_duration())
+		_follow_beam()
 	if _burst_t > 0.0:
 		_burst_t -= delta
 		_fade(_bursts, _burst_t / _pulse_sec())
@@ -183,6 +187,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var in_range := _monsters_in_range()
 	if in_range.is_empty():
+		if _fire_fx != null:
+			_fire_fx.cancel_pending()
 		return
 	var slow := float(stats.get("slow_ratio", 0.0))
 	if slow > 0.0:
@@ -196,6 +202,8 @@ func _physics_process(delta: float) -> void:
 				_show_burst(0, global_position, float(stats.get("range", 4.0)))
 	if float(stats.get("damage", 0.0)) > 0.0:
 		_attack(in_range)
+	if _fire_fx != null:
+		_fire_fx.cancel_pending()
 
 
 ## 가까운 순서로 1 + 연쇄 수만큼 친다. 이미 죽은 적(폭발로 먼저 쓰러진 적)은 건너뛴다.
@@ -210,13 +218,15 @@ func _attack(in_range: Array[Monster]) -> void:
 		var target: Monster = targets[i]
 		if not target.is_alive():
 			continue
+		if _fire_fx != null and _fire_fx.uses_custom_shot():
+			_fire_fx.match_target(i, target)
 		var crit := _rng.randf() < float(stats.get("crit_chance", 0.0))
 		var dmg := float(stats["damage"]) * (float(stats.get("crit_mult", 1.0)) if crit else 1.0)
 		if i == 0:
 			if _craft != null:
 				_craft.aim(target.global_position - global_position)
 				_craft.fire()
-			elif _sprite != null:
+			elif _sprite != null and not _fire_fx.approaching(i):
 				_sprite.face(target.global_position.x - global_position.x)
 				_fire_sprite()
 		if i == 0 and str(stats.get("attack", "")) == "beam":
@@ -227,7 +237,7 @@ func _attack(in_range: Array[Monster]) -> void:
 		var height := target.visual_height * HIT_HEIGHT_RATIO
 		target.take_damage(dmg, self, crit)
 		if _fire_fx != null and _fire_fx.uses_custom_shot():
-			_fire_fx.fire(i, at, height, splash, crit, i == 0)
+			_fire_fx.fire(i, at, height, splash, crit)
 		else:
 			_show_hit(i, at, height, crit)
 		if splash > 0.0:
@@ -296,9 +306,12 @@ func _fire_sprite() -> void:
 
 
 func _update_charge() -> void:
-	if _fire_fx == null or _fire_fx.is_recoiling():
+	if _fire_fx == null or _fire_fx.approaching(0):
 		return
-	var window := _fire_fx.charge_sec()
+	var flight := _fire_fx.flight_sec()
+	if _fire_fx.is_recoiling() and _cd > flight:
+		return
+	var window := _fire_fx.charge_sec() + flight
 	if window <= 0.0 or _cd > window:
 		_fire_fx.set_charge(0.0)
 		return
@@ -311,7 +324,12 @@ func _update_charge() -> void:
 		return
 	if _sprite != null and _fire_fx.uses_custom_shot():
 		_sprite.face(in_range[0].global_position.x - global_position.x)
-	_fire_fx.set_charge(1.0 - _cd / window)
+		if _cd <= flight and float(stats.get("damage", 0.0)) > 0.0:
+			_fire_sprite()
+			for i: int in mini(in_range.size(), 1 + int(stats.get("extra_targets", 0))):
+				_fire_fx.launch(i, in_range[i], in_range[i].visual_height * HIT_HEIGHT_RATIO, _cd)
+			return
+	_fire_fx.set_charge(1.0 - (_cd - flight) / (window - flight))
 
 
 func _flat_dist2(p: Vector3) -> float:
@@ -320,14 +338,31 @@ func _flat_dist2(p: Vector3) -> float:
 
 func _show_hit(i: int, at: Vector3, height: float, crit: bool) -> void:
 	var mat := _hits[i].material_override as ShaderMaterial
-	var from_ratio := _fire_fx.muzzle_height_ratio() if _fire_fx != null else SHOT_FROM_RATIO
+	var anchor := _fire_fx.socket() if _fire_fx != null else Vector2(0, _top * SHOT_FROM_RATIO)
 	mat.set_shader_parameter("origin", global_position)
-	mat.set_shader_parameter("heights", Vector2(_top * from_ratio, height))
+	mat.set_shader_parameter("socket_x", anchor.x)
+	mat.set_shader_parameter("heights", Vector2(anchor.y, height))
 	mat.set_shader_parameter("critical", crit)
 	mat.set_shader_parameter("life", 1.0)
 	_hits[i].global_position = at
 	_hits[i].visible = true
-	_hit_t = HIT_SEC
+	_hit_t = _hit_duration()
+	_follow_beam()
+
+
+func _hit_duration() -> float:
+	return HIT_SEC + 0.055 if tower_id == "laser" else HIT_SEC
+
+
+func _follow_beam() -> void:
+	if tower_id != "laser" or _fire_fx == null or _hits.is_empty() or not _hits[0].visible or not is_instance_valid(_beam_target):
+		return
+	var mat := _hits[0].material_override as ShaderMaterial
+	mat.set_shader_parameter("heat", clampf(float(_beam_hits) / 8.0, 0.0, 1.0))
+	if not _beam_target.is_alive() or _hits[0].global_position.distance_squared_to(_beam_target.global_position) >= 1.0:
+		return
+	_hits[0].global_position = _beam_target.global_position
+	mat.set_shader_parameter("heights", Vector2(_fire_fx.socket().y, _beam_target.visual_height * HIT_HEIGHT_RATIO))
 
 
 func _pulse_sec() -> float:

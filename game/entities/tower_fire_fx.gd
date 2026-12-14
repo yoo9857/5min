@@ -1,75 +1,57 @@
-## 기본 타워 5종(캐논 · 화살 · 레이저 · 얼음 · 회복)의 통합 다이나믹 발포 연출 모듈.
-## 발포 전 단전 흡기 오라 + 본체 하단→상단 팽창·광휘 파동(tower_body.gdshader) → 발포 순간 전신 기울기·탄성 반동
-## → 타워별 "슈웅!" 발사(포물선 포탄+손그림 폭발 / 고속 발리스타 화살 / 마력 와류 / 육각 서리 파동 / 에메랄드 치유 파동)를 구동한다.
+## 기본 타워 발동 연출. 건물은 고정하고 상단 장치, 투사체, 지면 효과를 서로 다른 시간으로 구동한다.
 class_name TowerFireFx
 extends Node3D
 
+const GROUND := preload("res://game/entities/tower_ground.gd")
 const BODY_SHADER := preload("res://game/entities/tower_body.gdshader")
 const BLAST_SHADER := preload("res://game/entities/tower_blast.gdshader")
+const PULSE_SHADER := preload("res://game/entities/tower_pulse.gdshader")
 const BOOM_DIR := "res://art/sprites/fx_cannon_boom/"
 const BOOM_FRAME_COUNT := 4
-const MUZZLE_SEC := 0.22
-const CANNON_FLIGHT_SEC := 0.16
-const ARROW_FLIGHT_SEC := 0.095
-const FLASH_SEC := 0.14
-const EXPLOSION_SEC := 0.54
-const SCORCH_SEC := 0.64
-const PULSE_SEC := 0.46
-const TRAIL_COUNT := 4
-const TRAIL_SEC := 0.19
-const BEAM_HOLD_SEC := 0.26
-
+const EXPLOSION_SEC := 0.42
+const SCORCH_SEC := 0.58
+const FLASH_SEC := 0.115
+const BEAM_HOLD_SEC := 0.205
+const TRAIL_COUNT := 3
+const TRAIL_SEC := 0.17
+const ART_HEIGHT := 448.0
 const PROFILES := {
-	"cannon": {
-		"charge_sec": 0.28, "recoil_sec": 0.48, "muzzle_side": 0.25, "muzzle_up": 0.50,
-		"core_up": 0.25, "energy": Color(1.0, 0.54, 0.16), "flash": Color(1.0, 0.90, 0.66),
-		"surge_amp": 0.15, "lean_kick": 0.24, "kick_x": 0.22, "hop_y": 0.16, "sfx": "cannon_fire",
-	},
-	"arrow": {
-		"charge_sec": 0.13, "recoil_sec": 0.24, "muzzle_side": 0.24, "muzzle_up": 0.58,
-		"core_up": 0.32, "energy": Color(1.0, 0.82, 0.34), "flash": Color(1.0, 0.96, 0.78),
-		"surge_amp": 0.10, "lean_kick": 0.15, "kick_x": 0.10, "hop_y": 0.08, "sfx": "arrow_whoosh",
-	},
-	"laser": {
-		"charge_sec": 0.0, "recoil_sec": 0.20, "muzzle_side": 0.0, "muzzle_up": 0.86,
-		"core_up": 0.30, "energy": Color(1.0, 0.36, 0.86), "flash": Color(1.0, 0.82, 0.96),
-		"surge_amp": 0.09, "lean_kick": 0.06, "kick_x": 0.0, "hop_y": 0.04, "sfx": "",
-	},
-	"ice": {
-		"charge_sec": 0.18, "recoil_sec": 0.34, "muzzle_side": 0.0, "muzzle_up": 0.80,
-		"core_up": 0.28, "energy": Color(0.46, 0.88, 1.0), "flash": Color(0.86, 0.98, 1.0),
-		"surge_amp": 0.13, "lean_kick": 0.0, "kick_x": 0.0, "hop_y": 0.12, "sfx": "ice_pulse",
-	},
-	"heal": {
-		"charge_sec": 0.32, "recoil_sec": 0.44, "muzzle_side": 0.0, "muzzle_up": 0.56,
-		"core_up": 0.24, "energy": Color(0.36, 1.0, 0.62), "flash": Color(0.85, 1.0, 0.82),
-		"surge_amp": 0.13, "lean_kick": 0.0, "kick_x": 0.0, "hop_y": 0.10, "sfx": "heal_chime",
-	},
+	"arrow": {"index": 0, "charge": 0.14, "settle": 0.175, "flight": 0.082, "socket": Vector2(115, 232),
+			"energy": Color("ffca67"), "flash": Color("fff4c2")},
+	"cannon": {"index": 1, "charge": 0.26, "settle": 0.35, "flight": 0.145, "socket": Vector2(87, 276),
+			"energy": Color("ff992d"), "flash": Color("ffedb1")},
+	"laser": {"index": 2, "charge": 0.0, "settle": 0.16, "socket": Vector2(6, 391),
+			"energy": Color("ff68c5"), "flash": Color("ffdeed")},
+	"ice": {"index": 3, "charge": 0.17, "settle": 0.29, "pulse": 0.42, "socket": Vector2(6, 343),
+			"energy": Color("78d5ff"), "flash": Color("e0fbff")},
+	"heal": {"index": 4, "charge": 0.30, "settle": 0.49, "pulse": 0.72, "socket": Vector2(15, 168),
+			"energy": Color("66efa0"), "flash": Color("fff2a2")},
 }
 
 static var _boom_frames: Array[Texture2D] = []
 static var _boom_loaded := false
 
 var _kind := "cannon"
-var _prof: Dictionary = PROFILES["cannon"]
+var _prof: Dictionary
 var _top := 3.0
 var _pull := 0.9
 var _sprite: SpriteVisual
 var _body_mat: ShaderMaterial
-var _last_tex: Texture2D
 var _facing := 1.0
-var _recoil_t := 1.0
-var _recoil_sec := 0.48
 var _charge_t := 0.0
+var _body_dirty := true
+var _recoil_t := 0.0
+var _recoil_sec := 0.0
 var _wave_t := 0.0
 var _beam_t := 0.0
 var _beam_ramp := 0.0
-var _gather_mi: MeshInstance3D
+var _lift_px := 0.0
 var _pulse_mi: MeshInstance3D
-var _pulse_t := 1.0
+var _pulse_t := 0.0
+var _pulse_radius := 0.0
+var _layout: MapLayout
 var _slots: Array[Dictionary] = []
 var _muzzle_sparks: CPUParticles3D
-var _muzzle_smoke: CPUParticles3D
 var _impact_sparks: CPUParticles3D
 var _rng := RandomNumberGenerator.new()
 
@@ -86,72 +68,53 @@ static func _load_boom_frames() -> Array[Texture2D]:
 	return _boom_frames
 
 
-func setup(kind: String, sprite: SpriteVisual, tower_height: float, billboard_pull: float) -> void:
+func setup(kind: String, sprite: SpriteVisual, tower_height: float, billboard_pull: float, layout: MapLayout = null) -> void:
 	_kind = kind if PROFILES.has(kind) else "cannon"
 	_prof = PROFILES[_kind]
-	_recoil_sec = float(_prof["recoil_sec"])
+	_layout = layout
+	_recoil_sec = float(_prof["settle"])
 	_recoil_t = _recoil_sec
 	_sprite = sprite
 	_top = tower_height
 	_pull = billboard_pull
 	_rng.randomize()
-	if _kind == "cannon":
-		_load_boom_frames()
-	_attach_body_shader()
-	var e_col: Color = _prof["energy"]
-	var f_col: Color = _prof["flash"]
-	_gather_mi = _make_quad(5, 4, e_col)
-	if _kind in ["ice", "heal"]:
-		_pulse_mi = _make_ground_ring(7, e_col)
-		(_pulse_mi.material_override as ShaderMaterial).set_shader_parameter("seed", 0.1 if _kind == "ice" else 0.85)
-	if _kind == "cannon":
-		_muzzle_sparks = _make_sparks(12, 0.26, 6.2, 10.5, 0.095, 4.2, Color(1.0, 0.92, 0.42), Color(1.0, 0.36, 0.06), -9.5)
-		_muzzle_smoke = _make_smoke(6, 0.58, 1.2, 2.2, 0.18, Color(0.95, 0.91, 0.84, 0.82), Color(0.58, 0.55, 0.52, 0.55))
-		_impact_sparks = _make_sparks(18, 0.42, 4.8, 9.2, 0.115, 2.8, Color(1.0, 0.94, 0.48), Color(0.96, 0.26, 0.05), -9.5)
-	elif _kind == "arrow":
-		_muzzle_sparks = _make_sparks(7, 0.18, 5.2, 8.8, 0.07, 4.5, f_col, e_col, -4.0)
-		_impact_sparks = _make_sparks(10, 0.24, 3.6, 7.2, 0.085, 3.5, f_col, e_col, -8.0)
-	elif _kind == "ice":
-		_muzzle_sparks = _make_sparks(14, 0.40, 3.6, 6.8, 0.11, 2.6, f_col, e_col, -5.5)
-	elif _kind == "heal":
-		_muzzle_sparks = _make_sparks(12, 0.58, 1.4, 3.0, 0.10, 1.4, Color(1.0, 0.96, 0.65), e_col, 3.4)
-	elif _kind == "laser":
-		_muzzle_sparks = _make_sparks(6, 0.22, 2.2, 4.6, 0.075, 3.0, f_col, e_col, 1.5)
-	for p: CPUParticles3D in [_muzzle_sparks, _muzzle_smoke, _impact_sparks]:
+	_wave_t = _rng.randf_range(0.0, TAU)
+	var energy: Color = _prof["energy"]
+	var flash: Color = _prof["flash"]
+	_body_mat = ShaderMaterial.new()
+	_body_mat.shader = BODY_SHADER
+	_body_mat.set_shader_parameter("grade", sprite.grade)
+	_body_mat.set_shader_parameter("energy_color", energy)
+	_body_mat.set_shader_parameter("kind", _prof["index"])
+	_body_mat.set_shader_parameter("height", _top)
+	_body_mat.set_shader_parameter("sprite_tex", sprite.sprite_frames.get_frame_texture(&"idle", 0))
+	sprite.material_override = _body_mat
+	if uses_custom_pulse():
+		_pulse_mi = _make_ground_ring(7, energy)
+		(_pulse_mi.material_override as ShaderMaterial).set_shader_parameter("frost", _kind == "ice")
+	match _kind:
+		"cannon":
+			_load_boom_frames()
+			_muzzle_sparks = _make_sparks(9, 0.24, 3.8, 7.2, 0.076, 4.2, flash, energy, -8.5)
+			_impact_sparks = _make_sparks(13, 0.34, 3.8, 6.4, 0.088, 2.8, flash, energy, -10.5)
+		"arrow":
+			_impact_sparks = _make_sparks(6, 0.18, 3.6, 6.4, 0.072, 3.5, flash, energy, -7.0)
+		"ice":
+			_muzzle_sparks = _make_sparks(12, 0.42, 2.6, 4.8, 0.10, 2.6, flash, energy, -6.0)
+		"heal":
+			_muzzle_sparks = _make_sparks(10, 0.71, 1.0, 2.0, 0.095, 1.3, flash, energy, 1.65)
+	for p: CPUParticles3D in [_muzzle_sparks, _impact_sparks]:
 		if p != null:
 			p.top_level = true
 			add_child(p)
 
 
-func _attach_body_shader() -> void:
-	if _sprite == null:
-		return
-	_body_mat = ShaderMaterial.new()
-	_body_mat.shader = BODY_SHADER
-	_body_mat.set_shader_parameter("grade", _sprite.grade)
-	_body_mat.set_shader_parameter("energy_color", _prof["energy"])
-	_body_mat.set_shader_parameter("flash_color", _prof["flash"])
-	_sprite.material_override = _body_mat
-	_sync_sprite_tex()
-
-
-func _sync_sprite_tex() -> void:
-	if _sprite == null or _body_mat == null or _sprite.sprite_frames == null:
-		return
-	var anim := _sprite.animation
-	if not _sprite.sprite_frames.has_animation(anim):
-		return
-	var count := _sprite.sprite_frames.get_frame_count(anim)
-	if count <= 0:
-		return
-	var tex := _sprite.sprite_frames.get_frame_texture(anim, clampi(_sprite.frame, 0, count - 1))
-	if tex != null and tex != _last_tex:
-		_last_tex = tex
-		_body_mat.set_shader_parameter("sprite_tex", tex)
-
-
 func charge_sec() -> float:
-	return float(_prof["charge_sec"])
+	return float(_prof["charge"])
+
+
+func flight_sec() -> float:
+	return float(_prof.get("flight", 0.0))
 
 
 func uses_custom_shot() -> bool:
@@ -162,45 +125,39 @@ func uses_custom_pulse() -> bool:
 	return _kind in ["ice", "heal"]
 
 
-func muzzle_height_ratio() -> float:
-	return float(_prof["muzzle_up"])
+func socket() -> Vector2:
+	var anchor: Vector2 = _prof["socket"]
+	if _kind == "arrow" and _facing < 0.0:
+		anchor.x += 44.0
+	return Vector2(anchor.x * _facing, anchor.y + _lift_px) * (_top / ART_HEIGHT)
 
 
 func ensure_slots(want: int) -> void:
 	if not uses_custom_shot():
 		return
-	var e_col: Color = _prof["energy"]
-	var muzzle_mode := 0 if _kind == "cannon" else 8
-	var shell_mode := 1 if _kind == "cannon" else 6
+	var color: Color = _prof["energy"]
+	var cannon := _kind == "cannon"
 	while _slots.size() < want:
-		var times := PackedFloat32Array()
-		times.resize(TRAIL_COUNT)
-		times.fill(-1.0)
-		var slot: Dictionary = {
-			"active": false,
-			"t": 0.0,
-			"from": Vector3.ZERO,
-			"to": Vector3.ZERO,
-			"ground": Vector3.ZERO,
-			"arc_h": 1.6,
-			"splash": 1.6,
-			"crit": false,
-			"detonated": false,
-			"trail_step": 0,
-			"muzzle": _make_quad(muzzle_mode, 4, e_col),
-			"shell": _make_quad(shell_mode, 5, e_col),
-			"flash": _make_quad(2, 5, e_col),
-			"boom": _make_boom_sprite() if _kind == "cannon" else null,
-			"scorch": _make_ground_ring(3, e_col) if _kind == "cannon" else null,
-			"trails": _make_trails(e_col) if _kind == "cannon" else [],
-			"trail_t": times,
+		var muzzle := _make_quad(0 if cannon else 8, 4, color)
+		if cannon:
+			var mat := muzzle.material_override as ShaderMaterial
+			mat.set_shader_parameter("flame", _sprite.sprite_frames.get_frame_texture(&"attack", 0))
+			mat.set_shader_parameter("smoke", _sprite.sprite_frames.get_frame_texture(&"attack", 2))
+		var slot := {
+			"active": false, "waiting": false, "detonated": false, "target": null,
+			"muzzle": muzzle, "shell": _make_quad(1 if cannon else 6, 5, color),
+			"flash": _make_quad(2, 5, color), "boom": _make_boom_sprite() if cannon else null,
+			"scorch": _make_ground_ring(3, color) if cannon else null,
+			"trails": _make_trails(color) if cannon else [],
 		}
 		_slots.append(slot)
 
 
-## 발포 직전 단전 흡기 · 상승 파동 (ratio = 0..1)
 func set_charge(ratio: float) -> void:
-	_charge_t = clampf(ratio, 0.0, 1.0)
+	var next := clampf(ratio, 0.0, 1.0)
+	if next != _charge_t:
+		_body_dirty = true
+		_charge_t = next
 
 
 func is_recoiling() -> bool:
@@ -210,127 +167,121 @@ func is_recoiling() -> bool:
 func active_shots() -> int:
 	var n := 0
 	for slot: Dictionary in _slots:
-		if bool(slot["active"]):
+		if slot["active"]:
 			n += 1
 	return n
 
 
-## 투사체 발사(캐논 · 화살)
-func fire(slot_index: int, target_pos: Vector3, target_height: float, splash: float, crit: bool, primary: bool) -> void:
-	ensure_slots(slot_index + 1)
-	var dir_x := target_pos.x - global_position.x
-	if primary:
-		if absf(dir_x) > 0.05:
-			_facing = -1.0 if dir_x < 0.0 else 1.0
+func approaching(i: int) -> bool:
+	return i < _slots.size() and bool(_slots[i]["waiting"])
+
+
+## 비행 중 적 순서가 바뀌면 같은 적을 향하던 궤적을 이어 쓴다. 먼 대상으로 순간 이동하지 않는다.
+func match_target(i: int, target: Monster) -> void:
+	if not approaching(i):
+		return
+	for j: int in range(i, _slots.size()):
+		if approaching(j) and is_instance_valid(_slots[j]["target"]) and _slots[j]["target"] == target:
+			var previous := _slots[i]
+			_slots[i] = _slots[j]
+			_slots[j] = previous
+			break
+	if target.global_position.distance_squared_to(_slots[i]["ground"]) > 0.36:
+		_clear(_slots[i])
+
+
+## 피해 계산 직전까지의 비행은 연출만 담당한다. 실제 적중은 Tower가 고른 대상과 시점으로 확정한다.
+func launch(i: int, target: Monster, height: float, remaining: float) -> void:
+	_begin(i, target.global_position, height, maxf(remaining, 0.01))
+	_slots[i]["target"] = target
+	_slots[i]["waiting"] = true
+
+
+func cancel_pending() -> void:
+	for slot: Dictionary in _slots:
+		if slot["waiting"]:
+			_clear(slot)
+
+
+func _begin(i: int, at: Vector3, target_height: float, duration: float) -> void:
+	ensure_slots(i + 1)
+	if i == 0:
+		_facing = -1.0 if _sprite.flip_h else 1.0
 		_recoil_t = 0.0
 		_charge_t = 0.0
 		_play_sfx()
-	if not uses_custom_shot():
-		return
-	var muzzle_pos := _muzzle_world()
-	var impact_pos := target_pos + Vector3.UP * target_height
-	var dist := Vector2(impact_pos.x - muzzle_pos.x, impact_pos.z - muzzle_pos.z).length()
-	var arc_h := clampf(dist * 0.40, 1.05, 2.35) if _kind == "cannon" else clampf(dist * 0.09, 0.14, 0.45)
-	var slot: Dictionary = _slots[slot_index]
+	var slot: Dictionary = _slots[i]
+	_clear(slot)
+	var cannon := _kind == "cannon"
+	var src := _muzzle_world()
+	var dst := at + _up() * target_height
+	var distance := src.distance_to(dst)
+	var arc := clampf(distance * 0.17, 0.12, 1.08) if cannon else 0.028 * distance
 	slot["active"] = true
-	slot["t"] = 0.0
-	slot["from"] = muzzle_pos
-	slot["to"] = impact_pos
-	slot["ground"] = target_pos + Vector3.UP * 0.06
-	slot["arc_h"] = arc_h
-	slot["splash"] = maxf(1.2, splash)
-	slot["crit"] = crit
 	slot["detonated"] = false
-	slot["trail_step"] = 0
-	var seed_val := _rng.randf()
-	var launch_vel := _arc_velocity(muzzle_pos, impact_pos, arc_h, 0.0)
-	var launch_ang := _screen_angle(launch_vel)
-
-	var muzzle_mi: MeshInstance3D = slot["muzzle"]
-	var m_mat := muzzle_mi.material_override as ShaderMaterial
-	m_mat.set_shader_parameter("progress", 0.0)
-	m_mat.set_shader_parameter("angle", launch_ang)
-	m_mat.set_shader_parameter("seed", seed_val)
-	m_mat.set_shader_parameter("critical", crit)
-	var m_scale := (1.72 if crit else 1.48) if _kind == "cannon" else (1.36 if crit else 1.12)
-	muzzle_mi.global_position = muzzle_pos
-	muzzle_mi.scale = Vector3(m_scale, m_scale, 1.0)
-	muzzle_mi.visible = true
-
-	var shell_mi: MeshInstance3D = slot["shell"]
-	var s_mat := shell_mi.material_override as ShaderMaterial
-	s_mat.set_shader_parameter("progress", 0.0)
-	s_mat.set_shader_parameter("angle", launch_ang)
-	s_mat.set_shader_parameter("seed", seed_val)
-	s_mat.set_shader_parameter("critical", crit)
-	var s_scale := (1.24 if crit else 1.06) if _kind == "cannon" else (1.58 if crit else 1.32)
-	shell_mi.global_position = muzzle_pos
-	shell_mi.scale = Vector3(s_scale, s_scale, 1.0)
-	shell_mi.visible = true
-
-	var fl_mi: MeshInstance3D = slot["flash"]
-	fl_mi.visible = false
-	var fl_mat := fl_mi.material_override as ShaderMaterial
-	fl_mat.set_shader_parameter("seed", seed_val)
-	fl_mat.set_shader_parameter("critical", crit)
-
-	var boom_sp: Variant = slot["boom"]
-	if boom_sp is Sprite3D:
-		(boom_sp as Sprite3D).visible = false
-	var sc_mi: Variant = slot["scorch"]
-	if sc_mi is MeshInstance3D:
-		var sc_mesh := sc_mi as MeshInstance3D
-		sc_mesh.visible = false
-		var sc_mat := sc_mesh.material_override as ShaderMaterial
-		sc_mat.set_shader_parameter("seed", seed_val)
-		sc_mat.set_shader_parameter("critical", crit)
-
-	var trails: Array = slot["trails"]
-	var t_times: PackedFloat32Array = slot["trail_t"]
-	for i: int in trails.size():
-		(trails[i] as MeshInstance3D).visible = false
-		t_times[i] = -1.0
-
-	if primary:
-		var fire_dir := (impact_pos - muzzle_pos).normalized()
-		if fire_dir.length_squared() < 0.001:
-			fire_dir = Vector3(_facing, 0.25, 0.0).normalized()
-		var p_pos := _pull_forward(muzzle_pos, _pull * 0.7)
-		if _muzzle_sparks != null:
-			_muzzle_sparks.global_position = p_pos
-			_muzzle_sparks.direction = (fire_dir + Vector3.UP * 0.22).normalized()
-			_muzzle_sparks.restart()
-		if _muzzle_smoke != null:
-			_muzzle_smoke.global_position = p_pos
-			_muzzle_smoke.direction = (fire_dir * 0.65 + Vector3.UP * 0.72).normalized()
-			_muzzle_smoke.restart()
-
-
-## 레이저 연속 조사 틱마다 호출: 단전→수정 마력 파동과 수정 와류를 유지·증폭한다.
-func pulse_beam(beam_hits: int) -> void:
-	_beam_t = BEAM_HOLD_SEC
-	_beam_ramp = clampf(float(beam_hits) / 6.0, 0.0, 1.0)
-	_recoil_t = minf(_recoil_t, _recoil_sec * 0.35)
-	if _muzzle_sparks != null and not _muzzle_sparks.emitting:
-		_muzzle_sparks.global_position = _pull_forward(_muzzle_world(), _pull * 0.7)
-		_muzzle_sparks.direction = Vector3.UP
+	slot["t"] = 0.0
+	slot["from"] = src
+	slot["to"] = dst
+	slot["ground"] = at
+	slot["height"] = target_height
+	slot["arc_h"] = arc
+	slot["flight"] = duration
+	var angle := _screen_angle(_arc_velocity(src, dst, arc, 0.0))
+	var muzzle: MeshInstance3D = slot["muzzle"]
+	var shell: MeshInstance3D = slot["shell"]
+	var seed_value := _rng.randf()
+	for mesh: MeshInstance3D in [muzzle, shell]:
+		var mat := mesh.material_override as ShaderMaterial
+		mat.set_shader_parameter("progress", 0.0)
+		mat.set_shader_parameter("angle", angle)
+		mat.set_shader_parameter("seed", seed_value)
+		mesh.global_position = src
+	muzzle.visible = i == 0
+	muzzle.scale = Vector3.ONE * (2.55 if cannon else 0.90)
+	shell.scale = Vector3.ONE * (0.93 if cannon else 1.26)
+	shell.visible = true
+	if i == 0 and _muzzle_sparks != null:
+		_muzzle_sparks.global_position = _pull_forward(src, _pull + 0.12)
+		_muzzle_sparks.direction = (dst - src + Vector3.UP * 1.2).normalized()
 		_muzzle_sparks.restart()
 
 
-## 광역 파동 발동(얼음 서리 · 회복 성광): 탑이 위로 탄성 있게 솟구치며 속성 파동과 파티클을 퍼뜨린다.
+func fire(i: int, at: Vector3, target_height: float, splash: float, crit: bool) -> void:
+	if not approaching(i):
+		_begin(i, at, target_height, flight_sec() * 0.60)
+	var slot: Dictionary = _slots[i]
+	slot["ground"] = at
+	slot["to"] = at + _up() * target_height
+	slot["splash"] = splash
+	slot["crit"] = crit
+	slot["target"] = null
+	if slot["waiting"]:
+		slot["waiting"] = false
+		slot["t"] = slot["flight"]
+		_impact(slot)
+
+
+func pulse_beam(beam_hits: int) -> void:
+	_beam_t = BEAM_HOLD_SEC
+	_beam_ramp = clampf(float(beam_hits) / 8.0, 0.0, 1.0)
+	_recoil_t = 0.0
+
+
 func fire_pulse(radius: float) -> void:
 	_recoil_t = 0.0
 	_charge_t = 0.0
 	_pulse_t = 0.0
 	_play_sfx()
 	if _pulse_mi != null:
+		if not is_equal_approx(_pulse_radius, radius):
+			_pulse_mi.mesh = GROUND.surface(global_position, _layout, radius)
+			_pulse_radius = radius
 		_pulse_mi.global_position = global_position + Vector3.UP * 0.06
 		_pulse_mi.scale = Vector3(radius, 1.0, radius)
 		(_pulse_mi.material_override as ShaderMaterial).set_shader_parameter("progress", 0.0)
 		_pulse_mi.visible = true
 	if _muzzle_sparks != null:
-		_muzzle_sparks.global_position = _pull_forward(_muzzle_world(), _pull * 0.7)
-		_muzzle_sparks.direction = Vector3.UP
+		_muzzle_sparks.global_position = _pull_forward(_muzzle_world(), _pull + 0.10)
 		_muzzle_sparks.restart()
 
 
@@ -347,329 +298,172 @@ func _play_sfx() -> void:
 
 
 func _process(delta: float) -> void:
-	_wave_t += delta
-	_sync_sprite_tex()
+	_wave_t = fmod(_wave_t + delta, TAU * 30.0)
 	_update_body(delta)
 	_update_pulse(delta)
 	_update_shots(delta)
 
 
 func _update_body(delta: float) -> void:
-	if _sprite == null:
+	var active := is_recoiling()
+	if not active and not _body_dirty and uses_custom_shot() and _facing == (-1.0 if _sprite.flip_h else 1.0):
 		return
-	var sx := 1.0
-	var sy := 1.0
-	var lean := 0.0
-	var kick_x := 0.0
-	var hop_y := 0.0
-	var surge_pos := 0.2
-	var surge_amp := 0.0
-	var surge_glow := 0.0
-	var flash := 0.0
-	var show_gather := false
-	var gather_prog := 0.0
-	var gather_h := float(_prof["core_up"])
-	var gather_scale := 1.25
-
-	var base_amp := float(_prof["surge_amp"])
-	var max_lean := float(_prof["lean_kick"])
-	var max_kick := float(_prof["kick_x"])
-	var max_hop := float(_prof["hop_y"])
-
-	if _kind == "laser" and _beam_t > 0.0:
-		_beam_t = maxf(0.0, _beam_t - delta)
-		var k := smoothstep(0.0, 0.12, _beam_t)
-		var cycle := fract_f(_wave_t * (3.2 + 1.4 * _beam_ramp))
-		surge_pos = lerpf(0.08, 0.92, cycle)
-		surge_amp = base_amp * (0.75 + 0.65 * _beam_ramp) * k
-		surge_glow = (0.68 + 0.45 * _beam_ramp) * k
-		var throb := sin(_wave_t * 36.0) * 0.025 * (0.5 + 0.5 * _beam_ramp)
-		sx = 1.0 - 0.04 * k + throb
-		sy = 1.0 + (0.06 + 0.05 * _beam_ramp) * k - throb
-		flash = 0.22 * (0.5 + 0.5 * sin(_wave_t * 42.0)) * k
-		show_gather = true
-		gather_prog = cycle
-		gather_h = float(_prof["muzzle_up"])
-		gather_scale = 0.95 + 0.48 * _beam_ramp
-	elif _recoil_t < _recoil_sec:
-		_recoil_t = minf(_recoil_sec, _recoil_t + delta)
-		var u := _recoil_t / maxf(0.01, _recoil_sec)
-		surge_pos = lerpf(0.58, 0.96, minf(1.0, u / 0.24))
-		surge_amp = base_amp * (1.0 - smoothstep(0.0, 0.34, u)) * 1.15
-		surge_glow = (1.0 - smoothstep(0.0, 0.36, u)) * 1.15
-		flash = 1.0 - smoothstep(0.0, 0.22, u)
-		if _kind in ["ice", "heal"]:
-			if u < 0.22:
-				var k := smoothstep(0.0, 1.0, u / 0.22)
-				sx = lerpf(1.10, 0.86, k)
-				sy = lerpf(0.89, 1.18, k)
-				hop_y = max_hop * k
-			elif u < 0.58:
-				var k := smoothstep(0.0, 1.0, (u - 0.22) / 0.36)
-				sx = lerpf(0.86, 1.07, k)
-				sy = lerpf(1.18, 0.93, k)
-				hop_y = max_hop * (1.0 - k)
-			else:
-				var k := smoothstep(0.0, 1.0, (u - 0.58) / 0.42)
-				sx = lerpf(1.07, 1.0, k)
-				sy = lerpf(0.93, 1.0, k)
-		else:
-			if u < 0.14:
-				var k := smoothstep(0.0, 1.0, u / 0.14)
-				sx = lerpf(1.10, 1.24 if _kind == "cannon" else 1.14, k)
-				sy = lerpf(0.90, 0.75 if _kind == "cannon" else 0.87, k)
-				lean = -_facing * max_lean * k
-				kick_x = -_facing * max_kick * k
-				hop_y = -0.04 * k
-			elif u < 0.44:
-				var k := smoothstep(0.0, 1.0, (u - 0.14) / 0.30)
-				sx = lerpf(1.24 if _kind == "cannon" else 1.14, 0.89, k)
-				sy = lerpf(0.75 if _kind == "cannon" else 0.87, 1.14, k)
-				lean = lerpf(-_facing * max_lean, _facing * max_lean * 0.35, k)
-				kick_x = lerpf(-_facing * max_kick, _facing * max_kick * 0.22, k)
-				hop_y = sin(PI * k) * max_hop
-			elif u < 0.74:
-				var k := smoothstep(0.0, 1.0, (u - 0.44) / 0.30)
-				sx = lerpf(0.89, 1.06, k)
-				sy = lerpf(1.14, 0.94, k)
-				lean = lerpf(_facing * max_lean * 0.35, 0.0, k)
-				kick_x = lerpf(_facing * max_kick * 0.22, 0.0, k)
-			else:
-				var k := smoothstep(0.0, 1.0, (u - 0.74) / 0.26)
-				sx = lerpf(1.06, 1.0, k)
-				sy = lerpf(0.94, 1.0, k)
-		if _recoil_t >= _recoil_sec:
-			sx = 1.0
-			sy = 1.0
-			lean = 0.0
-			kick_x = 0.0
-			hop_y = 0.0
-			surge_amp = 0.0
-			surge_glow = 0.0
-			flash = 0.0
-	elif _charge_t > 0.0:
-		var c := _charge_t
-		var ease_c := c * c
-		var whip_up := smoothstep(0.72, 1.0, c)
-		sx = lerpf(1.0, 1.13, ease_c) - 0.10 * whip_up
-		sy = lerpf(1.0, 0.85, ease_c) + 0.14 * whip_up
-		lean = _facing * (-0.07 * ease_c + 0.15 * whip_up) if max_lean > 0.0 else 0.0
-		kick_x = sin(_wave_t * 95.0) * 0.032 * ease_c
-		surge_pos = lerpf(0.10, 0.68, smoothstep(0.0, 1.0, c))
-		surge_amp = base_amp * (0.45 + 0.75 * c)
-		surge_glow = 0.32 + 0.78 * ease_c
-		show_gather = true
-		gather_prog = c
-		gather_h = lerpf(float(_prof["core_up"]), float(_prof["muzzle_up"]), smoothstep(0.52, 1.0, c))
-		gather_scale = lerpf(1.55, 1.05, c)
-
-	_sprite.scale = Vector3(sx, sy, 1.0)
-	if _body_mat != null:
-		_body_mat.set_shader_parameter("surge_pos", surge_pos)
-		_body_mat.set_shader_parameter("surge_amp", surge_amp)
-		_body_mat.set_shader_parameter("surge_glow", surge_glow)
-		_body_mat.set_shader_parameter("lean", lean)
-		_body_mat.set_shader_parameter("kick_x", kick_x)
-		_body_mat.set_shader_parameter("hop_y", hop_y)
-		_body_mat.set_shader_parameter("flash", flash)
-
-	if _gather_mi != null:
-		_gather_mi.visible = show_gather
-		if show_gather:
-			_gather_mi.global_position = _point_on_tower(0.0, gather_h)
-			_gather_mi.scale = Vector3(gather_scale, gather_scale, 1.0)
-			var g_mat := _gather_mi.material_override as ShaderMaterial
-			g_mat.set_shader_parameter("progress", gather_prog)
-			g_mat.set_shader_parameter("seed", 0.25)
+	_body_dirty = false
+	_recoil_t = minf(_recoil_sec, _recoil_t + delta)
+	_beam_t = maxf(0.0, _beam_t - delta)
+	_facing = -1.0 if _sprite.flip_h and uses_custom_shot() else 1.0
+	var u := _recoil_t / _recoil_sec
+	var recoil := smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.14, 0.86, u)) - sin(PI * smoothstep(0.54, 1.0, u)) * 0.065
+	var flash := 1.0 - smoothstep(0.02, 0.36, u)
+	var charge := smoothstep(0.0, 1.0, _charge_t)
+	var glow := maxf(charge, 1.0 - smoothstep(0.08, 1.0, u))
+	if _kind == "laser":
+		glow = smoothstep(0.0, 0.09, _beam_t) * (0.54 + 0.46 * _beam_ramp)
+		_lift_px = sin(_wave_t * 3.0) * 1.7 + glow * 3.0
+	elif _kind == "ice":
+		_lift_px = 7.0 * recoil - 3.0 * charge
+	elif _kind == "arrow":
+		_body_mat.set_shader_parameter("reload", 1.0 - smoothstep(0.51, 0.98, u))
+	_body_mat.set_shader_parameter("facing", _facing)
+	_body_mat.set_shader_parameter("charge", charge)
+	_body_mat.set_shader_parameter("recoil", recoil)
+	_body_mat.set_shader_parameter("flash", flash)
+	_body_mat.set_shader_parameter("glow", glow)
+	_body_mat.set_shader_parameter("clock_sec", _wave_t)
+	_body_mat.set_shader_parameter("lift_px", _lift_px)
 
 
 func _update_pulse(delta: float) -> void:
 	if _pulse_mi == null or not _pulse_mi.visible:
 		return
 	_pulse_t += delta
-	if _pulse_t >= PULSE_SEC:
+	var duration := float(_prof["pulse"])
+	if _pulse_t >= duration:
 		_pulse_mi.visible = false
 	else:
-		(_pulse_mi.material_override as ShaderMaterial).set_shader_parameter("progress", _pulse_t / PULSE_SEC)
+		(_pulse_mi.material_override as ShaderMaterial).set_shader_parameter("progress", _pulse_t / duration)
+
+
+func _clear(slot: Dictionary) -> void:
+	slot["active"] = false
+	slot["waiting"] = false
+	slot["target"] = null
+	for key: String in ["muzzle", "shell", "flash", "boom", "scorch"]:
+		if slot[key] != null:
+			slot[key].visible = false
+	for trail: MeshInstance3D in slot["trails"]:
+		trail.visible = false
 
 
 func _update_shots(delta: float) -> void:
-	if _slots.is_empty():
-		return
-	var flight_sec := CANNON_FLIGHT_SEC if _kind == "cannon" else ARROW_FLIGHT_SEC
-	var post_total := maxf(EXPLOSION_SEC, SCORCH_SEC) if _kind == "cannon" else FLASH_SEC
-	var total_sec := flight_sec + post_total
 	for slot: Dictionary in _slots:
-		if not bool(slot["active"]):
+		if not slot["active"]:
 			continue
+		var flight := float(slot["flight"])
 		var t := float(slot["t"]) + delta
 		slot["t"] = t
-		var muzzle_mi: MeshInstance3D = slot["muzzle"]
-		var m_dur := MUZZLE_SEC if _kind == "cannon" else 0.16
-		if t < m_dur:
-			(muzzle_mi.material_override as ShaderMaterial).set_shader_parameter("progress", t / m_dur)
+		var muzzle: MeshInstance3D = slot["muzzle"]
+		if muzzle.visible:
+			_progress(muzzle, t / (0.255 if _kind == "cannon" else 0.102))
+		if slot["waiting"]:
+			var target: Monster = slot["target"] as Monster if is_instance_valid(slot["target"]) else null
+			if target != null and target.is_alive() and target.global_position.distance_squared_to(slot["ground"]) < 1.0:
+				slot["ground"] = target.global_position
+				slot["to"] = target.global_position + _up() * float(slot["height"])
+		if slot["waiting"] or t < flight:
+			var f := minf(t / flight, 0.985)
+			var shell: MeshInstance3D = slot["shell"]
+			var vel := _arc_velocity(slot["from"], slot["to"], slot["arc_h"], f)
+			shell.global_position = _arc_pos(slot["from"], slot["to"], slot["arc_h"], f)
+			(shell.material_override as ShaderMaterial).set_shader_parameter("angle", _screen_angle(vel))
+			_progress(shell, f)
 		else:
-			muzzle_mi.visible = false
-
-		var shell_mi: MeshInstance3D = slot["shell"]
-		var from_p: Vector3 = slot["from"]
-		var to_p: Vector3 = slot["to"]
-		var arc_h := float(slot["arc_h"])
-		if t < flight_sec:
-			var f := t / flight_sec
-			var pos := _arc_pos(from_p, to_p, arc_h, f)
-			var vel := _arc_velocity(from_p, to_p, arc_h, f)
-			shell_mi.global_position = pos
-			var s_mat := shell_mi.material_override as ShaderMaterial
-			s_mat.set_shader_parameter("progress", f)
-			s_mat.set_shader_parameter("angle", _screen_angle(vel))
-			var trails: Array = slot["trails"]
-			if not trails.is_empty():
-				var step := int(slot["trail_step"])
-				var next_f := float(step + 1) / float(TRAIL_COUNT + 1)
-				if step < TRAIL_COUNT and f >= next_f:
-					var tr_mi: MeshInstance3D = trails[step]
-					tr_mi.global_position = pos
-					var tr_scale := 0.44 + 0.09 * float(step)
-					tr_mi.scale = Vector3(tr_scale, tr_scale, 1.0)
-					(tr_mi.material_override as ShaderMaterial).set_shader_parameter("progress", 0.0)
-					tr_mi.visible = true
-					var t_times: PackedFloat32Array = slot["trail_t"]
-					t_times[step] = 0.0
-					slot["trail_step"] = step + 1
-		else:
-			shell_mi.visible = false
-			if not bool(slot["detonated"]):
-				slot["detonated"] = true
-				_detonate(slot)
-			var post := t - flight_sec
-			var fl_mi: MeshInstance3D = slot["flash"]
-			if post < FLASH_SEC:
-				(fl_mi.material_override as ShaderMaterial).set_shader_parameter("progress", post / FLASH_SEC)
-			else:
-				fl_mi.visible = false
-			if slot["boom"] is Sprite3D:
+			if not slot["detonated"]:
+				_impact(slot)
+			var post := t - flight
+			_progress(slot["flash"], post / FLASH_SEC)
+			if slot["boom"] != null:
 				_update_boom_sprite(slot, post)
-			if slot["scorch"] is MeshInstance3D:
-				var sc_mi: MeshInstance3D = slot["scorch"]
-				if post < SCORCH_SEC:
-					(sc_mi.material_override as ShaderMaterial).set_shader_parameter("progress", post / SCORCH_SEC)
-				else:
-					sc_mi.visible = false
-
-		var trails_arr: Array = slot["trails"]
-		var times_arr: PackedFloat32Array = slot["trail_t"]
-		for i: int in trails_arr.size():
-			if times_arr[i] < 0.0:
+				_progress(slot["scorch"], post / SCORCH_SEC)
+			if post >= (SCORCH_SEC if _kind == "cannon" else FLASH_SEC):
+				_clear(slot)
 				continue
-			times_arr[i] += delta
-			var tr_mi: MeshInstance3D = trails_arr[i]
-			if times_arr[i] >= TRAIL_SEC:
-				tr_mi.visible = false
-				times_arr[i] = -1.0
-			else:
-				var k := times_arr[i] / TRAIL_SEC
-				tr_mi.global_position.y += delta * 1.15
-				(tr_mi.material_override as ShaderMaterial).set_shader_parameter("progress", k)
-
-		if t >= total_sec:
-			slot["active"] = false
-			muzzle_mi.visible = false
-			shell_mi.visible = false
-			(slot["flash"] as MeshInstance3D).visible = false
-			if slot["boom"] is Sprite3D:
-				(slot["boom"] as Sprite3D).visible = false
-			if slot["scorch"] is MeshInstance3D:
-				(slot["scorch"] as MeshInstance3D).visible = false
+		_update_trail(slot, t, flight)
 
 
-func _detonate(slot: Dictionary) -> void:
-	var to_p: Vector3 = slot["to"]
-	var ground_p: Vector3 = slot["ground"]
-	var splash := float(slot["splash"])
+func _update_trail(slot: Dictionary, t: float, flight: float) -> void:
+	var trails: Array = slot["trails"]
+	for j: int in trails.size():
+		var along := float(j + 1) / (TRAIL_COUNT + 1)
+		var age := (t - flight * along) / TRAIL_SEC
+		var puff: MeshInstance3D = trails[j]
+		if age < 0.0 or age >= 1.0:
+			puff.visible = false
+			continue
+		puff.visible = true
+		puff.global_position = _arc_pos(slot["from"], slot["to"], slot["arc_h"], along) + Vector3.UP * (age * 0.18)
+		puff.scale = Vector3.ONE * (0.32 + 0.07 * j)
+		_progress(puff, age)
+
+
+func _progress(mesh: MeshInstance3D, k: float) -> void:
+	mesh.visible = k < 1.0
+	if mesh.visible:
+		(mesh.material_override as ShaderMaterial).set_shader_parameter("progress", k)
+
+
+func _impact(slot: Dictionary) -> void:
+	slot["detonated"] = true
+	slot["shell"].visible = false
+	var at: Vector3 = slot["to"]
 	var crit := bool(slot["crit"])
-
-	var fl_mi: MeshInstance3D = slot["flash"]
-	var fl_size := (maxf(2.4, splash * 1.75) if _kind == "cannon" else 1.25) * (1.26 if crit else 1.0)
-	fl_mi.global_position = to_p + Vector3.UP * (0.25 if _kind == "cannon" else 0.08)
-	fl_mi.scale = Vector3(fl_size, fl_size, 1.0)
-	(fl_mi.material_override as ShaderMaterial).set_shader_parameter("progress", 0.0)
-	fl_mi.visible = true
-
-	if slot["boom"] is Sprite3D:
-		var boom_sp: Sprite3D = slot["boom"]
-		var frames := _load_boom_frames()
-		if not frames.is_empty():
-			var world_span := maxf(2.7, splash * 1.95) * (1.22 if crit else 1.0)
-			boom_sp.pixel_size = world_span / float(maxi(1, frames[0].get_height()))
-			boom_sp.flip_h = _rng.randf() < 0.5
-			boom_sp.texture = frames[0]
-			boom_sp.modulate = Color(1.08, 1.04, 0.96, 1.0) if crit else Color.WHITE
-			boom_sp.global_position = _pull_forward(to_p + Vector3.UP * 0.35, _pull + 0.35)
-			boom_sp.scale = Vector3.ONE * 0.74
-			boom_sp.visible = true
-
-	if slot["scorch"] is MeshInstance3D:
-		var sc_mi: MeshInstance3D = slot["scorch"]
-		var sc_rad := splash * (1.28 if crit else 1.15)
-		sc_mi.global_position = ground_p
-		sc_mi.scale = Vector3(sc_rad, 1.0, sc_rad)
-		(sc_mi.material_override as ShaderMaterial).set_shader_parameter("progress", 0.0)
-		sc_mi.visible = true
-
+	var splash := maxf(0.65, slot["splash"])
+	var flash: MeshInstance3D = slot["flash"]
+	flash.global_position = at
+	flash.scale = Vector3.ONE * (1.12 if _kind == "cannon" else 0.81) * (1.28 if crit else 1.0)
+	(flash.material_override as ShaderMaterial).set_shader_parameter("seed", _rng.randf())
+	_progress(flash, 0.0)
+	if slot["boom"] != null:
+		var boom: Sprite3D = slot["boom"]
+		boom.pixel_size = (1.35 * splash / float(maxi(1, _boom_frames[0].get_height()))) if not _boom_frames.is_empty() else 0.001
+		boom.flip_h = _rng.randf() < 0.5
+		var scorch: MeshInstance3D = slot["scorch"]
+		scorch.global_position = slot["ground"] + Vector3.UP * 0.055
+		scorch.scale = Vector3(splash, 1.0, splash)
+		(scorch.material_override as ShaderMaterial).set_shader_parameter("seed", _rng.randf())
+		_progress(scorch, 0.0)
+		_update_boom_sprite(slot, 0.0)
 	if _impact_sparks != null:
-		_impact_sparks.global_position = _pull_forward(to_p + Vector3.UP * 0.2, _pull * 0.7)
+		_impact_sparks.global_position = _pull_forward(at, _pull + 0.18)
 		_impact_sparks.restart()
 
 
 func _update_boom_sprite(slot: Dictionary, post: float) -> void:
-	var boom_sp: Sprite3D = slot["boom"]
-	var frames := _load_boom_frames()
-	if frames.is_empty() or post >= EXPLOSION_SEC:
-		boom_sp.visible = false
+	var boom: Sprite3D = slot["boom"]
+	if _boom_frames.is_empty() or post >= EXPLOSION_SEC:
+		boom.visible = false
 		return
-	var to_p: Vector3 = slot["to"]
-	var crit := bool(slot["crit"])
-	var f_idx := 0
-	var sc := 1.0
-	var lift := 0.35
-	var alpha := 1.0
-	if post < 0.085:
-		f_idx = 0
-		sc = lerpf(0.72, 1.10, smoothstep(0.0, 1.0, post / 0.085))
-	elif post < 0.22:
-		f_idx = 1
-		var k := smoothstep(0.0, 1.0, (post - 0.085) / 0.135)
-		sc = lerpf(1.06, 1.24, k)
-		lift = lerpf(0.35, 0.48, k)
-	elif post < 0.39:
-		f_idx = 2
-		var k := smoothstep(0.0, 1.0, (post - 0.22) / 0.17)
-		sc = lerpf(1.16, 1.28, k)
-		lift = lerpf(0.55, 0.85, k)
-	else:
-		f_idx = 3
-		var k := smoothstep(0.0, 1.0, (post - 0.39) / maxf(0.05, EXPLOSION_SEC - 0.39))
-		sc = lerpf(1.20, 1.45, k)
-		lift = lerpf(0.65, 0.95, k)
-		alpha = 1.0 - smoothstep(0.18, 1.0, k)
-	boom_sp.texture = frames[mini(f_idx, frames.size() - 1)]
-	boom_sp.scale = Vector3.ONE * sc
-	boom_sp.global_position = _pull_forward(to_p + Vector3.UP * lift, _pull + 0.35)
-	boom_sp.modulate = Color(1.12, 1.04, 0.92, alpha) if crit else Color(1.0, 1.0, 1.0, alpha)
-	boom_sp.visible = alpha > 0.01
+	var k := post / EXPLOSION_SEC
+	var frame := 0 if k < 0.13 else (1 if k < 0.39 else (2 if k < 0.67 else 3))
+	var amplitude := 1.14 if slot["crit"] else 1.0
+	var size := 0.54 + 0.49 * (1.0 - pow(1.0 - k, 7.0)) + k * 0.21
+	boom.texture = _boom_frames[mini(frame, _boom_frames.size() - 1)]
+	boom.scale = Vector3.ONE * size * amplitude
+	boom.global_position = _pull_forward(slot["to"] + Vector3.UP * (0.08 + 0.62 * k), _pull + 0.28)
+	boom.modulate = Color(1.0, 0.97, 0.89, 1.0 - smoothstep(0.11, 1.0, k))
+	boom.visible = true
 
 
-func _point_on_tower(side_ratio: float, up_ratio: float) -> Vector3:
+func _up() -> Vector3:
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null:
-		return global_position + Vector3(_facing * _top * side_ratio, _top * up_ratio, 0.0)
-	var b := cam.global_basis
-	return global_position + b.x * (_facing * _top * side_ratio) + b.y * (_top * up_ratio)
+	return cam.global_basis.y if cam != null else Vector3.UP
 
 
 func _muzzle_world() -> Vector3:
-	return _point_on_tower(float(_prof["muzzle_side"]), float(_prof["muzzle_up"]))
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var anchor := socket()
+	var right := cam.global_basis.x if cam != null else Vector3.RIGHT
+	return global_position + right * anchor.x + _up() * anchor.y
 
 
 func _pull_forward(world_pos: Vector3, amount: float) -> Vector3:
@@ -687,10 +481,6 @@ func _screen_angle(world_vel: Vector3) -> float:
 	if Vector2(v.x, v.y).length_squared() < 0.0001:
 		return 0.0 if _facing >= 0.0 else PI
 	return atan2(v.y, v.x)
-
-
-static func fract_f(x: float) -> float:
-	return x - floorf(x)
 
 
 static func _arc_pos(from_p: Vector3, to_p: Vector3, arc_h: float, f: float) -> Vector3:
@@ -740,8 +530,9 @@ func _make_ground_ring(mode_id: int, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = PlaneMesh.new()
 	var mat := ShaderMaterial.new()
-	mat.shader = BLAST_SHADER
-	mat.set_shader_parameter("mode", mode_id)
+	mat.shader = PULSE_SHADER if mode_id == 7 else BLAST_SHADER
+	if mode_id != 7:
+		mat.set_shader_parameter("mode", mode_id)
 	mat.set_shader_parameter("tint", color)
 	mat.render_priority = -1
 	mi.material_override = mat
@@ -779,55 +570,19 @@ func _make_sparks(count: int, life: float, v_min: float, v_max: float, size: flo
 	p.scale_amount_max = 1.0
 	p.angular_velocity_min = -420.0
 	p.angular_velocity_max = 420.0
-	var mesh := PrismMesh.new()
-	mesh.size = Vector3(0.65, 1.85, 0.55) * size
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.84, 1.90) * size
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = Visuals.shadow_texture()
 	mesh.material = mat
 	p.mesh = mesh
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
 	ramp.colors = PackedColorArray([c_start, c_end, Color(c_end.r, c_end.g, c_end.b, 0.0)])
-	p.color_ramp = ramp
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return p
-
-
-func _make_smoke(count: int, life: float, v_min: float, v_max: float, radius: float, c_start: Color, c_end: Color) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.emitting = false
-	p.one_shot = true
-	p.explosiveness = 0.9
-	p.amount = count
-	p.lifetime = life
-	p.direction = Vector3.UP
-	p.spread = 50.0
-	p.initial_velocity_min = v_min
-	p.initial_velocity_max = v_max
-	p.gravity = Vector3(0.0, 2.5, 0.0)
-	p.damping_min = 2.0
-	p.damping_max = 3.4
-	var curve := Curve.new()
-	curve.add_point(Vector2(0.0, 0.35))
-	curve.add_point(Vector2(0.35, 0.92))
-	curve.add_point(Vector2(1.0, 1.32))
-	p.scale_amount_curve = curve
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mesh.radial_segments = 10
-	mesh.rings = 6
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mesh.material = mat
-	p.mesh = mesh
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.35, 0.72, 1.0])
-	ramp.colors = PackedColorArray([c_start, c_end, Color(c_end.r, c_end.g, c_end.b, 0.52), Color(c_end.r, c_end.g, c_end.b, 0.0)])
 	p.color_ramp = ramp
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p

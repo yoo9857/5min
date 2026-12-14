@@ -302,6 +302,8 @@ def _lint_arm(cls, folder, arm, attacks, poses, original):
     def fail(reason):
         report(folder, 1, "hero-rig", f"'{cls}' {reason} → python tools/art/build_hero_motion.py {cls}")
 
+    if not isinstance(arm.get("weight"), (float, int)) or not 0 < arm["weight"] <= 2:
+        fail("공격 시 몸 기울기 배율 누락 또는 범위 오류")
     for name in ("sleeve", "glove"):
         part = arm.get(name, {})
         image = folder / (name + ".png")
@@ -323,6 +325,12 @@ def _lint_arm(cls, folder, arm, attacks, poses, original):
                 not keys or keys[-1].get("rest", {}).get("main") != keys[0].get("main")):
             fail(f"{name} 팔 관절·복귀 위치 또는 타격 시점 오류")
             continue
+        tail = src["durations"][src["hit"]:]
+        release = [sum(tail[:i]) / sum(tail) for i in range(len(tail) + 1)]
+        ratio = sum(tail) / sum(src["durations"][:src["hit"]])
+        if (arm.get("hit") != src["hit"] or arm.get("release") != release or arm.get("return_ratio") != ratio
+                or arm.get("lift", 0) <= 0 or arm.get("follow", 0) <= 0):
+            fail(f"{name} 팔의 발사·회수 시간 또는 관절 각도 오류")
         for phase, section in (("windup", slice(0, src["hit"])), ("recovery", slice(-2, None))):
             durations = src["durations"][section]
             total = sum(durations)

@@ -1,5 +1,5 @@
 {
-  "source_md5": "9d83e83e311cf43fd964f0185fa2a3ad",
+  "source_md5": "3639303f2865727d42d4c01de7e3b6ba",
   "anims": {
     "run_down": {
       "frames": [
@@ -1023,6 +1023,16 @@
   "travel_px": 59.16,
   "arm": {
     "bias": 0,
+    "weight": 1,
+    "lift": 12,
+    "follow": 12,
+    "hit": 2,
+    "release": [
+      0,
+      0.5185185185185185,
+      1
+    ],
+    "return_ratio": 1.35,
     "sleeve": {
       "start": [
         37,

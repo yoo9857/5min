@@ -1,5 +1,5 @@
 {
-  "source_md5": "ec8e3609f0d126c940a307275c039dfa",
+  "source_md5": "b5ec960c884a07d67e1ca6827dd3106d",
   "source": "portraits/paladin.png",
   "fist": 32,
   "anchors": {
@@ -1511,6 +1511,17 @@
   },
   "arm": {
     "bias": 10.59,
+    "weight": 1.17,
+    "lift": 12,
+    "follow": 12,
+    "hit": 2,
+    "release": [
+      0,
+      0.3225806451612903,
+      0.7096774193548387,
+      1
+    ],
+    "return_ratio": 1.3656387665198237,
     "sleeve": {
       "start": [
         34,

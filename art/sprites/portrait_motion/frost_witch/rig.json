@@ -1,5 +1,5 @@
 {
-  "source_md5": "cc0710b77c5fc147cfe09df7d62314bd",
+  "source_md5": "135f63c3b6a731c2c3781aac718bd0aa",
   "source": "portraits/frost_witch.png",
   "fist": 32,
   "anchors": {
@@ -1476,6 +1476,17 @@
   },
   "arm": {
     "bias": 24.57,
+    "weight": 0.8,
+    "lift": 14,
+    "follow": 11,
+    "hit": 2,
+    "release": [
+      0,
+      0.35714285714285715,
+      0.6964285714285715,
+      1
+    ],
+    "return_ratio": 1.5135135135135134,
     "sleeve": {
       "start": [
         34,

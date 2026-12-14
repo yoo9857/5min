@@ -3,6 +3,7 @@
 ## 몸 세트가 없으면 빈 사전 (전투와 미리보기 모두 전신 초상을 사용), 장착 무기 그림이 없으면 그 직업의 기본 무기, 그것도 없으면 맨손.
 class_name HeroLook
 extends RefCounted
+const FACES_PATH := "res://art/sprites/portraits/faces.json"
 
 const TAG := "HeroLook"
 const SPRITE_DIR := "res://art/sprites/"
@@ -94,6 +95,24 @@ static func body_texture(look: Dictionary, file: String) -> Texture2D:
 
 ## 카드 초상: 규격에 맞춘 art/sprites/portraits/<직업>.png (같은 캔버스 · 발바닥 · 머리 크기 — tools/art/portrait_norm.py, lint portrait)가 먼저,
 ## 없으면 몸 세트의 portrait.png (몸 · 머리 · 기본 무기를 합친 대기 모습). 둘 다 없으면 null
+## 얼굴만 자른 초상 (프로필 칩 · 작은 아이콘): 두 눈 가운데(art/sprites/portraits/faces.json)를 가운데에 두고 side px 정사각.
+## 눈은 자른 칸의 위에서 eye_share 높이에 온다 (아래로 턱 · 어깨가 조금 보이게). 눈 자리를 모르면 초상 위쪽 가운데
+static func face(class_id: String, side: float, eye_share: float) -> Texture2D:
+	var tex := portrait(class_id)
+	if tex == null:
+		return null
+	var full := tex.get_size()
+	var eyes := Vector2(full.x * 0.5, full.y * 0.4)
+	var faces: Dictionary = JsonIO.read(FACES_PATH).get("faces", {})
+	if faces.has(class_id):
+		var at: Array = faces[class_id]
+		eyes = Vector2(float(at[0]), float(at[1]))
+	var crop := AtlasTexture.new()
+	crop.atlas = tex
+	crop.region = Rect2(eyes - Vector2(side * 0.5, side * eye_share), Vector2(side, side))
+	return crop
+
+
 static func portrait(class_id: String) -> Texture2D:
 	for path: String in [SPRITE_DIR + "portraits/" + class_id + ".png", SPRITE_DIR + body_id(class_id) + "/portrait.png"]:
 		if ResourceLoader.exists(path):

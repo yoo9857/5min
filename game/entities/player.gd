@@ -193,10 +193,10 @@ func _fire_pending() -> void:
 	_pending_shots.clear()
 	_pending_target = null
 	for spread: float in spreads:
-		_fire(base_dir.rotated(Vector3.UP, spread))
+		_fire(base_dir.rotated(Vector3.UP, spread), true)
 
 
-func _fire(dir: Vector3) -> void:
+func _fire(dir: Vector3, at_hit := false) -> void:
 	if _projectile_pool == null:
 		return
 	var p := _projectile_pool.acquire() as Projectile
@@ -205,7 +205,7 @@ func _fire(dir: Vector3) -> void:
 	var offset := Vector3.ZERO
 	var color := Projectile.BALL_COLOR
 	if _sprite != null and _sprite.has_muzzle():
-		offset = _sprite.muzzle_global() - (global_position + Vector3(0.0, Projectile.BALL_Y, 0.0))
+		offset = _sprite.muzzle_global(at_hit) - (global_position + Vector3(0.0, Projectile.BALL_Y, 0.0))
 		color = _sprite.muzzle_color()
 	p.launch(global_position, dir, stats["projectile_speed"], stats["damage"],
 			stats["attack_range"] * 1.2, int(stats["pierce"]), offset, color)

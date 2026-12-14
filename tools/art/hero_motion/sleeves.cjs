@@ -81,4 +81,8 @@ async function parts(id,sheets){
   glove:{canvas:glove,start:[23,42],end:[forearm+23,42]},
  };
 }
-module.exports={parts};
+function lengths(id){
+ const [,reach,forearm]=cuts[id];
+ return [reach-forearm,forearm];
+}
+module.exports={parts,lengths};

@@ -95,6 +95,60 @@ func _draw() -> void:
 			draw_line(p.call(0.82, 0.18), p.call(0.18, 0.82), tint, w * 1.3, true)
 			draw_line(p.call(0.26, 0.62), p.call(0.38, 0.74), tint, w * 2.0, true)
 			draw_line(p.call(0.74, 0.62), p.call(0.62, 0.74), tint, w * 2.0, true)
+		"attendance":
+			draw_rect(Rect2(p.call(0.16, 0.22), Vector2(0.68, 0.62) * s), tint)
+			draw_rect(Rect2(p.call(0.16, 0.22), Vector2(0.68, 0.16) * s), tint.darkened(0.35))
+			draw_line(p.call(0.32, 0.12), p.call(0.32, 0.3), tint.darkened(0.35), w * 1.4, true)
+			draw_line(p.call(0.68, 0.12), p.call(0.68, 0.3), tint.darkened(0.35), w * 1.4, true)
+			draw_polyline(PackedVector2Array([p.call(0.33, 0.6), p.call(0.46, 0.72), p.call(0.7, 0.48)]), Color(0.15, 0.5, 0.2), w * 1.5, true)
+		"invite":
+			draw_circle(p.call(0.38, 0.34), s * 0.14, tint)
+			draw_colored_polygon(PackedVector2Array([p.call(0.14, 0.82), p.call(0.2, 0.56), p.call(0.56, 0.56), p.call(0.62, 0.82)]), tint)
+			draw_line(p.call(0.78, 0.36), p.call(0.78, 0.64), tint, w * 1.6, true)
+			draw_line(p.call(0.64, 0.5), p.call(0.92, 0.5), tint, w * 1.6, true)
+		"event", "gift":
+			draw_rect(Rect2(p.call(0.18, 0.42), Vector2(0.64, 0.44) * s), tint)
+			draw_rect(Rect2(p.call(0.12, 0.3), Vector2(0.76, 0.14) * s), tint.darkened(0.15))
+			draw_rect(Rect2(p.call(0.45, 0.3), Vector2(0.1, 0.56) * s), Color(0.85, 0.2, 0.25))
+			draw_arc(p.call(0.4, 0.24), s * 0.08, 0.0, TAU, 12, Color(0.85, 0.2, 0.25), w, true)
+			draw_arc(p.call(0.6, 0.24), s * 0.08, 0.0, TAU, 12, Color(0.85, 0.2, 0.25), w, true)
+		"daily":
+			draw_arc(p.call(0.5, 0.52), s * 0.34, 0.0, TAU, 28, tint, w * 1.4, true)
+			draw_line(p.call(0.5, 0.52), p.call(0.5, 0.3), tint, w * 1.4, true)
+			draw_line(p.call(0.5, 0.52), p.call(0.66, 0.6), tint, w * 1.4, true)
+			draw_colored_polygon(PackedVector2Array([p.call(0.42, 0.06), p.call(0.58, 0.06), p.call(0.5, 0.16)]), tint)
+		"endless":
+			draw_arc(p.call(0.32, 0.5), s * 0.17, 0.0, TAU, 24, tint, w * 1.6, true)
+			draw_arc(p.call(0.68, 0.5), s * 0.17, 0.0, TAU, 24, tint, w * 1.6, true)
+		"mail":
+			draw_rect(Rect2(p.call(0.12, 0.26), Vector2(0.76, 0.5) * s), tint)
+			draw_polyline(PackedVector2Array([p.call(0.12, 0.26), p.call(0.5, 0.56), p.call(0.88, 0.26)]), tint.darkened(0.45), w * 1.2, true)
+		"vip":
+			draw_colored_polygon(PackedVector2Array([p.call(0.5, 0.2), p.call(0.82, 0.34), p.call(0.76, 0.72), p.call(0.5, 0.92), p.call(0.24, 0.72), p.call(0.18, 0.34)]), tint)
+			draw_colored_polygon(PackedVector2Array([p.call(0.5, 0.3), p.call(0.72, 0.4), p.call(0.68, 0.68), p.call(0.5, 0.82), p.call(0.32, 0.68), p.call(0.28, 0.4)]), Color(0.12, 0.08, 0.1))
+			var star := PackedVector2Array()
+			for i: int in 10:
+				var r := 0.17 if i % 2 == 0 else 0.07
+				var ang := -PI * 0.5 + i * PI / 5.0
+				star.append(p.call(0.5 + cos(ang) * r, 0.56 + sin(ang) * r))
+			draw_colored_polygon(star, tint)
+			draw_colored_polygon(PackedVector2Array([p.call(0.3, 0.2), p.call(0.38, 0.04), p.call(0.5, 0.16), p.call(0.62, 0.04), p.call(0.7, 0.2)]), tint.lightened(0.2))
+			draw_line(p.call(0.06, 0.42), p.call(0.18, 0.5), tint, w * 1.6, true)
+			draw_line(p.call(0.94, 0.42), p.call(0.82, 0.5), tint, w * 1.6, true)
+		"chest":
+			draw_rect(Rect2(p.call(0.12, 0.44), Vector2(0.76, 0.42) * s), tint.darkened(0.25))
+			draw_colored_polygon(PackedVector2Array([p.call(0.12, 0.44), p.call(0.2, 0.22), p.call(0.8, 0.22), p.call(0.88, 0.44)]), tint)
+			draw_rect(Rect2(p.call(0.12, 0.42), Vector2(0.76, 0.08) * s), tint.lightened(0.25))
+			draw_rect(Rect2(p.call(0.43, 0.44), Vector2(0.14, 0.18) * s), Color(1.0, 0.85, 0.3))
+			for i: int in 3:
+				draw_circle(p.call(0.3 + i * 0.2, 0.14 - (0.04 if i == 1 else 0.0)), s * 0.035, Color(1, 1, 0.8, 0.9))
+		"trophy", "ranking":
+			draw_colored_polygon(PackedVector2Array([p.call(0.24, 0.14), p.call(0.76, 0.14), p.call(0.7, 0.44), p.call(0.5, 0.58), p.call(0.3, 0.44)]), tint)
+			draw_arc(p.call(0.24, 0.3), s * 0.12, PI * 0.5, PI * 1.5, 12, tint, w, true)
+			draw_arc(p.call(0.76, 0.3), s * 0.12, -PI * 0.5, PI * 0.5, 12, tint, w, true)
+			draw_rect(Rect2(p.call(0.44, 0.56), Vector2(0.12, 0.18) * s), tint.darkened(0.2))
+			draw_rect(Rect2(p.call(0.3, 0.74), Vector2(0.4, 0.12) * s), tint)
+			draw_colored_polygon(PackedVector2Array([p.call(0.5, 0.2), p.call(0.54, 0.3), p.call(0.5, 0.4), p.call(0.46, 0.3)]), Color(1, 1, 1, 0.55))
 		"weapon":
 			draw_line(p.call(0.24, 0.76), p.call(0.8, 0.2), tint, w * 1.8, true)
 			draw_line(p.call(0.18, 0.58), p.call(0.42, 0.82), tint, w * 1.6, true)

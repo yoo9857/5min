@@ -1,58 +1,101 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_prepass_alpha, shadows_disabled;
 
+// The moving cels have different amounts of padding. Use the original 284 x 448
+// painting as a common canvas, including during the cannon's 660 px fire cels.
 uniform sampler2D sprite_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 grade : source_color = vec4(0.93, 0.91, 0.85, 1.0);
-uniform vec4 energy_color : source_color = vec4(1.0, 0.62, 0.20, 1.0);
-uniform vec4 flash_color : source_color = vec4(1.0, 0.92, 0.72, 1.0);
-uniform float surge_pos = 0.2;
-uniform float surge_amp = 0.0;
-uniform float surge_glow = 0.0;
-uniform float lean = 0.0;
-uniform float kick_x = 0.0;
-uniform float hop_y = 0.0;
-uniform float flash = 0.0;
-uniform float alpha_mult = 1.0;
+uniform vec4 energy_color : source_color;
+uniform int kind;
+uniform float height;
+uniform float facing = 1.0;
+uniform float charge;
+uniform float recoil;
+uniform float flash;
+uniform float glow;
+uniform float clock_sec;
+uniform float lift_px;
+uniform float reload;
+varying vec2 px;
 
 void vertex() {
-	float h = clamp(1.0 - UV.y, 0.0, 1.0);
-	float band = exp(-pow((h - surge_pos) / 0.16, 2.0));
-	float bulge = 1.0 + band * surge_amp;
-	float sx = length(MODEL_MATRIX[0].xyz);
-	float sy = length(MODEL_MATRIX[1].xyz);
-	vec2 local_xy = vec2(VERTEX.x * sx * bulge, VERTEX.y * sy);
-	local_xy.x += lean * h * h * sy * 2.1 + kick_x;
-	local_xy.y += hop_y;
-	vec3 origin_view = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
-	vec3 view_pos = origin_view + vec3(local_xy.x, local_xy.y, 0.0);
-	POSITION = PROJECTION_MATRIX * vec4(view_pos, 1.0);
+	px = vec2(142.0 + sign(VERTEX.x) * 171.0, UV.y * 448.0);
+	vec3 foot = MODELVIEW_MATRIX[3].xyz;
+	vec2 offset = vec2(px.x - 142.0, 448.0 - px.y) * (height / 448.0);
+	POSITION = PROJECTION_MATRIX * vec4(foot + vec3(offset, 0.0), 1.0);
+}
+
+float spot(vec2 p, vec2 center, vec2 size) {
+	vec2 d = (p - center) / size;
+	return max(0.0, 1.0 - dot(d,d));
+}
+
+vec4 painted(vec2 p) {
+	vec4 c = texture(sprite_tex, p / vec2(284.0, 448.0));
+	c.a *= step(0.0,p.x) * step(p.x,284.0);
+	return c;
 }
 
 void fragment() {
-	vec4 tex = texture(sprite_tex, UV);
-	if (tex.a < 0.05) {
-		discard;
+	vec2 p = px;
+	float light = 0.0;
+	float glint = 0.0;
+	float bolt_hide = 0.0;
+	if (kind == 0) {
+		// The bow sits on the upper platform. The pennant, pillars and foot never move.
+		if (facing < 0.0 && p.y < 234.0) { p.x = 240.0 - p.x; }
+		float bow = smoothstep(121.0, 183.0, p.x) * smoothstep(122.0, 150.0, p.y)
+			* (1.0 - smoothstep(212.0, 243.0, p.y));
+		p += vec2(1.0,0.49) * bow * (charge * 7.0 + recoil * 12.0);
+		float string = spot(p,vec2(209.0,195.0),vec2(59.0,32.0));
+		p.x += string * (charge * 8.0 - recoil * 4.0);
+		bolt_hide = reload * smoothstep(221.0,233.0,p.x) * smoothstep(185.0,201.0,p.y);
+		light = spot(p,vec2(221.0,190.0),vec2(83.0,53.0)) * (0.16 * charge + flash * 0.39);
+		glint = spot(p,vec2(246.0,209.0),vec2(18.0,12.0)) * charge;
+	} else if (kind == 1) {
+		// Only the carriage rocks. The parapet hides the bottom of the moving assembly.
+		if (facing < 0.0 && p.y < 267.0) { p.x = 284.0 - p.x; }
+		float tube = smoothstep(101.0,204.0,p.x) * (1.0 - smoothstep(189.0,220.0,p.y));
+		p += tube * vec2(18.0 * recoil, 6.0 * charge + 8.0 * recoil);
+		light = spot(p,vec2(227.0,174.0),vec2(93.0,82.0)) * (charge * 0.10 + 0.55 * flash);
+		glint = spot(p,vec2(229.0,178.0),vec2(15.0,21.0)) * (charge * 0.55 + flash);
+	} else if (kind == 2) {
+		// The crystal floats between two stationary gold brackets.
+		float gem = (1.0 - smoothstep(31.0,40.0,abs(p.x - 148.0))) * (1.0 - smoothstep(99.0,115.0,p.y));
+		p.y += gem * lift_px;
+		float facet = spot(p,vec2(147.0,59.0),vec2(42.0,65.0));
+		float wave = max(0.0,cos(p.y * 0.033 + clock_sec * 11.0));
+		glint = facet * glow * (0.39 + 0.29 * wave);
+		light = glow * (0.30 * facet + 0.18 * wave * (1.0 - smoothstep(300.0,375.0,p.y)));
+	} else if (kind == 3) {
+		float ice = spot(p,vec2(148.0,112.0),vec2(98.0,98.0));
+		p.y += lift_px * ice * (1.0 - smoothstep(12.0,51.0,abs(p.x - 148.0)));
+		float band = 1.0 - smoothstep(0.0,21.0,abs(p.y + 0.51*p.x - (309.0 - 194.0*charge)));
+		glint = ice * (0.73*flash + band*charge);
+		light = glow * (0.43*ice + 0.18*spot(p,vec2(148.0,204.0),vec2(103.0,75.0)));
+	} else {
+		float water = spot(p,vec2(166.0,297.0),vec2(58.0,112.0));
+		float streak = sin(p.y * 0.115 - clock_sec * 10.0 + p.x * 0.04);
+		p.x += water * streak * (1.0 + glow*2.0);
+		glint = spot(p,vec2(150.0,162.0),vec2(39.0,31.0))*glow * 0.72;
+		light = water * (0.42 + 0.14*streak) * (0.16 + glow);
 	}
-	vec3 col = tex.rgb * grade.rgb;
-	float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-	float ink_keep = smoothstep(0.06, 0.24, luma);
-	if (surge_glow > 0.005) {
-		float h = clamp(1.0 - UV.y, 0.0, 1.0);
-		float band = exp(-pow((h - surge_pos) / 0.14, 2.0));
-		vec2 px = vec2(dFdx(UV.x), dFdy(UV.y)) * 3.0;
-		float inner_a = min(
-			min(texture(sprite_tex, UV + vec2(px.x, 0.0)).a, texture(sprite_tex, UV - vec2(px.x, 0.0)).a),
-			min(texture(sprite_tex, UV + vec2(0.0, px.y)).a, texture(sprite_tex, UV - vec2(0.0, px.y)).a)
-		);
-		float rim = 1.0 - smoothstep(0.15, 0.85, inner_a);
-		float power = band * surge_glow;
-		col = mix(col, energy_color.rgb * 1.38, clamp(power * (0.34 * ink_keep + 0.52 * rim), 0.0, 0.78));
-		col += energy_color.rgb * power * (0.28 * ink_keep + 0.45 * rim);
-	}
-	if (flash > 0.005) {
-		col = mix(col, flash_color.rgb * 1.25, clamp(flash * 0.44 * ink_keep, 0.0, 0.55));
-		col += flash_color.rgb * flash * 0.22 * ink_keep;
-	}
-	ALBEDO = col;
-	ALPHA = tex.a * alpha_mult;
+	vec4 tex = painted(p);
+	tex.a *= 1.0 - bolt_hide;
+	if (tex.a < 0.035) { discard; }
+	vec3 c = tex.rgb * grade.rgb;
+	float value = max(max(c.r,c.g),c.b);
+	float ink = smoothstep(0.035,0.29,value);
+	// Shaded stone at grass level, warm sun on the upper edges.
+	float base = smoothstep(357.0,444.0,p.y);
+	c *= mix(vec3(1.01,1.0,0.98),vec3(0.70,0.77,0.64),base);
+	c += vec3(0.016,0.028,0.005) * base * ink;
+	float pigment = 1.0;
+	if (kind == 2) { pigment = smoothstep(0.03,0.35,c.r - c.g); }
+	if (kind == 3) { pigment = smoothstep(0.02,0.26,c.b - c.r); }
+	if (kind == 4) { pigment = smoothstep(0.04,0.36,c.g - c.r); }
+	c += energy_color.rgb * light * ink * (0.16 + 0.84*pigment);
+	c += mix(energy_color.rgb,vec3(1.0,0.96,0.83),0.60) * glint * (kind == 1 ? 1.0 : ink);
+	ALBEDO = c;
+	ALPHA = tex.a;
 }

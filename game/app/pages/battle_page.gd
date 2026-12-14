@@ -7,6 +7,8 @@ extends Control
 
 signal start_requested
 signal notice_requested(text: String)
+## 왼쪽 바로 가기 [랭킹]
+signal ranking_requested
 
 const FALLBACK_ART := "res://art/ui/lobby_bg.jpg"
 const START_HEIGHT := 108.0
@@ -38,11 +40,24 @@ const PIP_SIZE := 18.0
 ## 위협 칸 수를 정하는 체력 배수 범위 (이 값에서 다 찬다)
 const PIP_FULL_HP := 2.0
 const SPRITE_DIR := "res://art/sprites/"
+## 지도 양옆의 바로 가기 (왼쪽 3 · 오른쪽 3). 아직 내용이 없는 것은 누르면 "준비 중" 안내
+const SIDE_LEFT: Array[String] = ["attendance", "invite", "event", "ranking"]
+const SIDE_RIGHT: Array[String] = ["daily", "endless", "mail"]
+const SIDE_CELL := 92.0
+const SIDE_BADGE_SIZE := 78.0
+const SIDE_ICON := 50.0
+const SIDE_LABEL_HEIGHT := 28.0
+const SIDE_FONT := 15
+const SIDE_GAP := 14
+const SIDE_BADGE := Color(0.16, 0.13, 0.3, 0.92)
+const SIDE_PILL := Color(0.08, 0.07, 0.14, 0.92)
 
 var start_button: Button
 var chapter_id := ""
 var stage_id := ""
 var stage_map: StageMap
+## 지도 양옆 바로 가기 단추 (id → Button)
+var side_buttons: Dictionary = {}
 var _hero_name := ""
 var _tag: Label
 var _title: Label
@@ -82,7 +97,15 @@ func _ready() -> void:
 	_track = StarTrack.new()
 	_track.chest_claimed.connect(_on_chest_claimed)
 	col.add_child(_track)
-	col.add_child(_map_frame())
+	var map_row := HBoxContainer.new()
+	map_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_row.add_theme_constant_override("separation", SIDE_GAP)
+	map_row.add_child(_side_column(SIDE_LEFT))
+	var map := _map_frame()
+	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	map_row.add_child(map)
+	map_row.add_child(_side_column(SIDE_RIGHT))
+	col.add_child(map_row)
 	col.add_child(_stage_card())
 	start_button = UiTheme.button("", START_HEIGHT)
 	start_button.add_theme_font_size_override("font_size", UiTheme.HEADING_SIZE + 6)
@@ -460,3 +483,47 @@ func _stage_card() -> Control:
 		_fill_card())
 	foot.add_child(_story_button)
 	return card
+
+
+## 지도 옆 세로 한 줄: 둥근 배지(아이콘) + 아래 이름표 알약. 테두리 칸 없이 배경 위에 띄운다
+func _side_column(ids: Array[String]) -> Control:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", SIDE_GAP)
+	for id: String in ids:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.flat = true
+		b.custom_minimum_size = Vector2(SIDE_CELL, SIDE_CELL + SIDE_LABEL_HEIGHT * 0.5)
+		b.tooltip_text = T.t("side.%s" % id)
+		var badge := Panel.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_theme_stylebox_override("panel", UiTheme.box(SIDE_BADGE, UiTheme.GOLD_DARK, 4, 0, int(SIDE_BADGE_SIZE * 0.5)))
+		badge.size = Vector2(SIDE_BADGE_SIZE, SIDE_BADGE_SIZE)
+		badge.position = Vector2((SIDE_CELL - SIDE_BADGE_SIZE) * 0.5, 0)
+		b.add_child(badge)
+		var icon := IconView.create(id, SIDE_ICON, UiTheme.GOLD)
+		icon.position = Vector2((SIDE_BADGE_SIZE - SIDE_ICON) * 0.5, (SIDE_BADGE_SIZE - SIDE_ICON) * 0.5)
+		icon.size = Vector2(SIDE_ICON, SIDE_ICON)
+		badge.add_child(icon)
+		var pill := PanelContainer.new()
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pill_style := UiTheme.box(SIDE_PILL, UiTheme.GOLD_DARK, 2, 2, int(SIDE_LABEL_HEIGHT * 0.5))
+		pill_style.content_margin_left = 6
+		pill_style.content_margin_right = 6
+		pill.add_theme_stylebox_override("panel", pill_style)
+		pill.size = Vector2(SIDE_CELL, SIDE_LABEL_HEIGHT)
+		pill.position = Vector2(0, SIDE_BADGE_SIZE - SIDE_LABEL_HEIGHT * 0.5)
+		b.add_child(pill)
+		var caption := UiTheme.label(T.t("side.%s" % id), SIDE_FONT)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.clip_text = true
+		caption.add_theme_constant_override("outline_size", 4)
+		caption.add_theme_color_override("font_outline_color", Color.BLACK)
+		pill.add_child(caption)
+		if id == "ranking":
+			b.pressed.connect(func() -> void: ranking_requested.emit())
+		else:
+			b.pressed.connect(func() -> void: notice_requested.emit(T.t("side.soon", [T.t("side.%s" % id)])))
+		column.add_child(b)
+		side_buttons[id] = b
+	return column

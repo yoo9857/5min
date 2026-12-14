@@ -1,5 +1,5 @@
 {
-  "source_md5": "b6acc5b00dd85ba80cd2fe6aa77eab96",
+  "source_md5": "f581c7738111997466feb48ec160e2c2",
   "source": "portraits/lancer.png",
   "fist": 32,
   "anchors": {
@@ -367,8 +367,8 @@
       "behind": true,
       "weapon_flip": true,
       "shoulder": [
-        104.97,
-        203.38
+        123.27,
+        190.57
       ],
       "left": true,
       "arm_back": true
@@ -386,8 +386,8 @@
         0.4736842105263158
       ],
       "shoulder": [
-        104.97,
-        203.38
+        123.27,
+        190.57
       ],
       "left": true,
       "arm_back": true
@@ -1502,6 +1502,18 @@
   },
   "arm": {
     "bias": 3.06,
+    "weight": 1.16,
+    "lift": 8,
+    "follow": 3,
+    "hit": 2,
+    "release": [
+      0,
+      0.39682539682539686,
+      0.6825396825396826,
+      1
+    ],
+    "return_ratio": 1.6578947368421053,
+    "draw_back": 18,
     "sleeve": {
       "start": [
         33,

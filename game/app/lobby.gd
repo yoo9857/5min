@@ -32,11 +32,15 @@ const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
 const CHIP_ICON := 30.0
 ## 상단 칩: 테두리 그림 안쪽으로 내용을 들이는 여백(양옆) · 재화 칩 너비 (가장 긴 표기 "999.9K" 가 들어가는 폭)
-const CHIP_PAD_X := 20.0
-const CHIP_WIDTH := 178.0
+const CHIP_PAD_X := 12.0
+const CHIP_WIDTH := 152.0
 ## 설정 단추: 가장 짧은 너비 · 글자 양옆 여백 (언어에 따라 글자 길이가 달라져도 테두리 안에)
 const GEAR_MIN_WIDTH := 104.0
 const GEAR_PAD_X := 30.0
+## 프로필 칩 얼굴: 초상 캔버스에서 두 눈 가운데로 자르는 정사각 크기(px) · 눈이 오는 높이 비율
+const AVATAR_CROP_PX := 150.0
+const AVATAR_EYE_SHARE := 0.52
+const AVATAR_SIZE := 44.0
 ## 설정 창이 페이지 안의 겹쳐 그린 것(용사 그림의 무기 · 모자 층)보다 위에 오게
 const OVERLAY_Z := 100
 const SETTING_CONTROL_WIDTH := 250.0
@@ -53,8 +57,15 @@ var _tower_page: TowerPage
 var _weapon_page: WeaponPage
 var _character_page: CharacterPage
 var _gacha_page: GachaPage
+## [상점] 탭 = 뽑기 + 패키지 (뽑기는 _gacha_page 로 그대로 부른다)
+var _shop_page: ShopPage
 var _page_host: Control
 var _settings: Control
+var _ranking: RankingSheet
+## 왼쪽 위 프로필 칩: 출전 용사 얼굴 + 닉네임 (깬 스테이지 / 전체)
+var _avatar: TextureRect
+## 평생 VIP 를 샀으면 닉네임 옆에 VIP 방패
+var _vip_tag: IconView
 var _notice: Label
 var _notice_t := 0.0
 var _progress_label: Label
@@ -88,6 +99,10 @@ func _ready() -> void:
 	_build_nav()
 	_settings = _build_settings()
 	add_child(_settings)
+	_ranking = RankingSheet.new()
+	_ranking.visible = false
+	_ranking.z_index = OVERLAY_Z
+	add_child(_ranking)
 	_notice = UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.GOLD)
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.anchor_top = 0.16
@@ -160,18 +175,23 @@ func _build_pages() -> void:
 	_battle_page = BattlePage.new()
 	_battle_page.start_requested.connect(_on_start)
 	_battle_page.notice_requested.connect(show_notice)
+	_battle_page.ranking_requested.connect(func() -> void: _ranking.open())
 	_tower_page = TowerPage.new()
 	_weapon_page = WeaponPage.new()
 	_weapon_page.weapon_equipped.connect(_on_weapon_equipped)
 	_weapon_page.notice_requested.connect(show_notice)
-	_gacha_page = GachaPage.new()
-	_gacha_page.notice_requested.connect(show_notice)
-	_gacha_page.free_changed.connect(_refresh_gacha_badge)
-	_pages = { "character": _character_page, "battle": _battle_page, "tower": _tower_page, "weapon": _weapon_page, "gacha": _gacha_page }
+	_shop_page = ShopPage.new()
+	_shop_page.notice_requested.connect(show_notice)
+	_shop_page.purchased.connect(func(_id: String) -> void:
+		_refresh_wallet()
+		_refresh_vip())
+	_pages = { "character": _character_page, "battle": _battle_page, "tower": _tower_page, "weapon": _weapon_page, "gacha": _shop_page }
 	for tab: Dictionary in TABS:
 		var page: Control = _pages[tab["id"]]
 		page.visible = false
 		_page_host.add_child(page)
+	_gacha_page = _shop_page.gacha
+	_gacha_page.free_changed.connect(_refresh_gacha_badge)
 
 
 ## 하단 탭바: 다섯 칸을 같은 너비로 나눈 돌 칸. 고른 칸은 금테 칸 그림(tab_cell_active)으로 밝아지고 아이콘이 커지며 위로
@@ -265,7 +285,7 @@ func _build_top_bar() -> void:
 	bar.offset_right = -20
 	bar.offset_top = float(_safe["top"]) + 14
 	bar.offset_bottom = bar.offset_top + TOP_BAR_HEIGHT - 20
-	bar.add_theme_constant_override("separation", 12)
+	bar.add_theme_constant_override("separation", 8)
 	add_child(bar)
 	var badge := PanelContainer.new()
 	var badge_style := UiTheme.skin_or("chip", UiTheme.box(UiTheme.PANEL, UiTheme.PANEL_EDGE, 3, 8, 36))
@@ -276,22 +296,23 @@ func _build_top_bar() -> void:
 	var badge_row := HBoxContainer.new()
 	badge_row.add_theme_constant_override("separation", 8)
 	badge.add_child(badge_row)
-	var flag := TextureRect.new()
-	flag.texture = StoryArt.tex("flag_clear")
-	flag.custom_minimum_size = Vector2(CHIP_ICON, CHIP_ICON)
-	flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	if flag.texture != null:
-		badge_row.add_child(flag)
-	else:
-		flag.free()
-		badge_row.add_child(IconView.create("character", CHIP_ICON, UiTheme.ACCENT))
-	_progress_label = UiTheme.label(progress_text(), UiTheme.SMALL_SIZE)
+	_avatar = TextureRect.new()
+	_avatar.custom_minimum_size = Vector2(AVATAR_SIZE, AVATAR_SIZE)
+	_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	badge_row.add_child(_avatar)
+	_progress_label = UiTheme.label(badge_text(), UiTheme.SMALL_SIZE)
+	_progress_label.clip_text = true
+	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_progress_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_progress_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	badge_row.add_child(_progress_label)
+	_vip_tag = IconView.create("vip", CHIP_ICON + 4, UiTheme.GOLD)
+	_vip_tag.tooltip_text = T.t("shop.vip.name")
+	badge_row.add_child(_vip_tag)
+	_refresh_vip()
+	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(badge)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(spacer)
 	_coin_label = _currency_chip(bar, "coin", UiTheme.GOLD)
 	_gem_label = _currency_chip(bar, "gem", Color(0.95, 0.5, 1.0))
 	var gear := UiTheme.button(T.t("top.settings"), 56)
@@ -302,14 +323,14 @@ func _build_top_bar() -> void:
 	bar.add_child(gear)
 
 
-## 재화 칩: 아이콘 + 숫자 + [+](뽑기·상점 탭으로)
+## 재화 칩: 아이콘 + 숫자 + [+](상점 탭의 [재화]로)
 func _currency_chip(bar: HBoxContainer, kind: String, color: Color) -> Label:
 	var chip := Button.new()
 	chip.focus_mode = Control.FOCUS_NONE
 	chip.add_theme_stylebox_override("normal", UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.45), UiTheme.PANEL_EDGE, 2, 6, 28)))
 	chip.add_theme_stylebox_override("hover", UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.55), color, 2, 6, 28), UiTheme.HOVER_TINT))
 	chip.add_theme_stylebox_override("pressed", UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.65), color, 2, 6, 28), UiTheme.PRESSED_TINT))
-	chip.pressed.connect(select_tab.bind("gacha"))
+	chip.pressed.connect(open_currency_shop)
 	bar.add_child(chip)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -410,6 +431,8 @@ func _build_settings() -> Control:
 	_settings_section(box, "settings.display")
 	_settings_toggle(box, "settings.fps", "smooth_fps")
 	_settings_toggle(box, "settings.damage_numbers", "damage_numbers")
+	if Profile.has_perk("speed_x2"):
+		_settings_toggle(box, "settings.battle_speed_x2", "battle_speed_x2")
 	_settings_section(box, "settings.controls")
 	_settings_toggle(box, "settings.vibration", "vibration")
 	_settings_section(box, "settings.language")
@@ -489,7 +512,7 @@ func _on_reset_pressed(button: Button) -> void:
 	button.text = T.t("settings.reset")
 	Profile.reset_story()
 	_battle_page.refresh()
-	_progress_label.text = progress_text()
+	_progress_label.text = badge_text()
 	_settings.visible = false
 	show_notice(T.t("settings.reset_done"))
 
@@ -500,6 +523,7 @@ func _select_class(id: String) -> void:
 	_character_page.mark_selected(id)
 	_battle_page.show_hero(id)
 	_weapon_page.refresh()
+	_refresh_avatar(id)
 	if id != str(Profile.data.get("selected_class", "")):
 		Profile.select_class(id)
 
@@ -540,6 +564,25 @@ func _notification(what: int) -> void:
 
 
 ## 상단 왼쪽 칩: 지금 챕터에서 깬 스테이지 수 / 전체 (예: 4 / 10)
+## 프로필 칩 글: 닉네임만
+static func badge_text() -> String:
+	return Profile.nickname()
+
+
+## 상단 재화 칩 [+]: 상점 탭을 [재화] 칸으로 연다
+func open_currency_shop() -> void:
+	select_tab("gacha")
+	_shop_page.show_section("currency")
+
+
+func _refresh_vip() -> void:
+	_vip_tag.visible = Profile.has_perk("no_ads")
+
+
+func _refresh_avatar(class_id: String) -> void:
+	_avatar.texture = HeroLook.face(class_id, AVATAR_CROP_PX, AVATAR_EYE_SHARE)
+
+
 static func progress_text() -> String:
 	var chapter := str((GameDB.stages.get(Profile.current_stage(), {}) as Dictionary).get("chapter", ""))
 	var ids := GameDB.stage_ids(chapter)

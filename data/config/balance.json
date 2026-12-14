@@ -62,5 +62,10 @@
 		"stat_per_level": { "weapon": { "damage": 0.05 }, "character": { "damage": 0.04, "max_hp": 0.06 } },
 		"unlock": [0, 3] },
 	"hero_skills": { "_comment": "무기 · 용사 자동 스킬 (game/battle/skill_runner.gd). low_hp_lock_sec = 체력이 낮을 때 발동하는 스킬이 다시 발동하기까지(초)", "low_hp_lock_sec": 20 },
-	"revive": { "window_sec": 15, "channel_sec": 2, "hp_ratio": 0.4, "invuln_sec": 2 }
+	"revive": { "window_sec": 15, "channel_sec": 2, "hp_ratio": 0.4, "invuln_sec": 2 },
+	"shop": {
+		"_comment": "상점 (로비 [상점] 탭). test_purchase: 구매 단추가 결제 없이 바로 지급 (스토어 결제를 붙이기 전 테스트판). battle_speed: 2배속 혜택의 전투 시간 배율",
+		"test_purchase": true,
+		"battle_speed": 2.0
+	}
 }

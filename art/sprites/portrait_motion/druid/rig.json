@@ -1,5 +1,5 @@
 {
-  "source_md5": "9b8c0e28dfcf6f3d2256fa3c8edcbf6d",
+  "source_md5": "e3c36705a8c5f132fec205821f4d0b1f",
   "source": "portraits/druid.png",
   "fist": 32,
   "anchors": {
@@ -1502,6 +1502,17 @@
   },
   "arm": {
     "bias": 17.4,
+    "weight": 0.86,
+    "lift": 19,
+    "follow": 7,
+    "hit": 2,
+    "release": [
+      0,
+      0.38095238095238093,
+      0.6825396825396826,
+      1
+    ],
+    "return_ratio": 1.6578947368421053,
     "sleeve": {
       "start": [
         33,
