@@ -1,16 +1,22 @@
 ## 랭킹 창 (로비 상단 트로피 단추): 모드 칩(이야기 · 무한 모드) + 내 기록 표 + 순위 자리.
-## 온라인 순위는 아직 없다 → 순위 자리에 안내 한 줄만. 무한 모드는 만들기 전까지 "준비 중".
+## 순위: 서버가 있으면(Backend http) 위에서 BOARD_ROWS 명 + 내 순위, 없으면 안내 한 줄. 무한 모드는 만들기 전까지 "준비 중".
 class_name RankingSheet
 extends ColorRect
 
 const MODES: Array[String] = ["story", "endless"]
 const PANEL_WIDTH := 600.0
 const ROW_HEIGHT := 58.0
+const BOARD_ROWS := 10
+const BOARD_ROW_HEIGHT := 40.0
 
 var _mode := "story"
 var _chips: Dictionary = {}
 var _rows: VBoxContainer
 var _board_note: Label
+## 서버 순위 줄 (이야기 = 별 순위)
+var _board: VBoxContainer
+## 지금 기다리는 순위 요청 번호 (창을 다시 열면 앞의 응답은 버린다)
+var _ask := 0
 
 
 func _ready() -> void:
@@ -54,6 +60,9 @@ func _ready() -> void:
 	_board_note = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "dim")
 	_board_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_board_note)
+	_board = VBoxContainer.new()
+	_board.add_theme_constant_override("separation", 2)
+	box.add_child(_board)
 	var close := UiTheme.button(T.t("settings.close"), 76)
 	close.pressed.connect(func() -> void: visible = false)
 	box.add_child(close)
@@ -89,10 +98,59 @@ func show_mode(mode_id: String) -> void:
 		_row(T.t("ranking.best_time"), clock(Profile.stat("best_sec")))
 		_row(T.t("ranking.wins"), "%d / %d" % [int(Profile.stat("wins")), int(Profile.stat("plays"))])
 		_row(T.t("ranking.kills"), "%d" % int(Profile.stat("total_kills")))
-		_board_note.text = T.t("ranking.board_offline")
+		_load_board("stars")
 	else:
 		_row(T.t("ranking.endless_best"), "—")
+		_clear_board()
 		_board_note.text = T.t("ranking.endless_soon")
+
+
+## 순위 줄들 (테스트 · verify 가 본다): [왼쪽 글, 오른쪽 글]
+func board_rows() -> Array:
+	var out := []
+	for row: Node in _board.get_children():
+		out.append([(row.get_child(0) as Label).text, (row.get_child(1) as Label).text])
+	return out
+
+
+func _clear_board() -> void:
+	for child: Node in _board.get_children():
+		child.queue_free()
+		_board.remove_child(child)
+
+
+func _load_board(board: String) -> void:
+	_clear_board()
+	_ask += 1
+	var ask := _ask
+	_board_note.text = T.t("ranking.loading")
+	Backend.ranking(board, func(result: Dictionary) -> void:
+		if ask == _ask:
+			_show_board(result))
+
+
+func _show_board(result: Dictionary) -> void:
+	_clear_board()
+	if not bool(result["ok"]):
+		_board_note.text = T.t("ranking.board_offline") if str(result.get("error", "")) == Backend.ERR_OFFLINE else NetText.error(str(result["error"]))
+		return
+	var top: Array = result.get("top", [])
+	var me: Variant = result.get("me")
+	_board_note.text = T.t("ranking.empty") if top.is_empty() else (T.t("ranking.me", [int((me as Dictionary)["rank"])]) if me is Dictionary else "")
+	for raw: Variant in top.slice(0, BOARD_ROWS):
+		var entry: Dictionary = raw
+		var shown_name := str(entry.get("nickname", ""))
+		var line := HBoxContainer.new()
+		line.custom_minimum_size.y = BOARD_ROW_HEIGHT
+		var who := UiTheme.panel_label(T.t("ranking.row", [int(entry["rank"]), shown_name if shown_name != "" else T.t("profile.default_name")]),
+				UiTheme.SMALL_SIZE + 2, "accent" if bool(entry.get("me", false)) else "text")
+		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(who)
+		var score := UiTheme.panel_label("%d" % int(entry["score"]), UiTheme.SMALL_SIZE + 2)
+		score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(score)
+		_board.add_child(line)
 
 
 static func clock(sec: float) -> String:

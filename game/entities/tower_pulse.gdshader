@@ -6,6 +6,17 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 tint : source_color = vec4(0.4, 0.9, 1.0, 1.0);
 uniform bool frost = true;
+uniform bool on_target = false;
+uniform float pull = 0.0;
+
+void vertex() {
+	vec3 view = (MODELVIEW_MATRIX * vec4(VERTEX,1.0)).xyz;
+	if (on_target) {
+		vec3 foot = MODELVIEW_MATRIX[3].xyz;
+		view = foot - normalize(foot)*pull + vec3(VERTEX.x*1.70, VERTEX.y*1.40+0.53,0.0);
+	}
+	POSITION = PROJECTION_MATRIX * vec4(view,1.0);
+}
 
 float stroke(float distance_to_line, float width, float aa) {
 	return 1.0 - smoothstep(width - aa, width + aa, abs(distance_to_line));
@@ -78,9 +89,40 @@ vec4 blessing(float r, float angle, float radius, float t, float aa) {
 	return vec4(ink, opacity);
 }
 
-void fragment() {
-	float t = clamp(progress, 0.0, 1.0);
-	vec2 p = UV * 2.0 - 1.0;
+// Short facets at the feet, or two leaves drifting up past the boots.
+vec4 accent(vec2 p, float t) {
+	float side = sign(p.x);
+	float offset = step(0.0,side);
+	float k = clamp(t*1.20 - offset*0.10,0.0,1.0);
+	float fade = smoothstep(0.0,0.22,k)*(1.0-smoothstep(0.51,1.0,k));
+	float x = abs(p.x);
+	float y = 0.75-p.y;
+	if (frost) {
+		vec2 d = vec2(x-0.46-0.15*y,y);
+		d.y -= 0.088 + 0.09*offset;
+		float gem = abs(d.x)*2.9 + abs(d.y)*1.2;
+		float shard = abs(x-0.65-0.40*y)*3.5 + abs(y-0.06)*1.42;
+		float distance_ice = min(gem, shard+0.12);
+		float shape = 1.0-smoothstep(0.22,0.30,distance_ice+0.15*(1.0-fade));
+		float mist = 1.0-smoothstep(0.0,0.38,length(vec2(0.44-x,1.5*y)));
+		vec3 color = mix(tint.rgb,vec3(0.9,1.0,1.0),smoothstep(-0.03,0.012,d.x*side+0.12*d.y));
+		return vec4(color,fade*max(0.93*shape,0.43*mist));
+	}
+	vec2 d = vec2(x-0.51-0.14*sin(k*5.0),y-0.09-1.27*k);
+	float angle = 1.25-1.65*k;
+	vec2 leaf = mat2(vec2(cos(angle),-sin(angle)),vec2(sin(angle),cos(angle))) * d;
+	float size = 0.13 + 0.04*offset;
+	float shape = abs(leaf.y)*1.85 + leaf.x*leaf.x/size;
+	float mask = 1.0-smoothstep(size-0.026,size+0.026,shape);
+	vec2 s = abs(d+vec2(0.19,0.22));
+	float gleam = 1.0-smoothstep(0.06,0.13,max(s.x,s.y) + min(s.x,s.y)*3.0);
+	float vein = 1.0-smoothstep(0.0,0.027,abs(leaf.y));
+	float halo = 1.0-smoothstep(0.0,0.32,length(d));
+	vec3 color = mix(tint.rgb,vec3(1.0,0.91,0.27),max(gleam,max(vein,step(0.01,leaf.y)*0.58)));
+	return vec4(color,fade*max(max(mask,gleam),0.32*halo));
+}
+
+vec4 ripple(vec2 p, float t) {
 	float r = length(p);
 	float aa = clamp(fwidth(r) * 0.72, 0.003, 0.022);
 	float radius = mix(0.13, 0.98, t * (2.0 - t));
@@ -95,6 +137,18 @@ void fragment() {
 		wave = blessing(r, angle, radius, t, aa);
 	}
 	float fade = smoothstep(0.0, 0.13, t) * (1.0 - smoothstep(0.54, 1.0, t));
-	ALBEDO = wave.rgb;
-	ALPHA = wave.a * fade * tint.a;
+	return vec4(wave.rgb,wave.a * fade);
+}
+
+void fragment() {
+	float t = clamp(progress, 0.0, 1.0);
+	vec2 p = UV * 2.0 - 1.0;
+	vec4 fx;
+	if (on_target) {
+		fx = accent(p,t);
+	} else {
+		fx = ripple(p,t);
+	}
+	ALBEDO = fx.rgb;
+	ALPHA = fx.a * tint.a;
 }

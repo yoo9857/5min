@@ -18,6 +18,9 @@ const DAY_SEC := 86400.0
 
 ## 오늘 날짜를 이것으로 본다 ("" = 기기 날짜). 테스트 · 증거 도구가 시즌을 고정할 때 쓴다
 static var date_override := ""
+## 서버가 마지막으로 알려 준 오늘 (http 모드). 켜져 있으면 today() 는 서버 기준(UTC + day_offset_hours)으로 시계를 따라가되
+## 이 날보다 앞으로 가지 않는다 (게임을 켜 둔 채 자정이 지나도 출석 · 무료 뽑기가 열린다). "" = 기기 날짜
+static var server_day := ""
 
 
 static func config(pool: String) -> Dictionary:
@@ -152,8 +155,23 @@ static func any_free() -> bool:
 	return POOLS.any(func(pool: String) -> bool: return free_ready(pool))
 
 
+## 하루가 바뀔 때까지 남은 초: 서버 날짜를 쓰고 있으면 서버 기준(UTC + backend.day_offset_hours 자정), 아니면 기기 자정
+static func seconds_to_next_day() -> int:
+	if server_day != "":
+		var shifted := int(Time.get_unix_time_from_system()) + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
+		return int(DAY_SEC) - shifted % int(DAY_SEC)
+	var now := Time.get_time_dict_from_system()
+	return int(DAY_SEC) - (int(now["hour"]) * 3600 + int(now["minute"]) * 60 + int(now["second"]))
+
+
 static func today() -> String:
-	return date_override if date_override != "" else Time.get_date_string_from_system()
+	if date_override != "":
+		return date_override
+	if server_day != "":
+		var shifted := int(Time.get_unix_time_from_system()) + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
+		var computed := Time.get_date_string_from_unix_time(shifted)
+		return computed if computed > server_day else server_day
+	return Time.get_date_string_from_system()
 
 
 ## count 번 뽑는다 (기록하지 않는 순수 계산). pity = 지금까지 최고 등급이 안 나온 횟수. → { items: [{ item, rarity }], pity }

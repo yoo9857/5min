@@ -1,0 +1,25 @@
+{
+  "name": "5min-server",
+  "private": true,
+  "type": "module",
+  "description": "5분만 버텨! 게임 서버 (재화 · 뽑기 · 상점 · 강화 · 전투 보상 · 랭킹). docs/SERVER.md",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "fastify": "^5.12.9",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}

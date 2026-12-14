@@ -1,0 +1,8 @@
+id,order,kind,start,end,color,art
+# 이벤트 (로비 지도 옆 [이벤트], docs/SERVER.md). 이름 · 설명은 texts.csv event.<id>.name / .desc. 기간 start ~ end (그날 포함, 서버 날짜 YYYY-MM-DD)
+# kind: missions = 기간 동안 누적되는 미션 (event_missions.csv, 매일 초기화 없음) / login = 기간 안에 하루 한 번씩 받는 출석 (event_login.csv)
+# 지금 열린 뽑기 시즌(gacha_seasons.csv)은 여기 쓰지 않아도 이벤트 창에 카드로 나온다. 시작 전 balance events.preview_days 안이면 "D-n" 미리 보기
+# color: 배너 · 칩 색. art: art/gacha/<art>.jpg 배너 그림 (비우면 색 배너)
+frost_trial,1,missions,2026-12-01,2027-01-11,#7fd8ff,season_frost
+winter_login,2,login,2026-12-10,2027-01-11,#ff8fb3,free
+newyear_trial,3,missions,2026-12-28,2027-01-11,#ffc24a,pool_weapon

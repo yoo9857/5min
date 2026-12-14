@@ -123,6 +123,10 @@ func _draw() -> void:
 		"mail":
 			draw_rect(Rect2(p.call(0.12, 0.26), Vector2(0.76, 0.5) * s), tint)
 			draw_polyline(PackedVector2Array([p.call(0.12, 0.26), p.call(0.5, 0.56), p.call(0.88, 0.26)]), tint.darkened(0.45), w * 1.2, true)
+		"check":
+			draw_circle(p.call(0.5, 0.5), s * 0.46, Color(0.05, 0.2, 0.08, 0.85))
+			draw_circle(p.call(0.5, 0.5), s * 0.4, tint)
+			draw_polyline(PackedVector2Array([p.call(0.28, 0.52), p.call(0.44, 0.68), p.call(0.74, 0.34)]), Color.WHITE, w * 2.2, true)
 		"vip":
 			draw_colored_polygon(PackedVector2Array([p.call(0.5, 0.2), p.call(0.82, 0.34), p.call(0.76, 0.72), p.call(0.5, 0.92), p.call(0.24, 0.72), p.call(0.18, 0.34)]), tint)
 			draw_colored_polygon(PackedVector2Array([p.call(0.5, 0.3), p.call(0.72, 0.4), p.call(0.68, 0.68), p.call(0.5, 0.82), p.call(0.32, 0.68), p.call(0.28, 0.4)]), Color(0.12, 0.08, 0.1))

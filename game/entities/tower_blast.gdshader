@@ -56,12 +56,12 @@ vec4 bolt(vec2 p,float t) {
 	float stick = max(y - 0.049,abs(p.x+0.074) - 0.35);
 	float vane = max(max(-0.53 - p.x,p.x+0.26),y - 0.05 + (p.x+0.24)*0.24);
 	float outline = min(h,min(stick,vane));
-	float mask = 1.0-smoothstep(0.010-aa,0.010+aa,outline);
+	float mask = 1.0-smoothstep(0.018-aa,0.018+aa,outline);
 	vec3 wood = mix(vec3(0.20,0.069,0.012),vec3(0.88,0.53,0.18),smoothstep(-0.019,0.032,p.y));
 	vec3 steel = mix(vec3(0.27,0.27,0.25),vec3(0.98,0.92,0.70),smoothstep(-0.015,0.015,p.y));
 	vec3 paint = mix(wood,steel,1.0-smoothstep(-aa,aa,h));
-	paint = mix(paint,vec3(0.75,0.12,0.024),1.0-smoothstep(-aa,aa,vane));
-	paint = mix(paint,vec3(0.058,0.024,0.008),smoothstep(-0.034-aa,0.004+aa,outline));
+	paint = mix(paint,vec3(0.48,0.105,0.018),1.0-smoothstep(-aa,aa,vane));
+	paint = mix(paint,vec3(0.038,0.016,0.006),smoothstep(-0.036-aa,-0.006,outline));
 	float wind = (1.0-smoothstep(0.0,0.095,y)) * smoothstep(-0.98,-0.33,p.x) * (1.0-smoothstep(-0.3,0.09,p.x));
 	return vec4(mix(vec3(1.0,0.66,0.18),paint,mask),max(wind * (0.68 + 0.2*t),mask));
 }
@@ -71,17 +71,19 @@ void fragment() {
 	float t = clamp(progress,0.0,1.0);
 	float r = length(q);
 	vec4 fx = vec4(0.0);
-	vec3 warm = vec3(1.0,0.83,0.43);
+	vec3 warm = mix(tint.rgb,vec3(1.0,0.92,0.63),0.70);
 	if (mode == 0) {
 		fx = plume(q,t);
 	} else if (mode == 1) {
 		vec2 v = rot2(q,angle);
 		float b = length(v);
 		float edge = 1.0-smoothstep(0.32,0.36,b);
-		float light = 1.0-smoothstep(0.0,0.39,length(q - vec2(-0.11,0.13)));
-		vec3 iron = mix(vec3(0.022,0.014,0.018),vec3(0.28,0.25,0.22),light);
-		iron += vec3(0.54,0.38,0.19) * (1.0-smoothstep(0.038,0.091,length(q-vec2(-0.11,0.14))));
-		iron += vec3(0.64,0.19,0.013)*smoothstep(0.21,0.31,b)*(1.0-smoothstep(-0.31,0.03,v.x));
+		float light = length(q - vec2(-0.11,0.13));
+		vec3 iron = mix(vec3(0.026,0.017,0.014),vec3(0.11,0.09,0.081),1.0-smoothstep(0.20,0.295,light));
+		iron += vec3(0.18,0.15,0.11) * (1.0-smoothstep(0.10,0.18,light));
+		iron += warm * (1.0-smoothstep(0.041,0.079,length(q-vec2(-0.10,0.16))));
+		iron += vec3(0.71,0.18,0.018)*smoothstep(0.18,0.27,b)*(1.0-smoothstep(-0.28,0.06,v.x));
+		iron = mix(iron,vec3(0.021,0.009,0.005),smoothstep(0.26,0.31,b));
 		float tail = smoothstep(-1.0,-0.24,v.x)*(1.0-smoothstep(0.0,0.29,abs(v.y))) * step(v.x,0.0);
 		fx = vec4(mix(vec3(1.0,0.39,0.063),iron,edge),max(tail*0.7,edge));
 	} else if (mode == 2) {
@@ -104,7 +106,7 @@ void fragment() {
 		vec3 smoke_color = mix(vec3(0.28,0.20,0.15),vec3(0.94,0.79,0.58),smoothstep(-0.31,0.35,p.y));
 		fx = vec4(smoke_color,0.67*(1.0-smoothstep(-0.08,0.06,distance_puff))*(1.0-t));
 	} else if (mode == 6) {
-		fx = bolt(rot2(q,angle),t);
+		fx = bolt(rot2(q,angle) + vec2(0.38 * smoothstep(0.4,1.0,t),0.0),t);
 	} else {
 		vec2 p = rot2(q,angle);
 		float dash = abs(abs(p.y) - (0.06+t*0.14) - 0.07*p.x);

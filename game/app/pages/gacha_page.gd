@@ -46,6 +46,9 @@ var rates_button: Button
 var banner_buttons: Dictionary = {}
 var _pool := ""
 var _last_count := 1
+## 뽑기 요청이 Backend 에서 돌아오기를 기다리는 중 (또 누르지 못한다)
+var _waiting := false
+var _last_ok := false
 ## 첫 화면 ↔ 무대를 밀어서 바꿀지 (테스트 · 증거 도구는 꺼서 바로 바꾼다)
 var animate_switch := true
 var _rng := RandomNumberGenerator.new()
@@ -161,26 +164,38 @@ func select_pool(id: String) -> void:
 	_refresh()
 
 
-## 뽑는다 (연출 중이면 무시). 값이 모자라면 안내하고 false
+## 뽑는다: Backend 에 요청하고 돌아오면 연출 (연출 중 · 기다리는 중이면 무시).
+## 돌려줌: 거절되지 않았으면 true (local 은 바로 끝나므로 값이 모자라면 false)
 func pull(count: int) -> bool:
-	if reveal.is_playing() and not reveal.is_done():
+	if _waiting or (reveal.is_playing() and not reveal.is_done()):
 		return false
-	var result := Gacha.pull(_pool, count, _rng)
-	if str(result["error"]) != Gacha.OK:
+	_waiting = true
+	_last_ok = true
+	Backend.pull(_pool, count, _on_pulled.bind(_pool, count))
+	return _last_ok
+
+
+func waiting() -> bool:
+	return _waiting
+
+
+func _on_pulled(result: Dictionary, pool_id: String, count: int) -> void:
+	_waiting = false
+	if not bool(result["ok"]):
+		_last_ok = false
 		reveal.close()
 		Sfx.play("deny")
 		_nudge(one_button if count <= 1 else ten_button)
-		if str(result["error"]) == Gacha.ERR_SHORT:
-			notice_requested.emit(T.t("gacha.short." + Gacha.currency(_pool)))
+		var error := str(result.get("error", ""))
+		notice_requested.emit(T.t("gacha.short." + Gacha.currency(pool_id)) if error == Backend.ERR_SHORT else NetText.error(error))
 		_refresh()
-		return false
+		return
 	_last_count = count
 	var items: Array[Dictionary] = []
 	items.assign(result["items"])
 	_refresh()
-	reveal.play(_pool, items)
-	pulled.emit(_pool, items)
-	return true
+	reveal.play(pool_id, items)
+	pulled.emit(pool_id, items)
 
 
 func is_rates_open() -> bool:

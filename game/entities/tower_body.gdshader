@@ -16,6 +16,7 @@ uniform float glow;
 uniform float clock_sec;
 uniform float lift_px;
 uniform float reload;
+uniform vec3 reveal;
 varying vec2 px;
 
 void vertex() {
@@ -43,13 +44,24 @@ void fragment() {
 	float bolt_hide = 0.0;
 	if (kind == 0) {
 		// The bow sits on the upper platform. The pennant, pillars and foot never move.
-		if (facing < 0.0 && p.y < 234.0) { p.x = 240.0 - p.x; }
+		// The near corner is offset from the centre. Map the two spans onto
+		// one another where the arms meet the rail, keeping the finial centred.
+		float rail = max(226.0, 247.0 - abs(p.x - 120.0)*0.43);
+		if (facing < 0.0 && p.y < rail) {
+			float span = 1.0 + 0.35 * smoothstep(114.0,174.0,p.y);
+			float side = 120.0 - p.x;
+			float back = 120.0 + side * (side > 0.0 ? span : 1.0/span);
+			float post = smoothstep(218.0,226.0,p.y) * (1.0 - smoothstep(16.0,24.0,abs(side)));
+			p.x = mix(back,p.x,post);
+		}
 		float bow = smoothstep(121.0, 183.0, p.x) * smoothstep(122.0, 150.0, p.y)
 			* (1.0 - smoothstep(212.0, 243.0, p.y));
 		p += vec2(1.0,0.49) * bow * (charge * 7.0 + recoil * 12.0);
 		float string = spot(p,vec2(209.0,195.0),vec2(59.0,32.0));
 		p.x += string * (charge * 8.0 - recoil * 4.0);
-		bolt_hide = reload * smoothstep(221.0,233.0,p.x) * smoothstep(185.0,201.0,p.y);
+		float cut = max(0.0,p.x-216.0);
+		bolt_hide = reload * smoothstep(221.0,233.0,p.x) * smoothstep(187.0,198.0,p.y)
+			* (1.0-smoothstep(206.0+cut*0.55,211.0+cut*0.55,p.y));
 		light = spot(p,vec2(221.0,190.0),vec2(83.0,53.0)) * (0.16 * charge + flash * 0.39);
 		glint = spot(p,vec2(246.0,209.0),vec2(18.0,12.0)) * charge;
 	} else if (kind == 1) {
@@ -97,5 +109,10 @@ void fragment() {
 	c += energy_color.rgb * light * ink * (0.16 + 0.84*pigment);
 	c += mix(energy_color.rgb,vec3(1.0,0.96,0.83),0.60) * glint * (kind == 1 ? 1.0 : ink);
 	ALBEDO = c;
+	if (reveal.z > 0.0) {
+		vec2 local = vec2(px.x-142.0,448.0-px.y)/448.0;
+		vec2 d = (local - reveal.xy) * vec2(1.24,1.0);
+		tex.a *= 1.0 - 0.78*reveal.z*(1.0-smoothstep(0.09,0.38,length(d)));
+	}
 	ALPHA = tex.a;
 }

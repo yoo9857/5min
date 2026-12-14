@@ -1,0 +1,75 @@
+## 로비 창들(출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
+## 글이 긴 언어(영어 · 일본어)에서 칸을 넘치거나 잘리는지 본다. 세이브는 따로 (user://verify_sheets.json).
+extends Node
+
+const LANGS: Array[String] = ["ko", "en", "ja", "zh"]
+
+var _dir := ""
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_dir = "res://evidence/sheets_%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	Profile.unlock_all = true
+	Profile.open("user://verify_sheets.json")
+	Gacha.date_override = "2026-12-14"
+	for code: String in LANGS:
+		Profile.data = Profile.DEFAULTS.duplicate(true)
+		Profile.set_setting("language", code)
+		Profile.data["attendance"] = { "count": 2, "last_day": "" }
+		Profile.daily_bump("pull", 3)
+		Profile.daily_bump("battle", 1)
+		Profile.daily_bump("kills", 120)
+		Profile.daily_bump("win", 5)
+		Profile.ensure_welcome_mail()
+		Profile.add_local_mail("admin", { "ko": "점검 보상 안내", "en": "Maintenance reward", "ja": "メンテナンス報酬", "zh": "维护补偿" },
+				{ "ko": "점검 동안 기다려 주셔서 고마워요.", "en": "Thanks for waiting during maintenance!", "ja": "メンテナンス中お待ちいただきありがとうございます。", "zh": "感谢您在维护期间的耐心等待！" },
+				{ "gems": 300, "tickets": "weapon:2" })
+		var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+		lobby.enter({})
+		add_child(lobby)
+		await _wait(0.4)
+		lobby.open_attendance()
+		await _shot(code, "attendance")
+		lobby._attendance.visible = false
+		lobby.open_daily()
+		await _shot(code, "daily")
+		lobby._daily.visible = false
+		lobby.open_events("frost_trial")
+		await _shot(code, "event_missions")
+		lobby._events.select("winter_login")
+		await _shot(code, "event_login")
+		lobby._events.visible = false
+		lobby.open_mail()
+		await _shot(code, "mail")
+		lobby._mail.visible = false
+		lobby.open_invite()
+		lobby._invite._fill({ "code": "K7M2QH9X", "friends": 3, "list": [{ "nickname": "Dawnstar" }], "redeemed": false, "can_redeem": true, "max_friends": 50,
+				"milestones": GameDB.bal("invite.milestones", []), "invitee": GameDB.bal("invite.invitee", {}), "inviter": GameDB.bal("invite.inviter", {}) })
+		await _shot(code, "invite")
+		lobby._invite.visible = false
+		lobby.select_tab("gacha", false)
+		for section: String in ["special", "packages", "currency"]:
+			lobby._shop_page.show_section(section)
+			await _shot(code, "shop_" + section)
+		lobby.select_tab("battle", false)
+		lobby._ranking.open()
+		await _shot(code, "ranking")
+		lobby.queue_free()
+		await _wait(0.1)
+	Gacha.date_override = ""
+	print("sheets: ", ProjectSettings.globalize_path(_dir))
+	get_tree().quit(0)
+
+
+func _shot(code: String, label: String) -> void:
+	await _wait(0.35)
+	get_viewport().get_texture().get_image().save_png(_dir + "%s_%s.png" % [code, label])
+
+
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec).timeout

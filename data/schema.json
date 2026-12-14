@@ -853,6 +853,67 @@
 				}
 			}
 		},
+		"attendance": {
+			"output": "list",
+			"columns": {
+				"day": { "type": "int", "min": 1 },
+				"coins": { "type": "int", "min": 0 },
+				"gems": { "type": "int", "min": 0 },
+				"tickets": { "type": "string", "required": false, "default": "" },
+				"big": { "type": "bool" }
+			}
+		},
+		"missions": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"order": { "type": "int", "min": 1 },
+				"event": { "type": "enum", "values": ["attendance", "battle", "win", "kills", "gold", "pull", "enhance"] },
+				"goal": { "type": "int", "min": 1 },
+				"coins": { "type": "int", "min": 0 },
+				"gems": { "type": "int", "min": 0 },
+				"tickets": { "type": "string", "required": false, "default": "" },
+				"points": { "type": "int", "min": 0 }
+			}
+		},
+		"events": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"order": { "type": "int", "min": 1 },
+				"kind": { "type": "enum", "values": ["missions", "login"] },
+				"start": { "type": "string" },
+				"end": { "type": "string" },
+				"color": { "type": "color" },
+				"art": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"event_missions": {
+			"output": "list",
+			"columns": {
+				"event_id": { "type": "string" },
+				"id": { "type": "string" },
+				"order": { "type": "int", "min": 1 },
+				"event": { "type": "enum", "values": ["attendance", "battle", "win", "kills", "gold", "pull", "enhance"] },
+				"goal": { "type": "int", "min": 1 },
+				"coins": { "type": "int", "min": 0 },
+				"gems": { "type": "int", "min": 0 },
+				"tickets": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"event_login": {
+			"output": "list",
+			"columns": {
+				"event_id": { "type": "string" },
+				"day": { "type": "int", "min": 1 },
+				"coins": { "type": "int", "min": 0 },
+				"gems": { "type": "int", "min": 0 },
+				"tickets": { "type": "string", "required": false, "default": "" },
+				"big": { "type": "bool" }
+			}
+		},
 		"shop": {
 			"output": "map",
 			"key": "id",

@@ -18,3 +18,9 @@ art/gacha/raw/circle_ref.png.import
 
 # 옵시디언 개인 설정 (세계관 볼트)
 docs/world/.obsidian/
+
+# 게임 서버 (server/): 설치된 패키지 · 로컬 DB
+server/node_modules/
+server/.data/
+server/.env
+server/deploy/.env

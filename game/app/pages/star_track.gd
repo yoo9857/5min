@@ -81,7 +81,7 @@ func chest_at(index: int) -> Vector2:
 
 
 func refresh() -> void:
-	modulate.a = 1.0 if chapter_id != "" and Profile.chapter_open(chapter_id) else 0.0
+	modulate.a = 1.0 if chapter_id != "" and Profile.chapter_open(chapter_id) and total() > 0 else 0.0
 	_count.text = "%d / %d" % [Profile.total_stars(chapter_id), total()]
 	_count.position = Vector2(STAR + 6.0, 0.0)
 	_count.size = Vector2(COUNT_WIDTH, size.y)
@@ -94,12 +94,14 @@ func refresh() -> void:
 
 
 func _claim(index: int) -> void:
-	var coins := Profile.claim_chest(chapter_id, index)
-	if coins <= 0:
-		return
-	Sfx.play("supply")
-	refresh()
-	chest_claimed.emit(coins)
+	_buttons[index].disabled = true
+	Backend.claim_chest(chapter_id, index, func(result: Dictionary) -> void:
+		refresh()
+		var coins := int(result.get("coins", 0))
+		if not bool(result["ok"]) or coins <= 0:
+			return
+		Sfx.play("supply")
+		chest_claimed.emit(coins))
 
 
 func _process(delta: float) -> void:

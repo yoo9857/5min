@@ -2,6 +2,7 @@
 
   python tools/art/gen_parts.py process          # art/parts/raw/*.png → art/parts/<부품 id>.png (+ 무기는 방향별) + art/parts/parts.json
   python tools/art/gen_parts.py preview          # 모든 조합을 한 장에 합쳐 확인 (art/build/parts_preview.png)
+  node tools/art/parts_atlas.cjs                # 확장 시트 5장만 다시 임포트
 
 원본 시트 (tools/art/gen_image.py --kind sprites --style world 로 생성, 지시문은 art/parts/prompts.json):
   bases.png / bodies.png / runes.png : 한 줄에 3개 (tower_parts.csv 순서)
@@ -195,6 +196,10 @@ def process():
             mounts.append(mount_x(im))
         meta[pid] = {"slot": "weapon", "files": files, "dirs": DIRS, "size": sizes[0], "sizes": sizes, "mount_x": mounts,
                      "sit": round(ANCHORS["weapon"]["sit"] * sizes[0][0])}
+    expansion = json.loads((RAW / "expansion.json").read_text(encoding="utf-8"))
+    if set(meta) & set(expansion):
+        raise ValueError("확장 부품 ID가 기존 부품 ID와 중복됩니다.")
+    meta.update(expansion)
     (BASE / "parts.json").write_text(json.dumps(meta, ensure_ascii=False, indent="\t") + "\n", encoding="utf-8")
     print(f"부품 {len(meta)}개 → art/parts/ + parts.json")
 

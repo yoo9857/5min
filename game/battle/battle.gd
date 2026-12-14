@@ -221,6 +221,7 @@ func _start_battle(class_id: String) -> void:
 		return
 	_hud.close_modal()
 	_class_id = class_id
+	Backend.start_battle(stage_id)
 	var max_monsters := int(GameDB.bal("max_monsters", 200))
 
 	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, 40)
@@ -439,10 +440,10 @@ func _end(victory: bool, reason: String) -> void:
 		summary["stage"] = stage_id
 		var ratio := _circle.hp / maxf(1.0, _circle.max_hp) if _circle != null else 0.0
 		summary["circle_ratio"] = ratio
-		summary.merge(Profile.record_stage(stage_id, victory, stars_for(ratio)))
+		summary.merge(Profile.stage_outcome(stage_id, victory, stars_for(ratio)))
 		_cleared = stage_id if victory else ""
 	GameLog.info(TAG, "전투 종료 victory=%s %s" % [victory, str(summary)])
-	Profile.record_battle(victory, summary)
+	Backend.report_battle(stage_id, victory, summary, _on_reported)
 	if victory and _circle != null and _circle.passage_open():
 		_hud.visible = false
 		_fx.finish()
@@ -474,6 +475,12 @@ func _change_state(next: State) -> bool:
 
 
 ## 마법진 남은 체력 비율 → 별 수 (1 = 깼다, story.star_circle 의 기준을 넘을 때마다 +1)
+## 결과 기록이 끝났다 (local 은 바로, http 는 서버 응답). 결과 화면은 stage_outcome 으로 이미 보였다 — 실패하면 기록만 못 한 것
+func _on_reported(result: Dictionary) -> void:
+	if not bool(result["ok"]):
+		GameLog.warn(TAG, "전투 결과를 기록하지 못함: %s" % str(result.get("error", "")))
+
+
 static func stars_for(circle_ratio: float) -> int:
 	var stars := 1
 	for need: Variant in GameDB.bal("story.star_circle", []):

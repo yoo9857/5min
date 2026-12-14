@@ -29,6 +29,16 @@ var skills: Dictionary = {}
 var gacha_seasons: Array = []
 ## 상점 상품 (data/source/shop.csv) id → 행
 var shop: Dictionary = {}
+## 출석 체크 보상 (data/source/attendance.csv) day 순서
+var attendance: Array = []
+## 일일 미션 (data/source/missions.csv) id → 행
+var missions: Dictionary = {}
+## 이벤트 (data/source/events.csv) id → 행 · 미션 이벤트의 미션 { 이벤트 id: [행 …] } · 출석 이벤트의 날짜별 보상 { 이벤트 id: [행 …] }
+var events: Dictionary = {}
+var event_missions: Dictionary = {}
+var event_login: Dictionary = {}
+## 일일 미션이 세는 것 (missions.csv event)
+const MISSION_EVENTS: Array[String] = ["attendance", "battle", "win", "kills", "gold", "pull", "enhance"]
 ## 상점 평생 혜택 (shop.csv perks)
 const SHOP_PERKS: Array[String] = ["no_ads", "speed_x2"]
 var towers: Dictionary = {}
@@ -78,6 +88,15 @@ func reload() -> bool:
 	gacha = _read_list(GENERATED_DIR + "gacha.json").filter(_gacha_ok)
 	gacha_seasons = _read_list(GENERATED_DIR + "gacha_seasons.json").filter(_season_ok)
 	shop = _read_dict(GENERATED_DIR + "shop.json")
+	attendance = _read_list(GENERATED_DIR + "attendance.json")
+	attendance.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["day"]) < int(b["day"]))
+	if not _attendance_ok():
+		attendance = []
+	missions = _read_dict(GENERATED_DIR + "missions.json")
+	for id: String in missions.keys():
+		if not _mission_ok(id, missions[id]):
+			missions.erase(id)
+	_load_events()
 	for id: String in shop.keys():
 		if not _shop_ok(id, shop[id]):
 			shop.erase(id)
@@ -440,4 +459,85 @@ func shop_ids() -> Array[String]:
 		ids.append(id)
 	ids.sort_custom(func(a: String, b: String) -> bool: return int(shop[a]["order"]) < int(shop[b]["order"]))
 	return ids
+
+
+## 출석 표: day 가 1 부터 빠짐없이, 뽑기권 종류는 뽑기 표에 있는 것
+func _attendance_ok() -> bool:
+	for i: int in attendance.size():
+		var row: Dictionary = attendance[i]
+		if int(row.get("day", 0)) != i + 1:
+			return _fail("attendance.csv: day 가 1 부터 빠짐없이 이어지지 않음 (%d 번째 줄 = %d)" % [i + 1, int(row.get("day", 0))])
+		for pool: String in shop_tickets(row):
+			if not gacha.any(func(r: Dictionary) -> bool: return str(r.get("pool", "")) == pool):
+				return _fail("attendance.csv: %d 일의 뽑기권 종류 '%s' 이 gacha.csv 에 없음" % [i + 1, pool])
+	return true
+
+
+func _mission_ok(id: String, row: Dictionary) -> bool:
+	if not MISSION_EVENTS.has(str(row.get("event", ""))):
+		return _fail("missions.csv: '%s' 의 모르는 event '%s'" % [id, str(row.get("event", ""))])
+	for pool: String in shop_tickets(row):
+		if not gacha.any(func(r: Dictionary) -> bool: return str(r.get("pool", "")) == pool):
+			return _fail("missions.csv: '%s' 의 뽑기권 종류 '%s' 이 gacha.csv 에 없음" % [id, pool])
+	return true
+
+
+## 일일 미션 id 를 order 순으로
+func mission_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in missions:
+		ids.append(id)
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(missions[a]["order"]) < int(missions[b]["order"]))
+	return ids
+
+
+## 이벤트 표 셋을 읽고 맞춰 본다: 미션 · 출석 줄은 그 종류의 이벤트에만, 출석 day 는 1 부터 빠짐없이, 뽑기권 종류는 뽑기 표에
+func _load_events() -> void:
+	events = _read_dict(GENERATED_DIR + "events.json")
+	event_missions = {}
+	event_login = {}
+	for row: Dictionary in _read_list(GENERATED_DIR + "event_missions.json"):
+		var eid := str(row.get("event_id", ""))
+		if str((events.get(eid, {}) as Dictionary).get("kind", "")) != "missions":
+			_fail("event_missions.csv: '%s' 는 미션 이벤트가 아님" % eid)
+			continue
+		if _mission_ok("%s/%s" % [eid, str(row.get("id", ""))], row):
+			if not event_missions.has(eid):
+				event_missions[eid] = []
+			(event_missions[eid] as Array).append(row)
+	for eid: String in event_missions:
+		(event_missions[eid] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["order"]) < int(b["order"]))
+	for row: Dictionary in _read_list(GENERATED_DIR + "event_login.json"):
+		var eid := str(row.get("event_id", ""))
+		if str((events.get(eid, {}) as Dictionary).get("kind", "")) != "login":
+			_fail("event_login.csv: '%s' 는 출석 이벤트가 아님" % eid)
+			continue
+		if not event_login.has(eid):
+			event_login[eid] = []
+		(event_login[eid] as Array).append(row)
+	for eid: String in event_login.keys():
+		var days: Array = event_login[eid]
+		days.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["day"]) < int(b["day"]))
+		for i: int in days.size():
+			if int((days[i] as Dictionary)["day"]) != i + 1:
+				_fail("event_login.csv: '%s' 의 day 가 1 부터 빠짐없이 이어지지 않음" % eid)
+				event_login.erase(eid)
+				break
+
+
+## 이벤트 id 를 order 순으로
+func event_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in events:
+		ids.append(id)
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(events[a]["order"]) < int(events[b]["order"]))
+	return ids
+
+
+## 미션 이벤트의 미션 한 줄 ({} = 없음)
+func event_mission(event_id: String, mission_id: String) -> Dictionary:
+	for row: Dictionary in event_missions.get(event_id, []):
+		if str(row["id"]) == mission_id:
+			return row
+	return {}
 

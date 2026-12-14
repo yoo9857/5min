@@ -1,0 +1,10 @@
+event_id,day,coins,gems,tickets,big
+# 출석 이벤트의 날짜별 보상 (events.csv kind = login). 이벤트 기간 안에 하루 한 번, 받은 날 수로 차례로 — 끝까지 받으면 더 없음 (돌아가지 않는다)
+# day: 1 부터 빠짐없이. coins · gems · tickets(뽑기권 pool:장수). big: 큰 보상 칸
+winter_login,1,3000,0,,false
+winter_login,2,0,50,,false
+winter_login,3,0,0,part:5,false
+winter_login,4,8000,0,,false
+winter_login,5,0,80,,false
+winter_login,6,0,0,weapon:3,false
+winter_login,7,0,300,character:3,true

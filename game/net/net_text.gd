@@ -1,0 +1,12 @@
+## 서버 오류 코드 → 화면 안내 한 줄 (texts.csv net.*)
+class_name NetText
+extends RefCounted
+
+
+static func error(code: String) -> String:
+	match code:
+		Backend.ERR_OFFLINE:
+			return T.t("net.offline")
+		"implausible":
+			return T.t("net.implausible")
+	return T.t("net.failed", [code])

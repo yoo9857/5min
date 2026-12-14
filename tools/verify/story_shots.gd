@@ -100,6 +100,52 @@ func _ready() -> void:
 	lobby._ranking.show_mode("endless")
 	await _shot("ranking_endless")
 	lobby._ranking.visible = false
+	lobby.select_tab("battle", false)
+	Profile.data["attendance"] = { "count": 2, "last_day": "" }
+	lobby.open_attendance()
+	await _shot("attendance")
+	lobby._attendance.claim()
+	await _shot("attendance_claimed")
+	lobby._attendance.visible = false
+	Profile.daily_bump("pull", 3)
+	Profile.daily_bump("battle", 1)
+	Profile.daily_bump("kills", 120)
+	lobby.open_daily()
+	await _shot("daily")
+	lobby._daily.claim("pulls")
+	lobby._daily.claim("attend")
+	await _shot("daily_claimed")
+	lobby._daily.visible = false
+	Gacha.date_override = "2026-12-14"
+	Profile.data["events"] = {}
+	Profile.daily_bump("win", 5)
+	Profile.daily_bump("pull", 6)
+	lobby.open_events()
+	await _shot("event_missions")
+	lobby._events.select("winter_login")
+	await _shot("event_login")
+	lobby._events.select("season:frost")
+	await _shot("event_season")
+	lobby._events.select("newyear_trial")
+	await _shot("event_soon")
+	lobby._events.visible = false
+	Gacha.date_override = ""
+	Profile.data["mail"] = { "items": [], "next_id": 1, "welcomed": false }
+	Profile.ensure_welcome_mail()
+	Profile.add_local_mail("admin", { "ko": "점검 보상 안내", "en": "Maintenance reward" }, { "ko": "점검 동안 기다려 주셔서 고마워요. 작은 보상을 드려요!", "en": "Thanks for waiting during maintenance!" },
+			{ "gems": 300, "tickets": "weapon:2" })
+	Profile.add_local_mail("notice", { "ko": "서리 축제 시작!" }, { "ko": "축제 기간 동안 미션 이벤트와 출석 이벤트가 열려요." }, { "coins": 3000 })
+	lobby.open_mail()
+	await _shot("mail")
+	lobby._mail.visible = false
+	lobby.open_invite()
+	await _shot("invite_offline")
+	lobby._invite._fill({ "code": "K7M2QH9X", "friends": 3, "list": [{ "nickname": "새벽별" }, { "nickname": "꼬마기사" }, { "nickname": "불꽃손" }], "redeemed": false,
+			"can_redeem": true, "max_friends": 50, "milestones": [{ "friends": 1, "coins": 10000, "sent": true }, { "friends": 3, "gems": 300, "sent": true },
+			{ "friends": 5, "tickets": "character:3", "sent": false }, { "friends": 10, "gems": 1000, "tickets": "weapon:5", "sent": false }],
+			"invitee": GameDB.bal("invite.invitee", {}), "inviter": GameDB.bal("invite.inviter", {}) })
+	await _shot("invite")
+	lobby._invite.visible = false
 	lobby.select_tab("gacha", false)
 	await _shot("shop_gacha")
 	lobby._shop_page.show_section("packages")

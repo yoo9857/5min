@@ -9,6 +9,15 @@ signal start_requested
 signal notice_requested(text: String)
 ## 왼쪽 바로 가기 [랭킹]
 signal ranking_requested
+## 왼쪽 바로 가기 [출석 체크]
+signal attendance_requested
+## 오른쪽 바로 가기 [일일 미션]
+signal daily_requested
+## 왼쪽 바로 가기 [이벤트]
+signal event_requested
+## 왼쪽 바로 가기 [친구 초대] · 오른쪽 [우편함]
+signal invite_requested
+signal mail_requested
 
 const FALLBACK_ART := "res://art/ui/lobby_bg.jpg"
 const START_HEIGHT := 108.0
@@ -49,6 +58,7 @@ const SIDE_ICON := 50.0
 const SIDE_LABEL_HEIGHT := 28.0
 const SIDE_FONT := 15
 const SIDE_GAP := 14
+const SIDE_DOT := 22.0
 const SIDE_BADGE := Color(0.16, 0.13, 0.3, 0.92)
 const SIDE_PILL := Color(0.08, 0.07, 0.14, 0.92)
 
@@ -58,6 +68,8 @@ var stage_id := ""
 var stage_map: StageMap
 ## 지도 양옆 바로 가기 단추 (id → Button)
 var side_buttons: Dictionary = {}
+## 바로 가기 배지의 빨간 점 (id → Panel)
+var _side_dots: Dictionary = {}
 var _hero_name := ""
 var _tag: Label
 var _title: Label
@@ -520,10 +532,39 @@ func _side_column(ids: Array[String]) -> Control:
 		caption.add_theme_constant_override("outline_size", 4)
 		caption.add_theme_color_override("font_outline_color", Color.BLACK)
 		pill.add_child(caption)
+		var dot := Panel.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.DANGER, Color(0.4, 0.05, 0.05), 2, 0, int(SIDE_DOT * 0.5)))
+		dot.size = Vector2(SIDE_DOT, SIDE_DOT)
+		dot.position = Vector2((SIDE_CELL + SIDE_BADGE_SIZE) * 0.5 - SIDE_DOT * 0.8, -2)
+		dot.visible = false
+		b.add_child(dot)
+		_side_dots[id] = dot
 		if id == "ranking":
 			b.pressed.connect(func() -> void: ranking_requested.emit())
+		elif id == "attendance":
+			b.pressed.connect(func() -> void: attendance_requested.emit())
+		elif id == "daily":
+			b.pressed.connect(func() -> void: daily_requested.emit())
+		elif id == "event":
+			b.pressed.connect(func() -> void: event_requested.emit())
+		elif id == "invite":
+			b.pressed.connect(func() -> void: invite_requested.emit())
+		elif id == "mail":
+			b.pressed.connect(func() -> void: mail_requested.emit())
 		else:
 			b.pressed.connect(func() -> void: notice_requested.emit(T.t("side.soon", [T.t("side.%s" % id)])))
 		column.add_child(b)
 		side_buttons[id] = b
 	return column
+
+
+## 바로 가기 배지의 빨간 점 (받을 것이 있을 때)
+func set_side_dot(id: String, on: bool) -> void:
+	if _side_dots.has(id):
+		(_side_dots[id] as Panel).visible = on
+
+
+func side_dot(id: String) -> bool:
+	return _side_dots.has(id) and (_side_dots[id] as Panel).visible
+

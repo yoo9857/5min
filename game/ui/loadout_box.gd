@@ -64,20 +64,32 @@ func refresh() -> void:
 	enhance_button.disabled = why == Enhance.ERR_LOCKED
 
 
+## [강화]: Backend 에 요청하고 돌아오면 결과 (기다리는 동안 단추를 잠근다)
 func _on_enhance() -> void:
-	var why := Enhance.run(_pool, _item)
+	enhance_button.disabled = true
+	Backend.enhance(_pool, _item, _on_enhanced.bind(_pool, _item))
+
+
+func _on_enhanced(result: Dictionary, pool: String, item: String) -> void:
+	var why := str(result.get("error", ""))
 	match why:
 		Enhance.OK:
 			Sfx.play("supply")
-			_pop()
-			notice_requested.emit(T.t("enhance.done", [Enhance.level(_pool, _item)]))
-			enhanced.emit(_pool, _item, Enhance.level(_pool, _item))
+			if pool == _pool and item == _item:
+				_pop()
+			notice_requested.emit(T.t("enhance.done", [Enhance.level(pool, item)]))
+			enhanced.emit(pool, item, Enhance.level(pool, item))
 		Enhance.ERR_COINS:
 			Sfx.play("deny")
 			notice_requested.emit(T.t("enhance.short_coins"))
 		Enhance.ERR_DUPES:
 			Sfx.play("deny")
 			notice_requested.emit(T.t("enhance.short_dupes"))
+		Enhance.ERR_MAX, Enhance.ERR_LOCKED:
+			Sfx.play("deny")
+		_:
+			Sfx.play("deny")
+			notice_requested.emit(NetText.error(why))
 	refresh()
 
 

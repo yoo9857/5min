@@ -1,0 +1,168 @@
+# 게임 서버 — 클라이언트 · 서버 나누기
+
+> 결정 (2026-12-14): Akamai(Linode) **도쿄** 서버 한 대에 직접 만든 API(Node · TypeScript) + PostgreSQL. 한국 · 일본 · 미국을 한 DB 로.
+> 실시간 협동(Phase 2)을 하게 되면 그때 실시간 서버를 더한다 (Nakama 등).
+
+## 1. 한 줄
+
+**돈 · 보유 · 진행은 서버가 정하고, 게임은 보여 준다.** 게임 안의 모든 변경은 `Backend` 한 곳을 지나고, 그 뒤가 폰(local)인지 서버(http)인지는 설정 하나로 바뀐다.
+
+```
+화면 (상점 · 뽑기 · 강화 · 별 상자 · 전투 결과 · 랭킹)
+   │  Backend.pull / buy / enhance / claim_chest / report_battle / ranking   (lint server-boundary 가 지킨다)
+   ▼
+Backend (autoload, game/net/backend.gd) ── balance backend.mode
+   ├─ LocalBackend  (game/net/local_backend.gd)  폰 안에서 — 개발 · 테스트 · 오프라인
+   └─ HttpBackend   (game/net/http_backend.gd)   서버에 요청 → 응답의 state 를 Profile 에 받아 적음
+                         │  HTTPS JSON (Bearer 토큰, request_id)
+                         ▼
+                Caddy (HTTPS) → API (server/src, Fastify) → PostgreSQL
+```
+
+## 2. 무엇이 어디서
+
+| 게임 (Godot) | 서버 |
+|---|---|
+| 전투 전부 · 화면 · 연출 · 소리 · 설정 · 언어 | 계정 (게스트 = 기기 id, 나중에 구글 · 애플 연결) |
+| 표 데이터 읽기 (확률표 · 상품을 **보여 주려고**) | 지갑 (코인 · 보석) — 서버 값이 진짜 |
+| 고른 스테이지 · 장착 · 설정 (기기에만) | 뽑기 결과 (서버 난수 · 천장 · 하루 무료 · 뽑기권) |
+| 결과 화면 미리 계산 (`Profile.stage_outcome`) | 상점 지급 · 영수증 확인 · 중복 지급 막기 |
+| | 강화 (코인 · 중복) |
+| | 전투 결과 검사 → 별 · 첫 클리어 보상 · 번 코인 · 기록 |
+| | 별 상자 · 랭킹 · 닉네임 |
+
+**같은 규칙, 같은 표**: 서버는 게임과 같은 `data/generated/*.json` 과 `data/config/balance.json` 을 읽는다 (`server/src/gamedata.ts`). 확률 · 가격 · 보상을 고치는 곳은 여전히 `data/source/*.csv` 하나.
+규칙 코드는 두 벌이다: `game/progression/gacha.gd` · `enhance.gd` ↔ `server/src/rules/gacha.ts` · `enhance.ts`. **한쪽을 고치면 다른 쪽도** 고치고 양쪽 테스트를 돌린다 (`server/test` 는 실제 게임 데이터로 값을 맞춰 본다).
+
+## 3. 게임 쪽
+
+- **전환**: `balance.json` `backend.mode` = `local` | `http`, `backend.url` = 서버 주소. 테스트 · 도구는 `Backend.use_mode("http", url, session_path)`.
+- **기다림**: 요청은 콜백(`done(result)`)으로 끝난다. 화면은 기다리는 동안 단추를 잠그고(뽑기 · 구매 · 강화 · 상자), `busy_hint_sec` 넘게 걸리면 로비에 "연결 중" 한 줄. local 은 바로 끝나지만 `backend.local_delay_sec` 로 일부러 늦춰 볼 수 있다.
+- **result** = `{ ok, error, ... }`. 화면이 아는 오류: `short`(모자람) · `sold_out` · `store_soon` · `offline` · 강화의 `coins` · `dupes` · `max` · `locked`. 그 밖은 `NetText.error()` 가 한 줄로.
+- **로그인 · 맞추기**: 로비가 열릴 때 `Backend.sync()` (게스트 로그인 + 서버 상태 받기), 앱이 다시 앞으로 오면 `resync_sec` 에 한 번까지 다시. 기기 id · 토큰은 `user://backend_session.json`. 토큰이 만료(401)면 한 번 다시 로그인.
+- **못 보낸 전투 결과**: 끊긴 채 판이 끝나면 결과(request_id 포함)를 세션 파일에 남겨 두고, 다음 `sync` 때 같은 request_id 로 다시 보낸다 — 번 코인을 잃지 않고, 두 번 들어가지도 않는다.
+- **서버 모드에서 바뀌는 설정 창**: '이야기 진행 초기화'는 숨기고(폰만 지워도 서버가 다시 덮는다) '계정 삭제'를 보인다. 닉네임 칸은 두 모드 모두.
+- **다시 보내기**: 끊김 · 5xx 면 `retry_sec` 뒤 `retries` 번 더, **같은 request_id** 로 (서버가 두 번 실행하지 않는다). 끝내 안 되면 `offline`.
+- **서버 상태 받기**: 응답의 `state` → `Profile.apply_server_state()` (JSON 숫자 → 정수, 서버의 "오늘" → `Gacha.server_day`).
+- **경계 지키기**: lint `server-boundary` — `Gacha.pull` · `Enhance.run` · `Profile.spend/gain/grant_purchase/record_*/claim_chest/...` 는 `LocalBackend` · `Profile` · 규칙 파일만 부른다.
+
+## 4. API (`/v1`, JSON)
+
+바꾸는 요청(★)은 모두 `request_id`(8~64자 영문 · 숫자 · `-_`)를 받고, 응답에 새 `state` 를 담는다. 같은 request_id 를 다시 보내면 처음 응답 그대로 + `"replayed": true`.
+
+| 요청 | 보내는 것 | 받는 것 |
+|---|---|---|
+| `GET /health` | — | `{ ok, day }` |
+| `POST /auth/device` | `{ device_id, country? }` | `{ token, player_id, created, state }` |
+| `GET /state` | — | `{ state }` |
+| ★ `POST /gacha/pull` | `{ pool, count }` (1 또는 ten_count) | `{ items: [{ item, rarity, pickup, new, count }], free, ticket }` |
+| ★ `POST /shop/buy` | `{ item_id, store, receipt? }` (store = test · google · apple) | `{ item_id }` |
+| ★ `POST /enhance` | `{ pool, item }` | `{ level }` |
+| `POST /battle/start` | `{ stage_id }` | `{ battle_id }` |
+| ★ `POST /battle/report` | `{ battle_id, victory, survived_sec, kills, gold_earned, circle_ratio }` | `{ stars, first_clear, reward, next }` |
+| ★ `POST /story/chest` | `{ chapter_id, index }` | `{ coins }` |
+| ★ `POST /daily/claim` | `{ mission_id }` | `{ coins, gems, tickets }` — 오늘 진행이 goal 이상 (`not_done` · `already`). 진행은 서버가 행동을 받아들일 때 센다 (뽑기 · 강화 · 전투 결과 · 출석) |
+| ★ `POST /daily/chest` | `{ index }` | `{ coins, gems, tickets }` — 오늘 받은 미션 점수 합 ≥ `missions.chests[index].points` (`locked` · `already`) |
+| ★ `POST /event/claim` | `{ event_id, mission_id }` | `{ coins, gems, tickets }` — 미션 이벤트, 기간 동안 누적된 진행이 goal 이상이면 이벤트마다 한 번 (`closed` · `not_done` · `already`) |
+| ★ `POST /event/login` | `{ event_id }` | `{ day, coins, gems, tickets }` — 출석 이벤트, 기간 안에 하루 한 번씩 표 끝까지 (`closed` · `already`) |
+| ★ `POST /attendance/claim` | — | `{ day, coins, gems, tickets }` — 서버 날짜로 하루 한 번(`already`), 받은 날 수로 `attendance.csv` 를 차례로 (빠진 날은 처음으로 돌리지 않음, 다 돌면 1일) |
+| `GET /mail` | — | `{ mails: [{ id, kind, title, body, coins, gems, tickets, items, created_at, expires_at, claimed }] }` — 열 때 모두에게 보낸 우편의 내 몫을 만든다 |
+| ★ `POST /mail/claim` | `{ mail_id }` | `{ coins, gems, tickets, items }` (`already` · `expired` · `not_found`) |
+| ★ `POST /mail/claim_all` | — | `{ count, coins, gems, tickets, items }` |
+| `GET /invite` | — | `{ code, friends, list, redeemed, can_redeem, redeem_until, max_friends, invitee, inviter, milestones: [{ friends, …보상, sent }] }` |
+| ★ `POST /invite/redeem` | `{ code }` | `{ inviter }` — 두 사람에게 보상 우편, 초대한 사람의 누적 단계 우편 (`not_found` · `self` · `already` · `expired` · `device_used`) |
+| `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
+| `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` |
+| `GET /ranking?board=stars\|survival&limit=` | — | `{ top: [{ rank, nickname, score, me }], me: { rank, score } \| null }` |
+| `DELETE /account` | `{ confirm: "DELETE" }` | `{ deleted }` — 플레이어와 지갑 · 보유 · 기록 · 장부 · 구매 기록을 모두 지운다 (스토어 정책) |
+
+**state** (게임 `Profile.data` 와 같은 키): `wallet{coins,gems}` · `gacha{owned,pity,free,tickets}` · `enhance{levels,spent}` · `story{stars,chests}` · `shop{bought,perks}` · `attendance{count,last_day}` · `daily{day,progress,claimed,chests}` · `events{<id>:{progress,claimed,login}}` · `mail_unclaimed` · `stats` · `nickname` · `loadout` · `day`.
+
+### 오류 코드 (`{ "error": code }`)
+
+| HTTP | code | 뜻 |
+|---|---|---|
+| 400 | `bad_request` | 모양이 틀린 요청 |
+| 401 | `unauthorized` | 토큰 없음 · 만료 |
+| 403 | `test_purchase_off` | 테스트 결제를 끈 서버 |
+| 404 | `not_found` | 모르는 상품 · 전투 |
+| 409 | `short` · `sold_out` · `locked` · `max` · `dupes` · `already` · `not_done` · `closed` · `expired` · `self` · `device_used` · `receipt_used` · `already_reported` · `request_reused` | 규칙상 안 됨 (아무것도 안 바뀜) |
+| 422 | `implausible` | 전투 보고가 말이 안 됨 |
+| 429 | `rate_limited` | IP 하나가 너무 몰아침 |
+| 501 | `store_unavailable` | 스토어 결제 확인을 아직 안 붙임 |
+| 500 | `server` | 서버 문제 (게임은 같은 request_id 로 다시) |
+
+## 5. 안전 장치
+
+| 위험 | 막는 것 |
+|---|---|
+| 세이브 파일을 고쳐 보석을 늘림 | 지갑은 서버에만. 게임의 값은 서버가 준 것을 적어 둔 사본 |
+| 네트워크가 끊겨 같은 요청이 두 번 | `requests(player_id, request_id)` — 두 번째는 저장해 둔 처음 응답 |
+| 같은 사람의 요청 두 개가 동시에 | 트랜잭션 안에서 `players` 줄을 잠근다 (`SELECT … FOR UPDATE`) |
+| 지갑이 음수 | `UPDATE … WHERE coins + Δ >= 0` + DB `CHECK (coins >= 0)` |
+| 같은 영수증으로 두 번 지급 | `purchases UNIQUE(store, store_tx)` |
+| 돈의 흐름을 모름 (문의 · 환불) | `ledger` 에 지갑 변화마다 한 줄 (이유 · 근거) |
+| 뽑기 결과 예측 | 서버 암호학적 난수 (`crypto.randomBytes`) |
+| 전투 결과 조작 | `battle/start` 시각을 서버가 적어 두고, 보고가 `survived ÷ 배속 × time_ratio − time_slack` 초보다 빠르면 거절. 초당 처치 · 골드 상한 (`backend.battle`) |
+| 토큰 탈취 | DB 에는 sha256 만, 만료 `session_days` |
+| 요청 폭주 | 토큰 통 (`backend.rate`): 로그인한 요청은 **사람(토큰)마다**, 로그인 전은 IP 마다 — 통신사 공유 IP 뒤의 여러 사람이 서로를 막지 않게. 서버를 여러 대로 늘리면 프록시에서 |
+| 앞 스테이지를 건너뛰어 첫 클리어 보상 | 서버가 스테이지 열림을 확인 (`locked`). 개발 서버만 `DEV_UNLOCK=1` 로 풀기 (게임의 개발자 모드와 짝) |
+| 초대 보상 되풀이 (계정을 지웠다 다시 만들기) | 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지 |
+| 운영자 API 남용 | `ADMIN_KEY` 헤더가 맞아야, 열쇠가 없으면 API 자체가 없다. 운영자 우편 글은 언어마다 200자까지 |
+| 표가 끝없이 커짐 | 한 시간마다 정리: 30일 지난 요청 기록 · 만료 세션 · 7일 넘게 보고 없는 전투 (`cleanup`) |
+
+## 6. DB 표 (`server/migrations/`)
+
+`players` · `devices` · `sessions` · `wallets` · `attendance`(002) · `daily_progress` · `daily_claims` · `daily_chests`(003, 14일 지나면 정리) · `event_progress` · `event_claims` · `event_login`(004) · `mails` · `mail_broadcasts` · `invites` · `invite_devices` · `invite_milestones` · `players.invite_code`(005) · `inventory`(보유 · 강화 단계 · 쓴 중복) · `gacha_state`(천장 · 무료 날 · 뽑기권) · `story_stars` · `story_chests` · `stats` · `purchases` · `perks` · `ledger` · `requests` · `battles` · `rankings`.
+스키마를 바꿀 때는 **새 파일** `002_….sql` 을 더한다 (이미 돈 서버에 들어간 파일은 고치지 않는다). 서버가 켜질 때 안 한 것만 차례로 한다.
+
+## 7. 로컬 개발 · 검사
+
+```bash
+cd server && npm install                 # 한 번
+npm run dev                              # http://127.0.0.1:8787 (DB = server/.data/pglite, 지우면 처음부터)
+ALLOW_TEST_PURCHASE=1 npm run dev        # 테스트 결제까지 (PowerShell: $env:ALLOW_TEST_PURCHASE=1; npm run dev)
+npm test                                 # API 테스트 (메모리 PostgreSQL = PGlite)
+npm run typecheck                        # 타입 검사
+python tools/verify/server_e2e.py --godot <godot>   # 서버를 띄우고 게임의 http Backend 로 끝까지 (evidence/server_e2e_*)
+```
+
+게임을 로컬 서버에 붙이려면 `balance.json` 의 `backend.mode` 를 `http` 로 (커밋하지 않는다).
+
+## 8. Akamai 배포 (도쿄)
+
+1. **서버 만들기**: Akamai Cloud → Linode, 지역 **Tokyo**, Ubuntu 24.04 LTS, 공유 CPU 2GB 이상. Cloud Firewall: 들어오는 것은 22(SSH, 내 IP 만) · 80 · 443.
+2. **DNS**: `api.<도메인>` A 레코드 → 서버 IP.
+3. **설치**: SSH 로 들어가 Docker 설치 (`curl -fsSL https://get.docker.com | sh`), 저장소를 `/opt/5min` 에 받기.
+4. **설정**: `cd /opt/5min/server/deploy && cp .env.example .env` → `DOMAIN` · `POSTGRES_PASSWORD`(`openssl rand -hex 32`) 채우기. 출시 서버는 `ALLOW_TEST_PURCHASE=0`.
+5. **켜기**: `docker compose up -d --build` → `https://api.<도메인>/v1/health` 가 `{"ok":true}` 면 끝. 인증서는 Caddy 가 자동으로.
+6. **게임**: `backend.mode` = `http`, `backend.url` = `https://api.<도메인>` 으로 빌드.
+
+**업데이트**: `git pull && docker compose up -d --build` (새 마이그레이션은 켜질 때 자동). 표(CSV)를 고쳤으면 데이터 빌드 → 커밋 → 같은 방법으로 (게임과 서버가 같은 표를 쓰도록 **같은 커밋**으로 내보낸다).
+
+**백업**: `server/deploy/backup.sh` 를 cron 에 (매일, 14일 보관). Akamai Object Storage 에도 올리려면 rclone 원격 `akamai` 를 설정. 한 달에 한 번은 백업으로 **복원해 보기**.
+
+**로그**: `docker compose logs -f api`.
+
+## 9. 출시 전 확인표
+
+| 무엇 | 개발 · 테스트판 | 출시판 |
+|---|---|---|
+| `balance` `backend.mode` · `backend.url` | `local` | `http` · `https://api.<도메인>` |
+| `balance` `gacha.own_everything` | `true` (다 가진 테스트판) | **`false`** — 서버도 이 값을 읽어 강화 잠금을 정한다 |
+| `balance` `shop.test_purchase` · `backend.store` | `true` · `test` | 스토어 결제를 붙인 뒤 `false` · `google`/`apple` |
+| 서버 `.env` `ALLOW_TEST_PURCHASE` | `1` (개발 서버) | **`0`** |
+| 서버 `DEV_UNLOCK` | `1` 가능 (개발 서버) | **넣지 않는다** |
+| 게임 개발자 모드 | `dev_run` 실행에서만 | 출시 빌드는 늘 꺼짐 (따로 할 일 없음) |
+| 백업 cron · 복원 연습 | — | 켜 두고 한 번 복원해 본다 |
+
+## 10. 다음 단계
+
+| 순서 | 할 일 | 메모 |
+|---|---|---|
+| 1 | 스토어 결제 확인 | 구글: Play Developer API `purchases.products.get` + 확인(acknowledge) / 애플: App Store Server API. `shop.csv` 에 스토어 상품 id 칸, `server/src/stores.ts` 에 확인기. 그때까지 원 상품은 `test` 만 |
+| 2 | 장착 동기화 | 닉네임은 됨. 장착(고른 용사 · 무기 · 탑 부품)은 서버 `PUT /profile` 의 `loadout` 이 준비됨 — 게임이 바뀔 때 보내고 로그인 때 받기 |
+| 3 | 계정 잇기 | 구글 · 애플 로그인 → 같은 플레이어에 기기를 더 묶기 (폰을 바꿔도 이어짐) |
+| 4 | 운영 도구 | 플레이어 찾기 · 장부 보기 · 보상 지급 (우편함과 함께) |
+| 5 | (됨) 우편함 · 친구 초대 | 운영자 우편 보내기 예: `curl -X POST https://api.<도메인>/v1/admin/mail -H "x-admin-key: $ADMIN_KEY" -H "content-type: application/json" -d '{"to":"all","title":{"ko":"점검 보상"},"body":{"ko":"기다려 줘서 고마워요"},"gems":100}'`. 출석 체크(`attendance.csv`) · 일일 미션(`missions.csv`) · 이벤트(`events.csv` · `event_missions.csv` · `event_login.csv`)는 됨. 행동 하나는 일일 미션과 열린 미션 이벤트에 함께 센다 (`bumpActions` · `Profile.daily_bump`). 같은 틀로 서버의 "오늘"(`backend.day_offset_hours`) 기준 |
+| 6 | 실시간 협동 | 필요해지면 별도 실시간 서버 |

@@ -38,6 +38,9 @@ var _confirm: ColorRect
 var _confirm_title: Label
 var _confirm_body: Label
 var _pending := ""
+## 구매 요청이 Backend 에서 돌아오기를 기다리는 중
+var _buying := false
+var _last_ok := false
 
 
 func _ready() -> void:
@@ -176,28 +179,38 @@ func ask_purchase(item_id: String) -> void:
 	_confirm.visible = true
 
 
+## 확인 창의 [구매하기]: Backend 에 요청 (돌아오면 _on_bought). 거절되지 않았으면 true (local 은 바로 끝난다)
 func confirm_purchase() -> bool:
 	_confirm.visible = false
 	var id := _pending
 	_pending = ""
-	if id == "":
+	if id == "" or _buying:
 		return false
-	var row: Dictionary = GameDB.shop[id]
-	var in_gems := str(row.get("pay", "krw")) == "gems"
-	if not in_gems and not bool(GameDB.bal("shop.test_purchase", true)):
-		notice_requested.emit(T.t("shop.store_soon"))
-		return false
-	if in_gems and Profile.currency("gems") < int(row.get("price", 0)):
-		notice_requested.emit(T.t("shop.no_gems"))
-		return false
-	if not Profile.grant_purchase(id):
-		notice_requested.emit(T.t("shop.already"))
-		return false
+	_buying = true
+	_last_ok = true
+	for b: Button in buy_buttons.values():
+		b.disabled = true
+	Backend.buy(id, _on_bought.bind(id))
+	return _last_ok
+
+
+func buying() -> bool:
+	return _buying
+
+
+func _on_bought(result: Dictionary, id: String) -> void:
+	_buying = false
+	refresh()
+	if not bool(result["ok"]):
+		_last_ok = false
+		Sfx.play("deny")
+		var error := str(result.get("error", ""))
+		var known := { Backend.ERR_SHORT: "shop.no_gems", Backend.ERR_SOLD_OUT: "shop.already", Backend.ERR_STORE: "shop.store_soon" }
+		notice_requested.emit(T.t(known[error]) if known.has(error) else NetText.error(error))
+		return
 	Sfx.play("click")
 	notice_requested.emit(T.t("shop.thanks", [title_of(id)]))
-	refresh()
 	purchased.emit(id)
-	return true
 
 
 func confirm_open() -> bool:

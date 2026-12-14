@@ -14,6 +14,7 @@ const FLASH_SEC := 0.115
 const BEAM_HOLD_SEC := 0.205
 const TRAIL_COUNT := 3
 const TRAIL_SEC := 0.17
+const MARK_LIMIT := 5
 const ART_HEIGHT := 448.0
 const PROFILES := {
 	"arrow": {"index": 0, "charge": 0.14, "settle": 0.175, "flight": 0.082, "socket": Vector2(115, 232),
@@ -46,9 +47,16 @@ var _wave_t := 0.0
 var _beam_t := 0.0
 var _beam_ramp := 0.0
 var _lift_px := 0.0
+var _reveal_time := 0.0
+var _reveal_alpha := 0.0
+var _reveal_at := Vector2.ZERO
+var _reveal_goal := Vector2.ZERO
 var _pulse_mi: MeshInstance3D
 var _pulse_t := 0.0
 var _pulse_radius := 0.0
+var _marks: Array[MeshInstance3D] = []
+var _marked: Array[Node3D] = []
+var _mark_mat: ShaderMaterial
 var _layout: MapLayout
 var _slots: Array[Dictionary] = []
 var _muzzle_sparks: CPUParticles3D
@@ -128,7 +136,7 @@ func uses_custom_pulse() -> bool:
 func socket() -> Vector2:
 	var anchor: Vector2 = _prof["socket"]
 	if _kind == "arrow" and _facing < 0.0:
-		anchor.x += 44.0
+		anchor.x = 22.0 + (anchor.x + 22.0) / 1.35
 	return Vector2(anchor.x * _facing, anchor.y + _lift_px) * (_top / ART_HEIGHT)
 
 
@@ -267,7 +275,25 @@ func pulse_beam(beam_hits: int) -> void:
 	_recoil_t = 0.0
 
 
+func reveal(center: Vector2) -> void:
+	if _reveal_alpha == 0.0:
+		_reveal_at = center
+	_reveal_goal = center
+	_reveal_time = BEAM_HOLD_SEC
+
+
+func _update_reveal(delta: float) -> void:
+	if _reveal_time <= 0.0 and _reveal_alpha <= 0.0:
+		return
+	_reveal_time = maxf(0.0, _reveal_time - delta)
+	var visible_now := _reveal_time > 0.0
+	_reveal_alpha = move_toward(_reveal_alpha, 1.0 if visible_now else 0.0, delta * (20.0 if visible_now else 7.0))
+	_reveal_at = _reveal_at.lerp(_reveal_goal, 1.0 - exp(-delta * 26.0))
+	_body_mat.set_shader_parameter("reveal", Vector3(_reveal_at.x, _reveal_at.y, _reveal_alpha))
+
+
 func fire_pulse(radius: float) -> void:
+	_reset_marks()
 	_recoil_t = 0.0
 	_charge_t = 0.0
 	_pulse_t = 0.0
@@ -285,6 +311,40 @@ func fire_pulse(radius: float) -> void:
 		_muzzle_sparks.restart()
 
 
+## 서리와 잎은 발밑만 따라간다. 한 파동의 작은 효과들은 같은 재질과 시계를 쓴다.
+func mark_target(target: Node3D) -> void:
+	var i := _marked.size()
+	if i >= MARK_LIMIT:
+		return
+	if _mark_mat == null:
+		_mark_mat = ShaderMaterial.new()
+		_mark_mat.shader = PULSE_SHADER
+		_mark_mat.set_shader_parameter("frost", _kind == "ice")
+		_mark_mat.set_shader_parameter("on_target", true)
+		_mark_mat.set_shader_parameter("pull", _pull + 0.13)
+		_mark_mat.set_shader_parameter("tint", _prof["energy"])
+		_mark_mat.render_priority = 3
+	if i >= _marks.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = QuadMesh.new()
+		mi.top_level = true
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = _mark_mat
+		mi.extra_cull_margin = 1.5
+		add_child(mi)
+		_marks.append(mi)
+	_marked.append(target)
+	_marks[i].global_position = target.global_position
+	_marks[i].visible = true
+	_mark_mat.set_shader_parameter("progress", 0.0)
+
+
+func _reset_marks() -> void:
+	for mi: MeshInstance3D in _marks:
+		mi.visible = false
+	_marked.clear()
+
+
 func _play_sfx() -> void:
 	match _kind:
 		"cannon":
@@ -299,6 +359,7 @@ func _play_sfx() -> void:
 
 func _process(delta: float) -> void:
 	_wave_t = fmod(_wave_t + delta, TAU * 30.0)
+	_update_reveal(delta)
 	_update_body(delta)
 	_update_pulse(delta)
 	_update_shots(delta)
@@ -340,8 +401,19 @@ func _update_pulse(delta: float) -> void:
 	var duration := float(_prof["pulse"])
 	if _pulse_t >= duration:
 		_pulse_mi.visible = false
+		_reset_marks()
 	else:
 		(_pulse_mi.material_override as ShaderMaterial).set_shader_parameter("progress", _pulse_t / duration)
+		if not _marked.is_empty():
+			_mark_mat.set_shader_parameter("progress", _pulse_t / duration)
+			for i: int in _marked.size():
+				var node := _marked[i]
+				if not is_instance_valid(node) or (node is Monster and not node.is_alive()):
+					_marks[i].visible = false
+				elif _marks[i].visible and _marks[i].global_position.distance_squared_to(node.global_position) < 1.0:
+					_marks[i].global_position = node.global_position
+				else:
+					_marks[i].visible = false
 
 
 func _clear(slot: Dictionary) -> void:

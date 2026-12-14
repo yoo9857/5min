@@ -198,6 +198,8 @@ func _physics_process(delta: float) -> void:
 			_fire_sprite()
 			if _fire_fx != null and _fire_fx.uses_custom_pulse():
 				_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
+				for i: int in mini(in_range.size(), TowerFireFx.MARK_LIMIT):
+					_fire_fx.mark_target(in_range[i])
 			else:
 				_show_burst(0, global_position, float(stats.get("range", 4.0)))
 	if float(stats.get("damage", 0.0)) > 0.0:
@@ -233,6 +235,7 @@ func _attack(in_range: Array[Monster]) -> void:
 			dmg *= _beam_mult(target)
 			if _fire_fx != null:
 				_fire_fx.pulse_beam(_beam_hits)
+				_reveal_beam_target(target)
 		var at := target.global_position
 		var height := target.visual_height * HIT_HEIGHT_RATIO
 		target.take_damage(dmg, self, crit)
@@ -267,15 +270,20 @@ func _heal_allies() -> void:
 	if amount <= 0.0:
 		return
 	var r2 := pow(float(stats.get("range", 4.0)), 2)
+	var pulsing := _fire_fx != null and _fire_fx.uses_custom_pulse()
+	if pulsing:
+		_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
 	for group: String in ["players", "circle"]:
 		for node: Node in get_tree().get_nodes_in_group(group):
 			var target := node as Node3D
 			if target != null and target.has_method("heal") and _flat_dist2(target.global_position) <= r2:
+				var hero := target as Player
+				var before := hero.hp if hero != null else 0.0
 				target.call("heal", amount)
+				if pulsing and hero != null and hero.hp > before:
+					_fire_fx.mark_target(hero)
 	_fire_sprite()
-	if _fire_fx != null and _fire_fx.uses_custom_pulse():
-		_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
-	else:
+	if not pulsing:
 		_show_burst(0, global_position, float(stats.get("range", 4.0)))
 
 
@@ -352,6 +360,32 @@ func _show_hit(i: int, at: Vector3, height: float, crit: bool) -> void:
 
 func _hit_duration() -> float:
 	return HIT_SEC + 0.055 if tower_id == "laser" else HIT_SEC
+
+
+## 광선이 앞의 아군 건물을 때리는 듯 보이지 않게, 가려진 표적 바로 앞만 잠시 연하게 그린다.
+func _reveal_beam_target(target: Monster) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not is_visible_in_tree():
+		return
+	var view := cam.global_transform.affine_inverse()
+	var hit := view * target.global_position
+	if hit.z >= -_pull - 0.1:
+		return
+	hit -= hit.normalized() * _pull
+	hit.y += target.visual_height * HIT_HEIGHT_RATIO
+	for node: Node in get_tree().get_nodes_in_group("towers"):
+		var tower := node as Tower
+		if tower == null or tower == self or tower._fire_fx == null:
+			continue
+		var foot := view * tower.global_position
+		if foot.z >= -_pull - 0.1:
+			continue
+		foot -= foot.normalized() * tower._pull
+		if foot.z <= hit.z:
+			continue
+		var at_depth := hit * (foot.z / hit.z) - foot
+		if absf(at_depth.x) < tower._top * 0.33 and at_depth.y > 0.0 and at_depth.y < tower._top:
+			tower._fire_fx.reveal(Vector2(at_depth.x, at_depth.y) / tower._top)
 
 
 func _follow_beam() -> void:

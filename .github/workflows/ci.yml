@@ -41,3 +41,20 @@ jobs:
 
       - name: 테스트
         run: timeout 300 ./godot --headless --path . res://tests/test_runner.tscn
+
+      - name: Node 준비 (게임 서버)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: 게임 서버 설치 · 타입 검사 · 테스트 (메모리 PostgreSQL)
+        working-directory: server
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: 게임 ↔ 서버 끝까지 검사
+        run: timeout 300 python3 tools/verify/server_e2e.py --godot ./godot

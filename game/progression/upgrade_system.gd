@@ -75,7 +75,8 @@ static func compute(base: Dictionary, mods: Array, rules: Dictionary) -> Diction
 	var s := {
 		"damage": float(base.get("damage", 0.0)), "interval": float(base.get("interval", 1.0)), "range": float(base.get("range", 4.0)),
 		"slow_ratio": float(base.get("slow_ratio", 0.0)), "slow_sec": float(base.get("slow_sec", 0.0)),
-		"extra_targets": 0.0, "splash": float(base.get("splash", 0.0)), "crit_chance": 0.0, "runes": 0,
+		"extra_targets": float(base.get("extra_targets", 0.0)), "splash": float(base.get("splash", 0.0)),
+		"crit_chance": float(base.get("crit_chance", 0.0)), "runes": 0,
 		"ramp": float(base.get("ramp", 0.0)), "heal": float(base.get("heal", 0.0)),
 	}
 	for m: Dictionary in mods:

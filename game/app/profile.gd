@@ -9,12 +9,17 @@ const VERSION := 1
 ## 닉네임 최대 글자 수
 const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true, "battle_speed_x2": true },
+	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true, "battle_speed_x2": true, "dev_mode": true },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
 	"wallet": { "coins": 0, "gems": 0 },
 	"nickname": "",
 	"shop": { "bought": {}, "perks": [] },
+	"attendance": { "count": 0, "last_day": "" },
+	"daily": { "day": "", "progress": {}, "claimed": [], "chests": [] },
+	"events": {},
+	"mail": { "items": [], "next_id": 1, "welcomed": false },
+	"mail_unclaimed": 0,
 	"heroes": {},
 	"hero_deck": [],
 	"weapons": {},
@@ -35,6 +40,8 @@ const FPS_SAVER := 30
 const PRESETS := 3
 
 signal currency_changed(key: String, amount: int)
+## 서버가 보낸 상태로 지갑 · 보유 · 진행이 바뀌었다 (Backend http 모드) — 화면이 다시 그린다
+signal server_state_applied
 
 var data: Dictionary = {}
 var store: SaveStore
@@ -83,6 +90,12 @@ func stat(key: String) -> float:
 	return float((data["stats"] as Dictionary).get(key, 0))
 
 
+## 개발자 모드: tools/dev_run.py 로 켠 개발 실행(DevReload)에서 설정 dev_mode 가 켜져 있으면 — 챕터 · 스테이지가 모두 열린다.
+## 출시 빌드 · 테스트 · 증거 도구(dev_run 을 거치지 않음)에서는 늘 꺼져 있다
+func dev_mode() -> bool:
+	return DevReload.enabled and bool(setting("dev_mode"))
+
+
 ## 이야기 진행: 스테이지를 깬 별 수 (0 = 아직)
 func stage_stars(stage_id: String) -> int:
 	return int((_story()["stars"] as Dictionary).get(stage_id, 0))
@@ -90,13 +103,17 @@ func stage_stars(stage_id: String) -> int:
 
 ## 열린 스테이지인가: 이야기의 첫 스테이지거나 바로 앞 스테이지를 깼을 때
 func stage_open(stage_id: String) -> bool:
+	if dev_mode():
+		return GameDB.stages.has(stage_id)
 	var ids := GameDB.stage_ids()
 	var at := ids.find(stage_id)
 	return at == 0 or (at > 0 and stage_stars(ids[at - 1]) > 0)
 
 
-## 열린 챕터인가: 그 챕터의 첫 스테이지가 열렸을 때 (스테이지가 없는 챕터는 닫힘)
+## 열린 챕터인가: 그 챕터의 첫 스테이지가 열렸을 때 (스테이지가 없는 챕터는 닫힘). 개발자 모드는 모든 챕터
 func chapter_open(chapter_id: String) -> bool:
+	if dev_mode():
+		return GameDB.chapters.has(chapter_id)
 	var ids := GameDB.stage_ids(chapter_id)
 	return not ids.is_empty() and stage_open(ids[0])
 
@@ -121,25 +138,40 @@ func select_stage(stage_id: String) -> bool:
 	return true
 
 
-## 스테이지 결과를 적는다. 이기면 별을 올리고(낮아지지는 않음), 처음 깬 것이면 보상 코인을 준다.
-## 돌려줌 { stars, first_clear, reward, next } — next = 이번에 새로 열린 다음 스테이지 ("" = 없음)
-func record_stage(stage_id: String, victory: bool, stars: int) -> Dictionary:
+## 스테이지 결과가 무엇이 될지 (바꾸지 않는다): { stars, first_clear, reward, next }. 전투 결과 화면은 이것을 보여 주고,
+## 실제 기록은 Backend.report_battle 이 한다 (local = record_stage, http = 서버) — 둘이 같은 값을 내도록 record_stage 도 이것을 쓴다
+func stage_outcome(stage_id: String, victory: bool, stars: int) -> Dictionary:
 	var out := { "stars": 0, "first_clear": false, "reward": 0, "next": "" }
 	if not victory or not GameDB.stages.has(stage_id):
 		return out
 	var before := stage_stars(stage_id)
 	out["stars"] = clampi(stars, 1, 3)
 	out["first_clear"] = before == 0
-	(_story()["stars"] as Dictionary)[stage_id] = maxi(before, int(out["stars"]))
-	if before == 0 and _mark_paid("stage:" + stage_id):
-		out["reward"] = int((GameDB.stages[stage_id] as Dictionary).get("reward", 0))
-		_add_currency("coins", int(out["reward"]))
 	if before == 0:
+		var paid: Array = data.get("paid", []) if data.get("paid") is Array else []
+		out["reward"] = 0 if ("stage:" + stage_id) in paid else int((GameDB.stages[stage_id] as Dictionary).get("reward", 0))
 		out["next"] = GameDB.next_stage(stage_id)
-		if out["next"] != "":
-			_story()["stage"] = out["next"]
+	return out
+
+
+## 스테이지 결과를 적는다. 이기면 별을 올리고(낮아지지는 않음), 처음 깬 것이면 보상 코인을 준다.
+## 돌려줌 { stars, first_clear, reward, next } — next = 이번에 새로 열린 다음 스테이지 ("" = 없음)
+func record_stage(stage_id: String, victory: bool, stars: int) -> Dictionary:
+	var out := stage_outcome(stage_id, victory, stars)
+	if int(out["stars"]) == 0:
+		return out
+	(_story()["stars"] as Dictionary)[stage_id] = maxi(stage_stars(stage_id), int(out["stars"]))
+	if int(out["reward"]) > 0 and _mark_paid("stage:" + stage_id):
+		_add_currency("coins", int(out["reward"]))
+	go_next(str(out["next"]))
 	save_now()
 	return out
+
+
+## 새로 열린 다음 스테이지를 출전 스테이지로 (서버 결과에도 쓴다)
+func go_next(next_id: String) -> void:
+	if next_id != "" and GameDB.stages.has(next_id):
+		_story()["stage"] = next_id
 
 
 ## 모은 별 수 (chapter_id 를 주면 그 챕터만)
@@ -471,6 +503,17 @@ func language() -> String:
 
 ## 이야기 진행(별 · 받은 상자 · 고른 스테이지)을 처음으로. 재화 · 장비 · 누적 기록은 그대로.
 ## 이미 받은 보상 기록(paid)은 지우지 않는다 → 초기화하고 다시 깨도 첫 클리어 보상 · 상자 코인을 또 받지 못한다
+## 이 기기의 세이브를 처음 상태로 (계정 삭제 뒤). 설정(소리 · 언어)은 남긴다
+func wipe() -> void:
+	var settings: Dictionary = (data.get("settings", {}) as Dictionary).duplicate(true)
+	data = DEFAULTS.duplicate(true)
+	data["settings"] = settings
+	Gacha.server_day = ""
+	save_now()
+	for key: String in CURRENCIES:
+		currency_changed.emit(key, 0)
+
+
 func reset_story() -> void:
 	data["story"] = { "stars": {}, "stage": "" }
 	save_now()
@@ -544,4 +587,403 @@ func _shop() -> Dictionary:
 	if not (shop.get("perks") is Array):
 		shop["perks"] = []
 	return shop
+
+
+## 출석: 지금까지 받은 날 수 · 마지막으로 받은 날 (YYYY-MM-DD, Gacha.today 기준)
+func attendance_count() -> int:
+	return int(_attendance().get("count", 0))
+
+
+func attendance_last_day() -> String:
+	return str(_attendance().get("last_day", ""))
+
+
+## 오늘 받을 수 있나
+func attendance_ready() -> bool:
+	return not GameDB.attendance.is_empty() and attendance_last_day() != Gacha.today()
+
+
+## 다음에 받을 칸 (0 부터, 표를 다 돌면 다시 0)
+func attendance_next() -> int:
+	return attendance_count() % maxi(1, GameDB.attendance.size())
+
+
+## 오늘 출석 보상을 받는다 → 받은 표의 줄 ({} = 이미 받음). 화면은 Backend.claim_attendance 로
+func claim_attendance() -> Dictionary:
+	if not attendance_ready():
+		return {}
+	var row: Dictionary = GameDB.attendance[attendance_next()]
+	_grant_reward(row)
+	var book := _attendance()
+	book["count"] = attendance_count() + 1
+	book["last_day"] = Gacha.today()
+	save_now()
+	return row
+
+
+## 보상 한 묶음 지급: coins · gems · tickets(pool:장수) — 출석 · 일일 미션 · 점수 상자가 같이 쓴다
+func _grant_reward(row: Dictionary) -> void:
+	_add_currency("coins", int(row.get("coins", 0)))
+	_add_currency("gems", int(row.get("gems", 0)))
+	var granted := GameDB.shop_tickets(row)
+	for pool: String in granted:
+		add_tickets(pool, int(granted[pool]))
+
+
+## 일일 미션: 오늘(Gacha.today) 의 진행 { event: 수 } · 받은 미션 · 받은 점수 상자. 날이 바뀌면 처음으로
+func daily_progress(event: String) -> int:
+	return int((_daily()["progress"] as Dictionary).get(event, 0))
+
+
+## 진행을 센다: 일일 미션 + 지금 열린 미션 이벤트 (Backend 의 local 처리가 행동이 성공한 뒤에 부른다 — http 는 서버가 센다)
+func daily_bump(event: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	var progress: Dictionary = _daily()["progress"]
+	progress[event] = daily_progress(event) + amount
+	for eid: String in events_open():
+		if str((GameDB.events[eid] as Dictionary)["kind"]) == "missions":
+			var book: Dictionary = _event(eid)["progress"]
+			book[event] = event_progress(eid, event) + amount
+	save_now()
+
+
+func daily_done(mission_id: String) -> bool:
+	var row: Dictionary = GameDB.missions.get(mission_id, {})
+	return not row.is_empty() and daily_progress(str(row["event"])) >= int(row["goal"])
+
+
+func daily_claimed(mission_id: String) -> bool:
+	return (_daily()["claimed"] as Array).has(mission_id)
+
+
+## 오늘 모은 미션 점수 (받은 미션의 points 합)
+func daily_points() -> int:
+	var total := 0
+	for id: Variant in _daily()["claimed"]:
+		total += int((GameDB.missions.get(str(id), {}) as Dictionary).get("points", 0))
+	return total
+
+
+func daily_chest_claimed(index: int) -> bool:
+	return (_daily()["chests"] as Array).has(index)
+
+
+## 점수 상자를 열 수 있나 (점수가 되고 아직 안 받음)
+func daily_chest_ready(index: int) -> bool:
+	var chests: Array = GameDB.bal("missions.chests", [])
+	return index >= 0 and index < chests.size() and not daily_chest_claimed(index) and daily_points() >= int((chests[index] as Dictionary).get("points", 0))
+
+
+## 받을 것이 있나 (끝낸 미션 · 열 수 있는 상자) — 배지의 빨간 점
+func daily_claimable() -> bool:
+	for id: String in GameDB.mission_ids():
+		if daily_done(id) and not daily_claimed(id):
+			return true
+	for i: int in (GameDB.bal("missions.chests", []) as Array).size():
+		if daily_chest_ready(i):
+			return true
+	return false
+
+
+## 끝낸 미션의 보상을 받는다 → 받은 행 ({} = 아직 · 이미 받음). 화면은 Backend.claim_daily 로
+func claim_daily(mission_id: String) -> Dictionary:
+	if not daily_done(mission_id) or daily_claimed(mission_id):
+		return {}
+	var row: Dictionary = GameDB.missions[mission_id]
+	_grant_reward(row)
+	(_daily()["claimed"] as Array).append(mission_id)
+	save_now()
+	return row
+
+
+## 점수 상자를 연다 → 받은 상자 ({} = 아직 · 이미 받음). 화면은 Backend.claim_daily_chest 로
+func claim_daily_chest(index: int) -> Dictionary:
+	if not daily_chest_ready(index):
+		return {}
+	var chest: Dictionary = (GameDB.bal("missions.chests", []) as Array)[index]
+	_grant_reward(chest)
+	(_daily()["chests"] as Array).append(index)
+	save_now()
+	return chest
+
+
+## 이벤트: 오늘(Gacha.today) 기간 안인 것 · 곧 시작하는 것 (balance events.preview_days 안), order 순
+func events_open() -> Array[String]:
+	var today := Gacha.today()
+	return GameDB.event_ids().filter(func(id: String) -> bool:
+		var row: Dictionary = GameDB.events[id]
+		return str(row["start"]) <= today and today <= str(row["end"]))
+
+
+func events_soon() -> Array[String]:
+	var today := Gacha.today()
+	var limit := Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(today + "T00:00:00") + int(GameDB.bal("events.preview_days", 21)) * 86400)
+	return GameDB.event_ids().filter(func(id: String) -> bool:
+		var start := str((GameDB.events[id] as Dictionary)["start"])
+		return today < start and start <= limit)
+
+
+func event_is_open(event_id: String) -> bool:
+	return events_open().has(event_id)
+
+
+## 미션 이벤트: 기간 동안 센 진행 · 받은 미션
+func event_progress(event_id: String, action: String) -> int:
+	return int((_event(event_id)["progress"] as Dictionary).get(action, 0))
+
+
+func event_mission_done(event_id: String, mission_id: String) -> bool:
+	var row := GameDB.event_mission(event_id, mission_id)
+	return not row.is_empty() and event_progress(event_id, str(row["event"])) >= int(row["goal"])
+
+
+func event_mission_claimed(event_id: String, mission_id: String) -> bool:
+	return (_event(event_id)["claimed"] as Array).has(mission_id)
+
+
+## 끝낸 이벤트 미션의 보상 → 받은 줄 ({} = 아직 · 이미 받음 · 기간 밖). 화면은 Backend.claim_event_mission 으로
+func claim_event_mission(event_id: String, mission_id: String) -> Dictionary:
+	if not event_is_open(event_id) or not event_mission_done(event_id, mission_id) or event_mission_claimed(event_id, mission_id):
+		return {}
+	var row := GameDB.event_mission(event_id, mission_id)
+	_grant_reward(row)
+	(_event(event_id)["claimed"] as Array).append(mission_id)
+	save_now()
+	return row
+
+
+## 출석 이벤트: 받은 날 수 · 오늘 받을 수 있나 (기간 안 · 오늘 아직 · 끝까지 안 받음)
+func event_login_count(event_id: String) -> int:
+	return int((_event(event_id)["login"] as Dictionary).get("count", 0))
+
+
+func event_login_ready(event_id: String) -> bool:
+	var login: Dictionary = _event(event_id)["login"]
+	return event_is_open(event_id) and str(login.get("last_day", "")) != Gacha.today() and event_login_count(event_id) < (GameDB.event_login.get(event_id, []) as Array).size()
+
+
+## 오늘 출석 이벤트 보상 → 받은 줄 ({} = 받을 수 없음). 화면은 Backend.claim_event_login 으로
+func claim_event_login(event_id: String) -> Dictionary:
+	if not event_login_ready(event_id):
+		return {}
+	var row: Dictionary = (GameDB.event_login[event_id] as Array)[event_login_count(event_id)]
+	_grant_reward(row)
+	_event(event_id)["login"] = { "count": event_login_count(event_id) + 1, "last_day": Gacha.today() }
+	save_now()
+	return row
+
+
+## 그 이벤트에서 받을 것이 있나 (칩 · 배지의 빨간 점)
+func event_claimable(event_id: String) -> bool:
+	if not event_is_open(event_id):
+		return false
+	if str((GameDB.events[event_id] as Dictionary)["kind"]) == "login":
+		return event_login_ready(event_id)
+	for row: Dictionary in GameDB.event_missions.get(event_id, []):
+		if event_mission_done(event_id, str(row["id"])) and not event_mission_claimed(event_id, str(row["id"])):
+			return true
+	return false
+
+
+func events_claimable() -> bool:
+	return events_open().any(func(id: String) -> bool: return event_claimable(id))
+
+
+## 우편: 받지 않은 우편 수 (http = 서버가 상태에 담아 준 수, local = 이 기기의 우편함) — 배지의 빨간 점
+func mail_unclaimed() -> int:
+	return int(data.get("mail_unclaimed", 0))
+
+
+## 이 기기의 우편함 (local 모드): 기한이 지나지 않았거나 최근에 받은 것, 받지 않은 것 · 새것 먼저
+func local_mails() -> Array:
+	var now := int(Time.get_unix_time_from_system())
+	var keep := now - int(GameDB.bal("mail.keep_claimed_days", 7)) * 86400
+	var out := (_mailbox()["items"] as Array).filter(func(m: Dictionary) -> bool:
+		return (not bool(m.get("claimed", false)) and int(m.get("expires", 0)) > now) or (bool(m.get("claimed", false)) and int(m.get("claimed_at", 0)) > keep))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if bool(a.get("claimed", false)) != bool(b.get("claimed", false)):
+			return not bool(a.get("claimed", false))
+		return int(a["id"]) > int(b["id"]))
+	return out
+
+
+## 새 세이브의 환영 선물 우편 (서버의 새 계정 환영 우편과 같다, 한 번만)
+func ensure_welcome_mail() -> void:
+	var box := _mailbox()
+	if bool(box.get("welcomed", false)):
+		return
+	box["welcomed"] = true
+	var reward: Dictionary = GameDB.bal("mail.welcome", {})
+	add_local_mail("welcome", { "key": "mail.welcome.title" }, { "key": "mail.welcome.body" }, reward)
+
+
+func add_local_mail(kind: String, title: Dictionary, body: Dictionary, reward: Dictionary) -> int:
+	var box := _mailbox()
+	var id := int(box.get("next_id", 1))
+	box["next_id"] = id + 1
+	var now := int(Time.get_unix_time_from_system())
+	(box["items"] as Array).append({ "id": id, "kind": kind, "title": title, "body": body, "coins": int(reward.get("coins", 0)), "gems": int(reward.get("gems", 0)),
+			"tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")), "created": now,
+			"expires": now + int(GameDB.bal("mail.expire_days", 30)) * 86400, "claimed": false })
+	_count_local_mail()
+	save_now()
+	return id
+
+
+## 이 기기의 우편 하나 받기 → { error, coins, gems, tickets, items }. 화면은 Backend.claim_mail 로
+func claim_local_mail(mail_id: int) -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	for m: Dictionary in _mailbox()["items"]:
+		if int(m["id"]) != mail_id:
+			continue
+		if bool(m.get("claimed", false)):
+			return { "error": "already" }
+		if int(m.get("expires", 0)) <= now:
+			return { "error": "expired" }
+		m["claimed"] = true
+		m["claimed_at"] = now
+		_grant_reward(m)
+		for pair: Array in GameDB.shop_items(m):
+			gain(str(pair[0]), str(pair[1]))
+		_count_local_mail()
+		save_now()
+		return { "error": "", "coins": int(m.get("coins", 0)), "gems": int(m.get("gems", 0)), "tickets": GameDB.shop_tickets(m) }
+	return { "error": "not_found" }
+
+
+func claim_all_local_mail() -> Dictionary:
+	var total := { "error": "", "coins": 0, "gems": 0, "tickets": {}, "count": 0 }
+	for m: Dictionary in local_mails():
+		if bool(m.get("claimed", false)):
+			continue
+		var got := claim_local_mail(int(m["id"]))
+		if str(got["error"]) != "":
+			continue
+		total["coins"] = int(total["coins"]) + int(got["coins"])
+		total["gems"] = int(total["gems"]) + int(got["gems"])
+		var sum: Dictionary = total["tickets"]
+		for pool: Variant in got["tickets"]:
+			sum[pool] = int(sum.get(pool, 0)) + int((got["tickets"] as Dictionary)[pool])
+		total["count"] = int(total["count"]) + 1
+	return total
+
+
+func _count_local_mail() -> void:
+	data["mail_unclaimed"] = local_mails().filter(func(m: Dictionary) -> bool: return not bool(m.get("claimed", false))).size()
+
+
+func _mailbox() -> Dictionary:
+	if not (data.get("mail") is Dictionary):
+		data["mail"] = { "items": [], "next_id": 1, "welcomed": false }
+	var box: Dictionary = data["mail"]
+	if not (box.get("items") is Array):
+		box["items"] = []
+	return box
+
+
+func _event(event_id: String) -> Dictionary:
+	if not (data.get("events") is Dictionary):
+		data["events"] = {}
+	var all: Dictionary = data["events"]
+	if not (all.get(event_id) is Dictionary):
+		all[event_id] = { "progress": {}, "claimed": [], "login": { "count": 0, "last_day": "" } }
+	var book: Dictionary = all[event_id]
+	if not (book.get("progress") is Dictionary):
+		book["progress"] = {}
+	if not (book.get("claimed") is Array):
+		book["claimed"] = []
+	if not (book.get("login") is Dictionary):
+		book["login"] = { "count": 0, "last_day": "" }
+	return book
+
+
+func _daily() -> Dictionary:
+	var today := Gacha.today()
+	var book: Variant = data.get("daily")
+	if not (book is Dictionary) or str((book as Dictionary).get("day", "")) != today:
+		data["daily"] = { "day": today, "progress": {}, "claimed": [], "chests": [] }
+	var daily: Dictionary = data["daily"]
+	for key: String in ["progress"]:
+		if not (daily.get(key) is Dictionary):
+			daily[key] = {}
+	for key: String in ["claimed", "chests"]:
+		if not (daily.get(key) is Array):
+			daily[key] = []
+	return daily
+
+
+func _attendance() -> Dictionary:
+	if not (data.get("attendance") is Dictionary):
+		data["attendance"] = { "count": 0, "last_day": "" }
+	return data["attendance"]
+
+
+## 서버가 보낸 상태(docs/SERVER.md "상태")를 그대로 받아 적는다 — http 모드에서 서버 값이 진짜다.
+## 기기에만 있는 것(설정 · 고른 스테이지 · 장착)은 건드리지 않는다
+func apply_server_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	if state.get("wallet") is Dictionary:
+		var w: Dictionary = state["wallet"]
+		data["wallet"] = { "coins": int(w.get("coins", 0)), "gems": int(w.get("gems", 0)) }
+	var book := _gacha()
+	var server_gacha: Dictionary = state.get("gacha", {}) if state.get("gacha") is Dictionary else {}
+	for key: String in ["owned", "pity", "free", "tickets"]:
+		if server_gacha.get(key) is Dictionary:
+			book[key] = _whole(server_gacha[key]) if key != "free" else (server_gacha[key] as Dictionary).duplicate(true)
+	if state.get("enhance") is Dictionary:
+		var server_enhance: Dictionary = state["enhance"]
+		data["enhance"] = { "levels": _whole(server_enhance.get("levels", {})), "spent": _whole(server_enhance.get("spent", {})) }
+	if state.get("story") is Dictionary:
+		var story := _story()
+		var server_story: Dictionary = state["story"]
+		story["stars"] = _whole(server_story.get("stars", {}))
+		story["chests"] = _whole(server_story.get("chests", {}))
+	if state.get("shop") is Dictionary:
+		var server_shop: Dictionary = state["shop"]
+		data["shop"] = { "bought": _whole(server_shop.get("bought", {})), "perks": (server_shop.get("perks", []) as Array).duplicate() }
+	if state.get("stats") is Dictionary:
+		data["stats"] = (state["stats"] as Dictionary).duplicate(true)
+	if state.has("mail_unclaimed"):
+		data["mail_unclaimed"] = int(state["mail_unclaimed"])
+	if state.get("events") is Dictionary:
+		var all: Dictionary = {}
+		for eid: Variant in state["events"]:
+			var server_event: Dictionary = (state["events"] as Dictionary)[eid]
+			var login: Dictionary = server_event.get("login", {}) if server_event.get("login") is Dictionary else {}
+			all[str(eid)] = { "progress": _whole(server_event.get("progress", {})), "claimed": (server_event.get("claimed", []) as Array).map(func(v: Variant) -> String: return str(v)),
+					"login": { "count": int(login.get("count", 0)), "last_day": str(login.get("last_day", "")) } }
+		data["events"] = all
+	if state.get("daily") is Dictionary:
+		var server_daily: Dictionary = state["daily"]
+		data["daily"] = { "day": str(server_daily.get("day", "")), "progress": _whole(server_daily.get("progress", {})),
+				"claimed": (server_daily.get("claimed", []) as Array).map(func(v: Variant) -> String: return str(v)), "chests": _whole(server_daily.get("chests", [])) }
+	if state.get("attendance") is Dictionary:
+		var server_att: Dictionary = state["attendance"]
+		data["attendance"] = { "count": int(server_att.get("count", 0)), "last_day": str(server_att.get("last_day", "")) }
+	if str(state.get("nickname", "")) != "":
+		data["nickname"] = str(state["nickname"])
+	Gacha.server_day = str(state.get("day", ""))
+	save_now()
+	for key: String in CURRENCIES:
+		currency_changed.emit(key, currency(key))
+	server_state_applied.emit()
+
+
+## JSON 숫자는 실수로 온다 → 정수로 (안쪽 사전 · 배열까지). 보유 수 · 단계 · 별 · 상자 번호는 모두 정수
+static func _whole(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key: Variant in value:
+			out[key] = _whole((value as Dictionary)[key])
+		return out
+	if value is Array:
+		var list := []
+		for item: Variant in value:
+			list.append(_whole(item))
+		return list
+	if value is float:
+		return int(value)
+	return value
 

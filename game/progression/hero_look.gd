@@ -103,7 +103,8 @@ static func face(class_id: String, side: float, eye_share: float) -> Texture2D:
 		return null
 	var full := tex.get_size()
 	var eyes := Vector2(full.x * 0.5, full.y * 0.4)
-	var faces: Dictionary = JsonIO.read(FACES_PATH).get("faces", {})
+	var read: Variant = JsonIO.read(FACES_PATH)["data"]
+	var faces: Dictionary = (read as Dictionary).get("faces", {}) if read is Dictionary else {}
 	if faces.has(class_id):
 		var at: Array = faces[class_id]
 		eyes = Vector2(float(at[0]), float(at[1]))

@@ -1,0 +1,8 @@
+# docker build -f server/Dockerfile . 의 보낼 파일: 서버와 게임 데이터만 (그림 · 소리 등 게임 파일은 보내지 않는다)
+*
+!server/package.json
+!server/package-lock.json
+!server/src
+!server/migrations
+!data/generated
+!data/config/balance.json

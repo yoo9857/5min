@@ -271,5 +271,915 @@
 			125
 		],
 		"sit": 0
+	},
+	"base_bamboo": {
+		"slot": "base",
+		"files": [
+			"base_bamboo.png"
+		],
+		"size": [
+			423,
+			349
+		],
+		"sit": 0,
+		"center_x": 211.5,
+		"top": 251
+	},
+	"base_bellows": {
+		"slot": "base",
+		"files": [
+			"base_bellows.png"
+		],
+		"size": [
+			423,
+			379
+		],
+		"sit": 0,
+		"center_x": 212.5,
+		"top": 273
+	},
+	"base_sundial": {
+		"slot": "base",
+		"files": [
+			"base_sundial.png"
+		],
+		"size": [
+			423,
+			378
+		],
+		"sit": 0,
+		"center_x": 211.5,
+		"top": 272
+	},
+	"base_capstan": {
+		"slot": "base",
+		"files": [
+			"base_capstan.png"
+		],
+		"size": [
+			423,
+			383
+		],
+		"sit": 0,
+		"center_x": 211,
+		"top": 276
+	},
+	"base_honeycomb": {
+		"slot": "base",
+		"files": [
+			"base_honeycomb.png"
+		],
+		"size": [
+			423,
+			370
+		],
+		"sit": 0,
+		"center_x": 212,
+		"top": 266
+	},
+	"base_amethyst": {
+		"slot": "base",
+		"files": [
+			"base_amethyst.png"
+		],
+		"size": [
+			423,
+			386
+		],
+		"sit": 0,
+		"center_x": 211.5,
+		"top": 278
+	},
+	"base_lotus": {
+		"slot": "base",
+		"files": [
+			"base_lotus.png"
+		],
+		"size": [
+			423,
+			358
+		],
+		"sit": 0,
+		"center_x": 212,
+		"top": 258
+	},
+	"base_cogwheel": {
+		"slot": "base",
+		"files": [
+			"base_cogwheel.png"
+		],
+		"size": [
+			423,
+			385
+		],
+		"sit": 0,
+		"center_x": 210.5,
+		"top": 277
+	},
+	"base_whalebone": {
+		"slot": "base",
+		"files": [
+			"base_whalebone.png"
+		],
+		"size": [
+			423,
+			375
+		],
+		"sit": 0,
+		"center_x": 212,
+		"top": 270
+	},
+	"base_root": {
+		"slot": "base",
+		"files": [
+			"base_root.png"
+		],
+		"size": [
+			423,
+			362
+		],
+		"sit": 0,
+		"center_x": 212,
+		"top": 261
+	},
+	"body_belfry": {
+		"slot": "body",
+		"files": [
+			"body_belfry.png"
+		],
+		"size": [
+			352,
+			460
+		],
+		"sit": 50,
+		"center_x": 177.5,
+		"rune": 138,
+		"front": "body_belfry_front.png",
+		"top": 325
+	},
+	"body_lion": {
+		"slot": "body",
+		"files": [
+			"body_lion.png"
+		],
+		"size": [
+			330,
+			460
+		],
+		"sit": 50,
+		"center_x": 165.5,
+		"rune": 138,
+		"front": "body_lion_front.png",
+		"top": 325
+	},
+	"body_coral": {
+		"slot": "body",
+		"files": [
+			"body_coral.png"
+		],
+		"size": [
+			335,
+			460
+		],
+		"sit": 50,
+		"center_x": 171,
+		"rune": 138,
+		"front": "body_coral_front.png",
+		"top": 325
+	},
+	"body_moon": {
+		"slot": "body",
+		"files": [
+			"body_moon.png"
+		],
+		"size": [
+			316,
+			460
+		],
+		"sit": 50,
+		"center_x": 159,
+		"rune": 138,
+		"front": "body_moon_front.png",
+		"top": 325
+	},
+	"body_elder": {
+		"slot": "body",
+		"files": [
+			"body_elder.png"
+		],
+		"size": [
+			347,
+			460
+		],
+		"sit": 50,
+		"center_x": 170.5,
+		"rune": 138,
+		"front": "body_elder_front.png",
+		"top": 325
+	},
+	"body_scarab": {
+		"slot": "body",
+		"files": [
+			"body_scarab.png"
+		],
+		"size": [
+			316,
+			460
+		],
+		"sit": 50,
+		"center_x": 161,
+		"rune": 138,
+		"front": "body_scarab_front.png",
+		"top": 325
+	},
+	"body_clock": {
+		"slot": "body",
+		"files": [
+			"body_clock.png"
+		],
+		"size": [
+			320,
+			460
+		],
+		"sit": 50,
+		"center_x": 163.5,
+		"rune": 138,
+		"front": "body_clock_front.png",
+		"top": 325
+	},
+	"body_amber": {
+		"slot": "body",
+		"files": [
+			"body_amber.png"
+		],
+		"size": [
+			342,
+			460
+		],
+		"sit": 50,
+		"center_x": 170.5,
+		"rune": 138,
+		"front": "body_amber_front.png",
+		"top": 325
+	},
+	"body_briar": {
+		"slot": "body",
+		"files": [
+			"body_briar.png"
+		],
+		"size": [
+			330,
+			460
+		],
+		"sit": 50,
+		"center_x": 165,
+		"rune": 138,
+		"front": "body_briar_front.png",
+		"top": 325
+	},
+	"body_orbit": {
+		"slot": "body",
+		"files": [
+			"body_orbit.png"
+		],
+		"size": [
+			359,
+			460
+		],
+		"sit": 50,
+		"center_x": 178,
+		"rune": 138,
+		"front": "body_orbit_front.png",
+		"top": 325
+	},
+	"rune_wing": {
+		"slot": "rune",
+		"files": [
+			"rune_wing.png"
+		],
+		"size": [
+			103,
+			104
+		],
+		"sit": 0,
+		"center_x": 51
+	},
+	"rune_hourglass": {
+		"slot": "rune",
+		"files": [
+			"rune_hourglass.png"
+		],
+		"size": [
+			92,
+			104
+		],
+		"sit": 0,
+		"center_x": 46
+	},
+	"rune_fork": {
+		"slot": "rune",
+		"files": [
+			"rune_fork.png"
+		],
+		"size": [
+			103,
+			104
+		],
+		"sit": 0,
+		"center_x": 51
+	},
+	"rune_snowdrop": {
+		"slot": "rune",
+		"files": [
+			"rune_snowdrop.png"
+		],
+		"size": [
+			92,
+			104
+		],
+		"sit": 0,
+		"center_x": 46
+	},
+	"rune_paw": {
+		"slot": "rune",
+		"files": [
+			"rune_paw.png"
+		],
+		"size": [
+			103,
+			104
+		],
+		"sit": 0,
+		"center_x": 51
+	},
+	"rune_crescent": {
+		"slot": "rune",
+		"files": [
+			"rune_crescent.png"
+		],
+		"size": [
+			91,
+			104
+		],
+		"sit": 0,
+		"center_x": 45.5
+	},
+	"rune_comet": {
+		"slot": "rune",
+		"files": [
+			"rune_comet.png"
+		],
+		"size": [
+			103,
+			104
+		],
+		"sit": 0,
+		"center_x": 51
+	},
+	"rune_moth": {
+		"slot": "rune",
+		"files": [
+			"rune_moth.png"
+		],
+		"size": [
+			90,
+			104
+		],
+		"sit": 0,
+		"center_x": 45
+	},
+	"rune_eddy": {
+		"slot": "rune",
+		"files": [
+			"rune_eddy.png"
+		],
+		"size": [
+			103,
+			104
+		],
+		"sit": 0,
+		"center_x": 51.5
+	},
+	"rune_summit": {
+		"slot": "rune",
+		"files": [
+			"rune_summit.png"
+		],
+		"size": [
+			92,
+			104
+		],
+		"sit": 0,
+		"center_x": 46
+	},
+	"weapon_pinwheel": {
+		"slot": "weapon",
+		"files": [
+			"weapon_pinwheel_s.png",
+			"weapon_pinwheel_se.png",
+			"weapon_pinwheel_e.png",
+			"weapon_pinwheel_ne.png",
+			"weapon_pinwheel_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			275
+		],
+		"sizes": [
+			[
+				250,
+				275
+			],
+			[
+				223,
+				271
+			],
+			[
+				201,
+				273
+			],
+			[
+				253,
+				275
+			],
+			[
+				240,
+				277
+			]
+		],
+		"mount_x": [
+			127,
+			97.5,
+			96,
+			117.5,
+			122
+		],
+		"sit": 0
+	},
+	"weapon_roar": {
+		"slot": "weapon",
+		"files": [
+			"weapon_roar_s.png",
+			"weapon_roar_se.png",
+			"weapon_roar_e.png",
+			"weapon_roar_ne.png",
+			"weapon_roar_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			288
+		],
+		"sizes": [
+			[
+				250,
+				288
+			],
+			[
+				259,
+				285
+			],
+			[
+				280,
+				280
+			],
+			[
+				259,
+				280
+			],
+			[
+				213,
+				285
+			]
+		],
+		"mount_x": [
+			125.5,
+			125,
+			127.5,
+			112.5,
+			108.5
+		],
+		"sit": 0
+	},
+	"weapon_conch": {
+		"slot": "weapon",
+		"files": [
+			"weapon_conch_s.png",
+			"weapon_conch_se.png",
+			"weapon_conch_e.png",
+			"weapon_conch_ne.png",
+			"weapon_conch_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			273
+		],
+		"sizes": [
+			[
+				250,
+				273
+			],
+			[
+				238,
+				269
+			],
+			[
+				251,
+				257
+			],
+			[
+				241,
+				262
+			],
+			[
+				244,
+				270
+			]
+		],
+		"mount_x": [
+			127.5,
+			118,
+			124,
+			128.5,
+			123.5
+		],
+		"sit": 0
+	},
+	"weapon_moonstar": {
+		"slot": "weapon",
+		"files": [
+			"weapon_moonstar_s.png",
+			"weapon_moonstar_se.png",
+			"weapon_moonstar_e.png",
+			"weapon_moonstar_ne.png",
+			"weapon_moonstar_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			267
+		],
+		"sizes": [
+			[
+				250,
+				267
+			],
+			[
+				210,
+				269
+			],
+			[
+				182,
+				270
+			],
+			[
+				185,
+				268
+			],
+			[
+				248,
+				268
+			]
+		],
+		"mount_x": [
+			126,
+			114.5,
+			93.5,
+			97,
+			127.5
+		],
+		"sit": 0
+	},
+	"weapon_sprout": {
+		"slot": "weapon",
+		"files": [
+			"weapon_sprout_s.png",
+			"weapon_sprout_se.png",
+			"weapon_sprout_e.png",
+			"weapon_sprout_ne.png",
+			"weapon_sprout_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			306
+		],
+		"sizes": [
+			[
+				250,
+				306
+			],
+			[
+				265,
+				308
+			],
+			[
+				291,
+				308
+			],
+			[
+				260,
+				305
+			],
+			[
+				238,
+				308
+			]
+		],
+		"mount_x": [
+			132.5,
+			143,
+			150.5,
+			134.5,
+			119.5
+		],
+		"sit": 0
+	},
+	"weapon_sunprism": {
+		"slot": "weapon",
+		"files": [
+			"weapon_sunprism_s.png",
+			"weapon_sunprism_se.png",
+			"weapon_sunprism_e.png",
+			"weapon_sunprism_ne.png",
+			"weapon_sunprism_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			256
+		],
+		"sizes": [
+			[
+				250,
+				256
+			],
+			[
+				229,
+				256
+			],
+			[
+				258,
+				248
+			],
+			[
+				256,
+				252
+			],
+			[
+				255,
+				244
+			]
+		],
+		"mount_x": [
+			126,
+			121,
+			111,
+			118.5,
+			127
+		],
+		"sit": 0
+	},
+	"weapon_timekeeper": {
+		"slot": "weapon",
+		"files": [
+			"weapon_timekeeper_s.png",
+			"weapon_timekeeper_se.png",
+			"weapon_timekeeper_e.png",
+			"weapon_timekeeper_ne.png",
+			"weapon_timekeeper_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			287
+		],
+		"sizes": [
+			[
+				250,
+				287
+			],
+			[
+				258,
+				286
+			],
+			[
+				268,
+				278
+			],
+			[
+				280,
+				276
+			],
+			[
+				250,
+				284
+			]
+		],
+		"mount_x": [
+			125,
+			128.5,
+			133,
+			134,
+			124.5
+		],
+		"sit": 0
+	},
+	"weapon_firefly": {
+		"slot": "weapon",
+		"files": [
+			"weapon_firefly_s.png",
+			"weapon_firefly_se.png",
+			"weapon_firefly_e.png",
+			"weapon_firefly_ne.png",
+			"weapon_firefly_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			281
+		],
+		"sizes": [
+			[
+				250,
+				281
+			],
+			[
+				259,
+				280
+			],
+			[
+				271,
+				281
+			],
+			[
+				275,
+				280
+			],
+			[
+				245,
+				281
+			]
+		],
+		"mount_x": [
+			125.5,
+			134,
+			130.5,
+			126.5,
+			122
+		],
+		"sit": 0
+	},
+	"weapon_bloom": {
+		"slot": "weapon",
+		"files": [
+			"weapon_bloom_s.png",
+			"weapon_bloom_se.png",
+			"weapon_bloom_e.png",
+			"weapon_bloom_ne.png",
+			"weapon_bloom_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			279
+		],
+		"sizes": [
+			[
+				250,
+				279
+			],
+			[
+				224,
+				279
+			],
+			[
+				244,
+				275
+			],
+			[
+				229,
+				272
+			],
+			[
+				243,
+				276
+			]
+		],
+		"mount_x": [
+			127.5,
+			117.5,
+			111.5,
+			114,
+			124.5
+		],
+		"sit": 0
+	},
+	"weapon_stargazer": {
+		"slot": "weapon",
+		"files": [
+			"weapon_stargazer_s.png",
+			"weapon_stargazer_se.png",
+			"weapon_stargazer_e.png",
+			"weapon_stargazer_ne.png",
+			"weapon_stargazer_n.png"
+		],
+		"dirs": [
+			"s",
+			"se",
+			"e",
+			"ne",
+			"n"
+		],
+		"size": [
+			250,
+			309
+		],
+		"sizes": [
+			[
+				250,
+				309
+			],
+			[
+				267,
+				309
+			],
+			[
+				280,
+				304
+			],
+			[
+				275,
+				292
+			],
+			[
+				251,
+				308
+			]
+		],
+		"mount_x": [
+			126.5,
+			125,
+			124.5,
+			125.5,
+			120.5
+		],
+		"sit": 0
 	}
 }

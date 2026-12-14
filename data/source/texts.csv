@@ -453,3 +453,219 @@ shop.ruby_chest.desc,보석에 보너스와 코인까지 담은 상자,Gems with
 shop.tickets,%s 뽑기권 %d장,%s ticket x%d,%sチケット %d枚,%s券 %d张,"%s = 뽑기 종류 이름, %d = 장수"
 shop.badge.bundle,한정,Limited,限定,限定,카드 모서리 띠 (짧게)
 gacha.pull.ticket,뽑기권 %d,Ticket %d,チケット %d,券 %d,%d = 남은 뽑기권. 뽑기 단추 값 자리
+net.offline,서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요,Can't reach the server. Please try again shortly.,サーバーに接続できません。しばらくしてからもう一度お試しください,无法连接服务器，请稍后再试,서버 요청이 끝내 실패했을 때 안내
+net.failed,처리하지 못했어요 (%s),Something went wrong (%s),処理できませんでした (%s),处理失败 (%s),%s = 서버 오류 코드 (짧은 영문)
+net.implausible,이번 판 기록이 맞지 않아 저장하지 못했어요,This run's record didn't check out and wasn't saved,今回の記録が正しくないため保存できませんでした,本局记录异常，未能保存,서버가 전투 보고를 거절했을 때
+ranking.loading,순위를 불러오는 중...,Loading ranking...,ランキングを読み込み中...,正在加载排名...,랭킹 창 순위 자리
+ranking.empty,아직 순위에 오른 용사가 없어요,No one on the board yet,まだランキングに誰もいません,暂时还没有人上榜,랭킹 창: 서버에 기록이 없을 때
+ranking.row,%d위  %s,#%d  %s,%d位  %s,第%d名  %s,"%d = 순위, %s = 닉네임 (랭킹 한 줄 왼쪽)"
+ranking.me,내 순위  %d위,My rank  #%d,自分の順位  %d位,我的排名  第%d名,%d = 내 순위
+net.connecting,서버와 연결 중...,Connecting...,接続中...,连接中...,서버 요청이 조금 오래 걸릴 때 로비 위에 잠깐
+settings.dev,개발자,Developer,開発者,开发者,설정 묶음 제목 — dev_run 으로 켠 개발 실행에서만 보임
+settings.dev_mode,개발자 모드 (챕터 · 스테이지 모두 열기),Developer mode (unlock all chapters & stages),開発者モード（全章・全ステージ解放）,开发者模式（解锁全部章节与关卡）,설정 줄 — 개발 실행에서만
+settings.nickname,닉네임,Nickname,ニックネーム,昵称,설정 줄 (최대 8글자 입력 칸 + 저장)
+settings.nickname_save,저장,Save,保存,保存,닉네임 저장 단추 (짧게)
+settings.nickname_saved,닉네임을 바꿨어요,Nickname updated,ニックネームを変更しました,昵称已更改,저장 뒤 안내
+settings.delete_account,계정 삭제,Delete account,アカウント削除,删除账号,서버 모드에서만 보이는 단추
+settings.delete_confirm,한 번 더 누르면 모든 기록이 지워져요,Tap again to erase everything,もう一度押すとすべての記録が消えます,再按一次将删除所有记录,계정 삭제 확인 (두 번째 누름 전)
+settings.delete_done,계정을 지웠어요. 처음부터 시작해요,Account deleted. Starting fresh,アカウントを削除しました。最初から始めます,账号已删除，从头开始,계정 삭제 뒤 안내
+attendance.title,출석 체크,Daily Check-in,出席チェック,每日签到,출석 창 제목
+attendance.sub,매일 한 번 받을 수 있어요 · %d일마다 처음부터,Claim once a day · restarts every %d days,毎日1回受け取れます・%d日ごとに最初から,每天可领取一次 · 每%d天重新开始,%d = 표의 날 수
+attendance.total,누적 출석 %d일,Total check-ins: %d,累計出席 %d日,累计签到 %d天,%d = 지금까지 받은 날 수
+attendance.day,%d일,Day %d,%d日目,第%d天,출석 칸 위 (짧게)
+attendance.today,오늘,Today,今日,今天,오늘 받을 칸 위 (짧게)
+attendance.tomorrow,내일,Tomorrow,明日,明天,내일 받을 칸 위 (짧게)
+attendance.claim,오늘 보상 받기,Claim today's reward,今日の報酬を受け取る,领取今日奖励,출석 창 큰 단추
+attendance.next,다음 보상까지 %s,Next reward in %s,次の報酬まで %s,距下次奖励 %s,%s = 00:00:00 (받은 뒤 단추)
+attendance.done,출석 완료! %s,Checked in! %s,出席完了！%s,签到成功！%s,%s = 받은 보상 한 줄
+attendance.already,오늘은 이미 받았어요,Already claimed today,今日はすでに受け取りました,今天已领取,같은 날 다시 시도
+daily.title,일일 미션,Daily Missions,デイリーミッション,每日任务,일일 미션 창 제목
+daily.reset,초기화까지 %s,Resets in %s,リセットまで %s,重置倒计时 %s,%s = 00:00:00
+daily.points,미션 점수 %d / %d,Mission points %d / %d,ミッションポイント %d / %d,任务积分 %d / %d,"%d = 모은 점수, 전체"
+daily.points_reward,+%d점,+%d pts,+%dpt,+%d分,미션 줄 보상 옆 (짧게)
+daily.chest,%d점,%d pts,%dpt,%d分,점수 상자 위 (짧게)
+daily.claim,받기,Claim,受け取る,领取,"미션 줄 단추 (짧게, 칸 116)"
+daily.go,이동,Go,移動,前往,미션 줄 단추 (짧게)
+daily.done,완료,Done,完了,已完成,받은 미션 · 상자 (짧게)
+daily.got,미션 보상! %s,Mission reward! %s,ミッション報酬！%s,任务奖励！%s,%s = 받은 보상 한 줄
+daily.chest_got,점수 상자! %s,Points chest! %s,ポイント宝箱！%s,积分宝箱！%s,%s = 받은 보상 한 줄
+daily.not_done,아직 다 하지 못했어요,Not finished yet,まだ達成していません,尚未完成,받기 실패
+daily.chest_locked,점수가 모자라요,Not enough points,ポイントが足りません,积分不足,상자 실패
+daily.already,이미 받았어요,Already claimed,受け取り済みです,已领取,받기 실패
+mission.attend.name,출석 체크 하기,Check in,出席チェックする,完成签到,미션 이름 (%d 없음)
+mission.battles.name,전투 %d판 하기,Play %d battles,バトルを%d回プレイ,进行%d场战斗,%d = 판 수
+mission.win.name,전투에서 %d번 이기기,Win %d battle(s),バトルに%d回勝利,赢得%d场战斗,%d = 승리 수
+mission.kills.name,몬스터 %d마리 쓰러뜨리기,Defeat %d monsters,モンスターを%d体倒す,击倒%d只怪物,%d = 마리 수
+mission.gold.name,전투에서 골드 %d 모으기,Earn %d gold in battle,バトルでゴールドを%d集める,在战斗中获得%d金币,%d = 골드
+mission.pulls.name,뽑기 %d번 하기,Summon %d times,ガチャを%d回引く,抽取%d次,%d = 뽑기 수
+mission.enhance.name,강화 %d번 하기,Enhance %d times,強化を%d回する,强化%d次,%d = 강화 수
+tower.element.tide,물결,Tide,潮,潮汐,속성
+tower.element.shade,그림자,Shade,影,暗影,속성
+tower.element.grove,숲,Grove,森,森林,속성
+tower.element.sun,햇살,Sun,陽光,阳光,속성
+part.base_bamboo.name,청죽 단,Jade Bamboo,青竹の台,青竹台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_bamboo.desc,사거리를 줄여 더 자주 공격,Faster attacks at shorter range,射程を縮めて連射,缩短射程，提高攻速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_bellows.name,풀무 단,Bellows Forge,ふいごの台,风箱台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_bellows.desc,풀무를 채운 뒤 묵직한 한 발,Slower but heavier hits,時間をかけて重い一撃,降低攻速，增强单击,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_sundial.name,해시계 단,Sun Dial,日時計の台,日晷台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_sundial.desc,멀리 보고 급소를 노림,More reach and critical chance,射程と会心率が上昇,提高射程与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_capstan.name,닻줄 단,Anchor Winch,錨綱の台,锚索台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_capstan.desc,범위 안 적의 발을 오래 묶음,Slows nearby foes for longer,範囲内の敵を長く減速,延长范围减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_honeycomb.name,밀랍 단,Honeycomb,蜜蝋の台,蜂蜡台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_honeycomb.desc,작은 폭발과 끈적한 둔화,Small blasts and sticky slow,小爆発と粘る減速,小范围爆炸并减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_amethyst.name,자수정 단,Amethyst Crag,紫晶の台,紫晶台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_amethyst.desc,공격 간격을 늘려 치명 확률 증가,Trade attack speed for critical chance,攻撃間隔を延ばし会心率上昇,牺牲攻速提高暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_lotus.name,홍련 단,Lotus Pond,紅蓮の台,红莲台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_lotus.desc,넓은 연못에 들어온 적을 늦춤,Wider reach with an area slow,射程を広げ範囲内を減速,扩大射程并减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_cogwheel.name,맞물림 단,Gear Train,歯車の台,齿轮台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_cogwheel.desc,위력을 덜어 공격 간격을 단축,Lighter hits at a higher rate,一撃を軽くして連射,降低单击伤害，加快攻击,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_whalebone.name,고래뼈 단,Whalebone,鯨骨の台,鲸骨台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_whalebone.desc,사거리를 좁혀 타격 강화,More power at shorter range,射程を縮めて威力上昇,缩短射程，提升伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_root.name,얽힌뿌리 단,Root Knot,絡み根の台,盘根台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.base_root.desc,조금 느리고 짧게 두 갈래 공격,One more target at lower speed and range,速度と射程を下げ対象を追加,降低攻速和射程，多攻击一名敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_belfry.name,바람 종탑,Wind Belfry,風の鐘楼,风铃塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_belfry.desc,순풍이 사거리와 공격 속도를 높임,Tailwinds improve reach and attack speed,追い風で射程と攻撃速度が上昇,顺风提升射程与攻速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_lion.name,사자 성채,Lion Keep,獅子の砦,狮王堡,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_lion.desc,포효로 위력과 치명 확률 증가,Roar boosts damage and critical chance,咆哮で威力と会心率上昇,咆哮提升伤害与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_coral.name,산호 수로,Coral Channel,珊瑚の水路,珊瑚水道,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_coral.desc,먼 곳에 닿아 물보라가 퍼짐,Waves carry blasts farther,遠くまで届く水しぶき,增加射程与溅射范围,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_moon.name,초승달 첨탑,Moon Spire,三日月の尖塔,月牙尖塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_moon.desc,공격을 늦춰 먼 곳의 급소를 겨냥,Less speed for reach and critical chance,速度を下げ射程と会心率上昇,降低攻速，提升射程与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_elder.name,고목 망루,Elder Watch,古木の櫓,古木哨塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_elder.desc,덩굴로 적을 늦추고 타격 강화,Vines slow foes and add power,蔓で減速させ威力上昇,藤蔓减速，提升伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_scarab.name,금풍뎅이 탑,Scarab Column,金甲虫の塔,圣甲虫塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_scarab.desc,짧은 사거리 안에서 강한 폭발,Short-range strikes with a strong blast,短い射程で強い爆発,缩短射程，增强爆炸伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_clock.name,태엽 시계탑,Clock Tower,ぜんまい塔,发条钟塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_clock.desc,탑은 빨라지고 적은 느려짐,Quickens attacks while slowing foes,塔を速めて敵を減速,塔加速，敌减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_amber.name,호박 등탑,Amber Lantern,琥珀の灯塔,琥珀灯塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_amber.desc,치명 확률과 폭발 범위 증가,Adds critical chance and blast radius,会心率と爆発範囲が上昇,提升暴击率与爆炸范围,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_briar.name,가시 장미탑,Briar Spire,茨の塔,荆棘玫瑰塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_briar.desc,가시덤불로 둔화와 치명 강화,Thorns grant slow and critical chance,茨で減速と会心率を強化,荆棘带来减速和暴击,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_orbit.name,별자리 관측탑,Star Observatory,星座の観測塔,星轨观测塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.body_orbit.desc,한 발의 힘을 나눠 더 먼 적까지 공격,Less damage per hit for reach and one more target,威力を分け射程と対象数を増加,降低单击伤害，提升射程和目标数,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_pinwheel.name,깃바람개비,Feather Rotor,羽根風車,羽翼风车,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_pinwheel.desc,먼 표적 하나에 가벼운 연속타,Light rapid hits with extra reach,遠くの一体を軽く連打,远距离快速攻击单个目标,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_roar.name,불사자의 포효,Lion Roar,炎獅子の咆哮,火狮咆哮,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_roar.desc,느린 폭발과 높은 직격 치명 확률,Slow blasts with frequent direct criticals,遅い爆発と高い直撃会心率,缓慢爆炸，直击易暴击,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_conch.name,진주 소라,Pearl Conch,真珠の巻貝,珍珠海螺,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_conch.desc,자주 퍼지는 물보라가 주변 적을 늦춤,Frequent splashes with an area slow,水しぶきで範囲内を減速,频繁溅射，范围减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_moonstar.name,달별 광선기,Moonstar Ray,月星の光線器,月星光仪,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_moonstar.desc,연속 적중으로 강해지는 치명 광선,A critical beam builds power on one target,同じ敵に当て続けると強まる会心光線,持续照射同一目标，暴击光束增强,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_sprout.name,새싹 용머리,Sprout Drake,若葉の竜,嫩芽龙首,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_sprout.desc,적을 늦추며 두 표적에 씨앗을 보냄,Slows foes and sends seeds to two targets,敵を減速し二体に種を放つ,减速敌人，种子攻击两个目标,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_sunprism.name,태양석 프리즘,Sun Prism,太陽のプリズム,日石棱镜,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_sunprism.desc,한 적을 계속 비추면 주변까지 달아오름,A growing beam also scorches nearby foes,一点を照らし続けると周囲も焼く,持续照射增强，并灼烧周围敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_timekeeper.name,멈춘 시곗바늘,Still Hand,時止めの針,停摆时针,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_timekeeper.desc,묵직한 단발과 오래가는 범위 둔화,Heavy hits with a lasting area slow,重い単発と長い範囲減速,强力单击，持续范围减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_firefly.name,반딧불 렌즈,Firefly Lens,蛍のレンズ,萤火镜,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_firefly.desc,주 광선은 갈수록 강해지고 옆 적도 타격,A growing main beam also hits a second foe,強まる主光線と別の一体への追撃,主光束逐渐增强，另攻击一名敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_bloom.name,핏빛 꽃봉오리,Crimson Bud,紅の蕾,绯红花苞,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_bloom.desc,사거리는 짧지만 꽃이 넓게 터짐,Short reach with a wide burst of petals,短い射程で広い花の爆発,短射程，大范围花瓣爆炸,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_stargazer.name,별빛 망원경,Star Scope,星の望遠鏡,星光望远镜,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.weapon_stargazer.desc,느리지만 먼 곳에 강한 치명타,Slow long-range strikes with high critical chance,遠距離から大きな会心の一撃,远程重击，攻速慢且暴击率高,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_wing.name,날개 룬,Wing Rune,翼のルーン,飞翼符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_wing.desc,조금 가볍게 더 멀리 더 자주,Lighter attacks gain speed and reach,威力を少し下げ速度と射程を強化,略降伤害，提高攻速与射程,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_hourglass.name,모래시계 룬,Hourglass Rune,砂時計のルーン,沙漏符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_hourglass.desc,둔화가 길게 남고 공격 간격도 단축,Lingering slow and shorter attack intervals,長く続く減速と攻撃間隔の短縮,延长减速，缩短攻击间隔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_fork.name,갈래번개 룬,Forked Bolt Rune,枝雷のルーン,分岔雷符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_fork.desc,위력을 나눠 한 명 더 노리고 치명 강화,Share power across another foe with more criticals,威力を分け一体追加し会心率上昇,分散威力，增加目标数与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_snowdrop.name,설강화 룬,Snowdrop Rune,待雪草のルーン,雪滴花符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_snowdrop.desc,조금 먼 곳까지 둔화와 작은 폭발,More reach with a light slow and small blast,射程を延ばし減速と小爆発,略增射程，减速并小范围爆炸,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_paw.name,짐승 발자국 룬,Paw Rune,獣跡のルーン,兽爪符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_paw.desc,타격과 연사 속도를 함께 강화,Boosts both damage and attack speed,威力と攻撃速度を強化,同时提升伤害与攻速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_crescent.name,초승달 룬,Crescent Rune,三日月のルーン,弦月符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_crescent.desc,가까운 적의 급소를 더 자주 노림,Trades range for frequent criticals,射程を縮めて会心率上昇,缩短射程，提高暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_comet.name,유성 룬,Meteor Rune,流星のルーン,流星符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_comet.desc,힘을 모아 더 먼 곳에서 큰 폭발,"Slower hits gain reach, power and blast radius",速度を下げ射程と威力と爆発範囲を強化,降低攻速，提高射程、伤害与爆炸范围,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_moth.name,꿈나비 룬,Dreamwing Rune,夢蝶のルーン,梦蝶符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_moth.desc,가벼운 날갯짓으로 연사와 치명 강화,Quick wingbeats grant speed and criticals,攻撃速度と会心率が上昇,提升攻速与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_eddy.name,소용돌이 룬,Eddy Rune,渦のルーン,涡流符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_eddy.desc,한 발이 약해지는 대신 여러 곳에서 폭발,Slower lighter attacks spread blasts to one more foe,速度と威力を下げ別の一体でも爆発,降低攻速与伤害，增加一个爆炸目标,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_summit.name,산마루 룬,Summit Rune,山頂のルーン,峰顶符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_summit.desc,호흡을 고른 뒤 먼 곳에 강한 일격,Take time to strike farther and harder,時間をかけ遠くへ強い一撃,降低攻速，提升射程与伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.tailwind.name,샛바람,Tailwind,追い風,顺风,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.tailwind.desc,더 멀리 더 자주 공격,More range and speed,射程と攻撃速度が上昇,增加射程与攻速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.lionheart.name,사자의 심장,Lionheart,獅子の心,狮心,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.lionheart.desc,직격 치명 확률과 위력 증가,More power and critical chance,威力と会心率上昇,提升伤害与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.tidal_echo.name,밀물의 메아리,Tidal Echo,潮のこだま,潮汐回声,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.tidal_echo.desc,둔화가 오래 남고 폭발이 넓어짐,Longer slows and wider blasts,減速延長と爆発範囲拡大,延长减速，扩大爆炸,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.eclipse.name,달그림자,Eclipse,月影,月影,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.eclipse.desc,광선 사거리와 연속 적중 증가폭 강화,More beam reach and faster ramp-up,光線の射程と連続威力上昇,增加光束射程与叠加伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.heartwood.name,녹음의 숨결,Heartwood,緑陰の息吹,林荫之息,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.heartwood.desc,씨앗의 위력과 둔화 강화,Stronger seeds and slow,種と減速の効果を強化,强化种子与减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.daybreak.name,여명의 날개,Daybreak,暁の翼,晨曦之翼,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.daybreak.desc,광선이 더 빨리 강해지고 폭발이 넓어짐,Faster beam ramp and wider blasts,光線の増幅と爆発範囲を強化,加快光束增强，扩大爆炸,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.stolen_hour.name,훔친 시간,Stolen Hour,盗んだ時間,偷来的时光,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.stolen_hour.desc,적은 오래 느려지고 탑은 빨라짐,Longer slow and faster attacks,減速延長と攻撃速度上昇,延长减速，提高攻速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.afterglow.name,한밤의 등불,Midnight Lamp,夜半の灯,午夜灯火,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.afterglow.desc,광선 증폭과 치명 확률 강화,Improves beam ramp and critical chance,光線の増幅と会心率上昇,提升光束增幅和暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.briar_crown.name,가시 왕관,Briar Crown,茨の冠,荆棘王冠,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.briar_crown.desc,꽃잎 폭발이 넓어지고 둔화 강화,Wider petal blasts and stronger slow,花の爆発を広げ減速強化,扩大花瓣爆炸，强化减速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.northern_star.name,길잡이별,Guiding Star,導きの星,指引之星,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+set.northern_star.desc,원거리 관측으로 사거리와 위력 증가,Long sight improves reach and power,射程と威力が上昇,提升射程与伤害,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+event.soon_button,곧 시작,Soon,まもなく,即将开始,"아직 시작 전 이벤트의 미션 줄 단추 (짧게, 칸 116)"
+event.title,이벤트,Events,イベント,活动,이벤트 창 제목
+event.none,지금 열린 이벤트가 없어요,No events right now,開催中のイベントはありません,目前没有活动,이벤트가 하나도 없을 때
+event.live,진행 중,LIVE,開催中,进行中,배너 왼쪽 위 띠 (짧게)
+event.soon_tag,D-%d,D-%d,D-%d,D-%d,%d = 시작까지 남은 날 (칩 · 배너 띠)
+event.starts,%s 시작,Starts %s,%s 開始,%s 开始,%s = 시작 날 (MM/DD)
+event.period,%s ~ %s,%s - %s,%s ~ %s,%s ~ %s,%s = 시작 · 끝 (MM/DD)
+event.left,%d일 남음,%d days left,残り%d日,剩余%d天,%d = 남은 날
+event.last,오늘 종료,Ends today,本日終了,今天结束,마지막 날
+event.got,이벤트 보상! %s,Event reward! %s,イベント報酬！%s,活动奖励！%s,%s = 받은 보상 한 줄
+event.closed,이벤트 기간이 아니에요,This event isn't running,イベント期間外です,不在活动期间,기간 밖에서 받기
+event.login_count,받은 날 %d / %d,Days claimed %d / %d,受け取った日 %d / %d,已领取 %d / %d 天,"%d = 받은 날, 전체"
+event.login_all,모두 받았어요!,All claimed!,すべて受け取りました！,已全部领取！,출석 이벤트를 끝까지 받은 뒤 단추
+event.pickup,확률 %d배 UP,%dx rate UP,確率%d倍UP,概率%d倍UP,%d = 픽업 배수
+event.go_gacha,뽑으러 가기,Go summon,ガチャへ,去抽取,뽑기 시즌 카드 단추
+event.season_desc,%s. 이 시즌의 픽업은 확률이 %d배!,%s. This season's pickups are %dx more likely!,%s. 今シーズンのピックアップは確率%d倍！,%s. 本季精选概率提升%d倍！,"%s = 시즌 부제, %d = 배수"
+event.frost_trial.name,서리 축제 시련,Frost Festival Trial,霜祭りの試練,霜雪节试炼,"이벤트 이름 (칩 · 배너, 짧게)"
+event.frost_trial.desc,서리 축제 동안 쌓이는 미션! 기간 안에 끝내고 보상을 받으세요.,Missions that add up all festival long. Finish them before it ends!,霜祭りの間たまっていくミッション！期間内に達成して報酬をゲット。,霜雪节期间累计的任务！在活动结束前完成领取奖励。,이벤트 설명
+event.winter_login.name,겨울 7일 출석,Winter 7-Day Check-in,冬の7日間出席,冬季7日签到,이벤트 이름
+event.winter_login.desc,이벤트 기간 동안 7일을 채우면 용사 뽑기권 3장!,Check in 7 days during the event for 3 Hero summon tickets!,期間中に7日出席すると勇者召喚券3枚！,活动期间签到满7天可获得3张勇者召唤券！,이벤트 설명
+event.newyear_trial.name,새해 시련,New Year Trial,新年の試練,新年试炼,이벤트 이름
+event.newyear_trial.desc,새해를 여는 전투 미션. 승리와 골드를 모아 보세요.,Battle missions to open the new year. Collect wins and gold!,新年を開くバトルミッション。勝利とゴールドを集めよう。,开启新年的战斗任务。收集胜利与金币吧！,이벤트 설명
+mail.title,우편함,Mailbox,メールボックス,邮箱,우편함 창 제목
+mail.sub,받지 않은 우편 %d개 · %d일 뒤 사라져요,%d unclaimed · expires after %d days,未受取 %d件 · %d日後に消えます,未领取 %d封 · %d天后消失,"%d = 받지 않은 수, 기한 일 수"
+mail.loading,불러오는 중...,Loading...,読み込み中...,加载中...,우편함 · 친구 초대 창을 불러올 때
+mail.empty,우편함이 비었어요,Your mailbox is empty,メールボックスは空です,邮箱是空的,우편이 하나도 없을 때
+mail.claim_all,모두 받기,Claim all,すべて受け取る,全部领取,우편함 아래 큰 단추
+mail.claimed,받음,Claimed,受取済,已领取,받은 우편의 단추 (짧게)
+mail.days_left,D-%d,D-%d,D-%d,D-%d,%d = 우편이 사라지기까지 남은 날
+mail.today,오늘까지,Today,今日まで,今天到期,오늘 사라지는 우편
+mail.got,우편 보상! %s,Mail reward! %s,メール報酬！%s,邮件奖励！%s,%s = 받은 보상 한 줄
+mail.got_all,모두 받았어요! %s,All claimed! %s,すべて受け取りました！%s,全部领取！%s,%s = 받은 보상 합
+mail.nothing,보상 없음,No reward,報酬なし,无奖励,보상이 없는 우편 (공지)
+mail.expired,기한이 지난 우편이에요,This mail has expired,期限切れのメールです,邮件已过期,받기 실패
+mail.welcome.title,환영 선물,Welcome gift,ようこそギフト,欢迎礼物,새 계정 · 새 세이브의 첫 우편 제목
+mail.welcome.body,5분만 버텨!에 온 것을 환영해요. 작은 선물을 받아 주세요!,Welcome to Hold Out 5 Minutes! Here's a little gift.,「5分だけ耐えろ！」へようこそ。小さな贈り物をどうぞ！,欢迎来到《坚持5分钟！》，请收下这份小礼物！,환영 우편 내용
+mail.invitee.title,초대 코드 보상,Invite code reward,招待コード報酬,邀请码奖励,초대 코드를 등록한 사람의 우편 제목
+mail.invitee.body,%s 님의 초대로 함께하게 되었어요. 환영 선물이에요!,You joined through %s's invite. Here's your welcome gift!,%sさんの招待で参加しました。ウェルカムギフトです！,通过%s的邀请加入，这是欢迎礼物！,%s = 초대한 사람 닉네임
+mail.inviter.title,친구가 들어왔어요!,A friend joined!,友達が参加しました！,好友加入了！,초대한 사람의 우편 제목
+mail.inviter.body,%s 님이 내 초대 코드로 들어왔어요. 고마움의 선물이에요!,%s joined with your invite code. Thanks for inviting!,%sさんがあなたの招待コードで参加しました。お礼のギフトです！,%s使用了你的邀请码加入，这是感谢礼物！,%s = 초대받은 사람 닉네임
+mail.milestone.title,친구 %d명 초대 달성!,%d friends invited!,友達%d人招待達成！,已邀请%d位好友！,%d = 누적 친구 수
+mail.milestone.body,친구를 %d명 초대했어요. 누적 보상이에요!,You've invited %d friends. Here's a milestone reward!,友達を%d人招待しました。累計報酬です！,你已邀请%d位好友，这是累计奖励！,%d = 누적 친구 수
+invite.title,친구 초대,Invite Friends,友達招待,邀请好友,친구 초대 창 제목
+invite.offline,서버에 연결하면 친구를 초대하고 초대 코드를 등록할 수 있어요,Connect to the server to invite friends and enter invite codes,サーバーに接続すると友達招待と招待コード登録ができます,连接服务器后即可邀请好友并登记邀请码,서버 없이 (local 모드 · 끊김)
+invite.my_code,내 초대 코드,My invite code,自分の招待コード,我的邀请码,코드 판 위 작은 글
+invite.copy,코드 복사,Copy code,コードをコピー,复制邀请码,코드 판 단추
+invite.copied,초대 글을 복사했어요. 친구에게 보내 주세요!,Invite message copied. Send it to a friend!,招待メッセージをコピーしました。友達に送ってね！,已复制邀请信息，发给好友吧！,복사 뒤 안내
+invite.share,5분만 버텨!에서 같이 버텨요! 초대 코드: %s,Let's hold out together in Hold Out 5 Minutes! Invite code: %s,「5分だけ耐えろ！」で一緒に耐えよう！招待コード：%s,一起来《坚持5分钟！》吧！邀请码：%s,%s = 내 코드. 클립보드로 복사되는 글
+invite.friends,초대한 친구 %d / %d,Friends invited %d / %d,招待した友達 %d / %d,已邀请好友 %d / %d,"%d = 초대한 수, 최대"
+invite.step,%d명,%d,%d人,%d人,누적 보상 칸 위 (짧게)
+invite.for_friend,친구가 등록하면 친구에게,Your friend gets,登録した友達に,好友获得,보상 안내 줄 (짧게)
+invite.for_me,친구가 등록하면 나에게,You get,自分に,我获得,보상 안내 줄 (짧게)
+invite.enter,받은 초대 코드 등록,Enter an invite code,招待コードを登録,登记邀请码,코드 등록 칸 제목
+invite.placeholder,친구의 코드 8자리,Friend's 8-letter code,友達のコード8文字,好友的8位邀请码,입력 칸 안내
+invite.redeem,등록,Enter,登録,登记,등록 단추 (짧게)
+invite.enter_note,가입 %d일 안에 한 번만 등록할 수 있어요,You can enter one code within %d days of joining,登録は加入から%d日以内に1回だけ,注册后%d天内只能登记一次,%d = 등록할 수 있는 날 수
+invite.done,초대 코드를 등록했어요,You've entered an invite code,招待コードを登録済みです,已登记邀请码,이미 등록한 뒤
+invite.closed,등록 기간이 지났어요,The entry period has ended,登録期間が終了しました,登记期限已过,기간이 지난 뒤
+invite.names,함께하는 친구: %s,Friends: %s,一緒の友達：%s,好友：%s,%s = 닉네임들
+invite.no_friends,아직 초대한 친구가 없어요,No friends invited yet,まだ招待した友達はいません,还没有邀请好友,초대한 친구가 없을 때
+invite.redeemed,등록 완료! %s 님과 함께해요. 보상은 우편함으로!,Done! You're with %s now. Rewards are in your mailbox!,登録完了！%sさんと一緒です。報酬はメールボックスへ！,登记成功！和%s一起吧，奖励已发到邮箱！,%s = 초대한 사람 닉네임
+invite.err.not_found,없는 초대 코드예요,That invite code doesn't exist,存在しない招待コードです,邀请码不存在,등록 실패
+invite.err.self,내 코드는 등록할 수 없어요,You can't use your own code,自分のコードは登録できません,不能登记自己的邀请码,등록 실패
+invite.err.already,이미 초대 코드를 등록했어요,You've already entered a code,すでに招待コードを登録済みです,已经登记过邀请码,등록 실패
+invite.err.expired,가입한 지 오래되어 등록할 수 없어요,It's too long since you joined to enter a code,加入から時間が経ちすぎて登録できません,注册已久，无法登记,등록 실패
+invite.err.device,이 기기에서는 이미 초대 보상을 받았어요,This device has already received an invite reward,この端末ではすでに招待報酬を受け取っています,此设备已领取过邀请奖励,등록 실패

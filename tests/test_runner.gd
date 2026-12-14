@@ -27,6 +27,12 @@ func _ready() -> void:
 	await test_router()
 	await test_lobby()
 	await test_shop()
+	await test_backend()
+	await test_dev_mode()
+	await test_attendance()
+	await test_daily()
+	await test_events()
+	await test_mail_invite()
 	await test_character_page_many()
 	await test_battle_entry()
 	test_bad_json_is_handled()
@@ -1350,7 +1356,12 @@ func test_lobby() -> void:
 	lobby._battle_page.notice_requested.connect(func(text: String) -> void: notes.append(text))
 	for id: String in side_ids:
 		(lobby._battle_page.side_buttons[id] as Button).pressed.emit()
-	check(side_ids.size() == 7 and notes.size() == 6 and lobby._ranking.visible, "전투 탭: 지도 양옆 바로 가기 7개 — 랭킹은 창을 열고 나머지는 준비 중 안내 (%d)" % notes.size())
+	check(side_ids.size() == 7 and notes.size() == 1 and lobby._ranking.visible and lobby.attendance_open() and lobby.daily_open() and lobby.events_open() and lobby.mail_open() and lobby.invite_open(), "전투 탭: 지도 양옆 바로 가기 7개 — 무한 모드만 준비 중 안내, 나머지는 창 (%d)" % notes.size())
+	lobby._attendance.visible = false
+	lobby._daily.visible = false
+	lobby._events.visible = false
+	lobby._mail.visible = false
+	lobby._invite.visible = false
 	lobby._ranking.visible = false
 	lobby._settings.visible = true
 	lobby._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -1454,6 +1465,9 @@ func test_tower_attacks() -> void:
 	check(is_equal_approx(a.max_hp - a.hp, dmg) and is_equal_approx(b.max_hp - b.hp, dmg * 0.5), "캐논: 맞은 적 주변에 범위 피해")
 	check(cannon._sprite != null and cannon._sprite.animation == &"attack" and not cannon._sprite.flip_h, "캐논: 오른쪽 적 발포 시 attack 재생")
 	check(cannon._fire_fx != null and cannon._fire_fx.is_recoiling() and cannon._fire_fx.active_shots() == 1, "캐논: 발포 시 반동 및 포탄·폭발 연출 시작")
+	var base := cannon._sprite.transform
+	cannon._fire_fx._process(0.045)
+	check(cannon._sprite.transform.is_equal_approx(base) and cannon._fire_fx._body_mat.get_shader_parameter("recoil") > 0.8, "캐논: 포신이 밀릴 때 기단과 건물 크기는 고정")
 	cannon._sprite._process(cannon._sprite.anim_length(&"attack") + 0.05)
 	for step_i: int in 10:
 		cannon._fire_fx._process(0.1)
@@ -1474,6 +1488,9 @@ func test_tower_attacks() -> void:
 	var hp_before := a.hp
 	laser._physics_process(10.0)
 	var first := hp_before - a.hp
+	a.global_position.x += 0.1
+	laser._physics_process(0.01)
+	check(laser._hits[0].global_position.is_equal_approx(a.global_position) and is_equal_approx(hp_before - a.hp, first), "레이저: 피해가 없는 틱에도 움직이는 표적 추적")
 	for i: int in 4:
 		laser._cd = 0.0
 		laser._physics_process(0.01)
@@ -1504,14 +1521,46 @@ func test_tower_attacks() -> void:
 	healer._physics_process(10.0)
 	var amount := float(GameDB.towers["heal"]["heal"])
 	check(is_equal_approx(circle.hp, 50.0 + amount) and is_equal_approx(player.hp, hurt + amount), "회복 타워: 범위 안 마법진·용사 회복")
-	check(healer._fire_fx != null and healer._fire_fx.is_recoiling(), "회복 타워: 발동 시 치유 파동·탄성 연출")
+	check(healer._fire_fx != null and healer._fire_fx._pulse_mi.visible and healer._fire_fx._marked.has(player), "회복 타워: 치유 파동과 회복한 용사에게 잎 표시")
+	player.heal(9999.0)
+	healer._physics_process(10.0)
+	check(healer._fire_fx._marked.is_empty(), "회복 타워: 체력이 가득 차면 잎 표시를 반복하지 않음")
 	var arrow := _tower("arrow")
 	var target_a := _dummy_monster(Vector3(2.2, 0, 0))
 	arrow._physics_process(10.0)
-	check(arrow._fire_fx != null and arrow._fire_fx.is_recoiling() and arrow._fire_fx.active_shots() == 1, "화살 타워: 발포 시 바람 와류·볼트 연출")
+	check(arrow._fire_fx != null and arrow._fire_fx.is_recoiling() and arrow._fire_fx.active_shots() == 1, "화살 타워: 발포 시 활과 화살 연출")
+	arrow._fire_fx._process(0.4)
+	var before := target_a.hp
+	arrow._cd = 0.07
+	arrow._physics_process(0.01)
+	arrow._fire_fx._process(0.03)
+	check(arrow._fire_fx.approaching(0) and is_equal_approx(target_a.hp, before), "화살 타워: 사전 비행으로 피해가 앞당겨지지 않음")
+	arrow._physics_process(0.07)
+	check(arrow._fire_fx._slots[0]["detonated"] and is_equal_approx(before - target_a.hp, float(arrow.stats["damage"])), "화살 타워: 피해를 한 번 주는 틱에 적중 효과")
+	arrow._fire_fx._process(0.4)
+	arrow._cd = 0.16
+	arrow._physics_process(0.01)
+	arrow._fire_fx._process(0.01)
+	target_a.position.x = 100.0
+	arrow._physics_process(0.01)
+	arrow._fire_fx._process(0.01)
+	check(is_zero_approx(arrow._fire_fx._body_mat.get_shader_parameter("charge")), "화살 타워: 장전 중 적이 사라지면 대기 자세로 복귀")
+	target_a.position.x = 2.2
+	arrow._physics_process(0.09)
+	target_a.position.x = 100.0
+	arrow._physics_process(0.06)
+	check(arrow._fire_fx.active_shots() == 0 and is_equal_approx(before - target_a.hp, float(arrow.stats["damage"])), "화살 타워: 비행 중 적 이탈 시 헛된 피격 연출과 피해 없음")
+	target_a.position.x = 2.2
 	var ice := _tower("ice")
 	ice._physics_process(10.0)
-	check(ice._fire_fx != null and ice._fire_fx.is_recoiling(), "얼음 타워: 발동 시 서리 파동·탄성 연출")
+	check(ice._fire_fx != null and ice._fire_fx._pulse_mi.visible and ice._fire_fx._marked.has(target_a), "얼음 타워: 둔화 파동과 대상 발밑의 서리")
+	ice._fire_fx._process(0.5)
+	check(not ice._fire_fx._pulse_mi.visible and not ice._fire_fx._marks[0].visible, "얼음 타워: 파동 종료 시 대상 표시도 함께 정리")
+	ice._fire_fx.reveal(Vector2(0.05, 0.48))
+	ice._fire_fx._process(0.055)
+	var opened := ice._fire_fx._reveal_alpha
+	ice._fire_fx._process(0.45)
+	check(opened > 0.9 and is_zero_approx(ice._fire_fx._reveal_alpha), "타워 뒤 레이저 표적: 조준 지점만 비쳤다가 원상 복구")
 	target_a.on_despawn()
 	for n: Node in [healer, arrow, ice, target_a, circle, player]:
 		n.queue_free()
@@ -3433,4 +3482,408 @@ func test_shop() -> void:
 	check(Engine.time_scale == 1.0, "상점: 전투 밖에서는 시간 배율 1")
 	Profile.data = saved
 	Profile._apply_settings()
+
+
+func test_backend() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	check(Backend.mode() == Backend.MODE_LOCAL and not Backend.busy(), "Backend: 기본은 local (balance backend.mode)")
+	var delay_was: Variant = GameDB.balance["backend"]["local_delay_sec"]
+	GameDB.balance["backend"]["local_delay_sec"] = 0.25
+	Profile.data["wallet"]["gems"] = 10000
+	var page := GachaPage.new()
+	page.size = Vector2(720, 1100)
+	add_child(page)
+	await get_tree().process_frame
+	page.select_pool("character")
+	var busy_seen := []
+	Backend.busy_changed.connect(func(on: bool) -> void: busy_seen.append(on))
+	var before := Profile.currency("gems") + (0 if Gacha.free_ready("character") else 0)
+	check(page.pull(1) and page.waiting() and Backend.busy() and not page.pull(1), "Backend: 늦게 오는 응답 — 뽑기는 기다리는 중이고 또 누르면 무시")
+	check(not page.reveal.is_playing() and Profile.currency("gems") == before, "Backend: 응답 전에는 연출도 재화 변화도 없음")
+	await get_tree().create_timer(0.4).timeout
+	check(not page.waiting() and not Backend.busy() and page.reveal.is_playing() and busy_seen == [true, false], "Backend: 응답이 오면 연출 시작 · 처리 중 신호 켜짐 → 꺼짐 %s" % str(busy_seen))
+	page.queue_free()
+	var shop := ShopPage.new()
+	shop.size = Vector2(720, 1100)
+	add_child(shop)
+	await get_tree().process_frame
+	shop.show_section("currency")
+	shop.ask_purchase("gems_60")
+	var gems_before := Profile.currency("gems")
+	check(shop.confirm_purchase() and shop.buying() and (shop.buy_buttons["gems_300"] as Button).disabled, "Backend: 구매 요청 중에는 모든 구매 단추 잠김")
+	await get_tree().create_timer(0.4).timeout
+	check(not shop.buying() and Profile.currency("gems") == gems_before + 60 and not (shop.buy_buttons["gems_300"] as Button).disabled, "Backend: 응답 뒤 지급 · 단추 풀림")
+	shop.queue_free()
+	GameDB.balance["backend"]["local_delay_sec"] = 1.0
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	Backend.buy("gems_60", func(_r: Dictionary) -> void: pass)
+	await get_tree().create_timer(0.3).timeout
+	var early := lobby.busy_hint_visible()
+	await get_tree().create_timer(0.5).timeout
+	var shown := lobby.busy_hint_visible()
+	await get_tree().create_timer(0.4).timeout
+	check(not early and shown and not lobby.busy_hint_visible(), "Backend: 요청이 busy_hint_sec 넘게 걸리면 로비에 '연결 중', 끝나면 사라짐")
+	lobby.queue_free()
+	await get_tree().process_frame
+	GameDB.balance["backend"]["local_delay_sec"] = delay_was
+	Profile.apply_server_state({ "wallet": { "coins": 12.0, "gems": 3.0 }, "gacha": { "owned": { "weapon": { "dawn_saber": 2.0 } }, "pity": { "weapon": 4.0 }, "free": { "weapon": "2026-12-14" }, "tickets": {} },
+			"enhance": { "levels": { "weapon": { "dawn_saber": 1.0 } }, "spent": {} }, "story": { "stars": { "forest_1": 3.0 }, "chests": { "forest": [0.0] } },
+			"shop": { "bought": { "vip": 1.0 }, "perks": ["no_ads"] }, "stats": { "plays": 2.0, "wins": 1.0, "best_sec": 300.0, "total_kills": 9.0, "total_gold": 40.0 },
+			"nickname": "서버용사", "day": "2026-12-14" })
+	check(Profile.currency("coins") == 12 and Profile.owned("weapon", "dawn_saber") == 2 and typeof(Profile.data["gacha"]["owned"]["weapon"]["dawn_saber"]) == TYPE_INT
+			and Profile.enhance_level("weapon", "dawn_saber") == 1 and Profile.stage_stars("forest_1") == 3 and Profile.chest_claimed("forest", 0)
+			and Profile.has_perk("no_ads") and Profile.nickname() == "서버용사" and Gacha.today() == "2026-12-14",
+			"Backend: 서버 상태를 받아 적음 (JSON 실수 → 정수, 상자 번호 · 혜택 · 닉네임 · 서버 날짜)")
+	Gacha.server_day = ""
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+func test_dev_mode() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	var last := GameDB.stage_ids().back() as String
+	check(not Profile.dev_mode() and not Profile.stage_open(last) and not Profile.chapter_open("castle"), "개발자 모드: 테스트 · 증거 도구(dev_run 아님)에서는 꺼짐 — 잠금 그대로")
+	DevReload.enabled = true
+	check(Profile.dev_mode() and Profile.stage_open(last) and Profile.chapter_open("pass") and Profile.chapter_open("castle"),
+			"개발자 모드: dev_run 실행 + 설정 켬 → 모든 스테이지 · 챕터 열림")
+	var page := BattlePage.new()
+	page.size = Vector2(720, 1100)
+	add_child(page)
+	await get_tree().process_frame
+	page.show_chapter("castle")
+	check(page.stage_map.chapter_open and page._track.modulate.a == 0.0, "개발자 모드: 스테이지가 없는 챕터도 열린 그림, 별 막대는 숨김")
+	page.show_chapter("forest")
+	page.select_stage(last)
+	check(Profile.current_stage() == last, "개발자 모드: 아직 못 깬 마지막 스테이지도 고를 수 있음")
+	page.queue_free()
+	Profile.set_setting("dev_mode", false)
+	check(not Profile.dev_mode() and not Profile.stage_open(last), "개발자 모드: 설정에서 끄면 다시 잠김")
+	Profile.set_setting("dev_mode", true)
+	DevReload.enabled = false
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	lobby.nickname_edit.text = "가나다라마바사아자차"
+	lobby.save_nickname()
+	check(lobby.nickname_edit.text.length() == Profile.NICKNAME_MAX and Profile.nickname() == "가나다라마바사아" and lobby._progress_label.text == "가나다라마바사아", "닉네임: 설정 칸은 8글자까지만 들어가고, 저장하면 칩에 반영")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Profile.data["wallet"]["gems"] = 99
+	Profile.set_setting("volume", 0.3)
+	Profile.wipe()
+	check(Profile.currency("gems") == 0 and is_equal_approx(float(Profile.setting("volume")), 0.3), "계정 삭제 뒤 세이브는 처음으로 · 설정은 남김")
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+func test_attendance() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	var days := GameDB.attendance.size()
+	check(days == 7 and bool((GameDB.attendance[days - 1] as Dictionary)["big"]), "출석: 표 7일, 마지막 날은 큰 보상")
+	Profile.data["attendance"] = { "count": 0, "last_day": "" }
+	Profile.data["wallet"] = { "coins": 0, "gems": 0 }
+	Profile.data["gacha"]["tickets"] = {}
+	Gacha.date_override = "2026-12-14"
+	check(Profile.attendance_ready() and Profile.attendance_next() == 0, "출석: 처음에는 오늘 받을 수 있고 1일 칸부터")
+	var box := {}
+	Backend.claim_attendance(func(r: Dictionary) -> void: box["r"] = r)
+	var first: Dictionary = box["r"]
+	check(bool(first["ok"]) and int(first["day"]) == 1 and Profile.currency("coins") == int(GameDB.attendance[0]["coins"]) and not Profile.attendance_ready(),
+			"출석: 받으면 1일 보상 지급 · 오늘은 닫힘")
+	Backend.claim_attendance(func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_ALREADY and Profile.attendance_count() == 1, "출석: 같은 날 또 받으면 already, 아무것도 안 바뀜")
+	var day := 15
+	for i: int in days:
+		Gacha.date_override = "2026-12-%02d" % day
+		day += 2 if i == 1 else 1
+		Backend.claim_attendance(func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.attendance_count() == days + 1 and Profile.attendance_next() == 1 and int((box["r"] as Dictionary)["day"]) == 1,
+			"출석: 빠진 날이 있어도 이어서, 표를 다 돌면 다시 1일 (누적 %d)" % Profile.attendance_count())
+	check(Profile.tickets("part") == 3 and Profile.tickets("character") == 1, "출석: 뽑기권 보상(5일 재료 3장 · 7일 용사 1장)")
+	Profile.data["attendance"] = { "count": 2, "last_day": "2026-12-01" }
+	Gacha.date_override = "2026-12-14"
+	var sheet := AttendanceSheet.new()
+	sheet.size = Vector2(720, 1280)
+	add_child(sheet)
+	await get_tree().process_frame
+	sheet.open()
+	check(sheet.cell_state(0) == "claimed" and sheet.cell_state(1) == "claimed" and sheet.cell_state(2) == "today" and sheet.cell_state(3) == "later"
+			and not sheet.claim_button.disabled and sheet.claim_button.text == T.t("attendance.claim"), "출석 창: 받은 칸 · 오늘 칸 · 남은 칸, [오늘 보상 받기]")
+	var claimed := []
+	sheet.claimed.connect(func(d: int) -> void: claimed.append(d))
+	sheet.claim_button.pressed.emit()
+	check(claimed == [3] and sheet.cell_state(2) == "claimed" and sheet.cell_state(3) == "next" and sheet.claim_button.disabled
+			and sheet.claim_button.text.begins_with(T.t("attendance.next", [""]).strip_edges()), "출석 창: 받으면 체크 · 내일 칸 · 단추는 다음 보상까지 시간")
+	sheet.queue_free()
+	Profile.data["attendance"] = { "count": 0, "last_day": "" }
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	check(lobby._battle_page.side_dot("attendance") and not lobby.attendance_open(), "출석: 받을 수 있으면 지도 옆 배지에 빨간 점, 테스트에서는 저절로 안 열림")
+	(lobby._battle_page.side_buttons["attendance"] as Button).pressed.emit()
+	check(lobby.attendance_open(), "출석: 배지를 누르면 출석 창")
+	lobby._attendance.claim()
+	check(not lobby._battle_page.side_dot("attendance"), "출석: 받으면 빨간 점이 꺼짐")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Profile.data["attendance"] = { "count": 0, "last_day": "" }
+	DevReload.enabled = true
+	Lobby._attendance_auto_day = ""
+	var auto: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	auto.enter({})
+	add_child(auto)
+	await get_tree().process_frame
+	var opened := auto.attendance_open()
+	auto.queue_free()
+	await get_tree().process_frame
+	var again: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	again.enter({})
+	add_child(again)
+	await get_tree().process_frame
+	check(opened and not again.attendance_open(), "출석: 실제 실행에서는 그날 처음 로비에 오면 저절로 한 번만 열림")
+	again.queue_free()
+	await get_tree().process_frame
+	DevReload.enabled = false
+	Gacha.date_override = ""
+	Gacha.server_day = "2000-01-01"
+	var follows := Gacha.today() > "2000-01-01"
+	Gacha.server_day = "2999-01-01"
+	check(follows and Gacha.today() == "2999-01-01", "서버 날짜: 켜 둔 채 자정이 지나면 시계를 따라가고, 서버가 알려 준 날보다 앞으로는 안 감")
+	Gacha.server_day = ""
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+func test_daily() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Gacha.date_override = "2026-12-20"
+	Profile.data["daily"] = {}
+	Profile.data["wallet"] = { "coins": 0, "gems": 0 }
+	Profile.data["attendance"] = { "count": 0, "last_day": "" }
+	check(GameDB.mission_ids().size() == 7 and Profile.daily_progress("battle") == 0 and not Profile.daily_claimable(), "일일 미션: 7개, 처음에는 진행 0 · 받을 것 없음")
+	var box := {}
+	Backend.pull("part", 1, func(r: Dictionary) -> void: box["r"] = r)
+	Backend.pull("part", 1, func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.daily_progress("pull") == 1 and str((box["r"] as Dictionary)["error"]) == Backend.ERR_SHORT, "일일 미션: 성공한 뽑기만 센다 (무료 1회 O, 코인 모자람 X)")
+	Backend.claim_attendance(func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.daily_done("attend") and Profile.daily_claimable(), "일일 미션: 출석을 받으면 '출석 체크 하기' 끝 → 받을 것 있음")
+	Backend.report_battle("", true, { "survived_sec": 300.0, "kills": 320, "gold_earned": 600, "circle_ratio": 1.0 }, func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.daily_progress("battle") == 1 and Profile.daily_progress("win") == 1 and Profile.daily_progress("kills") == 320 and Profile.daily_progress("gold") == 600,
+			"일일 미션: 전투 결과로 판 · 승리 · 처치 · 골드를 센다")
+	Backend.claim_daily("battles", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_NOT_DONE, "일일 미션: 덜 한 미션은 not_done")
+	var coins := Profile.currency("coins")
+	Backend.claim_daily("kills", func(r: Dictionary) -> void: box["r"] = r)
+	check(bool((box["r"] as Dictionary)["ok"]) and Profile.currency("coins") == coins + int(GameDB.missions["kills"]["coins"]) and Profile.daily_claimed("kills"),
+			"일일 미션: 받기 → 보상 · 점수")
+	Backend.claim_daily("kills", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_ALREADY, "일일 미션: 두 번은 already")
+	Backend.claim_daily_chest(0, func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_LOCKED and Profile.daily_points() == 20, "일일 미션: 점수(20)가 모자라면 상자는 locked")
+	for id: String in ["attend", "win", "gold"]:
+		Backend.claim_daily(id, func(r: Dictionary) -> void: box["r"] = r)
+	Backend.claim_daily_chest(0, func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.daily_points() == 60 and bool((box["r"] as Dictionary)["ok"]) and Profile.daily_chest_claimed(0), "일일 미션: 점수 60 → 40점 상자 열림")
+	Profile.daily_bump("pull", 2)
+	var sheet := DailySheet.new()
+	sheet.size = Vector2(720, 1280)
+	add_child(sheet)
+	await get_tree().process_frame
+	sheet.open()
+	var order := DailySheet.ordered()
+	check(DailySheet.mission_state("pulls") == "ready" and order[0] == "pulls" and order.back() in ["kills", "attend", "win", "gold"]
+			and (sheet.buttons["pulls"] as Button).text == T.t("daily.claim") and (sheet.buttons["battles"] as Button).text == T.t("daily.go")
+			and (sheet.buttons["kills"] as Button).disabled, "일일 미션 창: 받을 줄이 위 · 받은 줄은 아래, [받기] / [이동] / [완료]")
+	var gone := []
+	sheet.go_requested.connect(func(e: String) -> void: gone.append(e))
+	(sheet.buttons["battles"] as Button).pressed.emit()
+	check(gone == ["battle"] and not sheet.visible, "일일 미션 창: [이동] 은 창을 닫고 그 미션을 하러 감")
+	sheet.open()
+	(sheet.buttons["pulls"] as Button).pressed.emit()
+	check(Profile.daily_claimed("pulls") and (sheet.buttons["pulls"] as Button).disabled, "일일 미션 창: [받기] 누르면 받고 줄이 완료로")
+	sheet.queue_free()
+	Gacha.date_override = "2026-12-21"
+	check(Profile.daily_progress("battle") == 0 and Profile.daily_points() == 0 and not Profile.daily_claimed("kills"), "일일 미션: 다음 날이 되면 처음으로")
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	Profile.daily_bump("enhance", 2)
+	lobby._refresh_attendance_dot()
+	check(lobby._battle_page.side_dot("daily"), "일일 미션: 받을 것이 있으면 [일일 미션] 배지에 빨간 점")
+	(lobby._battle_page.side_buttons["daily"] as Button).pressed.emit()
+	check(lobby.daily_open(), "일일 미션: 배지를 누르면 창")
+	lobby.show_notice("창 위 안내")
+	var low := lobby.notice_anchor()
+	lobby._daily.visible = false
+	lobby.show_notice("평소 안내")
+	check(low > 0.5 and lobby.notice_anchor() < 0.5, "로비 안내: 창이 열려 있으면 아래쪽(창 제목을 가리지 않게), 평소에는 위쪽")
+	lobby.open_daily()
+	lobby._daily.go_requested.emit("enhance")
+	check(lobby.current_tab() == "character", "일일 미션: 강화 [이동] → 캐릭터 탭")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Gacha.date_override = ""
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+func test_events() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Gacha.date_override = "2026-12-14"
+	Profile.data["events"] = {}
+	Profile.data["daily"] = {}
+	Profile.data["wallet"] = { "coins": 0, "gems": 0 }
+	Profile.data["gacha"]["tickets"] = {}
+	check(Profile.events_open() == ["frost_trial", "winter_login"] and Profile.events_soon() == ["newyear_trial"], "이벤트: 12/14 진행 중 2개 · 곧 시작 1개 (%s / %s)" % [str(Profile.events_open()), str(Profile.events_soon())])
+	check(EventSheet.cards() == ["frost_trial", "winter_login", "season:frost", "newyear_trial"], "이벤트 창 카드: 진행 중 → 뽑기 시즌 → 곧 시작 %s" % str(EventSheet.cards()))
+	var box := {}
+	Backend.pull("part", 1, func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.event_progress("frost_trial", "pull") == 1 and Profile.event_progress("newyear_trial", "pull") == 0, "이벤트: 행동은 열린 미션 이벤트에만 센다 (곧 시작은 X)")
+	Gacha.date_override = "2026-12-15"
+	check(Profile.event_progress("frost_trial", "pull") == 1 and Profile.daily_progress("pull") == 0, "이벤트: 다음 날에도 이벤트 진행은 남고 일일 미션은 처음으로")
+	Backend.claim_event_mission("frost_trial", "pulls", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_NOT_DONE, "이벤트: 덜 한 미션은 not_done")
+	Profile.daily_bump("pull", 19)
+	Backend.claim_event_mission("frost_trial", "pulls", func(r: Dictionary) -> void: box["r"] = r)
+	check(bool((box["r"] as Dictionary)["ok"]) and Profile.tickets("character") == 1 and Profile.event_mission_claimed("frost_trial", "pulls"), "이벤트: 뽑기 20번 → 용사 뽑기권 1장")
+	Backend.claim_event_mission("frost_trial", "pulls", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_ALREADY, "이벤트: 같은 미션 두 번은 already")
+	Backend.claim_event_mission("newyear_trial", "battles", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_CLOSED, "이벤트: 시작 전 이벤트는 closed")
+	var days := (GameDB.event_login["winter_login"] as Array).size()
+	for i: int in days:
+		Gacha.date_override = "2026-12-%02d" % (16 + i)
+		Backend.claim_event_login("winter_login", func(r: Dictionary) -> void: box["r"] = r)
+		Backend.claim_event_login("winter_login", func(r: Dictionary) -> void: box["r"] = r)
+	Gacha.date_override = "2026-12-30"
+	check(Profile.event_login_count("winter_login") == days and not Profile.event_login_ready("winter_login") and Profile.tickets("character") == 4,
+			"출석 이벤트: 하루 한 번씩 7일 (같은 날 두 번은 안 됨) · 끝까지 받으면 더 없음 · 7일째 용사 뽑기권 3장")
+	Gacha.date_override = "2027-01-20"
+	check(Profile.events_open().is_empty() and not Profile.events_claimable(), "이벤트: 기간이 끝나면 목록에서 빠짐")
+	Gacha.date_override = "2026-12-14"
+	Profile.data["events"] = {}
+	Profile.daily_bump("win", 5)
+	var sheet := EventSheet.new()
+	sheet.size = Vector2(720, 1280)
+	add_child(sheet)
+	await get_tree().process_frame
+	sheet.open()
+	check(sheet.selected == "frost_trial" and sheet.chip_dot("frost_trial") and sheet.chip_dot("winter_login") and not sheet.chip_dot("newyear_trial"),
+			"이벤트 창: 받을 것이 있는 첫 카드로 열림 · 칩의 빨간 점")
+	check((sheet.buttons["win"] as Button).text == T.t("daily.claim") and (sheet.buttons["battles"] as Button).text == T.t("daily.go"), "이벤트 창: 미션 이벤트 = 미션 줄 [받기] / [이동]")
+	(sheet.buttons["win"] as Button).pressed.emit()
+	check(Profile.event_mission_claimed("frost_trial", "win") and not sheet.chip_dot("frost_trial"), "이벤트 창: [받기] → 받고 칩 점이 꺼짐")
+	sheet.select("winter_login")
+	check(sheet.login_button != null and not sheet.login_button.disabled and sheet._cells.size() == days, "이벤트 창: 출석 이벤트 = 날짜 칸 + [오늘 보상 받기]")
+	sheet.login_button.pressed.emit()
+	check(Profile.event_login_count("winter_login") == 1 and sheet.login_button.disabled, "이벤트 창: 출석 받으면 단추는 내일까지 잠김")
+	sheet.select("season:frost")
+	var gone := []
+	sheet.go_requested.connect(func(a: String) -> void: gone.append(a))
+	check(sheet._banner.title_text() == Gacha.season_name(Gacha.season()) and sheet.buttons.has("go_gacha"), "이벤트 창: 뽑기 시즌 카드 = 픽업 + [뽑으러 가기]")
+	(sheet.buttons["go_gacha"] as Button).pressed.emit()
+	check(gone == ["pull"] and not sheet.visible, "이벤트 창: [뽑으러 가기] → 상점 뽑기로")
+	sheet.open("newyear_trial")
+	check(sheet._banner.period_text().contains(T.t("event.starts", ["12/28"])) and (sheet.buttons["battles"] as Button).disabled, "이벤트 창: 곧 시작 카드는 D-n · 시작 날 · 잠긴 미리 보기")
+	sheet.queue_free()
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	var quiet := lobby._battle_page.side_dot("event")
+	Profile.daily_bump("battle", 10)
+	lobby._refresh_attendance_dot()
+	check(not quiet and lobby._battle_page.side_dot("event"), "이벤트: 받을 것이 없으면 점 없음, 생기면 [이벤트] 배지에 빨간 점")
+	(lobby._battle_page.side_buttons["event"] as Button).pressed.emit()
+	check(lobby.events_open(), "이벤트: 배지를 누르면 이벤트 창")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Gacha.date_override = ""
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+func test_mail_invite() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Profile.data["mail"] = { "items": [], "next_id": 1, "welcomed": false }
+	Profile.data["mail_unclaimed"] = 0
+	Profile.data["wallet"] = { "coins": 0, "gems": 0 }
+	Profile.data["gacha"]["tickets"] = {}
+	var box := {}
+	Backend.sync(func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.mail_unclaimed() == 1 and Profile.local_mails().size() == 1, "우편함: 새 세이브에는 환영 선물 우편 한 통 (local)")
+	Backend.sync(func(r: Dictionary) -> void: box["r"] = r)
+	check(Profile.local_mails().size() == 1, "우편함: 환영 선물은 한 번만")
+	Profile.add_local_mail("admin", { "ko": "점검 보상", "en": "Maintenance" }, { "ko": "고마워요" }, { "gems": 100, "items": "character:paladin" })
+	Backend.mail_list(func(r: Dictionary) -> void: box["r"] = r)
+	var list: Array = (box["r"] as Dictionary)["mails"]
+	check(list.size() == 2 and int((list[0] as Dictionary)["id"]) == 2 and MailSheet.render((list[0] as Dictionary)["title"]) == "점검 보상"
+			and MailSheet.render((list[1] as Dictionary)["title"]) == T.t("mail.welcome.title"), "우편함: 새것 먼저, 글은 언어별 글 · 글자 표 키 둘 다")
+	var welcome_id := int((list[1] as Dictionary)["id"])
+	Backend.claim_mail(welcome_id, func(r: Dictionary) -> void: box["r"] = r)
+	var welcome: Dictionary = GameDB.bal("mail.welcome", {})
+	check(bool((box["r"] as Dictionary)["ok"]) and Profile.currency("coins") == int(welcome["coins"]) and Profile.tickets("character") == 1 and Profile.mail_unclaimed() == 1,
+			"우편함: 받기 → 보상 · 남은 수 하나 줄어듦")
+	Backend.claim_mail(welcome_id, func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_ALREADY, "우편함: 두 번은 already")
+	var paladins := Profile.owned("character", "paladin")
+	Backend.claim_all_mail(func(r: Dictionary) -> void: box["r"] = r)
+	check(int((box["r"] as Dictionary)["count"]) == 1 and Profile.owned("character", "paladin") == paladins + 1 and Profile.mail_unclaimed() == 0, "우편함: 모두 받기 · 물건(용사)도 지급")
+	var sheet := MailSheet.new()
+	sheet.size = Vector2(720, 1280)
+	add_child(sheet)
+	await get_tree().process_frame
+	Profile.add_local_mail("admin", { "ko": "새 우편" }, { "ko": "내용" }, { "coins": 10 })
+	sheet.open()
+	check(sheet.mails().size() == 3 and not (sheet.buttons[3] as Button).disabled and (sheet.buttons[1] as Button).disabled and not sheet.claim_all_button.disabled,
+			"우편함 창: 받지 않은 것 [받기] · 받은 것 잠김 · [모두 받기]")
+	(sheet.buttons[3] as Button).pressed.emit()
+	check(Profile.mail_unclaimed() == 0 and sheet.claim_all_button.disabled, "우편함 창: [받기] 누르면 받고 목록이 다시 그려짐")
+	sheet.queue_free()
+	var invite := InviteSheet.new()
+	invite.size = Vector2(720, 1280)
+	add_child(invite)
+	await get_tree().process_frame
+	invite.open()
+	check(invite.info.is_empty() and invite._status.text == T.t("invite.offline") and invite._steps.get_child_count() == (GameDB.bal("invite.milestones", []) as Array).size(),
+			"친구 초대 창: 서버 없이는 안내 한 줄 + 보상 안내만")
+	invite._fill({ "code": "ABCD2345", "friends": 3, "list": [{ "nickname": "새친구" }], "redeemed": false, "can_redeem": true, "max_friends": 50,
+			"milestones": [{ "friends": 1, "coins": 10000, "sent": true }, { "friends": 3, "gems": 300, "sent": true }, { "friends": 5, "tickets": "character:3", "sent": false }],
+			"invitee": { "gems": 300 }, "inviter": { "gems": 200 } })
+	var copied := []
+	invite.notice_requested.connect(func(t: String) -> void: copied.append(t))
+	invite.copy_code()
+	check(copied == [T.t("invite.copied")] and InviteSheet.share_text("ABCD2345").contains("ABCD2345") and invite._redeem_row.visible,
+			"친구 초대 창: [코드 복사] → 코드가 든 초대 글 · 안내 (창 없는 테스트에는 클립보드가 없다) · 등록 칸 보임")
+	invite.code_edit.text = "abcd"
+	invite.code_edit.text_changed.emit("abcd")
+	check(invite.code_edit.text == "ABCD", "친구 초대 창: 코드는 대문자로")
+	invite.queue_free()
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	Profile.add_local_mail("admin", { "ko": "알림" }, { "ko": "x" }, {})
+	lobby._refresh_attendance_dot()
+	check(lobby._battle_page.side_dot("mail"), "우편함: 받지 않은 우편이 있으면 [우편함] 배지에 빨간 점")
+	(lobby._battle_page.side_buttons["mail"] as Button).pressed.emit()
+	(lobby._battle_page.side_buttons["invite"] as Button).pressed.emit()
+	check(lobby.mail_open() and lobby.invite_open(), "우편함 · 친구 초대: 배지를 누르면 창")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
 

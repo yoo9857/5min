@@ -1,0 +1,12 @@
+event_id,id,order,event,goal,coins,gems,tickets
+# 미션 이벤트의 미션 (events.csv kind = missions). 이벤트 기간 동안 누적 — 시작 전 · 끝난 뒤의 행동은 세지 않는다. 이름은 texts.csv mission.<id>.name 을 같이 쓴다 (%d = goal)
+# event: attendance · battle · win · kills · gold · pull · enhance (missions.csv 와 같다). 보상: coins · gems · tickets(뽑기권 pool:장수), 이벤트마다 한 번
+frost_trial,battles,1,battle,10,5000,0,
+frost_trial,win,2,win,5,0,50,
+frost_trial,kills,3,kills,2000,8000,0,
+frost_trial,pulls,4,pull,20,0,0,character:1
+frost_trial,enhance,5,enhance,10,0,80,
+frost_trial,attend,6,attendance,7,0,0,weapon:2
+newyear_trial,battles,1,battle,15,10000,0,
+newyear_trial,win,2,win,10,0,100,
+newyear_trial,gold,3,gold,5000,0,0,part:5

@@ -80,10 +80,9 @@ static func free_left() -> int:
 	return Gacha.POOLS.filter(func(id: String) -> bool: return Gacha.free_ready(id)).size()
 
 
-## 자정(기기 시각)까지 남은 초
+## 하루가 바뀔 때(무료 뽑기 초기화)까지 남은 초 — 서버 모드면 서버 기준
 static func seconds_to_reset() -> int:
-	var now := Time.get_time_dict_from_system()
-	return DAY_SEC - (int(now["hour"]) * 3600 + int(now["minute"]) * 60 + int(now["second"]))
+	return Gacha.seconds_to_next_day()
 
 
 static func banner(banner_name: String) -> Texture2D:

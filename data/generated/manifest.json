@@ -1,6 +1,10 @@
 {
 	"schema_version": 2.0,
 	"tables": {
+		"attendance": {
+			"rows": 7,
+			"source_md5": "4a017d368d5a397bdde7451b74ec104a"
+		},
 		"chapters": {
 			"rows": 3,
 			"source_md5": "3441b48186d9847220b16451ff46e122"
@@ -9,9 +13,21 @@
 			"rows": 12,
 			"source_md5": "7ea83c7fb9d5e905b272942d9c1ab43d"
 		},
+		"event_login": {
+			"rows": 7,
+			"source_md5": "0ba5fe7528575418914e1bddd9fde6fd"
+		},
+		"event_missions": {
+			"rows": 9,
+			"source_md5": "bd8e7681aa7f60728484133b4143e942"
+		},
+		"events": {
+			"rows": 3,
+			"source_md5": "8f040bd90c0589f9eab5e3697d9ad34f"
+		},
 		"gacha": {
-			"rows": 58,
-			"source_md5": "999a90815ed8abedc67f03ed4c3085e4"
+			"rows": 98,
+			"source_md5": "786bcfed1f2669ab2831be5777095678"
 		},
 		"gacha_seasons": {
 			"rows": 4,
@@ -21,13 +37,17 @@
 			"rows": 1,
 			"source_md5": "f97b30a1c2f7ce95e51f9195e3e04cf3"
 		},
+		"missions": {
+			"rows": 7,
+			"source_md5": "ff226f0c0cad17bccb9175d54ef5d7de"
+		},
 		"monsters": {
 			"rows": 5,
 			"source_md5": "c8dbf38802c2dbf571bf0739acb76580"
 		},
 		"part_sets": {
-			"rows": 3,
-			"source_md5": "c0da7e5b84651c69a6b51a88b00cc285"
+			"rows": 13,
+			"source_md5": "a33685cbc6a2db19ad7fe2d4edf878c5"
 		},
 		"shop": {
 			"rows": 18,
@@ -42,12 +62,12 @@
 			"source_md5": "1901a8d0efcae5209bb9d841be535273"
 		},
 		"texts": {
-			"rows": 453,
-			"source_md5": "853409bcc2175ffc535bf0c60cf6e91d"
+			"rows": 669,
+			"source_md5": "0ea5928d6b9ebd10a8c5891fc0282de9"
 		},
 		"tower_parts": {
-			"rows": 12,
-			"source_md5": "c10dc33fc19d880c5647c83d9cdb5176"
+			"rows": 52,
+			"source_md5": "b7be9a5f44620c809556e0b560149e5a"
 		},
 		"towers": {
 			"rows": 5,

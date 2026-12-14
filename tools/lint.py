@@ -116,11 +116,33 @@ def lint_signals():
                    f"'{name}' 을 듣는 곳이 없다. 아무도 안 들으면 지우거나, 필요한 리스너를 연결하라.")
 
 
+## 서버와 나누는 경계 (docs/SERVER.md): 재화 · 보유 · 진행을 바꾸는 함수는 Backend 의 local 구현만 부른다.
+## 화면이 직접 부르면 http 모드에서 서버를 건너뛰고 폰 안의 값만 바뀐다 (서버 값과 어긋남 · 조작 가능)
+SERVER_ONLY = ["Gacha.pull(", "Enhance.run(", "Profile.grant_purchase(", "Profile.record_stage(", "Profile.record_battle(",
+               "Profile.claim_chest(", "Profile.spend(", "Profile.gain(", "Profile.add_tickets(", "Profile.set_enhance_level(",
+               "Profile.spend_dupes(", "Profile._add_currency(", "Profile.claim_attendance(", "Profile.claim_daily(", "Profile.claim_daily_chest(", "Profile.daily_bump(", "Profile.claim_event_mission(", "Profile.claim_event_login(", "Profile.claim_local_mail(", "Profile.claim_all_local_mail("]
+SERVER_ONLY_OWNERS = {"game/net/local_backend.gd", "game/app/profile.gd", "game/progression/gacha.gd", "game/progression/enhance.gd"}
+
+
+def lint_server_boundary():
+    for f in gd_files(GAME):
+        rel = f.relative_to(ROOT).as_posix()
+        if rel in SERVER_ONLY_OWNERS:
+            continue
+        for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            code = code_part(raw)
+            for name in SERVER_ONLY:
+                if name in code:
+                    report(f, n, "server-boundary", f"{name[:-1]} 는 Backend 를 거쳐야 한다 (Backend.pull · buy · enhance · report_battle · claim_chest). http 모드에서 서버를 건너뛴다.")
+
+
 def lint_balance_keys():
     balance = json.loads((ROOT / "data/config/balance.json").read_text(encoding="utf-8"))
-    for f in gd_files(GAME):
+    sources = [(f, r'GameDB\.bal\("([^"]+)"') for f in gd_files(GAME)]
+    sources += [(f, r'(?<![A-Za-z_])bal(?:<[^>]*>)?\(data, "([^"]+)"') for f in sorted((ROOT / "server/src").rglob("*.ts"))]
+    for f, pattern in sources:
         for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-            for key in re.findall(r'GameDB\.bal\("([^"]+)"', raw):
+            for key in re.findall(pattern, raw):
                 node = balance
                 for part in key.split("."):
                     if not isinstance(node, dict) or part not in node:
@@ -654,6 +676,7 @@ def main():
     lint_signals()
     lint_state_changes()
     lint_balance_keys()
+    lint_server_boundary()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

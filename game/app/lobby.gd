@@ -8,6 +8,9 @@ extends Control
 const TAG := "Lobby"
 const BG_ART := "res://art/ui/lobby_bg.jpg"
 const NOTICE_SEC := 4.0
+## 안내 한 줄의 높이 (화면 비율): 평소 · 창이 열려 있을 때
+const NOTICE_HIGH := 0.16
+const NOTICE_LOW := 0.9
 ## 배경 그림을 위로 올리는 정도 (키 아트의 주인공 얼굴이 아래 카드에 가리지 않고 제목과 카드 사이에 오게)
 const BG_RAISE := 230.0
 const HOME_TAB := "battle"
@@ -62,17 +65,30 @@ var _shop_page: ShopPage
 var _page_host: Control
 var _settings: Control
 var _ranking: RankingSheet
+var _attendance: AttendanceSheet
+var _daily: DailySheet
+var _events: EventSheet
+var _mail: MailSheet
+var _invite: InviteSheet
+## 출석 창을 저절로 연 날 (하루 한 번)
+static var _attendance_auto_day := ""
 ## 왼쪽 위 프로필 칩: 출전 용사 얼굴 + 닉네임 (깬 스테이지 / 전체)
 var _avatar: TextureRect
 ## 평생 VIP 를 샀으면 닉네임 옆에 VIP 방패
 var _vip_tag: IconView
 var _notice: Label
 var _notice_t := 0.0
+## 서버 요청이 busy_hint_sec 넘게 걸리면 보이는 '연결 중' 한 줄
+var _busy_hint: Label
+var _busy_t := -1.0
 var _progress_label: Label
 ## 눌림 연출 (이 화면의 모든 단추에 붙는다)
 var click_fx: ClickFx
 var _chip_rows: Array[HBoxContainer] = []
 var _reset_armed := false
+var _delete_armed := false
+## 설정 창의 닉네임 칸
+var nickname_edit: LineEdit
 var _coin_label: Label
 var _gem_label: Label
 var _safe := { "top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0 }
@@ -103,15 +119,69 @@ func _ready() -> void:
 	_ranking.visible = false
 	_ranking.z_index = OVERLAY_Z
 	add_child(_ranking)
+	_attendance = AttendanceSheet.new()
+	_attendance.visible = false
+	_attendance.z_index = OVERLAY_Z
+	_attendance.notice_requested.connect(show_notice)
+	_attendance.claimed.connect(func(_day: int) -> void:
+		_refresh_wallet()
+		_refresh_attendance_dot())
+	add_child(_attendance)
+	_daily = DailySheet.new()
+	_daily.visible = false
+	_daily.z_index = OVERLAY_Z
+	_daily.notice_requested.connect(show_notice)
+	_daily.claimed.connect(func() -> void:
+		_refresh_wallet()
+		_refresh_attendance_dot())
+	_daily.go_requested.connect(_go_mission)
+	add_child(_daily)
+	_events = EventSheet.new()
+	_events.visible = false
+	_events.z_index = OVERLAY_Z
+	_events.notice_requested.connect(show_notice)
+	_events.claimed.connect(func() -> void:
+		_refresh_wallet()
+		_refresh_attendance_dot())
+	_events.go_requested.connect(_go_mission)
+	add_child(_events)
+	_mail = MailSheet.new()
+	_mail.visible = false
+	_mail.z_index = OVERLAY_Z
+	_mail.notice_requested.connect(show_notice)
+	_mail.claimed.connect(func() -> void:
+		_refresh_wallet()
+		_refresh_attendance_dot())
+	add_child(_mail)
+	_invite = InviteSheet.new()
+	_invite.visible = false
+	_invite.z_index = OVERLAY_Z
+	_invite.notice_requested.connect(show_notice)
+	_invite.redeemed.connect(_refresh_attendance_dot)
+	add_child(_invite)
+	_busy_hint = UiTheme.label(T.t("net.connecting"), UiTheme.SMALL_SIZE, UiTheme.TEXT)
+	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_busy_hint.offset_top = float(_safe["top"]) + TOP_BAR_HEIGHT + 6
+	_busy_hint.add_theme_constant_override("outline_size", 6)
+	_busy_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_busy_hint.visible = false
+	_busy_hint.z_index = OVERLAY_Z
+	add_child(_busy_hint)
+	Backend.busy_changed.connect(_on_backend_busy)
 	_notice = UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.GOLD)
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice.anchor_top = 0.16
-	_notice.anchor_bottom = 0.16
+	_notice.anchor_top = NOTICE_HIGH
+	_notice.anchor_bottom = NOTICE_HIGH
 	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_notice.modulate.a = 0.0
+	_notice.z_index = OVERLAY_Z + 1
 	add_child(_notice)
 	Profile.currency_changed.connect(func(_k: String, _v: int) -> void: _refresh_wallet())
+	Profile.server_state_applied.connect(_on_server_state)
 	_refresh_wallet()
+	_refresh_attendance_dot()
+	Backend.sync()
+	_maybe_auto_attendance()
 	var notice := str(_params.get("notice", ""))
 	if notice == "" and Profile.recovered_notice != "":
 		notice = Profile.recovered_notice
@@ -129,6 +199,117 @@ func _process(delta: float) -> void:
 	if _notice_t > 0.0:
 		_notice_t -= delta
 		_notice.modulate.a = clampf(_notice_t, 0.0, 1.0)
+	if _busy_t > 0.0:
+		_busy_t -= delta
+		_busy_hint.visible = _busy_t <= 0.0 and Backend.busy()
+
+
+## 서버가 보낸 값이 들어왔다 (켤 때 · 앱 복귀 · 요청 응답): 지갑 · VIP · 닉네임 · 진행 · 상점을 다시 그린다
+func _on_server_state() -> void:
+	_refresh_wallet()
+	_refresh_vip()
+	_progress_label.text = badge_text()
+	if nickname_edit != null and not nickname_edit.has_focus():
+		nickname_edit.text = str(Profile.data.get("nickname", ""))
+	if not _battle_page.stage_map.is_celebrating():
+		_battle_page.refresh()
+	_shop_page.refresh()
+	_refresh_gacha_badge()
+	_refresh_attendance_dot()
+	_attendance.refresh()
+	if _daily.visible:
+		_daily.refresh()
+	if _events.visible:
+		_events.refresh()
+	_maybe_auto_attendance()
+
+
+func open_attendance() -> void:
+	_attendance.open()
+
+
+func attendance_open() -> bool:
+	return _attendance.visible
+
+
+## 지도 옆 배지의 빨간 점: 출석 (오늘 받을 수 있음) · 일일 미션 (받을 미션 · 상자)
+func _refresh_attendance_dot() -> void:
+	_battle_page.set_side_dot("attendance", Profile.attendance_ready())
+	_battle_page.set_side_dot("daily", Profile.daily_claimable())
+	_battle_page.set_side_dot("event", Profile.events_claimable())
+	_battle_page.set_side_dot("mail", Profile.mail_unclaimed() > 0)
+	if _daily != null and _daily.visible:
+		_daily.refresh()
+	if _events != null and _events.visible:
+		_events.refresh()
+
+
+func open_daily() -> void:
+	_daily.open()
+
+
+func daily_open() -> bool:
+	return _daily.visible
+
+
+func open_events(card_id: String = "") -> void:
+	_events.open(card_id)
+
+
+func events_open() -> bool:
+	return _events.visible
+
+
+func open_mail() -> void:
+	_mail.open()
+
+
+func mail_open() -> bool:
+	return _mail.visible
+
+
+func open_invite() -> void:
+	_invite.open()
+
+
+func invite_open() -> bool:
+	return _invite.visible
+
+
+## 일일 미션 [이동]: 그 미션을 하는 곳으로 (출석 → 출석 창, 뽑기 → 상점 뽑기, 강화 → 캐릭터, 그 밖 = 전투)
+func _go_mission(event: String) -> void:
+	match event:
+		"attendance":
+			open_attendance()
+		"pull":
+			select_tab("gacha")
+			_shop_page.show_section("gacha")
+		"enhance":
+			select_tab("character")
+		_:
+			select_tab("battle")
+
+
+## 그날 처음 로비에 오면 출석 창을 저절로 (실제 실행에서만 — 테스트 · 증거 도구는 화면이 바뀌지 않게 열지 않는다)
+func _maybe_auto_attendance() -> void:
+	if not auto_popups() or not Profile.attendance_ready() or _attendance_auto_day == Gacha.today() or _params.has("cleared"):
+		return
+	_attendance_auto_day = Gacha.today()
+	open_attendance()
+
+
+## 저절로 뜨는 창을 띄울까: 출시 빌드이거나 dev_run 으로 켠 개발 실행
+static func auto_popups() -> bool:
+	return not OS.is_debug_build() or DevReload.enabled
+
+
+func _on_backend_busy(on: bool) -> void:
+	_busy_t = float(GameDB.bal("backend.busy_hint_sec", 0.6)) if on else -1.0
+	_busy_hint.visible = false
+
+
+func busy_hint_visible() -> bool:
+	return _busy_hint.visible
 
 
 
@@ -176,6 +357,11 @@ func _build_pages() -> void:
 	_battle_page.start_requested.connect(_on_start)
 	_battle_page.notice_requested.connect(show_notice)
 	_battle_page.ranking_requested.connect(func() -> void: _ranking.open())
+	_battle_page.attendance_requested.connect(open_attendance)
+	_battle_page.daily_requested.connect(open_daily)
+	_battle_page.event_requested.connect(open_events)
+	_battle_page.invite_requested.connect(open_invite)
+	_battle_page.mail_requested.connect(open_mail)
 	_tower_page = TowerPage.new()
 	_weapon_page = WeaponPage.new()
 	_weapon_page.weapon_equipped.connect(_on_weapon_equipped)
@@ -450,17 +636,48 @@ func _build_settings() -> Control:
 			UiTheme.primary(pick)
 		pick.pressed.connect(_set_language.bind(code))
 		lang_row.add_child(pick)
+	if DevReload.enabled:
+		_settings_section(box, "settings.dev")
+		var dev_row := _settings_row(box, "settings.dev_mode")
+		var dev_toggle := ToggleSwitch.create(Profile.dev_mode())
+		dev_toggle.toggled.connect(func(on: bool) -> void:
+			Profile.set_setting("dev_mode", on)
+			Sfx.play("click")
+			_battle_page.refresh())
+		dev_row.add_child(dev_toggle)
 	_settings_section(box, "settings.data")
+	var name_row := _settings_row(box, "settings.nickname")
+	nickname_edit = LineEdit.new()
+	nickname_edit.max_length = Profile.NICKNAME_MAX
+	nickname_edit.text = str(Profile.data.get("nickname", ""))
+	nickname_edit.placeholder_text = T.t("profile.default_name")
+	nickname_edit.custom_minimum_size = Vector2(SETTING_CONTROL_WIDTH - 90.0, 52)
+	nickname_edit.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
+	name_row.add_child(nickname_edit)
+	var name_save := UiTheme.button(T.t("settings.nickname_save"), 52)
+	name_save.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
+	name_save.custom_minimum_size.x = 84
+	name_save.pressed.connect(save_nickname)
+	nickname_edit.text_submitted.connect(func(_t: String) -> void: save_nickname())
+	name_row.add_child(name_save)
 	var reset := UiTheme.button(T.t("settings.reset"), SETTING_BUTTON_HEIGHT)
 	reset.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
 	reset.pressed.connect(_on_reset_pressed.bind(reset))
+	reset.visible = not Backend.is_online()
 	box.add_child(reset)
+	var delete := UiTheme.button(T.t("settings.delete_account"), SETTING_BUTTON_HEIGHT)
+	delete.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
+	delete.pressed.connect(_on_delete_pressed.bind(delete))
+	delete.visible = Backend.is_online()
+	box.add_child(delete)
 	box.add_child(UiTheme.panel_label(version_text(), UiTheme.SMALL_SIZE, "dim"))
 	var close := UiTheme.button(T.t("settings.close"), 76)
 	close.pressed.connect(func() -> void:
 		dim.visible = false
 		_reset_armed = false
-		reset.text = T.t("settings.reset"))
+		_delete_armed = false
+		reset.text = T.t("settings.reset")
+		delete.text = T.t("settings.delete_account"))
 	box.add_child(close)
 	return dim
 
@@ -500,6 +717,38 @@ func _set_language(code: String) -> void:
 		return
 	Profile.set_setting("language", code)
 	Router.goto(Routes.LOBBY, { "tab": _tab })
+
+
+## 닉네임 저장 (앞뒤 빈칸 빼고 최대 NICKNAME_MAX 글자, 빈칸이면 기본 이름으로)
+func save_nickname() -> void:
+	var wanted := nickname_edit.text.strip_edges().left(Profile.NICKNAME_MAX)
+	nickname_edit.release_focus()
+	Backend.set_nickname(wanted, func(result: Dictionary) -> void:
+		if not bool(result["ok"]):
+			show_notice(NetText.error(str(result.get("error", ""))))
+			return
+		Profile.data["nickname"] = wanted
+		Profile.save_now()
+		nickname_edit.text = wanted
+		_progress_label.text = badge_text()
+		show_notice(T.t("settings.nickname_saved")))
+
+
+## 계정 삭제 (서버 모드에서만 보임): 한 번 누르면 확인 글, 한 번 더 누르면 서버에서 지우고 처음부터
+func _on_delete_pressed(button: Button) -> void:
+	if not _delete_armed:
+		_delete_armed = true
+		button.text = T.t("settings.delete_confirm")
+		return
+	_delete_armed = false
+	button.disabled = true
+	Backend.delete_account(func(result: Dictionary) -> void:
+		button.disabled = false
+		button.text = T.t("settings.delete_account")
+		if not bool(result["ok"]):
+			show_notice(NetText.error(str(result.get("error", ""))))
+			return
+		Router.goto(Routes.LOBBY, { "notice": T.t("settings.delete_done") }))
 
 
 ## 이야기 진행 초기화: 한 번 누르면 확인 글로 바뀌고, 한 번 더 누르면 초기화
@@ -544,9 +793,22 @@ func _on_start() -> void:
 	Router.goto(Routes.BATTLE, { "class_id": id, "stage_id": Profile.current_stage() })
 
 
+## 안내 한 줄: 평소에는 위쪽, 창(설정 · 랭킹 · 출석 · 일일 미션)이 열려 있으면 창 제목을 가리지 않게 아래쪽
 func show_notice(text: String) -> void:
 	_notice.text = text
 	_notice_t = NOTICE_SEC
+	var anchor := NOTICE_LOW if overlay_open() else NOTICE_HIGH
+	_notice.anchor_top = anchor
+	_notice.anchor_bottom = anchor
+
+
+## 로비 위에 창이 열려 있나
+func overlay_open() -> bool:
+	return _settings.visible or _ranking.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible
+
+
+func notice_anchor() -> float:
+	return _notice.anchor_top
 
 
 func is_settings_open() -> bool:

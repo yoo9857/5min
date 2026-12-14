@@ -35,7 +35,10 @@ const RULE_COLOR := Color(1.0, 0.82, 0.32, 0.28)
 const CAPTION_COLOR := Color(0.8, 0.86, 1.0)
 const TAG_PLAIN := Color(0.9, 0.84, 0.7)
 const TAG_BONUS := Color(0.62, 0.86, 0.66)
-const ELEMENT_COLORS := { "fire": Color(1.0, 0.6, 0.36), "frost": Color(0.56, 0.84, 1.0), "storm": Color(0.8, 0.66, 1.0) }
+const ELEMENT_COLORS := {
+	"fire": Color(1.0, 0.6, 0.36), "frost": Color(0.56, 0.84, 1.0), "storm": Color(0.8, 0.66, 1.0),
+	"tide": Color("67efe2"), "grove": Color("a1e876"), "shade": Color("d9a0f4"), "sun": Color("ffda6c"),
+}
 const STAGE_FLOOR := 30.0
 const STAGE_GLOW := Color(0.5, 0.86, 1.0)
 const STAGE_RINGS := 5
@@ -51,7 +54,10 @@ const RARITIES: Array[String] = ["legend", "epic", "rare", "common"]
 const RARITY_KEYS := { "common": "tower.rarity.common", "rare": "tower.rarity.rare", "epic": "tower.rarity.epic", "legend": "tower.rarity.legend" }
 const SLOT_KEYS := { "base": "tower.slot.base", "body": "tower.slot.body", "weapon": "tower.slot.weapon", "rune": "tower.slot.rune" }
 const ATTACK_KEYS := { "single": "tower.attack.single", "splash": "tower.attack.splash", "beam": "tower.attack.beam", "heal": "tower.attack.heal", "slow": "tower.attack.slow" }
-const ELEMENT_KEYS := { "fire": "tower.element.fire", "frost": "tower.element.frost", "storm": "tower.element.storm" }
+const ELEMENT_KEYS := {
+	"fire": "tower.element.fire", "frost": "tower.element.frost", "storm": "tower.element.storm",
+	"tide": "tower.element.tide", "grove": "tower.element.grove", "shade": "tower.element.shade", "sun": "tower.element.sun",
+}
 const SORTS: Array[String] = ["recommend", "rarity", "name"]
 const SORT_KEYS := { "recommend": "tower.sort.recommend", "rarity": "tower.sort.rarity", "name": "tower.sort.name" }
 ## 능력치 줄: [키, 이름 키, 소수 자리, 큰 값이 좋은가]

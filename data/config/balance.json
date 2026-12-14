@@ -67,5 +67,56 @@
 		"_comment": "상점 (로비 [상점] 탭). test_purchase: 구매 단추가 결제 없이 바로 지급 (스토어 결제를 붙이기 전 테스트판). battle_speed: 2배속 혜택의 전투 시간 배율",
 		"test_purchase": true,
 		"battle_speed": 2.0
+	},
+	"backend": {
+		"_comment": "게임 서버 (docs/SERVER.md). mode: local = 폰 안에서 처리 (서버 없이) / http = url 의 서버가 재화 · 뽑기 · 상점 · 강화 · 전투 보상을 정한다. store: 원 상품 결제 확인 방식 (test = 개발 서버에서만, 나중에 google · apple). local_delay_sec: local 응답을 일부러 늦춰 화면의 기다림을 본다. 요청 하나가 timeout_sec 안에 안 오면 retry_sec 뒤 retries 번 더 (같은 request_id) → 끝내 안 되면 offline. busy_hint_sec 넘게 기다리면 로비에 '연결 중' 한 줄. 앱이 다시 앞으로 오면 resync_sec 에 한 번까지 서버 값을 다시 받는다. rate = 서버가 IP 하나에 허용하는 요청 (초당 per_sec, 한꺼번에 burst). 서버도 이 값을 읽는다: day_offset_hours = 하루가 바뀌는 때(UTC+9 자정 = 한국 · 일본 자정), battle = 전투 보고 검사(초당 처치 · 골드 상한, 실제 지난 시간이 게임 시간 × time_ratio − time_slack_sec 보다 짧으면 거절)",
+		"mode": "local",
+		"url": "http://127.0.0.1:8787",
+		"timeout_sec": 8.0,
+		"retries": 1,
+		"retry_sec": 1.0,
+		"busy_hint_sec": 0.6,
+		"resync_sec": 60.0,
+		"store": "test",
+		"local_delay_sec": 0.0,
+		"day_offset_hours": 9,
+		"session_days": 90,
+		"nickname_max": 8,
+		"battle": { "kills_per_sec": 10, "gold_per_sec": 40, "time_ratio": 0.9, "time_slack_sec": 5 },
+		"rate": { "per_sec": 8, "burst": 40 }
+	},
+	"missions": {
+		"_comment": "일일 미션 점수 상자 (data/source/missions.csv 의 points 를 모아 연다, 하루마다 처음으로). 상자마다 points 이상이면 받기: coins · gems · tickets(뽑기권 pool:장수)",
+		"chests": [
+			{ "points": 40, "coins": 5000, "gems": 0, "tickets": "" },
+			{ "points": 70, "coins": 0, "gems": 50, "tickets": "" },
+			{ "points": 100, "coins": 0, "gems": 50, "tickets": "character:1" }
+		]
+	},
+	"events": {
+		"_comment": "이벤트 창 (data/source/events.csv). preview_days: 시작 전 며칠부터 'D-n' 미리 보기로 보이나",
+		"preview_days": 21
+	},
+	"mail": {
+		"_comment": "우편함 (docs/SERVER.md). expire_days: 받지 않은 우편이 사라지기까지, keep_claimed_days: 받은 우편을 보여 주는 날 수, max_list: 한 번에 보여 주는 수. welcome: 새 계정 · 새 세이브에 오는 환영 선물 (coins · gems · tickets pool:장수 · items pool:id)",
+		"expire_days": 30,
+		"keep_claimed_days": 7,
+		"max_list": 100,
+		"welcome": { "coins": 5000, "gems": 100, "tickets": "character:1", "items": "" }
+	},
+	"invite": {
+		"_comment": "친구 초대 (docs/SERVER.md). share_url: [코드 복사] 글 끝에 붙는 게임 받기 주소 (스토어 주소가 생기면 넣는다, 비우면 코드만). 초대받은 사람이 가입 redeem_days 일 안에 코드를 한 번 등록 → invitee 보상(본인) · inviter 보상(초대한 사람, max_friends 명까지)이 우편으로. milestones: 초대한 친구 수가 friends 에 닿으면 그 보상이 우편으로 (한 번씩)",
+		"code_length": 8,
+		"share_url": "",
+		"redeem_days": 30,
+		"max_friends": 50,
+		"invitee": { "coins": 0, "gems": 300, "tickets": "character:1", "items": "" },
+		"inviter": { "coins": 0, "gems": 200, "tickets": "", "items": "" },
+		"milestones": [
+			{ "friends": 1, "coins": 10000, "gems": 0, "tickets": "", "items": "" },
+			{ "friends": 3, "coins": 0, "gems": 300, "tickets": "", "items": "" },
+			{ "friends": 5, "coins": 0, "gems": 0, "tickets": "character:3", "items": "" },
+			{ "friends": 10, "coins": 0, "gems": 1000, "tickets": "weapon:5", "items": "" }
+		]
 	}
 }
