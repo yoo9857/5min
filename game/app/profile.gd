@@ -9,7 +9,7 @@ const VERSION := 1
 ## 닉네임 최대 글자 수
 const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true, "battle_speed_x2": true, "dev_mode": true },
+	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true, "battle_speed_x2": true, "dev_mode": true, "terms_agreed": "" },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
 	"wallet": { "coins": 0, "gems": 0 },
@@ -27,7 +27,7 @@ const DEFAULTS := {
 	"story": { "stars": {}, "stage": "" },
 	"paid": [],
 	"presets": {},
-	"gacha": { "owned": {}, "pity": {}, "free": {} },
+	"gacha": { "owned": {}, "pity": {}, "free": {}, "tickets": {} },
 	"enhance": { "levels": {}, "spent": {} },
 }
 ## 재화: coins = 판에서 번 골드가 쌓인 것 (강화·상점용), gems = 유료 재화
@@ -283,15 +283,17 @@ func spend(key: String, amount: int) -> bool:
 	return true
 
 
-## 뽑기 기록 (game/progression/gacha.gd): owned = 묶음별 { 물건: 가진 수 }, pity = 최고 등급이 안 나온 횟수, free = 무료 뽑기를 쓴 날짜
-func _gacha() -> Dictionary:
+func _gacha_field(key: String) -> Dictionary:
+	var book: Variant = data.get("gacha")
+	return book[key] if book is Dictionary and book.get(key) is Dictionary else {}
+
+
+func _gacha_for_write() -> Dictionary:
 	if not (data.get("gacha") is Dictionary):
 		data["gacha"] = {}
-	var book: Dictionary = data["gacha"]
-	for key: String in ["owned", "pity", "free", "tickets"]:
-		if not (book.get(key) is Dictionary):
-			book[key] = {}
-	return book
+	for key: String in DEFAULTS["gacha"]:
+		data["gacha"][key] = _gacha_field(key)
+	return data["gacha"]
 
 
 ## 쓸 수 있는가: 뽑아서 가졌거나, 처음부터 주어진 것 (첫 용사 · 직업별 기본 무기 · 히어로 타워의 처음 부품)
@@ -343,13 +345,13 @@ func spend_dupes(pool: String, item: String, count: int) -> void:
 
 ## 뽑기로 얻어 가진 수
 func owned(pool: String, item: String) -> int:
-	var shelf: Variant = (_gacha()["owned"] as Dictionary).get(pool, {})
+	var shelf: Variant = _gacha_field("owned").get(pool, {})
 	return int((shelf as Dictionary).get(item, 0)) if shelf is Dictionary else 0
 
 
 ## 하나 얻는다 → 얻은 뒤의 수 (저장은 record_gacha 가 한 번에)
 func gain(pool: String, item: String) -> int:
-	var all: Dictionary = _gacha()["owned"]
+	var all: Dictionary = _gacha_for_write()["owned"]
 	if not (all.get(pool) is Dictionary):
 		all[pool] = {}
 	var shelf: Dictionary = all[pool]
@@ -358,25 +360,23 @@ func gain(pool: String, item: String) -> int:
 
 
 func gacha_pity(pool: String) -> int:
-	return int((_gacha()["pity"] as Dictionary).get(pool, 0))
+	return int(_gacha_field("pity").get(pool, 0))
 
 
 func gacha_free_day(pool: String) -> String:
-	return str((_gacha()["free"] as Dictionary).get(pool, ""))
+	return str(_gacha_field("free").get(pool, ""))
 
 
-## 뽑기 한 번(묶음)의 끝: 천장 횟수와, 무료였으면 그 날짜를 적고 저장
-## 뽑기권 (상점 스페셜): 그 종류 뽑기에 재화 대신 쓴다
 func tickets(pool: String) -> int:
-	return int((_gacha()["tickets"] as Dictionary).get(pool, 0))
+	return int(_gacha_field("tickets").get(pool, 0))
 
 
 func add_tickets(pool: String, count: int) -> void:
-	(_gacha()["tickets"] as Dictionary)[pool] = maxi(0, tickets(pool) + count)
+	(_gacha_for_write()["tickets"] as Dictionary)[pool] = maxi(0, tickets(pool) + count)
 
 
 func record_gacha(pool: String, pity: int, free_day: String) -> void:
-	var book := _gacha()
+	var book := _gacha_for_write()
 	(book["pity"] as Dictionary)[pool] = pity
 	if free_day != "":
 		(book["free"] as Dictionary)[pool] = free_day
@@ -957,7 +957,7 @@ func apply_server_state(state: Dictionary) -> void:
 	if state.get("wallet") is Dictionary:
 		var w: Dictionary = state["wallet"]
 		data["wallet"] = { "coins": int(w.get("coins", 0)), "gems": int(w.get("gems", 0)) }
-	var book := _gacha()
+	var book := _gacha_for_write()
 	var server_gacha: Dictionary = state.get("gacha", {}) if state.get("gacha") is Dictionary else {}
 	for key: String in ["owned", "pity", "free", "tickets"]:
 		if server_gacha.get(key) is Dictionary:

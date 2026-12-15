@@ -10,6 +10,21 @@ const PALETTE := {
 	"V": Color("e89bff"), "v": Color("9d46ec"), "P": Color("572397"),
 }
 const GLYPHS := {
+	"copies": [
+		"..XXXXXXX....",
+		".XGGGGGGGX...",
+		".XGwXXXXXXX..",
+		".XGXBwwwwwBX.",
+		".XGXwbbbbbwX.",
+		".XGXwbwwwbwX.",
+		".XGXwbwwwbwX.",
+		".XGXwbbbbbwX.",
+		".XGXbbwwwbbX.",
+		".XXXbwwwwwbX.",
+		"...XwwwwwwwX.",
+		"...XBBBBBBBX.",
+		"....XXXXXXX..",
+	],
 	"max_hp": [
 		".............",
 		"..XXX...XXX..",

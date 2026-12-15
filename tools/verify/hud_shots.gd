@@ -1,13 +1,16 @@
 ## 전투 HUD 실행 검증: 실제 전투 화면에서 HUD 상태마다 한 장씩 찍는다. 사람은 코드 대신 이 사진을 본다. 화면이 필요하므로 --headless 없이:
 ##   godot --path . res://tools/verify/hud_shots.tscn
 ## 결과: evidence/hud_<날짜_시각>/ (전투 · 건설 · 미니맵 · 관문 경고 · 모달 · 설계도 PNG와 summary.json)
+## 사진마다 <이름>.tree.json (HUD 노드 구조 기록, ui_tree.gd) — HUD 코드를 고친 전후를 python tools/verify/ui_tree_diff.py 로 비교한다.
 extends Node
 
 const SHOT_AUDIO := preload("res://tools/verify/shot_audio.gd")
+const UI_TREE := preload("res://tools/verify/ui_tree.gd")
 
 var _dir := ""
 var _errors_before := 0
 var _shots: Array[String] = []
+var _hud: Hud
 
 
 func _ready() -> void:
@@ -21,6 +24,7 @@ func _ready() -> void:
 	add_child(battle)
 	await _wait(0.5)
 	var hud: Hud = battle._hud
+	_hud = hud
 	Events.gold_changed.emit(120)
 	Events.circle_hp_changed.emit(640.0, 1000.0)
 	Events.player_hp_changed.emit(90.0, 160.0)
@@ -29,9 +33,9 @@ func _ready() -> void:
 	await _shot("play")
 	hud.set_build_available(true)
 	await _shot("build")
-	(hud._build_buttons["arrow"] as Button).pressed.emit()
+	(hud.build_bar.buttons["arrow"] as Button).pressed.emit()
 	await _shot("build_pick")
-	hud._select("")
+	hud.build_bar.select("")
 	Events.gold_changed.emit(22)
 	await _shot("build_short")
 	Events.gold_changed.emit(120)
@@ -52,11 +56,11 @@ func _ready() -> void:
 	hud.set_skill(1, "방패")
 	hud.set_skill_cooldown(1, 5.0, 8.0)
 	hud.start_skill(0, "돌진", 100.0, 5.0)
-	hud._update_skill_runs(62.0)
+	hud.hero.update_skill_runs(62.0)
 	await _shot("skills")
-	hud._skill_runs.clear()
-	hud._skill_buttons[0].set_cast(0.0, 0.0)
-	hud._update_skill_runs(0.0)
+	hud.hero.skill_runs.clear()
+	hud.hero.skill_buttons[0].set_cast(0.0, 0.0)
+	hud.hero.update_skill_runs(0.0)
 	hud.set_skill(0, "")
 	hud.set_skill(1, "")
 	hud.toggle_minimap()
@@ -89,6 +93,7 @@ func _ready() -> void:
 	battle.show_details()
 	await _shot("details")
 	battle.resume()
+	battle._upgrades._rng.seed = 7
 	hud.show_upgrade(battle._upgrades.roll(int(GameDB.bal("supply.choices", 3))), 10.0)
 	await _shot("upgrade")
 	hud.set_wireframe(HudWireframe.Mode.BLUEPRINT)
@@ -121,25 +126,25 @@ func _gate_shots(battle: Battle) -> void:
 	var saved := cam.position
 	var layout := battle._layout
 	var lead := float(GameDB.bal("march.warn_sec", 4.0))
-	hud._update_warnings(INF)
+	hud.notices.update_warnings(INF)
 	battle._spawner._warn({ "gate": "north", "start": lead }, 0.0)
 	await _shot("gate_single")
 	var p := layout.gate_position("north").clamp(layout.camera_range.position, layout.camera_range.end)
 	cam.position = Vector3(p.x, 0.0, p.y) + battle._cam_offset
 	await _shot("gate_visible")
 	cam.position = saved
-	hud._update_warnings(INF)
+	hud.notices.update_warnings(INF)
 	battle._spawner._warn({ "gate": MapLayout.GATE_ALL, "start": lead }, 0.0)
 	await _shot("gate_all")
 	hud.toggle_minimap()
 	await _shot("gate_minimap")
 	hud.toggle_minimap()
-	hud._update_warnings(INF)
+	hud.notices.update_warnings(INF)
 	cam.position = Vector3(layout.camera_range.end.x, 0.0, layout.camera_range.position.y) + battle._cam_offset
 	battle._spawner._warn({ "gate": MapLayout.GATE_ALL, "start": lead }, 0.0)
 	await _shot("gate_corner")
 	cam.position = saved
-	hud._update_warnings(INF)
+	hud.notices.update_warnings(INF)
 
 
 func _shot(label: String, delay := 0.35) -> void:
@@ -153,4 +158,5 @@ func _shot(label: String, delay := 0.35) -> void:
 	if error != OK:
 		GameLog.error("Verify", "%s.png 저장 실패: %s" % [label, error_string(error)])
 		return
+	JsonIO.write(_dir + "%s.tree.json" % label, UI_TREE.dump(_hud), false)
 	_shots.append(label)

@@ -1,4 +1,4 @@
-## 로비 창들(출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
+## 로비 창들(출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
 ## 글이 긴 언어(영어 · 일본어)에서 칸을 넘치거나 잘리는지 본다. 세이브는 따로 (user://verify_sheets.json).
 extends Node
 
@@ -59,8 +59,33 @@ func _run() -> void:
 		lobby.select_tab("battle", false)
 		lobby._ranking.open()
 		await _shot(code, "ranking")
+		lobby._ranking.visible = false
+		lobby.consent.visible = true
+		await _shot(code, "consent")
+		lobby.consent.visible = false
+		lobby._settings.visible = true
+		await _shot(code, "settings")
+		lobby._settings.visible = false
+		lobby.select_tab("gacha", false)
+		lobby._shop_page.show_section("packages")
+		lobby._shop_page.ask_purchase("starter")
+		await _shot(code, "shop_confirm")
+		lobby._shop_page._cancel()
 		lobby.queue_free()
 		await _wait(0.1)
+	# 개발자 묶음까지 있는 설정 창 (dev_run 실행) — 가장 긴 설정 창도 [닫기]가 화면 안에
+	Profile.set_setting("language", "ko")
+	DevReload.enabled = true
+	var dev: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	dev.enter({})
+	add_child(dev)
+	await _wait(0.4)
+	dev.consent.visible = false
+	dev._attendance.visible = false
+	dev._settings.visible = true
+	await _shot("ko", "settings_dev")
+	dev.queue_free()
+	DevReload.enabled = false
 	Gacha.date_override = ""
 	print("sheets: ", ProjectSettings.globalize_path(_dir))
 	get_tree().quit(0)

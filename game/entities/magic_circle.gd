@@ -5,11 +5,14 @@ extends Node3D
 const COLOR_SAFE := Color(0.35, 0.9, 1.0)
 const COLOR_DANGER := Color(1.0, 0.25, 0.25)
 const ART := preload("res://game/battle/field_art.gd")
-const STONE := preload("res://art/terrain/landmarks/guardian_stone.png")
+const CRYSTAL := Rect2(1209, 21, 146, 225)
 const STONE_SHADER := preload("res://game/battle/guardian_stone.gdshader")
 const WARD_SHADER := preload("res://game/battle/guardian_ward.gdshader")
 const PASSAGE_SHADER := preload("res://game/battle/homeward_light.gdshader")
-const STONE_SIZE := 4.1
+const STONE_SIZE := 4.38
+const TREE_LIFT := 0.38
+const HEART := Vector2(0.486, 0.56)
+const HEART_SPAN := Vector2(0.142, 0.205)
 const WARD_SIZE := 7.4
 const RINGS := 5
 
@@ -30,6 +33,14 @@ var _pulse_t := 0.0
 var _impact := 0.0
 
 
+static func heart_icon() -> AtlasTexture:
+	var icon := AtlasTexture.new()
+	icon.atlas = ART.texture(ART.ARCANA)
+	icon.region = CRYSTAL.grow_individual(105, 14, 105, 21)
+	icon.filter_clip = true
+	return icon
+
+
 func setup(p_max_hp: float, p_hit_radius: float, p_danger_ratio: float, layout: MapLayout = null) -> void:
 	max_hp = maxf(1.0, p_max_hp)
 	hp = max_hp
@@ -42,12 +53,22 @@ func setup(p_max_hp: float, p_hit_radius: float, p_danger_ratio: float, layout: 
 	else:
 		_mesh = _build_seal(layout, tex)
 	add_child(_mesh)
-	if layout != null:
+	if layout != null and tex != null:
 		var ground := layout.ground_height_at(Vector2.ZERO)
-		_stone = _layer("GuardianStone", STONE_SHADER, ground, STONE_SIZE, 0.39)
-		_stone.set_shader_parameter("stone", STONE)
+		_stone = _layer("GuardianStone", STONE_SHADER, ground, STONE_SIZE, TREE_LIFT)
+		_stone.render_priority = -5
+		_stone.set_shader_parameter("grove", tex)
+		_stone.set_shader_parameter("tree", ART.uv_rect(tex, ART.REGIONS[ART.ELDER]))
+		_stone.set_shader_parameter("crystal", ART.uv_rect(tex, CRYSTAL))
+		_stone.set_shader_parameter("heart", HEART)
+		_stone.set_shader_parameter("span", HEART_SPAN)
+		_stone.set_shader_parameter("sun", layout.tone("sun", Color.WHITE))
+		_stone.set_shader_parameter("shade", layout.tone("shade", Color("98b3cb")))
+		_stone.set_shader_parameter("power", float(layout.lighting.get("power", 1.0)))
 		_ward = _layer("DimensionalWard", WARD_SHADER, ground, WARD_SIZE, 0.188)
+		_ward.render_priority = -4
 		_passage = _billboard("HomewardLight", PASSAGE_SHADER, ground, 12.0, 0.50)
+		(_passage.material_override as ShaderMaterial).render_priority = -6
 		_passage.visible = false
 	Events.circle_hp_changed.emit(hp, max_hp)
 
@@ -112,6 +133,7 @@ func _build_seal(layout: MapLayout, tex: Texture2D) -> MeshInstance3D:
 	var result := MeshInstance3D.new()
 	result.mesh = st.commit()
 	_seal = ShaderMaterial.new()
+	_seal.render_priority = -12
 	_seal.shader = preload("res://game/battle/return_sigil.gdshader")
 	_seal.set_shader_parameter("glyph", tex)
 	_seal.set_shader_parameter("region", ART.uv_rect(tex, ART.SEAL))

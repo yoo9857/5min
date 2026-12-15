@@ -55,7 +55,7 @@ func _check_and_go() -> void:
 	Router.goto(Routes.LOBBY)
 
 
-## 개발용 자동 갱신: 데이터·설정이 바뀌었으면 다시 읽고, 스프라이트 그림이 바뀌었으면 프레임 캐시를 비운다 (화면 다시 들어가기 전에)
+## 개발용 자동 갱신: 데이터·설정이 바뀌었으면 다시 읽고, 그림(스프라이트 · 부품 · UI 테두리 · 아이콘)이 바뀌었으면 그 캐시를 비운다 (화면 다시 들어가기 전에)
 static func _on_dev_reload(paths: PackedStringArray) -> void:
 	var data_changed := false
 	for p: String in paths:
@@ -64,6 +64,9 @@ static func _on_dev_reload(paths: PackedStringArray) -> void:
 			HeroLook.clear_cache()
 		if p.begins_with("res://art/parts/"):
 			TowerArt.clear_cache()
+		if p.begins_with("res://art/ui/"):
+			UiTheme.clear_cache()
+			IconView.clear_cache()
 		if p.begins_with("res://data/"):
 			data_changed = true
 	if data_changed:

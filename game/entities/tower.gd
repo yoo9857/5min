@@ -94,6 +94,18 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 	apply_stats(p_stats)
 
 
+
+## 처음 지을 때의 멈칫을 미리 치른다: 멈춘(DISABLED) 타워 하나를 holder 아래에 진짜로 지어 setup · apply_stats 가 만드는 것
+## (그림 읽기 · 부품 조립 · 지면 그림자 · 발포 연출 · 불꽃 파편 · 탄 · 타격 셰이더)을 한 번 만들게 하고, 타워 무리에서는 바로 뺀다.
+## 이 PC 에서 첫 화살 타워 74ms · 캐논 44ms · 특별 타워 16ms 가 두 번째부터는 1~2ms 다. 움직이지도 공격하지도 않는다.
+## holder 는 전투 내내 남겨야 한다 — 지우면 재질 셰이더도 함께 버려진다 (Battle.warm_tower_art, docs/PERFORMANCE.md).
+static func warm(def: Dictionary, p_stats: Dictionary, holder: Node3D, layout: MapLayout) -> void:
+	var probe := Tower.new()
+	probe.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.add_child(probe)
+	probe.setup(def, p_stats, layout)
+	probe.remove_from_group("towers")
+
 ## 보급 카드를 고를 때마다 battle 이 새 능력치로 다시 부른다 (사거리 원·룬 구슬·타격 표시 수도 따라 바뀜).
 func apply_stats(p_stats: Dictionary) -> void:
 	stats = p_stats

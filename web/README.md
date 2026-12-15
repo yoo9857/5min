@@ -10,12 +10,20 @@ web/
    ├─ index.html      ← 출시 전 소개 페이지 (한국어가 원본)
    ├─ support/        ← 고객 지원 (App Store 「지원 URL」)
    ├─ privacy/        ← 개인정보 처리방침 (App Store · Google Play 필수, 한국어 + 영어)
+   ├─ terms/          ← 이용약관 (한국어 + 영어)
+   ├─ refund/         ← 환불 정책 (스토어 결제 기준, 한국어 + 영어). 약관과 서로 조 번호를 참조한다
+   ├─ rates/          ← 뽑기 확률 정보 (게임산업법 공개 의무). 만든 파일 — tools/web_rates.tscn 이 게임 확률표로 만든다
    ├─ 404.html · robots.txt
    ├─ css/site.css    ← 색은 게임 UiTheme 와 같다 (밤하늘 · 하늘색 · 금색 · 양피지)
    ├─ js/i18n.js      ← 언어 바꾸기 (한 · 영 · 일 · 중)
    ├─ i18n/{en,ja,zh}.json
    └─ img/            ← 게임 그림을 웹용으로 줄인 사본 (아래 "그림")
 ```
+
+## 사업자 정보
+
+운영자는 xel.kr 과 같은 개인사업자 **사인포스트**다 (통신판매업 신고 · 호스팅 Akamai 도 같다). 모든 페이지 맨 아래 `<p class="biz">` 에 같은 줄이 있다 — 주소 · 전화 · 메일이 바뀌면 xel.kr 과 함께 모든 페이지를 고치고, 통신판매업 신고 사항이 바뀌면 변경신고도.
+문의 메일은 `hello@signpost.kr`.
 
 ## 글 고치기
 

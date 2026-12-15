@@ -61,5 +61,19 @@ cat > /etc/logrotate.d/5min <<'EOF'
 	notifempty
 }
 EOF
+# 웹 서버 접속 기록 (IP · 시각 · 요청): 날마다 잘라 90일(3개월)만 둔다 — 개인정보 처리방침 2번 "접속 기록 3개월". Caddy 가 열어 둔 채라 copytruncate
+mkdir -p /var/log/5min/caddy && chmod 750 /var/log/5min/caddy
+cat > /etc/logrotate.d/5min-access <<'EOF'
+/var/log/5min/caddy/*.log {
+	daily
+	rotate 90
+	maxage 90
+	compress
+	delaycompress
+	copytruncate
+	missingok
+	notifempty
+}
+EOF
 mkdir -p /var/backups/5min && chmod 700 /var/backups/5min
 echo "끝"

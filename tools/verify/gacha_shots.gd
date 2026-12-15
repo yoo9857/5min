@@ -181,9 +181,6 @@ func _preview(page: GachaPage) -> void:
 
 
 func _sample(reveal: GachaReveal, pool: String, items: Array[Dictionary]) -> void:
-	var cost := Gacha.cost(pool, items.size())
-	var currency := Gacha.currency(pool)
-	reveal.set_again(T.t("gacha.result.again"), str(cost), currency, Profile.currency(currency) >= cost)
 	reveal.play(pool, items)
 
 
@@ -240,7 +237,7 @@ func _inspect_cards(reveal: GachaReveal) -> void:
 	_sample(reveal, "character", heroes)
 	reveal.skip()
 	await _finished(reveal, "heroes_ten")
-	var price := (reveal._again_face["cost"] as Label).text
+	var price := reveal._again_face.cost_text
 	var again := reveal.again_button.get_global_rect().get_center()
 	await get_tree().process_frame
 	_tap(reveal._slot(index).get_center())
@@ -254,7 +251,7 @@ func _inspect_cards(reveal: GachaReveal) -> void:
 	await _shot("heroes_return")
 	_expect(reveal._inspect == -1 and reveal.is_done() and reveal.flipped_count() == heroes.size()
 			and reveal.ok_button.is_visible_in_tree() and reveal.again_button.is_visible_in_tree()
-			and (reveal._again_face["cost"] as Label).text == price, "한 번 더 자리에서 탭해도 가격과 결과 단추가 그대로 복귀")
+			and reveal._again_face.cost_text == price, "한 번 더 자리에서 탭해도 가격과 결과 단추가 그대로 복귀")
 	_expect(Profile.data["wallet"] == wallet and Profile.data["gacha"] == inventory, "다시 보기와 복귀는 재화와 보유 기록을 바꾸지 않음")
 	reveal.close()
 

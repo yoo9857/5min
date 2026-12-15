@@ -2,9 +2,11 @@
 extends RefCounted
 
 const PAINT := preload("res://game/battle/field_art.gdshader")
+const GATE := preload("res://game/battle/portal.gdshader")
 const ARCANA := "res://art/terrain/landmarks/arcana.png"
 const RELICS := "res://art/terrain/landmarks/relics.png"
 const PORTAL := 0
+const ELDER := 8
 const SEAL := Rect2(1045, 519, 465, 462)
 const REGIONS := [
 	Rect2(6, 3, 504, 488), Rect2(1053, 8, 472, 487), Rect2(520, 6, 501, 486),
@@ -26,20 +28,31 @@ static func uv_rect(tex: Texture2D, region: Rect2) -> Vector4:
 
 
 static func create(layout: MapLayout, kind: int, point: Vector2, factor := 1.0, flip := false) -> MeshInstance3D:
-	var tex := texture(ARCANA if kind in [PORTAL, 1, 2, 7, 8] else RELICS)
+	var tex := texture(ARCANA if kind in [PORTAL, 1, 2, 7, ELDER] else RELICS)
 	if tex == null:
 		return null
 	var rect: Rect2 = REGIONS[kind]
 	var width := float(WIDTHS[kind]) * factor
 	var quad := QuadMesh.new()
 	quad.size = Vector2(width, width * rect.size.y / rect.size.x)
+	if kind == ELDER:
+		quad.size.x *= 0.79
 	quad.center_offset.y = quad.size.y * 0.415
 	var mat := ShaderMaterial.new()
-	mat.shader = PAINT
+	mat.shader = GATE if kind == PORTAL else PAINT
 	mat.set_shader_parameter("atlas", tex)
 	mat.set_shader_parameter("region", uv_rect(tex, rect))
-	mat.set_shader_parameter("kind", kind)
-	mat.set_shader_parameter("flip", flip)
+	if kind == PORTAL:
+		quad.subdivide_width = 12
+		quad.subdivide_depth = 10
+		mat.render_priority = -8
+		mat.set_shader_parameter("portal_height", quad.size.y)
+		var center := layout.ground_height_at(point)
+		var side := Vector2.RIGHT * width * 0.39
+		mat.set_shader_parameter("rise", Vector2(layout.ground_height_at(point - side) - center, layout.ground_height_at(point + side) - center))
+	else:
+		mat.set_shader_parameter("kind", kind)
+		mat.set_shader_parameter("flip", flip)
 	mat.set_shader_parameter("sun", layout.tone("sun", Color.WHITE))
 	mat.set_shader_parameter("shade", layout.tone("shade", Color("98b3cb")))
 	mat.set_shader_parameter("power", float(layout.lighting.get("power", 1.0)))

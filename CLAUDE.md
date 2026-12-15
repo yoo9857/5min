@@ -27,6 +27,7 @@ bash tools/check_scripts.sh <godot>                                 # 모든 .gd
 python tools/dev_run.py --godot <godot>                             # 게임 실행 + 파일을 고치면 자동 반영
 cd server && npm test                                               # 게임 서버 테스트 (메모리 PostgreSQL) · npm run typecheck · npm run dev
 python tools/verify/server_e2e.py --godot <godot>                   # 서버를 띄우고 게임의 http Backend 로 끝까지
+<godot> --headless --path . res://tools/web_rates.tscn               # 뽑기 표 · 시즌 · 천장을 고쳤으면 웹사이트 확률 페이지 다시 만들기 (안 하면 테스트 실패)
 bash tools/server.sh status|deploy <브랜치>|logs|backup           # 게임 서버 운영 (docs/SERVER_OPS.md)
 python web/check.py                                                 # 웹사이트 검사 (번역 키 · 링크 · --release 면 TODO)
 bash tools/ios_run.sh <godot>                                       # 연결된 아이폰에 빌드 · 설치 · 실행 (Xcode 에 Apple ID 로그인 필요)
@@ -35,7 +36,7 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 - iOS: 공식 템플릿의 시뮬레이터 엔진은 x86_64 뿐이라 Apple Silicon 의 iOS 시뮬레이터에서는 못 돌린다 → 실제 아이폰으로 본다.
 - 테스트 하나만 돌리는 기능은 없다. `tests/test_runner.gd` 한 파일의 `_ready()` 가 `test_*` 함수를 차례로 부른다 → 출력에서 그 테스트 이름으로 걸러 본다 (`... | grep -E "FAIL|결과|<이름>"`).
 - 화면 증거 (창이 필요하므로 `--headless` 없이): `<godot> --path . res://tools/verify/<도구>.tscn` → `evidence/<도구>_<시각>/` 에 PNG + `summary.json`.
-  도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 7개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹) · `endless_run`(무한 모드 한 판을 빨리 감아) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.
+  도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 10개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인) · `endless_run`(무한 모드 한 판을 빨리 감아) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `perf_stress`(성능 예산: 몬스터 수 · 동시 처치 · 폭풍, 종료 코드 = 예산 초과 수) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.
 - 글자 표: `python tools/texts.py status|check|sync|export|import`.
 - **개발자 모드**: `dev_run` 으로 켠 게임에서만 설정 창에 '개발자' 묶음이 생기고, 켜면 모든 챕터 · 스테이지가 열린다 (`Profile.dev_mode()`). 테스트 · verify 도구 · 출시 빌드에서는 늘 꺼져 있다.
 - 그림 생성 (사용자의 구독 한도를 쓴다 — 새 묶음을 뽑기 전에 묻는다): `tools/art/gen_image.py` 가 공통 입구이고 엔진은 `--engine codex|agy` 또는 `GEN_IMAGE_ENGINE`. 한 번에 하나씩만 돌린다.
@@ -48,7 +49,7 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 
 - **autoload 순서** (project.godot): `GameLog` → `Router` → `DevReload` → `Events` → `GameDB` → `Profile` → `Backend` → `Sfx`. `GameDB` 는 `data/generated/*.json` 과 `balance.json` 을 읽어 모든 표 · 설정(`GameDB.bal("a.b", 기본값)`) · 글자(Translation)를 준다. `Profile` 은 `user://profile.json` (설정 · 재화 · 이야기 진행 · 장착).
 - **장면 3개**: `boot` → `lobby` ⇄ `battle`. 전환은 `Router.goto(Routes.X, params)` 만 쓰고, 받는 쪽은 `enter(params)`.
-- **화면은 전부 코드로 짓는다** (`.tscn` 은 뿌리 노드뿐). 로비 = `game/app/lobby.gd` 가 탭 페이지(`game/app/pages/*.gd`)를 끼우고, 전투 = `game/battle/battle.gd` 가 모듈을 조립하며 승패 · 상태 머신을 혼자 가진다. HUD(`game/ui/hud.gd`)는 `Events` 만 듣는다.
+- **화면은 전부 코드로 짓는다** (`.tscn` 은 뿌리 노드뿐). 로비 = `game/app/lobby.gd` 가 탭 페이지(`game/app/pages/*.gd`)를 끼우고, 전투 = `game/battle/battle.gd` 가 모듈을 조립하며 승패 · 상태 머신을 혼자 가진다. HUD(`game/ui/hud.gd` 가 `game/ui/hud/*` 조각을 조립)는 `Events` 만 듣는다.
 - **서버와 나누기** (docs/SERVER.md): 재화 · 보유 · 진행을 바꾸는 요청은 화면이 직접 하지 않고 `Backend` 로 (lint `server-boundary`). `backend.mode` local = 폰 안 / http = `server/` (Node · PostgreSQL, Akamai 오사카). 뽑기 · 강화 규칙을 고치면 `server/src/rules` 도 같이.
 - **데이터 한 방향**: `data/source/*.csv` + `data/schema.json` → 빌드 → `data/generated/` (커밋함, CI 가 CSV 와 일치하는지 확인) → `GameDB`. 표를 추가하면 schema(참조되는 표보다 뒤) · CSV · `GameDB` 로더 · `.csv.import`(importer="keep") 를 같이.
 - **그림은 "있으면 그림, 없으면 도형"**: UI 세트(`UiTheme.skin_or`, `art/ui/kit*/` + kit.json), 아이콘(`IconView`), 이야기 화면(`StoryArt`), 탑 부품(`TowerArt`, parts.json), 용사 세 겹(`HeroRig` · `EquipPose`, rig.json). 그래서 그림 목록 ↔ 파일 ↔ 코드가 쓰는 이름을 lint 가 맞춰 본다 (`ui-kit` · `story-art` · `sfx` · `hero-rig` · `texts`).
@@ -70,10 +71,11 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 | 알고 싶은 것 | 문서 |
 |---|---|
 | 코드 구조 · 예외 처리 원칙 | docs/ARCHITECTURE.md |
+| 성능 예산 · 측정 · 커질 때 무엇을 (몬스터 · 필살기 · 이펙트 · 텍스처) | docs/PERFORMANCE.md |
 | lint 규칙 전체 | docs/QUALITY.md |
 | 완성도 점수판 · 증거 도구 · 숫자로 조정하는 곳 | docs/POLISH.md |
 | 글자 표 · 언어 4개 · 번역 절차 | docs/TEXT_SYSTEM.md, docs/GLOBAL_OPS.md |
-| 전투 HUD 배치 | docs/HUD_LAYOUT.md |
+| 전투 HUD 배치 · HUD 코드 나눔 | docs/HUD_LAYOUT.md |
 | 용사 그림(몸 · 얼굴 · 무기) · 달리기 · 방향 공격 도구 | docs/DESIGN_HERO_EQUIP.md |
 | 탑 조립 · 부품 · 조합 | docs/DESIGN_TOWER_CRAFT.md |
 | 게임 규칙 · 전투 상태 | docs/DESIGN.md, docs/STATE_CHART.md |

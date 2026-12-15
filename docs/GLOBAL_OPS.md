@@ -16,7 +16,7 @@
 | 저장 | `user://profile.json` + 백업 · 버전(`SaveStore`), 깨지면 백업/기본값으로 복구 | — | 기존 저장 테스트 |
 | 그림 속 글자 | 생성 지시문에 "글자 금지" (깃발 · 도장 · 테두리 · 지도에 글자 없음) → 언어별 그림이 필요 없다 | `art/story/prompts.json` | lint `story-art` |
 
-화면 글자를 옮기는 순서: 한글 줄이 많은 파일부터 (`hud.gd` 61 → `battle.gd` 21 → `tower_page.gd` 16 …). 옮기고 나면 기준 파일을 지우고 lint 를 다시 돌려 기준을 낮춘다.
+화면 글자를 옮기는 순서: 한글 줄이 많은 파일부터 (`tools/i18n_baseline.json` 에서 큰 것부터 — 전투 HUD 는 `game/ui/hud/` 조각들에 나뉘어 있다). 옮기고 나면 기준 파일을 지우고 lint 를 다시 돌려 기준을 낮춘다.
 
 글자 표의 구조 · 일하는 순서 · 예외 처리 · 유지보수 규칙은 **[TEXT_SYSTEM.md](TEXT_SYSTEM.md)** 에 따로 정리했다.
 

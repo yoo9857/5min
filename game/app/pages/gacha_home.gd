@@ -1,23 +1,33 @@
-## 시즌 배너 → 오늘의 무료 기회 → 세 종류의 뽑기와 확정까지 남은 횟수. 작은 화면에서도 마지막 종류까지 스크롤한다.
+## 시즌 배너에 무료 보상을 걸고, 용사 원화 아래에 단조와 발굴을 나란히 둔다.
 class_name GachaHome
 extends Control
 
 signal pool_picked(pool: String)
+signal day_changed
 
 const FREE_SLIDE := "free"
 const SEASON_SLIDE := "season"
 const BANNER_ART := "res://art/gacha/%s.jpg"
 const CAROUSEL_HEIGHT := 302
-const ROW_HEIGHT := 116
+const DAILY_HEIGHT := 76
+const DAILY_OVERLAP := 10
+const HERO_HEIGHT := 210
+const PAIR_HEIGHT := 246
 const DAY_SEC := 86400
 const FREE_ART := "res://art/ui/icons/gacha.png"
 const FREE_COLOR := Color(1.0, 0.45, 0.5)
-const FREE_TEXT := ShopSkin.MINT
+const PoolRow := preload("res://game/app/pages/gacha_home_row.gd")
+const Action := preload("res://game/app/pages/summon_action.gd")
 
 var carousel: GachaCarousel
 var free_button: Button
 var rows: Dictionary = {}
-var _row_parts: Dictionary = {}
+var _row_parts: Dictionary[String, PoolRow] = {}
+var _daily_face: Action
+var _column: VBoxContainer
+var _feature: Control
+var _frame: Control
+var _day := ""
 var _event_reset: Label
 var _clock := 1.0
 var _season_tail: Label
@@ -27,26 +37,55 @@ var _next: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col := ShopSkin.list_in(self, 11)
-	var frame := ShopSkin.card(CAROUSEL_HEIGHT, ShopSkin.GOLD, true)
-	col.add_child(frame)
+	_column = ShopSkin.list_in(self, 10)
+	_feature = Control.new()
+	_feature.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var daily := bool(GameDB.bal("gacha.free_daily", false))
+	_column.add_child(_feature)
+	_frame = ShopSkin.card(CAROUSEL_HEIGHT, ShopSkin.GOLD, true)
+	ShopSkin.place(_feature, _frame, 0, 0, 0, CAROUSEL_HEIGHT, Rect2(0, 0, 1, 0))
 	carousel = GachaCarousel.new()
 	carousel.picked.connect(_on_slide_picked)
-	ShopSkin.place(frame, carousel, 8, 8, -8, -8)
+	ShopSkin.place(_frame, carousel, 8, 8, -8, -8)
 	var event := _build_event()
-	event.visible = bool(GameDB.bal("gacha.free_daily", false))
-	col.add_child(event)
+	event.visible = daily
+	ShopSkin.place(_feature, event, 10, -DAILY_HEIGHT, -10, 0, Rect2(0, 1, 1, 0))
 	var head := ShopSkin.header(T.t("gacha.home.list"))
 	_season_tail = ShopSkin.text("", 20, ShopSkin.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_season_tail.clip_text = false
 	head.add_child(_season_tail)
-	col.add_child(head)
+	_column.add_child(head)
+	_column.add_child(_build_row("character"))
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 12)
+	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pair.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pair.size_flags_stretch_ratio = 1.16
+	_column.add_child(pair)
 	for id: String in Gacha.POOLS:
-		col.add_child(_build_row(id))
+		if id != "character":
+			pair.add_child(_build_row(id))
 	_next = ShopSkin.text("", 19, ShopSkin.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_next.custom_minimum_size.y = 34
-	col.add_child(_next)
+	_column.add_child(_next)
+	resized.connect(_fit_home)
+	_fit_home()
 	refresh()
+
+
+## 짧은 화면에서도 세 단추가 먼저 보이도록 배너와 원화 여백부터 줄인다.
+## 최소 높이보다 작아질 때는 기존 스크롤을 쓴다.
+func _fit_home() -> void:
+	var ribbon := DAILY_HEIGHT - DAILY_OVERLAP if bool(GameDB.bal("gacha.free_daily", false)) else 0
+	var t := clampf((size.y - ribbon - 678.0) / 192.0, 0.0, 1.0)
+	var height := roundi(lerpf(207, CAROUSEL_HEIGHT, t))
+	_frame.custom_minimum_size.y = height
+	_frame.offset_bottom = height
+	_feature.custom_minimum_size.y = height + ribbon
+	_column.add_theme_constant_override("separation", roundi(lerpf(5, 10, t)))
+	_next.custom_minimum_size.y = roundi(lerpf(24, 30, t))
+	for pool: String in rows:
+		var target := lerpf(185, HERO_HEIGHT, t) if pool == "character" else lerpf(201, PAIR_HEIGHT, t)
+		(rows[pool] as Button).custom_minimum_size.y = roundi(target)
 
 
 ## 무료가 남은 첫 묶음 ("" = 오늘은 다 씀)
@@ -83,23 +122,34 @@ static func clock_text(seconds: int) -> String:
 
 
 func refresh() -> void:
-	if carousel == null:
+	if carousel == null or not is_visible_in_tree():
 		return
+	_day = Gacha.today()
 	var slides: Array[Dictionary] = []
 	var season := Gacha.season()
+	var left := free_left()
 	if not season.is_empty():
 		var star := Gacha.pickup(Gacha.POOLS[0])
+		var art := banner("season_" + str(season["id"]))
 		slides.append({ "id": SEASON_SLIDE, "kicker": T.t("gacha.season"), "title": Gacha.season_name(season), "sub": Gacha.season_sub(season),
-				"tail": season_left_text(season), "color": Gacha.season_color(season, UiTheme.GOLD), "art": banner("season_" + str(season["id"])),
-				"texture": Gacha.item_texture(Gacha.POOLS[0], star) if star != "" else null, "free": false })
+				"tail": season_left_text(season), "color": Gacha.season_color(season, UiTheme.GOLD), "art": art,
+				"texture": Gacha.item_texture(Gacha.POOLS[0], star) if art == null and star != "" else null, "free": false })
 	if bool(GameDB.bal("gacha.free_daily", false)):
+		var daily := banner("free")
 		slides.append({ "id": FREE_SLIDE, "kicker": T.t("gacha.home.events"), "title": T.t("gacha.event.free.title"), "sub": T.t("gacha.event.free.desc"),
-				"color": FREE_COLOR, "art": banner("free"), "texture": load(FREE_ART) as Texture2D if ResourceLoader.exists(FREE_ART) else null, "free": free_left() > 0 })
+				"color": FREE_COLOR, "art": daily, "texture": load(FREE_ART) as Texture2D if daily == null and ResourceLoader.exists(FREE_ART) else null, "free": left > 0 })
 	for id: String in Gacha.POOLS:
-		var rates := Gacha.rates(id)
+		var pick := Gacha.pickup(id)
+		var item := pick
+		if item.is_empty():
+			var rates := Gacha.rates(id)
+			item = str(rates[0]["item"]) if not rates.is_empty() else ""
+		var picture := banner("pool_" + id)
+		var free := Gacha.free_ready(id)
+		_row_parts[id].display(picture, item, pick != "", Gacha.season_color(season, UiTheme.GOLD))
 		slides.append({ "id": id, "kicker": T.t("gacha.pool." + id), "title": T.t("gacha.title." + id), "sub": T.t("gacha.sub." + id),
-				"color": GachaStage.POOL_COLORS.get(id, Color.WHITE), "art": banner("pool_" + id),
-				"texture": Gacha.item_texture(id, str(rates[0]["item"])) if not rates.is_empty() else null, "free": Gacha.free_ready(id) })
+				"color": GachaStage.POOL_COLORS.get(id, Color.WHITE), "art": picture,
+				"texture": Gacha.item_texture(id, item) if picture == null and item != "" else null, "free": free })
 	carousel.set_slides(slides)
 	_season_tail.text = "%s · %s" % [Gacha.season_name(season), season_left_text(season)] if not season.is_empty() else ""
 	_season_tail.add_theme_color_override("font_color", Gacha.season_color(season, UiTheme.TEXT_DIM))
@@ -107,40 +157,22 @@ func refresh() -> void:
 	_next.visible = not coming.is_empty()
 	if not coming.is_empty():
 		_next.text = T.t("gacha.season.next", [Gacha.season_name(coming), Gacha.days_until(str(coming["start"]))])
-	free_button.text = T.t("gacha.event.free.go", [free_left(), Gacha.POOLS.size()])
-	free_button.disabled = free_left() == 0
+	_daily_face.daily(left, Gacha.POOLS.size())
 	_tick_clock()
-	for id: String in rows:
-		var parts: Dictionary = _row_parts[id]
-		var free := Gacha.free_ready(id)
-		var ticket := not free and Gacha.ticket_ready(id, 1)
-		(parts["icon"] as Control).visible = not free and not ticket
-		var cost: Label = parts["cost"]
-		cost.text = T.t("gacha.pull.free") if free else T.t("gacha.pull.ticket", [Profile.tickets(id)]) if ticket else str(Gacha.cost(id, 1))
-		cost.add_theme_color_override("font_color", FREE_TEXT if free or ticket else UiTheme.TEXT)
-		var pity: Label = parts["pity"]
-		pity.visible = Gacha.pity_limit(id) > 0
-		pity.text = T.t("gacha.pity", [TowerPage.rarity_name(Gacha.top_rarity(id)), Gacha.pity_left(id)])
-		var track: ProgressBar = parts["track"]
-		track.max_value = maxi(1, Gacha.pity_limit(id))
-		track.value = Gacha.pity_limit(id) - Gacha.pity_left(id)
-		track.visible = pity.visible and track.value > 0
-		var pick := Gacha.pickup(id)
-		var up: Label = parts["up"]
-		up.visible = pick != ""
-		up.text = T.t("gacha.pickup.line", [Gacha.item_name(id, pick)]) if pick != "" else ""
-		up.add_theme_color_override("font_color", Gacha.season_color(season, UiTheme.GOLD))
-		var rates := Gacha.rates(id)
-		(parts["thumb"] as TextureRect).texture = Gacha.item_texture(id, pick if pick != "" else str(rates[0]["item"])) if not rates.is_empty() else null
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
+	if not get_parent_control().is_visible_in_tree():
 		return
 	_clock += delta
 	if _clock >= 1.0:
 		_clock = 0.0
-		_tick_clock()
+		var today := Gacha.today()
+		if today != _day:
+			_day = today
+			day_changed.emit()
+		elif is_visible_in_tree():
+			_tick_clock()
 
 
 func _tick_clock() -> void:
@@ -160,81 +192,51 @@ func _go_free() -> void:
 
 
 func _build_event() -> Control:
-	var card := ShopSkin.card(128, ShopSkin.GOLD)
-	ShopSkin.place(card, ShopArt.create("daily", ShopSkin.GOLD), 14, 8, 124, -8, Rect2(0, 0, 0, 1))
-	var content := VBoxContainer.new()
-	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 1)
-	ShopSkin.place(card, content, 134, 6, -222, -6)
-	var title := ShopSkin.text(T.t("gacha.event.free.title"), 27, ShopSkin.GOLD)
-	ShopSkin.fit(title, 27)
-	content.add_child(title)
-	var desc := ShopSkin.text(T.t("gacha.event.free.desc"), 20, ShopSkin.MUTED)
-	ShopSkin.fit(desc, 20)
-	content.add_child(desc)
-	_event_reset = ShopSkin.text("", 20, ShopSkin.MINT)
-	content.add_child(_event_reset)
+	var card := Control.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.draw.connect(_draw_ribbon.bind(card))
+	ShopSkin.place(card, ShopArt.create("daily", ShopSkin.GOLD), -1, -12, 86, 3, Rect2(0, 0, 0, 1))
+	var title := ShopSkin.text(T.t("gacha.event.free.title"), 22, ShopSkin.GOLD)
+	ShopSkin.fit(title, 22)
+	ShopSkin.place(card, title, 95, 8, 270, 40, Rect2())
+	_event_reset = ShopSkin.text("", 18, ShopSkin.MINT, HORIZONTAL_ALIGNMENT_RIGHT)
+	ShopSkin.fit(_event_reset, 18)
+	ShopSkin.place(card, _event_reset, 272, 8, -202, 40, Rect2(0, 0, 1, 0))
+	var desc := ShopSkin.text(T.t("gacha.event.free.desc"), 19, ShopSkin.IVORY)
+	ShopSkin.fit(desc, 19)
+	ShopSkin.place(card, desc, 95, 37, -202, 66, Rect2(0, 0, 1, 0))
 	free_button = Button.new()
-	ShopSkin.action(free_button, 24)
+	_daily_face = Action.new(free_button, Action.Role.DAILY)
+	ShopSkin.place(free_button, _daily_face, 0, 0, 0, 0)
 	free_button.pressed.connect(_go_free)
-	ShopSkin.place(card, free_button, -210, -35, -20, 31, Rect2(1, 0.5, 0, 0))
+	ShopSkin.place(card, free_button, -190, -30, -16, 30, Rect2(1, 0.5, 0, 0))
 	return card
+
+
+func _draw_ribbon(card: Control) -> void:
+	var w := card.size.x
+	var h := card.size.y
+	if w < 100:
+		return
+	var top := [ShopSkin.INK, Color("ffedaf"), Color("8b6035"), Color("344677")]
+	var low := [ShopSkin.INK, Color("a96c28"), Color("f6d080"), Color("10162d")]
+	for i: int in top.size():
+		var d := float(i) * 1.5
+		var vertices := PackedVector2Array([Vector2(d, d), Vector2(w - d, d), Vector2(w - d, h - 24),
+				Vector2(w - 24, h - d), Vector2(24, h - d), Vector2(d, h - 24)])
+		card.draw_polygon(vertices, PackedColorArray([top[i], top[i], low[i], low[i], low[i], low[i]]))
+	card.draw_line(Vector2(82, 15), Vector2(82, h - 14), Color("ebc27288"), 1.5)
+	card.draw_line(Vector2(96, h - 6), Vector2(w - 195, h - 6), Color("ebc27244"), 1.0)
 
 
 func _build_row(id: String) -> Button:
 	var row := Button.new()
-	row.custom_minimum_size.y = ROW_HEIGHT
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		row.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	row.pressed.connect(func() -> void: pool_picked.emit(id))
-	var tone: Color = GachaStage.POOL_COLORS[id]
-	ShopSkin.background(row, tone)
-	var ring := TextureRect.new()
-	ring.texture = preload("res://art/gacha/circle_outer.png")
-	ring.modulate = Color(tone, 0.48)
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ring.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ShopSkin.place(row, ring, 21, -47, 115, 47, Rect2(0, 0.5, 0, 0))
-	var thumb := TextureRect.new()
-	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ShopSkin.place(row, thumb, 14, -54, 122, 54, Rect2(0, 0.5, 0, 0))
-	var info := VBoxContainer.new()
-	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", 0)
-	ShopSkin.place(row, info, 136, 4, -190, -4)
-	var title := ShopSkin.text(T.t("gacha.title." + id), 28, ShopSkin.IVORY)
-	info.add_child(title)
-	var up := ShopSkin.text("", 20, tone)
-	info.add_child(up)
-	var pity := ShopSkin.text("", 19, ShopSkin.MUTED)
-	info.add_child(pity)
-	var track := ProgressBar.new()
-	track.show_percentage = false
-	track.custom_minimum_size.y = 5
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.add_theme_stylebox_override("background", UiTheme.box(Color("090f1d"), Color.TRANSPARENT, 0, 0, 3))
-	track.add_theme_stylebox_override("fill", UiTheme.box(tone, Color.TRANSPARENT, 0, 0, 3))
-	info.add_child(track)
-	var price := HBoxContainer.new()
-	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	price.alignment = BoxContainer.ALIGNMENT_END
-	price.add_theme_constant_override("separation", 6)
-	ShopSkin.place(row, price, -185, -27, -59, 27, Rect2(1, 0.5, 0, 0))
-	var icon := IconView.create(str(GachaPage.CURRENCY_ICONS.get(Gacha.currency(id), "coin")), 28)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	price.add_child(icon)
-	var cost := ShopSkin.text("", 23)
-	cost.clip_text = false
-	price.add_child(cost)
-	var arrow := ArrowMark.new()
-	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(row, arrow, -51, -18, -15, 18, Rect2(1, 0.5, 0, 0))
+	var face := PoolRow.new()
+	face.setup(row, id)
+	ShopSkin.place(row, face, 0, 0, 0, 0)
 	rows[id] = row
-	_row_parts[id] = { "icon": icon, "cost": cost, "pity": pity, "up": up, "thumb": thumb, "track": track }
+	_row_parts[id] = face
 	return row

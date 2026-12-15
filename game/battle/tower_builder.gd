@@ -6,18 +6,18 @@ extends RefCounted
 enum Result { OK, UNKNOWN_TOWER, BLOCKED, TOO_CLOSE, NOT_ENOUGH_GOLD }
 
 const MESSAGES := {
-	Result.UNKNOWN_TOWER: "알 수 없는 타워",
-	Result.BLOCKED: "여기에는 지을 수 없어요",
-	Result.TOO_CLOSE: "다른 타워와 너무 가까워요",
-	Result.NOT_ENOUGH_GOLD: "골드가 부족해요",
+	Result.UNKNOWN_TOWER: "build.unknown",
+	Result.BLOCKED: "build.blocked",
+	Result.TOO_CLOSE: "build.too_close",
+	Result.NOT_ENOUGH_GOLD: "build.short_gold",
 }
 ## 막힌 이유별 안내 (MapLayout.Block)
 const BLOCK_MESSAGES := {
-	MapLayout.Block.OUTSIDE: "맵 가장자리에는 지을 수 없어요",
-	MapLayout.Block.ROAD: "길 위에는 지을 수 없어요",
-	MapLayout.Block.WATER: "물가에는 지을 수 없어요",
-	MapLayout.Block.PLAZA: "광장·동굴에는 지을 수 없어요",
-	MapLayout.Block.FOREST: "숲 속에는 지을 수 없어요",
+	MapLayout.Block.OUTSIDE: "build.block.outside",
+	MapLayout.Block.ROAD: "build.block.road",
+	MapLayout.Block.WATER: "build.block.water",
+	MapLayout.Block.PLAZA: "build.block.plaza",
+	MapLayout.Block.FOREST: "build.block.forest",
 }
 
 var min_gap := 2.2
@@ -53,9 +53,10 @@ func check(tower: Dictionary, p: Vector2, gold: int) -> Result:
 
 ## 실패 안내 문구 (막힌 땅이면 무엇 때문인지까지)
 func message(result: Result, p: Vector2) -> String:
+	var key: String = MESSAGES.get(result, "")
 	if result == Result.BLOCKED and _blocked.is_valid():
-		return BLOCK_MESSAGES.get(int(_blocked.call(p)), MESSAGES[result])
-	return MESSAGES.get(result, "")
+		key = BLOCK_MESSAGES.get(int(_blocked.call(p)), key)
+	return T.t(key) if key != "" else ""
 
 
 ## check 가 OK 일 때만 호출

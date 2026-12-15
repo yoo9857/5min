@@ -1,6 +1,6 @@
 ## 로비 [뽑기] 탭. 들어오면 첫 화면(GachaHome: 배너 캐러셀 · 이벤트 · 뽑기 목록)이고, 배너나 목록 줄을 누르면 그 뽑기의 무대로 들어간다 (open_pool).
 ## 무대 화면: 위 = [목록] 칸 + 종류 칸 셋(캐릭터 · 무기 · 타워 재료 — 고르는 것이라 남색 칸), 가운데 = 무대(GachaStage: 대표 물건 · 제목 · 이름 · 등급 ·
-## 가진 수 · 천장 막대 · [확률 보기] 알약), 아래 = [1회 뽑기] · [10회 뽑기] 단추(값과 재화 그림, 오늘 무료가 남았으면 "무료" + 빨간 점).
+## 가진 수 · 천장 막대 · [확률 보기] 알약), 아래 = 무료 또는 1회와 연속 뽑기 단추.
 ## 뽑으면 GachaReveal 이 화면 전체에서 연출하고, 결과는 Profile 에 쌓인다 (Gacha.pull). 확률 표는 gacha.csv 를 그대로 보여 준다 (공개 의무).
 ## 종류 · 값 · 천장은 balance.json gacha, 글자는 texts.csv gacha.*.
 class_name GachaPage
@@ -31,7 +31,7 @@ const DOT := 20.0
 const SHEET_SIDE := 26.0
 const SHEET_ROW := 46.0
 const PERCENT_WIDTH := 110.0
-const FREE_COLOR := Color(0.45, 1.0, 0.55)
+const Action := preload("res://game/app/pages/summon_action.gd")
 const NUDGE_PX := 10.0
 ## 재화 이름(Profile) → 아이콘 이름(IconView)
 const CURRENCY_ICONS := { "coins": "coin", "gems": "gem" }
@@ -62,9 +62,8 @@ var _tag_host: HBoxContainer
 var _owned: Label
 var _pity: Label
 var _gauge: GaugeBar
-var _one_face: Dictionary = {}
-var _ten_face: Dictionary = {}
-var _one_dot: Panel
+var _one_face: Action
+var _ten_face: Action
 var _sheet: Control
 var _detail: Control
 var _sheet_title: Label
@@ -102,6 +101,9 @@ func _ready() -> void:
 	reveal.closed.connect(_refresh)
 	reveal.visibility_changed.connect(_sync_stage)
 	reveal.again_requested.connect(_on_again)
+	Profile.server_state_applied.connect(_refresh)
+	Profile.currency_changed.connect(_on_currency)
+	home.day_changed.connect(_refresh)
 	visibility_changed.connect(_on_shown)
 	select_pool(Gacha.POOLS[0])
 	show_home(false)
@@ -188,7 +190,7 @@ func _on_pulled(result: Dictionary, pool_id: String, count: int) -> void:
 		_last_ok = false
 		reveal.close()
 		Sfx.play("deny")
-		_nudge(one_button if count <= 1 else ten_button)
+		_nudge(_one_face if count <= 1 else _ten_face)
 		var error := str(result.get("error", ""))
 		notice_requested.emit(T.t("gacha.short." + Gacha.currency(pool_id)) if error == Backend.ERR_SHORT else NetText.error(error))
 		_refresh()
@@ -376,20 +378,16 @@ func _build_pull_row() -> Control:
 	row.add_theme_constant_override("separation", 14)
 	one_button = UiTheme.button("", PULL_HEIGHT)
 	one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ShopSkin.action(one_button, UiTheme.FONT_SIZE, true)
 	one_button.pressed.connect(pull.bind(1))
 	row.add_child(one_button)
-	_one_face = price_face(one_button, false)
-	_one_dot = _dot()
-	_one_dot.position = Vector2(6, 6)
-	one_button.add_child(_one_dot)
+	_one_face = Action.new(one_button, Action.Role.PULL)
+	ShopSkin.place(one_button, _one_face, 0, 0, 0, 0)
 	ten_button = UiTheme.button("", PULL_HEIGHT)
 	ten_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ten_button.focus_mode = Control.FOCUS_NONE
-	ShopSkin.action(ten_button)
 	ten_button.pressed.connect(func() -> void: pull(Gacha.ten_count()))
 	row.add_child(ten_button)
-	_ten_face = price_face(ten_button, true)
+	_ten_face = Action.new(ten_button, Action.Role.PULL)
+	ShopSkin.place(ten_button, _ten_face, 0, 0, 0, 0)
 	return row
 
 
@@ -438,19 +436,20 @@ static func set_price(face: Dictionary, title: String, cost_text: String, curren
 		face["icon"] = icon
 
 
-func _price(face: Dictionary, title: String, count: int) -> void:
-	var light := bool(face["light"])
-	if count <= 1 and Gacha.free_ready(_pool):
-		set_price(face, title, T.t("gacha.pull.free"), "", UiTheme.INK if light else FREE_COLOR)
+func _on_currency(key: String, _amount: int) -> void:
+	if not is_visible_in_tree() or _pool.is_empty():
 		return
-	if Gacha.ticket_ready(_pool, count):
-		set_price(face, title, T.t("gacha.pull.ticket", [Profile.tickets(_pool)]), "", UiTheme.INK if light else FREE_COLOR)
-		return
-	var currency := Gacha.currency(_pool)
-	var cost := Gacha.cost(_pool, count)
-	var short := Profile.currency(currency) < cost
-	var tone := (UiTheme.DANGER.darkened(0.4) if light else UiTheme.DANGER) if short else (UiTheme.INK if light else UiTheme.TEXT)
-	set_price(face, title, str(cost), currency, tone)
+	if is_home():
+		home.refresh()
+	elif key == Gacha.currency(_pool):
+		_refresh_prices()
+
+
+func _refresh_prices() -> void:
+	_one_face.display(_pool, 1)
+	_ten_face.display(_pool, Gacha.ten_count())
+	if reveal.is_playing():
+		reveal.refresh_again()
 
 
 func _on_featured(_item: String) -> void:
@@ -502,25 +501,16 @@ func _refresh() -> void:
 		_pity.text = T.t("gacha.pity", [TowerPage.rarity_name(Gacha.top_rarity(_pool)), Gacha.pity_left(_pool)])
 		_gauge.max_value = float(limit)
 		_gauge.value = float(limit - Gacha.pity_left(_pool))
-	_price(_one_face, T.t("gacha.pull.one"), 1)
-	_price(_ten_face, T.t("gacha.pull.ten", [Gacha.ten_count()]), Gacha.ten_count())
-	_one_dot.visible = Gacha.free_ready(_pool)
-	var again_free := _last_count <= 1 and Gacha.free_ready(_pool)
-	var again_ticket := not again_free and Gacha.ticket_ready(_pool, _last_count)
-	var again_cost := Gacha.cost(_pool, _last_count)
-	var again_text := T.t("gacha.pull.free") if again_free else T.t("gacha.pull.ticket", [Profile.tickets(_pool)]) if again_ticket else str(again_cost)
-	reveal.set_again(T.t("gacha.result.again"), again_text, "" if again_free or again_ticket else Gacha.currency(_pool),
-			again_free or again_ticket or Profile.currency(Gacha.currency(_pool)) >= again_cost)
+	_refresh_prices()
 	home.refresh()
 	free_changed.emit()
 
 
 ## 못 누를 때: 단추가 좌우로 짧게 떨린다
-func _nudge(button: Button) -> void:
-	var tw := button.create_tween()
-	var rest := button.position.x
+func _nudge(face: Action) -> void:
+	var tw := face.create_tween()
 	for step: float in [1.0, -0.7, 0.4, 0.0]:
-		tw.tween_property(button, "position:x", rest + NUDGE_PX * step, 0.05)
+		tw.tween_property(face, "position:x", NUDGE_PX * step, 0.05)
 
 
 ## 확률 표 (양피지 판 = 정보): 등급마다 합계 줄, 그 아래 물건마다 이름 · 가진 수 · 확률. 아래에 천장 · 무료 규칙

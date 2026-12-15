@@ -26,21 +26,20 @@ const NavBar := preload("res://game/app/lobby_nav.gd")
 const NAV_HEIGHT := NavBar.BAR_HEIGHT
 const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
-const CHIP_ICON := 30.0
-## 상단 칩: 테두리 그림 안쪽으로 내용을 들이는 여백(양옆) · 재화 칩 너비 (가장 긴 표기 "999.9K" 가 들어가는 폭)
-const CHIP_PAD_X := 12.0
-const CHIP_WIDTH := 152.0
-## 설정 단추: 가장 짧은 너비 · 글자 양옆 여백 (언어에 따라 글자 길이가 달라져도 테두리 안에)
-const GEAR_MIN_WIDTH := 104.0
-const GEAR_PAD_X := 30.0
-## 프로필 칩 얼굴: 초상 캔버스에서 두 눈 가운데로 자르는 정사각 크기(px) · 눈이 오는 높이 비율
-const AVATAR_CROP_PX := 150.0
-const AVATAR_EYE_SHARE := 0.52
-const AVATAR_SIZE := 44.0
+const LobbyButton := preload("res://game/ui/lobby_button.gd")
+const LobbyRail := preload("res://game/ui/lobby_rail.gd")
+const Portrait := preload("res://game/app/pages/collection_art.gd")
+const CHIP_ICON := 44.0
+const CHIP_PAD_X := 4.0
+const CHIP_WIDTH := 179.0
 ## 설정 창이 페이지 안의 겹쳐 그린 것(용사 그림의 무기 · 모자 층)보다 위에 오게
 const OVERLAY_Z := 100
 const SETTING_CONTROL_WIDTH := 250.0
 const SETTING_BUTTON_HEIGHT := 64.0
+## 설정 창 약관 · 정책 링크 단추 높이 (두 줄이라 조금 낮게)
+const SETTING_LINK_HEIGHT := 54.0
+## 설정 창 위아래로 남길 여백 + [닫기] 단추 · 판 테두리 몫
+const SETTINGS_ROOM_MARGIN := 200.0
 ## 언어 단추를 한 줄에 몇 개 (언어가 늘어도 단추 너비가 줄지 않게 여러 줄로)
 const LANGUAGE_COLUMNS := 2
 
@@ -61,6 +60,9 @@ var _page_host: Control
 var _settings: Control
 var _ranking: RankingSheet
 var _attendance: AttendanceSheet
+## 처음 동의 창 (약관 버전에 아직 동의하지 않았으면 다른 창보다 먼저)
+var consent: ConsentSheet
+var _settings_scroll: ScrollContainer
 var _daily: DailySheet
 var _events: EventSheet
 var _mail: MailSheet
@@ -68,6 +70,8 @@ var _invite: InviteSheet
 ## 출석 창을 저절로 연 날 (하루 한 번)
 static var _attendance_auto_day := ""
 ## 왼쪽 위 프로필 칩: 출전 용사 얼굴 + 닉네임 (깬 스테이지 / 전체)
+var _profile_button: LobbyButton
+var _wallet_buttons := {}
 var _avatar: TextureRect
 ## 평생 VIP 를 샀으면 닉네임 옆에 VIP 방패
 var _vip_tag: IconView
@@ -154,6 +158,11 @@ func _ready() -> void:
 	_invite.notice_requested.connect(show_notice)
 	_invite.redeemed.connect(_refresh_attendance_dot)
 	add_child(_invite)
+	consent = ConsentSheet.new()
+	consent.visible = false
+	consent.z_index = OVERLAY_Z
+	consent.agreed.connect(_maybe_auto_attendance)
+	add_child(consent)
 	_busy_hint = UiTheme.label(T.t("net.connecting"), UiTheme.SMALL_SIZE, UiTheme.TEXT)
 	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_busy_hint.offset_top = float(_safe["top"]) + TOP_BAR_HEIGHT + 6
@@ -176,6 +185,7 @@ func _ready() -> void:
 	_refresh_wallet()
 	_refresh_attendance_dot()
 	Backend.sync()
+	_maybe_consent()
 	_maybe_auto_attendance()
 	var notice := str(_params.get("notice", ""))
 	if notice == "" and Profile.recovered_notice != "":
@@ -203,7 +213,7 @@ func _process(delta: float) -> void:
 func _on_server_state() -> void:
 	_refresh_wallet()
 	_refresh_vip()
-	_progress_label.text = badge_text()
+	_refresh_name()
 	if nickname_edit != null and not nickname_edit.has_focus():
 		nickname_edit.text = str(Profile.data.get("nickname", ""))
 	if not _battle_page.stage_map.is_celebrating():
@@ -288,10 +298,16 @@ func _go_mission(event: String) -> void:
 
 ## 그날 처음 로비에 오면 출석 창을 저절로 (실제 실행에서만 — 테스트 · 증거 도구는 화면이 바뀌지 않게 열지 않는다)
 func _maybe_auto_attendance() -> void:
-	if not auto_popups() or not Profile.attendance_ready() or _attendance_auto_day == Gacha.today() or _params.has("cleared"):
+	if not auto_popups() or consent.visible or not Profile.attendance_ready() or _attendance_auto_day == Gacha.today() or _params.has("cleared"):
 		return
 	_attendance_auto_day = Gacha.today()
 	open_attendance()
+
+
+## 지금 약관 버전에 아직 동의하지 않았으면 처음 동의 창 (저절로 뜨는 창과 같은 조건)
+func _maybe_consent() -> void:
+	if auto_popups() and not Legal.agreed():
+		consent.visible = true
 
 
 ## 저절로 뜨는 창을 띄울까: 출시 빌드이거나 dev_run 으로 켠 개발 실행
@@ -408,94 +424,122 @@ func tab_badge(id: String) -> bool:
 
 
 func _build_top_bar() -> void:
-	var rail := ShopSkin.panel(Color("10172cf5"), Color("95764a"), 0, 1)
+	var rail := LobbyRail.new()
 	ShopSkin.place(self, rail, -1, -1, 1, float(_safe["top"]) + TOP_BAR_HEIGHT, Rect2(0, 0, 1, 0))
 	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_left = 20
-	bar.offset_right = -20
-	bar.offset_top = float(_safe["top"]) + 13
-	bar.offset_bottom = bar.offset_top + TOP_BAR_HEIGHT - 26
 	bar.add_theme_constant_override("separation", 8)
-	add_child(bar)
-	var badge := PanelContainer.new()
-	var badge_style := UiTheme.box(Color("1f2c48"), Color("a78960"), 2, 8, 16)
-	badge_style.set_content_margin_all(8)
-	badge_style.content_margin_left = CHIP_PAD_X
-	badge_style.content_margin_right = CHIP_PAD_X
-	badge.add_theme_stylebox_override("panel", badge_style)
-	var badge_row := HBoxContainer.new()
-	badge_row.add_theme_constant_override("separation", 8)
-	badge.add_child(badge_row)
+	var y := float(_safe["top"]) + 12
+	ShopSkin.place(self, bar, 16, y, -16, y + TOP_BAR_HEIGHT - 24, Rect2(0, 0, 1, 0))
+	_profile_button = LobbyButton.new()
+	_profile_button.display(LobbyButton.Face.PROFILE)
+	_profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_profile_button.pressed.connect(_edit_profile)
+	bar.add_child(_profile_button)
+	var mount := ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 32, 0)
+	mount.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	ShopSkin.place(_profile_button, mount, 5, -32, 67, 30, Rect2(0, 0.5, 0, 0))
 	_avatar = TextureRect.new()
-	_avatar.custom_minimum_size = Vector2(AVATAR_SIZE, AVATAR_SIZE)
 	_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	badge_row.add_child(_avatar)
-	_progress_label = UiTheme.label(badge_text(), UiTheme.SMALL_SIZE)
-	_progress_label.add_theme_constant_override("outline_size", 2)
-	_progress_label.clip_text = true
-	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	ShopSkin.place(mount, _avatar, 0, 0, 0, 0)
+	var medal := TextureRect.new()
+	medal.texture = preload("res://art/collection/trim/portrait_ring.svg")
+	medal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	medal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	ShopSkin.place(_profile_button, medal, -3, -40, 75, 38, Rect2(0, 0.5, 0, 0))
+	_progress_label = ShopSkin.text("", 23, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	_progress_label.add_theme_constant_override("outline_size", 3)
 	_progress_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_progress_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	badge_row.add_child(_progress_label)
-	_vip_tag = IconView.create("vip", CHIP_ICON + 4, UiTheme.GOLD)
+	ShopSkin.place(_profile_button, _progress_label, 77, 0, -14, -2)
+	_progress_label.resized.connect(_fit_name)
+	_refresh_name()
+	_vip_tag = IconView.create("vip", 27, UiTheme.GOLD)
 	_vip_tag.tooltip_text = T.t("shop.vip.name")
-	badge_row.add_child(_vip_tag)
+	ShopSkin.place(_profile_button, _vip_tag, 49, -28, 76, -1, Rect2(0, 1, 0, 0))
 	_refresh_vip()
-	badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(badge)
-	_coin_label = _currency_chip(bar, "coin", UiTheme.GOLD)
-	_gem_label = _currency_chip(bar, "gem", Color(0.95, 0.5, 1.0))
-	var gear := UiTheme.button(T.t("top.settings"), 56)
-	ShopSkin.action(gear, UiTheme.SMALL_SIZE, true)
-	gear.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-	var gear_text := gear.get_theme_font("font").get_string_size(gear.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.SMALL_SIZE).x
-	gear.custom_minimum_size = Vector2(maxf(GEAR_MIN_WIDTH, gear_text + GEAR_PAD_X * 2.0), 56)
+	_coin_label = _currency_chip(bar, "coin")
+	_gem_label = _currency_chip(bar, "gem")
+	var gear := LobbyButton.new()
+	gear.custom_minimum_size = Vector2(68, 60)
+	gear.display(LobbyButton.Face.SETTINGS)
+	gear.accessibility_name = T.t("top.settings")
+	gear.tooltip_text = T.t("top.settings")
 	gear.pressed.connect(func() -> void: _settings.visible = true)
 	bar.add_child(gear)
 
 
-## 재화 칩: 아이콘 + 숫자 + [+](상점 탭의 [재화]로)
-func _currency_chip(bar: HBoxContainer, kind: String, color: Color) -> Label:
-	var chip := Button.new()
-	chip.focus_mode = Control.FOCUS_NONE
-	chip.add_theme_stylebox_override("normal", UiTheme.box(Color("1a2540"), Color("53607a"), 2, 6, 16))
-	chip.add_theme_stylebox_override("hover", UiTheme.box(Color("263758"), color, 2, 6, 16))
-	chip.add_theme_stylebox_override("pressed", UiTheme.box(Color("101731"), color, 2, 6, 16))
+func _refresh_name() -> void:
+	_progress_label.text = badge_text()
+	_profile_button.accessibility_name = badge_text() + ", " + T.t("settings.nickname")
+	_fit_name()
+
+
+func _fit_name() -> void:
+	var font := _progress_label.get_theme_font("font")
+	var px := 23
+	var width := _progress_label.size.x
+	while width > 0 and px > 14 and font.get_string_size(_progress_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width - 2:
+		px -= 1
+	if _progress_label.get_theme_font_size("font_size") != px:
+		_progress_label.add_theme_font_size_override("font_size", px)
+
+
+func _edit_profile() -> void:
+	_settings.visible = true
+	_settings_scroll.ensure_control_visible.call_deferred(nickname_edit)
+
+
+func _currency_chip(bar: HBoxContainer, kind: String) -> Label:
+	var chip := LobbyButton.new()
+	chip.display(LobbyButton.Face.COIN if kind == "coin" else LobbyButton.Face.GEM)
 	chip.pressed.connect(open_currency_shop)
+	chip.custom_minimum_size = Vector2(CHIP_WIDTH, 60)
 	bar.add_child(chip)
 	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = CHIP_PAD_X
-	row.offset_right = -CHIP_PAD_X
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_child(row)
+	ShopSkin.place(chip, row, CHIP_PAD_X, 0, -CHIP_PAD_X, -2)
 	var icon := IconView.create(kind, CHIP_ICON, Color.WHITE, false)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
-	var amount := UiTheme.label("0", UiTheme.SMALL_SIZE)
-	amount.add_theme_constant_override("outline_size", 2)
+	var amount := UiTheme.label("0", 22, ShopSkin.IVORY)
+	amount.add_theme_constant_override("outline_size", 3)
 	amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(amount)
-	row.add_child(UiTheme.label("+", UiTheme.FONT_SIZE, color))
-	chip.custom_minimum_size = Vector2(CHIP_WIDTH, 56)
 	amount.clip_text = true
+	row.add_child(amount)
+	var plus := Control.new()
+	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plus.custom_minimum_size.x = 41
+	row.add_child(plus)
 	_chip_rows.append(row)
+	_wallet_buttons[kind] = chip
 	return amount
 
 
 func _refresh_wallet() -> void:
-	_coin_label.text = _short_number(Profile.currency("coins"))
-	_gem_label.text = _short_number(Profile.currency("gems"))
+	_set_amount(_wallet_buttons["coin"], _coin_label, Profile.currency("coins"), "shop.coins")
+	_set_amount(_wallet_buttons["gem"], _gem_label, Profile.currency("gems"), "shop.gems")
+
+
+func _set_amount(button: LobbyButton, label: Label, amount: int, key: String) -> void:
+	var exact := T.t(key, [ShopPage.grouped(amount)])
+	if button.accessibility_name != "" and button.accessibility_name != exact and button.is_visible_in_tree():
+		button.flash()
+	button.accessibility_name = exact
+	button.tooltip_text = exact
+	label.text = _short_number(amount)
 
 
 static func _short_number(n: int) -> String:
+	if n >= 1000000000:
+		return "%.1fB" % (floorf(n / 100000000.0) * 0.1)
 	if n >= 1000000:
-		return "%.1fM" % (n / 1000000.0)
+		return "%.1fM" % (floorf(n / 100000.0) * 0.1)
 	if n >= 10000:
-		return "%.1fK" % (n / 1000.0)
+		return "%.1fK" % (floorf(n / 100.0) * 0.1)
 	return str(n)
 
 
@@ -546,9 +590,16 @@ func _build_settings() -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(560, 0)
 	center.add_child(panel)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 10)
+	panel.add_child(outer)
+	_settings_scroll = ScrollContainer.new()
+	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(_settings_scroll)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_scroll.add_child(box)
 	box.add_child(UiTheme.panel_label(T.t("settings.title"), UiTheme.HEADING_SIZE))
 	_settings_section(box, "settings.sound")
 	var vol_row := _settings_row(box, "settings.volume")
@@ -618,6 +669,10 @@ func _build_settings() -> Control:
 	delete.pressed.connect(_on_delete_pressed.bind(delete))
 	delete.visible = Backend.is_online()
 	box.add_child(delete)
+	_settings_section(box, "settings.legal")
+	box.add_child(Legal.links(Legal.PAGES.keys(), SETTING_LINK_HEIGHT))
+	var business := UiTheme.panel_label(Legal.business_line(), UiTheme.SMALL_SIZE - 4, "dim")
+	box.add_child(business)
 	box.add_child(UiTheme.panel_label(version_text(), UiTheme.SMALL_SIZE, "dim"))
 	var close := UiTheme.button(T.t("settings.close"), 76)
 	close.pressed.connect(func() -> void:
@@ -626,8 +681,18 @@ func _build_settings() -> Control:
 		_delete_armed = false
 		reset.text = T.t("settings.reset")
 		delete.text = T.t("settings.delete_account"))
-	box.add_child(close)
+	outer.add_child(close)
+	dim.visibility_changed.connect(_fit_settings.bind(dim, box))
 	return dim
+
+
+## 설정 창 높이: 내용이 화면(안전 영역 안)보다 길면 스크롤 (개발자 묶음 · 긴 언어에서도 [닫기]가 화면 안에)
+func _fit_settings(dim: Control, box: Control) -> void:
+	if not dim.visible:
+		return
+	var room := get_viewport_rect().size.y - float(_safe["top"]) - float(_safe["bottom"]) - SETTINGS_ROOM_MARGIN
+	_settings_scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y, room)
+	_settings_scroll.scroll_vertical = 0
 
 
 ## 설정 창의 묶음 제목 (소리 · 화면 · 조작 · 언어 · 계정)
@@ -678,7 +743,7 @@ func save_nickname() -> void:
 		Profile.data["nickname"] = wanted
 		Profile.save_now()
 		nickname_edit.text = wanted
-		_progress_label.text = badge_text()
+		_refresh_name()
 		show_notice(T.t("settings.nickname_saved")))
 
 
@@ -709,7 +774,7 @@ func _on_reset_pressed(button: Button) -> void:
 	button.text = T.t("settings.reset")
 	Profile.reset_story()
 	_battle_page.refresh()
-	_progress_label.text = badge_text()
+	_refresh_name()
 	_settings.visible = false
 	show_notice(T.t("settings.reset_done"))
 
@@ -803,7 +868,7 @@ func _refresh_vip() -> void:
 
 
 func _refresh_avatar(class_id: String) -> void:
-	_avatar.texture = HeroLook.face(class_id, AVATAR_CROP_PX, AVATAR_EYE_SHARE)
+	_avatar.texture = Portrait.avatar(class_id)
 
 
 static func progress_text() -> String:

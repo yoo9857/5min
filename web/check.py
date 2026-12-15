@@ -31,6 +31,16 @@ for page in pages:
     if todos:
         (problems if release else warnings).append(f"{rel}: TODO {todos}개 남음")
 
+# sitemap.xml: 실제 페이지(404 빼고)가 모두 있고, 없는 페이지는 없다
+site = ROOT / "sitemap.xml"
+listed = set(re.findall(r"<loc>https://5defense\.com(/[^<]*)</loc>", site.read_text(encoding="utf-8"))) if site.exists() else set()
+actual = {"/" + p.relative_to(ROOT).parent.as_posix().strip(".") + ("/" if p.parent != ROOT else "") for p in pages if p.name == "index.html"}
+actual = {a.replace("//", "/") for a in actual}
+for path in sorted(actual - listed):
+    problems.append(f"sitemap.xml: 페이지 {path} 가 빠졌다")
+for path in sorted(listed - actual):
+    problems.append(f"sitemap.xml: 없는 페이지 {path}")
+
 for lang in LANGS:
     path = ROOT / "i18n" / f"{lang}.json"
     keys = set(json.loads(path.read_text(encoding="utf-8")))

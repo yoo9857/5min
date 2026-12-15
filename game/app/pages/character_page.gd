@@ -9,6 +9,10 @@ signal notice_requested(text: String)
 const Artwork := preload("res://game/app/pages/collection_art.gd")
 const Choice := preload("res://game/app/pages/collection_choice.gd")
 const Crest := preload("res://game/app/pages/collection_crest.gd")
+const EnhanceFx := preload("res://game/app/pages/collection_enhance_fx.gd")
+const LobbyButton := preload("res://game/ui/lobby_button.gd")
+const DEPLOY_ICON := preload("res://art/collection/trim/deploy.svg")
+const ACTIVE_ICON := preload("res://art/collection/trim/active.svg")
 const Glyph := preload("res://game/app/pages/collection_glyph.gd")
 const SkillText := preload("res://game/app/pages/collection_skill.gd")
 const GRID_COLUMNS := 4
@@ -26,9 +30,9 @@ const STATS := [
 
 var source: Dictionary = {}
 var class_buttons: Dictionary = {}
-var select_button: Button
+var select_button: LobbyButton
 var loadout: LoadoutBox
-var _summon: Button
+var _summon: LobbyButton
 var _viewing := ""
 var _selected := ""
 var _reference: Dictionary = {}
@@ -52,6 +56,10 @@ var _level: Label
 var _grade: Label
 var _picture: Artwork
 var _art_button: Button
+var _enhance_fx: EnhanceFx
+var _before: Dictionary = {}
+var _pulse: Tween
+var _ranks: Dictionary = {}
 var _crest: Crest
 var _progress: ProgressBar
 var _swap: Tween
@@ -99,6 +107,7 @@ func _ready() -> void:
 
 func _on_shown() -> void:
 	if not is_visible_in_tree():
+		_stop_enhance()
 		close_art()
 	elif _viewing != "":
 		refresh_look()
@@ -139,6 +148,8 @@ func view(id: String) -> void:
 	if _owned_only and not Profile.has("character", id):
 		_set_filter(false)
 	var previous := _viewing
+	if previous != id:
+		_stop_enhance()
 	_viewing = id
 	var hero := T.data("class", id, "hero", "")
 	var bio := T.data("class", id, "bio", "")
@@ -153,6 +164,7 @@ func view(id: String) -> void:
 	_crest.display(rarity)
 	_grade.text = TowerPage.rarity_name(rarity)
 	_fit_line(_grade, 20, 70)
+	_level.visible = Profile.has("character", id) and level > 0
 	_level.text = T.t("enhance.level", [level])
 	loadout.show_item("character", id)
 	if _skills.visible:
@@ -220,6 +232,8 @@ func _build_detail() -> void:
 	seam.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ShopSkin.place(holder, seam, -54, 0, 0, 0, Rect2(1, 0, 0, 1))
+	_enhance_fx = EnhanceFx.new()
+	ShopSkin.place(holder, _enhance_fx, 0, 0, 0, 0)
 	var info := Control.new()
 	ShopSkin.place(_detail, info, 22, 20, -32, -23, Rect2(0.5, 0, 0.5, 1))
 	_build_info(info)
@@ -502,6 +516,13 @@ func _card(id: String) -> Button:
 	tag.position = Vector2(7, 7)
 	button.add_child(tag)
 	_tags[id] = tag
+	var rank := ShopSkin.text("", 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	rank.clip_text = false
+	rank.add_theme_constant_override("outline_size", 1)
+	rank.add_theme_stylebox_override("normal", UiTheme.box(Color("142141"), Color("dda54d"), 1, 3, 5))
+	rank.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	ShopSkin.place(button, rank, -45, 7, -7, 31, RIGHT)
+	_ranks[id] = rank
 	class_buttons[id] = button
 	return button
 
@@ -539,11 +560,11 @@ func _mark_card(id: String) -> void:
 	art.mark(id == _viewing, not owned)
 	var tag: Label = _tags[id]
 	var level := Enhance.level("character", id)
-	tag.visible = id == _selected or (owned and level > 0)
-	if tag.visible:
-		var prefix := T.t("collection.field") if id == _selected else ""
-		var number := T.t("enhance.level", [level]) if level > 0 else ""
-		tag.text = " " + (prefix + " " + number).strip_edges() + " "
+	tag.visible = id == _selected
+	tag.text = " " + T.t("collection.field") + " "
+	var rank: Label = _ranks[id]
+	rank.visible = owned and level > 0
+	rank.text = T.t("enhance.level", [level])
 
 
 func _build_actions(col: VBoxContainer) -> void:
@@ -553,31 +574,83 @@ func _build_actions(col: VBoxContainer) -> void:
 	loadout = LoadoutBox.new()
 	loadout.collection_mode = true
 	loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	loadout.enhanced.connect(func(_pool: String, item: String, _level_now: int) -> void:
-		_mark_card(item)
-		if item == _selected:
-			_reference.clear()
-		if item == _viewing or item == _selected:
-			view(_viewing))
+	loadout.enhance_started.connect(_remember_stats)
+	loadout.enhanced.connect(_on_enhanced)
+	loadout.materials_short.connect(_on_shortage)
 	loadout.notice_requested.connect(func(text: String) -> void: notice_requested.emit(text))
 	controls.add_child(loadout)
-	select_button = _action("")
-	select_button.add_theme_stylebox_override("disabled", UiTheme.skin_or("chip", UiTheme.box(ShopSkin.INK, GOLD, 2)))
-	select_button.add_theme_color_override("font_disabled_color", GOLD)
+	select_button = _action()
 	select_button.pressed.connect(func() -> void: class_selected.emit(_viewing))
 	controls.add_child(select_button)
-	_summon = _action(T.t("collection.summon"))
+	_summon = _action()
+	_summon.display(LobbyButton.Face.SUMMON, T.t("collection.summon"), preload("res://art/collection/trim/skills.svg"))
 	_summon.pressed.connect(func() -> void: summon_requested.emit())
 	controls.add_child(_summon)
 
 
-func _action(title: String) -> Button:
-	var button := UiTheme.button(title, 90)
+## 서버 상태가 도착하면 먼저 화면이 새로 그려지므로, 요청 직전에 장비를 포함한 수치를 보존한다.
+func _remember_stats(item: String) -> void:
+	_stop_enhance()
+	_before = HeroLoadout.stats(item, Profile.worn_weapon(item))
+
+
+func _stop_enhance() -> void:
+	_enhance_fx.stop()
+	if _pulse != null:
+		_pulse.kill()
+		_pulse = null
+		_level.scale = Vector2.ONE
+		for label: Label in _stats_labels.values():
+			label.add_theme_color_override("font_color", INK)
+
+
+func _on_enhanced(_pool: String, item: String, level: int) -> void:
+	_mark_card(item)
+	if item == _selected:
+		_reference.clear()
+	if not is_visible_in_tree():
+		return
+	if item == _viewing or item == _selected:
+		view(_viewing)
+	if item != _viewing or art_open():
+		return
+	var now := HeroLoadout.stats(item, Profile.worn_weapon(item))
+	var skill_name := ""
+	for skill: Dictionary in HeroSkills.of(source[item], level):
+		if int(skill["unlock"]) == level:
+			skill_name = HeroSkills.skill_name(str(skill["id"]))
+			break
+	_pulse = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_level.pivot_offset = Vector2(_level.size.x * 0.75, _level.size.y * 0.5)
+	_pulse.tween_property(_level, "scale", Vector2.ONE, 0.38).from(Vector2.ONE * 1.25)
+	var gains := {}
+	for entry: Array in STATS:
+		var key: String = entry[0]
+		var digits: int = entry[2]
+		var diff := String.num(float(now[key]), digits).to_float() - String.num(float(_before[key]), digits).to_float()
+		gains[key] = ("+" if diff > 0.0 else "") + String.num(diff, digits)
+		if not is_zero_approx(diff):
+			var label: Label = _stats_labels[key]
+			label.add_theme_color_override("font_color", Color("00684d"))
+			_pulse.tween_property(label, "theme_override_colors/font_color", INK, 0.42).set_delay(1.1)
+	_enhance_fx.success(level, gains["max_hp"], gains["damage"], skill_name)
+
+
+func _on_shortage(item: String, reason: String) -> void:
+	if item != _viewing or not is_visible_in_tree() or art_open():
+		return
+	var coins := Enhance.cost("character", item) - Profile.currency("coins")
+	var copies := Enhance.dupes_needed("character", item) - Enhance.dupes_have("character", item)
+	if reason == Enhance.ERR_COINS:
+		_enhance_fx.shortage(T.t("collection.more_coins", [coins]) if coins > 0 else T.t("enhance.short_coins"))
+	else:
+		_enhance_fx.shortage(T.t("collection.more_copies", [copies]) if copies > 0 else T.t("enhance.short_dupes"))
+
+
+func _action() -> LobbyButton:
+	var button := LobbyButton.new()
+	button.custom_minimum_size.y = 90
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.size_flags_stretch_ratio = 1.17
-	button.add_theme_font_size_override("font_size", 30)
-	button.focus_mode = Control.FOCUS_NONE
-	UiTheme.primary(button)
 	return button
 
 
@@ -586,7 +659,8 @@ func _update_action() -> void:
 	var mine := Profile.has("character", _viewing)
 	select_button.disabled = already or not mine
 	select_button.visible = mine
-	select_button.text = T.t("collection.active" if already else "collection.choose")
+	select_button.display(LobbyButton.Face.ACTIVE if already else LobbyButton.Face.DEPLOY,
+			T.t("collection.active" if already else "collection.choose"), ACTIVE_ICON if already else DEPLOY_ICON)
 	_summon.visible = not mine
 
 
@@ -630,6 +704,7 @@ func _build_gallery() -> void:
 func open_art() -> void:
 	if _viewing.is_empty():
 		return
+	_stop_enhance()
 	_gallery.visible = true
 	_gallery_bar.visible = true
 	_display_art(_viewing)

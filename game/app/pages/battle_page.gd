@@ -36,6 +36,7 @@ const THREAT_SIZE := 104.0
 ## 시나리오 카드 높이(고정) · 글자 크기 후보(큰 것부터, 칸에 들어가는 가장 큰 것을 쓴다)
 const CARD_HEIGHT := 276.0
 const NAME_SIZES: Array[int] = [32, 28, 24, 21]
+const NOTE_SIZES: Array[int] = [UiTheme.SMALL_SIZE, 19, 18, 17, 16, 15, 14, 13]
 const TEXT_SIZES: Array[int] = [22, 20, 18, 16, 15, 14]
 const TITLE_SIZES: Array[int] = [44, 38, 32, 27, 23]
 const SUBTITLE_SIZES: Array[int] = [24, 21, 18]
@@ -50,18 +51,11 @@ const PIP_SIZE := 18.0
 ## 위협 칸 수를 정하는 체력 배수 범위 (이 값에서 다 찬다)
 const PIP_FULL_HP := 2.0
 const SPRITE_DIR := "res://art/sprites/"
-## 지도 양옆의 바로 가기 (왼쪽 3 · 오른쪽 3). 아직 내용이 없는 것은 누르면 "준비 중" 안내
+## 지도 양옆의 바로 가기 (왼쪽 4 · 오른쪽 3)
+const ShortcutButton := preload("res://game/app/pages/story_shortcut.gd")
 const SIDE_LEFT: Array[String] = ["attendance", "invite", "event", "ranking"]
 const SIDE_RIGHT: Array[String] = ["daily", "endless", "mail"]
-const SIDE_CELL := 92.0
-const SIDE_BADGE_SIZE := 78.0
-const SIDE_ICON := 50.0
-const SIDE_LABEL_HEIGHT := 28.0
-const SIDE_FONT := 15
 const SIDE_GAP := 14
-const SIDE_DOT := 22.0
-const SIDE_BADGE := Color(0.16, 0.13, 0.3, 0.92)
-const SIDE_PILL := Color(0.08, 0.07, 0.14, 0.92)
 
 var start_button: Button
 var chapter_id := ""
@@ -69,8 +63,7 @@ var stage_id := ""
 var stage_map: StageMap
 ## 지도 양옆 바로 가기 단추 (id → Button)
 var side_buttons: Dictionary = {}
-## 바로 가기 배지의 빨간 점 (id → Panel)
-var _side_dots: Dictionary = {}
+var _card_skin: StyleBox
 var _hero_name := ""
 var _tag: Label
 var _title: Label
@@ -125,7 +118,23 @@ func _ready() -> void:
 	UiTheme.primary(start_button)
 	start_button.pressed.connect(func() -> void: start_requested.emit())
 	col.add_child(start_button)
+	_card_skin = _card.get_theme_stylebox("panel").duplicate()
+	_card.add_theme_stylebox_override("panel", _card_skin)
+	resized.connect(_fit_page.bind(col))
+	_fit_page(col)
 	refresh()
+
+
+## 짧은 화면에서는 시나리오 본문 높이를 유지하면서 양피지 위아래 여백부터 접는다.
+func _fit_page(col: VBoxContainer) -> void:
+	var t := clampf((size.y - 838) / 200.0, 0.0, 1.0)
+	var inset := roundf(20 * (1.0 - t))
+	var margin := col.get_theme_stylebox("panel", "PanelContainer").get_margin(SIDE_TOP)
+	_card_skin.content_margin_top = maxf(0, margin - inset)
+	_card_skin.content_margin_bottom = _card_skin.content_margin_top
+	_card.custom_minimum_size.y = CARD_HEIGHT - inset * 2
+	start_button.custom_minimum_size.y = roundf(lerpf(88, START_HEIGHT, t))
+	col.add_theme_constant_override("separation", roundi(lerpf(6, GAP, t)))
 
 
 ## 저장된 진행에 맞춰 다시 그린다: 출전할 스테이지와 그 챕터를 보여 준다
@@ -223,9 +232,10 @@ func _fill_card() -> void:
 		_stage_note.text = T.t("story.stars_total", [Profile.total_stars(chapter_id), GameDB.stage_ids(chapter_id).size() * 3]) if known else ""
 	else:
 		_stage_note.text = T.t("story.retry_stars") if stars in [1, 2] else (T.t("story.perfect") if stars == 3 else T.t("story.first_reward", [int(stage["reward"])]))
-	var monster: Dictionary = GameDB.monsters.get(str(stage.get("threat", "")), {})
-	_threat_name.text = str(monster.get("name", T.t("story.unknown_foe")))
-	_threat.texture = _monster_art(str(stage.get("threat", "")))
+	var monster_id := str(stage.get("threat", ""))
+	var monster: Dictionary = GameDB.monsters.get(monster_id, {})
+	_threat_name.text = T.data("monster", monster_id, "name", str(monster.get("name", T.t("story.unknown_foe"))))
+	_threat.texture = _monster_art(monster_id)
 	var filled := threat_pips(float(stage.get("hp_mul", 0.0))) if known else 0
 	for i: int in _pips.size():
 		_pips[i].add_theme_stylebox_override("panel", UiTheme.box(UiTheme.DANGER if i < filled else Color(0, 0, 0, 0.18), UiTheme.PAPER_DIM, 2, 0, 5))
@@ -237,6 +247,8 @@ func _fit_card_text() -> void:
 	if _fitting or _text_box == null or _head_box == null or _title == null or _subtitle == null or _stage_name == null or _stage_text == null:
 		return
 	_fitting = true
+	fit_font(_threat_name, NOTE_SIZES, Vector2(THREAT_SIZE, 0))
+	fit_font(_stage_note, NOTE_SIZES, Vector2(_stage_note.size.x, 0))
 	fit_font(_stage_name, NAME_SIZES, Vector2(_stage_name.size.x, 0.0))
 	fit_font(_stage_text, TEXT_SIZES, _text_box.size)
 	fit_font(_title, TITLE_SIZES, Vector2(_title_room(), 0.0))
@@ -437,6 +449,7 @@ func _stage_card() -> Control:
 	_threat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	foe.add_child(_threat)
 	_threat_name = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "accent")
+	_threat_name.clip_text = true
 	foe.add_child(_threat_name)
 	var pips := HBoxContainer.new()
 	pips.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -486,6 +499,7 @@ func _stage_card() -> Control:
 	_stage_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_stage_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage_note.clip_text = true
+	_stage_note.resized.connect(_fit_card_text)
 	foot.add_child(_stage_note)
 	_story_button = UiTheme.button(T.t("story.plot"), 46)
 	_story_button.custom_minimum_size = Vector2(118, 46)
@@ -498,49 +512,14 @@ func _stage_card() -> Control:
 	return card
 
 
-## 지도 옆 세로 한 줄: 둥근 배지(아이콘) + 아래 이름표 알약. 테두리 칸 없이 배경 위에 띄운다
+## 지도에 남은 높이를 좌우 같은 간격으로 나눈다. 바로 가기가 지도나 출전 단추를 밀지 않는다.
 func _side_column(ids: Array[String]) -> Control:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", SIDE_GAP)
+	var column := Control.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.custom_minimum_size.x = ShortcutButton.WIDTH
+	column.resized.connect(_place_shortcuts.bind(column))
 	for id: String in ids:
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.flat = true
-		b.custom_minimum_size = Vector2(SIDE_CELL, SIDE_CELL + SIDE_LABEL_HEIGHT * 0.5)
-		b.tooltip_text = T.t("side.%s" % id)
-		var badge := Panel.new()
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.add_theme_stylebox_override("panel", UiTheme.box(SIDE_BADGE, UiTheme.GOLD_DARK, 4, 0, int(SIDE_BADGE_SIZE * 0.5)))
-		badge.size = Vector2(SIDE_BADGE_SIZE, SIDE_BADGE_SIZE)
-		badge.position = Vector2((SIDE_CELL - SIDE_BADGE_SIZE) * 0.5, 0)
-		b.add_child(badge)
-		var icon := IconView.create(id, SIDE_ICON, UiTheme.GOLD)
-		icon.position = Vector2((SIDE_BADGE_SIZE - SIDE_ICON) * 0.5, (SIDE_BADGE_SIZE - SIDE_ICON) * 0.5)
-		icon.size = Vector2(SIDE_ICON, SIDE_ICON)
-		badge.add_child(icon)
-		var pill := PanelContainer.new()
-		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var pill_style := UiTheme.box(SIDE_PILL, UiTheme.GOLD_DARK, 2, 2, int(SIDE_LABEL_HEIGHT * 0.5))
-		pill_style.content_margin_left = 6
-		pill_style.content_margin_right = 6
-		pill.add_theme_stylebox_override("panel", pill_style)
-		pill.size = Vector2(SIDE_CELL, SIDE_LABEL_HEIGHT)
-		pill.position = Vector2(0, SIDE_BADGE_SIZE - SIDE_LABEL_HEIGHT * 0.5)
-		b.add_child(pill)
-		var caption := UiTheme.label(T.t("side.%s" % id), SIDE_FONT)
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.clip_text = true
-		caption.add_theme_constant_override("outline_size", 4)
-		caption.add_theme_color_override("font_outline_color", Color.BLACK)
-		pill.add_child(caption)
-		var dot := Panel.new()
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.DANGER, Color(0.4, 0.05, 0.05), 2, 0, int(SIDE_DOT * 0.5)))
-		dot.size = Vector2(SIDE_DOT, SIDE_DOT)
-		dot.position = Vector2((SIDE_CELL + SIDE_BADGE_SIZE) * 0.5 - SIDE_DOT * 0.8, -2)
-		dot.visible = false
-		b.add_child(dot)
-		_side_dots[id] = dot
+		var b := ShortcutButton.new(id)
 		if id == "ranking":
 			b.pressed.connect(func() -> void: ranking_requested.emit())
 		elif id == "attendance":
@@ -562,12 +541,19 @@ func _side_column(ids: Array[String]) -> Control:
 	return column
 
 
-## 바로 가기 배지의 빨간 점 (받을 것이 있을 때)
+func _place_shortcuts(column: Control) -> void:
+	var step := minf(ShortcutButton.MAX_HEIGHT, floorf(column.size.y / SIDE_LEFT.size()))
+	for i: int in column.get_child_count():
+		var b := column.get_child(i) as Button
+		b.size = Vector2(column.size.x, step)
+		b.position = Vector2(0, i * step)
+
+
 func set_side_dot(id: String, on: bool) -> void:
-	if _side_dots.has(id):
-		(_side_dots[id] as Panel).visible = on
+	if side_buttons.has(id):
+		(side_buttons[id] as ShortcutButton).has_reward = on
 
 
 func side_dot(id: String) -> bool:
-	return _side_dots.has(id) and (_side_dots[id] as Panel).visible
+	return side_buttons.has(id) and (side_buttons[id] as ShortcutButton).has_reward
 

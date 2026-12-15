@@ -21,14 +21,13 @@ void fragment() {
 	float sweep = pow(max(0.0,cos(2.0*a-TIME*1.76)),16.0);
 	vec3 paint = tile.rgb * (0.76 + 0.15*sweep);
 	paint = mix(paint, magic.rgb * (0.46 + tile.g * (0.98+breath*0.55+sweep)), jewel);
-	float hub = max(0.0,1.0-r*2.1);
-	paint += (magic.rgb+0.24)*hub*hub*(0.65+breath);
+	paint *= 0.68 + 0.19 * charge;
 	float active = step(turn,health);
-	float arc = 1.0-smoothstep(0.009,0.025,abs(r-0.877));
+	float arc = 1.0-smoothstep(0.003,0.020,abs(r-0.877));
 	float tick = pow(max(0.0,cos(24.0*a)),14.0);
 	float spark = pow(max(0.0,cos(a*4.0-TIME*1.43)),22.0);
 	float halo = max(0.0,1.0-abs(r-0.877)*8.2);
-	vec3 light = magic.rgb * (1.0 + 0.4*breath + 0.8*spark) + 0.16;
+	vec3 light = magic.rgb * (0.63 + 0.28*breath + 0.65*spark) + 0.07;
 	vec3 rim = mix(vec3(0.02,0.025,0.04),light,active);
 	float trim = (1.0-smoothstep(0.02,0.045,abs(r-0.909))) * tick * active;
 	vec3 ink = mix(vec3(0.024,0.018,0.03),paint,mask);
@@ -44,8 +43,8 @@ void fragment() {
 	if (health <= 0.0) {
 		ink = vec3(dot(tile.rgb, vec3(0.26, 0.56, 0.18))) * vec3(0.27, 0.22, 0.25);
 	}
-	float foot = length((p - vec2(0.03, 0.06)) * vec2(1.25, 2.56));
-	ink *= 0.40 + 0.60 * smoothstep(0.23, 0.90, foot);
+	float foot = length((p - vec2(0.0, 0.084)) * vec2(1.12, 2.30));
+	ink *= 0.12 + 0.88 * smoothstep(0.36, 0.92, foot);
 	float hit = abs(impact);
 	float wave = 1.0 - smoothstep(0.0,0.11,abs(r - (1.0-hit)*0.97));
 	ink += (impact > 0.0 ? vec3(1.8,0.13,0.03) : vec3(0.14,1.5,0.65)) * wave * hit;

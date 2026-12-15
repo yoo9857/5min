@@ -65,7 +65,6 @@ func _preview() -> void:
 func _play(items: Array[Dictionary]) -> void:
 	_elapsed = 0.0
 	_held = 0.0
-	_reveal.set_again(T.t("gacha.result.again"), str(Gacha.cost(POOL, items.size())), Gacha.currency(POOL), true)
 	_reveal.play(POOL, items)
 
 

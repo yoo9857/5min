@@ -30,6 +30,13 @@ var _hero_gap := 0.3
 var _showing_marks := false
 ## 이번 프레임에 띄운 피해 숫자 수 (한 프레임에 너무 많이 뜨지 않게)
 var _shown_this_frame := 0
+## 이번 프레임에 띄운 치명타 숫자 수. 치명타는 보통 숫자 한도와 따로 세어 밀리지 않지만, 범위 스킬이 수십 마리에 치명타를 내면
+## 글자 배치가 프레임을 멈추므로 (치명타 30개 = 이 PC 에서 8ms) 따로 한도를 둔다
+var _crits_this_frame := 0
+## 이번 프레임에 파편 · 골드 글자를 띄운 쓰러짐 수. 넘친 쓰러짐의 골드는 _spill_gold 에 모아 다음 프레임에 한 줄로
+var _kills_this_frame := 0
+var _spill_gold := 0
+var _spill_at := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -92,6 +99,11 @@ func _make_burst() -> CPUParticles3D:
 
 func _process(delta: float) -> void:
 	_shown_this_frame = 0
+	_crits_this_frame = 0
+	_kills_this_frame = 0
+	if _spill_gold > 0:
+		_show_gold(_spill_gold, _spill_at)
+		_spill_gold = 0
 	_hurt = maxf(0.0, _hurt - delta)
 	var marks := _hurt > 0.0 or get_tree().has_group(Monster.WOUNDED_GROUP)
 	if marks or _showing_marks:
@@ -149,7 +161,11 @@ func shown_texts() -> int:
 func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
 	if not bool(Profile.setting("damage_numbers")):
 		return
-	if _shown_this_frame >= int(_cfg.get("text_per_frame", 6)) and not crit:
+	if crit:
+		if _crits_this_frame >= int(_cfg.get("crit_per_frame", 8)):
+			return
+		_crits_this_frame += 1
+	elif _shown_this_frame >= int(_cfg.get("text_per_frame", 6)):
 		return
 	_shown_this_frame += 1
 	var spread := float(_cfg.get("text_spread", 0.35))
@@ -158,7 +174,14 @@ func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
 			int(_cfg.get("crit_font", 64)) if crit else int(_cfg.get("hit_font", 40)), float(_cfg.get("crit_pop", 1.8)) if crit else float(_cfg.get("hit_pop", 1.3)))
 
 
+## 한 프레임에 kill_per_frame 마리까지만 파편 · 골드 글자. 필살기로 수십 마리가 한꺼번에 쓰러지면 글자 배치가 프레임을 멈춘다
+## (72마리 = 이 PC 에서 16ms). 넘친 골드는 버리지 않고 다음 프레임에 "+합계" 한 줄로.
 func _on_monster_killed(monster_id: String, at: Vector3, gold: int) -> void:
+	_kills_this_frame += 1
+	if _kills_this_frame > int(_cfg.get("kill_per_frame", 6)):
+		_spill_gold += maxi(0, gold)
+		_spill_at = at
+		return
 	var burst := _bursts[_next_burst % _bursts.size()] if not _bursts.is_empty() else null
 	_next_burst += 1
 	if burst != null:
@@ -167,7 +190,16 @@ func _on_monster_killed(monster_id: String, at: Vector3, gold: int) -> void:
 		burst.color = Visuals.parse_color(GameDB.monsters.get(monster_id, {}).get("color"), BURST_FALLBACK_COLOR).lightened(0.2)
 		burst.restart()
 	if gold > 0:
-		_show_text("+%d" % gold, at + Vector3.UP * float(_cfg.get("text_height", 1.4)) * 0.6, GOLD_TEXT_COLOR, int(_cfg.get("gold_font", 46)), float(_cfg.get("hit_pop", 1.3)))
+		_show_gold(gold, at)
+
+
+func _show_gold(gold: int, at: Vector3) -> void:
+	_show_text("+%d" % gold, at + Vector3.UP * float(_cfg.get("text_height", 1.4)) * 0.6, GOLD_TEXT_COLOR, int(_cfg.get("gold_font", 46)), float(_cfg.get("hit_pop", 1.3)))
+
+
+## 이번 프레임에 넘쳐서 다음 프레임에 합쳐 띄울 골드 (테스트)
+func spilled_gold() -> int:
+	return _spill_gold
 
 
 ## 자동 스킬: 그 자리에서 빛 조각이 터지고 스킬 이름이 떠오른다
@@ -225,7 +257,7 @@ func _player_bounds(cam: Camera3D) -> Rect2:
 	return Rect2(head - Vector2(half_width, 14), Vector2(half_width * 2.0, feet.y - head.y + 22.0))
 
 
-## 수호석은 지면에서 카메라를 향해 서 있다. 별빛 중심과 보석 폭·높이만 보호해 받침대 주변은 비워 둔다.
+## 카메라를 향한 나무에서 줄기 안의 수정만 보호해 가지와 뿌리 쪽에 숫자를 띄울 수 있게 한다.
 func _stone_bounds(cam: Camera3D) -> Rect2:
 	var circle := get_tree().get_first_node_in_group("circle") as MagicCircle
 	if cam == null or circle == null:
@@ -235,8 +267,9 @@ func _stone_bounds(cam: Camera3D) -> Rect2:
 		return Rect2()
 	var base := stone.global_position
 	var up := cam.global_basis.y * MagicCircle.STONE_SIZE
-	var center := cam.unproject_position(base + up * 0.58)
-	var span := Vector2(0.4, 0.6) * cam.unproject_position(base).distance_to(cam.unproject_position(base + up))
+	var height := MagicCircle.TREE_LIFT + 0.5 - MagicCircle.HEART.y
+	var center := cam.unproject_position(base + up * height + cam.global_basis.x * MagicCircle.STONE_SIZE * (MagicCircle.HEART.x - 0.5))
+	var span := MagicCircle.HEART_SPAN * cam.unproject_position(base).distance_to(cam.unproject_position(base + up))
 	return Rect2(center - span * 0.5, span).grow(3.0)
 
 

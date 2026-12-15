@@ -1,5 +1,5 @@
 ## 뽑기 첫 화면의 배너 캐러셀: 큰 배너가 slide_sec 마다 옆으로 넘어가고(끝에서 처음으로 이어진다), 손으로 끌어 넘길 수 있다.
-## 배너 한 장 = 묶음 색 배경 + 빛살 + 대표 그림(둥실) + 딱지 · 제목 · 한 줄 설명 · [가기] 알약. 무료가 남은 배너에는 빨간 "무료" 딱지.
+## 배너 한 장 = 묶음 색 배경 + 빛살 + 대표 그림(둥실) + 딱지 · 제목 · 한 줄 설명 · [가기] 알약. 무료가 남은 배너에는 비취색 "무료" 딱지.
 ## 살짝 누르면(끌지 않고) picked(id). 아래 점이 지금 몇 번째인지 알려 준다. 순서는 시간으로만 정한다 (balance.json gacha.home).
 ## 배너 전용 그림(art, 왼쪽이 글자 자리로 비어 있는 가로 그림)이 있으면 그 그림을 깔고, 없으면 색 배경 + 빛살 + 대표 그림(texture).
 ## 원화 위에는 계절마다 다른 빛가루와 바람을 얹고 보석 · 금속에 맞춰 반짝인다. 양옆의 화살촉과 아래 점은 넘김 표시.
@@ -19,6 +19,7 @@ const TITLE_SIZES: Array[int] = [52, 48, 44, 40, 36, 32, 28, 24]
 const SUB_SIZES: Array[int] = [24, 22, 20, 18, 16, 14]
 const KICKER_SIZE := 19
 const GO_SIZE := 23
+const Trim := preload("res://game/app/pages/summon_trim.gd")
 const RAYS := 10
 const TAP_SLOP := 14.0
 const FLICK_SHARE := 0.16
@@ -57,8 +58,6 @@ var _rays: Texture2D
 var _dot: Texture2D
 var _star: Texture2D
 var _track := UiTheme.box(Color(0.03, 0.03, 0.12, 0.74), Color(1, 1, 1, 0.2), 1, 0, 12)
-var _go_base := UiTheme.box(Color(0.72, 0.35, 0.06), UiTheme.INK, 2, 0, 26)
-var _go_face := UiTheme.box(UiTheme.GOLD, Color(1.0, 0.93, 0.67), 2, 0, 24)
 
 
 func _ready() -> void:
@@ -210,7 +209,8 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 	var font := get_theme_font("font", "Label")
 	var width := size.x * TEXT_SHARE
 	var x := shift + TEXT_LEFT
-	var top := size.y * 0.09
+	var compact := size.y < 240.0
+	var top := size.y * (0.045 if compact else 0.09)
 	var kicker := str(slide.get("kicker", ""))
 	var kicker_w := font.get_string_size(kicker, HORIZONTAL_ALIGNMENT_LEFT, -1, KICKER_SIZE).x + 22.0
 	var tag := Rect2(Vector2(x, top), Vector2(kicker_w, KICKER_SIZE + 14.0))
@@ -227,27 +227,27 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 	if bool(slide.get("free", false)):
 		var free_w := font.get_string_size(_free_text, HORIZONTAL_ALIGNMENT_LEFT, -1, KICKER_SIZE).x + 22.0
 		var badge := Rect2(Vector2(next_x, top), Vector2(free_w, KICKER_SIZE + 14.0))
-		UiTheme.box(UiTheme.DANGER, UiTheme.INK, 2, 0, 12).draw(get_canvas_item(), badge)
+		UiTheme.box(Color("046164"), ShopSkin.MINT, 2, 0, 12).draw(get_canvas_item(), badge)
 		draw_string(font, badge.position + Vector2(0, KICKER_SIZE + 4.0), _free_text, HORIZONTAL_ALIGNMENT_CENTER, free_w, KICKER_SIZE, Color.WHITE)
 	var title := str(slide.get("title", ""))
-	var title_size := _fit(font, title, width, TITLE_SIZES)
+	var title_size := mini(40 if compact else 52, _fit(font, title, width, TITLE_SIZES))
 	var title_at := Vector2(x, size.y * 0.355 + title_size * 0.32)
 	draw_string_outline(font, title_at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, 9, UiTheme.INK)
 	draw_string(font, title_at + Vector2(0, 2), title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, UiTheme.GOLD_DARK)
 	draw_string(font, title_at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, UiTheme.GOLD.lightened(0.23))
 	var sub := str(slide.get("sub", ""))
-	var sub_size := _fit(font, sub, width, SUB_SIZES)
+	var sub_size := mini(20 if compact else 24, _fit(font, sub, width, SUB_SIZES))
 	var sub_at := Vector2(x, size.y * 0.53 + sub_size * 0.32)
 	draw_string_outline(font, sub_at, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, 6, UiTheme.INK)
 	draw_string(font, sub_at, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, UiTheme.TEXT)
-	var go_w := font.get_string_size(_go_text, HORIZONTAL_ALIGNMENT_LEFT, -1, GO_SIZE).x + 70.0
-	var pill := Rect2(Vector2(x, size.y * 0.656), Vector2(go_w, 53.0))
-	_go_base.draw(get_canvas_item(), pill)
-	_go_face.draw(get_canvas_item(), pill.grow_individual(-3, -3, -3, -7))
-	var mid := pill.get_center().y - 2.0
-	draw_string(font, Vector2(x, mid + GO_SIZE * 0.34), _go_text, HORIZONTAL_ALIGNMENT_CENTER, go_w - 18.0, GO_SIZE, UiTheme.INK)
-	var tip := Vector2(pill.end.x - 22.0 + 2.0 * sin(_t * 3.5), mid)
-	draw_polyline(PackedVector2Array([tip + Vector2(-7, -8), tip, tip + Vector2(-7, 8)]), UiTheme.INK, 4.0, true)
+	var px := 20 if compact else GO_SIZE
+	var go_w := font.get_string_size(_go_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 74.0
+	var down := _dragging and _dragged <= TAP_SLOP
+	var bounds := Rect2(x, size.y * 0.64, go_w, 52.0 if compact else 59.0)
+	var face := Trim.plate(self, bounds, Trim.Style.GOLD, down, false)
+	var mid := face.get_center().y
+	draw_string(font, Vector2(x, mid + px * 0.34), _go_text, HORIZONTAL_ALIGNMENT_CENTER, go_w - 18.0, px, Color("4d210c"))
+	Trim.arrow(self, Vector2(face.end.x - 13.0 + 1.8 * sin(_t * 3.5), mid), Trim.LIGHT)
 
 
 ## 원화 위아래를 유지한 채 오른쪽에 붙인다. 넓은 화면에서는 왼쪽 밤하늘만 늘린다.

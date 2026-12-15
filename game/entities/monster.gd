@@ -37,6 +37,9 @@ var _path := PackedVector2Array()
 var _path_i := 0
 var _aggro_radius := 0.0
 var _layout: MapLayout
+var _arrival := 0.0
+var _exit_index := 0
+var _rest_offset := 0.0
 
 
 ## hp_mult: 시간이 지날수록 강해지는 보정
@@ -64,6 +67,11 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := Pa
 	_alive = true
 	_build_visual()
 	global_position = pos
+	_exit_index = 0
+	if _sprite != null and visual_height > 0.0 and is_marching():
+		_face_exit()
+		_arrival = 1.0
+		_show_arrival()
 	add_to_group("monsters")
 	if def.get("is_boss", false):
 		Events.boss_spawned.emit(id)
@@ -71,6 +79,9 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := Pa
 
 
 func on_despawn() -> void:
+	if _arrival > 0.0:
+		_arrival = 0.0
+		_show_arrival()
 	_alive = false
 	_target = null
 	if is_in_group(WOUNDED_GROUP):
@@ -128,6 +139,9 @@ func _die() -> void:
 func _physics_process(delta: float) -> void:
 	if not _alive:
 		return
+	if _arrival > 0.0:
+		_arrival = maxf(0.0, _arrival - delta / (0.54 if visual_height > 3.0 else 0.32))
+		_show_arrival()
 	_update_flash(delta)
 	_slow_t = maxf(0.0, _slow_t - delta)
 	_retarget_cd -= delta
@@ -159,13 +173,35 @@ func _physics_process(delta: float) -> void:
 			_sprite.play_once(&"attack", ATTACK_POSE_SEC)
 
 
+## 관문 직후의 짧은 차선 보정점에서 좌우로 뒤집히지 않도록 출구 너머 첫 걸음을 본다.
+func _face_exit() -> void:
+	var distance := maxf(1.9, current_speed() * 0.65 + WAYPOINT_REACH)
+	_exit_index = 1
+	while _exit_index + 1 < _path.size() and _path[0].distance_to(_path[_exit_index]) < distance:
+		_exit_index += 1
+	var dx := _path[_exit_index].x - _path[0].x
+	_sprite.flip_h = dx < 0.0 if absf(dx) > 0.05 else _path[0].x > _path[-1].x
+
+
+## 관문 중심에서 걸어 나오며 발이 길에 닿는다. 경로와 판정은 처음부터 실제 위치를 쓴다.
+func _show_arrival() -> void:
+	var emerge := smoothstep(0.0, 1.0, 1.0 - _arrival)
+	var initial := minf(0.54, 1.32 / visual_height)
+	var factor := lerpf(initial, 1.0, emerge)
+	var lift := (1.42 - 0.5 * initial * visual_height) * (1.0 - emerge)
+	_sprite.scale = Vector3.ONE * factor
+	_sprite.offset.y = _rest_offset + lift / (_sprite.pixel_size * factor)
+	_sprite.set_alpha(smoothstep(0.0, 0.47, 1.0 - _arrival) * 0.85 + 0.15)
+	_shadow.scale = Vector3.ONE * hit_radius * 2.4 * factor
+
+
 func _march(delta: float) -> void:
 	var goal := _path[_path_i]
 	var to_goal := Vector2(goal.x - global_position.x, goal.y - global_position.z)
 	if to_goal.length() <= WAYPOINT_REACH:
 		_path_i += 1
 		return
-	if _sprite != null:
+	if _sprite != null and _path_i > _exit_index:
 		_sprite.face(to_goal.x)
 	var step := to_goal.normalized() * minf(current_speed() * delta, to_goal.length())
 	global_position += Vector3(step.x, 0.0, step.y)
@@ -224,6 +260,7 @@ func _build_visual() -> void:
 		visual_height = hit_radius * SPRITE_HEIGHT_PER_RADIUS * float(GameDB.bal("visual.monster_scale", 1.0))
 		_sprite = SpriteVisual.create(monster_id, visual_height)
 		if _sprite != null:
+			_rest_offset = _sprite.offset.y
 			add_child(_sprite)
 		if _shadow == null:
 			_shadow = Visuals.blob_shadow(1.0, 0.5)

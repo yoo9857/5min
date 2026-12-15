@@ -12,6 +12,8 @@ CORE, GAME = ROOT / "core", ROOT / "game"
 GAME_SYMBOLS = ["Events", "GameDB", "Hud", "Player", "Monster", "Projectile", "MagicCircle", "WaveSpawner",
                 "SupplySchedule", "Profile", "UiTheme", "Routes", "Lobby", "Boot", "UpgradeSystem", "Visuals", "PlayerInput", "res://game"]
 errors = []
+## 매 프레임(또는 입력마다) 불리는 함수: 여기서 파일을 읽으면 몰릴 때 멈칫한다 (hot-path-load)
+HOT_FUNCS = {"_process", "_physics_process", "_draw", "_input", "_unhandled_input", "_gui_input"}
 WORLD_TYPES = ("world", "region", "faction", "hero", "character", "monster", "chapter", "story", "moc", "rule")
 
 
@@ -80,6 +82,11 @@ def lint_sources():
             if re.search(r"get_node\s*\(|\$[A-Za-z\"]|get_parent\s*\(", code):
                 report(f, n, "no-node-path",
                        "경로로 노드 찾기 금지(구조가 바뀌면 조용히 깨짐). setup() 인자로 넘기거나 Events/그룹을 써라.")
+
+            if not in_core and func in HOT_FUNCS and re.search(r"\b(load|ResourceLoader\.load|JsonIO\.read|FileAccess\.open)\s*\(", code):
+                report(f, n, "hot-path-load",
+                       f"{func} 는 매 프레임(입력마다) 불린다 → 여기서 파일을 읽지 마라 (몬스터 · 필살기가 몰리면 프레임이 멈춘다). "
+                       "setup/_ready 에서 읽어 두거나 전투 시작 때 미리 읽어 캐시하라 (Battle.warm_monster_art). docs/PERFORMANCE.md")
 
             if re.search(r"\bvar\s+\w+\s*=", code) and not re.search(r"\bvar\s+\w+\s*:", code):
                 report(f, n, "typed-var", "타입 없는 변수 금지 → var x: 타입 = ... 또는 var x := ...")
@@ -626,6 +633,23 @@ def lint_i18n():
         print(f"  i18n: 한글 줄 {base['total']} → {total} 로 줄었다. tools/i18n_baseline.json 을 지우고 lint 를 다시 돌려 기준을 낮춰라.")
 
 
+def lint_file_size():
+    """한 파일이 여러 일을 떠안지 않게: game/ · core/ 의 .gd 는 tools/file_size_baseline.json 의 limit 줄까지.
+    이미 넘은 파일은 그 기준 파일에 지금 줄 수를 적어 두고 더 늘지 못하게 한다 (줄었으면 기준을 낮추라고 알려 준다)."""
+    base = json.loads((ROOT / "tools/file_size_baseline.json").read_text(encoding="utf-8"))
+    limit = int(base["limit"])
+    for f in gd_files(CORE, GAME):
+        rel = f.relative_to(ROOT).as_posix()
+        n = len(f.read_text(encoding="utf-8").splitlines())
+        allowed = max(limit, int(base["files"].get(rel, 0)))
+        if n > allowed:
+            report(f, 1, "file-size",
+                   f"{n}줄 — {allowed}줄을 넘었다. 한 파일이 바뀌는 이유가 다른 여러 일을 떠안고 있다는 뜻이다: 그 덩어리를 따로 떼어 내라 "
+                   "(예: game/ui/hud.gd → game/ui/hud/*.gd, docs/HUD_LAYOUT.md 「코드 나눔」). 기준 숫자를 올려 넘기지 마라.")
+        elif rel in base["files"] and n < int(base["files"][rel]):
+            print(f"  file-size: {rel} {base['files'][rel]} → {n} 줄로 줄었다. tools/file_size_baseline.json 의 숫자를 낮춰라 ({limit} 이하면 지운다).")
+
+
 def lint_texts():
     """화면 글자 표(data/source/texts.csv)의 구조 문제 — 규칙 · 설명은 tools/texts.py (docs/TEXT_SYSTEM.md)."""
     sys.path.insert(0, str(ROOT / "tools"))
@@ -677,6 +701,7 @@ def main():
     lint_state_changes()
     lint_balance_keys()
     lint_server_boundary()
+    lint_file_size()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

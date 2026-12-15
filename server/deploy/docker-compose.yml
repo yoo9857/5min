@@ -57,6 +57,7 @@ services:
       - ../../web/landing:/srv/web:ro
       - caddy_data:/data
       - caddy_config:/config
+      - /var/log/5min/caddy:/var/log/caddy
     depends_on:
       - api
 

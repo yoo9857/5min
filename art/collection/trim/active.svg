@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+ <defs>
+  <linearGradient id="gold" x2="25%" y2="100%">
+   <stop stop-color="#ffffcd"/><stop offset=".32" stop-color="#ffcb30"/><stop offset=".54" stop-color="#b75d12"/><stop offset=".75" stop-color="#ffcf42"/><stop offset="1" stop-color="#fffcb6"/>
+  </linearGradient>
+  <linearGradient id="emerald" x2="27%" y2="100%">
+   <stop stop-color="#8affbb"/><stop offset=".27" stop-color="#0ae497"/><stop offset=".57" stop-color="#00a56c"/><stop offset="1" stop-color="#00535f"/>
+  </linearGradient>
+ </defs>
+ <g stroke-linejoin="round">
+  <path d="M62 4Q86 20 115 21Q117 96 62 124Q7 96 9 21Q38 20 62 4Z" fill="url(#gold)" stroke="#0d1330" stroke-width="7"/>
+  <path d="M12 24Q37 23 62 8L62 19 23 34Z" fill="#fffeca"/>
+  <path d="M62 17Q83 29 103 31Q103 86 62 110Q21 86 21 31Q41 29 62 17Z" fill="url(#emerald)" stroke="#6f3311" stroke-width="5"/>
+  <path d="M62 21Q82 31 100 33Q100 82 62 107Z" fill="#00745d"/>
+  <path d="M25 34L62 21 39 49 32 69Z" fill="#59ffbe"/>
+  <path d="M62 106Q83 90 92 70L62 95 36 79Z" fill="#06b886"/>
+  <path d="M22 59L37 44 55 63 109 17 123 31 55 96Z" fill="url(#gold)" stroke="#0a1730" stroke-width="7"/>
+  <path d="M27 59L37 49 55 68 109 22 116 29 54 83Z" fill="#ffffed"/>
+  <path d="M27 59L54 83 55 91Z" fill="#ffb61a"/>
+  <path d="M19 6L22 19 35 22 22 25 19 38 16 25 3 22 16 19Z" fill="#fff"/>
+ </g>
+</svg>

@@ -1,0 +1,20 @@
+{
+	"_comment": "성능 예산 (docs/PERFORMANCE.md). tools/verify/perf_stress 가 읽는다. scenarios = 시나리오 크기, gate = 넘으면 실패하는 상한 ('<시나리오>.<값>', crowd 는 가장 많은 줄, first_spawn 은 가장 나쁜 종류). 개수(그리기 호출 · 노드 · 텍스처 MB)는 촘촘하게, ms 는 이 개발 PC 가 바쁠 때 두 배까지 흔들려서 느슨하게 (고치기 전 값을 다시 잡을 만큼만). device = 기준 폰에서 지킬 값 (아이폰에서 잰다).",
+	"scenarios": { "class_id": "mage", "crowd_levels": [100, 150, 220], "mass_kill": 72, "storm_towers": 12, "storm_ring": 24, "storm_ring_every": 0.3, "storm_sec": 4.0 },
+	"gate": {
+		"_comment": "2026-12-15 고친 뒤: first_spawn 0.4~2.2ms(고치기 전 7~20) · first_build 1.2~2.4ms(고치기 전 16~74) · first_use 처음 더 드는 값 ≤3.5ms(고치기 전 특별 타워 10) · first_window 열 때마다 8~29ms · 처음 더 15~23ms(고치기 전 15~43 · 18~39) · mass_kill 6~11ms(고치기 전 40~57) · storm 최악 프레임 23~45ms(고치기 전 80~85) · crowd 220 그리기 715~740 · 텍스처 199MB",
+		"first_spawn.call_ms": 5,
+		"first_build.call_ms": 5,
+		"first_use.extra_ms": 6,
+		"first_window.extra_ms": 30,
+		"first_window.again_ms": 40,
+		"mass_kill.call_ms": 25,
+		"storm.max_ms": 60,
+		"crowd.draw_calls": 800,
+		"crowd.nodes": 1100,
+		"storm.draw_calls": 950,
+		"storm.nodes": 1450,
+		"memory.texture": 260
+	},
+	"device": { "_comment": "기준 폰에서 지킬 값 (아직 기준 폰 미정 — 정하면 모델명을 적는다)", "reference": "", "frame_ms_smooth": 16.6, "frame_ms_saver": 33.3, "texture_mb": 300 }
+}

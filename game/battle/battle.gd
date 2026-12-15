@@ -19,11 +19,11 @@ const TRANSITIONS := {
 	State.ENDED: [],
 }
 
-## 설치 판 설명에 쓰는 공격 방식 이름 (towers.csv attack)
 ## 전투 정보 창의 표 머리줄 (tower_row · details 의 값 순서와 같다)
 const TOWER_COLUMNS: Array[String] = ["위력", "간격", "사거리", "치명", "특수"]
 const HERO_COLUMNS: Array[String] = ["체력", "공격력", "간격", "사거리", "이동", "관통"]
-const ATTACK_LABELS := { "single": "단일", "splash": "범위", "beam": "광선" }
+## 설치 판 설명에 쓰는 공격 방식 이름 (towers.csv attack)
+const ATTACK_LABELS := { "single": "tower.attack.single", "splash": "build.splash", "beam": "tower.attack.beam" }
 
 var state: State = State.CLASS_SELECT
 var elapsed := 0.0
@@ -257,6 +257,7 @@ func _start_battle(class_id: String) -> void:
 	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, 40)
 	for id: String in _wave_monster_ids():
 		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, 10)
+	warm_monster_art(_wave_monster_ids())
 
 	var player := Player.new()
 	_world.add_child(player)
@@ -309,6 +310,9 @@ func _setup_towers() -> void:
 	_ghost.setup(float(placement.get("footprint", 1.6)), _layout)
 	_ghost.visible = false
 	_hero_defs = deck_heroes()
+	var deck: Array = deck_basic()
+	deck.append_array(_hero_defs.values())
+	warm_tower_art(deck)
 	_hud.show_build_bar(deck_basic(), _hero_defs.values(), int(GameDB.bal("deck.hero_slots", 3)))
 	_hud.show_minimap(_layout, _cam_offset.z)
 	Events.gold_changed.emit(_wallet.gold)
@@ -387,12 +391,20 @@ func _on_build_selected(tower_id: String) -> void:
 	_hud.set_build_info(build_info(def, stats))
 
 
-## "화살 타워 · 단일 6 · 사거리 5.0 — 한 번 더 누르면 설치"
+## "화살 타워 · 단일 6 · 사거리 5.0 · 한 번 더 누르면 설치"
 static func build_info(def: Dictionary, stats: Dictionary) -> String:
+	var table := "hero_tower" if def.get("kind", "") == "hero" else "tower"
+	var title := T.data(table, str(def.get("id", "")), "name", str(def.get("name", "")))
 	var attack := str(def.get("attack", ""))
-	var power := "회복 %d" % roundi(float(stats["heal"])) if attack == "heal" else ("둔화 %d%%" % roundi(float(stats["slow_ratio"]) * 100.0) if attack == "slow"
-			else "%s %d" % [str(ATTACK_LABELS.get(attack, "공격")), roundi(float(stats["damage"]))])
-	return "%s · %s · 사거리 %.1f — 한 번 더 누르면 설치" % [str(def.get("name", "")), power, float(stats["range"])]
+	var power: String
+	match attack:
+		"heal":
+			power = T.t("build.power", [T.t("tower.attack.heal"), roundi(float(stats["heal"]))])
+		"slow":
+			power = T.t("tower.trait.slow", ["%d%%" % roundi(float(stats["slow_ratio"]) * 100.0)])
+		_:
+			power = T.t("build.power", [T.t(ATTACK_LABELS.get(attack, "build.attack")), roundi(float(stats["damage"]))])
+	return T.t("build.info", [title, power, "%.1f" % float(stats["range"])])
 
 
 func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) -> ObjectPool:
@@ -402,6 +414,31 @@ func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) 
 	pool.setup(p_name, factory, max_size, prewarm, _world)
 	return pool
 
+
+## 처음 나오는 순간의 멈칫 두 가지를 전투 시작으로 옮긴다: 몬스터 그림 읽기(종류마다 7~20ms — 보스가 처음 나오는 장면)와
+## 몬스터 그림판이 처음 트리에 들어갈 때의 셰이더 준비(16ms). 그림은 읽어 캐시하고, 숨긴 그림판 하나를 넣었다 뺀다 (docs/PERFORMANCE.md).
+func warm_monster_art(ids: Array) -> void:
+	for id: Variant in ids:
+		SpriteVisual.frames_of(str(id))
+	var probe := SpriteVisual.create(str(ids[0]), 1.0) if not ids.is_empty() else null
+	if probe != null:
+		probe.visible = false
+		_world.add_child(probe)
+		probe.queue_free()
+
+
+
+## 타워도 처음 지을 때 멈칫한다 (첫 화살 타워 74ms — 첫 설치 순간). 덱의 타워마다 숨긴 받침대에 멈춘 타워를 하나씩 지어 두고,
+## 받침대는 전투 내내 남긴다: 같은 종류의 표준 재질은 셰이더 하나를 함께 쓰다가 마지막 재질이 사라지면 셰이더도 버리므로,
+## 지어 보고 지우면 불꽃 파편 셰이더가 다시 버려져 첫 설치가 그대로 멈춘다 (12ms, docs/PERFORMANCE.md). 숨기고 멈춰 두어 그리기 · 계산 비용은 없다.
+func warm_tower_art(defs: Array) -> void:
+	var holder := Node3D.new()
+	holder.name = "WarmTowers"
+	holder.visible = false
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	_world.add_child(holder)
+	for def: Dictionary in defs:
+		Tower.warm(def, _tower_stats(str(def["id"])), holder, _layout)
 
 func _wave_monster_ids() -> Array:
 	var ids := []

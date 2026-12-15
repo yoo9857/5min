@@ -1,0 +1,208 @@
+## 로비 상단과 용사 도감의 공통 금속 테두리. 눌러도 입력 영역은 고정한다.
+extends Button
+
+enum Face { PROFILE, COIN, GEM, SETTINGS, ENHANCE, DEPLOY, ACTIVE, LOCKED, SUMMON }
+
+const GLOW := preload("res://art/gacha/spark_dot.png")
+const STAR := preload("res://art/gacha/spark_star.png")
+const EDGE := Color("130e20")
+const LIGHT := Color("ffefb1")
+const GOLD := Color("f0b450")
+const PALETTE := {
+	Face.ENHANCE: [Color("227aba"), Color("16377a")],
+	Face.DEPLOY: [Color("ffdb65"), Color("df7714")],
+	Face.ACTIVE: [Color("20636a"), Color("103144")],
+	Face.LOCKED: [Color("424862"), Color("24263e")],
+	Face.SUMMON: [Color("ffdb65"), Color("df7714")],
+}
+
+var _face := Face.PROFILE
+var _caption: Label
+var _symbol: TextureRect
+var _glint: Tween
+var _phase := 1.0
+
+
+func _init() -> void:
+	focus_mode = Control.FOCUS_NONE
+	set_meta(ClickFx.KEEP_SCALE, true)
+	var empty := StyleBoxEmpty.new()
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, empty)
+	for key: String in ["font_color", "font_hover_color", "font_disabled_color", "font_pressed_color", "font_hover_pressed_color"]:
+		add_theme_color_override(key, Color.TRANSPARENT)
+	add_theme_constant_override("outline_size", 0)
+	clip_text = true
+	resized.connect(_layout)
+
+
+func display(face: Face, caption := "", symbol: Texture2D = null) -> void:
+	if _face == face and text == caption and (_symbol == null or _symbol.texture == symbol):
+		return
+	_face = face
+	if caption != "":
+		text = caption
+		if _caption == null:
+			_symbol = TextureRect.new()
+			_symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_symbol.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(_symbol)
+			_caption = ShopSkin.text("", 30, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+			add_child(_caption)
+		_symbol.texture = symbol
+		_caption.text = caption
+		var bright := face == Face.DEPLOY or face == Face.SUMMON
+		_caption.add_theme_constant_override("outline_size", 0 if bright else 4)
+		_caption.add_theme_color_override("font_color", Color("4c220c") if bright else Color("deffeb") if face == Face.ACTIVE else ShopSkin.IVORY)
+		_layout()
+	queue_redraw()
+
+
+func _layout() -> void:
+	if _caption == null or size.x < 70:
+		return
+	var side := 0 if _symbol.texture == null else 50
+	var gap := 0 if side == 0 else 10
+	var px := mini(31, int(size.y * 0.44)) if side == 0 else 31
+	_symbol.visible = side > 0
+	var room := size.x - 44 - side - gap
+	var font := _caption.get_theme_font("font")
+	while px > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 1
+	var width := ceili(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 2
+	var left := roundf((size.x - side - gap - width) * 0.5)
+	_symbol.position = Vector2(left, roundf((size.y - side) * 0.5) - 1)
+	_symbol.size = Vector2.ONE * side
+	_caption.add_theme_font_size_override("font_size", px)
+	_caption.position = Vector2(left + side + gap, -1)
+	_caption.size = Vector2(width, size.y)
+
+
+func _draw() -> void:
+	if size.x < 64 or size.y < 35:
+		return
+	var down := get_draw_mode() == BaseButton.DRAW_PRESSED
+	var hover := get_draw_mode() == BaseButton.DRAW_HOVER
+	if _face == Face.PROFILE:
+		_profile(down, hover)
+		return
+	if _face == Face.COIN or _face == Face.GEM:
+		_currency(down, hover)
+		return
+	if _face == Face.SETTINGS:
+		_gear(down, hover)
+		return
+	var drop := 5.0
+	var cut := 15.0
+	var rim := Color("8c94a6") if _face == Face.LOCKED else GOLD
+	var plate := Rect2(1, drop - 1.0 if down else 0.0, size.x - 2, size.y - drop)
+	var face_top: Color = PALETTE[_face][0]
+	var face_bottom: Color = PALETTE[_face][1]
+	if down:
+		face_top = face_top.darkened(0.3)
+	elif hover:
+		face_bottom = face_bottom.lightened(0.1)
+		face_top = face_top.lightened(0.1)
+	_band(Rect2(1, drop, plate.size.x, plate.size.y), cut, Color("4c2a1b"), EDGE)
+	_band(plate, cut, EDGE, EDGE)
+	_band(plate.grow(-1.5), cut - 1, LIGHT, rim.darkened(0.36))
+	var inset := 5.5
+	_band(plate.grow(-inset), cut - 3, Color("784113"), EDGE)
+	var fill := plate.grow(-inset - 2.0)
+	_band(fill, cut - 5, face_top, face_bottom)
+	_band(Rect2(fill.position, fill.size * Vector2(1, 0.46)), cut - 5, Color("fffbea36"), Color("fff9ef04"))
+	draw_line(Vector2(plate.position.x + cut + 3, fill.position.y + 0.6), Vector2(plate.end.x - cut - 3, fill.position.y + 0.6), Color("fff9d075"), 1.2, true)
+	var shine := Rect2(plate.position.x + 31, plate.end.y - 16, plate.size.x - 62, 24)
+	draw_texture_rect(GLOW, shine, false, Color(LIGHT, 0.72))
+	for x: float in [plate.position.x + 4.0, plate.end.x - 4.0]:
+		_jewel(Vector2(x, plate.get_center().y), Color("82f7ff") if _face == Face.ENHANCE else LIGHT)
+	if not disabled:
+		draw_texture_rect(STAR, Rect2(plate.end.x - 64, plate.position.y - 10, 40, 26), false, Color("fffdeb"))
+
+
+func _profile(down: bool, hover: bool) -> void:
+	var r := Rect2(26, 6, size.x - 26, size.y - 14)
+	var base := Color("244f94") if hover else Color("20447b")
+	_band(r, 14, Color("facf7c"), Color("ae6825"))
+	_band(r.grow(-1.5), 13, Color("171532"), EDGE)
+	_band(r.grow(-3), 12, base if down else base.lightened(0.23), Color("101938"))
+	_band(Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, 21)), 9, Color("d7f4ff29"), Color("cce2ff00"))
+	_jewel(Vector2(r.end.x - 2, r.get_center().y), LIGHT)
+	draw_texture_rect(GLOW, Rect2(61, r.end.y - 9, size.x - 83, 16), false, Color("ffdc8373"))
+	draw_texture_rect(STAR, Rect2(size.x - 55, -4, 27, 20), false, LIGHT)
+
+
+func _currency(down: bool, hover: bool) -> void:
+	var gold := _face == Face.COIN
+	var tone := Color("ffbf33") if gold else Color("ff5a51")
+	var r := Rect2(16, 10, size.x - 17, size.y - 22)
+	var inner := Color("42243b") if not gold else Color("493728")
+	_band(Rect2(r.position + Vector2.DOWN * 2, r.size), 12, EDGE, Color("090a16"))
+	_band(r, 12, Color("ffdd97") if hover else Color("ce9655"), Color("805339"))
+	_band(r.grow(-1.7), 11, Color("070c1c"), inner)
+	_band(r.grow(-3.5), 10, Color("0a0d19") if down else Color("101831"), inner.lerp(Color("172541"), 0.72))
+	draw_line(Vector2(34, r.end.y - 1.5), Vector2(r.end.x - 14, r.end.y - 1.5), Color("fada9569"), 1, true)
+	draw_texture_rect(GLOW, Rect2(-9, 1, 67, size.y), false, Color(tone, 0.56))
+	var at := Vector2(size.x - 23, r.get_center().y)
+	draw_line(at + Vector2(-21, -12), at + Vector2(-21, 12), Color("c7a47766"), 1.0)
+	draw_circle(at, 15.7, EDGE, true, -1, true)
+	draw_circle(at, 14.4, Color("fbd47b"), true, -1, true)
+	draw_circle(at, 13.2, Color("773c18"), true, -1, true)
+	draw_circle(at - Vector2(0, 1), 12, Color("ffc249") if not down else Color("dc882c"), true, -1, true)
+	draw_arc(at - Vector2(0, 1), 11, -PI * 0.93, -PI * 0.07, 18, LIGHT, 1.2, true)
+	for axis: Vector2 in [Vector2.DOWN, Vector2.RIGHT]:
+		draw_line(at - axis * 7, at + axis * 7, Color("fff2ac"), 4.5, true)
+	for axis: Vector2 in [Vector2.DOWN, Vector2.RIGHT]:
+		draw_line(at + Vector2.UP - axis * 7, at + Vector2.UP + axis * 7, Color("58230d"), 4, true)
+	if _phase < 1.0:
+		var point := Vector2(lerpf(38, size.x - 42, _phase), r.position.y + 1)
+		var shine := sin(_phase * PI)
+		draw_texture_rect(GLOW, Rect2(point - Vector2(46, 10), Vector2(92, 20)), false, Color(tone, shine))
+		draw_texture_rect(STAR, Rect2(point - Vector2(22, 22), Vector2(44, 44)), false, Color(Color.WHITE, shine))
+
+
+func flash() -> void:
+	if _glint != null:
+		_glint.kill()
+	_glint = create_tween()
+	_glint.tween_method(_shine, 0.0, 1.0, 0.44)
+
+
+func _shine(t: float) -> void:
+	_phase = t
+	queue_redraw()
+
+
+func _gear(down: bool, hover: bool) -> void:
+	var c := size * 0.5 - Vector2(0, 1)
+	var r := Rect2(c - Vector2.ONE * 31, Vector2.ONE * 62)
+	_band(Rect2(r.position + Vector2.DOWN * 3, r.size), 16, Color("6a3b20"), EDGE)
+	_band(r, 16, LIGHT, Color("ab6729"))
+	_band(r.grow(-2.3), 15, Color("5c310f"), Color("29102a"))
+	_band(r.grow(-4.0), 14, Color("657fad") if hover else Color("445a89"), Color("0e1734"))
+	var width := 43.0 if down else 47.0
+	draw_texture_rect(preload("res://art/collection/trim/settings.svg"), Rect2(c - Vector2.ONE * width * 0.5, Vector2.ONE * width), false)
+
+
+func _jewel(at: Vector2, tone: Color) -> void:
+	var a := Vector2(0, 12)
+	var b := Vector2(5, 0)
+	draw_colored_polygon(PackedVector2Array([at - a, at + b, at + a, at - b]), Color("6b3514"))
+	draw_polygon(PackedVector2Array([at - a * 0.8, at + b * 0.8, at + a * 0.8, at - b * 0.8]),
+			PackedColorArray([Color.WHITE, GOLD, tone.darkened(0.38), tone]))
+
+
+func _band(r: Rect2, cut: float, top: Color, bottom: Color) -> void:
+	var a := r.position
+	var b := r.end
+	var h := Vector2(cut, 0)
+	var v := Vector2(0, cut)
+	var rt := Vector2(b.x, a.y)
+	var lb := Vector2(a.x, b.y)
+	var points := PackedVector2Array([a + h, rt - h, rt + v, b - v, b - h, lb + h, lb - v, a + v])
+	var colors := PackedColorArray()
+	for point: Vector2 in points:
+		colors.append(top.lerp(bottom, (point.y - a.y) / r.size.y))
+	draw_polygon(points, colors)

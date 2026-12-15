@@ -10,6 +10,10 @@ const SPIN_DIR := "res://art/ui/icons/%s_spin/"
 const SPIN_META := "spin.json"
 const LINE := 0.075
 
+## 종류 → { texture, fps, frames }. 처음 만들 때 한 번 읽어 붙들어 둔다: 매번 읽으면 spin.json 과 프레임 그림을 디스크에서 다시 풀어
+## 돌아가는 금화 하나에 40~80ms 였다 (재화 칸 · 상점 · 보상 · 전투 골드 칩, docs/PERFORMANCE.md). 그림을 바꾸면 clear_cache
+static var _kinds: Dictionary = {}
+
 var kind := ""
 var tint := Color.WHITE
 var _texture: Texture2D
@@ -24,29 +28,37 @@ static func create(p_kind: String, size_px: float, p_tint: Color = Color.WHITE, 
 	v.tint = p_tint
 	v.custom_minimum_size = Vector2(size_px, size_px)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var path := ICON_DIR % p_kind
-	if ResourceLoader.exists(path):
-		v._texture = load(path) as Texture2D
+	var art := _art(p_kind)
+	v._texture = art["texture"]
 	if spin:
-		v._load_spin()
+		v._fps = art["fps"]
+		v._frames.assign(art["frames"])
 	v.set_process(not v._frames.is_empty())
 	return v
 
 
-## 돌아가는 프레임을 읽는다 (없으면 멈춘 그림 그대로)
-func _load_spin() -> void:
-	var dir := SPIN_DIR % kind
+## 개발 중 아이콘 그림이 바뀌었을 때 (Boot._on_dev_reload)
+static func clear_cache() -> void:
+	_kinds.clear()
+
+
+## 그림과 돌아가는 프레임 (없으면 멈춘 그림 그대로, 그림도 없으면 코드로 그린다)
+static func _art(p_kind: String) -> Dictionary:
+	if _kinds.has(p_kind):
+		return _kinds[p_kind]
+	var path := ICON_DIR % p_kind
+	var art := { "texture": load(path) as Texture2D if ResourceLoader.exists(path) else null, "fps": 12.0, "frames": [] }
+	var dir := SPIN_DIR % p_kind
 	var meta_path := dir + SPIN_META
-	if not FileAccess.file_exists(meta_path):
-		return
-	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
-	if not (meta is Dictionary):
-		return
-	_fps = maxf(1.0, float((meta as Dictionary).get("fps", 12)))
-	for i: int in int((meta as Dictionary).get("frames", 0)):
-		var frame_path := "%sframe_%02d.png" % [dir, i]
-		if ResourceLoader.exists(frame_path):
-			_frames.append(load(frame_path) as Texture2D)
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path)) if FileAccess.file_exists(meta_path) else null
+	if meta is Dictionary:
+		art["fps"] = maxf(1.0, float((meta as Dictionary).get("fps", 12)))
+		for i: int in int((meta as Dictionary).get("frames", 0)):
+			var frame_path := "%sframe_%02d.png" % [dir, i]
+			if ResourceLoader.exists(frame_path):
+				(art["frames"] as Array).append(load(frame_path) as Texture2D)
+	_kinds[p_kind] = art
+	return art
 
 
 func spin_frames() -> int:

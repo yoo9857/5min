@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>확률 정보 · Drop Rates — 5defense</title>
+<meta name="description" content="5분만 버텨! (Hold Out 5 Minutes!) 뽑기 확률 정보 · Drop rates">
+<meta name="theme-color" content="#120f29">
+<link rel="canonical" href="https://5defense.com/rates/">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<!-- 만든 파일 — 손으로 고치지 않는다. tools/web_rates.gd 가 게임의 뽑기 규칙(data/source/gacha.csv · gacha_seasons.csv · balance gacha)으로 만든다. -->
+<header class="top">
+	<div class="wrap">
+		<a class="brand" href="/"><img src="/img/icon-64.png" alt="" width="34" height="34"><span>5defense</span></a>
+	</div>
+</header>
+
+<main class="doc">
+	<div class="wrap">
+		<article class="paper">
+			<h1>확률 정보 · Drop Rates</h1>
+			<p class="meta">게임 「5분만 버텨!」의 뽑기(확률형 아이템) 확률을 「게임산업진흥에 관한 법률」에 따라 공개합니다. 게임 상점의 [확률 보기]와 같은 값입니다.</p>
+			<p class="meta" lang="en">Drop rates for every gacha banner in "Hold Out 5 Minutes!", identical to [Drop rates] in the in-game shop.</p>
+
+			<h2>뽑기 규칙 · Rules</h2>
+			<ul>
+				<li><strong>캐릭터 (Heroes)</strong>: 1회 150 보석 · 10회 1,350 보석. <b>전설</b> 등급은 늦어도 30회 안에 반드시 나옵니다. <span lang="en">One pull 150 gems, 10 pulls 1,350 gems. Guaranteed Legend item within 30 pulls.</span></li>
+				<li><strong>무기 (Weapons)</strong>: 1회 120 보석 · 10회 1,080 보석. <b>전설</b> 등급은 늦어도 30회 안에 반드시 나옵니다. <span lang="en">One pull 120 gems, 10 pulls 1,080 gems. Guaranteed Legend item within 30 pulls.</span></li>
+				<li><strong>타워 재료 (Tower Parts)</strong>: 1회 300 코인 · 10회 2,700 코인. <b>영웅</b> 등급은 늦어도 20회 안에 반드시 나옵니다. <span lang="en">One pull 300 coins, 10 pulls 2,700 coins. Guaranteed Epic item within 20 pulls.</span></li>
+				<li>종류마다 하루 한 번 무료로 뽑을 수 있습니다. <span lang="en">One free pull per banner every day.</span></li>
+				<li>시즌 동안에는 종류마다 픽업 물건 하나의 확률이 오릅니다(★). 아래 시즌 표가 그 기간의 실제 확률입니다. <span lang="en">During a season, one pick-up item per banner (★) has a higher rate; each season table below shows the actual rates for those dates.</span></li>
+				<li>확률은 소수점 셋째 자리에서 반올림해 표시합니다. <span lang="en">Rates are rounded to two decimal places.</span></li>
+			</ul>
+
+			<h2>시즌이 없을 때 · Base rates</h2>
+			<h3>캐릭터 · Heroes</h3>
+			<table>
+				<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+				<tr><td>화염술사 <small lang="en">Pyromancer</small></td><td>전설 · Legend</td><td>0.83%</td></tr>
+				<tr><td>마법사 <small lang="en">Mage</small></td><td>영웅 · Epic</td><td>22.04%</td></tr>
+				<tr><td>성기사 <small lang="en">Paladin</small></td><td>영웅 · Epic</td><td>2.75%</td></tr>
+				<tr><td>암살자 <small lang="en">Assassin</small></td><td>영웅 · Epic</td><td>2.75%</td></tr>
+				<tr><td>흑마법사 <small lang="en">Warlock</small></td><td>영웅 · Epic</td><td>2.75%</td></tr>
+				<tr><td>빙결술사 <small lang="en">Frost Witch</small></td><td>영웅 · Epic</td><td>2.75%</td></tr>
+				<tr><td>검사 <small lang="en">Swordsman</small></td><td>희귀 · Rare</td><td>33.06%</td></tr>
+				<tr><td>기사 <small lang="en">Knight</small></td><td>희귀 · Rare</td><td>6.61%</td></tr>
+				<tr><td>광전사 <small lang="en">Berserker</small></td><td>희귀 · Rare</td><td>6.61%</td></tr>
+				<tr><td>창기사 <small lang="en">Lancer</small></td><td>희귀 · Rare</td><td>6.61%</td></tr>
+				<tr><td>사제 <small lang="en">Priest</small></td><td>희귀 · Rare</td><td>6.61%</td></tr>
+				<tr><td>드루이드 <small lang="en">Druid</small></td><td>희귀 · Rare</td><td>6.61%</td></tr>
+			</table>
+			<h3>무기 · Weapons</h3>
+			<table>
+				<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+				<tr><td>새벽의 성검 <small lang="en">Dawnbreaker</small></td><td>전설 · Legend</td><td>0.28%</td></tr>
+				<tr><td>심판의 성망치 <small lang="en">Hammer of Judgement</small></td><td>전설 · Legend</td><td>0.28%</td></tr>
+				<tr><td>세라핌 완드 <small lang="en">Seraph Wand</small></td><td>전설 · Legend</td><td>0.28%</td></tr>
+				<tr><td>세계수의 가지 <small lang="en">World Tree Bough</small></td><td>전설 · Legend</td><td>0.28%</td></tr>
+				<tr><td>흑요석 대검 <small lang="en">Obsidian Greatsword</small></td><td>영웅 · Epic</td><td>7.08%</td></tr>
+				<tr><td>별빛 지팡이 <small lang="en">Starlight Staff</small></td><td>영웅 · Epic</td><td>7.08%</td></tr>
+				<tr><td>분노의 쌍날도끼 <small lang="en">Fury Greataxe</small></td><td>영웅 · Epic</td><td>0.75%</td></tr>
+				<tr><td>용기사의 창 <small lang="en">Dragoon Lance</small></td><td>영웅 · Epic</td><td>0.75%</td></tr>
+				<tr><td>그림자 송곳니 <small lang="en">Shadow Fang</small></td><td>영웅 · Epic</td><td>0.75%</td></tr>
+				<tr><td>공허의 홀 <small lang="en">Void Scepter</small></td><td>영웅 · Epic</td><td>0.75%</td></tr>
+				<tr><td>빙하의 심장 <small lang="en">Glacier Heart</small></td><td>영웅 · Epic</td><td>0.75%</td></tr>
+				<tr><td>겁화의 핵 <small lang="en">Inferno Core</small></td><td>영웅 · Epic</td><td>0.75%</td></tr>
+				<tr><td>왕실 근위검 <small lang="en">Royal Guard Blade</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>뼈 가르개 <small lang="en">Bone Cleaver</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>파도 삼지창 <small lang="en">Tide Trident</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>태양 망치 <small lang="en">Sun Hammer</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>독사 크리스 <small lang="en">Venom Kris</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>천사의 홀 <small lang="en">Angel Rod</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>해골 지팡이 <small lang="en">Skull Staff</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>눈꽃 결정봉 <small lang="en">Snowflake Rod</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>꽃피는 지팡이 <small lang="en">Blooming Staff</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>불사조 지팡이 <small lang="en">Phoenix Staff</small></td><td>희귀 · Rare</td><td>1.89%</td></tr>
+				<tr><td>수련용 검 <small lang="en">Training Sword</small></td><td>일반 · Common</td><td>16.51%</td></tr>
+				<tr><td>참나무 지팡이 <small lang="en">Oak Staff</small></td><td>일반 · Common</td><td>16.51%</td></tr>
+				<tr><td>기사의 장검 <small lang="en">Knight's Longsword</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>손도끼 <small lang="en">Hand Axe</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>쇠창 <small lang="en">Iron Spear</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>전투 철퇴 <small lang="en">War Mace</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>단검 <small lang="en">Dagger</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>성수 완드 <small lang="en">Holy Wand</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>어둠의 지팡이 <small lang="en">Dark Staff</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>얼음 완드 <small lang="en">Ice Wand</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>참나무 가지 <small lang="en">Oak Branch</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+				<tr><td>불씨 지팡이 <small lang="en">Ember Staff</small></td><td>일반 · Common</td><td>2.83%</td></tr>
+			</table>
+			<h3>타워 재료 · Tower Parts</h3>
+			<table>
+				<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+				<tr><td>마법 수정 단 <small lang="en">Magic Crystal Platform</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>폭풍 석탑 <small lang="en">Storm Spire</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>수정 광선포 <small lang="en">Crystal Beam Cannon</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>치명 룬 <small lang="en">Critical Rune</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>밀랍 단 <small lang="en">Honeycomb</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>홍련 단 <small lang="en">Lotus Pond</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>얽힌뿌리 단 <small lang="en">Root Knot</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>초승달 첨탑 <small lang="en">Moon Spire</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>금풍뎅이 탑 <small lang="en">Scarab Column</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>별자리 관측탑 <small lang="en">Star Observatory</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>달별 광선기 <small lang="en">Moonstar Ray</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>태양석 프리즘 <small lang="en">Sun Prism</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>별빛 망원경 <small lang="en">Star Scope</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>갈래번개 룬 <small lang="en">Forked Bolt Rune</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>유성 룬 <small lang="en">Meteor Rune</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>소용돌이 룬 <small lang="en">Eddy Rune</small></td><td>영웅 · Epic</td><td>1.00%</td></tr>
+				<tr><td>참나무 단 <small lang="en">Oak Platform</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>성벽 돌 단 <small lang="en">Rampart Stone Platform</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>화염 석탑 <small lang="en">Flame Spire</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>서리 석탑 <small lang="en">Frost Spire</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>석궁 포탑 <small lang="en">Crossbow Turret</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>대포 포탑 <small lang="en">Cannon Turret</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>연쇄 룬 <small lang="en">Chain Rune</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>폭발 룬 <small lang="en">Blast Rune</small></td><td>희귀 · Rare</td><td>2.63%</td></tr>
+				<tr><td>청죽 단 <small lang="en">Jade Bamboo</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>풀무 단 <small lang="en">Bellows Forge</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>해시계 단 <small lang="en">Sun Dial</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>닻줄 단 <small lang="en">Anchor Winch</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>자수정 단 <small lang="en">Amethyst Crag</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>맞물림 단 <small lang="en">Gear Train</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>고래뼈 단 <small lang="en">Whalebone</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>바람 종탑 <small lang="en">Wind Belfry</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>사자 성채 <small lang="en">Lion Keep</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>산호 수로 <small lang="en">Coral Channel</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>고목 망루 <small lang="en">Elder Watch</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>태엽 시계탑 <small lang="en">Clock Tower</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>호박 등탑 <small lang="en">Amber Lantern</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>가시 장미탑 <small lang="en">Briar Spire</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>깃바람개비 <small lang="en">Feather Rotor</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>불사자의 포효 <small lang="en">Lion Roar</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>진주 소라 <small lang="en">Pearl Conch</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>새싹 용머리 <small lang="en">Sprout Drake</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>멈춘 시곗바늘 <small lang="en">Still Hand</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>반딧불 렌즈 <small lang="en">Firefly Lens</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>핏빛 꽃봉오리 <small lang="en">Crimson Bud</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>날개 룬 <small lang="en">Wing Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>모래시계 룬 <small lang="en">Hourglass Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>설강화 룬 <small lang="en">Snowdrop Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>짐승 발자국 룬 <small lang="en">Paw Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>초승달 룬 <small lang="en">Crescent Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>꿈나비 룬 <small lang="en">Dreamwing Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+				<tr><td>산마루 룬 <small lang="en">Summit Rune</small></td><td>희귀 · Rare</td><td>2.25%</td></tr>
+			</table>
+
+			<h2>시즌 · Seasons</h2>
+			<details>
+				<summary><strong>수확의 달</strong> (Harvest Moon) · 2026-10-20 ~ 2026-11-30</summary>
+				<h3>캐릭터 · Heroes</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>화염술사 <small lang="en">Pyromancer</small></td><td>전설 · Legend</td><td>0.50%</td></tr>
+					<tr><td>마법사 <small lang="en">Mage</small></td><td>영웅 · Epic</td><td>13.27%</td></tr>
+					<tr><td>성기사 <small lang="en">Paladin</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>암살자 <small lang="en">Assassin</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>흑마법사 <small lang="en">Warlock</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>빙결술사 <small lang="en">Frost Witch</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>★ 검사 <small lang="en">Swordsman</small></td><td>희귀 · Rare</td><td>59.70%</td></tr>
+					<tr><td>기사 <small lang="en">Knight</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>광전사 <small lang="en">Berserker</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>창기사 <small lang="en">Lancer</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>사제 <small lang="en">Priest</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>드루이드 <small lang="en">Druid</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+				</table>
+				<h3>무기 · Weapons</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>새벽의 성검 <small lang="en">Dawnbreaker</small></td><td>전설 · Legend</td><td>0.21%</td></tr>
+					<tr><td>심판의 성망치 <small lang="en">Hammer of Judgement</small></td><td>전설 · Legend</td><td>0.21%</td></tr>
+					<tr><td>세라핌 완드 <small lang="en">Seraph Wand</small></td><td>전설 · Legend</td><td>0.21%</td></tr>
+					<tr><td>세계수의 가지 <small lang="en">World Tree Bough</small></td><td>전설 · Legend</td><td>0.21%</td></tr>
+					<tr><td>흑요석 대검 <small lang="en">Obsidian Greatsword</small></td><td>영웅 · Epic</td><td>5.32%</td></tr>
+					<tr><td>별빛 지팡이 <small lang="en">Starlight Staff</small></td><td>영웅 · Epic</td><td>5.32%</td></tr>
+					<tr><td>분노의 쌍날도끼 <small lang="en">Fury Greataxe</small></td><td>영웅 · Epic</td><td>0.57%</td></tr>
+					<tr><td>용기사의 창 <small lang="en">Dragoon Lance</small></td><td>영웅 · Epic</td><td>0.57%</td></tr>
+					<tr><td>그림자 송곳니 <small lang="en">Shadow Fang</small></td><td>영웅 · Epic</td><td>0.57%</td></tr>
+					<tr><td>공허의 홀 <small lang="en">Void Scepter</small></td><td>영웅 · Epic</td><td>0.57%</td></tr>
+					<tr><td>빙하의 심장 <small lang="en">Glacier Heart</small></td><td>영웅 · Epic</td><td>0.57%</td></tr>
+					<tr><td>겁화의 핵 <small lang="en">Inferno Core</small></td><td>영웅 · Epic</td><td>0.57%</td></tr>
+					<tr><td>왕실 근위검 <small lang="en">Royal Guard Blade</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>뼈 가르개 <small lang="en">Bone Cleaver</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>파도 삼지창 <small lang="en">Tide Trident</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>태양 망치 <small lang="en">Sun Hammer</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>독사 크리스 <small lang="en">Venom Kris</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>천사의 홀 <small lang="en">Angel Rod</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>해골 지팡이 <small lang="en">Skull Staff</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>눈꽃 결정봉 <small lang="en">Snowflake Rod</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>꽃피는 지팡이 <small lang="en">Blooming Staff</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>불사조 지팡이 <small lang="en">Phoenix Staff</small></td><td>희귀 · Rare</td><td>1.42%</td></tr>
+					<tr><td>★ 수련용 검 <small lang="en">Training Sword</small></td><td>일반 · Common</td><td>37.23%</td></tr>
+					<tr><td>참나무 지팡이 <small lang="en">Oak Staff</small></td><td>일반 · Common</td><td>12.41%</td></tr>
+					<tr><td>기사의 장검 <small lang="en">Knight's Longsword</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>손도끼 <small lang="en">Hand Axe</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>쇠창 <small lang="en">Iron Spear</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>전투 철퇴 <small lang="en">War Mace</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>단검 <small lang="en">Dagger</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>성수 완드 <small lang="en">Holy Wand</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>어둠의 지팡이 <small lang="en">Dark Staff</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>얼음 완드 <small lang="en">Ice Wand</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>참나무 가지 <small lang="en">Oak Branch</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+					<tr><td>불씨 지팡이 <small lang="en">Ember Staff</small></td><td>일반 · Common</td><td>2.13%</td></tr>
+				</table>
+				<h3>타워 재료 · Tower Parts</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>마법 수정 단 <small lang="en">Magic Crystal Platform</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>폭풍 석탑 <small lang="en">Storm Spire</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>수정 광선포 <small lang="en">Crystal Beam Cannon</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>치명 룬 <small lang="en">Critical Rune</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>밀랍 단 <small lang="en">Honeycomb</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>홍련 단 <small lang="en">Lotus Pond</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>얽힌뿌리 단 <small lang="en">Root Knot</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>초승달 첨탑 <small lang="en">Moon Spire</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>금풍뎅이 탑 <small lang="en">Scarab Column</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>별자리 관측탑 <small lang="en">Star Observatory</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>달별 광선기 <small lang="en">Moonstar Ray</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>태양석 프리즘 <small lang="en">Sun Prism</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>별빛 망원경 <small lang="en">Star Scope</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>갈래번개 룬 <small lang="en">Forked Bolt Rune</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>유성 룬 <small lang="en">Meteor Rune</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>소용돌이 룬 <small lang="en">Eddy Rune</small></td><td>영웅 · Epic</td><td>0.95%</td></tr>
+					<tr><td>★ 참나무 단 <small lang="en">Oak Platform</small></td><td>희귀 · Rare</td><td>7.48%</td></tr>
+					<tr><td>성벽 돌 단 <small lang="en">Rampart Stone Platform</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>화염 석탑 <small lang="en">Flame Spire</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>서리 석탑 <small lang="en">Frost Spire</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>석궁 포탑 <small lang="en">Crossbow Turret</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>대포 포탑 <small lang="en">Cannon Turret</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>연쇄 룬 <small lang="en">Chain Rune</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>폭발 룬 <small lang="en">Blast Rune</small></td><td>희귀 · Rare</td><td>2.49%</td></tr>
+					<tr><td>청죽 단 <small lang="en">Jade Bamboo</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>풀무 단 <small lang="en">Bellows Forge</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>해시계 단 <small lang="en">Sun Dial</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>닻줄 단 <small lang="en">Anchor Winch</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>자수정 단 <small lang="en">Amethyst Crag</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>맞물림 단 <small lang="en">Gear Train</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>고래뼈 단 <small lang="en">Whalebone</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>바람 종탑 <small lang="en">Wind Belfry</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>사자 성채 <small lang="en">Lion Keep</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>산호 수로 <small lang="en">Coral Channel</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>고목 망루 <small lang="en">Elder Watch</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>태엽 시계탑 <small lang="en">Clock Tower</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>호박 등탑 <small lang="en">Amber Lantern</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>가시 장미탑 <small lang="en">Briar Spire</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>깃바람개비 <small lang="en">Feather Rotor</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>불사자의 포효 <small lang="en">Lion Roar</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>진주 소라 <small lang="en">Pearl Conch</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>새싹 용머리 <small lang="en">Sprout Drake</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>멈춘 시곗바늘 <small lang="en">Still Hand</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>반딧불 렌즈 <small lang="en">Firefly Lens</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>핏빛 꽃봉오리 <small lang="en">Crimson Bud</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>날개 룬 <small lang="en">Wing Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>모래시계 룬 <small lang="en">Hourglass Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>설강화 룬 <small lang="en">Snowdrop Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>짐승 발자국 룬 <small lang="en">Paw Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>초승달 룬 <small lang="en">Crescent Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>꿈나비 룬 <small lang="en">Dreamwing Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+					<tr><td>산마루 룬 <small lang="en">Summit Rune</small></td><td>희귀 · Rare</td><td>2.14%</td></tr>
+				</table>
+			</details>
+			<details>
+				<summary><strong>서리 축제</strong> (Frost Festival) · 2026-12-01 ~ 2027-01-11</summary>
+				<h3>캐릭터 · Heroes</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>화염술사 <small lang="en">Pyromancer</small></td><td>전설 · Legend</td><td>0.57%</td></tr>
+					<tr><td>★ 마법사 <small lang="en">Mage</small></td><td>영웅 · Epic</td><td>45.89%</td></tr>
+					<tr><td>성기사 <small lang="en">Paladin</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>암살자 <small lang="en">Assassin</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>흑마법사 <small lang="en">Warlock</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>빙결술사 <small lang="en">Frost Witch</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>검사 <small lang="en">Swordsman</small></td><td>희귀 · Rare</td><td>22.94%</td></tr>
+					<tr><td>기사 <small lang="en">Knight</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>광전사 <small lang="en">Berserker</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>창기사 <small lang="en">Lancer</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>사제 <small lang="en">Priest</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>드루이드 <small lang="en">Druid</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+				</table>
+				<h3>무기 · Weapons</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>새벽의 성검 <small lang="en">Dawnbreaker</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>심판의 성망치 <small lang="en">Hammer of Judgement</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>세라핌 완드 <small lang="en">Seraph Wand</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>세계수의 가지 <small lang="en">World Tree Bough</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>★ 별빛 지팡이 <small lang="en">Starlight Staff</small></td><td>영웅 · Epic</td><td>18.60%</td></tr>
+					<tr><td>흑요석 대검 <small lang="en">Obsidian Greatsword</small></td><td>영웅 · Epic</td><td>6.20%</td></tr>
+					<tr><td>분노의 쌍날도끼 <small lang="en">Fury Greataxe</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>용기사의 창 <small lang="en">Dragoon Lance</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>그림자 송곳니 <small lang="en">Shadow Fang</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>공허의 홀 <small lang="en">Void Scepter</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>빙하의 심장 <small lang="en">Glacier Heart</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>겁화의 핵 <small lang="en">Inferno Core</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>왕실 근위검 <small lang="en">Royal Guard Blade</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>뼈 가르개 <small lang="en">Bone Cleaver</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>파도 삼지창 <small lang="en">Tide Trident</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>태양 망치 <small lang="en">Sun Hammer</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>독사 크리스 <small lang="en">Venom Kris</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>천사의 홀 <small lang="en">Angel Rod</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>해골 지팡이 <small lang="en">Skull Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>눈꽃 결정봉 <small lang="en">Snowflake Rod</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>꽃피는 지팡이 <small lang="en">Blooming Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>불사조 지팡이 <small lang="en">Phoenix Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>수련용 검 <small lang="en">Training Sword</small></td><td>일반 · Common</td><td>14.46%</td></tr>
+					<tr><td>참나무 지팡이 <small lang="en">Oak Staff</small></td><td>일반 · Common</td><td>14.46%</td></tr>
+					<tr><td>기사의 장검 <small lang="en">Knight's Longsword</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>손도끼 <small lang="en">Hand Axe</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>쇠창 <small lang="en">Iron Spear</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>전투 철퇴 <small lang="en">War Mace</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>단검 <small lang="en">Dagger</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>성수 완드 <small lang="en">Holy Wand</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>어둠의 지팡이 <small lang="en">Dark Staff</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>얼음 완드 <small lang="en">Ice Wand</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>참나무 가지 <small lang="en">Oak Branch</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>불씨 지팡이 <small lang="en">Ember Staff</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+				</table>
+				<h3>타워 재료 · Tower Parts</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>★ 마법 수정 단 <small lang="en">Magic Crystal Platform</small></td><td>영웅 · Epic</td><td>2.94%</td></tr>
+					<tr><td>폭풍 석탑 <small lang="en">Storm Spire</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>수정 광선포 <small lang="en">Crystal Beam Cannon</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>치명 룬 <small lang="en">Critical Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>밀랍 단 <small lang="en">Honeycomb</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>홍련 단 <small lang="en">Lotus Pond</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>얽힌뿌리 단 <small lang="en">Root Knot</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>초승달 첨탑 <small lang="en">Moon Spire</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>금풍뎅이 탑 <small lang="en">Scarab Column</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>별자리 관측탑 <small lang="en">Star Observatory</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>달별 광선기 <small lang="en">Moonstar Ray</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>태양석 프리즘 <small lang="en">Sun Prism</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>별빛 망원경 <small lang="en">Star Scope</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>갈래번개 룬 <small lang="en">Forked Bolt Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>유성 룬 <small lang="en">Meteor Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>소용돌이 룬 <small lang="en">Eddy Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>참나무 단 <small lang="en">Oak Platform</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>성벽 돌 단 <small lang="en">Rampart Stone Platform</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>화염 석탑 <small lang="en">Flame Spire</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>서리 석탑 <small lang="en">Frost Spire</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>석궁 포탑 <small lang="en">Crossbow Turret</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>대포 포탑 <small lang="en">Cannon Turret</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>연쇄 룬 <small lang="en">Chain Rune</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>폭발 룬 <small lang="en">Blast Rune</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>청죽 단 <small lang="en">Jade Bamboo</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>풀무 단 <small lang="en">Bellows Forge</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>해시계 단 <small lang="en">Sun Dial</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>닻줄 단 <small lang="en">Anchor Winch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>자수정 단 <small lang="en">Amethyst Crag</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>맞물림 단 <small lang="en">Gear Train</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>고래뼈 단 <small lang="en">Whalebone</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>바람 종탑 <small lang="en">Wind Belfry</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>사자 성채 <small lang="en">Lion Keep</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>산호 수로 <small lang="en">Coral Channel</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>고목 망루 <small lang="en">Elder Watch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>태엽 시계탑 <small lang="en">Clock Tower</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>호박 등탑 <small lang="en">Amber Lantern</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>가시 장미탑 <small lang="en">Briar Spire</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>깃바람개비 <small lang="en">Feather Rotor</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>불사자의 포효 <small lang="en">Lion Roar</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>진주 소라 <small lang="en">Pearl Conch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>새싹 용머리 <small lang="en">Sprout Drake</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>멈춘 시곗바늘 <small lang="en">Still Hand</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>반딧불 렌즈 <small lang="en">Firefly Lens</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>핏빛 꽃봉오리 <small lang="en">Crimson Bud</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>날개 룬 <small lang="en">Wing Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>모래시계 룬 <small lang="en">Hourglass Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>설강화 룬 <small lang="en">Snowdrop Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>짐승 발자국 룬 <small lang="en">Paw Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>초승달 룬 <small lang="en">Crescent Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>꿈나비 룬 <small lang="en">Dreamwing Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>산마루 룬 <small lang="en">Summit Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+				</table>
+			</details>
+			<details>
+				<summary><strong>불꽃 대장간</strong> (Ember Forge) · 2027-01-12 ~ 2027-02-22</summary>
+				<h3>캐릭터 · Heroes</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>화염술사 <small lang="en">Pyromancer</small></td><td>전설 · Legend</td><td>0.50%</td></tr>
+					<tr><td>마법사 <small lang="en">Mage</small></td><td>영웅 · Epic</td><td>13.27%</td></tr>
+					<tr><td>성기사 <small lang="en">Paladin</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>암살자 <small lang="en">Assassin</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>흑마법사 <small lang="en">Warlock</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>빙결술사 <small lang="en">Frost Witch</small></td><td>영웅 · Epic</td><td>1.66%</td></tr>
+					<tr><td>★ 검사 <small lang="en">Swordsman</small></td><td>희귀 · Rare</td><td>59.70%</td></tr>
+					<tr><td>기사 <small lang="en">Knight</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>광전사 <small lang="en">Berserker</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>창기사 <small lang="en">Lancer</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>사제 <small lang="en">Priest</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+					<tr><td>드루이드 <small lang="en">Druid</small></td><td>희귀 · Rare</td><td>3.98%</td></tr>
+				</table>
+				<h3>무기 · Weapons</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>새벽의 성검 <small lang="en">Dawnbreaker</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>심판의 성망치 <small lang="en">Hammer of Judgement</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>세라핌 완드 <small lang="en">Seraph Wand</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>세계수의 가지 <small lang="en">World Tree Bough</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>★ 흑요석 대검 <small lang="en">Obsidian Greatsword</small></td><td>영웅 · Epic</td><td>18.60%</td></tr>
+					<tr><td>별빛 지팡이 <small lang="en">Starlight Staff</small></td><td>영웅 · Epic</td><td>6.20%</td></tr>
+					<tr><td>분노의 쌍날도끼 <small lang="en">Fury Greataxe</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>용기사의 창 <small lang="en">Dragoon Lance</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>그림자 송곳니 <small lang="en">Shadow Fang</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>공허의 홀 <small lang="en">Void Scepter</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>빙하의 심장 <small lang="en">Glacier Heart</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>겁화의 핵 <small lang="en">Inferno Core</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>왕실 근위검 <small lang="en">Royal Guard Blade</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>뼈 가르개 <small lang="en">Bone Cleaver</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>파도 삼지창 <small lang="en">Tide Trident</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>태양 망치 <small lang="en">Sun Hammer</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>독사 크리스 <small lang="en">Venom Kris</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>천사의 홀 <small lang="en">Angel Rod</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>해골 지팡이 <small lang="en">Skull Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>눈꽃 결정봉 <small lang="en">Snowflake Rod</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>꽃피는 지팡이 <small lang="en">Blooming Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>불사조 지팡이 <small lang="en">Phoenix Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>수련용 검 <small lang="en">Training Sword</small></td><td>일반 · Common</td><td>14.46%</td></tr>
+					<tr><td>참나무 지팡이 <small lang="en">Oak Staff</small></td><td>일반 · Common</td><td>14.46%</td></tr>
+					<tr><td>기사의 장검 <small lang="en">Knight's Longsword</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>손도끼 <small lang="en">Hand Axe</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>쇠창 <small lang="en">Iron Spear</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>전투 철퇴 <small lang="en">War Mace</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>단검 <small lang="en">Dagger</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>성수 완드 <small lang="en">Holy Wand</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>어둠의 지팡이 <small lang="en">Dark Staff</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>얼음 완드 <small lang="en">Ice Wand</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>참나무 가지 <small lang="en">Oak Branch</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>불씨 지팡이 <small lang="en">Ember Staff</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+				</table>
+				<h3>타워 재료 · Tower Parts</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>★ 치명 룬 <small lang="en">Critical Rune</small></td><td>영웅 · Epic</td><td>2.94%</td></tr>
+					<tr><td>마법 수정 단 <small lang="en">Magic Crystal Platform</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>폭풍 석탑 <small lang="en">Storm Spire</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>수정 광선포 <small lang="en">Crystal Beam Cannon</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>밀랍 단 <small lang="en">Honeycomb</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>홍련 단 <small lang="en">Lotus Pond</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>얽힌뿌리 단 <small lang="en">Root Knot</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>초승달 첨탑 <small lang="en">Moon Spire</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>금풍뎅이 탑 <small lang="en">Scarab Column</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>별자리 관측탑 <small lang="en">Star Observatory</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>달별 광선기 <small lang="en">Moonstar Ray</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>태양석 프리즘 <small lang="en">Sun Prism</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>별빛 망원경 <small lang="en">Star Scope</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>갈래번개 룬 <small lang="en">Forked Bolt Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>유성 룬 <small lang="en">Meteor Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>소용돌이 룬 <small lang="en">Eddy Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>참나무 단 <small lang="en">Oak Platform</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>성벽 돌 단 <small lang="en">Rampart Stone Platform</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>화염 석탑 <small lang="en">Flame Spire</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>서리 석탑 <small lang="en">Frost Spire</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>석궁 포탑 <small lang="en">Crossbow Turret</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>대포 포탑 <small lang="en">Cannon Turret</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>연쇄 룬 <small lang="en">Chain Rune</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>폭발 룬 <small lang="en">Blast Rune</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>청죽 단 <small lang="en">Jade Bamboo</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>풀무 단 <small lang="en">Bellows Forge</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>해시계 단 <small lang="en">Sun Dial</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>닻줄 단 <small lang="en">Anchor Winch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>자수정 단 <small lang="en">Amethyst Crag</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>맞물림 단 <small lang="en">Gear Train</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>고래뼈 단 <small lang="en">Whalebone</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>바람 종탑 <small lang="en">Wind Belfry</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>사자 성채 <small lang="en">Lion Keep</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>산호 수로 <small lang="en">Coral Channel</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>고목 망루 <small lang="en">Elder Watch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>태엽 시계탑 <small lang="en">Clock Tower</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>호박 등탑 <small lang="en">Amber Lantern</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>가시 장미탑 <small lang="en">Briar Spire</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>깃바람개비 <small lang="en">Feather Rotor</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>불사자의 포효 <small lang="en">Lion Roar</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>진주 소라 <small lang="en">Pearl Conch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>새싹 용머리 <small lang="en">Sprout Drake</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>멈춘 시곗바늘 <small lang="en">Still Hand</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>반딧불 렌즈 <small lang="en">Firefly Lens</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>핏빛 꽃봉오리 <small lang="en">Crimson Bud</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>날개 룬 <small lang="en">Wing Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>모래시계 룬 <small lang="en">Hourglass Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>설강화 룬 <small lang="en">Snowdrop Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>짐승 발자국 룬 <small lang="en">Paw Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>초승달 룬 <small lang="en">Crescent Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>꿈나비 룬 <small lang="en">Dreamwing Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>산마루 룬 <small lang="en">Summit Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+				</table>
+			</details>
+			<details>
+				<summary><strong>폭풍 전선</strong> (Storm Front) · 2027-02-23 ~ 2027-04-05</summary>
+				<h3>캐릭터 · Heroes</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>화염술사 <small lang="en">Pyromancer</small></td><td>전설 · Legend</td><td>0.57%</td></tr>
+					<tr><td>★ 마법사 <small lang="en">Mage</small></td><td>영웅 · Epic</td><td>45.89%</td></tr>
+					<tr><td>성기사 <small lang="en">Paladin</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>암살자 <small lang="en">Assassin</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>흑마법사 <small lang="en">Warlock</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>빙결술사 <small lang="en">Frost Witch</small></td><td>영웅 · Epic</td><td>1.91%</td></tr>
+					<tr><td>검사 <small lang="en">Swordsman</small></td><td>희귀 · Rare</td><td>22.94%</td></tr>
+					<tr><td>기사 <small lang="en">Knight</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>광전사 <small lang="en">Berserker</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>창기사 <small lang="en">Lancer</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>사제 <small lang="en">Priest</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+					<tr><td>드루이드 <small lang="en">Druid</small></td><td>희귀 · Rare</td><td>4.59%</td></tr>
+				</table>
+				<h3>무기 · Weapons</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>새벽의 성검 <small lang="en">Dawnbreaker</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>심판의 성망치 <small lang="en">Hammer of Judgement</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>세라핌 완드 <small lang="en">Seraph Wand</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>세계수의 가지 <small lang="en">World Tree Bough</small></td><td>전설 · Legend</td><td>0.25%</td></tr>
+					<tr><td>★ 별빛 지팡이 <small lang="en">Starlight Staff</small></td><td>영웅 · Epic</td><td>18.60%</td></tr>
+					<tr><td>흑요석 대검 <small lang="en">Obsidian Greatsword</small></td><td>영웅 · Epic</td><td>6.20%</td></tr>
+					<tr><td>분노의 쌍날도끼 <small lang="en">Fury Greataxe</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>용기사의 창 <small lang="en">Dragoon Lance</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>그림자 송곳니 <small lang="en">Shadow Fang</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>공허의 홀 <small lang="en">Void Scepter</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>빙하의 심장 <small lang="en">Glacier Heart</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>겁화의 핵 <small lang="en">Inferno Core</small></td><td>영웅 · Epic</td><td>0.66%</td></tr>
+					<tr><td>왕실 근위검 <small lang="en">Royal Guard Blade</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>뼈 가르개 <small lang="en">Bone Cleaver</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>파도 삼지창 <small lang="en">Tide Trident</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>태양 망치 <small lang="en">Sun Hammer</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>독사 크리스 <small lang="en">Venom Kris</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>천사의 홀 <small lang="en">Angel Rod</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>해골 지팡이 <small lang="en">Skull Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>눈꽃 결정봉 <small lang="en">Snowflake Rod</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>꽃피는 지팡이 <small lang="en">Blooming Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>불사조 지팡이 <small lang="en">Phoenix Staff</small></td><td>희귀 · Rare</td><td>1.65%</td></tr>
+					<tr><td>수련용 검 <small lang="en">Training Sword</small></td><td>일반 · Common</td><td>14.46%</td></tr>
+					<tr><td>참나무 지팡이 <small lang="en">Oak Staff</small></td><td>일반 · Common</td><td>14.46%</td></tr>
+					<tr><td>기사의 장검 <small lang="en">Knight's Longsword</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>손도끼 <small lang="en">Hand Axe</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>쇠창 <small lang="en">Iron Spear</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>전투 철퇴 <small lang="en">War Mace</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>단검 <small lang="en">Dagger</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>성수 완드 <small lang="en">Holy Wand</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>어둠의 지팡이 <small lang="en">Dark Staff</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>얼음 완드 <small lang="en">Ice Wand</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>참나무 가지 <small lang="en">Oak Branch</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+					<tr><td>불씨 지팡이 <small lang="en">Ember Staff</small></td><td>일반 · Common</td><td>2.48%</td></tr>
+				</table>
+				<h3>타워 재료 · Tower Parts</h3>
+				<table>
+					<tr><th>물건 · Item</th><th>등급 · Rarity</th><th>확률 · Rate</th></tr>
+					<tr><td>★ 폭풍 석탑 <small lang="en">Storm Spire</small></td><td>영웅 · Epic</td><td>2.94%</td></tr>
+					<tr><td>마법 수정 단 <small lang="en">Magic Crystal Platform</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>수정 광선포 <small lang="en">Crystal Beam Cannon</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>치명 룬 <small lang="en">Critical Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>밀랍 단 <small lang="en">Honeycomb</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>홍련 단 <small lang="en">Lotus Pond</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>얽힌뿌리 단 <small lang="en">Root Knot</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>초승달 첨탑 <small lang="en">Moon Spire</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>금풍뎅이 탑 <small lang="en">Scarab Column</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>별자리 관측탑 <small lang="en">Star Observatory</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>달별 광선기 <small lang="en">Moonstar Ray</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>태양석 프리즘 <small lang="en">Sun Prism</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>별빛 망원경 <small lang="en">Star Scope</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>갈래번개 룬 <small lang="en">Forked Bolt Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>유성 룬 <small lang="en">Meteor Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>소용돌이 룬 <small lang="en">Eddy Rune</small></td><td>영웅 · Epic</td><td>0.98%</td></tr>
+					<tr><td>참나무 단 <small lang="en">Oak Platform</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>성벽 돌 단 <small lang="en">Rampart Stone Platform</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>화염 석탑 <small lang="en">Flame Spire</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>서리 석탑 <small lang="en">Frost Spire</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>석궁 포탑 <small lang="en">Crossbow Turret</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>대포 포탑 <small lang="en">Cannon Turret</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>연쇄 룬 <small lang="en">Chain Rune</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>폭발 룬 <small lang="en">Blast Rune</small></td><td>희귀 · Rare</td><td>2.57%</td></tr>
+					<tr><td>청죽 단 <small lang="en">Jade Bamboo</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>풀무 단 <small lang="en">Bellows Forge</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>해시계 단 <small lang="en">Sun Dial</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>닻줄 단 <small lang="en">Anchor Winch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>자수정 단 <small lang="en">Amethyst Crag</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>맞물림 단 <small lang="en">Gear Train</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>고래뼈 단 <small lang="en">Whalebone</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>바람 종탑 <small lang="en">Wind Belfry</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>사자 성채 <small lang="en">Lion Keep</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>산호 수로 <small lang="en">Coral Channel</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>고목 망루 <small lang="en">Elder Watch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>태엽 시계탑 <small lang="en">Clock Tower</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>호박 등탑 <small lang="en">Amber Lantern</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>가시 장미탑 <small lang="en">Briar Spire</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>깃바람개비 <small lang="en">Feather Rotor</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>불사자의 포효 <small lang="en">Lion Roar</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>진주 소라 <small lang="en">Pearl Conch</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>새싹 용머리 <small lang="en">Sprout Drake</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>멈춘 시곗바늘 <small lang="en">Still Hand</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>반딧불 렌즈 <small lang="en">Firefly Lens</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>핏빛 꽃봉오리 <small lang="en">Crimson Bud</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>날개 룬 <small lang="en">Wing Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>모래시계 룬 <small lang="en">Hourglass Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>설강화 룬 <small lang="en">Snowdrop Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>짐승 발자국 룬 <small lang="en">Paw Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>초승달 룬 <small lang="en">Crescent Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>꿈나비 룬 <small lang="en">Dreamwing Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+					<tr><td>산마루 룬 <small lang="en">Summit Rune</small></td><td>희귀 · Rare</td><td>2.21%</td></tr>
+				</table>
+			</details>
+		</article>
+	</div>
+</main>
+
+<footer>
+	<div class="wrap">
+		<span>© 2026 5defense</span>
+		<nav>
+			<a href="/">처음으로 · Home</a>
+			<a href="/support/">고객 지원 · Support</a>
+			<a href="/terms/">이용약관 · Terms</a>
+			<a href="/refund/">환불 정책 · Refunds</a>
+			<a href="/privacy/">개인정보 처리방침 · Privacy</a>
+			<a href="/rates/">확률 정보 · Drop rates</a>
+		</nav>
+		<p class="biz">상호 사인포스트 · 대표자 오한빈 · 사업자등록번호 753-18-02714 · 통신판매업 신고 2026-경기안산-0170<br>[15441] 경기도 안산시 단원구 신촌1길 86, 202호 (초지동) · 전화 010-8216-9857 · <a href="mailto:hello@signpost.kr">hello@signpost.kr</a> · 호스팅 제공 Akamai</p>
+	</div>
+</footer>
+</body>
+</html>

@@ -1,14 +1,22 @@
 {
-	"total": 95,
+	"total": 82,
 	"files": {
 		"game/app/boot.gd": 11,
 		"game/app/lobby.gd": 1,
 		"game/app/profile.gd": 2,
-		"game/battle/battle.gd": 19,
-		"game/battle/tower_builder.gd": 9,
+		"game/battle/battle.gd": 15,
 		"game/progression/hero_weapons.gd": 2,
 		"game/progression/tower_craft.gd": 2,
-		"game/ui/hud.gd": 47,
+		"game/ui/hud.gd": 3,
+		"game/ui/hud/hud_build_bar.gd": 9,
+		"game/ui/hud/hud_details_sheet.gd": 2,
+		"game/ui/hud/hud_header.gd": 10,
+		"game/ui/hud/hud_hero_dock.gd": 1,
+		"game/ui/hud/hud_modal.gd": 12,
+		"game/ui/hud/hud_notices.gd": 2,
+		"game/ui/hud/hud_pause_sheet.gd": 5,
+		"game/ui/hud/hud_result_sheet.gd": 1,
+		"game/ui/hud/hud_upgrade_sheet.gd": 2,
 		"game/ui/hud_wireframe.gd": 2
 	}
 }

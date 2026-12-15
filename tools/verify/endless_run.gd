@@ -43,7 +43,7 @@ func _run() -> void:
 	await _shot("result")
 	Engine.time_scale = 1.0
 	var summary := { "elapsed": sec, "ring": reached, "rings_started": rings, "monsters_alive": alive, "kills": _battle.kills,
-			"result_title": _battle._hud._modal_title.text, "best_sec": Profile.endless_best_sec() }
+			"result_title": _battle._hud.modal.title_label.text, "best_sec": Profile.endless_best_sec() }
 	JsonIO.write(_dir + "summary.json", summary, false)
 	print("endless: ", ProjectSettings.globalize_path(_dir), " ", JSON.stringify(summary))
 	get_tree().paused = false

@@ -60,5 +60,14 @@
 	"support.device_body": "目前使用的是与设备绑定的游客账号，暂时无法转移到其他设备。Apple 与 Google 账号绑定功能正在准备中。",
 	"support.pay_h": "付款与退款",
 	"support.pay_body": "付款由 App Store 与 Google Play 处理。退款请通过各商店的退款流程申请。如果已付款但没有收到商品，请发邮件告诉我们。",
-	"support.privacy_h": "个人信息"
+	"support.privacy_h": "个人信息",
+	"nav.terms": "服务条款",
+	"nav.refund": "退款政策",
+	"biz.name": "商号",
+	"biz.ceo": "代表人",
+	"biz.reg": "营业执照号",
+	"biz.order": "通信销售业申报号",
+	"biz.phone": "电话",
+	"biz.hosting": "托管服务",
+	"nav.rates": "概率公示"
 }

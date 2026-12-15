@@ -51,7 +51,7 @@ func _capture(battle: Battle, id: String, index: int) -> void:
 	if battle.state != Battle.State.RUNNING or battle.stage_id != id or m == null or m.map_id != id or not m.is_valid():
 		_problems.append(id + ": 전용 전장 진입 실패")
 		return
-	if not battle._hud.visible or battle._hud.is_modal_open() or battle._hud._minimap == null or battle._hud._minimap._layout != m or battle._spawner._layout != m:
+	if not battle._hud.visible or battle._hud.is_modal_open() or battle._hud.header.minimap == null or battle._hud.header.minimap._layout != m or battle._spawner._layout != m:
 		_problems.append(id + ": 전투 HUD · 미니맵 · 웨이브 전장 연결 실패")
 	var marks := MapLayout.points(m.terrain.get("landmarks", []))
 	var bridges := m.bridges()

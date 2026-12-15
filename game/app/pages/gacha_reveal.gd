@@ -8,6 +8,7 @@ signal closed
 signal again_requested
 
 const Light := preload("res://game/app/pages/summon_light.gd")
+const Action := preload("res://game/app/pages/summon_action.gd")
 const Portrait := preload("res://game/app/pages/summon_portrait.gd")
 const Signature := preload("res://game/app/pages/summon_signature.gd")
 const FOIL := preload("res://game/app/pages/gacha_foil.gdshader")
@@ -77,7 +78,7 @@ var _hint: Label
 var _buttons: HBoxContainer
 var ok_button: Button
 var again_button: Button
-var _again_face: Dictionary = {}
+var _again_face: Action
 
 
 func _ready() -> void:
@@ -107,18 +108,17 @@ func _ready() -> void:
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	_buttons.add_theme_constant_override("separation", 18)
 	add_child(_buttons)
-	ok_button = UiTheme.button(T.t("gacha.result.ok"), BUTTON_HEIGHT)
+	ok_button = UiTheme.button("", BUTTON_HEIGHT)
 	ok_button.custom_minimum_size.x = BUTTON_WIDTH
-	ok_button.focus_mode = Control.FOCUS_NONE
 	ok_button.pressed.connect(close)
 	_buttons.add_child(ok_button)
+	ShopSkin.place(ok_button, Action.new(ok_button, Action.Role.OK), 0, 0, 0, 0)
 	again_button = UiTheme.button("", BUTTON_HEIGHT)
 	again_button.custom_minimum_size.x = BUTTON_WIDTH
-	again_button.focus_mode = Control.FOCUS_NONE
-	UiTheme.primary(again_button)
 	again_button.pressed.connect(func() -> void: again_requested.emit())
 	_buttons.add_child(again_button)
-	_again_face = GachaPage.price_face(again_button, true)
+	_again_face = Action.new(again_button, Action.Role.AGAIN)
+	ShopSkin.place(again_button, _again_face, 0, 0, 0, 0)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
@@ -140,9 +140,9 @@ func _fit() -> void:
 	_layout_cards()
 
 
-## [한 번 더] 단추의 글 · 값 (부르는 쪽이 지금 묶음 · 횟수 · 무료 여부로 정한다)
-func set_again(title: String, cost_text: String, currency: String, affordable: bool) -> void:
-	GachaPage.set_price(_again_face, title, cost_text, currency, UiTheme.INK if affordable else UiTheme.DANGER.darkened(0.4))
+## 결과가 나온 뒤의 잔액과 뽑기권으로 같은 횟수를 다시 뽑을 때의 값.
+func refresh_again() -> void:
+	_again_face.display(_pool, _items.size())
 
 
 func play(pool: String, items: Array[Dictionary]) -> void:
@@ -342,6 +342,7 @@ func _deal_start() -> float:
 
 
 func _show_buttons() -> void:
+	refresh_again()
 	_buttons.visible = true
 	_hint.visible = _pool == "character"
 	if _hint.visible:

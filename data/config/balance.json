@@ -28,10 +28,10 @@
 	"ui": { "banner_y": 0.18, "minimap_width": 130, "minimap_zoom": 2.4, "head_bar_gap": 0.3, "build_bar_bottom": 24, "skill_slots": 2 },
 	"camera": { "_comment": "전투 카메라: 초점(용사)에서 위로 height · 뒤로 back 떨어져 본다 (작을수록 가까이 = 캐릭터가 크게). fog_begin · end = 안개가 끼기 시작 · 다 덮는 거리, vignette = 화면 가장자리 어둡게 (0 = 끔)",
 		"height": 12.6, "back": 11.3, "fog_begin": 36.0, "fog_end": 110.0, "vignette": 0.38 },
-	"fx": { "_comment": "전투 연출 (game/battle/battle_fx.gd). 피해 숫자: text_sec 동안 text_rise 만큼 떠오르며 사라짐, 처음엔 *_pop 배로 커졌다 돌아옴, *_font = 글자 크기, text_per_frame = 한 프레임에 띄우는 최대 수(치명타는 늘 띄움). 파편: 쓰러질 때 burst_count 개가 burst_speed 로 튐",
-		"text_pool": 48, "text_pixel": 0.012, "text_sec": 0.7, "text_rise": 1.1, "text_height": 1.4, "text_spread": 0.35, "text_per_frame": 6,
+	"fx": { "_comment": "전투 연출 (game/battle/battle_fx.gd). 피해 숫자: text_sec 동안 text_rise 만큼 떠오르며 사라짐, 처음엔 *_pop 배로 커졌다 돌아옴, *_font = 글자 크기, text_per_frame = 한 프레임에 띄우는 최대 수, crit_per_frame = 치명타는 따로 세는 한도(보통 숫자에 밀리지 않게, 범위 스킬 대비). 파편: 쓰러질 때 burst_count 개가 burst_speed 로 튐. kill_per_frame = 한 프레임에 쓰러진 몬스터마다 파편 · 골드 글자를 띄우는 최대 수 (넘친 골드는 다음 프레임에 한 줄로 합쳐 띄움, 필살기 대비)",
+		"text_pool": 48, "text_pixel": 0.012, "text_sec": 0.7, "text_rise": 1.1, "text_height": 1.4, "text_spread": 0.35, "text_per_frame": 6, "crit_per_frame": 8,
 		"hit_font": 52, "crit_font": 74, "gold_font": 52, "skill_font": 50, "hit_pop": 1.22, "crit_pop": 1.38,
-		"burst_pool": 10, "burst_count": 12, "burst_sec": 0.45, "burst_speed": 3.2, "burst_size": 0.16 },
+		"burst_pool": 10, "burst_count": 12, "burst_sec": 0.45, "burst_speed": 3.2, "burst_size": 0.16, "kill_per_frame": 6 },
 	"skills": { "cast_sec": 0.6, "cooldown_sec": 5 },
 	"supply": { "at_sec": [60, 120, 180, 240], "on_boss_kill": true, "choices": 3, "pause": true, "auto_pick_sec": 10 },
 	"locales": ["ko", "en", "ja", "zh"],
@@ -96,6 +96,14 @@
 	"events": {
 		"_comment": "이벤트 창 (data/source/events.csv). preview_days: 시작 전 며칠부터 'D-n' 미리 보기로 보이나",
 		"preview_days": 21
+	},
+	"legal": {
+		"_comment": "약관 · 정책 (web/landing, docs/SERVER_OPS.md). site: 웹사이트 주소 — 설정 창 · 처음 동의 창의 링크가 site + /terms/ · /privacy/ · /refund/ · /support/ 를 연다. terms_version: 약관 · 개인정보 처리방침을 크게 바꾸면 올린다 → 다음 실행 때 동의 창이 다시 뜬다. business_*: 설정 창 맨 아래 사업자 표시 (xel.kr 과 같은 사업자, 웹사이트 맨 아래와 같아야 한다)",
+		"site": "https://5defense.com",
+		"terms_version": "2026-12-15",
+		"business_name": "사인포스트",
+		"business_reg": "753-18-02714",
+		"mail_order": "2026-경기안산-0170"
 	},
 	"mail": {
 		"_comment": "우편함 (docs/SERVER.md). expire_days: 받지 않은 우편이 사라지기까지, keep_claimed_days: 받은 우편을 보여 주는 날 수, max_list: 한 번에 보여 주는 수. welcome: 새 계정 · 새 세이브에 오는 환영 선물 (coins · gems · tickets pool:장수 · items pool:id)",

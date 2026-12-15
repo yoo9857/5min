@@ -49,11 +49,26 @@ const PANEL_INSET := 0.95
 static var _kits: Dictionary = {}
 ## 테두리 그림 폴더 (스타일 시안 비교처럼 다른 세트를 잠깐 끼울 때 use_kit 으로 바꾼다)
 static var kit_dir := KIT_DIR
+## 경로 → 테두리 그림 (없으면 null). 한 번 읽으면 붙들어 둔다: 창을 닫아 마지막 사용처가 사라지면 그림이 풀려,
+## 다시 열 때마다 디스크에서 다시 풀었다 (테두리 하나 약 5ms — 전투 창을 열 때마다 수십 ms, docs/PERFORMANCE.md). 그림을 바꾸면 clear_cache
+static var _textures: Dictionary = {}
 
 
 static func use_kit(dir: String) -> void:
 	kit_dir = dir if dir.ends_with("/") else dir + "/"
 	_kits.clear()
+
+
+## 개발 중 테두리 그림이 바뀌었을 때 (Boot._on_dev_reload)
+static func clear_cache() -> void:
+	_kits.clear()
+	_textures.clear()
+
+
+static func _texture(path: String) -> Texture2D:
+	if not _textures.has(path):
+		_textures[path] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _textures[path]
 
 
 ## 화면마다 새로 만든다 (Theme 을 정적으로 붙잡아 두면 앱 종료 때 해제되지 않은 객체로 남는다). 그림은 ResourceLoader 가 캐시.
@@ -73,11 +88,11 @@ static func _kit_meta(dir: String) -> Dictionary:
 static func skin(skin_name: String, tint: Color = Color.WHITE, dir: String = "") -> StyleBoxTexture:
 	var from := kit_dir if dir == "" else dir
 	var kit := _kit_meta(from)
-	var path := from + skin_name + ".png"
-	if not kit.has(skin_name) or not ResourceLoader.exists(path):
+	var tex := _texture(from + skin_name + ".png") if kit.has(skin_name) else null
+	if tex == null:
 		return null
 	var sb := StyleBoxTexture.new()
-	sb.texture = load(path) as Texture2D
+	sb.texture = tex
 	var meta: Dictionary = kit[skin_name]
 	var mx := float(meta.get("margin_x", 0))
 	var my := float(meta.get("margin_y", 0))
@@ -110,8 +125,7 @@ static func battle_skin(skin_name: String, fallback: StyleBox, tint: Color = Col
 
 ## 전투 HUD 세트의 통짜 그림 (9분할 없이 그리는 둥근 기술 버튼 테). 없으면 null
 static func battle_texture(skin_name: String) -> Texture2D:
-	var path := BATTLE_KIT_DIR + skin_name + ".png"
-	return load(path) as Texture2D if _kit_meta(BATTLE_KIT_DIR).has(skin_name) and ResourceLoader.exists(path) else null
+	return _texture(BATTLE_KIT_DIR + skin_name + ".png") if _kit_meta(BATTLE_KIT_DIR).has(skin_name) else null
 
 
 ## 그 언어의 글꼴: 기본 글꼴(한글 · 라틴) + 그 언어의 보조 글꼴들 (balance.json fonts.extra.<언어>, 없으면 기본 글꼴만).

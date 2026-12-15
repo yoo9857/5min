@@ -92,7 +92,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	const { data, db, stores } = opts;
 	const random = opts.random ?? cryptoRandom;
 	const now = opts.now ?? (() => new Date());
-	const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
+	// 요청 기록에는 방법 · 길만 (IP 는 Caddy 접속 기록에만 두고 90일 뒤 지운다 — 개인정보 처리방침 2번)
+	const logger = opts.logger ? { serializers: { req: (r: { method: string; url: string }) => ({ method: r.method, url: r.url }) } } : false;
+	const app = Fastify({ logger, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
 	const limiter = makeLimiter(Number(bal(data, "backend.rate.per_sec", 8)), Number(bal(data, "backend.rate.burst", 40)), now);
 	app.addHook("onRequest", async (req) => {
 		// 로그인한 요청은 사람(토큰)마다, 로그인 전은 IP 마다 — 통신사 공유 IP(CGNAT) 뒤의 여러 사람이 서로를 막지 않게
@@ -691,12 +693,21 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return { state: await loadState(db, who.playerId, serverDay(data, now()), now()) };
 	});
 
-	// 계정 삭제 (스토어 정책: 앱 안에서 지울 수 있어야 한다). 지갑 · 보유 · 기록 · 구매 기록까지 모두 지운다
+	// 계정 삭제 (스토어 정책: 앱 안에서 지울 수 있어야 한다). 지갑 · 보유 · 기록을 모두 지운다.
+	// 현금 구매 기록만은 계정과 잇는 값 없이 purchase_archive 로 옮겨 5년 둔다 (전자상거래법, 개인정보 처리방침 2번)
 	app.delete("/v1/account", async (req) => {
 		const who = await auth(req);
 		const b = body(req);
 		if (b.confirm !== "DELETE") throw new ApiError(400, "bad_request", "confirm");
-		await db.query("DELETE FROM players WHERE id = $1", [who.playerId]);
+		await db.tx(async (q) => {
+			await q.query(
+				`INSERT INTO purchase_archive (item_id, pay, price, store, store_tx, purchased_at)
+				 SELECT item_id, pay, price, store, store_tx, created_at FROM purchases WHERE player_id = $1 AND pay = 'krw'
+				 ON CONFLICT (store, store_tx) DO NOTHING`,
+				[who.playerId],
+			);
+			await q.query("DELETE FROM players WHERE id = $1", [who.playerId]);
+		});
 		return { deleted: true };
 	});
 
@@ -807,15 +818,21 @@ async function inviteCode(q: Queryable, playerId: string, length: number): Promi
 	throw new ApiError(500, "server");
 }
 
-/** 쌓이기만 하는 표 정리 (서버가 한 시간마다): 오래된 요청 기록 · 만료된 세션 · 보고 없이 오래된 전투 → 지운 줄 수 */
-export async function cleanup(db: Queryable, now: Date): Promise<{ requests: number; sessions: number; battles: number }> {
+/** 계정을 지운 뒤 구매 기록을 두는 햇수 (전자상거래법 시행령 6조: 대금 결제 · 재화 공급 기록 5년) */
+const ARCHIVE_YEARS = 5;
+
+/** 쌓이기만 하는 표 정리 (서버가 한 시간마다): 오래된 요청 기록 · 만료된 세션 · 보고 없이 오래된 전투 · 5년 지난 보관 구매 기록 → 지운 줄 수 */
+export async function cleanup(db: Queryable, now: Date): Promise<{ requests: number; sessions: number; battles: number; archive: number }> {
 	const day = 86400_000;
+	const archiveAge = new Date(now);
+	archiveAge.setUTCFullYear(archiveAge.getUTCFullYear() - ARCHIVE_YEARS);
+	const archive = await db.query("DELETE FROM purchase_archive WHERE purchased_at < $1 RETURNING id", [archiveAge]);
 	const requests = await db.query("DELETE FROM requests WHERE created_at < $1 RETURNING request_id", [new Date(now.getTime() - 30 * day)]);
 	const sessions = await db.query("DELETE FROM sessions WHERE expires_at < $1 RETURNING token_hash", [now]);
 	const battles = await db.query("DELETE FROM battles WHERE reported_at IS NULL AND started_at < $1 RETURNING id", [new Date(now.getTime() - 7 * day)]);
 	const oldDay = new Date(now.getTime() - 14 * day).toISOString().slice(0, 10);
 	for (const table of ["daily_progress", "daily_claims", "daily_chests"]) await db.query(`DELETE FROM ${table} WHERE day < $1`, [oldDay]);
-	return { requests: requests.rows.length, sessions: sessions.rows.length, battles: battles.rows.length };
+	return { requests: requests.rows.length, sessions: sessions.rows.length, battles: battles.rows.length, archive: archive.rows.length };
 }
 
 /** IP 마다 토큰 통: 초당 perSec 개씩 차고 최대 burst 개. 비면 거절 (서버 한 대 기준 — 여러 대면 프록시에서 막는다) */

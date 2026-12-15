@@ -33,6 +33,9 @@ var _layers: Dictionary = {}
 var _rest: Dictionary = {}
 var _equipped: Dictionary = {}
 var _dir := SOUTH
+## 무기 방향 그림 (frame 번호 → 그림). 지을 때 모두 읽어 붙들어 둔다 — 방향이 바뀔 때마다 읽으면 놓았던 그림을 디스크에서 다시 읽어
+## 멈칫한다 (특별 타워 첫 발포 +10ms, docs/PERFORMANCE.md)
+var _weapon_frames: Dictionary = {}
 var _recoil_t := 0.0
 var _t := 0.0
 
@@ -141,6 +144,11 @@ func build(equipped: Dictionary, world_height: float) -> bool:
 	if total <= 0.0:
 		return false
 	_equipped = equipped.duplicate()
+	_weapon_frames.clear()
+	for pair: Array in DIR_FRAMES:
+		var f := int(pair[0])
+		if not _weapon_frames.has(f):
+			_weapon_frames[f] = texture(str(equipped["weapon"]), f)
 	var pixel := world_height / total
 	var lay := layout(equipped)
 	var grade := SpriteVisual.world_grade()
@@ -208,7 +216,7 @@ func _apply_weapon() -> void:
 		return
 	var frame: int = DIR_FRAMES[_dir][0]
 	var flipped: bool = DIR_FRAMES[_dir][1]
-	s.texture = texture(str(_equipped["weapon"]), frame)
+	s.texture = _weapon_frames[frame] if _weapon_frames.has(frame) else texture(str(_equipped["weapon"]), frame)
 	s.flip_h = flipped
 	var h := float(s.texture.get_height()) if s.texture != null else 0.0
 	_rest["weapon"] = Vector2(mount_offset(str(_equipped["weapon"]), frame, flipped), float(_rest["weapon_y"]) + h * 0.5)

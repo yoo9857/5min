@@ -66,7 +66,7 @@ func _capture(battle: Battle) -> void:
 	battle._players[0].set_physics_process(false)
 	for pool: ObjectPool in battle._monster_pools.values():
 		pool.release_all()
-	battle._hud._process(Hud.BANNER_SEC)
+	battle._hud._process(HudNotices.BANNER_SEC)
 	var play_camera := battle._cam.transform
 	_detail(battle)
 	_charge(battle, 0.0)

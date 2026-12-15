@@ -369,9 +369,23 @@ describe("계정 · 정리", () => {
 		assert.equal((await h.call("GET", "/v1/state", token)).status, 401);
 		const left = await h.db.query("SELECT count(*)::int AS n FROM ledger WHERE player_id = $1", [playerId]);
 		assert.equal(left.rows[0].n, 0);
+		const kept = await h.db.query("SELECT * FROM purchase_archive WHERE item_id = 'gems_650' AND store = 'test'");
+		assert.ok(kept.rows.length >= 1, "현금 구매는 계정을 지워도 보관 표에 남는다");
+		assert.ok(!("player_id" in kept.rows[0]), "보관 표에는 계정과 잇는 값이 없다");
 		const again = await h.login(device);
 		assert.notEqual(again.playerId, playerId);
 		assert.equal(again.state.wallet.gems, 0);
+	});
+
+	test("정리: 계정을 지운 뒤 보관한 구매 기록은 5년이 지나야 지운다", async () => {
+		const now = h.clock.now;
+		const old = new Date(now); old.setUTCFullYear(old.getUTCFullYear() - 5); old.setUTCDate(old.getUTCDate() - 1);
+		const young = new Date(now); young.setUTCFullYear(young.getUTCFullYear() - 4);
+		await h.db.query("INSERT INTO purchase_archive (item_id, pay, price, store, store_tx, purchased_at) VALUES ('vip', 'krw', 19000, 'test', 'archive-old', $1), ('vip', 'krw', 19000, 'test', 'archive-young', $2)", [old, young]);
+		const removed = await cleanup(h.db, now);
+		assert.ok(removed.archive >= 1, JSON.stringify(removed));
+		const rest = await h.db.query("SELECT store_tx FROM purchase_archive WHERE store_tx LIKE 'archive-%'");
+		assert.deepEqual(rest.rows.map((r) => r.store_tx), ["archive-young"]);
 	});
 
 	test("정리: 30일 지난 요청 기록 · 만료 세션 · 7일 넘게 보고 없는 전투를 지운다", async () => {

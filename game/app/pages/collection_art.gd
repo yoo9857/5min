@@ -30,6 +30,19 @@ static func full(id: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
+## 상단 출전 초상도 도감 카드의 눈 위치와 같은 축소본을 쓴다.
+static func avatar(id: String) -> Texture2D:
+	var path := ROOT + "cards/" + id + ".jpg"
+	if not ResourceLoader.exists(path):
+		return HeroLook.face(id, 150.0, 0.52)
+	var crop := AtlasTexture.new()
+	crop.atlas = load(path) as Texture2D
+	var eyes: Vector2 = EYES.get(id, Vector2(204, 160))
+	var scale_px := crop.atlas.get_width() / 408.0
+	crop.region = Rect2((eyes - Vector2(81, 81)) * scale_px, Vector2.ONE * 162 * scale_px)
+	return crop
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR

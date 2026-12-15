@@ -52,7 +52,7 @@ const GROUND_CELL := 0.5
 const MIN_TILE := 0.5
 const WATER_Y := MapLayout.WATER_LEVEL
 const STRUCTURE := preload("res://game/battle/field_structures.gd")
-const FIELD_ART := preload("res://game/battle/field_art.gd")
+const PORTAL := preload("res://game/battle/field_portal.gd")
 const SKIRT := 54.0
 const SKIRT_CELL := 2.0
 
@@ -74,6 +74,7 @@ const BLOCK_CELL := 0.5
 var _instances: Dictionary = {}
 var _plaza := Vector3.ZERO
 var _portals: Dictionary = {}
+var _gate_clearings: Array[Rect2] = []
 ## 소품 발밑 그림자 자리 (MultiMesh 하나로 그린다)
 var _shadows: Array[Transform3D] = []
 
@@ -95,11 +96,13 @@ func build(layout: MapLayout) -> void:
 	_add_ponds()
 	_add_bridges()
 	for id: String in layout.gates:
-		_add_gate(id)
+		var gate := PORTAL.new()
+		add_child(gate)
+		gate.build(layout, id)
+		_portals[id] = gate
 	if not _portals.is_empty():
 		Events.gate_warning.connect(_warn_gates)
 		Events.gate_spawned.connect(_flash_gate)
-	set_process(false)
 	for s: Array in PROP_SETS:
 		_sets.append(_load_prop_set(s[0], s[1]))
 	if _has_set(FOREST_SET):
@@ -386,51 +389,17 @@ func _add_bridges() -> void:
 		add_child(structure.bridge(float(b["back"]), float(b["front"]), float(b["deck"])))
 
 
-func _add_gate(id: String) -> void:
-	var pos := _layout.gate_position(id)
-	var lateral := absf(pos.x) > _layout.half_size.x
-	var inset := Vector2(-signf(pos.x) * 0.45, 0.0) if lateral else Vector2.ZERO
-	var gate := FIELD_ART.create(_layout, FIELD_ART.PORTAL, pos + inset, 0.83 if lateral else 1.0)
-	if gate == null:
-		add_child(STRUCTURE.new(_layout, pos, _layout.gate_inward(id)).gate())
-		return
-	gate.name = "Portal_" + id
-	if lateral:
-		gate.position.y += 0.36
-	add_child(gate)
-	_portals[id] = { "material": gate.material_override, "lead": 0.0, "burst": 0.0 }
-
-
 ## 각 문이 예고와 실제 소환에 따로 반응한다. 동시 소환은 빛 한 번으로 합친다.
 func _warn_gates(warnings: Array[Dictionary], lead_sec: float) -> void:
 	for warning: Dictionary in warnings:
 		var id := str(warning.get("id", ""))
 		if _portals.has(id):
-			_portals[id]["lead"] = lead_sec
-			set_process(true)
+			_portals[id].warn(lead_sec)
 
 
 func _flash_gate(id: String) -> void:
 	if _portals.has(id):
-		_portals[id]["burst"] = 1.0
-		set_process(true)
-
-
-func _process(delta: float) -> void:
-	var active := false
-	for gate: Dictionary in _portals.values():
-		var lead := float(gate["lead"])
-		var burst := float(gate["burst"])
-		if lead + burst <= 0.0:
-			continue
-		lead = maxf(0.0, lead - delta)
-		burst = maxf(0.0, burst - delta * 1.45)
-		gate["lead"] = lead
-		gate["burst"] = burst
-		var charge := 0.0 if lead == 0.0 else (0.5 + 0.34 * cos(lead * 7.0))
-		(gate["material"] as ShaderMaterial).set_shader_parameter("activity", Vector2(charge, burst))
-		active = active or lead + burst > 0.0
-	set_process(active)
+		_portals[id].flash()
 
 
 func _load_prop_set(id: String, tallest: float) -> Dictionary:
@@ -521,6 +490,12 @@ func _plant(p: Vector2, frame: int, size: float) -> bool:
 	if not _placed.has(cell):
 		_placed[cell] = []
 	(_placed[cell] as Array).append(p)
+	if frame in TREES:
+		for clearing: Rect2 in _gate_clearings:
+			if clearing.has_point(p):
+				frame = BUSH
+				size *= 0.75
+				break
 	_add_instance(FOREST_SET, frame, Vector3(p.x, _layout.height_at(p) - 0.05, p.y), size)
 	if inside_view(p):
 		_shadows.append(Transform3D(Basis.from_scale(Vector3.ONE * size * float(PROP_SHADOWS[frame])), Vector3(p.x, _layout.height_at(p) + SHADOW_LIFT, p.y)))
@@ -703,6 +678,7 @@ func _build_blocked_grid(half: Vector2) -> void:
 		var gate := _layout.gate_position(id)
 		_paint_line(PackedVector2Array([gate, gate - _layout.gate_inward(id) * 8.0]), road_half)
 		_paint_line(PackedVector2Array([gate, gate + Vector2.DOWN * 1.5]), 3.1)
+		_gate_clearings.append(Rect2(gate - Vector2(3.55, 0.5), Vector2(7.1, 7.2)))
 	_paint_line(_layout.river_path(), _layout.river_width() * 0.5 + 0.4)
 	for at: Vector2 in MapLayout.points(_layout.terrain.get("landmarks", [])):
 		_paint_line(PackedVector2Array([at, at]), MapLayout.LANDMARK_CLEAR)

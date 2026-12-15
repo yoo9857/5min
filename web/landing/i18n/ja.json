@@ -60,5 +60,14 @@
 	"support.device_body": "現在は端末に紐づいたゲストアカウントのため、別の端末へ引き継ぐことはできません。Apple・Google アカウント連携を準備中です。",
 	"support.pay_h": "決済と返金",
 	"support.pay_body": "決済は App Store・Google Play が行います。返金は各ストアの返金手続きから申請できます。決済したのにアイテムが届かない場合はメールでお知らせください。",
-	"support.privacy_h": "個人情報"
+	"support.privacy_h": "個人情報",
+	"nav.terms": "利用規約",
+	"nav.refund": "返金ポリシー",
+	"biz.name": "商号",
+	"biz.ceo": "代表者",
+	"biz.reg": "事業者登録番号",
+	"biz.order": "通信販売業申告番号",
+	"biz.phone": "電話",
+	"biz.hosting": "ホスティング",
+	"nav.rates": "提供割合"
 }

@@ -60,5 +60,14 @@
 	"support.device_body": "For now you play with a guest account tied to your device, so progress can't be moved. Linking Apple and Google accounts is in the works.",
 	"support.pay_h": "Payments and refunds",
 	"support.pay_body": "Payments are handled by the App Store and Google Play. Refunds can be requested through each store's refund process. If you paid but didn't receive your item, please email us.",
-	"support.privacy_h": "Privacy"
+	"support.privacy_h": "Privacy",
+	"nav.terms": "Terms of Service",
+	"nav.refund": "Refund Policy",
+	"biz.name": "Company",
+	"biz.ceo": "Representative",
+	"biz.reg": "Business reg. no.",
+	"biz.order": "Mail-order reg. no.",
+	"biz.phone": "Phone",
+	"biz.hosting": "Hosting",
+	"nav.rates": "Drop rates"
 }

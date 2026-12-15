@@ -4,9 +4,13 @@
 class_name LoadoutBox
 extends VBoxContainer
 
+signal enhance_started(item: String)
+signal materials_short(item: String, reason: String)
 signal enhanced(pool: String, item: String, level: int)
 signal notice_requested(text: String)
 
+const CollectionPrice := preload("res://game/ui/collection_price.gd")
+const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const ROW_HEIGHT := 30.0
 const TAG_FONT := 14
 const NAME_FONT := 19
@@ -22,6 +26,7 @@ var _waiting := false
 var _pool := ""
 var _item := ""
 var _rows: VBoxContainer
+var _price: CollectionPrice
 var _face: Dictionary = {}
 
 
@@ -31,15 +36,23 @@ func _ready() -> void:
 	_rows.visible = not collection_mode
 	_rows.add_theme_constant_override("separation", 2)
 	add_child(_rows)
-	enhance_button = UiTheme.button("", BUTTON_HEIGHT)
+	enhance_button = LobbyButton.new() if collection_mode else UiTheme.button("", BUTTON_HEIGHT)
 	enhance_button.focus_mode = Control.FOCUS_NONE
 	enhance_button.pressed.connect(_on_enhance)
 	add_child(enhance_button)
-	_face = GachaPage.price_face(enhance_button, true)
 	if collection_mode:
 		enhance_button.custom_minimum_size.y = 90
-		(_face["title"] as Label).add_theme_font_size_override("font_size", 24)
-		(_face["cost"] as Label).add_theme_font_size_override("font_size", 20)
+		_price = CollectionPrice.new()
+		ShopSkin.place(enhance_button, _price, 16, 0, -17, -2)
+		_face = { "title": _price.title, "cost": _price.cost, "dupes": _price.dupes }
+		Profile.currency_changed.connect(_on_currency)
+	else:
+		_face = GachaPage.price_face(enhance_button, true)
+
+
+func _on_currency(key: String, _amount: int) -> void:
+	if key == "coins" and not _waiting and is_visible_in_tree():
+		refresh()
 
 
 func show_item(pool: String, item: String) -> void:
@@ -51,24 +64,19 @@ func show_item(pool: String, item: String) -> void:
 func refresh() -> void:
 	if _rows == null or _item == "":
 		return
+	var level := Enhance.level(_pool, _item)
+	if collection_mode:
+		enhance_button.disabled = _waiting or not Profile.has(_pool, _item) or level >= Enhance.max_level()
+		_price.display(enhance_button, _item, level)
+		return
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
 	var owner_def: Dictionary = GameDB.weapons.get(_item, {}) if _pool == "weapon" else GameDB.classes.get(_item, {})
-	if not collection_mode:
-		for s: Dictionary in HeroSkills.of(owner_def, Enhance.level(_pool, _item)):
-			_rows.add_child(_skill_row(s))
-	var level := Enhance.level(_pool, _item)
-	if collection_mode:
-		var locked := not Profile.has(_pool, _item)
-		var inactive := locked or _waiting or level >= Enhance.max_level()
-		(_face["title"] as Label).add_theme_color_override("font_color", ShopSkin.IVORY if inactive else UiTheme.PAPER_TEXT)
-		if locked:
-			GachaPage.set_price(_face, T.t("enhance.button"), T.t("collection.unowned"), "", ShopSkin.IVORY)
-			enhance_button.disabled = true
-			return
+	for s: Dictionary in HeroSkills.of(owner_def, level):
+		_rows.add_child(_skill_row(s))
 	if level >= Enhance.max_level():
-		GachaPage.set_price(_face, T.t("enhance.max"), T.t("enhance.level", [level]), "", ShopSkin.MUTED if collection_mode else UiTheme.INK)
+		GachaPage.set_price(_face, T.t("enhance.max"), T.t("enhance.level", [level]), "", UiTheme.INK)
 		enhance_button.disabled = true
 		return
 	var dupes := Enhance.dupes_needed(_pool, _item)
@@ -78,7 +86,7 @@ func refresh() -> void:
 		cost = "%s · %s" % [cost, T.t("enhance.need_dupe", [dupes])]
 	var why := Enhance.check(_pool, _item)
 	var tone := UiTheme.INK if why == Enhance.OK else UiTheme.DANGER.darkened(0.4)
-	GachaPage.set_price(_face, title, cost, "coins", ShopSkin.IVORY if collection_mode and _waiting else tone)
+	GachaPage.set_price(_face, title, cost, "coins", tone)
 	enhance_button.disabled = _waiting or why == Enhance.ERR_LOCKED
 
 
@@ -88,6 +96,9 @@ func _on_enhance() -> void:
 		return
 	_waiting = true
 	enhance_button.disabled = true
+	if collection_mode:
+		enhance_started.emit(_item)
+		refresh()
 	Backend.enhance(_pool, _item, _on_enhanced.bind(_pool, _item))
 
 
@@ -97,16 +108,17 @@ func _on_enhanced(result: Dictionary, pool: String, item: String) -> void:
 	match why:
 		Enhance.OK:
 			Sfx.play("supply")
-			if pool == _pool and item == _item:
-				_pop()
-			notice_requested.emit(T.t("enhance.done", [Enhance.level(pool, item)]))
+			if not collection_mode:
+				if pool == _pool and item == _item:
+					_pop()
+				notice_requested.emit(T.t("enhance.done", [Enhance.level(pool, item)]))
 			enhanced.emit(pool, item, Enhance.level(pool, item))
-		Enhance.ERR_COINS:
+		Enhance.ERR_COINS, Enhance.ERR_DUPES:
 			Sfx.play("deny")
-			notice_requested.emit(T.t("enhance.short_coins"))
-		Enhance.ERR_DUPES:
-			Sfx.play("deny")
-			notice_requested.emit(T.t("enhance.short_dupes"))
+			if collection_mode:
+				materials_short.emit(item, why)
+			else:
+				notice_requested.emit(T.t("enhance.short_coins" if why == Enhance.ERR_COINS else "enhance.short_dupes"))
 		Enhance.ERR_MAX, Enhance.ERR_LOCKED:
 			Sfx.play("deny")
 		_:

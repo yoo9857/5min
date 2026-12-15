@@ -186,13 +186,16 @@ gacha.title.part,재료 발굴,Part Dig,素材発掘,材料发掘,뽑기 무대�
 gacha.sub.character,함께 버틸 용사를 불러와요,Call heroes to hold the line,共に耐える勇者を呼ぼう,召唤并肩坚守的勇者,뽑기 무대 제목 아래 한 줄
 gacha.sub.weapon,용사 전용 무기를 얻어요,Get hero-only weapons,勇者専用の武器を手に入れよう,获得勇者专属武器,뽑기 무대 제목 아래 한 줄
 gacha.sub.part,특별 타워를 조립할 부품을 얻어요,Get parts for special towers,特別タワーの部品を手に入れよう,获得组装特殊塔的部件,뽑기 무대 제목 아래 한 줄
-gacha.pull.one,1회 뽑기,1 Pull,1回引く,抽1次,뽑기 단추 (아래 줄에 값이 붙는다)
+gacha.pull.one,1회 뽑기,1 Pull,1回引く,抽1次,뽑기 단추 (값과 분리)
 gacha.pull.ten,%d회 뽑기,%d Pulls,%d回引く,抽%d次,%d = 한 번에 뽑는 횟수 (10)
 gacha.pull.free,무료,FREE,無料,免费,하루 한 번 무료일 때 값 자리에 나오는 글자 (짧게)
+gacha.pull.free_action,무료로 뽑기,Free Pull,無料で引く,免费抽取,오늘 무료가 남은 뽑기 단추
+gacha.pull.daily,하루 1회,Once a day,1日1回,每日1次,무료 뽑기 횟수 안내
+gacha.pull.short,부족,Not enough,不足,不足,재화가 모자랄 때 가격 옆에 표시
 gacha.pity,%s 확정까지 %d회,%s guaranteed in %d,%s確定まであと%d回,距必出%s还有%d次,%s = 등급 이름 · %d = 남은 횟수 (천장 막대 위)
 gacha.rates,확률 보기,Drop rates,確率を見る,查看概率,확률 표를 여는 알약 단추
 gacha.rates.title,%s 확률,%s drop rates,%s 提供割合,%s 概率公示,%s = 뽑기 종류 이름. 확률 표의 제목
-gacha.rates.rule,%s 등급은 늦어도 %d회 안에 반드시 나와요.,A %s item is guaranteed within %d pulls.,%sは%d回以内に必ず出ます。,%s品质最迟在%d次内必出。,%s = 등급 이름 · %d = 천장 횟수. 확률 표 아래 설명
+gacha.rates.rule,%s 등급은 늦어도 %d회 안에 반드시 나와요.,Guaranteed %s item within %d pulls.,%sは%d回以内に必ず出ます。,%s品质最迟在%d次内必出。,%s = 등급 이름 · %d = 천장 횟수. 확률 표 아래 설명
 gacha.rates.free,종류마다 하루 한 번 무료로 뽑을 수 있어요.,One free pull per banner every day.,種類ごとに1日1回、無料で引けます。,每种每天可免费抽取1次。,확률 표 아래 설명
 gacha.owned,보유 %d,Owned %d,所持 %d,持有 %d,%d = 가진 개수 (무대의 대표 물건 아래 · 확률 표)
 gacha.new,NEW,NEW,NEW,新,처음 얻은 물건의 카드에 붙는 딱지 (아주 짧게)
@@ -200,6 +203,7 @@ gacha.short.coins,코인이 모자라요,Not enough coins,コインが足りま�
 gacha.short.gems,보석이 모자라요,Not enough gems,ジェムが足りません,宝石不足,뽑기 값이 모자랄 때 안내
 gacha.result.ok,확인,OK,OK,确定,뽑기 결과 화면의 단추
 gacha.result.again,한 번 더,Again,もう一度,再来一次,뽑기 결과 화면의 단추 (아래 줄에 값이 붙는다)
+gacha.result.again_many,%d회 더 뽑기,%d More Pulls,もう%d回引く,再抽%d次,%d = 다시 뽑을 횟수
 gacha.skip,화면을 누르면 건너뛰어요,Tap to skip,タップでスキップ,点击跳过,뽑기 연출 중 화면 아래 안내
 gacha.close,닫기,Close,閉じる,关闭,확률 표 닫기 단추
 class.swordsman.name,검사,Swordsman,剣士,剑士,용사 이름 (classes.csv)
@@ -210,6 +214,10 @@ collection.choose,출전 용사로,Deploy,出撃する,选择出战,출전 용�
 collection.compare,%s 대비,vs %s,%sと比較,与%s对比,현재 출전 용사와의 능력치 차이
 collection.equipped,장비 · 강화 적용,With gear & upgrades,装備・強化込み,含装备和强化,전투에서 적용되는 수치
 collection.unowned,미보유,Not owned,未所持,未拥有,아직 얻지 못한 용사
+collection.unlocked,%s 해금,%s unlocked,%s 解放,解锁%s,강화로 새로 열린 스킬
+collection.more_coins,코인 %d개 부족,Need %d more coins,コインが%d枚不足,还差%d金币,강화에 모자란 코인
+collection.more_copies,같은 용사 %d명 부족,Need %d more copies,同じ勇者があと%d人必要,还需%d名相同勇者,강화에 모자란 중복 용사
+collection.copies,중복 용사 %d/%d,Hero copies %d/%d,同じ勇者 %d/%d,重复勇者 %d/%d,현재 보유한 중복 및 필요 수
 collection.summon,용사 소환으로,Go to Summon,勇者召喚へ,前往勇者召唤,용사 소환 화면으로 이동
 collection.all,전체,All,全員,全部,용사 목록 전체
 collection.owned,보유,Owned,所持,已拥有,보유한 용사만
@@ -243,7 +251,8 @@ gacha.home.events,이벤트,Events,イベント,活动,뽑기 첫 화면의 구�
 gacha.home.list,뽑기 목록,Summons,ガチャ一覧,抽取列表,뽑기 첫 화면의 구역 제목
 gacha.event.free.title,매일 무료 뽑기,Daily Free Pull,毎日無料ガチャ,每日免费抽取,이벤트 이름 (배너의 큰 제목 · 이벤트 판)
 gacha.event.free.desc,종류마다 하루 한 번 무료,One free pull per banner a day,種類ごとに1日1回無料,每种每天免费1次,이벤트 설명 한 줄 (짧게)
-gacha.event.free.go,받기 %d/%d,Claim %d/%d,受け取る %d/%d,领取 %d/%d,이벤트 판의 단추. %d/%d = 오늘 남은 무료 횟수 / 종류 수
+gacha.event.free.go,%d/%d 남음,%d/%d left,残り %d/%d,剩余 %d/%d,첫 무료 뽑기로 이동. %d/%d = 오늘 남은 무료 횟수 / 종류 수
+gacha.event.free.done,오늘 완료,All done,本日分終了,今日已完成,오늘의 무료 뽑기를 모두 사용한 상태
 gacha.event.reset,초기화까지 %s,Resets in %s,リセットまで %s,%s 后重置,%s = 남은 시간 (05:12:33)
 gacha.go,뽑으러 가기,Go summon,引きに行く,前往抽取,배너 아래의 알약 (짧게)
 gacha.back,목록,List,一覧,列表,무대 화면에서 첫 화면으로 돌아가는 칸 (아주 짧게)
@@ -458,7 +467,21 @@ shop.badge.value,최고 가성비,Best value,最もお得,超值,카드 모서�
 shop.test_note,테스트판이라 실제 결제 없이 바로 지급돼요.,"Test build: granted instantly, no real payment.",テスト版のため、実際の決済なしですぐ付与されます。,测试版无需真实付款，立即发放。,구매 확인 창 아래 안내
 shop.confirm,구매하기,Buy,購入する,购买,확인 창 단추
 shop.cancel,취소,Cancel,キャンセル,取消,확인 창 단추
-shop.thanks,구매 완료! %s 을(를) 받았어요,Purchased! You got %s,購入完了！%s を受け取りました,购买成功！获得 %s,%s = 상품 이름. 구매 뒤 안내
+shop.thanks,구매 완료  ·  %s,Purchased  ·  %s,購入完了  ·  %s,购买成功  ·  %s,%s = 상품 이름 또는 총지급량
+shop.exchanged,교환 완료  ·  %s,Exchanged  ·  %s,交換完了  ·  %s,兑换成功  ·  %s,%s = 받은 코인
+shop.exchange,교환하기,Exchange,交換する,兑换,보석 차감 전 최종 단추
+shop.exchange_review,코인 교환 확인,Confirm exchange,コイン交換の確認,确认兑换金币,보석으로 코인을 받는 창
+shop.pay_total,결제 금액,Total price,支払金額,支付金额,현금 상품의 최종 금액
+shop.gem_cost,사용할 보석,Gem cost,消費ジェム,消耗宝石,보석으로 교환할 때 차감량
+shop.gem_balance,보유 보석  %s,Gems held  %s,所持ジェム  %s,持有宝石  %s,%s = 현재 가진 보석
+shop.gem_after,교환 후 남는 보석  %s,Gems left after exchange  %s,交換後のジェム  %s,兑换后剩余宝石  %s,교환 후 보석
+shop.gem_short,보석 %s개가 더 필요해요,%s more gems needed,ジェムがあと%s個必要です,还需%s颗宝石,%s = 모자란 보석의 개수
+shop.owned,보유 중,Owned,所持済み,已拥有,이미 가진 평생 혜택
+shop.no_stack,보유 중인 혜택은 중복 적용되지 않아요.,Owned perks do not stack.,所持済みの特典は重複しません。,已拥有的特权不会叠加。,중복된 평생 혜택이 있는 묶음
+shop.item_extra,%s  +1 (보유 중),%s  +1 (owned),%s  +1（所持済み）,%s  +1（已拥有）,%s = 이미 가진 물건 이름
+shop.included,보너스 %s 포함,Incl. %s bonus,ボーナス%s込み,含%s奖励,%s = 합계에 포함된 보너스 보석
+shop.test_price,테스트 결제,Test purchase,テスト決済,测试支付,실제 과금이 없는 경우에만
+shop.gem_base,기본 %s  +  보너스 %s,%s base  +  %s bonus,基本%s  ＋  ボーナス%s,基础%s  +  奖励%s,기본 보석과 보너스 보석
 shop.already,이미 구매한 상품이에요,Already purchased,購入済みの商品です,已购买过该商品,한 번만인 상품 다시 시도
 shop.store_soon,결제는 곧 열려요!,Payments coming soon!,決済はまもなく開始！,支付即将开放！,테스트 결제를 끈 상태에서 구매 시도
 settings.battle_speed_x2,전투 2배속 (VIP),2x battle speed (VIP),バトル2倍速 (VIP),战斗2倍速 (VIP),설정 줄 — 2배속 혜택이 있을 때만 보임
@@ -468,8 +491,8 @@ shop.head.chests,보물 상자,Treasure chests,宝箱,宝箱,스페셜 상품 �
 shop.limit,계정당 1회,Once per account,1アカウント1回,每个账号限购一次,한정 상품 구매 제한
 shop.total,총 %s,Total %s,合計 %s,共 %s,보너스를 포함한 보석 총량
 shop.review,구매 확인,Confirm purchase,購入の確認,确认购买,구매 확인창 제목
-shop.head.gems,보석,Gems,ジェム,宝石,[재화] 묶음 제목
-shop.head.coins,코인 (보석으로 구매),Coins (buy with gems),コイン（ジェムで購入）,金币（用宝石购买）,[재화] 묶음 제목
+shop.head.gems,보석 충전,Buy gems,ジェム購入,购买宝石,[재화] 묶음 제목
+shop.head.coins,코인 교환,Exchange gems for coins,コイン交換,宝石兑换金币,[재화] 묶음 제목
 shop.bonus,+%s 보너스,+%s bonus,+%s ボーナス,+%s 奖励,%s = 덤 보석 수
 shop.price_gems,보석 %s,%s Gems,ジェム %s,宝石 %s,%s = 보석 값 (구매 단추)
 shop.no_gems,보석이 모자라요,Not enough gems,ジェムが足りません,宝石不足,보석으로 사는 상품을 살 때 모자라면
@@ -489,7 +512,7 @@ shop.ruby_chest.name,붉은 보석 상자,Ruby Chest,赤い宝石箱,红宝石�
 shop.ruby_chest.desc,보석에 보너스와 코인까지 담은 상자,Gems with a bonus and coins,ボーナスとコイン付きのジェム,宝石附赠奖励和金币,스페셜 상품 설명
 shop.tickets,%s 뽑기권 %d장,%s ticket x%d,%sチケット %d枚,%s券 %d张,"%s = 뽑기 종류 이름, %d = 장수"
 shop.badge.bundle,한정,Limited,限定,限定,카드 모서리 띠 (짧게)
-gacha.pull.ticket,뽑기권 %d,Ticket %d,チケット %d,券 %d,%d = 남은 뽑기권. 뽑기 단추 값 자리
+gacha.pull.ticket,뽑기권 %d장,Ticket x%d,チケット%d枚,抽取券 ×%d,%d = 이번에 사용할 뽑기권 수. 보유량과 별도
 net.offline,서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요,Can't reach the server. Please try again shortly.,サーバーに接続できません。しばらくしてからもう一度お試しください,无法连接服务器，请稍后再试,서버 요청이 끝내 실패했을 때 안내
 net.failed,처리하지 못했어요 (%s),Something went wrong (%s),処理できませんでした (%s),处理失败 (%s),%s = 서버 오류 코드 (짧은 영문)
 net.implausible,이번 판 기록이 맞지 않아 저장하지 못했어요,This run's record didn't check out and wasn't saved,今回の記録が正しくないため保存できませんでした,本局记录异常，未能保存,서버가 전투 보고를 거절했을 때
@@ -720,4 +743,44 @@ result.time,버틴 시간,Survived,耐えた時間,坚持时间,결과 화면 �
 result.kills,처치,Kills,撃破,击倒,결과 화면 기록 칸 이름
 result.gold,번 골드,Gold earned,獲得ゴールド,获得金币,결과 화면 기록 칸 이름
 battle.time_left,남은 시간 %s,Time left %s,残り時間 %s,剩余时间 %s,%s = 00:00 (일시정지 창)
+tower.arrow.name,화살 타워,Arrow Tower,弓矢タワー,箭塔,설치 안내에 표시할 타워 이름
+tower.cannon.name,캐논 타워,Cannon Tower,大砲タワー,加农炮塔,설치 안내에 표시할 타워 이름
+tower.laser.name,레이저 타워,Laser Tower,レーザータワー,激光塔,설치 안내에 표시할 타워 이름
+tower.ice.name,얼음 타워,Ice Tower,氷タワー,冰霜塔,설치 안내에 표시할 타워 이름
+tower.heal.name,회복 타워,Healing Tower,回復タワー,治疗塔,설치 안내에 표시할 타워 이름
+build.arrow.title,화살,Arrow,弓矢,弓箭,설치 칸의 짧은 이름
+build.cannon.title,캐논,Cannon,大砲,加农炮,설치 칸의 짧은 이름
+build.laser.title,레이저,Laser,レーザー,激光,설치 칸의 짧은 이름
+build.ice.title,얼음,Ice,氷,冰霜,설치 칸의 짧은 이름
+build.heal.title,회복,Heal,回復,治疗,설치 칸의 짧은 이름
+build.guardian.title,수호자,Guardian,守護者,守护者,특별 타워 설치 칸의 짧은 이름
+build.swap_basic,일반%s타워,Basic%sTowers,通常%sタワー,普通%s防御塔,묶음 교체 단추. %s = 줄바꿈
+build.swap_special,특별%s타워,Special%sTowers,特別%sタワー,特殊%s防御塔,묶음 교체 단추. %s = 줄바꿈
+build.empty,빈 칸,Empty,空き,空位,비어 있는 특별 타워 칸
+build.install,설치!,Build!,設置！,建造！,선택한 타워를 한 번 더 누르면 설치
+build.splash,범위,Splash,範囲,范围,설치 안내의 짧은 공격 방식
+build.attack,공격,Attack,攻撃,攻击,설치 안내의 기본 공격 방식
+build.power,%s %d,%s %d,%s %d,%s %d,%s = 공격 방식 또는 회복. %d = 적용된 위력
+build.info,%s · %s · 사거리 %s · 한 번 더 누르면 설치,%s · %s · Range %s · Tap to build,%s・%s・射程 %s・再タップで設置,%s · %s · 射程 %s · 再次点击建造,설치 안내 한 줄. %s = 타워 이름 · 위력 · 사거리 순서
+build.unknown,알 수 없는 타워,Unknown tower,不明なタワー,未知防御塔,타워 설치 실패
+build.blocked,여기에는 지을 수 없어요,You can't build here,ここには建てられません,此处无法建造,타워 설치 실패
+build.too_close,다른 타워와 너무 가까워요,Too close to another tower,他のタワーに近すぎます,离其他防御塔太近,타워 설치 실패
+build.short_gold,골드가 부족해요,Not enough gold,ゴールドが足りません,金币不足,타워 설치 실패
+build.block.outside,맵 가장자리에는 지을 수 없어요,You can't build at the edge of the map,マップの端には建てられません,地图边缘无法建造,타워 설치 불가 지형
+build.block.road,길 위에는 지을 수 없어요,You can't build on paths,道の上には建てられません,道路上无法建造,타워 설치 불가 지형
+build.block.water,물가에는 지을 수 없어요,You can't build near water,水辺には建てられません,水边无法建造,타워 설치 불가 지형
+build.block.plaza,광장·동굴에는 지을 수 없어요,You can't build in plazas or caves,広場や洞窟には建てられません,广场和洞穴内无法建造,타워 설치 불가 지형
+build.block.forest,숲 속에는 지을 수 없어요,You can't build in the forest,森の中には建てられません,森林中无法建造,타워 설치 불가 지형
 ranking.endless_ring,가장 높은 고리,Highest ring,最高リング,最高环数,랭킹 창 무한 모드 기록 이름
+legal.terms,이용약관,Terms of Service,利用規約,服务条款,설정 창 · 처음 동의 창의 링크 단추 (웹사이트를 연다)
+legal.privacy,개인정보 처리방침,Privacy Policy,プライバシーポリシー,隐私政策,링크 단추
+legal.refund,환불 정책,Refund Policy,返金ポリシー,退款政策,링크 단추
+legal.support,고객 지원,Support,サポート,客服支持,링크 단추
+legal.business,%s · 사업자등록번호 %s,%s · Business reg. %s,%s・事業者登録番号 %s,%s · 营业执照号 %s,설정 창 맨 아래 사업자 표시 첫 줄. %s = 상호 · 사업자등록번호 (balance legal)
+legal.mail_order,통신판매업 신고 %s,Mail-order reg. %s,通信販売業 %s,通信销售业 %s,사업자 표시 둘째 줄. %s = 통신판매업 신고번호
+legal.consent_title,시작하기 전에,Before you start,はじめる前に,开始之前,처음 동의 창 제목
+legal.consent_body,게임을 시작하려면 이용약관과 개인정보 처리방침을 읽고 동의해 주세요.,"To play, please read and agree to the Terms of Service and Privacy Policy.",ゲームを始めるには、利用規約とプライバシーポリシーを読んで同意してください。,开始游戏前，请阅读并同意服务条款和隐私政策。,처음 동의 창 본문
+legal.consent_child,만 14세 미만이라면 보호자와 함께 읽고 보호자의 동의를 받아 주세요.,"If you are under 14 (under 13 in the US), please read these with a parent or guardian and get their permission.",14歳未満の方は、保護者の方と一緒に読み、同意をもらってください。,未满14岁的用户，请与监护人一起阅读并取得其同意。,처음 동의 창 아래 안내 (아동)
+legal.agree,동의하고 시작하기,Agree and start,同意してはじめる,同意并开始,처음 동의 창 단추
+settings.legal,약관 · 정책,Terms & policies,規約・ポリシー,条款与政策,설정 창 묶음 제목
+shop.refund_note,쓰거나 연 상품은 청약철회가 제한돼요. 쓰지 않았다면 7일 안에 환불받을 수 있어요.,Used or opened items can't be cancelled. Unused items can be refunded within 7 days.,使用・開封した商品は購入の取り消しができません。未使用なら7日以内に返金できます。,已使用或已开启的商品无法撤销购买。未使用的商品可在7天内退款。,"구매 확인 창 (현금 상품): 청약철회 제한 사전 고지 (전자상거래법 17조, 환불 정책 3조)"
