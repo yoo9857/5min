@@ -43,13 +43,15 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 	done.call({ "error": why, "level": Enhance.level(pool, item) })
 
 
-func start_battle(_stage_id: String) -> void:
+func start_battle(_stage_id: String, _mode: String) -> void:
 	pass
 
 
 func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: Callable) -> void:
 	var out := { "error": "", "stars": 0, "first_clear": false, "reward": 0, "next": "" }
-	if stage_id != "":
+	if str(summary.get("mode", "")) == EndlessPlan.MODE:
+		out.merge(Profile.record_endless(summary), true)
+	elif stage_id != "":
 		out.merge(Profile.record_stage(stage_id, victory, Battle.stars_for(float(summary.get("circle_ratio", 0.0)))), true)
 	Profile.record_battle(victory, summary)
 	Profile.daily_bump("battle", 1)

@@ -43,7 +43,7 @@ weapon_timekeeper,weapon,멈춘 시곗바늘,rare,single,,damage*1.88;interval*1
 weapon_firefly,weapon,반딧불 렌즈,rare,beam,,damage*0.21;interval*0.29;ramp+0.115;extra_targets+1,주 광선은 갈수록 강해지고 옆 적도 타격,
 weapon_bloom,weapon,핏빛 꽃봉오리,rare,splash,,damage*1.19;interval*1.27;splash+1.93;range*0.86,사거리는 짧지만 꽃이 넓게 터짐,
 weapon_stargazer,weapon,별빛 망원경,epic,single,,range+1.55;damage*2.05;interval*1.58;crit_chance+0.16,느리지만 먼 곳에 강한 치명타,
-rune_wing,rune,날개 룬,rare,,,range+0.56;interval*0.93;damage*0.96,조금 가볍게 더 멀리 더 자주,
+rune_wing,rune,날개 룬,rare,,,range+0.5;interval*0.94;crit_chance+0.045,사거리와 연사 속도에 치명 확률까지 증가,
 rune_hourglass,rune,모래시계 룬,rare,,,slow_ratio+0.16;slow_sec+0.50;interval*0.97,둔화가 길게 남고 공격 간격도 단축,
 rune_fork,rune,갈래번개 룬,epic,,,extra_targets+1;crit_chance+0.085;damage*0.91,위력을 나눠 한 명 더 노리고 치명 강화,
 rune_snowdrop,rune,설강화 룬,rare,,,slow_ratio+0.17;splash+0.52;range+0.18,조금 먼 곳까지 둔화와 작은 폭발,

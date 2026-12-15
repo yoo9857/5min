@@ -27,6 +27,7 @@ POLL_SEC = 0.5
 SETTLE_SEC = 0.4
 ALIVE_TIMEOUT = 6.0
 START_GRACE = 25.0
+RESTART_MARK = "restart"  # core/dev_reload.gd RESTART_MARK 와 같아야 한다
 GODOT_GUESS = [Path.home() / "AppData/Local/Godot/Godot_v4.7.2-stable_win64_console.exe"]
 
 
@@ -40,6 +41,13 @@ def find_godot(arg):
 def autoload_scripts():
     text = (ROOT / "project.godot").read_text(encoding="utf-8")
     return {"res://" + m for m in re.findall(r'^\w+="\*?res://([^"]+)"', text, re.M)}
+
+
+def alive_mark() -> str:
+    try:
+        return ALIVE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
 
 
 def snapshot():
@@ -100,7 +108,9 @@ def main():
     while True:
         time.sleep(POLL_SEC)
         alive = ALIVE.stat().st_mtime if ALIVE.exists() else 0.0
-        if time.time() - started > START_GRACE and time.time() - alive > ALIVE_TIMEOUT:
+        # 게임이 스스로 재시작하면(핵심 파일 변경 · 다시 컴파일 실패) 꺼지기 직전에 RESTART_MARK 를 남긴다 → 다시 뜰 때까지 처음처럼 기다린다
+        wait = START_GRACE if alive_mark() == RESTART_MARK else ALIVE_TIMEOUT
+        if time.time() - started > START_GRACE and time.time() - alive > wait:
             print("게임이 닫혀서 감시를 끝냄")
             return
         now = snapshot()

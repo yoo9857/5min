@@ -85,8 +85,8 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 
 
 ## 전투 시작을 알린다 (http: 서버가 시작 시각을 적어 두고 보고 때 확인). 기다리지 않는다
-func start_battle(stage_id: String) -> void:
-	_impl.call("start_battle", stage_id)
+func start_battle(stage_id: String, battle_mode: String = "story") -> void:
+	_impl.call("start_battle", stage_id, battle_mode)
 
 
 ## 전투 결과 → { ok, error, stars, first_clear, reward, next }

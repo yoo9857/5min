@@ -31,6 +31,11 @@ func setup(entries: Array, pools: Dictionary, layout: MapLayout, max_monsters: i
 	_lane_spread = clampf(float(march.get("lane_spread", _lane_spread)), 0.0, 1.0)
 	_aggro_radius = maxf(0.0, float(march.get("aggro_radius", _aggro_radius)))
 	_rng.randomize()
+	append(entries)
+
+
+## 시간표를 더한다 (무한 모드가 고리마다 다음 고리를). 줄에 hp · rate 가 있으면 그 줄만 체력 · 빠르기 배수
+func append(entries: Array) -> void:
 	for e: Dictionary in entries:
 		var copy: Dictionary = e.duplicate()
 		copy["_next"] = float(e["start"])
@@ -38,6 +43,11 @@ func setup(entries: Array, pools: Dictionary, layout: MapLayout, max_monsters: i
 		copy["_warned"] = false
 		copy["_gates"] = []
 		_entries.append(copy)
+
+
+## 아직 끝나지 않은 줄 수 (테스트)
+func pending_entries() -> int:
+	return _entries.filter(func(e: Dictionary) -> bool: return not e["_done"]).size()
 
 
 ## 스테이지 난이도 (stages.csv hp_mul · rate_mul)
@@ -61,11 +71,11 @@ func update(elapsed: float) -> void:
 		var gates: Array = e["_gates"]
 		for i: int in int(e["count"]):
 			if not gates.is_empty():
-				_spawn_one(e["monster"], elapsed, gates[_rng.randi_range(0, gates.size() - 1)])
+				_spawn_one(e["monster"], elapsed, gates[_rng.randi_range(0, gates.size() - 1)], float(e.get("hp", 1.0)))
 		if e.get("once", false):
 			e["_done"] = true
 		else:
-			e["_next"] += float(e["interval"]) / _rate_mul
+			e["_next"] += float(e["interval"]) / (_rate_mul * float(e.get("rate", 1.0)))
 
 
 func alive_count() -> int:
@@ -92,7 +102,7 @@ func _warn(e: Dictionary, elapsed: float) -> void:
 	Events.gate_warning.emit(warnings, maxf(0.0, float(e["start"]) - elapsed))
 
 
-func _spawn_one(monster_id: String, elapsed: float, gate_id: String) -> void:
+func _spawn_one(monster_id: String, elapsed: float, gate_id: String, entry_hp: float = 1.0) -> void:
 	if alive_count() >= _max_monsters:
 		GameLog.warn_once("cap", TAG, "동시 몬스터 상한(%d) 도달 — 일부 생성 생략" % _max_monsters)
 		return
@@ -107,6 +117,6 @@ func _spawn_one(monster_id: String, elapsed: float, gate_id: String) -> void:
 	if m == null:
 		return
 	var start := path[0]
-	m.spawn(monster_id, GameDB.get_monster(monster_id), Vector3(start.x, _layout.height_at(start), start.y), (1.0 + _hp_scale * elapsed / _duration) * _hp_mul,
+	m.spawn(monster_id, GameDB.get_monster(monster_id), Vector3(start.x, _layout.height_at(start), start.y), (1.0 + _hp_scale * elapsed / _duration) * _hp_mul * entry_hp,
 			path, _aggro_radius, _layout)
 	Events.gate_spawned.emit(gate_id)

@@ -397,12 +397,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	app.post("/v1/battle/start", async (req) => {
 		const who = await auth(req);
 		const b = body(req);
-		const stageId = typeof b.stage_id === "string" ? b.stage_id : "";
+		const mode = b.mode === "endless" ? "endless" : "story";
+		const stageId = mode === "endless" ? "" : typeof b.stage_id === "string" ? b.stage_id : "";
 		if (stageId !== "" && data.stages[stageId] === undefined) throw new ApiError(400, "bad_request", "stage_id");
 		if (!(await stageOpen(db, who.playerId, stageId))) throw new ApiError(409, "locked");
-		const { rows } = await db.query<{ id: string }>("INSERT INTO battles (player_id, stage_id, started_at) VALUES ($1, $2, $3) RETURNING id", [
+		if (mode === "endless" && !(await endlessOpen(db, who.playerId))) throw new ApiError(409, "locked");
+		const { rows } = await db.query<{ id: string }>("INSERT INTO battles (player_id, stage_id, mode, started_at) VALUES ($1, $2, $3, $4) RETURNING id", [
 			who.playerId,
 			stageId,
+			mode,
 			now(),
 		]);
 		return { battle_id: rows[0].id };
@@ -412,8 +415,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	app.post("/v1/battle/report", (req, reply) =>
 		mutate(req, reply, "battle.report", async (q, who, b) => {
 			const battleId = text(b, "battle_id", /^[0-9a-f-]{36}$/);
+			const kind = (await q.query<{ mode: string }>("SELECT mode FROM battles WHERE id = $1 AND player_id = $2", [battleId, who.playerId])).rows[0]?.mode ?? "story";
+			const endlessRun = kind === "endless";
 			const duration = Number(bal(data, "battle_duration_sec", 300));
-			const survived = num(b, "survived_sec", 0, duration + 1);
+			const survived = num(b, "survived_sec", 0, endlessRun ? ENDLESS_MAX_SEC : duration + 1);
 			const kills = Math.floor(num(b, "kills", 0, 1e6));
 			const gold = Math.floor(num(b, "gold_earned", 0, 1e9));
 			const ratio = num(b, "circle_ratio", 0, 1);
@@ -428,11 +433,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			if (battle.reported_at !== null) throw new ApiError(409, "already_reported");
 			if (!(await stageOpen(q, who.playerId, battle.stage_id))) throw new ApiError(409, "locked");
 			const caps = bal<Row>(data, "backend.battle", {});
+			const capMul = endlessRun ? Number(bal(data, "endless.report_caps", 2)) : 1;
 			const speed = (await hasPerk(q, who.playerId, "speed_x2")) ? Number(bal(data, "shop.battle_speed", 2)) : 1;
 			const realSec = (now().getTime() - new Date(battle.started_at).getTime()) / 1000;
 			const needSec = (survived / speed) * Number(caps.time_ratio ?? 0.9) - Number(caps.time_slack_sec ?? 5);
-			const tooMany = kills > Math.max(1, survived) * Number(caps.kills_per_sec ?? 10) || gold > Math.max(1, survived) * Number(caps.gold_per_sec ?? 60);
-			if (realSec < needSec || tooMany || (victory && survived < duration - 1)) throw new ApiError(422, "implausible");
+			const tooMany =
+				kills > Math.max(1, survived) * Number(caps.kills_per_sec ?? 10) * capMul || gold > Math.max(1, survived) * Number(caps.gold_per_sec ?? 60) * capMul;
+			if (realSec < needSec || tooMany || (victory && (endlessRun || survived < duration - 1))) throw new ApiError(422, "implausible");
 			await q.query("UPDATE battles SET reported_at = $2 WHERE id = $1", [battleId, now()]);
 			const stageId = battle.stage_id;
 			const out: Row = { stars: 0, first_clear: false, reward: 0, next: "" };
@@ -456,8 +463,26 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			await q.query(
 				`UPDATE stats SET plays = plays + 1, wins = wins + $2, best_sec = GREATEST(best_sec, $3), total_kills = total_kills + $4, total_gold = total_gold + $5
 				 WHERE player_id = $1`,
-				[who.playerId, victory ? 1 : 0, survived, kills, gold],
+				[who.playerId, victory ? 1 : 0, endlessRun ? 0 : survived, kills, gold],
 			);
+			if (endlessRun) {
+				const ringSec = Math.max(1, Number(bal(data, "endless.ring_sec", 60)));
+				const reached = Math.floor(survived / ringSec) + 1;
+				const before = (await q.query<{ best_sec: number }>("SELECT best_sec FROM endless_records WHERE player_id = $1", [who.playerId])).rows[0];
+				await q.query(
+					`INSERT INTO endless_records (player_id, best_sec, best_ring, plays, updated_at) VALUES ($1, $2, $3, 1, $4)
+					 ON CONFLICT (player_id) DO UPDATE SET best_sec = GREATEST(endless_records.best_sec, $2), best_ring = GREATEST(endless_records.best_ring, $3),
+					 plays = endless_records.plays + 1, updated_at = $4`,
+					[who.playerId, survived, reached, now()],
+				);
+				out.ring = reached;
+				out.new_record = survived > Number(before?.best_sec ?? 0);
+				await q.query(
+					`INSERT INTO rankings (board, player_id, score, updated_at) VALUES ('endless_best', $1, $2, $3)
+					 ON CONFLICT (board, player_id) DO UPDATE SET score = $2, updated_at = $3 WHERE rankings.score < $2`,
+					[who.playerId, survived, now()],
+				);
+			}
 			await addCurrency(q, who.playerId, gold, 0, "battle", battleId);
 			await updateRankings(q, who.playerId);
 			const today = serverDay(data, now());
@@ -707,6 +732,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return (await q.query("SELECT 1 FROM story_stars WHERE player_id = $1 AND stage_id = $2", [playerId, ids[at - 1]])).rows.length > 0;
 	}
 
+	/** 무한 모드가 열렸나: endless.unlock_stage 를 깼거나 개발 서버 */
+	async function endlessOpen(q: Queryable, playerId: string): Promise<boolean> {
+		if (opts.devUnlock === true) return true;
+		const stage = String(bal(data, "endless.unlock_stage", ""));
+		return stage === "" || (await q.query("SELECT 1 FROM story_stars WHERE player_id = $1 AND stage_id = $2", [playerId, stage])).rows.length > 0;
+	}
+
 	async function updateRankings(q: Queryable, playerId: string): Promise<void> {
 		const stars = (await q.query<{ n: number }>("SELECT COALESCE(sum(stars), 0)::int AS n FROM story_stars WHERE player_id = $1", [playerId])).rows[0].n;
 		const best = (await q.query<{ best_sec: number }>("SELECT best_sec FROM stats WHERE player_id = $1", [playerId])).rows[0]?.best_sec ?? 0;
@@ -726,7 +758,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	return app;
 }
 
-export const RANK_BOARDS = ["stars", "survival"];
+export const RANK_BOARDS = ["stars", "survival", "endless_best"];
+
+/** 무한 모드 한 판의 최대 (8시간 — 그보다 긴 보고는 받지 않는다) */
+const ENDLESS_MAX_SEC = 8 * 3600;
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 

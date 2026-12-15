@@ -10,19 +10,19 @@ signal notice_requested(text: String)
 signal free_changed
 signal pulled(pool: String, items: Array[Dictionary])
 
-const SIDE := 24.0
-const BANNER_HEIGHT := 124.0
+const SIDE := ShopSkin.SIDE
+const BANNER_HEIGHT := 104.0
 const BACK_WIDTH := 96.0
 const BACK_ARROW := 46.0
 const SWITCH_SEC := 0.18
 const SWITCH_PX := 60.0
-const BANNER_ICON := 62.0
+const BANNER_ICON := 54.0
 const BANNER_ICONS := { "character": "character", "weapon": "weapon", "part": "tower" }
 const BANNER_FONTS: Array[int] = [22, 19, 16, 14]
-const FRAME_PAD := 12
+const FRAME_PAD := 7
 const TITLE_FONTS: Array[int] = [40, 34, 28]
 const NAME_FONTS: Array[int] = [30, 26, 22, 18]
-const PULL_HEIGHT := 116.0
+const PULL_HEIGHT := 102.0
 const PRICE_ICON := 30.0
 const RATES_HEIGHT := 50.0
 const RATES_WIDTH := 168.0
@@ -51,6 +51,7 @@ var _waiting := false
 var _last_ok := false
 ## 첫 화면 ↔ 무대를 밀어서 바꿀지 (테스트 · 증거 도구는 꺼서 바로 바꾼다)
 var animate_switch := true
+var _transition: Tween
 var _rng := RandomNumberGenerator.new()
 var _dots: Dictionary = {}
 var _banner_labels: Dictionary = {}
@@ -79,7 +80,7 @@ func _ready() -> void:
 	col.set_anchors_preset(Control.PRESET_FULL_RECT)
 	col.offset_left = SIDE
 	col.offset_right = -SIDE
-	col.offset_top = 12
+	col.offset_top = 2
 	col.offset_bottom = -10
 	col.add_theme_constant_override("separation", 12)
 	add_child(col)
@@ -88,8 +89,8 @@ func _ready() -> void:
 	add_child(home)
 	home.offset_left = SIDE
 	home.offset_right = -SIDE
-	home.offset_top = 12
-	home.offset_bottom = -10
+	home.offset_top = 0
+	home.offset_bottom = 0
 	home.pool_picked.connect(open_pool)
 	col.add_child(_build_banners())
 	col.add_child(_build_frame())
@@ -136,6 +137,8 @@ func _on_shown() -> void:
 
 
 func _switch(to: Control, from: Control, side: float, animate: bool) -> void:
+	if _transition != null and _transition.is_valid():
+		_transition.kill()
 	from.visible = false
 	to.visible = true
 	to.modulate.a = 1.0
@@ -145,9 +148,9 @@ func _switch(to: Control, from: Control, side: float, animate: bool) -> void:
 	var rest := to.position.x
 	to.position.x = rest + SWITCH_PX * side
 	to.modulate.a = 0.0
-	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(to, "position:x", rest, SWITCH_SEC)
-	tw.tween_property(to, "modulate:a", 1.0, SWITCH_SEC)
+	_transition = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_transition.tween_property(to, "position:x", rest, SWITCH_SEC)
+	_transition.tween_property(to, "modulate:a", 1.0, SWITCH_SEC)
 
 
 func select_pool(id: String) -> void:
@@ -260,10 +263,7 @@ func _build_back() -> Button:
 	back_button = Button.new()
 	back_button.custom_minimum_size = Vector2(BACK_WIDTH, 0)
 	back_button.focus_mode = Control.FOCUS_NONE
-	var flat := UiTheme.box(Color(0.12, 0.11, 0.14), UiTheme.PANEL_EDGE, 3, 0, 12)
-	for state: String in ["normal", "hover"]:
-		back_button.add_theme_stylebox_override(state, UiTheme.skin_or("tab_cell", flat))
-	back_button.add_theme_stylebox_override("pressed", UiTheme.pressed_skin("tab_cell", flat))
+	ShopSkin.action(back_button, 22, true)
 	back_button.pressed.connect(show_home)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -302,7 +302,7 @@ func _dot() -> Panel:
 func _build_frame() -> Control:
 	var frame := PanelContainer.new()
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var look := UiTheme.skin_or("tab_cell", UiTheme.box(Color(0.1, 0.1, 0.22), UiTheme.GOLD_DARK, 4, 0, 14))
+	var look := UiTheme.box(ShopSkin.INK, Color("d1ab6f"), 2, 0, 14)
 	look.set_content_margin_all(FRAME_PAD)
 	frame.add_theme_stylebox_override("panel", look)
 	var inner := Control.new()
@@ -337,9 +337,7 @@ func _build_frame() -> Control:
 	rates_button.offset_right = -14.0
 	rates_button.offset_top = 14.0
 	rates_button.offset_bottom = 14.0 + RATES_HEIGHT
-	for state: String in ["normal", "hover", "pressed"]:
-		rates_button.add_theme_stylebox_override(state, UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.5), UiTheme.PANEL_EDGE, 2, 6, 24),
-				UiTheme.PRESSED_TINT if state == "pressed" else Color.WHITE))
+	ShopSkin.action(rates_button, UiTheme.SMALL_SIZE, true)
 	rates_button.pressed.connect(open_rates)
 	inner.add_child(rates_button)
 	var foot := VBoxContainer.new()
@@ -378,7 +376,7 @@ func _build_pull_row() -> Control:
 	row.add_theme_constant_override("separation", 14)
 	one_button = UiTheme.button("", PULL_HEIGHT)
 	one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	one_button.focus_mode = Control.FOCUS_NONE
+	ShopSkin.action(one_button, UiTheme.FONT_SIZE, true)
 	one_button.pressed.connect(pull.bind(1))
 	row.add_child(one_button)
 	_one_face = price_face(one_button, false)
@@ -388,7 +386,7 @@ func _build_pull_row() -> Control:
 	ten_button = UiTheme.button("", PULL_HEIGHT)
 	ten_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ten_button.focus_mode = Control.FOCUS_NONE
-	UiTheme.primary(ten_button)
+	ShopSkin.action(ten_button)
 	ten_button.pressed.connect(func() -> void: pull(Gacha.ten_count()))
 	row.add_child(ten_button)
 	_ten_face = price_face(ten_button, true)
@@ -486,13 +484,14 @@ func _refresh() -> void:
 	for id: String in banner_buttons:
 		var on := id == _pool
 		var cell: Button = banner_buttons[id]
-		var flat := UiTheme.box(Color(0.2, 0.18, 0.22) if on else Color(0.12, 0.11, 0.14), UiTheme.GOLD if on else UiTheme.PANEL_EDGE, 4 if on else 3, 0, 12)
-		for state: String in ["normal", "hover"]:
-			cell.add_theme_stylebox_override(state, UiTheme.skin_or("tab_cell_active" if on else "tab_cell", flat))
-		cell.add_theme_stylebox_override("pressed", UiTheme.skin_or("tab_cell_active", flat) if on else UiTheme.pressed_skin("tab_cell", flat))
+		var base := Color("4b3b29") if on else Color("1a2a45")
+		var edge := ShopSkin.GOLD if on else Color("586886")
+		cell.add_theme_stylebox_override("normal", UiTheme.box(base, edge, 2, 0, 14))
+		cell.add_theme_stylebox_override("hover", UiTheme.box(base.lightened(0.08), edge, 2, 0, 14))
+		cell.add_theme_stylebox_override("pressed", UiTheme.box(base.darkened(0.15), ShopSkin.GOLD, 2, 0, 14))
 		var label: Label = _banner_labels[id]
-		label.add_theme_color_override("font_color", UiTheme.INK if on else UiTheme.TEXT)
-		label.add_theme_constant_override("outline_size", 0 if on else 6)
+		label.add_theme_color_override("font_color", ShopSkin.GOLD if on else ShopSkin.MUTED)
+		label.add_theme_constant_override("outline_size", 2)
 		_fit_banner(id)
 		(_dots[id] as Panel).visible = Gacha.free_ready(id)
 	_refresh_featured()

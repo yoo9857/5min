@@ -673,3 +673,50 @@ describe("친구 초대", () => {
 	});
 });
 
+describe("무한 모드", () => {
+	const start = (token: string) => h.call("POST", "/v1/battle/start", token, { mode: "endless" });
+
+	test("1-10 을 깨기 전에는 locked, 개발 서버는 열림", async () => {
+		const { token } = await h.login();
+		assert.equal((await start(token)).body.error, "locked");
+		const dev = await harness({ devUnlock: true });
+		try {
+			const d = await dev.login();
+			assert.equal((await dev.call("POST", "/v1/battle/start", d.token, { mode: "endless" })).status, 200);
+		} finally {
+			await dev.close();
+		}
+	});
+
+	test("5분을 넘는 보고도 받고, 승리는 없고, 기록 · 역대 랭킹 · 이야기 최고와 따로", async () => {
+		const dev = await harness({ devUnlock: true });
+		try {
+			const { token } = await dev.login();
+			const run = await dev.call("POST", "/v1/battle/start", token, { mode: "endless" });
+			dev.clock.now = new Date(dev.clock.now.getTime() + 700_000);
+			const cheat = await dev.call("POST", "/v1/battle/report", token, {
+				request_id: requestId(), battle_id: run.body.battle_id, victory: true, survived_sec: 690, kills: 900, gold_earned: 900, circle_ratio: 0,
+			});
+			assert.equal(cheat.body.error, "implausible", "무한 모드에는 승리가 없다");
+			const ok = await dev.call("POST", "/v1/battle/report", token, {
+				request_id: requestId(), battle_id: run.body.battle_id, victory: false, survived_sec: 690, kills: 900, gold_earned: 900, circle_ratio: 0,
+			});
+			assert.equal(ok.status, 200);
+			assert.equal(ok.body.ring, 12);
+			assert.equal(ok.body.new_record, true);
+			assert.deepEqual(ok.body.state.endless, { best_sec: 690, best_ring: 12, plays: 1 });
+			assert.equal(ok.body.state.stats.best_sec, 0, "이야기 '가장 오래 버틴 시간' 에는 섞지 않는다");
+			const board = await dev.call("GET", "/v1/ranking?board=endless_best", token);
+			assert.equal(board.body.me.score, 690);
+			const fast = await dev.call("POST", "/v1/battle/start", token, { mode: "endless" });
+			dev.clock.now = new Date(dev.clock.now.getTime() + 60_000);
+			const tooFast = await dev.call("POST", "/v1/battle/report", token, {
+				request_id: requestId(), battle_id: fast.body.battle_id, victory: false, survived_sec: 1200, kills: 10, gold_earned: 10, circle_ratio: 0,
+			});
+			assert.equal(tooFast.body.error, "implausible", "실제로 흐른 시간보다 오래 버틸 수 없다");
+		} finally {
+			await dev.close();
+		}
+	});
+});
+

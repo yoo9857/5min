@@ -22,15 +22,8 @@ const TABS: Array[Dictionary] = [
 	{ "id": "gacha", "label": "nav.gacha" },
 ]
 const TOP_BAR_HEIGHT := 92.0
-const NAV_HEIGHT := 150.0
-const NAV_GAP := 6
-const NAV_ICON := 78.0
-const NAV_ACTIVE_SCALE := 1.3
-const NAV_ACTIVE_RAISE := 22.0
-const NAV_LABEL_HEIGHT := 34.0
-const NAV_DOT := 22.0
-const NAV_BACK := Color(0.08, 0.07, 0.09)
-const NAV_IDLE_TINT := Color(0.62, 0.6, 0.66)
+const NavBar := preload("res://game/app/lobby_nav.gd")
+const NAV_HEIGHT := NavBar.BAR_HEIGHT
 const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
 const CHIP_ICON := 30.0
@@ -54,6 +47,8 @@ const LANGUAGE_COLUMNS := 2
 var _params: Dictionary = {}
 var _pages: Dictionary = {}
 var _nav: Dictionary = {}
+var _nav_bar: NavBar
+var _page_tween: Tween
 var _tab := ""
 var _battle_page: BattlePage
 var _tower_page: TowerPage
@@ -214,6 +209,7 @@ func _on_server_state() -> void:
 	if not _battle_page.stage_map.is_celebrating():
 		_battle_page.refresh()
 	_shop_page.refresh()
+	_character_page.refresh_look()
 	_refresh_gacha_badge()
 	_refresh_attendance_dot()
 	_attendance.refresh()
@@ -321,12 +317,16 @@ func select_tab(id: String, animate: bool = true) -> void:
 	if not _pages.has(id):
 		GameLog.warn(TAG, "없는 탭 '%s' → %s" % [id, HOME_TAB])
 		id = HOME_TAB
-	if id == _tab:
+	if id == _tab and animate:
+		_nav_bar.select(id, true)
 		return
 	var from := _tab_index(_tab)
 	var to := _tab_index(id)
+	if _page_tween != null and _page_tween.is_valid():
+		_page_tween.kill()
+	if id != _tab:
+		Router.set_param("tab", id)
 	_tab = id
-	Router.set_param("tab", id)
 	for key: String in _pages:
 		var page: Control = _pages[key]
 		page.visible = key == id
@@ -336,10 +336,10 @@ func select_tab(id: String, animate: bool = true) -> void:
 		var page: Control = _pages[id]
 		page.position.x = PAGE_SLIDE_PX * signf(to - from)
 		page.modulate.a = 0.0
-		var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw.tween_property(page, "position:x", 0.0, PAGE_SLIDE_SEC)
-		tw.tween_property(page, "modulate:a", 1.0, PAGE_SLIDE_SEC)
-	_refresh_nav()
+		_page_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_page_tween.tween_property(page, "position:x", 0.0, PAGE_SLIDE_SEC)
+		_page_tween.tween_property(page, "modulate:a", 1.0, PAGE_SLIDE_SEC)
+	_nav_bar.select(id, animate and from >= 0)
 
 
 func _tab_index(id: String) -> int:
@@ -352,6 +352,10 @@ func _tab_index(id: String) -> int:
 func _build_pages() -> void:
 	_character_page = CharacterPage.new()
 	_character_page.class_selected.connect(_select_class)
+	_character_page.summon_requested.connect(func() -> void:
+		select_tab("gacha")
+		_shop_page.show_section("gacha")
+		_gacha_page.open_pool("character"))
 	_character_page.notice_requested.connect(show_notice)
 	_battle_page = BattlePage.new()
 	_battle_page.start_requested.connect(_on_start)
@@ -362,6 +366,7 @@ func _build_pages() -> void:
 	_battle_page.event_requested.connect(open_events)
 	_battle_page.invite_requested.connect(open_invite)
 	_battle_page.mail_requested.connect(open_mail)
+	_battle_page.endless_requested.connect(start_endless)
 	_tower_page = TowerPage.new()
 	_weapon_page = WeaponPage.new()
 	_weapon_page.weapon_equipped.connect(_on_weapon_equipped)
@@ -380,59 +385,11 @@ func _build_pages() -> void:
 	_gacha_page.free_changed.connect(_refresh_gacha_badge)
 
 
-## 하단 탭바: 다섯 칸을 같은 너비로 나눈 돌 칸. 고른 칸은 금테 칸 그림(tab_cell_active)으로 밝아지고 아이콘이 커지며 위로
-## 솟고 이름이 붙는다. 나머지 칸은 어두운 칸(tab_cell)에 아이콘만 흐리게. 칸마다 빨간 알림 점을 켤 수 있다.
 func _build_nav() -> void:
-	var back := ColorRect.new()
-	back.color = NAV_BACK
-	back.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	back.offset_top = -(float(_safe["bottom"]) + NAV_HEIGHT)
-	back.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(back)
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = NAV_GAP
-	row.offset_right = -NAV_GAP
-	row.offset_top = NAV_GAP
-	row.offset_bottom = -(float(_safe["bottom"]) + NAV_GAP)
-	row.add_theme_constant_override("separation", NAV_GAP)
-	back.add_child(row)
-	for tab: Dictionary in TABS:
-		var id: String = tab["id"]
-		var cell := Button.new()
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cell.focus_mode = Control.FOCUS_NONE
-		cell.clip_contents = false
-		cell.pressed.connect(select_tab.bind(id))
-		row.add_child(cell)
-		var icon := IconView.create(id, NAV_ICON, Color.WHITE)
-		cell.add_child(icon)
-		var label := UiTheme.label(T.t(str(tab["label"])), UiTheme.SMALL_SIZE, UiTheme.GOLD)
-		label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		label.offset_top = -NAV_LABEL_HEIGHT
-		label.offset_bottom = -6
-		cell.add_child(label)
-		var dot := Panel.new()
-		dot.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.DANGER, UiTheme.INK, 3, 0, int(NAV_DOT)))
-		dot.size = Vector2(NAV_DOT, NAV_DOT)
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.visible = false
-		cell.add_child(dot)
-		cell.resized.connect(_place_nav_cell.bind(id))
-		_nav[id] = { "cell": cell, "icon": icon, "label": label, "dot": dot }
-
-
-func _place_nav_cell(id: String) -> void:
-	var n: Dictionary = _nav[id]
-	var cell: Button = n["cell"]
-	var icon: IconView = n["icon"]
-	var on := id == _tab
-	var s := NAV_ICON * (NAV_ACTIVE_SCALE if on else 1.0)
-	icon.size = Vector2(s, s)
-	var y := (cell.size.y - s) * 0.5 - (NAV_ACTIVE_RAISE if on else 0.0)
-	icon.position = Vector2((cell.size.x - s) * 0.5, y)
-	(n["dot"] as Panel).position = Vector2(cell.size.x - NAV_DOT - 4, 4)
+	_nav_bar = NavBar.new()
+	_nav_bar.setup(TABS, _safe, select_tab)
+	_nav = _nav_bar.cells
+	add_child(_nav_bar)
 
 
 ## 칸 하나에 알림 점 켜기/끄기 (새 보상·무료 뽑기 등 확인할 것이 있을 때)
@@ -450,31 +407,19 @@ func tab_badge(id: String) -> bool:
 	return _nav.has(id) and ((_nav[id] as Dictionary)["dot"] as Panel).visible
 
 
-func _refresh_nav() -> void:
-	for id: String in _nav:
-		var n: Dictionary = _nav[id]
-		var on := id == _tab
-		var cell: Button = n["cell"]
-		var flat := UiTheme.box(Color(0.22, 0.2, 0.24) if on else Color(0.13, 0.12, 0.15), UiTheme.GOLD if on else Color(0.3, 0.29, 0.33), 3, 0, 10)
-		var look := UiTheme.skin_or("tab_cell_active" if on else "tab_cell", flat)
-		for state: String in ["normal", "hover", "pressed", "focus"]:
-			cell.add_theme_stylebox_override(state, look)
-		(n["icon"] as IconView).modulate = Color.WHITE if on else NAV_IDLE_TINT
-		(n["label"] as Label).visible = on
-		_place_nav_cell(id)
-
-
 func _build_top_bar() -> void:
+	var rail := ShopSkin.panel(Color("10172cf5"), Color("95764a"), 0, 1)
+	ShopSkin.place(self, rail, -1, -1, 1, float(_safe["top"]) + TOP_BAR_HEIGHT, Rect2(0, 0, 1, 0))
 	var bar := HBoxContainer.new()
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	bar.offset_left = 20
 	bar.offset_right = -20
-	bar.offset_top = float(_safe["top"]) + 14
-	bar.offset_bottom = bar.offset_top + TOP_BAR_HEIGHT - 20
+	bar.offset_top = float(_safe["top"]) + 13
+	bar.offset_bottom = bar.offset_top + TOP_BAR_HEIGHT - 26
 	bar.add_theme_constant_override("separation", 8)
 	add_child(bar)
 	var badge := PanelContainer.new()
-	var badge_style := UiTheme.skin_or("chip", UiTheme.box(UiTheme.PANEL, UiTheme.PANEL_EDGE, 3, 8, 36))
+	var badge_style := UiTheme.box(Color("1f2c48"), Color("a78960"), 2, 8, 16)
 	badge_style.set_content_margin_all(8)
 	badge_style.content_margin_left = CHIP_PAD_X
 	badge_style.content_margin_right = CHIP_PAD_X
@@ -488,6 +433,7 @@ func _build_top_bar() -> void:
 	_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	badge_row.add_child(_avatar)
 	_progress_label = UiTheme.label(badge_text(), UiTheme.SMALL_SIZE)
+	_progress_label.add_theme_constant_override("outline_size", 2)
 	_progress_label.clip_text = true
 	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_progress_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -502,6 +448,7 @@ func _build_top_bar() -> void:
 	_coin_label = _currency_chip(bar, "coin", UiTheme.GOLD)
 	_gem_label = _currency_chip(bar, "gem", Color(0.95, 0.5, 1.0))
 	var gear := UiTheme.button(T.t("top.settings"), 56)
+	ShopSkin.action(gear, UiTheme.SMALL_SIZE, true)
 	gear.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
 	var gear_text := gear.get_theme_font("font").get_string_size(gear.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.SMALL_SIZE).x
 	gear.custom_minimum_size = Vector2(maxf(GEAR_MIN_WIDTH, gear_text + GEAR_PAD_X * 2.0), 56)
@@ -513,9 +460,9 @@ func _build_top_bar() -> void:
 func _currency_chip(bar: HBoxContainer, kind: String, color: Color) -> Label:
 	var chip := Button.new()
 	chip.focus_mode = Control.FOCUS_NONE
-	chip.add_theme_stylebox_override("normal", UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.45), UiTheme.PANEL_EDGE, 2, 6, 28)))
-	chip.add_theme_stylebox_override("hover", UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.55), color, 2, 6, 28), UiTheme.HOVER_TINT))
-	chip.add_theme_stylebox_override("pressed", UiTheme.skin_or("chip", UiTheme.box(Color(0, 0, 0, 0.65), color, 2, 6, 28), UiTheme.PRESSED_TINT))
+	chip.add_theme_stylebox_override("normal", UiTheme.box(Color("1a2540"), Color("53607a"), 2, 6, 16))
+	chip.add_theme_stylebox_override("hover", UiTheme.box(Color("263758"), color, 2, 6, 16))
+	chip.add_theme_stylebox_override("pressed", UiTheme.box(Color("101731"), color, 2, 6, 16))
 	chip.pressed.connect(open_currency_shop)
 	bar.add_child(chip)
 	var row := HBoxContainer.new()
@@ -525,10 +472,11 @@ func _currency_chip(bar: HBoxContainer, kind: String, color: Color) -> Label:
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(row)
-	var icon := IconView.create(kind, CHIP_ICON, color)
+	var icon := IconView.create(kind, CHIP_ICON, Color.WHITE, false)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
 	var amount := UiTheme.label("0", UiTheme.SMALL_SIZE)
+	amount.add_theme_constant_override("outline_size", 2)
 	amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(amount)
 	row.add_child(UiTheme.label("+", UiTheme.FONT_SIZE, color))
@@ -767,19 +715,30 @@ func _on_reset_pressed(button: Button) -> void:
 
 
 func _select_class(id: String) -> void:
-	if not GameDB.classes.has(id):
+	if not GameDB.classes.has(id) or not Profile.has("character", id):
 		return
+	if id != str(Profile.data.get("selected_class", "")):
+		Profile.select_class(id)
 	_character_page.mark_selected(id)
 	_battle_page.show_hero(id)
 	_weapon_page.refresh()
 	_refresh_avatar(id)
-	if id != str(Profile.data.get("selected_class", "")):
-		Profile.select_class(id)
 
 
 func _on_weapon_equipped(_class_id: String, _weapon_id: String) -> void:
 	_character_page.refresh_look()
 	_battle_page.show_hero(Profile.selected_class())
+
+
+## 지도 옆 [무한 모드]: 열렸으면 「긴 밤」 시작, 아니면 무엇을 깨야 하는지
+func start_endless() -> void:
+	if not EndlessPlan.unlocked():
+		show_notice(T.t("endless.locked", [GameDB.stage_code(str(GameDB.bal("endless.unlock_stage", "")))]))
+		return
+	var id := Profile.selected_class()
+	if id == "" or Router.busy:
+		return
+	Router.goto(Routes.BATTLE, { "class_id": id, "mode": EndlessPlan.MODE })
 
 
 func _on_start() -> void:
@@ -819,7 +778,9 @@ func is_settings_open() -> bool:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST or _settings == null:
 		return
-	if _settings.visible:
+	if _character_page != null and _character_page.art_open():
+		_character_page.close_art()
+	elif _settings.visible:
 		_settings.visible = false
 	elif _tab != HOME_TAB:
 		select_tab(HOME_TAB)

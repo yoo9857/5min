@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"events": {},
 	"mail": { "items": [], "next_id": 1, "welcomed": false },
 	"mail_unclaimed": 0,
+	"endless": { "best_sec": 0.0, "best_ring": 0, "plays": 0 },
 	"heroes": {},
 	"hero_deck": [],
 	"weapons": {},
@@ -249,7 +250,8 @@ func record_battle(victory: bool, summary: Dictionary) -> void:
 	var s: Dictionary = data["stats"]
 	s["plays"] = int(s["plays"]) + 1
 	s["wins"] = int(s["wins"]) + (1 if victory else 0)
-	s["best_sec"] = maxf(float(s["best_sec"]), float(summary.get("survived_sec", 0.0)))
+	if str(summary.get("mode", "")) != EndlessPlan.MODE:
+		s["best_sec"] = maxf(float(s["best_sec"]), float(summary.get("survived_sec", 0.0)))
 	s["total_kills"] = int(s["total_kills"]) + int(summary.get("kills", 0))
 	s["total_gold"] = int(s["total_gold"]) + int(summary.get("gold_earned", 0))
 	_add_currency("coins", int(summary.get("gold_earned", 0)))
@@ -790,6 +792,34 @@ func events_claimable() -> bool:
 	return events_open().any(func(id: String) -> bool: return event_claimable(id))
 
 
+## 무한 모드 기록: 가장 오래 버틴 초 · 가장 높은 고리 · 판 수 (이야기의 "가장 오래 버틴 시간"과 따로)
+func endless_best_sec() -> float:
+	return float(_endless().get("best_sec", 0.0))
+
+
+func endless_best_ring() -> int:
+	return int(_endless().get("best_ring", 0))
+
+
+## 무한 모드 한 판을 적는다 → { best_sec, best_ring, new_record }. 화면은 Backend.report_battle 로
+func record_endless(summary: Dictionary) -> Dictionary:
+	var book := _endless()
+	var sec := float(summary.get("survived_sec", 0.0))
+	var reached := int(summary.get("ring", EndlessPlan.ring_at(sec)))
+	var fresh := sec > endless_best_sec()
+	book["best_sec"] = maxf(endless_best_sec(), sec)
+	book["best_ring"] = maxi(endless_best_ring(), reached)
+	book["plays"] = int(book.get("plays", 0)) + 1
+	save_now()
+	return { "best_sec": endless_best_sec(), "best_ring": endless_best_ring(), "new_record": fresh }
+
+
+func _endless() -> Dictionary:
+	if not (data.get("endless") is Dictionary):
+		data["endless"] = { "best_sec": 0.0, "best_ring": 0, "plays": 0 }
+	return data["endless"]
+
+
 ## 우편: 받지 않은 우편 수 (http = 서버가 상태에 담아 준 수, local = 이 기기의 우편함) — 배지의 빨간 점
 func mail_unclaimed() -> int:
 	return int(data.get("mail_unclaimed", 0))
@@ -945,6 +975,9 @@ func apply_server_state(state: Dictionary) -> void:
 		data["shop"] = { "bought": _whole(server_shop.get("bought", {})), "perks": (server_shop.get("perks", []) as Array).duplicate() }
 	if state.get("stats") is Dictionary:
 		data["stats"] = (state["stats"] as Dictionary).duplicate(true)
+	if state.get("endless") is Dictionary:
+		var server_endless: Dictionary = state["endless"]
+		data["endless"] = { "best_sec": float(server_endless.get("best_sec", 0.0)), "best_ring": int(server_endless.get("best_ring", 0)), "plays": int(server_endless.get("plays", 0)) }
 	if state.has("mail_unclaimed"):
 		data["mail_unclaimed"] = int(state["mail_unclaimed"])
 	if state.get("events") is Dictionary:

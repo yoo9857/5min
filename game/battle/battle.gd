@@ -29,6 +29,10 @@ var state: State = State.CLASS_SELECT
 var elapsed := 0.0
 var duration := 300.0
 var kills := 0
+## "story"(이야기 · 5분) 또는 EndlessPlan.MODE(무한 모드 「긴 밤」 — 끝이 없고 고리마다 강해진다)
+var mode := "story"
+## 무한 모드: 지금 켜진 고리 (1 부터)
+var ring := 1
 
 var _world: Node3D
 var _circle: MagicCircle
@@ -68,13 +72,20 @@ const SUN_COLOR := Color(1.0, 0.93, 0.8)
 const SUN_ENERGY := 1.15
 const CAMERA_FOV := 52.0
 const VIGNETTE_SHADER := "res://game/battle/vignette.gdshader"
+## 무한 모드 마법진 빛의 최대 (1.0 이면 귀환문이 열린다)
+const ENDLESS_CHARGE_MAX := 0.999
 
 
 func enter(params: Dictionary) -> void:
 	_route_params = params
-	stage_id = str(params.get("stage_id", ""))
+	mode = EndlessPlan.MODE if str(params.get("mode", "")) == EndlessPlan.MODE else "story"
+	stage_id = "" if endless() else str(params.get("stage_id", ""))
 	if not GameDB.stages.has(stage_id):
 		stage_id = ""
+
+
+func endless() -> bool:
+	return mode == EndlessPlan.MODE
 
 
 ## 마법진을 만드는 순간 보내는 첫 체력 신호부터 HUD가 받는다.
@@ -82,6 +93,7 @@ func _ready() -> void:
 	duration = float(GameDB.bal("battle_duration_sec", 300.0))
 	Engine.time_scale = speed_scale()
 	_hud = Hud.new()
+	_hud.endless = endless()
 	add_child(_hud)
 	_build_stage()
 	_hud.class_chosen.connect(_start_battle)
@@ -110,16 +122,34 @@ func _process(delta: float) -> void:
 	if state != State.RUNNING:
 		return
 	elapsed += delta
-	var remaining := maxf(0.0, duration - elapsed)
-	_circle.set_charge(elapsed / maxf(duration, 0.01))
-	Events.time_changed.emit(remaining, duration)
+	if endless():
+		_tick_endless()
+	else:
+		var remaining := maxf(0.0, duration - elapsed)
+		_circle.set_charge(elapsed / maxf(duration, 0.01))
+		Events.time_changed.emit(remaining, duration)
+		if remaining <= 0.0:
+			_spawner.update(elapsed)
+			_end(true, T.t("battle.stone_ready"))
+			return
 	_spawner.update(elapsed)
 	if _supplies.update(elapsed) > 0:
 		_offer_upgrade()
 	_update_build_preview()
 	_follow_camera(delta)
-	if remaining <= 0.0:
-		_end(true, T.t("battle.stone_ready"))
+
+
+## 무한 모드 한 프레임: 고리가 바뀌면 그다음 고리 시간표를 스포너에 미리 (관문 예고가 고리 시작 전에 뜨게).
+## 마법진의 빛 고리는 게임 고리 하나에 하나씩 켜지고 다섯 개(보스 주기)마다 처음부터 — 끝까지 차지 않아 귀환문은 열리지 않는다
+func _tick_endless() -> void:
+	var now := EndlessPlan.ring_at(elapsed)
+	if now > ring:
+		ring = now
+		_spawner.append(EndlessPlan.entries(ring + 1))
+		Events.ring_started.emit(ring)
+	var cycle := EndlessPlan.ring_sec() * float(MagicCircle.RINGS)
+	_circle.set_charge(minf(ENDLESS_CHARGE_MAX, fmod(elapsed, cycle) / cycle))
+	Events.endless_changed.emit(elapsed, ring, EndlessPlan.ring_left(elapsed))
 
 
 
@@ -221,7 +251,7 @@ func _start_battle(class_id: String) -> void:
 		return
 	_hud.close_modal()
 	_class_id = class_id
-	Backend.start_battle(stage_id)
+	Backend.start_battle(stage_id, mode)
 	var max_monsters := int(GameDB.bal("max_monsters", 200))
 
 	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, 40)
@@ -244,14 +274,18 @@ func _start_battle(class_id: String) -> void:
 
 	_spawner = WaveSpawner.new()
 	add_child(_spawner)
-	_spawner.setup(GameDB.waves, _monster_pools, _layout, max_monsters,
-			float(GameDB.bal("hp_scale_per_5min", 1.0)), duration, GameDB.bal("march", {}))
+	if endless():
+		_spawner.setup(EndlessPlan.entries(1), _monster_pools, _layout, max_monsters, 0.0, duration, GameDB.bal("march", {}))
+		_spawner.append(EndlessPlan.entries(2))
+	else:
+		_spawner.setup(GameDB.waves, _monster_pools, _layout, max_monsters,
+				float(GameDB.bal("hp_scale_per_5min", 1.0)), duration, GameDB.bal("march", {}))
 	if stage_id != "":
 		var stage: Dictionary = GameDB.stages[stage_id]
 		_spawner.set_stage(float(stage["hp_mul"]), float(stage["rate_mul"]))
 		_hud.show_stage_title(stage_id)
 
-	_supplies = SupplySchedule.new(GameDB.bal("supply.at_sec", []), bool(GameDB.bal("supply.on_boss_kill", true)))
+	_supplies = SupplySchedule.new(EndlessPlan.supply_times() if endless() else GameDB.bal("supply.at_sec", []), bool(GameDB.bal("supply.on_boss_kill", true)))
 	_upgrades = UpgradeSystem.new(GameDB.upgrades)
 	_pause_on_upgrade = bool(GameDB.bal("supply.pause", true))
 
@@ -371,7 +405,7 @@ func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) 
 
 func _wave_monster_ids() -> Array:
 	var ids := []
-	for e: Dictionary in GameDB.waves:
+	for e: Dictionary in (GameDB.endless_waves if endless() else GameDB.waves):
 		if not (e["monster"] in ids):
 			ids.append(e["monster"])
 	return ids
@@ -430,7 +464,8 @@ func _end(victory: bool, reason: String) -> void:
 	_change_state(State.ENDED)
 	get_tree().paused = true
 	var summary := {
-		"survived_sec": minf(elapsed, duration),
+		"mode": mode,
+		"survived_sec": elapsed if endless() else minf(elapsed, duration),
 		"kills": kills,
 		"gold": _wallet.gold if _wallet else 0,
 		"gold_earned": _wallet.earned if _wallet else 0,
@@ -442,6 +477,10 @@ func _end(victory: bool, reason: String) -> void:
 		summary["circle_ratio"] = ratio
 		summary.merge(Profile.stage_outcome(stage_id, victory, stars_for(ratio)))
 		_cleared = stage_id if victory else ""
+	if endless():
+		summary["ring"] = ring
+		summary["best_before"] = Profile.endless_best_sec()
+		summary["new_record"] = elapsed > Profile.endless_best_sec()
 	GameLog.info(TAG, "전투 종료 victory=%s %s" % [victory, str(summary)])
 	Backend.report_battle(stage_id, victory, summary, _on_reported)
 	if victory and _circle != null and _circle.passage_open():
@@ -491,7 +530,7 @@ static func stars_for(circle_ratio: float) -> int:
 
 ## 같은 직업 · 같은 스테이지로 다시 (Router 가 일시정지를 풀고 장면을 새로 만든다)
 func _restart() -> void:
-	var params := { "stage_id": stage_id }
+	var params := { "stage_id": stage_id, "mode": mode }
 	if _class_id != "":
 		params["class_id"] = _class_id
 	Router.goto(Routes.BATTLE, params)

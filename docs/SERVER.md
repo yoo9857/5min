@@ -58,7 +58,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | ★ `POST /gacha/pull` | `{ pool, count }` (1 또는 ten_count) | `{ items: [{ item, rarity, pickup, new, count }], free, ticket }` |
 | ★ `POST /shop/buy` | `{ item_id, store, receipt? }` (store = test · google · apple) | `{ item_id }` |
 | ★ `POST /enhance` | `{ pool, item }` | `{ level }` |
-| `POST /battle/start` | `{ stage_id }` | `{ battle_id }` |
+| `POST /battle/start` | `{ stage_id, mode? }` (mode = `endless` 면 무한 모드: 1-10 을 깨야, `locked`) | `{ battle_id }` |
 | ★ `POST /battle/report` | `{ battle_id, victory, survived_sec, kills, gold_earned, circle_ratio }` | `{ stars, first_clear, reward, next }` |
 | ★ `POST /story/chest` | `{ chapter_id, index }` | `{ coins }` |
 | ★ `POST /daily/claim` | `{ mission_id }` | `{ coins, gems, tickets }` — 오늘 진행이 goal 이상 (`not_done` · `already`). 진행은 서버가 행동을 받아들일 때 센다 (뽑기 · 강화 · 전투 결과 · 출석) |
@@ -73,7 +73,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | ★ `POST /invite/redeem` | `{ code }` | `{ inviter }` — 두 사람에게 보상 우편, 초대한 사람의 누적 단계 우편 (`not_found` · `self` · `already` · `expired` · `device_used`) |
 | `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
 | `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` |
-| `GET /ranking?board=stars\|survival&limit=` | — | `{ top: [{ rank, nickname, score, me }], me: { rank, score } \| null }` |
+| `GET /ranking?board=stars\|survival\|endless_best&limit=` | — | `{ top: [{ rank, nickname, score, me }], me: { rank, score } \| null }` |
 | `DELETE /account` | `{ confirm: "DELETE" }` | `{ deleted }` — 플레이어와 지갑 · 보유 · 기록 · 장부 · 구매 기록을 모두 지운다 (스토어 정책) |
 
 **state** (게임 `Profile.data` 와 같은 키): `wallet{coins,gems}` · `gacha{owned,pity,free,tickets}` · `enhance{levels,spent}` · `story{stars,chests}` · `shop{bought,perks}` · `attendance{count,last_day}` · `daily{day,progress,claimed,chests}` · `events{<id>:{progress,claimed,login}}` · `mail_unclaimed` · `stats` · `nickname` · `loadout` · `day`.

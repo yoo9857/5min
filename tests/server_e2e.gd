@@ -129,6 +129,14 @@ func _run() -> void:
 	var named := await ask("set_nickname", ["끝까지용사"])
 	check(bool(named["ok"]), "닉네임 저장")
 
+	Backend.start_battle("", EndlessPlan.MODE)
+	var endless_wait := 0.0
+	var old_battle := http._battle_id
+	while http._battle_id == old_battle and endless_wait < 3.0:
+		await get_tree().process_frame
+		endless_wait += get_process_delta_time()
+	check(http._battle_id == "", "긴 밤: 1-10 을 깨기 전에는 서버가 무한 모드 시작을 막음")
+
 	var box := await ask("mail_list", [])
 	var welcome_mail := (box.get("mails", []) as Array).filter(func(m: Dictionary) -> bool: return str(m["kind"]) == "welcome")
 	check(bool(box["ok"]) and welcome_mail.size() == 1 and int((welcome_mail[0] as Dictionary)["expires"]) > int(Time.get_unix_time_from_system()), "우편함: 서버의 환영 선물 우편 (기한은 유닉스 초로)")

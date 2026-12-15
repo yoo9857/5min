@@ -120,7 +120,7 @@ def lint_signals():
 ## 화면이 직접 부르면 http 모드에서 서버를 건너뛰고 폰 안의 값만 바뀐다 (서버 값과 어긋남 · 조작 가능)
 SERVER_ONLY = ["Gacha.pull(", "Enhance.run(", "Profile.grant_purchase(", "Profile.record_stage(", "Profile.record_battle(",
                "Profile.claim_chest(", "Profile.spend(", "Profile.gain(", "Profile.add_tickets(", "Profile.set_enhance_level(",
-               "Profile.spend_dupes(", "Profile._add_currency(", "Profile.claim_attendance(", "Profile.claim_daily(", "Profile.claim_daily_chest(", "Profile.daily_bump(", "Profile.claim_event_mission(", "Profile.claim_event_login(", "Profile.claim_local_mail(", "Profile.claim_all_local_mail("]
+               "Profile.spend_dupes(", "Profile._add_currency(", "Profile.claim_attendance(", "Profile.claim_daily(", "Profile.claim_daily_chest(", "Profile.daily_bump(", "Profile.claim_event_mission(", "Profile.claim_event_login(", "Profile.claim_local_mail(", "Profile.claim_all_local_mail(", "Profile.record_endless("]
 SERVER_ONLY_OWNERS = {"game/net/local_backend.gd", "game/app/profile.gd", "game/progression/gacha.gd", "game/progression/enhance.gd"}
 
 

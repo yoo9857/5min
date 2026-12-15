@@ -1,15 +1,14 @@
 {
-	"total": 104,
+	"total": 95,
 	"files": {
 		"game/app/boot.gd": 11,
 		"game/app/lobby.gd": 1,
-		"game/app/pages/character_page.gd": 5,
 		"game/app/profile.gd": 2,
 		"game/battle/battle.gd": 19,
 		"game/battle/tower_builder.gd": 9,
 		"game/progression/hero_weapons.gd": 2,
 		"game/progression/tower_craft.gd": 2,
-		"game/ui/hud.gd": 51,
+		"game/ui/hud.gd": 47,
 		"game/ui/hud_wireframe.gd": 2
 	}
 }

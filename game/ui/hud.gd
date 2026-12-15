@@ -216,6 +216,8 @@ const STAT_FILL := Color(0, 0, 0, 0.32)
 const STAT_VALUE_FONT := 34
 const STAT_NAME_FONT := 20
 
+## 무한 모드: 고리 띠와 웨이브 띠가 이 안에 겹치면 한 줄로 (밀리초, 실제 시간)
+const RING_MERGE_MSEC := 600
 var _time_label: Label
 var _gold_label: Label
 var _boss_row: PanelContainer
@@ -278,6 +280,12 @@ var _deck_special := false
 var _swap_button: Button
 var _swap_tween: Tween
 var _wave_label: Label
+## 무한 모드 「긴 밤」 (battle 이 add_child 전에 정한다): 시간은 위로 세고 "고리 n" · 다음 고리까지 · 신기록 알림 · 결과 화면이 다르다
+var endless := false
+var _record_told := false
+var _ring_now := 1
+## 고리 띠를 띄운 때 (같은 때 웨이브 띠가 오면 한 줄로 합친다)
+var _ring_banner_msec := -100000
 var _gold := 0
 var _cast_bar: GaugeBar
 var _cast_name: Label
@@ -381,6 +389,8 @@ func _ready() -> void:
 	root.add_child(_wireframe)
 
 	Events.time_changed.connect(_on_time)
+	Events.endless_changed.connect(_on_endless)
+	Events.ring_started.connect(_on_ring)
 	Events.gold_changed.connect(_on_gold)
 	Events.build_failed.connect(func(message: String) -> void: _show_banner(message))
 	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: _show_banner("%s 설치!" % tower_id))
@@ -449,7 +459,7 @@ func _build_header(root: Control) -> void:
 	time_plate.offset_bottom = TIMER_TOP + TIMER_SIZE.y
 	_time_plate = time_plate
 	root.add_child(time_plate)
-	_time_label = _label("05:00", TIME_FONT)
+	_time_label = _label("00:00" if endless else "05:00", TIME_FONT)
 	time_plate.add_child(_time_label)
 	var right := HBoxContainer.new()
 	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -1185,7 +1195,8 @@ func _upgrade_card(card: Dictionary, auto_pick: bool) -> Button:
 
 func show_pause() -> void:
 	_open_modal("일시정지")
-	var status := _label("남은 시간 %s  ·  %s %s" % [_time_label.text, T.t("battle.stone"), _circle_pct.text], MODAL_NOTE_FONT)
+	var told := T.t("endless.pause_status", [_time_label.text, _ring_now]) if endless else T.t("battle.time_left", [_time_label.text])
+	var status := _label("%s  ·  %s %s" % [told, T.t("battle.stone"), _circle_pct.text], MODAL_NOTE_FONT)
 	status.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	_modal_box.add_child(status)
 	var resume := _modal_button("계속하기", "play", true)
@@ -1452,6 +1463,9 @@ func _divider(text: String) -> HBoxContainer:
 
 func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
 	_pending_cards = []
+	if str(summary.get("mode", "")) == EndlessPlan.MODE:
+		_endless_result(reason, summary)
+		return
 	var stage_id := str(summary.get("stage", ""))
 	var stage: Dictionary = GameDB.stages.get(stage_id, {})
 	var story_win := victory and not stage.is_empty()
@@ -1465,13 +1479,34 @@ func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> voi
 	var t := int(summary.get("survived_sec", 0))
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 12)
-	stats.add_child(_stat("버틴 시간", "%02d:%02d" % [t / 60, t % 60]))
-	stats.add_child(_stat("처치", str(summary.get("kills", 0))))
-	stats.add_child(_stat("번 골드", "%s G" % format_gold(int(summary.get("gold_earned", summary.get("gold", 0))))))
+	stats.add_child(_stat(T.t("result.time"), "%02d:%02d" % [t / 60, t % 60]))
+	stats.add_child(_stat(T.t("result.kills"), str(summary.get("kills", 0))))
+	stats.add_child(_stat(T.t("result.gold"), "%s G" % format_gold(int(summary.get("gold_earned", summary.get("gold", 0))))))
 	_modal_box.add_child(stats)
 	if story_win:
 		_add_story_result(summary)
 		return
+	_add_exit_buttons(true)
+
+
+## 무한 모드 결과: "긴 밤 · 고리 n" · 끝난 까닭 · 버틴 시간 · 처치 · 번 골드 · 신기록이면 금색 띠, 아니면 내 최고 · [다시] [로비]
+func _endless_result(reason: String, summary: Dictionary) -> void:
+	_open_modal(T.t("endless.result_title", [int(summary.get("ring", 1))]))
+	_modal_box.add_child(_label(reason, 24))
+	if bool(summary.get("new_record", false)):
+		var record := _label(T.t("endless.new_record"), 30)
+		record.add_theme_color_override("font_color", GOLD_COLOR)
+		_modal_box.add_child(record)
+	elif float(summary.get("best_before", 0.0)) > 0.0:
+		var best := _label(T.t("endless.best", [EndlessPlan.clock(float(summary["best_before"])), EndlessPlan.ring_at(float(summary["best_before"]))]), MODAL_NOTE_FONT)
+		best.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		_modal_box.add_child(best)
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 12)
+	stats.add_child(_stat(T.t("result.time"), EndlessPlan.clock(float(summary.get("survived_sec", 0.0)))))
+	stats.add_child(_stat(T.t("result.kills"), str(summary.get("kills", 0))))
+	stats.add_child(_stat(T.t("result.gold"), "%s G" % format_gold(int(summary.get("gold_earned", summary.get("gold", 0))))))
+	_modal_box.add_child(stats)
 	_add_exit_buttons(true)
 
 
@@ -1623,6 +1658,9 @@ func show_stage_title(id: String) -> void:
 
 
 func _on_wave_started(text: String) -> void:
+	if endless and Time.get_ticks_msec() - _ring_banner_msec < RING_MERGE_MSEC:
+		_show_banner("%s  ·  %s" % [T.t("endless.ring", [_ring_now]), text])
+		return
 	if _intro and _banner_t > 0.0:
 		_subtitle.text = text if _intro_gate.is_empty() else "%s   ·   %s" % [_intro_gate, text]
 		if _first_defense:
@@ -1718,6 +1756,27 @@ func _update_warnings(delta: float) -> void:
 		tag.modulate.a = minf(1.0, float(w["t"]) * 3.0)
 	if _gate_banner:
 		_band.visible = _banner_t > 0.0 and (offscreen or _minimap_big)
+
+
+## 무한 모드: 시간은 버틴 시간(위로), 웨이브 알림 줄은 "고리 n · 다음 고리까지", 내 최고를 처음 넘는 순간 "신기록!"
+func _on_endless(elapsed: float, ring: int, ring_left: float) -> void:
+	_ring_now = ring
+	_time_label.text = EndlessPlan.clock(elapsed)
+	_time_label.modulate = Color.WHITE
+	_wave_label.visible = true
+	var left := ceili(ring_left)
+	_wave_label.text = T.t("endless.status", [ring, "%d:%02d" % [left / 60, left % 60]])
+	_wave_label.add_theme_color_override("font_color", NOTICE_COLOR if left <= WAVE_SOON_SEC else UiTheme.TEXT)
+	var best := Profile.endless_best_sec()
+	if not _record_told and best > 0.0 and elapsed > best:
+		_record_told = true
+		_show_banner(T.t("endless.new_record"))
+
+
+func _on_ring(ring: int) -> void:
+	_ring_now = ring
+	_ring_banner_msec = Time.get_ticks_msec()
+	_show_banner(T.t("endless.ring", [ring]))
 
 
 func _on_time(remaining: float, total: float) -> void:

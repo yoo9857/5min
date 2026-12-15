@@ -159,6 +159,7 @@ tower.trait.chain,연쇄 +%d,Chain +%d,連鎖 +%d,连锁 +%d,%d = 더 맞는 적
 tower.trait.splash,폭발 %s칸,Blast %s,爆発 %sマス,爆炸 %s格,%s = 폭발 범위 (소수 한 자리)
 tower.trait.crit,치명 %s,Crit %s,会心 %s,暴击 %s,%s = 확률 (20%)
 tower.trait.slow,둔화 %s,Slow %s,鈍化 %s,减速 %s,%s = 비율 (35%)
+tower.trait.duration,둔화 시간 %s초,Slow time %ss,鈍化時間 %s秒,减速时间 %s秒,%s = 둔화 지속 시간
 tower.trait.ramp,광선 가속 %s,Beam ramp %s,ビーム加速 %s,光束加速 %s,%s = 비율 (18%)
 tower.combo,조합: %s,Combo: %s,コンボ: %s,组合: %s,%s = 조합 이름. 금색 배지
 tower.badge.combo,조합,Combo,コンボ,组合,격자 칸의 작은 꼬리표 (2~5글자)
@@ -202,6 +203,37 @@ gacha.result.again,한 번 더,Again,もう一度,再来一次,뽑기 결과 화
 gacha.skip,화면을 누르면 건너뛰어요,Tap to skip,タップでスキップ,点击跳过,뽑기 연출 중 화면 아래 안내
 gacha.close,닫기,Close,閉じる,关闭,확률 표 닫기 단추
 class.swordsman.name,검사,Swordsman,剣士,剑士,용사 이름 (classes.csv)
+collection.roster,용사 도감,Heroes,勇者図鑑,勇者图鉴,캐릭터 목록 이름
+collection.field,출전,Active,出撃,出战,카드에 표시
+collection.active,출전 중,In party,出撃中,已出战,현재 용사
+collection.choose,출전 용사로,Deploy,出撃する,选择出战,출전 용사 선택
+collection.compare,%s 대비,vs %s,%sと比較,与%s对比,현재 출전 용사와의 능력치 차이
+collection.equipped,장비 · 강화 적용,With gear & upgrades,装備・強化込み,含装备和强化,전투에서 적용되는 수치
+collection.unowned,미보유,Not owned,未所持,未拥有,아직 얻지 못한 용사
+collection.summon,용사 소환으로,Go to Summon,勇者召喚へ,前往勇者召唤,용사 소환 화면으로 이동
+collection.all,전체,All,全員,全部,용사 목록 전체
+collection.owned,보유,Owned,所持,已拥有,보유한 용사만
+collection.stats,능력치,Stats,能力値,属性,정보 전환
+collection.skills,스킬,Skills,スキル,技能,정보 전환
+collection.health,체력,Health,体力,生命,장착 및 강화 포함
+collection.speed,이동 속도,Speed,移動速度,移速,장착 및 강화 포함
+collection.interval,공격 간격,Interval,攻撃間隔,攻击间隔,공격 시간
+collection.seconds,%s초,%ss,%s秒,%s秒,간격
+collection.shots,투사체,Shots,発射数,弹数,기본 공격당 개수
+collection.gallery,원화 보기,Full art,イラスト,原画,큰 그림
+collection.prev,이전,Prev,前へ,上一张,이전 그림
+collection.next,다음,Next,次へ,下一张,다음 그림
+collection.pierce,관통,Pierce,貫通,穿透,관통하는 수
+collection.always,항상 적용,Always active,常時発動,持续生效,패시브
+collection.on.attacks,%d회 공격마다,Every %d attacks,攻撃%d回ごと,每攻击%d次,발동 조건
+collection.on.cooldown,%s초마다,Every %ss,%s秒ごと,每%s秒,발동 조건
+collection.on.low_hp,체력 %s 이하 · 재사용 %s초,HP %s or less · %ss cooldown,HP%s以下 · 再使用%s秒,生命≤%s · 冷却%s秒,발동 체력 비율·재사용 시간
+collection.fx.nova,주변 피해 · 공격력 %s,Area hit · %s ATK,周囲に攻撃力の%s,范围伤害 · 攻击力的%s,광역 피해
+collection.fx.strike,가까운 적 주변 · 공격력 %s,Nearest area · %s ATK,最寄りの敵周辺に攻撃力の%s,最近敌人周围 · 攻击力的%s,범위 피해
+collection.fx.volley,모든 방향으로 %d발,Fire %d shots in a ring,全方向に%d発,环形发射%d枚,총 투사체 수
+collection.fx.heal,최대 체력의 %s 회복,Restore %s max HP,最大HPの%sを回復,恢复最大生命的%s,회복량
+collection.fx.frost,주변 %s 둔화 · %s초,Slow nearby by %s for %ss,周囲を%s減速 · %s秒,周围减速%s · %s秒,둔화율·시간
+collection.fx.frenzy,공격 간격 %s 단축 · %s초,Attack interval -%s for %ss,攻撃間隔を%s短縮 · %s秒,攻击间隔缩短%s · %s秒,공격 간격 감소율·시간
 class.mage.name,마법사,Mage,魔法使い,法师,용사 이름 (classes.csv)
 weapon.training_sword.name,수련용 검,Training Sword,訓練用の剣,训练剑,무기 이름 (weapons.csv)
 weapon.oak_staff.name,참나무 지팡이,Oak Staff,オークの杖,橡木法杖,무기 이름 (weapons.csv)
@@ -431,6 +463,11 @@ shop.already,이미 구매한 상품이에요,Already purchased,購入済みの�
 shop.store_soon,결제는 곧 열려요!,Payments coming soon!,決済はまもなく開始！,支付即将开放！,테스트 결제를 끈 상태에서 구매 시도
 settings.battle_speed_x2,전투 2배속 (VIP),2x battle speed (VIP),バトル2倍速 (VIP),战斗2倍速 (VIP),설정 줄 — 2배속 혜택이 있을 때만 보임
 shop.tab.currency,재화,Currency,通貨,货币,상점 위 칩 (짧게)
+shop.head.tickets,뽑기권,Summon tickets,ガチャチケット,抽取券,스페셜 상품 묶음
+shop.head.chests,보물 상자,Treasure chests,宝箱,宝箱,스페셜 상품 묶음
+shop.limit,계정당 1회,Once per account,1アカウント1回,每个账号限购一次,한정 상품 구매 제한
+shop.total,총 %s,Total %s,合計 %s,共 %s,보너스를 포함한 보석 총량
+shop.review,구매 확인,Confirm purchase,購入の確認,确认购买,구매 확인창 제목
 shop.head.gems,보석,Gems,ジェム,宝石,[재화] 묶음 제목
 shop.head.coins,코인 (보석으로 구매),Coins (buy with gems),コイン（ジェムで購入）,金币（用宝石购买）,[재화] 묶음 제목
 shop.bonus,+%s 보너스,+%s bonus,+%s ボーナス,+%s 奖励,%s = 덤 보석 수
@@ -492,7 +529,7 @@ daily.chest_got,점수 상자! %s,Points chest! %s,ポイント宝箱！%s,积�
 daily.not_done,아직 다 하지 못했어요,Not finished yet,まだ達成していません,尚未完成,받기 실패
 daily.chest_locked,점수가 모자라요,Not enough points,ポイントが足りません,积分不足,상자 실패
 daily.already,이미 받았어요,Already claimed,受け取り済みです,已领取,받기 실패
-mission.attend.name,출석 체크 하기,Check in,出席チェックする,完成签到,미션 이름 (%d 없음)
+mission.attend.name,출석 %d회 하기,Check in %d time(s),%d回出席チェックする,累计签到%d次,%d = 출석 횟수
 mission.battles.name,전투 %d판 하기,Play %d battles,バトルを%d回プレイ,进行%d场战斗,%d = 판 수
 mission.win.name,전투에서 %d번 이기기,Win %d battle(s),バトルに%d回勝利,赢得%d场战斗,%d = 승리 수
 mission.kills.name,몬스터 %d마리 쓰러뜨리기,Defeat %d monsters,モンスターを%d体倒す,击倒%d只怪物,%d = 마리 수
@@ -564,7 +601,7 @@ part.weapon_bloom.desc,사거리는 짧지만 꽃이 넓게 터짐,Short reach w
 part.weapon_stargazer.name,별빛 망원경,Star Scope,星の望遠鏡,星光望远镜,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.weapon_stargazer.desc,느리지만 먼 곳에 강한 치명타,Slow long-range strikes with high critical chance,遠距離から大きな会心の一撃,远程重击，攻速慢且暴击率高,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.rune_wing.name,날개 룬,Wing Rune,翼のルーン,飞翼符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
-part.rune_wing.desc,조금 가볍게 더 멀리 더 자주,Lighter attacks gain speed and reach,威力を少し下げ速度と射程を強化,略降伤害，提高攻速与射程,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+part.rune_wing.desc,사거리와 연사 속도에 치명 확률까지 증가,More reach with faster attacks and criticals,射程と攻撃速度と会心率が上昇,提高射程、攻速与暴击率,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.rune_hourglass.name,모래시계 룬,Hourglass Rune,砂時計のルーン,沙漏符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.rune_hourglass.desc,둔화가 길게 남고 공격 간격도 단축,Lingering slow and shorter attack intervals,長く続く減速と攻撃間隔の短縮,延长减速，缩短攻击间隔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.rune_fork.name,갈래번개 룬,Forked Bolt Rune,枝雷のルーン,分岔雷符文,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
@@ -669,3 +706,18 @@ invite.err.self,내 코드는 등록할 수 없어요,You can't use your own cod
 invite.err.already,이미 초대 코드를 등록했어요,You've already entered a code,すでに招待コードを登録済みです,已经登记过邀请码,등록 실패
 invite.err.expired,가입한 지 오래되어 등록할 수 없어요,It's too long since you joined to enter a code,加入から時間が経ちすぎて登録できません,注册已久，无法登记,등록 실패
 invite.err.device,이 기기에서는 이미 초대 보상을 받았어요,This device has already received an invite reward,この端末ではすでに招待報酬を受け取っています,此设备已领取过邀请奖励,등록 실패
+endless.name,긴 밤,The Long Night,長い夜,漫漫长夜,무한 모드 이름
+endless.ring,고리 %d,Ring %d,リング %d,第%d环,%d = 새로 켜진 고리 (화면 가운데 띠)
+endless.status,고리 %d  ·  다음 고리까지 %s,Ring %d  ·  next in %s,リング %d  ·  次まで %s,第%d环  ·  下一环 %s,"%d = 지금 고리, %s = 0:23 (전투 위 알림 줄)"
+endless.boss,숲의 주인이 깨어났다!,The Forest Lord awakens!,森の主が目覚めた！,森林之主苏醒了！,5고리마다 보스 등장 띠
+endless.disaster,재앙의 밤!,Night of Calamity!,災いの夜！,灾厄之夜！,10고리마다 재앙 띠
+endless.new_record,신기록!,New record!,新記録！,新纪录！,내 최고를 넘는 순간 · 결과 화면
+endless.best,내 최고 %s · 고리 %d,Best %s · Ring %d,自己ベスト %s · リング %d,最佳 %s · 第%d环,"%s = 시간, %d = 고리 (결과 화면)"
+endless.result_title,긴 밤 · 고리 %d,The Long Night · Ring %d,長い夜 · リング %d,漫漫长夜 · 第%d环,%d = 다다른 고리 (결과 제목)
+endless.pause_status,버틴 시간 %s · 고리 %d,Survived %s · Ring %d,耐えた時間 %s · リング %d,坚持 %s · 第%d环,"%s = 시간, %d = 고리 (일시정지)"
+endless.locked,%s 를 깨면 긴 밤이 열려요,Clear %s to unlock The Long Night,%s をクリアすると長い夜が開きます,通关 %s 后开启漫漫长夜,%s = 열리는 스테이지 번호 (예 1-10)
+result.time,버틴 시간,Survived,耐えた時間,坚持时间,결과 화면 기록 칸 이름
+result.kills,처치,Kills,撃破,击倒,결과 화면 기록 칸 이름
+result.gold,번 골드,Gold earned,獲得ゴールド,获得金币,결과 화면 기록 칸 이름
+battle.time_left,남은 시간 %s,Time left %s,残り時間 %s,剩余时间 %s,%s = 00:00 (일시정지 창)
+ranking.endless_ring,가장 높은 고리,Highest ring,最高リング,最高环数,랭킹 창 무한 모드 기록 이름

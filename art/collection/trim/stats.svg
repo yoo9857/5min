@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2=".32" y2="1">
+      <stop stop-color="#fffbd3"/>
+      <stop offset=".3" stop-color="#ffcf3b"/>
+      <stop offset=".48" stop-color="#c5630b"/>
+      <stop offset=".68" stop-color="#ffdc5f"/>
+      <stop offset=".85" stop-color="#f58d10"/>
+      <stop offset="1" stop-color="#fff4a9"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#51eaff"/>
+      <stop offset=".38" stop-color="#167afe"/>
+      <stop offset=".7" stop-color="#1b39bf"/>
+      <stop offset="1" stop-color="#07144c"/>
+    </linearGradient>
+    <linearGradient id="ruby" x1=".25" y1="0" x2=".55" y2="1">
+      <stop stop-color="#ff997a"/>
+      <stop offset=".35" stop-color="#ff2741"/>
+      <stop offset=".63" stop-color="#ea0732"/>
+      <stop offset="1" stop-color="#850840"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round">
+    <path d="M64 5 Q84 20 119 22 C120 77 104 103 64 124 C24 103 8 77 9 22 Q44 20 64 5Z" fill="url(#gold)" stroke="#321411" stroke-width="6"/>
+    <path d="M10 23 Q44 20 64 6 L64 17 Q44 29 21 31Z" fill="#fff9ba"/>
+    <path d="M64 6 Q84 20 118 23 L107 31 Q83 28 64 17Z" fill="#ffb72a"/>
+    <path d="M64 122 L64 108 Q100 88 107 52 Q106 94 64 122Z" fill="#b64a0a"/>
+    <path d="M64 17 Q84 29 107 31 C106 75 93 94 64 110 C35 94 22 75 21 31 Q44 29 64 17Z" fill="url(#enamel)" stroke="#692709" stroke-width="5"/>
+    <path d="M64 20 Q84 32 104 33 Q103 81 64 107Z" fill="#0b206e" opacity=".53"/>
+    <path d="M25 34 Q44 32 64 21 L64 29 Q43 40 28 41 L32 64Z" fill="#9cfaff"/>
+    <path d="M64 108 Q37 92 30 68 L64 97 L96 73 Q87 94 64 108Z" fill="#36acff"/>
+    <path d="M64 93 C55 84 32 71 32 54 C32 37 51 31 64 46 C77 31 96 37 96 54 C96 71 73 84 64 93Z" fill="none" stroke="#230d37" stroke-width="10"/>
+    <path d="M64 93 C55 84 32 71 32 54 C32 37 51 31 64 46 C77 31 96 37 96 54 C96 71 73 84 64 93Z" fill="url(#ruby)" stroke="#ffe97e" stroke-width="5"/>
+    <path d="M64 89 L44 70 L62 76 L90 61 Q86 71 64 89Z" fill="#a4023f"/>
+    <path d="M64 50 Q76 35 89 46 L78 46 L65 58Z" fill="#ff746c"/>
+    <ellipse cx="47" cy="51" rx="8" ry="4" transform="rotate(-34 47 51)" fill="#fff5e4"/>
+    <path d="M22 6 L26 20 L40 23 L26 27 L22 43 L18 27 L4 23 L18 20Z" fill="#fff"/>
+    <path d="M104 63 L107 72 L117 75 L107 77 L104 88 L101 77 L92 75 L101 72Z" fill="#fff8cc"/>
+  </g>
+</svg>

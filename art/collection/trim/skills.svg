@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="fire" x1=".9" y1="0" x2=".3" y2=".9">
+      <stop stop-color="#38fcff"/>
+      <stop offset=".4" stop-color="#248aff"/>
+      <stop offset=".68" stop-color="#8431ff"/>
+      <stop offset="1" stop-color="#f569ff"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".2" y1="0" x2=".55" y2="1">
+      <stop stop-color="#ffffda"/>
+      <stop offset=".34" stop-color="#ffdb62"/>
+      <stop offset=".57" stop-color="#ed8613"/>
+      <stop offset=".8" stop-color="#fff489"/>
+      <stop offset="1" stop-color="#ff901e"/>
+    </linearGradient>
+    <linearGradient id="crystal" x1=".15" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ffc6ff"/>
+      <stop offset=".35" stop-color="#df66ff"/>
+      <stop offset=".62" stop-color="#912fff"/>
+      <stop offset="1" stop-color="#4720b8"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round">
+    <path d="M28 74 Q30 43 63 26 L56 40 Q88 31 113 5 Q116 29 100 48 Q111 45 122 31 Q117 79 66 95Z" fill="url(#fire)" stroke="#1f114a" stroke-width="6"/>
+    <path d="M37 63 Q43 44 62 29 L56 40 Q90 30 112 6 Q105 35 78 44 Q57 49 37 63Z" fill="#79ffff"/>
+    <path d="M51 68 Q57 52 80 46 Q97 41 105 29 Q96 50 77 55Z" fill="#f3ffff"/>
+    <path d="M62 76 Q104 68 120 35 Q117 67 75 86Z" fill="#3bf8ff"/>
+    <path d="M60 63 Q95 59 111 43 Q100 65 69 73Z" fill="#f093ff"/>
+    <path d="M36 34 L57 58 L89 56 L72 84 L83 115 L50 107 L24 124 L22 91 L4 71 L30 60Z" fill="url(#gold)" stroke="#371033" stroke-width="6"/>
+    <path d="M36 37 L57 59 L85 58 L65 66 L51 66Z" fill="#ffffc3"/>
+    <path d="M39 50 L53 66 L75 65 L63 83 L70 104 L49 98 L32 110 L30 88 L16 74 L37 66Z" fill="url(#crystal)" stroke="#652090" stroke-width="3"/>
+    <path d="M46 82 L53 67 L74 66Z" fill="#ffc9ff"/>
+    <path d="M46 82 L63 83 L69 103Z" fill="#7324da"/>
+    <path d="M46 82 L49 98 L33 108Z" fill="#cf6aff"/>
+    <path d="M46 82 L31 88 L18 75Z" fill="#9140ef"/>
+    <path d="M41 59 L51 76 L65 77 L52 85 L54 96 L45 87 L33 93 L39 82 L25 76 L42 75Z" fill="#fff8ff"/>
+    <path d="M24 5 L29 20 L43 24 L29 29 L24 44 L19 29 L4 24 L19 20Z M105 77 L110 94 L125 99 L110 104 L105 121 L100 104 L85 99 L100 94Z" fill="url(#gold)" stroke="#67253b" stroke-width="3"/>
+    <path d="M24 14 L27 22 L34 24 L27 26 L24 34 L21 26 L14 24 L21 22Z M105 87 L108 96 L116 99 L108 102 L105 111 L102 102 L94 99 L102 96Z" fill="#ffffdf"/>
+  </g>
+</svg>

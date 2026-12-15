@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="24%" y2="100%">
+      <stop stop-color="#fffac0"/>
+      <stop offset=".23" stop-color="#ffcf46"/>
+      <stop offset=".54" stop-color="#ce6107"/>
+      <stop offset=".73" stop-color="#ffad14"/>
+      <stop offset="1" stop-color="#ffea79"/>
+    </linearGradient>
+    <linearGradient id="leather" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#8e1f3b"/>
+      <stop offset=".64" stop-color="#521129"/>
+      <stop offset=".8" stop-color="#ca3649"/>
+      <stop offset="1" stop-color="#73122a"/>
+    </linearGradient>
+    <linearGradient id="edges" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#f8c960"/>
+      <stop offset=".65" stop-color="#ab5521"/>
+      <stop offset=".8" stop-color="#ffdd83"/>
+      <stop offset="1" stop-color="#b36022"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0%" y1="0%" x2="100%" y2="12%">
+      <stop stop-color="#ffe3a6"/>
+      <stop offset=".3" stop-color="#fffdeb"/>
+      <stop offset=".65" stop-color="#fff4c0"/>
+      <stop offset=".88" stop-color="#ffda88"/>
+      <stop offset="1" stop-color="#c27732"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0%" y1="0%" x2="100%" y2="12%">
+      <stop stop-color="#c27732"/>
+      <stop offset=".14" stop-color="#ffd78c"/>
+      <stop offset=".56" stop-color="#ffffee"/>
+      <stop offset="1" stop-color="#ffe3a6"/>
+    </linearGradient>
+    <linearGradient id="silk" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#142f9d"/>
+      <stop offset=".32" stop-color="#2495ff"/>
+      <stop offset=".77" stop-color="#1665d5"/>
+      <stop offset="1" stop-color="#102674"/>
+    </linearGradient>
+    <linearGradient id="jewel" x1="0%" y1="0%" x2="12%" y2="100%">
+      <stop stop-color="#c6ffff"/>
+      <stop offset=".22" stop-color="#27edff"/>
+      <stop offset=".53" stop-color="#077fd8"/>
+      <stop offset=".79" stop-color="#003a8f"/>
+      <stop offset="1" stop-color="#10e6fd"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <!-- Wine leather binding and a raised, gilt spine. -->
+    <path d="M12 49 Q43 33 80 51 Q116 33 148 49 L157 127 Q137 124 128 125 Q103 125 94 136 Q91 144 80 144 Q69 144 66 136 Q51 122 4 127 Z" fill="#36152b" stroke="#1b1023" stroke-width="5"/>
+    <path d="M12 46 Q43 31 80 49 Q117 31 148 46 L156 123 Q116 117 94 133 Q91 141 80 141 Q69 141 66 133 Q44 117 4 123 Z" fill="url(#leather)" stroke="#60212c" stroke-width="3"/>
+    <path d="M8 119 Q43 112 68 128 M152 119 Q117 112 92 128" fill="none" stroke="#ff794b" stroke-width="2.5"/>
+    <path d="M10 47 L33 39 L30 51 L18 53 L14 71 L7 72 Z M150 47 L127 39 L130 51 L142 53 L146 71 L153 72 Z" fill="url(#gold)" stroke="#542230" stroke-width="3"/>
+    <path d="M9 57 L12 47 L25 43 M151 57 L148 47 L135 43" fill="none" stroke="#fff29a" stroke-width="2.5"/>
+    <!-- The leaves are stepped so the binding stays visible at small sizes. -->
+    <path d="M17 48 Q46 33 80 54 Q114 33 143 48 L149 113 Q110 109 80 132 Q50 109 11 113 Z" fill="url(#edges)" stroke="#642925" stroke-width="3"/>
+    <path d="M13 107 Q49 101 77 123 M147 107 Q111 101 83 123" fill="none" stroke="#ffec9f" stroke-width="3"/>
+    <path d="M16 99 Q48 94 78 117 M144 99 Q112 94 82 117" fill="none" stroke="#985120" stroke-width="2"/>
+    <path d="M105 101 Q115 96 125 96 L132 151 L119 143 L109 154 Z" fill="url(#silk)" stroke="#251a3e" stroke-width="3.5"/>
+    <path d="M110 108 L113 144 L119 138 L128 143 L122 107" fill="none" stroke="#72ddff" stroke-width="2"/>
+    <path d="M118 115 L123 124 L119 132 L115 124 Z" fill="#ffe78b"/>
+    <!-- Illuminated double page. -->
+    <path d="M80 52 Q55 29 21 40 L15 100 Q52 94 80 119 Z" fill="url(#left)" stroke="#994d1b" stroke-width="2.5"/>
+    <path d="M80 52 Q105 29 139 40 L145 100 Q108 94 80 119 Z" fill="url(#right)" stroke="#994d1b" stroke-width="2.5"/>
+    <path d="M18 96 L24 42 Q55 34 76 53 M84 53 Q105 34 136 42 L142 96" stroke="#fffde4" stroke-width="3" fill="none"/>
+    <path d="M28 50 Q46 45 63 53 M26 86 Q46 84 64 94 M96 54 Q115 45 132 50 M96 94 Q110 86 134 86" fill="none" stroke="#e5bb72" stroke-width="2.5"/>
+    <path d="M44 53 L49 64 L61 69 L49 73 L44 84 L39 73 L27 69 L39 64 Z" fill="#da8d34"/>
+    <path d="M44 60 L48 69 L44 77 L40 69 Z" fill="#ffec98"/>
+    <path d="M98 64 Q113 56 130 59 M97 74 Q113 66 131 69 M97 84 Q106 79 120 78" stroke="#bd7334" fill="none" stroke-width="4"/>
+    <!-- Hammered corner caps. -->
+    <path d="M6 96 L14 100 L14 111 L29 114 L35 125 Q20 123 4 127 L3 120 Z M154 96 L146 100 L146 111 L136 114 L133 125 Q144 124 156 127 L157 120 Z" fill="url(#gold)" stroke="#622b18" stroke-width="3"/>
+    <path d="M8 101 L7 118 L25 117 M152 101 L153 118 L140 117" fill="none" stroke="#ffed89" stroke-width="2.5"/>
+    <path d="M7 120 L14 115 L21 120 L14 123 Z M153 120 L146 115 L139 120 L146 123 Z" fill="#aa4517"/>
+    <!-- The clasp and its faceted blue heart. -->
+    <path d="M80 98 L90 109 L102 109 L98 122 L91 132 L80 141 L69 132 L62 122 L58 109 L70 109 Z" fill="url(#gold)" stroke="#562126" stroke-width="3.5"/>
+    <path d="M61 111 L71 111 L80 101 L89 111 L99 111 M69 129 L80 137 L91 129" stroke="#fff697" stroke-width="2.5" fill="none"/>
+    <path d="M80 105 L93 118 L80 134 L67 118 Z" fill="url(#jewel)" stroke="#6e321d" stroke-width="3"/>
+    <path d="M80 108 L83 116 L90 118 L80 131 L83 116 L70 118 Z" fill="#24d8ff" opacity=".75"/>
+    <path d="M80 108 L78 117 L70 118 Z" fill="#f3ffff"/>
+    <!-- Starlight rising from the centre fold. -->
+    <path d="M80 0 L87 18 L104 26 L87 33 L80 64 L73 33 L56 26 L73 18 Z" fill="#ffb520" opacity=".19"/>
+    <path d="M80 5 Q81 24 98 26 Q82 28 80 48 Q78 28 62 26 Q78 24 80 5 Z" fill="#fffabb" stroke="#ffb21d" stroke-width="3"/>
+    <path d="M80 13 L82 24 L91 26 L82 28 L80 39 L78 28 L69 26 L78 24 Z" fill="#fff"/>
+    <path d="M46 11 L49 19 L56 22 L49 24 L46 32 L43 24 L36 22 L43 19 Z M114 6 L117 13 L124 16 L117 19 L114 26 L111 19 L104 16 L111 13 Z" fill="#fff59c" stroke="#ed9824" stroke-width="1.5"/>
+    <path d="M60 5 L63 9 L60 13 L57 9 Z M132 23 L135 27 L132 31 L129 27 Z M30 23 L33 27 L30 31 L27 27 Z" fill="#85f7ff"/>
+  </g>
+</svg>

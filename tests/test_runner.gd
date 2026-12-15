@@ -33,6 +33,7 @@ func _ready() -> void:
 	await test_daily()
 	await test_events()
 	await test_mail_invite()
+	await test_endless()
 	await test_character_page_many()
 	await test_battle_entry()
 	test_bad_json_is_handled()
@@ -1316,7 +1317,8 @@ func test_lobby() -> void:
 	var best_row: Array = lobby._ranking.rows()[1]
 	check(best_row[1] == RankingSheet.clock(Profile.stat("best_sec")), "랭킹: 가장 오래 버틴 시간 = 프로필 기록 (%s)" % best_row[1])
 	lobby._ranking.show_mode("endless")
-	check(lobby._ranking.rows().size() == 1 and lobby._ranking.rows()[0][1] == "—", "랭킹: 무한 모드는 기록 없이 준비 중")
+	check(lobby._ranking.rows().size() == 2 and lobby._ranking.rows()[0][1] == (EndlessPlan.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—"),
+			"랭킹: 무한 모드 칸 = 내 최고 시간 · 가장 높은 고리")
 	check(RankingSheet.clock(125.0) == "2:05", "랭킹: 시간 표기 분:초")
 	lobby._ranking.visible = false
 	var ids: Array[String] = []
@@ -1348,6 +1350,8 @@ func test_lobby() -> void:
 	check(Profile.selected_class() == other and lobby._battle_page.hero_text().contains(str(GameDB.classes[other]["name"])),
 			"로비: [출전 용사로] 를 누르면 저장되고 전투 탭 출전 용사에 반영")
 	check(lobby._character_page.select_button.disabled and lobby._character_page.select_button.text == "출전 중", "로비: 이미 출전 중인 용사는 버튼이 '출전 중'")
+	check(lobby._weapon_page._target.text == T.t("weapon.target", [Gacha.item_name("character", other)]),
+			"로비: 출전을 바꾼 직후 무기 장착 대상도 동기화")
 	lobby._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(lobby.current_tab() == Lobby.HOME_TAB, "로비: 뒤로 가기 → 전투 탭")
 	check(lobby._notice.text == "안내 테스트", "로비: 전환 params 의 안내를 보여 줌")
@@ -1356,7 +1360,7 @@ func test_lobby() -> void:
 	lobby._battle_page.notice_requested.connect(func(text: String) -> void: notes.append(text))
 	for id: String in side_ids:
 		(lobby._battle_page.side_buttons[id] as Button).pressed.emit()
-	check(side_ids.size() == 7 and notes.size() == 1 and lobby._ranking.visible and lobby.attendance_open() and lobby.daily_open() and lobby.events_open() and lobby.mail_open() and lobby.invite_open(), "전투 탭: 지도 양옆 바로 가기 7개 — 무한 모드만 준비 중 안내, 나머지는 창 (%d)" % notes.size())
+	check(side_ids.size() == 7 and notes.size() == 0 and lobby._ranking.visible and lobby.attendance_open() and lobby.daily_open() and lobby.events_open() and lobby.mail_open() and lobby.invite_open(), "전투 탭: 지도 양옆 바로 가기 7개 — 모두 연결됨 (준비 중 안내 %d)" % notes.size())
 	lobby._attendance.visible = false
 	lobby._daily.visible = false
 	lobby._events.visible = false
@@ -1426,6 +1430,21 @@ func test_character_page_many() -> void:
 	real.size = Vector2(720, 1000)
 	add_child(real)
 	await get_tree().process_frame
+	check(real.find_children("*", "HeroPreview", true, false).is_empty(), "도감: 원화 화면에 전투 모델을 생성하지 않음")
+	real.mark_selected("swordsman")
+	real.view("mage")
+	var health: Label = real._delta["max_hp"]
+	var interval: Label = real._delta["attack_interval"]
+	check(health.visible and health.text.begins_with("-") and interval.text.begins_with("+") and
+			health.get_theme_color("font_color") == interval.get_theme_color("font_color"), "도감: 체력 감소와 공격 간격 증가는 모두 불리")
+	real.show_skills(true)
+	var first_row := real._skills.get_child(0)
+	real.view("knight")
+	check(real._skills.visible and real._skills.get_child_count() == 3 and first_row == real._skills.get_child(0),
+			"도감: 용사를 바꿔도 스킬 탭과 행을 유지")
+	real.show_skills(false)
+	real.mark_selected("knight")
+	check(not health.visible and real.select_button.disabled, "도감: 현재 출전 용사의 차이값은 숨김")
 	var missing := []
 	for cid: String in GameDB.classes:
 		real.view(cid)
@@ -3535,7 +3554,7 @@ func test_backend() -> void:
 			"nickname": "서버용사", "day": "2026-12-14" })
 	check(Profile.currency("coins") == 12 and Profile.owned("weapon", "dawn_saber") == 2 and typeof(Profile.data["gacha"]["owned"]["weapon"]["dawn_saber"]) == TYPE_INT
 			and Profile.enhance_level("weapon", "dawn_saber") == 1 and Profile.stage_stars("forest_1") == 3 and Profile.chest_claimed("forest", 0)
-			and Profile.has_perk("no_ads") and Profile.nickname() == "서버용사" and Gacha.today() == "2026-12-14",
+			and Profile.has_perk("no_ads") and Profile.nickname() == "서버용사" and Gacha.server_day == "2026-12-14" and Gacha.today() >= Gacha.server_day,
 			"Backend: 서버 상태를 받아 적음 (JSON 실수 → 정수, 상자 번호 · 혜택 · 닉네임 · 서버 날짜)")
 	Gacha.server_day = ""
 	Profile.data = saved
@@ -3881,6 +3900,80 @@ func test_mail_invite() -> void:
 	(lobby._battle_page.side_buttons["mail"] as Button).pressed.emit()
 	(lobby._battle_page.side_buttons["invite"] as Button).pressed.emit()
 	check(lobby.mail_open() and lobby.invite_open(), "우편함 · 친구 초대: 배지를 누르면 창")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+func test_endless() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	check(EndlessPlan.ring_at(0.0) == 1 and EndlessPlan.ring_at(59.9) == 1 and EndlessPlan.ring_at(60.0) == 2 and is_equal_approx(EndlessPlan.ring_left(45.0), 15.0),
+			"긴 밤: 60초 = 고리 하나 (0초 = 고리 1)")
+	check(is_equal_approx(EndlessPlan.hp_mul(1), 1.0) and is_equal_approx(EndlessPlan.hp_mul(3), pow(float(GameDB.bal("endless.hp_growth", 1.12)), 2))
+			and EndlessPlan.rate_mul(500) == float(GameDB.bal("endless.rate_cap", 3.0)), "긴 밤: 체력은 고리마다 복리, 등장 빠르기는 상한까지")
+	var r1 := EndlessPlan.entries(1)
+	var r5 := EndlessPlan.entries(5)
+	var r10 := EndlessPlan.entries(10)
+	var bosses := func(list: Array[Dictionary]) -> int: return list.filter(func(e: Dictionary) -> bool: return str(e["monster"]) == "golem_boss").size()
+	check(not r1.is_empty() and r1.all(func(e: Dictionary) -> bool: return float(e["start"]) >= 0.0 and float(e["end"]) <= 60.0) and bosses.call(r1) == 0,
+			"긴 밤: 고리 1 시간표는 0~60초, 보스 없음 (%d줄)" % r1.size())
+	check(bosses.call(r5) == 1 and bosses.call(r10) == 2 and r5.all(func(e: Dictionary) -> bool: return float(e["start"]) >= 240.0 and is_equal_approx(float(e["hp"]), EndlessPlan.hp_mul(5))),
+			"긴 밤: 5고리마다 보스 · 10고리는 재앙(보스 2), 고리 5 시간표는 240초부터 체력 배수와 함께")
+	check(EndlessPlan.clock(694.0) == "11:34" and EndlessPlan.clock(3725.0) == "1:02:05", "긴 밤: 시간 표기")
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	check(not EndlessPlan.unlocked(), "긴 밤: 1-10 을 깨기 전에는 닫힘")
+	Profile.data["story"]["stars"][str(GameDB.bal("endless.unlock_stage", ""))] = 1
+	check(EndlessPlan.unlocked(), "긴 밤: 1-10 을 깨면 열림")
+	Profile.data["endless"] = { "best_sec": 100.0, "best_ring": 2, "plays": 0 }
+	var battle := (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
+	battle.enter({ "class_id": "swordsman", "mode": EndlessPlan.MODE, "stage_id": "forest_3" })
+	add_child(battle)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(battle.endless() and battle.stage_id == "" and battle.state == Battle.State.RUNNING and battle._hud.endless, "긴 밤: 전투가 무한 모드로 (스테이지 없음, HUD 도)")
+	var rings := []
+	Events.ring_started.connect(func(r: int) -> void: rings.append(r))
+	var pending := battle._spawner.pending_entries()
+	battle._supplies.pending = 0
+	battle.elapsed = 59.95
+	battle._process(0.1)
+	check(rings == [2] and battle.ring == 2 and battle._spawner.pending_entries() > pending and battle._supplies.pending + (1 if battle.state == Battle.State.CHOOSING_UPGRADE else 0) >= 1,
+			"긴 밤: 60초에 고리 2 · 그다음 고리 시간표가 붙고 · 보급 카드 1장")
+	get_tree().paused = false
+	battle._change_state(Battle.State.RUNNING)
+	battle.elapsed = 305.0
+	battle._process(0.1)
+	check(battle.state != Battle.State.ENDED and battle.ring == 6 and battle._hud._time_label.text == "05:05" and battle._hud._wave_label.text.contains("6"),
+			"긴 밤: 5분이 지나도 끝나지 않음 · 시간은 위로(05:05) · 위 알림 줄에 고리 6 (%s)" % battle._hud._wave_label.text)
+	check(battle._circle._charge < 1.0 and not battle._circle.passage_open(), "긴 밤: 마법진 빛은 끝까지 차지 않아 귀환문이 안 열림")
+	battle._hud._on_ring(7)
+	Events.wave_started.emit("고블린 무리")
+	check(battle._hud._banner.text == "%s  ·  고블린 무리" % T.t("endless.ring", [7]), "긴 밤: 고리 띠와 같은 때 온 웨이브 띠는 한 줄로 (%s)" % battle._hud._banner.text)
+	var ended := []
+	Events.battle_ended.connect(func(v: bool, _r: String, sm: Dictionary) -> void: ended.append([v, sm]), CONNECT_ONE_SHOT)
+	battle._end(false, T.t("battle.stone_lost"))
+	var summary: Dictionary = (ended[0] as Array)[1] if not ended.is_empty() else {}
+	check(not ended.is_empty() and str(summary["mode"]) == EndlessPlan.MODE and int(summary["ring"]) == 6 and bool(summary["new_record"]) and float(summary["survived_sec"]) > 300.0,
+			"긴 밤: 끝 = 무한 모드 · 고리 6 · 신기록 · 5분 넘게 적힘")
+	check(is_equal_approx(Profile.endless_best_sec(), float(summary["survived_sec"])) and Profile.endless_best_ring() == 6 and float(Profile.stat("best_sec")) < 300.0 + 0.001,
+			"긴 밤: 기록은 따로 (이야기 '가장 오래 버틴 시간'과 섞지 않음)")
+	check(battle._hud._modal_title.text == T.t("endless.result_title", [6]), "긴 밤: 결과 화면 제목 '긴 밤 · 고리 6'")
+	get_tree().paused = false
+	battle.queue_free()
+	await get_tree().process_frame
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	var notes := []
+	lobby._battle_page.notice_requested.connect(func(t: String) -> void: notes.append(t))
+	var said := lobby._notice.text
+	(lobby._battle_page.side_buttons["endless"] as Button).pressed.emit()
+	check(lobby._notice.text != said and lobby._notice.text == T.t("endless.locked", [GameDB.stage_code(str(GameDB.bal("endless.unlock_stage", "")))]),
+			"긴 밤: 닫혀 있으면 [무한 모드] 배지는 무엇을 깨야 하는지 안내")
 	lobby.queue_free()
 	await get_tree().process_frame
 	Profile.data = saved

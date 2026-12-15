@@ -1,0 +1,15 @@
+from_ring,to_ring,every,start,end,monster,interval,count,once,gate,label
+# 무한 모드 「긴 밤」 웨이브 (docs/DESIGN_ENDLESS.md). 고리(ring_sec 초) 하나마다 열린 줄로 그 고리의 시간표를 만든다 — start · end 는 그 고리 안의 초
+# from_ring ~ to_ring (to 0 = 끝까지) 고리에만. every: 그 고리 번호가 every 의 배수일 때만 (보스 5, 재앙 10, 0 = 매 고리)
+# monster · interval · count · once · gate · label: waves.csv 와 같다. 체력 · 빠르기는 고리마다 balance endless.hp_growth · rate_growth 로 오른다
+1,0,0,0,60,slime,2.2,1,,north,wave.slimes
+1,0,0,10,60,slime,2.6,1,,southwest,
+2,0,0,0,60,goblin,2.4,1,,east,wave.goblins
+3,0,0,20,50,goblin,1.6,2,,random,
+4,0,0,0,60,bat,2.0,2,,all,wave.bats
+3,0,3,30,31,orc_elite,1,1,true,random,wave.elite
+6,0,0,30,60,orc_elite,9.0,1,,random,
+5,0,5,40,41,golem_boss,1,1,true,south,endless.boss
+10,0,10,15,16,golem_boss,1,1,true,north,endless.disaster
+10,0,10,15,40,orc_elite,3.0,2,,all,
+8,0,0,40,55,slime,0.6,3,,random,wave.swarm

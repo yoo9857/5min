@@ -13,6 +13,8 @@ const ALIVE_PATH := "res://.godot/dev_alive"
 const POLL_SEC := 0.4
 const ALIVE_SEC := 1.0
 const ARG := "--dev-reload"
+## 재시작 직전에 ALIVE_PATH 에 남기는 표시 (tools/dev_run.py RESTART_MARK 와 같아야 한다): 다시 뜨는 동안 감시가 끝나지 않게
+const RESTART_MARK := "restart"
 
 var enabled := false
 ## 지금 장면에 다시 들어가기 직전에 부른다 (paths: 바뀐 res:// 경로들)
@@ -81,6 +83,9 @@ func restart(reason: String) -> void:
 	var args := OS.get_cmdline_args()
 	args.append("--")
 	args.append_array(OS.get_cmdline_user_args())
+	var f := FileAccess.open(ALIVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(RESTART_MARK)
 	OS.set_restart_on_exit(true, args)
 	get_tree().quit()
 

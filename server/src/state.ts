@@ -20,6 +20,7 @@ export interface PlayerState {
 	loadout: Record<string, unknown>;
 	day: string;
 	mail_unclaimed: number;
+	endless: { best_sec: number; best_ring: number; plays: number };
 }
 
 export async function createPlayer(q: Queryable, country: string): Promise<string> {
@@ -109,6 +110,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		loadout: {},
 		day,
 		mail_unclaimed: 0,
+		endless: { best_sec: 0, best_ring: 0, plays: 0 },
 	};
 	const inv = await q.query<{ pool: string; item: string; count: number; level: number; spent_dupes: number }>(
 		"SELECT pool, item, count, level, spent_dupes FROM inventory WHERE player_id = $1 ORDER BY pool, item",
@@ -164,6 +166,9 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 	state.mail_unclaimed = Number(
 		(await q.query<{ n: number }>("SELECT count(*)::int AS n FROM mails WHERE player_id = $1 AND claimed_at IS NULL AND expires_at > $2", [playerId, now])).rows[0].n,
 	);
+	const endless = (await q.query<{ best_sec: number; best_ring: number; plays: number }>("SELECT best_sec, best_ring, plays FROM endless_records WHERE player_id = $1", [playerId]))
+		.rows[0];
+	if (endless) state.endless = { best_sec: Number(endless.best_sec), best_ring: endless.best_ring, plays: endless.plays };
 	const att = (await q.query<{ count: number; last_day: string }>("SELECT count, last_day FROM attendance WHERE player_id = $1", [playerId])).rows[0];
 	if (att) state.attendance = { count: att.count, last_day: att.last_day };
 	const player = (await q.query<{ nickname: string; loadout: Record<string, unknown> }>("SELECT nickname, loadout FROM players WHERE id = $1", [playerId])).rows[0];

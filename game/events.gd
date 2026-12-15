@@ -19,6 +19,9 @@ signal hero_skill_fired(skill_id: String, position: Vector3, radius: float)
 signal boss_spawned(monster_id: String)
 signal boss_hp_changed(current: float, maximum: float)
 signal wave_started(label: String)
+## 무한 모드: 새 고리가 켜졌다 · 매 프레임 버틴 시간 · 지금 고리 · 다음 고리까지 남은 초
+signal ring_started(ring: int)
+signal endless_changed(elapsed_sec: float, ring: int, ring_left_sec: float)
 ## warnings: [{ id, name: 관문 이름, position: 관문 월드 위치 }], lead_sec: 웨이브 시작까지 남은 초
 signal gate_warning(warnings: Array[Dictionary], lead_sec: float)
 signal gate_spawned(gate_id: String)

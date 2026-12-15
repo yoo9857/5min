@@ -15,9 +15,10 @@ signal attendance_requested
 signal daily_requested
 ## 왼쪽 바로 가기 [이벤트]
 signal event_requested
-## 왼쪽 바로 가기 [친구 초대] · 오른쪽 [우편함]
+## 왼쪽 바로 가기 [친구 초대] · 오른쪽 [우편함] · [무한 모드]
 signal invite_requested
 signal mail_requested
+signal endless_requested
 
 const FALLBACK_ART := "res://art/ui/lobby_bg.jpg"
 const START_HEIGHT := 108.0
@@ -552,6 +553,8 @@ func _side_column(ids: Array[String]) -> Control:
 			b.pressed.connect(func() -> void: invite_requested.emit())
 		elif id == "mail":
 			b.pressed.connect(func() -> void: mail_requested.emit())
+		elif id == "endless":
+			b.pressed.connect(func() -> void: endless_requested.emit())
 		else:
 			b.pressed.connect(func() -> void: notice_requested.emit(T.t("side.soon", [T.t("side.%s" % id)])))
 		column.add_child(b)

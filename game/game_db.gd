@@ -37,6 +37,8 @@ var missions: Dictionary = {}
 var events: Dictionary = {}
 var event_missions: Dictionary = {}
 var event_login: Dictionary = {}
+## 무한 모드 웨이브 패턴 (data/source/endless_waves.csv)
+var endless_waves: Array = []
 ## 일일 미션이 세는 것 (missions.csv event)
 const MISSION_EVENTS: Array[String] = ["attendance", "battle", "win", "kills", "gold", "pull", "enhance"]
 ## 상점 평생 혜택 (shop.csv perks)
@@ -97,6 +99,7 @@ func reload() -> bool:
 		if not _mission_ok(id, missions[id]):
 			missions.erase(id)
 	_load_events()
+	endless_waves = _read_list(GENERATED_DIR + "endless_waves.json").filter(func(r: Dictionary) -> bool: return monsters.has(str(r.get("monster", ""))))
 	for id: String in shop.keys():
 		if not _shop_ok(id, shop[id]):
 			shop.erase(id)

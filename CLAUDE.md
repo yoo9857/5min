@@ -31,7 +31,7 @@ python tools/verify/server_e2e.py --godot <godot>                   # 서버를 
 
 - 테스트 하나만 돌리는 기능은 없다. `tests/test_runner.gd` 한 파일의 `_ready()` 가 `test_*` 함수를 차례로 부른다 → 출력에서 그 테스트 이름으로 걸러 본다 (`... | grep -E "FAIL|결과|<이름>"`).
 - 화면 증거 (창이 필요하므로 `--headless` 없이): `<godot> --path . res://tools/verify/<도구>.tscn` → `evidence/<도구>_<시각>/` 에 PNG + `summary.json`.
-  도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 7개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.
+  도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 7개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹) · `endless_run`(무한 모드 한 판을 빨리 감아) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.
 - 글자 표: `python tools/texts.py status|check|sync|export|import`.
 - **개발자 모드**: `dev_run` 으로 켠 게임에서만 설정 창에 '개발자' 묶음이 생기고, 켜면 모든 챕터 · 스테이지가 열린다 (`Profile.dev_mode()`). 테스트 · verify 도구 · 출시 빌드에서는 늘 꺼져 있다.
 - 그림 생성 (사용자의 구독 한도를 쓴다 — 새 묶음을 뽑기 전에 묻는다): `tools/art/gen_image.py` 가 공통 입구이고 엔진은 `--engine codex|agy` 또는 `GEN_IMAGE_ENGINE`. 한 번에 하나씩만 돌린다.
@@ -72,4 +72,5 @@ python tools/verify/server_e2e.py --godot <godot>                   # 서버를 
 | 탑 조립 · 부품 · 조합 | docs/DESIGN_TOWER_CRAFT.md |
 | 게임 규칙 · 전투 상태 | docs/DESIGN.md, docs/STATE_CHART.md |
 | 게임 서버 · API · DB · Akamai 배포 | docs/SERVER.md |
+| 무한 모드 「긴 밤」 설계 (고리 · 주간 랭킹 · 보상) | docs/DESIGN_ENDLESS.md |
 | 세계관 · 줄거리 · 인물 · 마물 설정 (옵시디언 볼트, 시작은 `00 홈.md`) | docs/world/ |

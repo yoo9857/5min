@@ -66,9 +66,9 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 		done.call({ "error": Enhance.ERR_COINS if error == Backend.ERR_SHORT else error, "level": int(r.get("level", Enhance.level(pool, item))) }))
 
 
-func start_battle(stage_id: String) -> void:
+func start_battle(stage_id: String, mode: String) -> void:
 	_battle_id = ""
-	_send(HTTPClient.METHOD_POST, "/v1/battle/start", { "stage_id": stage_id }, func(r: Dictionary) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/battle/start", { "stage_id": stage_id, "mode": mode }, func(r: Dictionary) -> void:
 		if bool(r["ok"]):
 			_battle_id = str(r.get("battle_id", "")))
 

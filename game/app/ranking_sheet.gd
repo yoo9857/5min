@@ -100,9 +100,9 @@ func show_mode(mode_id: String) -> void:
 		_row(T.t("ranking.kills"), "%d" % int(Profile.stat("total_kills")))
 		_load_board("stars")
 	else:
-		_row(T.t("ranking.endless_best"), "—")
-		_clear_board()
-		_board_note.text = T.t("ranking.endless_soon")
+		_row(T.t("ranking.endless_best"), EndlessPlan.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—")
+		_row(T.t("ranking.endless_ring"), T.t("endless.ring", [Profile.endless_best_ring()]) if Profile.endless_best_ring() > 0 else "—")
+		_load_board("endless_best")
 
 
 ## 순위 줄들 (테스트 · verify 가 본다): [왼쪽 글, 오른쪽 글]
@@ -147,7 +147,7 @@ func _show_board(result: Dictionary) -> void:
 		who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(who)
-		var score := UiTheme.panel_label("%d" % int(entry["score"]), UiTheme.SMALL_SIZE + 2)
+		var score := UiTheme.panel_label(EndlessPlan.clock(float(entry["score"])) if _mode == "endless" else "%d" % int(entry["score"]), UiTheme.SMALL_SIZE + 2)
 		score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(score)
 		_board.add_child(line)

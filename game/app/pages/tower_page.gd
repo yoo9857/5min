@@ -86,6 +86,7 @@ var _sheet: Control
 var _sheet_art: TextureRect
 var _sheet_name: Label
 var _sheet_tags: HFlowContainer
+var _sheet_traits: HFlowContainer
 var _sheet_tile: PanelContainer
 var _sheet_desc: Label
 var _sheet_combo: Label
@@ -271,12 +272,13 @@ func combo_with(part_id: String) -> String:
 	return combo_name(def)
 
 
-## 그 부품들을 끼운 타워의 능력치 (전투와 같은 계산, 보급 카드 없음): { damage, rate, range, dps }
+## 초당 피해는 모든 직접 타깃을 맞힐 때의 치명 기대값이다. 적 배치에 따른 폭발 피해와 광선 누적은 특성으로 따로 표시한다.
 func stats_with(parts: Dictionary) -> Dictionary:
 	var st := UpgradeSystem.compute(_def_with(parts), [], GameDB.bal("towers", {}))
 	var hits := 1.0 + float(st["extra_targets"])
+	var critical := 1.0 + float(st["crit_chance"]) * (float(st["crit_mult"]) - 1.0)
 	return { "damage": float(st["damage"]), "rate": 1.0 / float(st["interval"]), "range": float(st["range"]),
-			"dps": float(st["damage"]) / float(st["interval"]) * hits }
+			"dps": float(st["damage"]) / float(st["interval"]) * hits * critical, "traits": st }
 
 
 ## 등급 이름 (지금 언어). 무기 탭도 같이 쓴다
@@ -335,6 +337,11 @@ func open_sheet(part_id: String) -> void:
 	_sheet_combo.text = " %s " % T.t("tower.sheet.forms", [combo])
 	var now := stats_with(equipped)
 	var after := stats_with(_with_part(equipped, slot, part_id))
+	for child: Node in _sheet_traits.get_children():
+		_sheet_traits.remove_child(child)
+		child.queue_free()
+	_add_traits(_sheet_traits, after["traits"], {} if on else now["traits"])
+	_sheet_traits.visible = _sheet_traits.get_child_count() > 0
 	for row: Array in STAT_ROWS:
 		var key: String = row[0]
 		var cell: Dictionary = _sheet_stats[key]
@@ -350,6 +357,42 @@ func open_sheet(part_id: String) -> void:
 	_sheet.visible = true
 	_sheet.modulate.a = 0.0
 	create_tween().tween_property(_sheet, "modulate:a", 1.0, SHEET_SEC)
+
+
+## 위쪽에는 현재 장착된 타워, 비교 판에는 교체로 바뀌는 특성만 표시한다.
+func _add_traits(container: HFlowContainer, after: Dictionary, before: Dictionary = {}) -> void:
+	var equipped := before.is_empty()
+	if equipped:
+		before = after
+	for stat: String in ["extra_targets", "splash", "crit_chance", "slow_ratio", "slow_sec", "ramp"]:
+		var a := float(before[stat])
+		var b := float(after[stat])
+		if stat == "slow_sec":
+			if container == _traits_box:
+				continue
+			if float(before["slow_ratio"]) <= 0.0:
+				a = 0.0
+			if float(after["slow_ratio"]) <= 0.0:
+				b = 0.0
+		if (equipped and b <= 0.0) or (not equipped and is_equal_approx(a, b)):
+			continue
+		var caption := ""
+		match stat:
+			"extra_targets":
+				caption = T.t("tower.trait.chain", [int(b)])
+			"splash":
+				caption = T.t("tower.trait.splash", [String.num(b, 2)])
+			"slow_sec":
+				caption = T.t("tower.trait.duration", [String.num(b, 2)])
+			"slow_ratio":
+				caption = T.t("tower.trait.slow", [String.num(b * 100.0, 1) + "%"])
+			"crit_chance":
+				caption = T.t("tower.trait.crit", [String.num(b * 100.0, 1) + "%"])
+			"ramp":
+				caption = T.t("tower.trait.ramp", [String.num(b * 100.0, 1) + "%"])
+		if not equipped:
+			caption = ("↑ " if b > a else "↓ ") + caption
+		container.add_child(tag_label(caption, TAG_BONUS if b >= a else Color("f3a58c")))
 
 
 func close_sheet() -> void:
@@ -748,6 +791,10 @@ func _build_sheet() -> void:
 	_sheet_combo.add_theme_constant_override("outline_size", 0)
 	_sheet_combo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	words.add_child(_sheet_combo)
+	_sheet_traits = HFlowContainer.new()
+	_sheet_traits.add_theme_constant_override("h_separation", 6)
+	_sheet_traits.add_theme_constant_override("v_separation", 4)
+	box.add_child(_sheet_traits)
 	var plate := _stat_plate()
 	box.add_child(plate["frame"])
 	var stats := HBoxContainer.new()
@@ -785,7 +832,6 @@ func _refresh_slots() -> void:
 ## 능력치: 조립 → 전투와 같은 계산(UpgradeSystem.compute, 카드 없음). animate 면 숫자가 굴러가고 변화량이 떠오른다.
 func _refresh_stats(animate: bool) -> void:
 	var def := _def_with(Profile.hero_parts(hero_id))
-	var st := UpgradeSystem.compute(def, [], GameDB.bal("towers", {}))
 	var now := stats_with(Profile.hero_parts(hero_id))
 	for row: Array in STAT_ROWS:
 		var key: String = row[0]
@@ -805,16 +851,7 @@ func _refresh_stats(animate: bool) -> void:
 	if ELEMENT_KEYS.has(str(def.get("element", ""))):
 		var element := str(def["element"])
 		_traits_box.add_child(tag_label(T.t("tower.trait.element", [T.t(str(ELEMENT_KEYS[element]))]), ELEMENT_COLORS[element]))
-	if int(st["extra_targets"]) > 0:
-		_traits_box.add_child(tag_label(T.t("tower.trait.chain", [int(st["extra_targets"])]), TAG_BONUS))
-	if float(st["splash"]) > 0.0:
-		_traits_box.add_child(tag_label(T.t("tower.trait.splash", ["%.1f" % float(st["splash"])]), TAG_BONUS))
-	if float(st["crit_chance"]) > 0.0:
-		_traits_box.add_child(tag_label(T.t("tower.trait.crit", ["%d%%" % roundi(float(st["crit_chance"]) * 100.0)]), TAG_BONUS))
-	if float(st["slow_ratio"]) > 0.0:
-		_traits_box.add_child(tag_label(T.t("tower.trait.slow", ["%d%%" % roundi(float(st["slow_ratio"]) * 100.0)]), TAG_BONUS))
-	if float(st["ramp"]) > 0.0:
-		_traits_box.add_child(tag_label(T.t("tower.trait.ramp", ["%d%%" % roundi(float(st["ramp"]) * 100.0)]), TAG_BONUS))
+	_add_traits(_traits_box, now["traits"])
 	var had := _set_badge.visible
 	var combo := combo_name(def)
 	_set_badge.visible = combo != ""

@@ -914,6 +914,22 @@
 				"big": { "type": "bool" }
 			}
 		},
+		"endless_waves": {
+			"output": "list",
+			"columns": {
+				"from_ring": { "type": "int", "min": 1 },
+				"to_ring": { "type": "int", "min": 0 },
+				"every": { "type": "int", "min": 0 },
+				"start": { "type": "float", "min": 0 },
+				"end": { "type": "float", "min": 0 },
+				"monster": { "type": "ref", "table": "monsters" },
+				"interval": { "type": "float", "min": 0.1 },
+				"count": { "type": "int", "min": 1 },
+				"once": { "type": "bool", "required": false, "default": false },
+				"gate": { "type": "string", "required": false, "default": "all" },
+				"label": { "type": "string", "required": false, "default": "" }
+			}
+		},
 		"shop": {
 			"output": "map",
 			"key": "id",

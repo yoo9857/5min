@@ -16,6 +16,9 @@ const KIND_COLORS := { "passive": Color(0.55, 0.8, 1.0), "auto": Color(1.0, 0.78
 const DIM := 0.45
 
 var enhance_button: Button
+## 도감은 스킬을 독립된 탭에 표시하고 강화 요청과 비용 표시만 공유한다.
+var collection_mode := false
+var _waiting := false
 var _pool := ""
 var _item := ""
 var _rows: VBoxContainer
@@ -25,6 +28,7 @@ var _face: Dictionary = {}
 func _ready() -> void:
 	add_theme_constant_override("separation", 6)
 	_rows = VBoxContainer.new()
+	_rows.visible = not collection_mode
 	_rows.add_theme_constant_override("separation", 2)
 	add_child(_rows)
 	enhance_button = UiTheme.button("", BUTTON_HEIGHT)
@@ -32,6 +36,10 @@ func _ready() -> void:
 	enhance_button.pressed.connect(_on_enhance)
 	add_child(enhance_button)
 	_face = GachaPage.price_face(enhance_button, true)
+	if collection_mode:
+		enhance_button.custom_minimum_size.y = 90
+		(_face["title"] as Label).add_theme_font_size_override("font_size", 24)
+		(_face["cost"] as Label).add_theme_font_size_override("font_size", 20)
 
 
 func show_item(pool: String, item: String) -> void:
@@ -47,11 +55,20 @@ func refresh() -> void:
 		_rows.remove_child(old)
 		old.queue_free()
 	var owner_def: Dictionary = GameDB.weapons.get(_item, {}) if _pool == "weapon" else GameDB.classes.get(_item, {})
-	for s: Dictionary in HeroSkills.of(owner_def, Enhance.level(_pool, _item)):
-		_rows.add_child(_skill_row(s))
+	if not collection_mode:
+		for s: Dictionary in HeroSkills.of(owner_def, Enhance.level(_pool, _item)):
+			_rows.add_child(_skill_row(s))
 	var level := Enhance.level(_pool, _item)
+	if collection_mode:
+		var locked := not Profile.has(_pool, _item)
+		var inactive := locked or _waiting or level >= Enhance.max_level()
+		(_face["title"] as Label).add_theme_color_override("font_color", ShopSkin.IVORY if inactive else UiTheme.PAPER_TEXT)
+		if locked:
+			GachaPage.set_price(_face, T.t("enhance.button"), T.t("collection.unowned"), "", ShopSkin.IVORY)
+			enhance_button.disabled = true
+			return
 	if level >= Enhance.max_level():
-		GachaPage.set_price(_face, T.t("enhance.max"), T.t("enhance.level", [level]), "", UiTheme.INK)
+		GachaPage.set_price(_face, T.t("enhance.max"), T.t("enhance.level", [level]), "", ShopSkin.MUTED if collection_mode else UiTheme.INK)
 		enhance_button.disabled = true
 		return
 	var dupes := Enhance.dupes_needed(_pool, _item)
@@ -60,17 +77,22 @@ func refresh() -> void:
 	if dupes > 0:
 		cost = "%s · %s" % [cost, T.t("enhance.need_dupe", [dupes])]
 	var why := Enhance.check(_pool, _item)
-	GachaPage.set_price(_face, title, cost, "coins", UiTheme.INK if why == Enhance.OK else UiTheme.DANGER.darkened(0.4))
-	enhance_button.disabled = why == Enhance.ERR_LOCKED
+	var tone := UiTheme.INK if why == Enhance.OK else UiTheme.DANGER.darkened(0.4)
+	GachaPage.set_price(_face, title, cost, "coins", ShopSkin.IVORY if collection_mode and _waiting else tone)
+	enhance_button.disabled = _waiting or why == Enhance.ERR_LOCKED
 
 
 ## [강화]: Backend 에 요청하고 돌아오면 결과 (기다리는 동안 단추를 잠근다)
 func _on_enhance() -> void:
+	if _waiting:
+		return
+	_waiting = true
 	enhance_button.disabled = true
 	Backend.enhance(_pool, _item, _on_enhanced.bind(_pool, _item))
 
 
 func _on_enhanced(result: Dictionary, pool: String, item: String) -> void:
+	_waiting = false
 	var why := str(result.get("error", ""))
 	match why:
 		Enhance.OK:

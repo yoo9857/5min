@@ -63,7 +63,7 @@ func _shape(part: Dictionary) -> String:
 	for mod: Dictionary in TowerCraft.parse_mods(str(part["mods"])):
 		var delta := float(mod["value"]) - (1.0 if mod["op"] == "mul" else 0.0)
 		if not is_zero_approx(delta):
-			signature.append("%s/%s/%d" % [mod["stat"], mod["op"], int(signf(delta))])
+			signature.append("%s/%d" % [mod["stat"], int(signf(delta))])
 	signature.sort()
 	return ";".join(signature)
 
@@ -92,9 +92,10 @@ func _catalog() -> void:
 			_new.append(id)
 		var signature := _shape(part)
 		_expect(not signature.is_empty(), "효과 없는 부품 " + id)
-		var shape := slot + ":" + signature
-		_expect(not profiles.has(shape), "같은 효과 %s / %s (%s)" % [profiles.get(shape, ""), id, shape])
-		profiles[shape] = id
+		var other := str(profiles.get(signature, ""))
+		var original_pair: bool = id in ORIGINAL and other in ORIGINAL and GameDB.tower_parts[other]["slot"] != slot
+		_expect(other.is_empty() or original_pair, "같은 효과 %s / %s (%s)" % [other, id, signature])
+		profiles[signature] = id
 		for field: String in ["name", "desc"]:
 			var key := "part.%s.%s" % [id, field]
 			var row: Dictionary = texts.get(key, {})
