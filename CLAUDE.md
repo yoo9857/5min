@@ -27,6 +27,8 @@ bash tools/check_scripts.sh <godot>                                 # 모든 .gd
 python tools/dev_run.py --godot <godot>                             # 게임 실행 + 파일을 고치면 자동 반영
 cd server && npm test                                               # 게임 서버 테스트 (메모리 PostgreSQL) · npm run typecheck · npm run dev
 python tools/verify/server_e2e.py --godot <godot>                   # 서버를 띄우고 게임의 http Backend 로 끝까지
+bash tools/server.sh status|deploy <브랜치>|logs|backup           # 게임 서버 운영 (docs/SERVER_OPS.md)
+python web/check.py                                                 # 웹사이트 검사 (번역 키 · 링크 · --release 면 TODO)
 bash tools/ios_run.sh <godot>                                       # 연결된 아이폰에 빌드 · 설치 · 실행 (Xcode 에 Apple ID 로그인 필요)
 ```
 
@@ -40,12 +42,14 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 
 ## 큰 구조
 
+저장소 맨 위 = **게임(Godot 프로젝트, 뿌리)** · `server/`(게임 서버) · `web/`(5defense.com 웹사이트) · `docs/` · `tools/`. `server/` · `web/` 에는 `.gdignore` 가 있어 Godot 이 보지 않는다 (게임 내보내기에도 안 들어감). 웹은 `web/README.md`, 서버 운영은 docs/SERVER_OPS.md.
+
 의존 방향은 `game → core` 뿐이다. `core/` 는 게임 내용을 모르는 공용 계층(장면 전환 `Router`, 로그 `GameLog`, 세이브 `SaveStore`, 풀, CSV)이고, 모듈끼리는 직접 부르지 않고 `Events` 신호로 소통한다. 자세한 것은 docs/ARCHITECTURE.md.
 
 - **autoload 순서** (project.godot): `GameLog` → `Router` → `DevReload` → `Events` → `GameDB` → `Profile` → `Backend` → `Sfx`. `GameDB` 는 `data/generated/*.json` 과 `balance.json` 을 읽어 모든 표 · 설정(`GameDB.bal("a.b", 기본값)`) · 글자(Translation)를 준다. `Profile` 은 `user://profile.json` (설정 · 재화 · 이야기 진행 · 장착).
 - **장면 3개**: `boot` → `lobby` ⇄ `battle`. 전환은 `Router.goto(Routes.X, params)` 만 쓰고, 받는 쪽은 `enter(params)`.
 - **화면은 전부 코드로 짓는다** (`.tscn` 은 뿌리 노드뿐). 로비 = `game/app/lobby.gd` 가 탭 페이지(`game/app/pages/*.gd`)를 끼우고, 전투 = `game/battle/battle.gd` 가 모듈을 조립하며 승패 · 상태 머신을 혼자 가진다. HUD(`game/ui/hud.gd`)는 `Events` 만 듣는다.
-- **서버와 나누기** (docs/SERVER.md): 재화 · 보유 · 진행을 바꾸는 요청은 화면이 직접 하지 않고 `Backend` 로 (lint `server-boundary`). `backend.mode` local = 폰 안 / http = `server/` (Node · PostgreSQL, Akamai 도쿄). 뽑기 · 강화 규칙을 고치면 `server/src/rules` 도 같이.
+- **서버와 나누기** (docs/SERVER.md): 재화 · 보유 · 진행을 바꾸는 요청은 화면이 직접 하지 않고 `Backend` 로 (lint `server-boundary`). `backend.mode` local = 폰 안 / http = `server/` (Node · PostgreSQL, Akamai 오사카). 뽑기 · 강화 규칙을 고치면 `server/src/rules` 도 같이.
 - **데이터 한 방향**: `data/source/*.csv` + `data/schema.json` → 빌드 → `data/generated/` (커밋함, CI 가 CSV 와 일치하는지 확인) → `GameDB`. 표를 추가하면 schema(참조되는 표보다 뒤) · CSV · `GameDB` 로더 · `.csv.import`(importer="keep") 를 같이.
 - **그림은 "있으면 그림, 없으면 도형"**: UI 세트(`UiTheme.skin_or`, `art/ui/kit*/` + kit.json), 아이콘(`IconView`), 이야기 화면(`StoryArt`), 탑 부품(`TowerArt`, parts.json), 용사 세 겹(`HeroRig` · `EquipPose`, rig.json). 그래서 그림 목록 ↔ 파일 ↔ 코드가 쓰는 이름을 lint 가 맞춰 본다 (`ui-kit` · `story-art` · `sfx` · `hero-rig` · `texts`).
   생성 지시문은 그림 옆의 json (`art/ui/prompts.json`, `art/story/prompts.json`, `art/sprites/raw/body_prompts.json`) 에 있고, `tools/art/gen_*.py` · `hero_*.py` · `rig_heroes.py` 가 생성 → 자르기 → 검수 → 게임용 파일까지 만든다.
@@ -74,5 +78,6 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 | 탑 조립 · 부품 · 조합 | docs/DESIGN_TOWER_CRAFT.md |
 | 게임 규칙 · 전투 상태 | docs/DESIGN.md, docs/STATE_CHART.md |
 | 게임 서버 · API · DB · Akamai 배포 | docs/SERVER.md |
+| 서버 운영 (구성 · 안전장치 · 백업 · 감시 · 장애 대응, `tools/server.sh`) | docs/SERVER_OPS.md |
 | 무한 모드 「긴 밤」 설계 (고리 · 주간 랭킹 · 보상) | docs/DESIGN_ENDLESS.md |
 | 세계관 · 줄거리 · 인물 · 마물 설정 (옵시디언 볼트, 시작은 `00 홈.md`) | docs/world/ |
