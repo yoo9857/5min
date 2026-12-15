@@ -1,6 +1,6 @@
 # 게임 서버 — 클라이언트 · 서버 나누기
 
-> 결정 (2026-12-14): Akamai(Linode) **도쿄** 서버 한 대에 직접 만든 API(Node · TypeScript) + PostgreSQL. 한국 · 일본 · 미국을 한 DB 로.
+> 결정 (2026-12-14): Akamai(Linode) **오사카** 서버 한 대 (처음엔 도쿄로 정했다가 2026-12-15 오사카로)에 직접 만든 API(Node · TypeScript) + PostgreSQL. 한국 · 일본 · 미국을 한 DB 로.
 > 실시간 협동(Phase 2)을 하게 되면 그때 실시간 서버를 더한다 (Nakama 등).
 
 ## 1. 한 줄
@@ -129,9 +129,11 @@ python tools/verify/server_e2e.py --godot <godot>   # 서버를 띄우고 게임
 
 게임을 로컬 서버에 붙이려면 `balance.json` 의 `backend.mode` 를 `http` 로 (커밋하지 않는다).
 
-## 8. Akamai 배포 (도쿄)
+## 8. Akamai 배포 (오사카)
 
-1. **서버 만들기**: Akamai Cloud → Linode, 지역 **Tokyo**, Ubuntu 24.04 LTS, 공유 CPU 2GB 이상. Cloud Firewall: 들어오는 것은 22(SSH, 내 IP 만) · 80 · 443.
+> 서버는 만들어 돌고 있다 (2026-12-15). 운영 · 안전장치 · 장애 대응은 **docs/SERVER_OPS.md**. 아래는 새로 만들 때의 순서 — 2~3 의 서버 설정은 `server/deploy/setup_host.sh` 가 한다.
+
+1. **서버 만들기**: Akamai Cloud → Linode, 지역 **Osaka (jp-osa)**, Ubuntu 26.04 LTS, **공유 CPU(Shared) 4GB** (2GB 도 됨, 나중에 Resize). 전용 CPU 는 사용자가 늘어 CPU 가 늘 높을 때. Cloud Firewall: 들어오는 것은 22(SSH, 작업하는 컴퓨터들의 IP 만) · 80 · 443. Backups 켜기.
 2. **DNS**: `api.<도메인>` A 레코드 → 서버 IP.
 3. **설치**: SSH 로 들어가 Docker 설치 (`curl -fsSL https://get.docker.com | sh`), 저장소를 `/opt/5min` 에 받기.
 4. **설정**: `cd /opt/5min/server/deploy && cp .env.example .env` → `DOMAIN` · `POSTGRES_PASSWORD`(`openssl rand -hex 32`) 채우기. 출시 서버는 `ALLOW_TEST_PURCHASE=0`.
@@ -143,6 +145,38 @@ python tools/verify/server_e2e.py --godot <godot>   # 서버를 띄우고 게임
 **백업**: `server/deploy/backup.sh` 를 cron 에 (매일, 14일 보관). Akamai Object Storage 에도 올리려면 rclone 원격 `akamai` 를 설정. 한 달에 한 번은 백업으로 **복원해 보기**.
 
 **로그**: `docker compose logs -f api`.
+
+### 여러 컴퓨터에서 관리
+
+두 대 이상에서 같이 작업한다. 규칙 네 가지:
+
+1. **키는 컴퓨터마다 따로.** 개인 키(`~/.ssh/akamai_5min`)는 그 컴퓨터 밖으로 옮기지 않는다 (복사 · 메신저 · git 금지). 새 컴퓨터는 자기 키를 만들고 **공개 키만** 등록한다. 컴퓨터를 잃어버리면 그 키 한 줄만 지우면 된다.
+2. **배포는 GitHub 를 거쳐서만.** 서버에서 파일을 손으로 고치지 않는다. 고친 것은 push → `bash tools/server.sh deploy [브랜치]` (서버가 그 브랜치의 GitHub 최신으로 맞춘다). 그래서 어느 컴퓨터에서 배포해도 결과가 같고, 지금 서버의 코드는 `status` 의 커밋 하나로 알 수 있다. 저장소가 **공개**이므로 서버는 키 없이 받는다 — 대신 비밀은 절대 커밋하지 않는다.
+3. **동시에 배포하지 않는다.** `deploy` 가 서버에 잠금(`/tmp/5min-deploy.lock`, 컴퓨터 이름 · 시각)을 건다. 막히면 `lock` 으로 누가 하는 중인지 본다.
+4. **비밀은 서버 `.env` 한 곳 + 비밀번호 관리자.** `POSTGRES_PASSWORD` · `ADMIN_KEY` 는 서버의 `server/deploy/.env` 에만 있고, 사본은 비밀번호 관리자(1Password · iCloud 키체인 등)에 둔다. git · 문서 · 채팅에 적지 않는다.
+
+**새 컴퓨터 붙이기** (컴퓨터마다 한 번):
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "5min-server <컴퓨터 이름>" -f ~/.ssh/akamai_5min
+cat ~/.ssh/akamai_5min.pub        # → 이미 붙은 컴퓨터에서: ssh 5min "echo '<공개 키 한 줄>' >> ~/.ssh/authorized_keys"
+                                  #   (Linode 프로필의 SSH Keys 는 서버를 "새로 만들 때"만 들어간다)
+# ~/.ssh/config 에 추가
+Host 5min
+  HostName <서버 IP>
+  User root
+  IdentityFile ~/.ssh/akamai_5min
+  IdentitiesOnly yes
+```
+
+그리고 Cloud Firewall 의 22번 규칙에 그 컴퓨터의 공인 IP 를 더한다 (집 IP 가 바뀌면 다시).
+**뺄 때**: `bash tools/server.sh keys` 로 지문을 보고 `~/.ssh/authorized_keys` 에서 그 줄을 지운다. 방화벽 IP 도 지운다.
+
+**등록된 컴퓨터** (공개 키 지문 — 바뀌면 여기도):
+
+| 컴퓨터 | 지문 (SHA256) | 등록일 |
+|---|---|---|
+| MacBook Pro (iOS 빌드) | `EVnOd/4eat6ZPk8YLUEd87nSH77q3chbxlZYmFKeIMY` | 2026-12-15 |
 
 ## 9. 출시 전 확인표
 

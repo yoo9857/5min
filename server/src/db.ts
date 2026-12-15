@@ -20,7 +20,12 @@ export async function openDb(url: string, pgliteDir: string): Promise<Db> {
 async function openPg(url: string): Promise<Db> {
 	const { default: pg } = await import("pg");
 	pg.types.setTypeParser(20, (v: string) => Number(v));
-	const pool = new pg.Pool({ connectionString: url, max: 10 });
+	// 안전장치: 한 쿼리 10초 · 트랜잭션 중 멈춤 30초 · 연결 대기 5초를 넘기면 끊는다 (잠긴 줄이 요청 전체를 막지 않게). docs/SERVER_OPS.md
+	const pool = new pg.Pool({
+		connectionString: url, max: 10,
+		statement_timeout: 10_000, idle_in_transaction_session_timeout: 30_000, connectionTimeoutMillis: 5_000,
+	});
+	pool.on("error", (err) => console.error("[db] 유휴 연결 오류", err.message));
 	return {
 		query: (sql, params) => pool.query(sql, params as unknown[]) as never,
 		async tx(fn) {
@@ -62,6 +67,8 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
 		if (done.has(name)) continue;
 		const sql = readFileSync(join(dir, name), "utf-8");
 		await db.tx(async (q) => {
+			// 요청용 시간 제한(10초)은 마이그레이션에 걸지 않는다 — 큰 표의 인덱스 · 바꾸기는 오래 걸릴 수 있다
+			await q.query("SET LOCAL statement_timeout = 0");
 			for (const statement of splitSql(sql)) await q.query(statement);
 			await q.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
 		});

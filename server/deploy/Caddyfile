@@ -1,5 +1,50 @@
 # HTTPS: DOMAIN 의 인증서를 Let's Encrypt 에서 자동으로 받아 갱신한다 (DNS A 레코드가 이 서버를 가리켜야 함)
+{
+	# 접속 기록은 stdout (docker 로그, 크기 제한은 compose 의 logging)
+	log {
+		output stdout
+		format json
+	}
+}
+
 {$DOMAIN} {
 	encode gzip
-	reverse_proxy api:8787
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	# 게임 API 외의 길은 닫는다
+	@notapi not path /v1/*
+	respond @notapi 404
+	reverse_proxy api:8787 {
+		health_uri /v1/health
+		health_interval 15s
+	}
+}
+
+# 웹사이트 (web/landing, 정적 파일 그대로). WEB_DOMAIN 을 .env 에 (예 5defense.com). 비우면 web.localhost (밖에서 안 보임)
+{$WEB_DOMAIN} {
+	root * /srv/web
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	header /i18n/* Cache-Control "no-cache"
+	@assets path /img/* /css/* /js/*
+	header @assets Cache-Control "public, max-age=3600"
+	file_server
+	handle_errors 404 {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
 }

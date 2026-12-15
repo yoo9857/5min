@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DB 백업: 매일 한 번 (crontab: 15 4 * * * /opt/5min/server/deploy/backup.sh). 14일치를 남기고,
+# DB 백업: 매일 한 번 (cron: server/deploy/setup_host.sh, 03:15 KST). 14일치를 남기고,
 # rclone 원격(akamai)이 설정돼 있으면 Akamai Object Storage 로도 올린다. docs/SERVER.md "백업"
 set -euo pipefail
 cd "$(dirname "$0")"

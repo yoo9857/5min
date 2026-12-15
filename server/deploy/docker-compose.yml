@@ -4,6 +4,17 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    # 2GB 서버 기준 (서버를 키우면 같이): docs/SERVER_OPS.md "PostgreSQL"
+    command: >
+      postgres
+      -c shared_buffers=256MB -c effective_cache_size=768MB
+      -c work_mem=4MB -c maintenance_work_mem=64MB -c max_connections=40
+      -c log_min_duration_statement=500 -c log_lock_waits=on
+      -c idle_in_transaction_session_timeout=60s
+    shm_size: 256mb
+    logging: &log
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
     environment:
       POSTGRES_DB: game
       POSTGRES_USER: game
@@ -21,6 +32,7 @@ services:
       context: ../..
       dockerfile: server/Dockerfile
     restart: unless-stopped
+    logging: *log
     environment:
       DATABASE_URL: "postgres://game:${POSTGRES_PASSWORD}@db:5432/game"
       ALLOW_TEST_PURCHASE: "${ALLOW_TEST_PURCHASE:-0}"
@@ -33,13 +45,16 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    logging: *log
     ports:
       - "80:80"
       - "443:443"
     environment:
       DOMAIN: "${DOMAIN:?DOMAIN 을 .env 에 (예 api.example.com)}"
+      WEB_DOMAIN: "${WEB_DOMAIN:-web.localhost}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../web/landing:/srv/web:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
