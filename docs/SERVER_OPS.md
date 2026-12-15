@@ -108,7 +108,7 @@
 | **게임이 서버를 쓰게** | 지금 `balance.json backend.mode` = local, url = 127.0.0.1 → 출시판은 서버를 안 쓴다 | 도메인이 되면 출시 빌드에서 mode=http, url=https://api.5defense.com (개발은 local 유지 방법도 같이 정하기) |
 | **개인정보 처리방침 · 지원 주소** | App Store 심사 필수. 서버가 기기 id · 국가 · 접속 IP(로그)를 다룬다 | `5defense.com` 에 정적 페이지 두 개 (Caddy 로 같은 서버에서 가능) + 지원 메일 |
 | **저장소 공개 여부** | GitHub 저장소가 **공개** — 그림 · 세계관 · 서버 규칙까지 누구나 받는다. 비밀은 기록에 없음(확인함) | 비공개로 바꾸면 서버에 읽기 전용 배포 키를 하나 등록하면 된다 |
-| **다른 컴퓨터의 SSH** | 키(`id_rsa`)는 서버에 있지만 그 컴퓨터 IP 가 방화벽에 없다 | 그 컴퓨터에서 `curl https://api.ipify.org` → Firewalls 22번 규칙에 추가 |
+| ~~**다른 컴퓨터의 SSH**~~ ✅ 2026-12-15 | Windows PC(DESKTOP-GNION03)도 붙음: 자기 키 `~/.ssh/akamai_5min` + 방화벽 IP. (그 PC 의 `id_rsa` 는 서버에 없었다) | 새 컴퓨터는 위 "새 컴퓨터 붙이기". 브라우저 Weblish 콘솔에서는 `Ctrl+V` · `Shift+Insert` 가 안 먹을 수 있다 → 마우스 오른쪽 붙여넣기, 안 되면 이미 붙은 컴퓨터에서 등록 |
 | **Linode Backups 켜짐 확인** | §3 겹 2 | Linode → 5min → Backups 탭 |
 | **Object Storage 백업 (겹 3)** | 서버 · 계정 사고에도 데이터가 남게 | Akamai Object Storage 버킷 (월 수 달러) + 접근 키 → 서버에 rclone |
 | **바깥 감시** | 서버가 죽으면 watch.sh 도 죽는다 | 무료 업타임 감시(예: UptimeRobot · Better Stack)에 헬스 주소 등록 + Linode 콘솔의 알림 메일 확인 |

@@ -17,6 +17,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin prohibit-password
 MaxAuthTries 3
+X11Forwarding no
 EOF
 sshd -t && systemctl reload ssh
 

@@ -7,6 +7,7 @@
 import json, re, sys
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows 콘솔(cp949)은 ✗ 를 못 찍어 멈춘다
 ROOT = Path(__file__).resolve().parent / "landing"
 LANGS = ["en", "ja", "zh"]
 release = "--release" in sys.argv

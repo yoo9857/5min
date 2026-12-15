@@ -1,6 +1,6 @@
 // 게임 서버 API (docs/SERVER.md). 재화 · 보유 · 진행을 바꾸는 요청은 모두 같은 틀을 지난다:
 //   로그인 확인 → 트랜잭션 → 같은 request_id 면 처음 응답 그대로 → 플레이어 잠금 → 규칙 확인 · 변경 → 새 상태를 응답에 담아 기록.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
@@ -52,6 +52,12 @@ interface Authed {
 /** 암호학적 난수 0 이상 1 미만 (48비트) — 뽑기 결과를 예측할 수 없게 */
 export function cryptoRandom(): number {
 	return randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
+}
+
+/** 비밀 비교는 걸린 시간으로 앞 글자를 알아내지 못하게 (같은 길이의 해시끼리 비교) */
+function sameSecret(given: unknown, secret: string): boolean {
+	if (typeof given !== "string") return false;
+	return timingSafeEqual(createHash("sha256").update(given).digest(), createHash("sha256").update(secret).digest());
 }
 
 function sha256(text: string): string {
@@ -279,7 +285,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	app.post("/v1/admin/mail", async (req) => {
 		const key = opts.adminKey ?? "";
 		if (key === "") throw new ApiError(404, "not_found");
-		if (req.headers["x-admin-key"] !== key) throw new ApiError(401, "unauthorized");
+		if (!sameSecret(req.headers["x-admin-key"], key)) throw new ApiError(401, "unauthorized");
 		const b = body(req);
 		const to = text(b, "to");
 		const title = langText(b.title);
