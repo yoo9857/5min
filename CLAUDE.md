@@ -27,8 +27,10 @@ bash tools/check_scripts.sh <godot>                                 # 모든 .gd
 python tools/dev_run.py --godot <godot>                             # 게임 실행 + 파일을 고치면 자동 반영
 cd server && npm test                                               # 게임 서버 테스트 (메모리 PostgreSQL) · npm run typecheck · npm run dev
 python tools/verify/server_e2e.py --godot <godot>                   # 서버를 띄우고 게임의 http Backend 로 끝까지
+bash tools/ios_run.sh <godot>                                       # 연결된 아이폰에 빌드 · 설치 · 실행 (Xcode 에 Apple ID 로그인 필요)
 ```
 
+- iOS: 공식 템플릿의 시뮬레이터 엔진은 x86_64 뿐이라 Apple Silicon 의 iOS 시뮬레이터에서는 못 돌린다 → 실제 아이폰으로 본다.
 - 테스트 하나만 돌리는 기능은 없다. `tests/test_runner.gd` 한 파일의 `_ready()` 가 `test_*` 함수를 차례로 부른다 → 출력에서 그 테스트 이름으로 걸러 본다 (`... | grep -E "FAIL|결과|<이름>"`).
 - 화면 증거 (창이 필요하므로 `--headless` 없이): `<godot> --path . res://tools/verify/<도구>.tscn` → `evidence/<도구>_<시각>/` 에 PNG + `summary.json`.
   도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 7개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹) · `endless_run`(무한 모드 한 판을 빨리 감아) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.

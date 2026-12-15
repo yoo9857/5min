@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# 연결된 아이폰에 게임을 빌드해서 설치 · 실행한다. 사용: bash tools/ios_run.sh [godot 실행 파일] [팀 ID]
+# 준비: Xcode 에 Apple ID 로그인, 아이폰을 케이블로 연결 + 신뢰 + 개발자 모드.
+# 팀 ID 를 안 주면 Xcode 에 로그인한 계정에서 찾는다. 결과물은 build/ios* (git 제외).
+set -euo pipefail
+G="${1:-godot}"
+TEAM="${2:-}"
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+BUNDLE=$(sed -n 's/^application\/bundle_identifier="\(.*\)"/\1/p' export_presets.cfg)
+
+if [ -z "$TEAM" ]; then
+  TEAM=$(defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null | grep -oE 'teamID = [A-Z0-9]{10}' | head -1 | awk '{print $3}' || true)
+fi
+if [ -z "$TEAM" ]; then
+  # 인증서 이름의 괄호 속 ID 는 개인 ID 다. 팀 ID 는 인증서 주체의 OU 에 있다.
+  TEAM=$(security find-certificate -c "Apple Development" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | grep -oE 'OU *= *[A-Z0-9]{10}' | grep -oE '[A-Z0-9]{10}$' || true)
+fi
+[ -n "$TEAM" ] || { echo "팀 ID 를 못 찾았다 → Xcode > Settings > Accounts 에서 Apple ID 로그인, 또는 두 번째 인자로 팀 ID"; exit 1; }
+
+DEVICE=$(xcrun devicectl list devices 2>/dev/null | grep -v simulated | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1 || true)
+[ -n "$DEVICE" ] || { echo "연결된 아이폰이 없다 → 케이블 연결 · 잠금 해제 · '신뢰' · 개발자 모드"; exit 1; }
+echo "팀 $TEAM · 기기 $DEVICE · 앱 $BUNDLE"
+
+# 1) Godot → Xcode 프로젝트 (팀 ID 는 이번 내보내기에만 넣고 설정 파일은 되돌린다)
+rm -rf build/ios && mkdir -p build/ios
+touch build/.gdignore   # 빌드 결과물(아이콘 png 등)을 Godot 이 가져오지 않게
+cp export_presets.cfg build/export_presets.bak
+trap 'mv build/export_presets.bak export_presets.cfg' EXIT
+sed -i '' "s/app_store_team_id=\"[^\"]*\"/app_store_team_id=\"$TEAM\"/; s/export_project_only=false/export_project_only=true/" export_presets.cfg
+"$G" --headless --path . --export-debug "iOS" build/ios/5min.ipa 2>&1 | grep -E "ERROR" || true
+[ -d build/ios/5min.xcodeproj ] || { echo "Godot 내보내기 실패"; exit 1; }
+
+# 2) Xcode 빌드 (자동 서명 — 기기 등록 · 프로필을 Xcode 가 만든다)
+xcodebuild -project build/ios/5min.xcodeproj -scheme 5min -configuration Debug \
+  -destination "id=$DEVICE" -derivedDataPath build/ios_dd -allowProvisioningUpdates \
+  DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" PROVISIONING_PROFILE_SPECIFIER="" \
+  build 2>&1 | grep -E "error:|\*\* BUILD" || true
+APP=build/ios_dd/Build/Products/Debug-iphoneos/5min.app
+[ -d "$APP" ] || { echo "Xcode 빌드 실패 — 위 error 를 보라"; exit 1; }
+
+# 3) 설치 · 실행
+xcrun devicectl device install app --device "$DEVICE" "$APP"
+xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE" \
+  || echo "실행이 막히면 아이폰 설정 > 일반 > VPN 및 기기 관리 에서 개발자 앱을 신뢰한 뒤 아이콘을 누른다"
