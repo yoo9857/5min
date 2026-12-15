@@ -46,6 +46,7 @@
 | anim-event | 스프라이트 애니메이션의 타격 프레임(hit)이 범위 밖, durations 개수가 프레임 수와 다름 |
 | hot-path-load | 매 프레임 · 입력마다 불리는 함수(`_process` · `_physics_process` · `_draw` · `_input` 계열)에서 파일 읽기(`load` · `JsonIO.read` · `FileAccess.open`) — 미리 읽어 두기 (docs/PERFORMANCE.md) |
 | file-size | `game/` · `core/` 의 .gd 가 800줄을 넘음 (이미 넘은 파일은 `tools/file_size_baseline.json` 의 줄 수보다 늘어남) — 바뀌는 이유가 다른 덩어리를 따로 떼어 낸다 |
+| battle-vram | 전투 3D 그림(`art/sprites/*` — 초상 · 움직이는 초상 · raw 제외, 전장 장식 arcana · relics)을 무손실로 가져옴 → `compress/mode=2` · `high_quality=true` (메모리 4배 방지) |
 
 ## 실행 검증 기준선 (자동 조종: 마법진 둘레를 돌기만 함, 회피 없음)
 | 날짜 | 직업 | 버틴 시간 | 처치 | 레벨 | 결과 |

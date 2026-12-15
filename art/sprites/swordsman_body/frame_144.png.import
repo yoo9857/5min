@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://df8f8m006r61j"
-path="res://.godot/imported/frame_144.png-838eaf533d16dd31788fd6dad23b1ded.ctex"
+path.bptc="res://.godot/imported/frame_144.png-838eaf533d16dd31788fd6dad23b1ded.bptc.ctex"
+path.astc="res://.godot/imported/frame_144.png-838eaf533d16dd31788fd6dad23b1ded.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/swordsman_body/frame_144.png"
-dest_files=["res://.godot/imported/frame_144.png-838eaf533d16dd31788fd6dad23b1ded.ctex"]
+dest_files=["res://.godot/imported/frame_144.png-838eaf533d16dd31788fd6dad23b1ded.bptc.ctex", "res://.godot/imported/frame_144.png-838eaf533d16dd31788fd6dad23b1ded.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

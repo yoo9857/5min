@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8rqdd4q21461"
-path="res://.godot/imported/idle_up_left.png-6fc53a1836a41422e77f4f0d1ff318a6.ctex"
+path.bptc="res://.godot/imported/idle_up_left.png-6fc53a1836a41422e77f4f0d1ff318a6.bptc.ctex"
+path.astc="res://.godot/imported/idle_up_left.png-6fc53a1836a41422e77f4f0d1ff318a6.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/swordsman_dirs/idle_up_left.png"
-dest_files=["res://.godot/imported/idle_up_left.png-6fc53a1836a41422e77f4f0d1ff318a6.ctex"]
+dest_files=["res://.godot/imported/idle_up_left.png-6fc53a1836a41422e77f4f0d1ff318a6.bptc.ctex", "res://.godot/imported/idle_up_left.png-6fc53a1836a41422e77f4f0d1ff318a6.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

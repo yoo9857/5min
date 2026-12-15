@@ -650,6 +650,25 @@ def lint_file_size():
             print(f"  file-size: {rel} {base['files'][rel]} → {n} 줄로 줄었다. tools/file_size_baseline.json 의 숫자를 낮춰라 ({limit} 이하면 지운다).")
 
 
+## 전투에서 3D 판으로만 그리는 그림: 그래픽 카드에 압축해 올린다 (compress/mode=2 = VRAM 압축, high_quality = PC BPTC · 폰 ASTC 4x4).
+## 무손실로 두면 메모리를 4배 쓴다 (전투 텍스처 193 → 107MB, docs/PERFORMANCE.md). 화면(2D) 그림인 초상 · 움직이는 초상과 원본(raw)은 뺀다.
+BATTLE_VRAM_SKIP = {"raw", "portraits", "portrait_motion"}
+BATTLE_VRAM_EXTRA = ["art/terrain/landmarks/arcana.png.import", "art/terrain/landmarks/relics.png.import"]
+
+
+def lint_battle_vram():
+    imports = [p for p in sorted((ROOT / "art/sprites").rglob("*.png.import")) if p.relative_to(ROOT / "art/sprites").parts[0] not in BATTLE_VRAM_SKIP]
+    imports += [ROOT / f for f in BATTLE_VRAM_EXTRA if (ROOT / f).exists()]
+    for imp in imports:
+        if not imp.with_suffix("").exists():
+            continue
+        text = imp.read_text(encoding="utf-8")
+        if "compress/mode=2" not in text or "compress/high_quality=true" not in text:
+            report(imp, 1, "battle-vram",
+                   "전투 3D 그림은 VRAM 압축으로 가져온다: .import 에서 compress/mode=2 · compress/high_quality=true 로 바꾸고 "
+                   "godot --headless --path . --import (새 그림은 기본이 무손실이라 4배 메모리). docs/PERFORMANCE.md")
+
+
 def lint_texts():
     """화면 글자 표(data/source/texts.csv)의 구조 문제 — 규칙 · 설명은 tools/texts.py (docs/TEXT_SYSTEM.md)."""
     sys.path.insert(0, str(ROOT / "tools"))
@@ -702,6 +721,7 @@ def main():
     lint_balance_keys()
     lint_server_boundary()
     lint_file_size()
+    lint_battle_vram()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

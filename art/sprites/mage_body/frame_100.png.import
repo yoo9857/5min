@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://o5xikemqa60v"
-path="res://.godot/imported/frame_100.png-d8941e5db655222f0a92a365ba85b45a.ctex"
+path.bptc="res://.godot/imported/frame_100.png-d8941e5db655222f0a92a365ba85b45a.bptc.ctex"
+path.astc="res://.godot/imported/frame_100.png-d8941e5db655222f0a92a365ba85b45a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/mage_body/frame_100.png"
-dest_files=["res://.godot/imported/frame_100.png-d8941e5db655222f0a92a365ba85b45a.ctex"]
+dest_files=["res://.godot/imported/frame_100.png-d8941e5db655222f0a92a365ba85b45a.bptc.ctex", "res://.godot/imported/frame_100.png-d8941e5db655222f0a92a365ba85b45a.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

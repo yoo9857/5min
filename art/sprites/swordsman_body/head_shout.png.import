@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crp5bsd5sqdnn"
-path="res://.godot/imported/head_shout.png-cae07f9e2f31962d2f73b6aa0ab89786.ctex"
+path.bptc="res://.godot/imported/head_shout.png-cae07f9e2f31962d2f73b6aa0ab89786.bptc.ctex"
+path.astc="res://.godot/imported/head_shout.png-cae07f9e2f31962d2f73b6aa0ab89786.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/swordsman_body/head_shout.png"
-dest_files=["res://.godot/imported/head_shout.png-cae07f9e2f31962d2f73b6aa0ab89786.ctex"]
+dest_files=["res://.godot/imported/head_shout.png-cae07f9e2f31962d2f73b6aa0ab89786.bptc.ctex", "res://.godot/imported/head_shout.png-cae07f9e2f31962d2f73b6aa0ab89786.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

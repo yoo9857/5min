@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8ixb0yb2cxy2"
-path="res://.godot/imported/props_forest_strip.png-9f24ae45eff6867603f5ed143f463fab.ctex"
+path.bptc="res://.godot/imported/props_forest_strip.png-9f24ae45eff6867603f5ed143f463fab.bptc.ctex"
+path.astc="res://.godot/imported/props_forest_strip.png-9f24ae45eff6867603f5ed143f463fab.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/props_forest/props_forest_strip.png"
-dest_files=["res://.godot/imported/props_forest_strip.png-9f24ae45eff6867603f5ed143f463fab.ctex"]
+dest_files=["res://.godot/imported/props_forest_strip.png-9f24ae45eff6867603f5ed143f463fab.bptc.ctex", "res://.godot/imported/props_forest_strip.png-9f24ae45eff6867603f5ed143f463fab.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

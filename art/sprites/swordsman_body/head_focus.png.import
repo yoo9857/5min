@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br245w6ffs2mg"
-path="res://.godot/imported/head_focus.png-2a5fc6934d05b2119f687a32f926ec72.ctex"
+path.bptc="res://.godot/imported/head_focus.png-2a5fc6934d05b2119f687a32f926ec72.bptc.ctex"
+path.astc="res://.godot/imported/head_focus.png-2a5fc6934d05b2119f687a32f926ec72.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/swordsman_body/head_focus.png"
-dest_files=["res://.godot/imported/head_focus.png-2a5fc6934d05b2119f687a32f926ec72.ctex"]
+dest_files=["res://.godot/imported/head_focus.png-2a5fc6934d05b2119f687a32f926ec72.bptc.ctex", "res://.godot/imported/head_focus.png-2a5fc6934d05b2119f687a32f926ec72.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
