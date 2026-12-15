@@ -3,7 +3,8 @@
 ##   godot --path . res://tools/verify/perf_stress.tscn                       # 기본 세 시나리오 (약 30초)
 ##   godot --path . res://tools/verify/perf_stress.tscn -- --sustained 300    # + 폭풍을 300초 이어서 (폰 발열 · 지속 성능)
 ## 웨이브 시간표와 보급 카드는 끈다 (보스가 쓰러져 카드 창이 열리면 전투가 멈춰 그 뒤가 가볍게 잘못 잰다).
-## 전투 1 (새 프로세스, 용사 · 기술 · 타워를 멈춰 저절로 일어나는 일이 없게) — "처음" 만 잰다:
+## 로비 — 탭을 하나씩 열며 텍스처 메모리 (lobby.texture_mb)
+## 전투 1 (용사 · 기술 · 타워를 멈춰 저절로 일어나는 일이 없게) — "처음" 만 잰다:
 ##   first_spawn(몬스터 종류가 처음 나올 때) · first_build(타워 종류를 처음 지을 때)
 ##   · first_use(타워 종류마다 첫 발포 · 첫 피해 숫자 · 첫 치명타 · 첫 처치 · 용사 첫 사격 · 첫 피격 · 첫 기술 · 보스 · 관문 경고 · 안내 띠)
 ##   · first_window(전투를 멈추고 여는 창: 보급 카드 · 일시정지 · 전투 정보 — 열 때마다 드는 again_ms 도 본다)
@@ -40,10 +41,11 @@ func _run() -> void:
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Events.monster_killed.connect(func(_id: String, _at: Vector3, _gold: int) -> void: _kills += 1)
+	var lobby := await _lobby()
 	await _open_battle(scen)
 	var result := { "class_id": _battle._class_id, "monster_cap": int(GameDB.bal("max_monsters", 200)),
 			"renderer": RenderingServer.get_current_rendering_method(), "gpu": RenderingServer.get_video_adapter_name(),
-			"cpu": OS.get_processor_name(), "os": OS.get_name() }
+			"cpu": OS.get_processor_name(), "os": OS.get_name(), "lobby": lobby }
 	for p: Player in _battle._players:
 		p.process_mode = Node.PROCESS_MODE_DISABLED
 	_battle._skills.process_mode = Node.PROCESS_MODE_DISABLED
@@ -71,6 +73,31 @@ func _run() -> void:
 	JsonIO.write(_dir + "summary.json", result, false)
 	print("perf_stress: ", ProjectSettings.globalize_path(_dir), "\n", JSON.stringify(result, "  "))
 	get_tree().quit((result["over_budget"] as Array).size())
+
+
+## 로비: 탭을 하나씩 열며 텍스처 메모리를 잰다 (가장 큰 값 = texture_mb). 전투보다 먼저 — 실제로도 로비를 거쳐 전투에 들어간다
+func _lobby() -> Dictionary:
+	var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
+	add_child(lobby)
+	for i: int in 30:
+		await get_tree().process_frame
+	var tabs := { "start": _texture_mb() }
+	var worst := float(tabs["start"])
+	for tab: Dictionary in Lobby.TABS:
+		var id := str(tab["id"])
+		lobby.select_tab(id, false)
+		for i: int in 30:
+			await get_tree().process_frame
+		tabs[id] = _texture_mb()
+		worst = maxf(worst, float(tabs[id]))
+	lobby.queue_free()
+	for i: int in 3:
+		await get_tree().process_frame
+	return { "texture_mb": worst, "tabs": tabs }
+
+
+func _texture_mb() -> float:
+	return snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1)
 
 
 func _open_battle(scen: Dictionary) -> void:
@@ -389,7 +416,7 @@ func _memory() -> Dictionary:
 func _gate(result: Dictionary, gate: Dictionary) -> Array:
 	var crowd: Array = result["crowd"]
 	var flat := { "crowd": crowd.back() if not crowd.is_empty() else {}, "storm": result["storm"], "memory": result["memory_mb"],
-			"mass_kill": result["mass_kill"] }
+			"mass_kill": result["mass_kill"], "lobby": result["lobby"] }
 	for scenario: String in ["first_spawn", "first_build", "first_use", "first_window"]:
 		var worst := {}
 		for id: String in result[scenario]:
