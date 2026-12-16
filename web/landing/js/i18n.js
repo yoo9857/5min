@@ -7,8 +7,10 @@
 	const STORE_KEY = "5defense.lang";
 	const cache = {};
 
-	const textNodes = [...document.querySelectorAll("[data-i18n]")];
-	const attrNodes = [...document.querySelectorAll("[data-i18n-attr]")];
+	// <template> 안(스크립트가 꺼내 쓰는 글)까지 바꾼다
+	const scopes = [document, ...[...document.querySelectorAll("template")].map((t) => t.content)];
+	const textNodes = scopes.flatMap((s) => [...s.querySelectorAll("[data-i18n]")]);
+	const attrNodes = scopes.flatMap((s) => [...s.querySelectorAll("[data-i18n-attr]")]);
 	const original = new Map(textNodes.map((n) => [n, n.innerHTML]));
 	const originalAttr = new Map(attrNodes.map((n) => [n, pairs(n).map(([a]) => [a, n.getAttribute(a)])]));
 
@@ -63,6 +65,7 @@
 		}
 		document.documentElement.lang = HTML_LANG[lang];
 		for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+		document.dispatchEvent(new CustomEvent("i18n:changed", { detail: { lang } }));
 	}
 
 	for (const b of document.querySelectorAll("[data-lang]")) {
