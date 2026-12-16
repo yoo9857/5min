@@ -44,6 +44,16 @@ func ask(op: String, args: Array) -> Dictionary:
 	return box.get("r", { "ok": false, "error": "timeout" })
 
 
+## 장착 묶음이 서버에 저장될 때까지 (backend.loadout_save_sec 의 몇 배까지만 기다린다)
+func _loadout_saved(marker: String) -> bool:
+	var until := Time.get_ticks_msec() + int(float(GameDB.bal("backend.loadout_save_sec", 3.0)) * 4000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		if marker in str(Backend._impl.get("_loadout_known")):
+			return true
+	return false
+
+
 func _run() -> void:
 	var url := OS.get_environment("BACKEND_URL")
 	if url == "":
@@ -227,6 +237,10 @@ func _accounts(url: String) -> void:
 	var linked := await ask("link_account", ["test"])
 	check(str(linked.get("result", "")) == "linked" and not bool((linked["account"] as Dictionary)["guest"]), "계정: test 로그인 연결 → 본 계정 %s" % str(linked.get("error", "")))
 	await ask("pull", ["character", 1])
+	(Profile.data["weapons"] as Dictionary)["e2e_hero"] = "e2e_weapon"
+	Profile.data["hero_deck"] = ["e2e_tower"]
+	var saved := await _loadout_saved("e2e_weapon")
+	check(saved, "장착 저장: 바꾼 장착이 몇 초 안에 서버로")
 	var main_total := _owned_total()
 	var made := await ask("make_transfer_code", [])
 	var code := str(made.get("code", ""))
@@ -247,6 +261,8 @@ func _accounts(url: String) -> void:
 	var moved := await ask("use_transfer_code", [code.to_lower().replace("-", " ")])
 	check(str(moved.get("result", "")) == "switched" and _owned_total() == main_total + guest_total and not bool((moved["account"] as Dictionary)["transfer_code"]),
 			"계정: 새 폰(빈 게스트)에서 인계 코드 → 묻지 않고 옮김 · 코드는 없어짐 %s" % str(moved.get("error", "")))
+	check(str((Profile.data["weapons"] as Dictionary).get("e2e_hero", "")) == "e2e_weapon" and Profile.data["hero_deck"] == ["e2e_tower"],
+			"장착 저장: 새 폰으로 옮기면 장착 · 출전 덱이 따라온다 (합치기 뒤에도 본 계정 것)")
 	var again := await ask("use_transfer_code", [code])
 	check(str(again["error"]) == "self" or str(again["error"]) == "not_found", "계정: 쓴 인계 코드는 다시 못 쓴다 (%s)" % str(again["error"]))
 
