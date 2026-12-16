@@ -37,6 +37,12 @@ JOBS: list[tuple[str, str, list[int], bool]] = [
     ("web/landing/img/shot-story.jpg", "img/shots/story-{w}.webp", [360, 720], False),
     ("web/landing/img/shot-tower.jpg", "img/shots/tower-{w}.webp", [360, 720], False),
 ]
+JOBS.append(("art/app/logo_ko.png", "img/logo/logo-ko-{w}.webp", [480, 780], True))
+# 게임 UI 테두리 (art/ui/kit · kit_battle, 9칸 늘이기 — 여백은 각 kit.json). 웹은 원래 크기 그대로 (border-image 가 늘인다)
+for name in ["panel", "button", "button_pressed", "button_dark", "button_dark_pressed", "chip", "chip_active", "tab_cell", "tab_cell_active"]:
+    JOBS.append((f"art/ui/kit/{name}.png", f"img/ui/{name}.webp", [0], True))
+for name in ["map_frame", "ribbon", "card", "dialog", "pill", "plate"]:
+    JOBS.append((f"art/ui/kit_battle/{name}.png", f"img/ui/b_{name}.webp", [0], True))
 for hero in HEROES:
     JOBS.append((f"art/collection/{hero}.png", f"img/heroes/card-{hero}-{{w}}.webp", [420, 840], False))
     JOBS.append((f"art/collection/cards/{hero}.jpg", f"img/heroes/thumb-{hero}-{{w}}.webp", [204], False))
@@ -53,7 +59,8 @@ def image(src: Path, pattern: str, widths: list[int], alpha: bool, force: bool) 
     im = Image.open(src)
     im = im.convert("RGBA" if alpha else "RGB")
     for w in widths:
-        dst = OUT / pattern.format(w=w)
+        w = w or im.width  # 0 = 원래 크기
+        dst = OUT / pattern.format(w=w).replace("-0.", ".")
         if not stale(src, dst, force):
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)

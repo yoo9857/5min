@@ -361,3 +361,74 @@ body.home { overflow-x: clip; }
 .coupon-code .chip { white-space: nowrap; flex: none; }
 .mode h3 { line-height: 1.3; }
 html[lang="ja"] .kv-title, html[lang="zh-Hans"] .kv-title { font-size: clamp(40px, 10.5vw, 96px); word-break: keep-all; }
+
+/* ══ 게임 UI 테두리 (art/ui/kit · kit_battle 그대로, 9칸 늘이기) ══════════════
+   게임 로비 규칙과 같다: 정보 = 양피지 판(panel) · 고르는 것 = 남색 칸(tab_cell, 고르면 _active) · 걸러 보기 = 알약(chip) · 실행 = 버튼(button) */
+.parchment { border: 22px solid transparent; border-image: url(/img/ui/panel.webp) 54 fill / 22px; background: none; box-shadow: none; border-radius: 0; filter: drop-shadow(0 10px 18px rgba(6, 9, 20, .5)); }
+.brief-card, .profile-card { padding: 4px 6px; }
+.faq-list summary { padding: 6px 4px; }
+.faq-list p { padding: 0 4px 6px; }
+
+.btn { border-radius: 0; overflow: visible; }
+.btn-gold { border: 18px solid transparent; border-image: url(/img/ui/button.webp) 40 60 fill / 18px 27px; background: none; box-shadow: none; padding: 0 10px; min-height: 58px;
+	color: #3b2203; text-shadow: 0 1px 0 rgba(255, 240, 190, .8); filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); }
+.btn-gold::after { inset: 4px 10px; border-radius: 8px; }
+.btn-gold:hover { box-shadow: none; filter: drop-shadow(0 0 14px rgba(245, 185, 66, .65)); }
+.btn-gold:active { border-image-source: url(/img/ui/button_pressed.webp); transform: translateY(2px); box-shadow: none; }
+.btn-ghost { border: 18px solid transparent; border-image: url(/img/ui/button_dark.webp) 40 60 fill / 18px 27px; background: none; padding: 0 10px; min-height: 58px; color: #4a2c0c; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); }
+.btn-ghost:hover { color: #2b1804; filter: drop-shadow(0 0 12px rgba(245, 185, 66, .5)); }
+.btn-ghost:active { border-image-source: url(/img/ui/button_dark_pressed.webp); }
+
+.chip { border: 12px solid transparent; border-image: url(/img/ui/chip.webp) 24 34 fill / 12px 17px; background: none; border-radius: 0; padding: 0 4px; min-height: 44px; backdrop-filter: none; }
+.chip:hover { box-shadow: none; filter: drop-shadow(0 0 8px rgba(103, 240, 255, .6)); }
+.chip[aria-pressed="true"] { color: var(--cyan); }
+.home .langs { display: flex; gap: 2px; padding: 0; background: none; border: 0; box-shadow: none; }
+.home .langs button { border: 10px solid transparent; border-image: url(/img/ui/chip.webp) 24 34 fill / 10px 14px; background: none; border-radius: 0; min-width: 0; min-height: 40px; padding: 0 2px; color: var(--t2); font-weight: 700; font-size: 13px; }
+.home .langs button[aria-pressed="true"] { border-image-source: url(/img/ui/chip_active.webp); color: #3b2203; }
+.store { border: 12px solid transparent; border-image: url(/img/ui/chip.webp) 24 34 fill / 12px 17px; background: none; border-radius: 0; height: 58px; padding: 0 6px; }
+.clock-steps button { border: 10px solid transparent; border-image: url(/img/ui/chip.webp) 24 34 fill / 10px 14px; background: none; border-radius: 0; padding: 0 4px; min-height: 40px; }
+.clock-steps button[aria-current="step"] { border-image-source: url(/img/ui/chip_active.webp); color: #3b2203; box-shadow: none; }
+.rune-chips button { border: 10px solid transparent; border-image: url(/img/ui/chip.webp) 24 34 fill / 10px 14px; background: none; border-radius: 0; padding: 0 4px; min-height: 44px; }
+.rune-chips button[aria-checked="true"] { border-image-source: url(/img/ui/chip_active.webp); color: #3b2203; box-shadow: none; }
+
+/* 고르는 것 = 남색 칸 */
+.picker button { aspect-ratio: 1; border-radius: 0; border: 12px solid transparent; border-image: url(/img/ui/tab_cell.webp) 40 fill / 12px; background: none; overflow: visible; }
+.picker button::before { content: ""; position: absolute; inset: -2px; background: var(--thumb) center 16% / cover; border-radius: 4px; }
+.picker button[aria-selected="true"] { border-image-source: url(/img/ui/tab_cell_active.webp); box-shadow: none; transform: translateY(-3px); }
+.picker button.sealed::after { inset: -6px; }
+.slots li { border: 14px solid transparent; border-image: url(/img/ui/tab_cell.webp) 40 fill / 14px; background: none; border-radius: 0; padding: 2px 4px; }
+
+/* 그림 액자 = 전투 지도 액자 */
+.spot-card, .phone, .shot img { border: 0; border-radius: 10px; }
+.spot-card::before, .phone::before { content: ""; position: absolute; inset: -6px; z-index: 2; pointer-events: none; border: 16px solid transparent; border-image: url(/img/ui/b_map_frame.webp) 30 / 16px; }
+.phone { position: relative; padding: 0; background: none; box-shadow: var(--shadow-card); }
+.phone img { border-radius: 10px; }
+.shot { position: relative; }
+.shot img { border: 14px solid transparent; border-image: url(/img/ui/b_map_frame.webp) 30 / 14px; border-radius: 0; box-sizing: border-box; background: var(--night-3); }
+.chapter { border: 16px solid transparent; border-image: url(/img/ui/b_map_frame.webp) 30 / 16px; border-radius: 0; }
+.chapter::before, .chapter::after { inset: -2px; }
+.chapter[aria-selected="true"] { border-color: transparent; filter: drop-shadow(0 0 18px rgba(245, 185, 66, .45)); }
+
+/* 어두운 정보 판 = 전투 카드 · 대화 판 */
+.mode { border: 22px solid transparent; border-image: url(/img/ui/b_card.webp) 44 fill / 22px; background: none; border-radius: 0; backdrop-filter: none; padding: 6px 8px; }
+.mode-night { box-shadow: none; filter: drop-shadow(0 0 24px rgba(249, 115, 22, .3)); }
+.launch-box { border: 30px solid transparent; border-image: url(/img/ui/b_dialog.webp) 64 fill / 30px; background: none; border-radius: 0; padding: 30px 8px; }
+.coupon { border: 22px solid transparent; border-image: url(/img/ui/panel.webp) 54 fill / 22px; background: none; border-radius: 0; padding: 0 4px; color: var(--parch-ink); }
+.coupon-label { color: var(--parch-ink); }
+.coupon-note { color: var(--parch-dim); }
+.coupon-code code { color: #7a4a06; text-shadow: none; }
+
+/* 섹션 머리표 = 파란 알약 */
+.sec-head .eyebrow, .launch-box .eyebrow { display: inline-block; border: 10px solid transparent; border-image: url(/img/ui/b_pill.webp) 20 24 fill / 10px 12px; padding: 0 6px; color: #eaffff; }
+
+/* ── 로고 그림 (art/app/logo_ko.png) ─────────────────────────────── */
+.kv-title { line-height: 0; text-shadow: none; }
+.kv-title .logo { width: min(78vw, 460px); height: auto; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .55)); margin-left: -2%; }
+.kv-copy .badge { margin-bottom: 4px; }
+img.intro-hook { left: 50%; right: auto; bottom: auto; top: 50%; width: min(84vw, 560px); height: auto; translate: -50% -50%; text-shadow: none; filter: drop-shadow(0 12px 30px rgba(0, 0, 0, .6)); }
+.intro.b4 img.intro-hook { animation: logo-in .7s .25s cubic-bezier(.34, 1.56, .64, 1) forwards; }
+@keyframes logo-in { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@media (min-width: 1024px) { .kv-title .logo { width: 460px; } }
+.btn-gold { overflow: hidden; }
+.btn-gold::after { inset: 0; border-radius: 0; }
+.home .brand span { display: none; }
