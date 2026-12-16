@@ -4,5 +4,6 @@
 !server/package-lock.json
 !server/src
 !server/migrations
+!server/admin
 !data/generated
 !data/config/balance.json
