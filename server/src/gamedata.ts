@@ -21,6 +21,8 @@ export interface GameData {
 	events: Record<string, Row>;
 	eventMissions: Row[];
 	eventLogin: Row[];
+	/** 상품 이름 (texts.json shop.<id>.name 의 한국어) — 운영 대시보드가 보여 준다 */
+	shopNames: Record<string, string>;
 }
 
 function readJson(dir: string, file: string): unknown {
@@ -45,7 +47,26 @@ export function loadGameData(root: string): GameData {
 		events: readJson(gen, "events.json") as Record<string, Row>,
 		eventMissions: readJson(gen, "event_missions.json") as Row[],
 		eventLogin: (readJson(gen, "event_login.json") as Row[]).sort((a, b) => Number(a.day) - Number(b.day)),
+		shopNames: shopNames(readJson(gen, "texts.json") as Record<string, Row>),
 	};
+}
+
+function shopNames(texts: Record<string, Row>): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const [key, row] of Object.entries(texts)) {
+		const m = /^shop\.([a-z0-9_]+)\.name$/.exec(key);
+		if (m !== null && typeof row.ko === "string") out[m[1]] = row.ko;
+	}
+	return out;
+}
+
+/** 운영 대시보드에 보일 상품 이름: 글자 표에 이름이 없는 재화 묶음(gems_650 · coins_55k)은 내용으로 */
+export function shopName(data: GameData, id: string): string {
+	if (data.shopNames[id] !== undefined) return data.shopNames[id];
+	const row = data.shop[id];
+	if (row !== undefined && Number(row.gems ?? 0) > 0 && Number(row.coins ?? 0) === 0) return `보석 ${Number(row.gems).toLocaleString("ko-KR")}개`;
+	if (row !== undefined && Number(row.coins ?? 0) > 0 && Number(row.gems ?? 0) === 0) return `코인 ${Number(row.coins).toLocaleString("ko-KR")}`;
+	return id;
 }
 
 /** balance.json 의 점 경로 값 ("gacha.pools") — 없으면 fallback (GameDB.bal 과 같은 규칙) */

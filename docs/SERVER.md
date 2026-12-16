@@ -85,6 +85,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `POST /account/google/start` | — | `{ url, state }` — 웹 로그인: 게임이 url 을 브라우저로 연다 (서버가 nonce · PKCE 를 만든다). 설정이 없으면 501 `login_unavailable` |
 | `GET /account/google/callback` | `?state&code` (Google 이 브라우저를 돌려보냄) | "게임으로 돌아가세요" 페이지 — 서버가 코드를 ID 토큰으로 바꿔 `web_logins`(009) 에 잠깐 둔다 |
 | `POST /account/google/poll` | `{ state }` | `{ status: pending \| done \| failed \| expired, token?, error? }` — done 의 token 을 게임이 `/account/link` 에 보낸다 |
+| `GET /admin/stats?days&test&country` | (x-admin-key) | 운영 대시보드 숫자 — `/admin` 화면 (docs/SERVER_OPS.md "운영 대시보드") |
 | `POST /account/apple/notify` | `{ payload }` (Apple 이 보냄) | `{ ok }` — 동의 철회 · Apple 계정 삭제면 연결을 끊는다 |
 
 **state** (게임 `Profile.data` 와 같은 키): `wallet{coins,gems}` · `gacha{owned,pity,free,tickets}` · `enhance{levels,spent}` · `story{stars,chests}` · `shop{bought,perks}` · `attendance{count,last_day}` · `daily{day,progress,claimed,chests}` · `events{<id>:{progress,claimed,login}}` · `mail_unclaimed` · `stats` · `nickname` · `loadout` · `day`.

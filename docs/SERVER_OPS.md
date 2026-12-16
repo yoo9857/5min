@@ -126,3 +126,14 @@
 | API 를 2대 이상으로 | 앞에 NodeBalancer. 이때 **Redis** 가 필요해진다: 요청 수 제한 · 세션을 여러 API 가 나눠 써야 하므로 (지금은 한 프로세스 메모리로 충분) |
 | 랭킹 조회가 DB 부하의 대부분 | Redis 정렬 집합(ZSET) 캐시. 진짜 값은 계속 PostgreSQL |
 | 실시간 협동 (Phase 2) | 실시간 서버(Nakama 등)를 따로 — SERVER.md |
+
+## 운영 대시보드
+
+**https://api.5defense.com/admin** — 열쇠는 서버 `.env` 의 `ADMIN_KEY` (탭을 닫으면 잊는다). 코드: `server/src/admin.ts` · `server/admin/index.html`.
+
+- 오늘 접속 · 신규 · 기간 매출(앞 기간 대비) · 결제자 · 결제 비율 · 결제자 평균(ARPPU) · 1인당 평균(ARPU)
+- 날짜별 접속 · 신규(선) · 매출(막대), 상품별 매출, 나라별 표(누르면 그 나라만), 다시 온 비율(다음 날 · 7일 · 30일), 최근 결제 20건
+- 돈 = 현금 결제(`pay = krw`)만, 스토어 수수료 빼기 전. 테스트 결제는 [테스트 결제 포함] 을 켤 때만. 지운 계정의 결제(`purchase_archive`)는 나라를 모르므로 "모든 나라" 에만 들어간다
+- 접속 = `player_days`(010): 하루 한 번 플레이어 · 날짜만 (개인정보 처리방침 "접속한 날짜")
+- 나라 = 가입할 때 기기 설정의 국가 (`players.country`)
+- 화면 확인용 가짜 데이터: `cd server && node scripts/dashboard_demo.ts` → http://127.0.0.1:8790/admin (열쇠 `demo`)

@@ -7,6 +7,7 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server/src ./src
 COPY server/migrations ./migrations
+COPY server/admin ./admin
 # 게임과 같은 표 · 설정 (data/source 를 고치고 빌드한 결과)
 COPY data/generated /data/data/generated
 COPY data/config/balance.json /data/data/config/balance.json

@@ -3,6 +3,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { registerAccount } from "./account.ts";
+import { registerAdmin } from "./admin.ts";
 import { registerWebLogin, type WebLoginOptions } from "./web_login.ts";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
@@ -103,7 +104,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			[sha256(token), now()],
 		);
 		if (rows.length === 0) throw new ApiError(401, "unauthorized");
+		await markActive(rows[0].player_id);
 		return { playerId: rows[0].player_id };
+	}
+
+	// 그날 처음 온 요청만 적는다 (운영 대시보드의 날마다 들어온 사람 수). 서버 한 대 기준 — 같은 날 다시 와도 DB 를 두드리지 않게
+	const activeToday = new Set<string>();
+	let activeDay = "";
+	async function markActive(playerId: string): Promise<void> {
+		const day = serverDay(data, now());
+		if (day !== activeDay) { activeDay = day; activeToday.clear(); }
+		if (activeToday.has(playerId)) return;
+		activeToday.add(playerId);
+		await db.query("INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerId, day]);
 	}
 
 	/** 바꾸는 요청의 틀: 같은 request_id 는 한 번만 실행되고, 다시 오면 처음 응답을 그대로 (replayed: true) */
@@ -159,6 +172,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		state: (q, playerId) => loadState(q, playerId, serverDay(data, now()), now()),
 	});
 	registerWebLogin(app, { db, data, now, auth }, opts.webLogin ?? { clientSecret: "", publicUrl: "" });
+	registerAdmin(app, { db, data, now, adminKey: opts.adminKey ?? "", sameSecret });
 
 	// 게스트 로그인: 기기 id 로 계정을 찾거나 만들고 새 토큰을 준다
 	app.post("/v1/auth/device", async (req, reply) => {
@@ -176,6 +190,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				await sendMail(q, data, playerId, { kind: "welcome", title: { key: "mail.welcome.title" }, body: { key: "mail.welcome.body" }, ...rewardOf(welcome) }, now());
 			}
 			const token = await openSession(q, playerId);
+			await q.query("INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerId, serverDay(data, now())]);
 			return { token, player_id: playerId, created, state: await loadState(q, playerId, serverDay(data, now()), now()) };
 		});
 		return reply.send(out);

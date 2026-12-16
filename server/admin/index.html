@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>5defense 운영 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* 운영 대시보드 (server/src/admin.ts). 차트 색은 어두운 판에서 검증한 두 가지만: 활성 #33a9cc · 신규 · 매출 #c98a28 */
+:root {
+	--bg: #09090b; --card: #0f0f13; --line: #26262e; --line-2: #1b1b22; --text: #fafafa; --muted: #a1a1aa; --dim: #71717a;
+	--s1: #33a9cc; --s2: #c98a28; --good: #22c55e; --bad: #f43f5e; --accent: #61e0ff;
+	--radius: 12px; --side: 232px;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Pretendard Variable", system-ui, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* 열쇠 넣기 */
+.gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.gate form { width: min(380px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; display: grid; gap: 14px; }
+.gate h1 { margin: 0; font-size: 20px; }
+.gate p { margin: 0; color: var(--muted); }
+.gate input { height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.gate .err { color: var(--bad); min-height: 1.5em; }
+.btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.btn:hover { background: #18181d; }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+
+/* 틀: 사이드바 + 본문 */
+.app { display: grid; grid-template-columns: var(--side) 1fr; min-height: 100vh; }
+.app[hidden], .gate[hidden] { display: none; }
+aside { position: sticky; top: 0; height: 100vh; border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: #0b0b0e; }
+.logo { display: flex; align-items: center; gap: 10px; padding: 6px 8px 18px; font-weight: 700; }
+.logo i { width: 28px; height: 28px; border-radius: 8px; background: radial-gradient(circle at 50% 40%, var(--accent), #155e75); box-shadow: 0 0 12px rgba(97, 224, 255, .35); }
+.logo small { display: block; color: var(--dim); font-weight: 500; font-size: 12px; }
+aside a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+aside a:hover, aside a.on { background: #17171c; color: var(--text); }
+aside a svg { width: 16px; height: 16px; flex: none; }
+aside .foot { margin-top: auto; color: var(--dim); font-size: 12px; padding: 8px 10px; }
+.main { min-width: 0; }
+header.bar { position: sticky; top: 0; z-index: 10; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 24px; border-bottom: 1px solid var(--line); background: rgba(9, 9, 11, .88); backdrop-filter: blur(8px); }
+header.bar h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
+header.bar .sub { color: var(--dim); font-size: 12px; white-space: nowrap; }
+.tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { height: 34px; padding: 0 12px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #1f1f26; color: var(--text); }
+select { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+label.toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.menu-btn { display: none; }
+main.content { padding: 24px; display: grid; gap: 20px; }
+.notice { padding: 10px 14px; border-radius: 10px; border: 1px solid #3f2d0c; background: #1c1405; color: #fbbf24; }
+.notice[hidden] { display: none; }
+
+/* 카드 */
+.grid4 { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid2 { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.card-h { padding: 18px 20px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-h h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.card-h p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.card-b { padding: 16px 20px 20px; }
+.stat .card-h h2 { font-size: 13px; font-weight: 500; color: var(--muted); }
+.stat .card-h svg { width: 18px; height: 18px; color: var(--dim); }
+.stat .value { font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+.stat .hint { font-size: 12px; color: var(--dim); }
+.up { color: var(--good); } .down { color: var(--bad); }
+
+/* 차트 */
+.legend { display: flex; gap: 16px; color: var(--muted); font-size: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+.chart { position: relative; height: 260px; }
+.chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.chart .grid line { stroke: var(--line-2); }
+.chart .axis text { fill: var(--dim); font-size: 11px; }
+.chart .hit { fill: transparent; }
+.tip { position: absolute; pointer-events: none; min-width: 150px; padding: 8px 10px; border-radius: 8px; background: #18181d; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font-size: 12px; transform: translate(-50%, calc(-100% - 10px)); white-space: nowrap; }
+.tip[hidden] { display: none; }
+.tip b { display: block; margin-bottom: 4px; }
+.tip div { display: flex; justify-content: space-between; gap: 16px; }
+.tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+
+/* 표 · 막대 */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; cursor: default; }
+th.sort { cursor: pointer; } th.sort:hover { color: var(--text); }
+th.r, td.r { text-align: right; }
+tbody tr:hover { background: #131318; }
+tr.pick { background: #12232a !important; }
+.scroll { overflow-x: auto; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 2fr auto; gap: 12px; align-items: center; padding: 7px 0; }
+.bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-row .name small { color: var(--dim); margin-left: 6px; }
+.track { height: 10px; background: var(--line-2); border-radius: 4px; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--s2); border-radius: 0 4px 4px 0; }
+.share { display: inline-block; width: 60px; height: 6px; background: var(--line-2); border-radius: 3px; vertical-align: middle; margin-left: 8px; overflow: hidden; }
+.share i { display: block; height: 100%; background: var(--s1); }
+.ret { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.ret div { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.ret small { color: var(--dim); display: block; }
+.ret b { font-size: 24px; }
+.empty { color: var(--dim); padding: 24px 0; text-align: center; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.pill.test { border-color: #3f2d0c; color: #fbbf24; }
+
+.sums { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: flex-end; }
+.sums span, .legend span { white-space: nowrap; }
+@media (max-width: 1100px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+	.app { grid-template-columns: 1fr; }
+	aside { position: fixed; z-index: 20; left: 0; width: var(--side); transform: translateX(-100%); transition: transform .2s; }
+	aside.open { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, .6); }
+	.menu-btn { display: inline-flex; }
+	header.bar { padding: 0 12px; height: auto; min-height: 60px; flex-wrap: wrap; padding-block: 8px; }
+	.tools { margin-left: 0; width: 100%; flex-wrap: wrap; }
+	header.bar .sub { display: none; }
+	main.content { padding: 14px; }
+	.grid4 { grid-template-columns: 1fr 1fr; gap: 10px; }
+	.stat .value { font-size: 22px; }
+	.card-h { flex-wrap: wrap; }
+	.sums { justify-content: flex-start; width: 100%; }
+	.bar-row { grid-template-columns: minmax(0, 1fr) 1fr auto; }
+}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+	<form id="gate-form">
+		<h1>운영 대시보드</h1>
+		<p>서버 .env 의 ADMIN_KEY 를 넣어 주세요. 이 탭을 닫으면 지워집니다.</p>
+		<input id="key" type="password" autocomplete="current-password" placeholder="운영자 열쇠" required>
+		<p class="err" id="gate-err" role="alert"></p>
+		<button class="btn primary" type="submit">열기</button>
+	</form>
+</section>
+
+<div class="app" id="app" hidden>
+	<aside id="side">
+		<div class="logo"><i></i><span>5defense<small>운영 대시보드</small></span></div>
+		<a href="#overview" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>개요</a>
+		<a href="#revenue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>매출</a>
+		<a href="#products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>상품</a>
+		<a href="#countries"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>국가</a>
+		<a href="#retention"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>다시 온 비율</a>
+		<a href="#recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>최근 결제</a>
+		<div class="foot" id="gen"></div>
+	</aside>
+	<div class="main">
+		<header class="bar">
+			<button class="btn menu-btn" id="menu" aria-label="메뉴">☰</button>
+			<div><h1 id="title">개요</h1><div class="sub" id="sub"></div></div>
+			<div class="tools">
+				<div class="seg" role="group" aria-label="기간" id="days">
+					<button data-d="7" aria-pressed="false">7일</button><button data-d="30" aria-pressed="true">30일</button><button data-d="90" aria-pressed="false">90일</button>
+				</div>
+				<select id="country" aria-label="나라"><option value="">모든 나라</option></select>
+				<label class="toggle"><input type="checkbox" id="test"> 테스트 결제 포함</label>
+				<button class="btn" id="reload" aria-label="새로고침">↻</button>
+				<button class="btn" id="logout">나가기</button>
+			</div>
+		</header>
+		<main class="content">
+			<p class="notice" id="notice" hidden></p>
+			<section class="grid4" id="overview" aria-label="오늘과 기간 요약"></section>
+			<section class="card">
+				<div class="card-h"><div><h2>들어온 사람</h2><p>날마다 한 번이라도 접속한 사람과 새로 가입한 사람</p></div>
+					<div class="legend"><span style="--c:var(--s1)"><i></i>접속</span><span style="--c:var(--s2)"><i class="dash"></i>신규</span></div></div>
+				<div class="card-b"><div class="chart" id="chart-users"></div></div>
+			</section>
+			<section class="card" id="revenue">
+				<div class="card-h"><div><h2>매출</h2><p>날마다 현금 결제 합계 (원) · 스토어 수수료를 빼기 전</p></div><div class="sums" id="rev-sum"></div></div>
+				<div class="card-b"><div class="chart" id="chart-rev"></div></div>
+			</section>
+			<div class="grid2">
+				<section class="card" id="products">
+					<div class="card-h"><div><h2>무엇이 팔렸나</h2><p>기간 안 상품별 매출 · 건수 · 산 사람</p></div></div>
+					<div class="card-b" id="product-list"></div>
+				</section>
+				<section class="card" id="retention">
+					<div class="card-h"><div><h2>다시 온 비율</h2><p>기간 안에 처음 온 사람 중 그 뒤에도 들어온 비율</p></div></div>
+					<div class="card-b"><div class="ret" id="ret"></div><p class="hint" style="color:var(--dim);font-size:12px;margin:12px 0 0">괄호 = 셀 수 있는 사람 수 (아직 그 날이 안 지난 사람은 빼고 셉니다)</p></div>
+				</section>
+			</div>
+			<section class="card" id="countries">
+				<div class="card-h"><div><h2>나라별</h2><p>가입할 때 기기 설정의 나라 · 줄을 누르면 그 나라만 봅니다</p></div></div>
+				<div class="card-b scroll"><table id="country-table"><thead><tr>
+					<th>나라</th><th class="r sort" data-k="players">전체 가입</th><th class="r sort" data-k="new">신규</th><th class="r sort" data-k="active">접속</th>
+					<th class="r sort" data-k="buyers">결제자</th><th class="r sort" data-k="conversion">결제 비율</th><th class="r sort" data-k="revenue">매출</th><th class="r sort" data-k="arppu">결제자 평균</th><th>매출 비중</th>
+				</tr></thead><tbody></tbody></table></div>
+			</section>
+			<section class="card" id="recent">
+				<div class="card-h"><div><h2>최근 결제</h2><p>가장 최근 20건</p></div></div>
+				<div class="card-b scroll"><table id="recent-table"><thead><tr><th>시각</th><th>상품</th><th class="r">금액</th><th>스토어</th><th>나라</th><th>플레이어</th></tr></thead><tbody></tbody></table></div>
+			</section>
+		</main>
+	</div>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(() => {
+	const $ = (s) => document.querySelector(s);
+	const won = (v) => `₩${Math.round(v).toLocaleString("ko-KR")}`;
+	const int = (v) => Math.round(v).toLocaleString("ko-KR");
+	const pct = (v) => (v === null || v === undefined ? "—" : `${(v * 100).toFixed(1)}%`);
+	const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+	const flag = (cc) => (/^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "🏳️");
+	const names = new Intl.DisplayNames(["ko"], { type: "region" });
+	const cname = (cc) => (cc === "unknown" ? "모름" : (() => { try { return names.of(cc); } catch { return cc; } })());
+	const STORE_KEY = "5defense.admin.key";
+	const state = { days: 30, country: "", test: false, sortKey: "revenue", data: null };
+
+	// ── 열쇠
+	const key = () => sessionStorage.getItem(STORE_KEY) ?? "";
+	$("#gate-form").addEventListener("submit", async (e) => {
+		e.preventDefault();
+		sessionStorage.setItem(STORE_KEY, $("#key").value.trim());
+		if (await load()) { $("#gate").hidden = true; $("#app").hidden = false; }
+	});
+	$("#logout").addEventListener("click", () => { sessionStorage.removeItem(STORE_KEY); location.reload(); });
+
+	async function load() {
+		const qs = new URLSearchParams({ days: state.days, test: state.test ? "1" : "0", country: state.country });
+		try {
+			const res = await fetch(`/v1/admin/stats?${qs}`, { headers: { "x-admin-key": key() } });
+			if (res.status === 401) { $("#gate-err").textContent = "열쇠가 맞지 않아요."; $("#gate").hidden = false; $("#app").hidden = true; return false; }
+			if (!res.ok) throw new Error(`서버 ${res.status}`);
+			state.data = await res.json();
+			$("#gate").hidden = true; $("#app").hidden = false;
+			render();
+			return true;
+		} catch (err) {
+			$("#gate-err").textContent = `불러오지 못했어요: ${err.message}`;
+			$("#notice").textContent = `불러오지 못했어요: ${err.message}`; $("#notice").hidden = false;
+			return false;
+		}
+	}
+
+	// ── 위 바: 기간 · 나라 · 테스트 결제
+	$("#days").addEventListener("click", (e) => {
+		const b = e.target.closest("button"); if (!b) return;
+		state.days = Number(b.dataset.d);
+		[...$("#days").children].forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+		load();
+	});
+	$("#country").addEventListener("change", () => { state.country = $("#country").value; load(); });
+	$("#test").addEventListener("change", () => { state.test = $("#test").checked; load(); });
+	$("#reload").addEventListener("click", load);
+	$("#menu").addEventListener("click", () => $("#side").classList.toggle("open"));
+	document.querySelectorAll("aside a").forEach((a) => a.addEventListener("click", () => {
+		document.querySelectorAll("aside a").forEach((x) => x.classList.toggle("on", x === a));
+		$("#title").textContent = a.textContent.trim(); $("#side").classList.remove("open");
+	}));
+	setInterval(() => { if (!$("#app").hidden && document.visibilityState === "visible") load(); }, 60_000);
+
+	function delta(cur, prev, money) {
+		if (!prev) return cur > 0 ? `<span class="up">새로 생김</span> · 앞 ${state.days}일 0` : `앞 ${state.days}일과 같음`;
+		const d = (cur - prev) / prev;
+		const cls = d >= 0 ? "up" : "down";
+		return `<span class="${cls}">${d >= 0 ? "▲" : "▼"} ${Math.abs(d * 100).toFixed(1)}%</span> · 앞 ${state.days}일 ${money ? won(prev) : int(prev)}`;
+	}
+
+	const ICON = {
+		users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
+		won: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
+		card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>',
+		chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
+	};
+
+	function render() {
+		const d = state.data, s = d.summary, c = d.current, p = d.previous;
+		$("#sub").textContent = `${d.today} 기준 · 최근 ${d.days}일${d.country ? ` · ${cname(d.country)}` : ""}${d.test ? " · 테스트 결제 포함" : ""}`;
+		$("#gen").textContent = `갱신 ${new Date(d.generated_at).toLocaleTimeString("ko-KR")} · 1분마다`;
+		const notice = $("#notice");
+		notice.hidden = !(c.revenue === 0 && !d.test);
+		notice.textContent = "아직 현금 결제가 없습니다. 개발 중 테스트 결제를 보려면 '테스트 결제 포함'을 켜세요.";
+		const stat = (label, icon, value, hint) => `<article class="card stat"><div class="card-h"><h2>${label}</h2>${ICON[icon]}</div><div class="card-b"><div class="value num">${value}</div><div class="hint">${hint}</div></div></article>`;
+		$("#overview").innerHTML = [
+			stat("오늘 접속", "users", int(s.today.active), `신규 ${int(s.today.new)} · 어제 ${int(s.yesterday.active)} · 전체 가입 ${int(s.players)}`),
+			stat(`${d.days}일 매출`, "won", won(c.revenue), delta(c.revenue, p.revenue, true)),
+			stat("결제자 · 결제 비율", "card", `${int(c.buyers)} <small style="font-size:15px;color:var(--muted)">${pct(c.conversion)}</small>`, `${d.days}일 접속 ${int(c.active)}명 중 · ${delta(c.buyers, p.buyers)}`),
+			stat("결제자 평균 (ARPPU)", "chart", won(c.arppu), `1인당 평균 (ARPU) ${won(c.arpu)} · 오늘 매출 ${won(s.today.revenue)}`),
+		].join("");
+		$("#rev-sum").innerHTML = `<span class="hint">누적 <b class="num">${won(s.all_revenue)}</b></span><span class="hint">누적 결제자 <b class="num">${int(s.all_buyers)}</b></span><span class="hint">건수 <b class="num">${int(c.orders)}</b></span>`;
+
+		lineChart($("#chart-users"), d.daily, [
+			{ key: "active", label: "접속", color: "var(--s1)", area: true },
+			{ key: "new", label: "신규", color: "var(--s2)", dash: true },
+		], int);
+		barChart($("#chart-rev"), d.daily, { key: "revenue", label: "매출", color: "var(--s2)" }, won, (r) => `건수 ${int(r.orders)} · 결제자 ${int(r.buyers)}`);
+
+		const max = Math.max(1, ...d.products.map((x) => x.revenue));
+		$("#product-list").innerHTML = d.products.length ? d.products.map((x) =>
+			`<div class="bar-row" title="${esc(x.item_id)}"><span class="name">${esc(x.name)}<small>${int(x.orders)}건 · ${int(x.buyers)}명</small></span><span class="track"><i style="width:${(x.revenue / max) * 100}%"></i></span><span class="num">${won(x.revenue)}</span></div>`).join("")
+			: '<p class="empty">기간 안에 팔린 상품이 없습니다</p>';
+
+		$("#ret").innerHTML = ["d1", "d7", "d30"].map((k, i) => `<div><small>${["다음 날", "7일 뒤", "30일 뒤"][i]}</small><b class="num">${pct(d.retention[k].rate)}</b> <small>(${int(d.retention[k].base)}명)</small></div>`).join("");
+
+		const sel = $("#country"), keep = state.country;
+		sel.innerHTML = '<option value="">모든 나라</option>' + d.countries.map((x) => `<option value="${x.country}">${flag(x.country)} ${esc(cname(x.country))}</option>`).join("");
+		sel.value = keep;
+		renderCountries();
+
+		$("#recent-table tbody").innerHTML = d.recent.length ? d.recent.map((r) =>
+			`<tr><td class="num">${new Date(r.at).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td>${esc(r.name)}</td><td class="r num">${won(r.price)}</td><td><span class="pill ${r.store === "test" ? "test" : ""}">${esc(r.store)}</span></td><td>${r.country ? `${flag(r.country)} ${esc(cname(r.country))}` : "지운 계정"}</td><td class="num" style="color:var(--dim)">${esc(r.player)}</td></tr>`).join("")
+			: '<tr><td colspan="6" class="empty">결제가 아직 없습니다</td></tr>';
+	}
+
+	function renderCountries() {
+		const rows = [...state.data.countries].sort((a, b) => b[state.sortKey] - a[state.sortKey]);
+		const total = Math.max(1, rows.reduce((t, r) => t + r.revenue, 0));
+		$("#country-table tbody").innerHTML = rows.length ? rows.map((r) =>
+			`<tr data-c="${r.country}" class="${r.country === state.country ? "pick" : ""}" style="cursor:pointer"><td>${flag(r.country)} ${esc(cname(r.country))} <small style="color:var(--dim)">${r.country === "unknown" ? "" : r.country}</small></td>
+			<td class="r num">${int(r.players)}</td><td class="r num">${int(r.new)}</td><td class="r num">${int(r.active)}</td><td class="r num">${int(r.buyers)}</td>
+			<td class="r num">${pct(r.conversion)}</td><td class="r num">${won(r.revenue)}</td><td class="r num">${won(r.arppu)}</td>
+			<td><span class="num" style="color:var(--muted)">${((r.revenue / total) * 100).toFixed(1)}%</span><span class="share"><i style="width:${(r.revenue / total) * 100}%"></i></span></td></tr>`).join("")
+			: '<tr><td colspan="9" class="empty">가입한 사람이 아직 없습니다</td></tr>';
+		document.querySelectorAll("#country-table th.sort").forEach((th) => th.textContent = th.textContent.replace(/ ▼$/, "") + (th.dataset.k === state.sortKey ? " ▼" : ""));
+	}
+	$("#country-table").addEventListener("click", (e) => {
+		const th = e.target.closest("th.sort");
+		if (th) { state.sortKey = th.dataset.k; renderCountries(); return; }
+		const tr = e.target.closest("tr[data-c]");
+		if (tr) { state.country = state.country === tr.dataset.c ? "" : tr.dataset.c; $("#country").value = state.country; load(); }
+	});
+
+	// ── 차트 (SVG, 의존성 없음): 축 하나 · 가는 선 · 마우스를 올리면 그날 값
+	const tip = $("#tip");
+	function frame(el, rows, maxV) {
+		const W = el.clientWidth || 600, H = el.clientHeight || 260, L = 52, R = 12, T = 12, B = 26;
+		const step = niceStep(maxV / 4), top = Math.max(step, Math.ceil(maxV / step) * step);
+		const x = (i) => L + (rows.length <= 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (rows.length - 1));
+		const y = (v) => T + (H - T - B) * (1 - v / top);
+		let grid = "", axis = "";
+		for (let v = 0; v <= top + 1e-9; v += step) { grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`; axis += `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
+		const every = Math.ceil(rows.length / Math.max(2, Math.floor((W - L) / 70)));
+		rows.forEach((r, i) => { if (i % every === 0 || i === rows.length - 1) axis += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${r.day.slice(5).replace("-", "/")}</text>`; });
+		return { W, H, L, R, T, B, x, y, grid, axis };
+	}
+	const niceStep = (raw) => { const p = 10 ** Math.floor(Math.log10(Math.max(raw, 1))); const m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; };
+	const short = (v) => (v >= 1e8 ? `${+(v / 1e8).toFixed(1)}억` : v >= 1e4 ? `${+(v / 1e4).toFixed(1)}만` : int(v));
+	function hover(el, f, rows, html) {
+		const svg = el.querySelector("svg"), cross = svg.querySelector(".cross");
+		svg.addEventListener("pointermove", (e) => {
+			const b = svg.getBoundingClientRect();
+			const i = Math.max(0, Math.min(rows.length - 1, Math.round(((e.clientX - b.left - f.L) / (f.W - f.L - f.R)) * (rows.length - 1))));
+			cross.setAttribute("x1", f.x(i)); cross.setAttribute("x2", f.x(i)); cross.style.opacity = 1;
+			tip.innerHTML = html(rows[i]); tip.hidden = false;
+			tip.style.left = `${b.left + f.x(i) + scrollX}px`; tip.style.top = `${b.top + f.T + scrollY}px`;
+			tip.style.position = "absolute";
+		});
+		svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.style.opacity = 0; });
+	}
+	function lineChart(el, rows, series, fmt) {
+		const maxV = Math.max(1, ...rows.flatMap((r) => series.map((s) => r[s.key])));
+		const f = frame(el, rows, maxV);
+		const paths = series.map((s) => {
+			const pts = rows.map((r, i) => `${f.x(i)},${f.y(r[s.key])}`).join(" ");
+			const area = s.area ? `<polygon points="${f.x(0)},${f.y(0)} ${pts} ${f.x(rows.length - 1)},${f.y(0)}" fill="url(#g-${s.key})"/>` : "";
+			return `${area}<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
+		}).join("");
+		el.innerHTML = `<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${series.map((s) => s.label).join(" · ")} 날짜별">
+			<defs>${series.filter((s) => s.area).map((s) => `<linearGradient id="g-${s.key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".28"/><stop offset="1" stop-color="${s.color}" stop-opacity=".02"/></linearGradient>`).join("")}</defs>
+			<g class="grid">${f.grid}</g><g class="axis">${f.axis}</g>${paths}
+			<line class="cross" y1="${f.T}" y2="${f.H - f.B}" stroke="#52525b" stroke-dasharray="3 3" style="opacity:0"/></svg>`;
+		hover(el, f, rows, (r) => `<b>${r.day}</b>${series.map((s) => `<div><span><i style="--c:${s.color}"></i>${s.label}</span><span class="num">${fmt(r[s.key])}</span></div>`).join("")}`);
+	}
+	function barChart(el, rows, s, fmt, extra) {
+		const maxV = Math.max(1, ...rows.map((r) => r[s.key]));
+		const f = frame(el, rows, maxV);
+		const slot = (f.W - f.L - f.R) / Math.max(1, rows.length), bw = Math.max(2, Math.min(28, slot - 2));
+		const bars = rows.map((r, i) => {
+			const h = f.y(0) - f.y(r[s.key]);
+			if (h <= 0) return "";
+			const x = f.x(i) - bw / 2, y = f.y(r[s.key]), rr = Math.min(4, bw / 2, h);
+			return `<path d="M${x},${f.y(0)} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + bw - rr} Q${x + bw},${y} ${x + bw},${y + rr} V${f.y(0)} Z" fill="${s.color}"/>`;
+		}).join("");
+		el.innerHTML = `<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${s.label} 날짜별"><g class="grid">${f.grid}</g><g class="axis">${f.axis}</g>${bars}
+			<line class="cross" y1="${f.T}" y2="${f.H - f.B}" stroke="#52525b" stroke-dasharray="3 3" style="opacity:0"/></svg>`;
+		hover(el, f, rows, (r) => `<b>${r.day}</b><div><span><i style="--c:${s.color}"></i>${s.label}</span><span class="num">${fmt(r[s.key])}</span></div><div style="color:var(--muted)">${extra(r)}</div>`);
+	}
+	let resizeTimer;
+	addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state.data && render(), 150); });
+
+	if (key()) load().then((ok) => { if (ok) { $("#gate").hidden = true; $("#app").hidden = false; } });
+})();
+</script>
+</body>
+</html>
