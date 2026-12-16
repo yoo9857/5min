@@ -189,7 +189,7 @@
 	// ── 용사: 열두 명 중 공개한 아이만 그림을 보여 주고 나머지는 실루엣 (출시가 가까워지면 REVEALED 에 더한다)
 	const REVEALED = ["swordsman", "mage", "knight", "frost_witch", "pyromancer", "priest"];
 	const picker = $(".picker"), spot = $(".spot-card"), spotImg = $(".spot-img");
-	const heroes = $$("button", $("#hero-list").content);
+	const heroes = $$("button", $("#hero-list").content).sort((a, b) => Number(!REVEALED.includes(a.dataset.id)) - Number(!REVEALED.includes(b.dataset.id)));
 	let chosen = 0;
 	heroes.forEach((h, i) => {
 		const id = h.dataset.id, open = REVEALED.includes(id);

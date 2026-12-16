@@ -432,3 +432,29 @@ img.intro-hook { left: 50%; right: auto; bottom: auto; top: 50%; width: min(84vw
 .btn-gold { overflow: hidden; }
 .btn-gold::after { inset: 0; border-radius: 0; }
 .home .brand span { display: none; }
+
+/* ── 다듬기 2 ─────────────────────────────── */
+.home .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); box-sizing: border-box; }
+.picker { max-width: 520px; margin-inline: auto; width: 100%; }
+.rune-view { gap: 22px; margin-top: 22px; }
+.rune-circle { width: 168px; }
+.rune-desc { border: 18px solid transparent; border-image: url(/img/ui/panel.webp) 54 fill / 18px; color: var(--parch-ink); font-weight: 600; font-size: 16px; padding: 0 4px; flex: 1; min-height: 64px; display: flex; align-items: center; }
+.modes-art { display: none; margin: 0; position: relative; border-radius: 10px; }
+.modes-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; border-radius: 10px; }
+.modes-art::before { content: ""; position: absolute; inset: -6px; z-index: 2; pointer-events: none; border: 16px solid transparent; border-image: url(/img/ui/b_map_frame.webp) 30 / 16px; }
+.modes-copy .sec-head { margin-bottom: 28px; }
+@media (min-width: 1024px) {
+	.modes-grid { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; }
+	.modes-art { display: block; aspect-ratio: 3 / 4; }
+	.modes-copy .sec-head { text-align: left; margin-left: 0; }
+	.modes-copy .mode-cards { grid-template-columns: 1fr; }
+	.modes-bg img { opacity: .18; filter: blur(8px); }
+	.picker { max-width: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+	.cards { max-width: 560px; margin-inline: auto; }
+	.brief-card { max-width: 640px; margin-inline: auto; width: 100%; }
+	.slots, .runes { max-width: 640px; margin-inline: auto; }
+	.towers-copy .sec-head { text-align: center; margin-inline: auto; }
+}
+@media (min-width: 640px) and (max-width: 1023px) { .profile { max-width: 560px; margin-inline: auto; } }
