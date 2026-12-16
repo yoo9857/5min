@@ -152,6 +152,9 @@ func link_account(provider: String, done: Callable) -> void:
 			done.call({ "error": str(r.get("error", "")) })
 			return
 		SignIn.request(provider, str(r.get("nonce", "")), func(login: Dictionary) -> void:
+			if str(login.get("error", "")) == SignIn.ERR_UNAVAILABLE and SignIn.native(provider):
+				_start_web_login(provider, done)
+				return
 			if str(login.get("error", "")) != "":
 				done.call({ "error": str(login["error"]) })
 				return

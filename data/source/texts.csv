@@ -788,6 +788,9 @@ shop.refund_note,쓰거나 연 상품은 청약철회가 제한돼요. 쓰지 �
 settings.account,계정 연결,Account link,アカウント連携,账号绑定,설정 창 [계정 · 데이터] 묶음의 한 줄 이름 (서버 모드에서만)
 settings.account_manage,연결 · 인계 관리,Link & transfer,連携・引き継ぎ,绑定与转移,설정 창 계정 줄 단추 → 계정 창
 legal.load_account,이전 계정 불러오기,Load my existing account,以前のアカウントを読み込む,读取已有账号,"처음 동의 창 아래 단추 (동의하고 계정 창으로, 서버 모드에서만)"
+legal.start.google,Google로 시작,Continue with Google,Googleで続ける,使用 Google 继续,"처음 동의 창 · 시작 화면의 큰 단추 (서버 모드, 동의하고 Google 로그인)"
+legal.start.apple,Apple로 시작,Continue with Apple,Appleで続ける,使用 Apple 继续,"처음 동의 창 · 시작 화면의 큰 단추 (iOS, 동의하고 Apple 로그인)"
+legal.start_guest,게스트로 시작,Play as guest,ゲストではじめる,以游客身份开始,"시작 화면에서 로그인 없이 (동의만). 나중에 설정 → 계정에서 연결할 수 있다"
 account.title,계정,Account,アカウント,账号,계정 창 제목
 account.guest,게스트 계정이에요. 앱을 지우거나 폰을 바꾸면 진행이 사라져요. 아래에서 계정을 연결해 두세요.,You're playing as a guest. Deleting the app or changing phones loses your progress. Link an account below.,ゲストアカウントです。アプリを削除したり機種変更したりすると進行が消えます。下でアカウントを連携してください。,当前为游客账号。删除应用或更换手机会丢失进度，请在下方绑定账号。,계정 창 맨 위 경고 (연결된 로그인도 인계 코드도 없을 때)
 account.linked,연결됨: %s. 폰을 바꿔도 이어서 할 수 있어요.,Linked: %s. Your progress follows you to a new phone.,連携中: %s。機種変更しても続きから遊べます。,已绑定：%s。换手机也能继续游戏。,"계정 창 맨 위 (%s = 연결된 로그인 이름들, · 로 이음)"

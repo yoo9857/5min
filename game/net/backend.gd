@@ -7,6 +7,8 @@ extends Node
 const TAG := "Backend"
 const MODE_LOCAL := "local"
 const MODE_HTTP := "http"
+## 내보내기 프리셋의 기능 태그: 붙은 빌드는 backend.server_url 의 게임 서버로 (export_presets.cfg custom_features)
+const SERVER_FEATURE := "server"
 ## 화면이 아는 공통 오류
 const ERR_OFFLINE := "offline"
 const ERR_BUSY := "busy"
@@ -34,6 +36,8 @@ var _last_sync_msec := -1000000
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var server := server_arg(OS.get_cmdline_user_args()) if OS.is_debug_build() else ""
+	if server == "" and OS.has_feature(SERVER_FEATURE):
+		server = str(GameDB.bal("backend.server_url", ""))
 	if server != "":
 		use_mode(MODE_HTTP, server)
 		return

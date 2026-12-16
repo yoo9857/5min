@@ -140,7 +140,9 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 
 합친 기록은 `account_merges` (요약 포함). 계정 삭제 · 연결 해제(`last_login` 이면 `force` 로 게스트가 된다) · Apple 알림(`consent-revoked` · `account-delete`)이면 연결이 사라진다.
 
-**2단계**: Google 은 **웹 로그인으로 됨** (`server/src/web_login.ts`, 네이티브 플러그인 없이 iOS · Android · PC 같은 코드). 게임은 `OS.shell_open` 으로 브라우저를 열고 `account.web_login_poll_seconds` 마다 서버에 묻는다. 계정 창을 닫으면 `Backend.cancel_login`.
+**2단계 · 네이티브**: **Android = 게임 위 계정 고르기 창** (Credential Manager, `native/android/sign_in` → `bash tools/android/build_sign_in.sh` → `addons/five_sign_in/bin/five_sign_in.aar`, 내보낼 때 `addons/five_sign_in/export_plugin.gd` 가 AAR · 의존성을 넣는다 — Android 프리셋은 Gradle 빌드). `SignIn.native` 가 true 면 그 창이 서버 nonce 를 담은 ID 토큰(aud = 웹 클라이언트 id)을 바로 주고 `/account/link` 로. 창이 안 되는 기기(`login_unavailable`)는 아래 웹 로그인으로 넘어간다.
+Google 콘솔에 **Android 클라이언트**(패키지 `kr.signpost.fivemin` + 서명 SHA-1)가 있어야 창이 뜬다: 디버그 키 · 출시(업로드) 키 · Play 앱 서명 키의 SHA-1 을 각각 등록. iOS 는 아직 웹 로그인 (Mac 에서 `native/ios` 플러그인 예정).
+**웹 로그인 (예비 · PC)**: Google 은 웹 로그인으로도 됨 (`server/src/web_login.ts`, 네이티브 플러그인 없이 iOS · Android · PC 같은 코드). 게임은 `OS.shell_open` 으로 브라우저를 열고 `account.web_login_poll_seconds` 마다 서버에 묻는다. 계정 창을 닫으면 `Backend.cancel_login`.
 켜는 법: Google Cloud 콘솔 → OAuth 동의 화면(범위 `openid` 만) → 사용자 인증 정보 → **웹 애플리케이션** 클라이언트, 승인된 리디렉션 URI = `https://api.5defense.com/v1/account/google/callback` → 클라이언트 id 를 balance `account.google_server_client_id` 와 `google_audiences` 에, 비밀을 서버 `.env` `GOOGLE_CLIENT_SECRET` 에 (`PUBLIC_URL` 은 compose 가 `https://${DOMAIN}` 으로 넣는다).
 Apple 은 아직: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (nonce 의 sha256 을 청에). 붙기 전에는 `SignIn.supported` 가 false 라 계정 창에 그 줄이 없다. **앱스토어 규정상 Google 로그인을 내놓으면 Sign in with Apple 도 같이 내놓아야 한다** → iOS 출시 전 필수.
 필요한 것: `balance account.apple_audiences`(번들 id) · `google_audiences`(웹 · iOS 클라이언트 id) · `google_server_client_id`, Apple 의 Sign in with Apple 키(.p8 · Key ID · Team ID) → 연결 때 authorization code 를 refresh token 으로 바꿔 두고 **계정 삭제 때 Apple `/auth/revoke`** (애플 규정), Apple 계정 알림 주소 = `https://api.5defense.com/v1/account/apple/notify`.

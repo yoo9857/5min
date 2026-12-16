@@ -438,6 +438,7 @@ func _on_outcome(result: Dictionary, provider: String) -> void:
 
 ## 고르기 화면: 두 계정 요약 + 고를 수 있는 단추만
 func show_conflict(c: Dictionary) -> void:
+	visible = true
 	conflict = c
 	_switch_armed = false
 	main_view.visible = false

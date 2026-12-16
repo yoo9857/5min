@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.library' version '9.5.0'
+}
+
+// 버전은 addons/five_sign_in/export_plugin.gd 의 DEPENDENCIES 와 같게 (게임을 내보낼 때 그쪽이 넣는다)
+android {
+    namespace 'kr.signpost.fivemin.signin'
+    compileSdk 36
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly 'org.godotengine:godot:4.7.2.stable'
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.2.1'
+}

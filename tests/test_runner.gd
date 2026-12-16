@@ -4215,6 +4215,10 @@ func test_account() -> void:
 	check(usable == [SignIn.GOOGLE, SignIn.TEST] and not SignIn.supported(SignIn.APPLE) and SignIn.web(SignIn.GOOGLE) and not SignIn.web(SignIn.TEST),
 			"로그인 창: Google 은 웹 로그인이라 어디서나, Apple 은 플러그인 전에는 없음, 디버그 실행은 test 도 (서버가 받는 것과 겹치는 것)")
 	check(SignIn.usable(["test"]) == [SignIn.TEST], "로그인 창: 서버가 Google 을 안 받으면 그 줄이 없다")
+	check(SignIn.supported(SignIn.GOOGLE) and SignIn.supported(SignIn.GOOGLE) == (SignIn.web(SignIn.GOOGLE) or SignIn.native(SignIn.GOOGLE)),
+			"로그인 창: Google 은 게임 안 창이든 브라우저든 늘 된다 (둘 중 하나)")
+	check(not SignIn.native(SignIn.GOOGLE) and SignIn.web(SignIn.GOOGLE) and not Engine.has_singleton(SignIn.NATIVE),
+			"로그인 창: 네이티브 플러그인이 없는 PC 는 Google 을 브라우저로 (Android 는 FiveSignIn 의 게임 안 창)")
 	check(SignIn.usable(["apple"]).is_empty(), "로그인 창: 서버가 test 를 안 받으면 보일 로그인이 없다")
 	SignIn.test_subject = "tester"
 	SignIn.request(SignIn.TEST, "nonce-123", func(r: Dictionary) -> void: box["r"] = r)

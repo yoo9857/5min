@@ -1,0 +1,8 @@
+// 네이티브 로그인 플러그인 (docs/SERVER.md "계정"). 빌드: bash tools/android/build_sign_in.sh → addons/five_sign_in/bin/
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "five_sign_in"

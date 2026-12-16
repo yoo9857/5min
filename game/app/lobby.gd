@@ -167,6 +167,7 @@ func _ready() -> void:
 	consent.z_index = OVERLAY_Z
 	consent.agreed.connect(_maybe_auto_attendance)
 	consent.load_requested.connect(open_account)
+	consent.login_requested.connect(_account.link)
 	add_child(consent)
 	_busy_hint = UiTheme.label(T.t("net.connecting"), UiTheme.SMALL_SIZE, UiTheme.TEXT)
 	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -332,9 +333,9 @@ func _maybe_consent() -> void:
 		consent.visible = true
 
 
-## 저절로 뜨는 창을 띄울까: 출시 빌드이거나 dev_run 으로 켠 개발 실행
+## 저절로 뜨는 창을 띄울까: 출시 빌드 · 폰에서 도는 빌드 (디버그여도 출시판과 같게) · dev_run 으로 켠 개발 실행
 static func auto_popups() -> bool:
-	return not OS.is_debug_build() or DevReload.enabled
+	return not OS.is_debug_build() or OS.has_feature("mobile") or DevReload.enabled
 
 
 func _on_backend_busy(on: bool) -> void:
