@@ -30,6 +30,9 @@ AGY_BRAIN = Path.home() / ".gemini" / "antigravity-cli" / "brain"
 ## agy: 그림 파일이 다 써졌다고 보는 조용한 시간(초), 새 그림을 살피는 간격(초)
 AGY_SETTLE_SEC = 3.0
 AGY_POLL_SEC = 2.0
+## agy 가 그리기에 실패했다고 답하면 (서버 용량 부족 503 등) 시간 끝까지 기다리지 않고 이만큼만 더 본다(초)
+AGY_FAIL_GRACE_SEC = 20.0
+AGY_FAILED = ("Image generation failed", "UNAVAILABLE", "No capacity", "RESOURCE_EXHAUSTED")
 
 STYLE = ("Cute, trendy 3D cartoon render (modern Pixar / kawaii mobile game look), chibi 2-3 heads tall, big expressive eyes, "
          "rounded chunky shapes, soft colours with bright accents, clean readable silhouettes that read at small mobile size.")
@@ -147,8 +150,12 @@ def run_agy(full: str, refs: list, out: Path, timeout: int, log) -> None:
         subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
     except subprocess.TimeoutExpired:
         log.write("\n[timeout]\n")
+    log.flush()
+    said = Path(log.name).read_text(encoding="utf-8", errors="replace")
+    failed = any(m in said for m in AGY_FAILED)
+    deadline = (time.time() + AGY_FAIL_GRACE_SEC) if failed else (t0 + timeout)
     newest, seen_size, quiet_since = None, -1, 0.0
-    while time.time() - t0 < timeout:
+    while time.time() < deadline:
         fresh = [p for p, m in agy_images().items() if p not in before or m > before[p] + 0.5]
         if fresh:
             pick = max(fresh, key=lambda p: p.stat().st_mtime)
@@ -160,7 +167,7 @@ def run_agy(full: str, refs: list, out: Path, timeout: int, log) -> None:
                 log.write(f"\n[agy] {pick} → {out}\n")
                 return
         time.sleep(AGY_POLL_SEC)
-    log.write("\n[agy] 새 그림이 생기지 않았다\n")
+    log.write("\n[agy] 새 그림이 생기지 않았다" + (" (agy 가 실패라고 답함 — 잠시 뒤 다시)" if failed else "") + "\n")
 
 
 def main():
@@ -231,6 +238,10 @@ def main():
     if limited:
         print("!! ChatGPT 사용 한도 도달 — " + next((l.strip() for l in log_text.splitlines() if "usage limit" in l), ""))
     ok = out.exists()
+    if not ok and a.engine == "agy":
+        why = next((l.strip() for l in log_text.splitlines() if any(m in l for m in AGY_FAILED)), "")
+        if why:
+            print("!! agy 실패 — " + why[:200])
     with open(build / "gen_log.jsonl", "a", encoding="utf-8") as jf:
         jf.write(json.dumps({"time": time.strftime("%Y-%m-%d %H:%M"), "out": rel, "kind": a.kind, "refs": [str(r) for r in refs],
                              "prompt": a.prompt, "ok": ok, "sec": round(time.time() - t0), "engine": a.engine}, ensure_ascii=False) + "\n")

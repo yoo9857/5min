@@ -15,6 +15,8 @@ const ROW_HEIGHT := 30.0
 const TAG_FONT := 14
 const NAME_FONT := 19
 const DESC_FONT := 15
+## 설명이 줄에 안 들어가면 이 크기까지 줄인다 (그래도 길면 자른다, 전체는 툴팁)
+const DESC_SIZES: Array[int] = [15, 14, 13, 12]
 const BUTTON_HEIGHT := 70.0
 const KIND_COLORS := { "passive": Color(0.55, 0.8, 1.0), "auto": Color(1.0, 0.78, 0.35) }
 const DIM := 0.45
@@ -28,9 +30,16 @@ var _item := ""
 var _rows: VBoxContainer
 var _price: CollectionPrice
 var _face: Dictionary = {}
+## 스킬 설명 글자 (줄 너비에 맞춰 글자 크기를 줄인다) · 마지막으로 맞춘 상자 너비
+var _descs: Array[Label] = []
+var _fit_width := -1.0
 
 
 func _ready() -> void:
+	set_process(false)
+	resized.connect(func() -> void:
+		if not is_equal_approx(size.x, _fit_width):
+			set_process(true))
 	add_theme_constant_override("separation", 6)
 	_rows = VBoxContainer.new()
 	_rows.visible = not collection_mode
@@ -72,6 +81,9 @@ func refresh() -> void:
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()
+	_descs.clear()
+	_fit_width = -1.0
+	set_process(true)
 	var owner_def: Dictionary = GameDB.weapons.get(_item, {}) if _pool == "weapon" else GameDB.classes.get(_item, {})
 	for s: Dictionary in HeroSkills.of(owner_def, level):
 		_rows.add_child(_skill_row(s))
@@ -88,6 +100,16 @@ func refresh() -> void:
 	var tone := UiTheme.INK if why == Enhance.OK else UiTheme.DANGER.darkened(0.4)
 	GachaPage.set_price(_face, title, cost, "coins", tone)
 	enhance_button.disabled = _waiting or why == Enhance.ERR_LOCKED
+
+
+## 설명 글자 크기 맞추기: 배치가 끝난 다음 프레임에 한 번만 (글자 크기가 배치를 바꿔도 다시 부르지 않으므로 되먹임이 없다).
+## 상자 너비가 바뀌었을 때만 다시 (resized → set_process)
+func _process(_delta: float) -> void:
+	set_process(false)
+	_fit_width = size.x
+	for desc: Label in _descs:
+		if is_instance_valid(desc) and desc.size.x > 0.0:
+			BattlePage.fit_font(desc, DESC_SIZES, Vector2(desc.size.x, 0.0))
 
 
 ## [강화]: Backend 에 요청하고 돌아오면 결과 (기다리는 동안 단추를 잠근다)
@@ -135,7 +157,10 @@ func _skill_row(s: Dictionary) -> Control:
 	line.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 	line.add_theme_constant_override("separation", 6)
 	line.modulate.a = 1.0 if open else DIM
-	var tag := UiTheme.label(" %s " % T.t("skill.kind." + kind), TAG_FONT, UiTheme.INK)
+	var icon := SkillArt.view(ROW_HEIGHT)
+	SkillArt.show_in(icon, str(s["id"]), true)
+	line.add_child(icon)
+	var tag :=UiTheme.label(" %s " % T.t("skill.kind." + kind), TAG_FONT, UiTheme.INK)
 	tag.add_theme_stylebox_override("normal", UiTheme.box(KIND_COLORS.get(kind, Color.WHITE), UiTheme.INK, 2, 2, 8))
 	tag.add_theme_constant_override("outline_size", 0)
 	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -147,6 +172,7 @@ func _skill_row(s: Dictionary) -> Control:
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	desc.clip_text = true
+	_descs.append(desc)
 	line.add_child(desc)
 	line.tooltip_text = HeroSkills.skill_desc(str(s["id"]))
 	return line

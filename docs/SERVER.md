@@ -74,7 +74,18 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
 | `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` |
 | `GET /ranking?board=stars\|survival\|endless_best&limit=` | — | `{ top: [{ rank, nickname, score, me }], me: { rank, score } \| null }` |
-| `DELETE /account` | `{ confirm: "DELETE" }` | `{ deleted }` — 플레이어와 지갑 · 보유 · 기록 · 장부 · 구매 기록을 모두 지운다 (스토어 정책) |
+| `DELETE /account` | `{ confirm: "DELETE" }` | `{ deleted }` — 플레이어와 지갑 · 보유 · 기록 · 장부 · 구매 기록 · 로그인 연결 · 인계 코드를 모두 지운다 (스토어 정책) |
+| `GET /account` | — | `{ account: { player_id, guest, providers, transfer_code, available, merge_ready_at } }` — 계정 잇기 (아래 "계정") |
+| `POST /account/nonce` | — | `{ nonce }` — 로그인 요청에 붙이는 일회용 값 (`account.nonce_minutes` 동안 한 번) |
+| `POST /account/link` | `{ provider: apple · google · test, token, device_id }` | `{ result: linked \| switched \| conflict, account, ... }` (`provider_taken` · `bad_login` · `login_expired` · `login_unavailable`) |
+| `POST /account/resolve` | `{ ticket, choice: merge \| switch }` | `{ result: merged \| switched, token, player_id, state, merged, account }` (`ticket_expired` · `merge_locked` · `must_merge` · `not_guest`) |
+| `POST /account/unlink` | `{ provider, force? }` | `{ account }` (`not_found` · `last_login`) |
+| `POST /account/transfer_code` | — | `{ code: "XXXX-XXXX-XXXX-XXXX", account }` — 원문은 이때 한 번만 (서버는 sha256 만) |
+| `POST /account/transfer` | `{ code, device_id }` | link 와 같은 결과 (`not_found` · `self` · `too_many_tries`) |
+| `POST /account/google/start` | — | `{ url, state }` — 웹 로그인: 게임이 url 을 브라우저로 연다 (서버가 nonce · PKCE 를 만든다). 설정이 없으면 501 `login_unavailable` |
+| `GET /account/google/callback` | `?state&code` (Google 이 브라우저를 돌려보냄) | "게임으로 돌아가세요" 페이지 — 서버가 코드를 ID 토큰으로 바꿔 `web_logins`(009) 에 잠깐 둔다 |
+| `POST /account/google/poll` | `{ state }` | `{ status: pending \| done \| failed \| expired, token?, error? }` — done 의 token 을 게임이 `/account/link` 에 보낸다 |
+| `POST /account/apple/notify` | `{ payload }` (Apple 이 보냄) | `{ ok }` — 동의 철회 · Apple 계정 삭제면 연결을 끊는다 |
 
 **state** (게임 `Profile.data` 와 같은 키): `wallet{coins,gems}` · `gacha{owned,pity,free,tickets}` · `enhance{levels,spent}` · `story{stars,chests}` · `shop{bought,perks}` · `attendance{count,last_day}` · `daily{day,progress,claimed,chests}` · `events{<id>:{progress,claimed,login}}` · `mail_unclaimed` · `stats` · `nickname` · `loadout` · `day`.
 
@@ -84,13 +95,55 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 |---|---|---|
 | 400 | `bad_request` | 모양이 틀린 요청 |
 | 401 | `unauthorized` | 토큰 없음 · 만료 |
-| 403 | `test_purchase_off` | 테스트 결제를 끈 서버 |
-| 404 | `not_found` | 모르는 상품 · 전투 |
+| 401 | `bad_login` · `login_expired` | 로그인 토큰이 틀렸거나(서명 · 발급자 · 받는 쪽 · nonce) 오래됨 |
+| 403 | `test_purchase_off` · `test_login_off` | 테스트 결제 · 가짜 로그인을 끈 서버 |
+| 404 | `not_found` | 모르는 상품 · 전투 · 인계 코드 · 연결 안 된 로그인 |
 | 409 | `short` · `sold_out` · `locked` · `max` · `dupes` · `already` · `not_done` · `closed` · `expired` · `self` · `device_used` · `receipt_used` · `already_reported` · `request_reused` | 규칙상 안 됨 (아무것도 안 바뀜) |
+| 409 | `provider_taken` · `ticket_expired` · `merge_locked` · `must_merge` · `not_guest` · `last_login` · `busy` | 계정 잇기 규칙상 안 됨 (아무것도 안 바뀜, 대기표는 남아 다른 것을 고를 수 있다) |
 | 422 | `implausible` | 전투 보고가 말이 안 됨 |
-| 429 | `rate_limited` | IP 하나가 너무 몰아침 |
-| 501 | `store_unavailable` | 스토어 결제 확인을 아직 안 붙임 |
+| 429 | `rate_limited` · `too_many_tries` | IP 하나가 너무 몰아침 · 인계 코드를 너무 많이 틀림 |
+| 501 | `store_unavailable` · `login_unavailable` | 스토어 결제 확인 · 그 로그인(aud 설정)을 아직 안 붙임 — 게임은 다시 보내지 않는다 |
+| 503 | `login_unavailable` | Apple · Google 공개 키를 받지 못함 (잠깐 뒤 다시) |
 | 500 | `server` | 서버 문제 (게임은 같은 request_id 로 다시) |
+
+### 계정 (계정 잇기 · 합치기)
+
+게스트 = 기기 id 뿐인 계정 (`POST /auth/device`). 앱을 지우거나 폰을 바꾸면 기기 id 가 사라지므로, 계정 창(설정 → 계정 · 데이터 → [연결 · 인계 관리], 처음 동의 창 → [이전 계정 불러오기])에서 이어 갈 수단을 붙인다.
+**본 계정** = Apple · Google 로그인이 연결됐거나 인계 코드가 있는 계정. 같은 로그인(provider, subject)은 한 계정에만, 한 계정에 같은 provider 는 하나만.
+
+| 수단 | 어떻게 | 기기 |
+|---|---|---|
+| Apple · Google | Apple = 서버 nonce → 기기의 로그인 창(`SignIn`) → ID 토큰. Google = 웹 로그인 (`/account/google/start` → 브라우저 → 서버 callback → 게임이 poll). 어느 쪽이든 서버가 공개 키로 확인하고 이메일 · 이름은 저장하지 않는다 | 여러 대 (같은 Apple ID 의 아이폰 · 아이패드) |
+| 인계 코드 | 서버가 만든 16자 (`XXXX-XXXX-XXXX-XXXX`, 0 O 1 I 없음). 한 번 쓰면 없어지고 다시 만들면 예전 것은 무효 | **옮기기**: 쓰면 그 계정의 다른 기기는 로그아웃 → 옛 기기는 다시 켜면 새 게스트 (`Backend.account_lost` → 로비 안내) |
+| test | 개발 서버만 (`ALLOW_TEST_LOGIN=1`), 토큰 `test.<계정>.<nonce>`. 게임은 디버그 실행에서만 보인다 | — |
+
+이미 다른 계정에 붙은 로그인 · 코드를 쓰면 (`result`):
+
+| 이 기기 | 결과 |
+|---|---|
+| 빈 게스트 (판 0 · 보유 0 · 구매 0 = 새로 깐 앱) | `switched` — 묻지 않고 그 계정으로, 빈 게스트는 지운다 |
+| 진행이 있는 게스트 | `conflict` → [합치기] (`account.merge_cooldown_days` 에 한 번) · [불러오기만] (게스트 진행을 버림, 두 번 눌러야) |
+| 현금 결제가 있는 게스트 | `conflict` + `must_merge` — 버릴 수 없다. 30일 제한도 받지 않는다 (**돈 낸 것은 사라지지 않는다**) |
+| 본 계정 | `conflict` (`guest: false`) → [이 계정으로 바꾸기] 만. 지금 계정은 그대로 남아 그 로그인으로 돌아올 수 있다 |
+
+`conflict` 는 대기표(`account.ticket_minutes`)를 준다. 고르는 사이 로그인 토큰이 만료돼도 다시 로그인하지 않고, 그 로그인 · 코드가 아직 같은 계정을 가리켜야 받는다 (`ticket_expired`).
+
+**합치기 규칙** (`server/src/merge.ts`, 게스트 → 본 계정, 게스트는 지운다):
+
+| 표 | 규칙 |
+|---|---|
+| 지갑 · 뽑기권 · 통계 · 무한 모드 판 수 · 보유 수 | 더함 (장부도 본 계정으로 옮기고 `merge` 표시 한 줄) |
+| 강화 단계 · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수 | 높은 쪽 (강화는 낮은 쪽에 쓴 중복을 돌려받는다 · 별 랭킹은 합친 별로 다시) |
+| 별 상자 · 상점 혜택 · 구매 기록 · 초대 관계 · 기기 | 합침 (구매 기록의 5년 보관도 이어진다) |
+| 안 받은 우편 | 옮김 — 환영 선물 · 본 계정이 이미 가진 전체 우편은 빼고 |
+| 출석 · 일일 미션 · 이벤트 · 하루 무료 뽑기 · 닉네임 · 장착 · 초대 코드 | 본 계정 것 (닉네임 · 장착이 비어 있으면 게스트 것) |
+
+합친 기록은 `account_merges` (요약 포함). 계정 삭제 · 연결 해제(`last_login` 이면 `force` 로 게스트가 된다) · Apple 알림(`consent-revoked` · `account-delete`)이면 연결이 사라진다.
+
+**2단계**: Google 은 **웹 로그인으로 됨** (`server/src/web_login.ts`, 네이티브 플러그인 없이 iOS · Android · PC 같은 코드). 게임은 `OS.shell_open` 으로 브라우저를 열고 `account.web_login_poll_seconds` 마다 서버에 묻는다. 계정 창을 닫으면 `Backend.cancel_login`.
+켜는 법: Google Cloud 콘솔 → OAuth 동의 화면(범위 `openid` 만) → 사용자 인증 정보 → **웹 애플리케이션** 클라이언트, 승인된 리디렉션 URI = `https://api.5defense.com/v1/account/google/callback` → 클라이언트 id 를 balance `account.google_server_client_id` 와 `google_audiences` 에, 비밀을 서버 `.env` `GOOGLE_CLIENT_SECRET` 에 (`PUBLIC_URL` 은 compose 가 `https://${DOMAIN}` 으로 넣는다).
+Apple 은 아직: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (nonce 의 sha256 을 청에). 붙기 전에는 `SignIn.supported` 가 false 라 계정 창에 그 줄이 없다. **앱스토어 규정상 Google 로그인을 내놓으면 Sign in with Apple 도 같이 내놓아야 한다** → iOS 출시 전 필수.
+필요한 것: `balance account.apple_audiences`(번들 id) · `google_audiences`(웹 · iOS 클라이언트 id) · `google_server_client_id`, Apple 의 Sign in with Apple 키(.p8 · Key ID · Team ID) → 연결 때 authorization code 를 refresh token 으로 바꿔 두고 **계정 삭제 때 Apple `/auth/revoke`** (애플 규정), Apple 계정 알림 주소 = `https://api.5defense.com/v1/account/apple/notify`.
 
 ## 5. 안전 장치
 
@@ -109,11 +162,14 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 앞 스테이지를 건너뛰어 첫 클리어 보상 | 서버가 스테이지 열림을 확인 (`locked`). 개발 서버만 `DEV_UNLOCK=1` 로 풀기 (게임의 개발자 모드와 짝) |
 | 초대 보상 되풀이 (계정을 지웠다 다시 만들기) | 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지 |
 | 운영자 API 남용 | `ADMIN_KEY` 헤더가 맞아야, 열쇠가 없으면 API 자체가 없다. 운영자 우편 글은 언어마다 200자까지 |
-| 표가 끝없이 커짐 | 한 시간마다 정리: 30일 지난 요청 기록 · 만료 세션 · 7일 넘게 보고 없는 전투 (`cleanup`) |
+| 표가 끝없이 커짐 | 한 시간마다 정리: 30일 지난 요청 기록 · 만료 세션 · 로그인 일회용 값 · 합치기 대기표 · 7일 넘게 보고 없는 전투 (`cleanup`) |
+| 남의 로그인 토큰을 가져와 붙이기 | 토큰은 Apple · Google 의 공개 키로 서버가 직접 확인 (RS256 만 · iss · aud · exp), nonce 는 서버가 이 사람에게 준 일회용 값이어야 받는다 (`identity.ts`) |
+| 인계 코드 맞혀 보기 | 16자 = 80비트, 틀리기는 사람마다 · IP 마다 `account.transfer_tries` (게스트를 새로 만들어 가며 맞혀 보지 못하게) |
+| 게스트를 새로 만들어 보상만 모아 합치기 | 합치기는 게스트 → 본 계정만, 본 계정마다 `account.merge_cooldown_days` 에 한 번, 환영 선물 우편은 옮기지 않는다 |
 
 ## 6. DB 표 (`server/migrations/`)
 
-`players` · `devices` · `sessions` · `wallets` · `attendance`(002) · `daily_progress` · `daily_claims` · `daily_chests`(003, 14일 지나면 정리) · `event_progress` · `event_claims` · `event_login`(004) · `mails` · `mail_broadcasts` · `invites` · `invite_devices` · `invite_milestones` · `players.invite_code`(005) · `inventory`(보유 · 강화 단계 · 쓴 중복) · `gacha_state`(천장 · 무료 날 · 뽑기권) · `story_stars` · `story_chests` · `stats` · `purchases` · `perks` · `ledger` · `requests` · `battles` · `rankings`.
+`players` · `devices` · `sessions` · `identities` · `transfer_codes` · `login_nonces` · `account_tickets` · `account_merges`(008) · `wallets` · `attendance`(002) · `daily_progress` · `daily_claims` · `daily_chests`(003, 14일 지나면 정리) · `event_progress` · `event_claims` · `event_login`(004) · `mails` · `mail_broadcasts` · `invites` · `invite_devices` · `invite_milestones` · `players.invite_code`(005) · `inventory`(보유 · 강화 단계 · 쓴 중복) · `gacha_state`(천장 · 무료 날 · 뽑기권) · `story_stars` · `story_chests` · `stats` · `purchases` · `perks` · `ledger` · `requests` · `battles` · `rankings`.
 스키마를 바꿀 때는 **새 파일** `002_….sql` 을 더한다 (이미 돈 서버에 들어간 파일은 고치지 않는다). 서버가 켜질 때 안 한 것만 차례로 한다.
 
 ## 7. 로컬 개발 · 검사
@@ -187,6 +243,8 @@ Host 5min
 | `balance` `shop.test_purchase` · `backend.store` | `true` · `test` | 스토어 결제를 붙인 뒤 `false` · `google`/`apple` |
 | 서버 `.env` `ALLOW_TEST_PURCHASE` | `1` (개발 서버) | **`0`** |
 | 서버 `DEV_UNLOCK` | `1` 가능 (개발 서버) | **넣지 않는다** |
+| 서버 `ALLOW_TEST_LOGIN` | `1` (개발 서버, 가짜 로그인 test) | **넣지 않는다** |
+| `balance` `account.*_audiences` | 비어 있어도 됨 (인계 코드 · test 만) | Apple 번들 id · Google 클라이언트 id (2단계) |
 | 게임 개발자 모드 | `dev_run` 실행에서만 | 출시 빌드는 늘 꺼짐 (따로 할 일 없음) |
 | 백업 cron · 복원 연습 | — | 켜 두고 한 번 복원해 본다 |
 
@@ -196,7 +254,7 @@ Host 5min
 |---|---|---|
 | 1 | 스토어 결제 확인 | 구글: Play Developer API `purchases.products.get` + 확인(acknowledge) / 애플: App Store Server API. `shop.csv` 에 스토어 상품 id 칸, `server/src/stores.ts` 에 확인기. 그때까지 원 상품은 `test` 만 |
 | 2 | 장착 동기화 | 닉네임은 됨. 장착(고른 용사 · 무기 · 탑 부품)은 서버 `PUT /profile` 의 `loadout` 이 준비됨 — 게임이 바뀔 때 보내고 로그인 때 받기 |
-| 3 | 계정 잇기 | 구글 · 애플 로그인 → 같은 플레이어에 기기를 더 묶기 (폰을 바꿔도 이어짐) |
+| 3 | 계정 잇기 | (1단계 됨) 연결 · 인계 코드 · 합치기 · 서버의 Apple/Google 토큰 확인 · Apple 알림 — 위 "계정". 남은 것: 2단계 네이티브 로그인 창 · Apple 토큰 폐기 |
 | 4 | 운영 도구 | 플레이어 찾기 · 장부 보기 · 보상 지급 (우편함과 함께) |
 | 5 | (됨) 우편함 · 친구 초대 | 운영자 우편 보내기 예: `curl -X POST https://api.<도메인>/v1/admin/mail -H "x-admin-key: $ADMIN_KEY" -H "content-type: application/json" -d '{"to":"all","title":{"ko":"점검 보상"},"body":{"ko":"기다려 줘서 고마워요"},"gems":100}'`. 출석 체크(`attendance.csv`) · 일일 미션(`missions.csv`) · 이벤트(`events.csv` · `event_missions.csv` · `event_login.csv`)는 됨. 행동 하나는 일일 미션과 열린 미션 이벤트에 함께 센다 (`bumpActions` · `Profile.daily_bump`). 같은 틀로 서버의 "오늘"(`backend.day_offset_hours`) 기준 |
 | 6 | 실시간 협동 | 필요해지면 별도 실시간 서버 |

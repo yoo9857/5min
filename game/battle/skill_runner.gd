@@ -79,7 +79,7 @@ func fire(run: Dictionary) -> void:
 			at = target.global_position
 			_hurt_around(at, maxf(radius, 0.6), float(player.stats["damage"]) * value)
 		"volley":
-			player.fire_ring(roundi(value))
+			player.fire_ring(roundi(value), str(run["id"]))
 		"heal":
 			player.heal(float(player.stats["max_hp"]) * value)
 		"frost":

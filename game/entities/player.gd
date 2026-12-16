@@ -4,6 +4,7 @@ class_name Player
 extends Node3D
 
 const TAG := "Player"
+const ATTACK_FX := preload("res://game/entities/hero_attack.gd")
 const SPRITE_HEIGHT := 2.8
 const DOWNED_TINT := Color(0.35, 0.35, 0.35)
 ## 피격 중에도 뒤의 적이 비치지 않게 색만 바꾼다.
@@ -14,6 +15,8 @@ signal attacked
 
 var class_id: String = ""
 var stats: Dictionary = {}
+## 손에 든(보이는) 무기의 종류 (weapon_types.csv id) — 공격 소리 atk_<종류>
+var weapon_type: String = ""
 var hp: float = 1.0
 var hit_radius: float = 0.5
 var downed := false
@@ -27,6 +30,9 @@ var _pending_target: Monster
 var _pending_dir := Vector3.FORWARD
 var _pending_age := 0.0
 var _projectile_pool: ObjectPool
+var _attack_fx: ATTACK_FX
+var _shape := 0
+var _light := Color.WHITE
 var _input: PlayerInput
 var _mesh: MeshInstance3D
 var _sprite: HeroRig
@@ -55,6 +61,13 @@ func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bou
 	_invuln_sec = invuln_sec
 	_color = Visuals.parse_color(def.get("color"), Color.CORNFLOWER_BLUE)
 	_sprite = HeroRig.create(p_class_id, weapon_id, height())
+	var shown: Dictionary = _sprite.look.get("weapon", {}) if _sprite != null else GameDB.weapons.get(GameDB.starter_weapon(p_class_id), {})
+	weapon_type = str(shown.get("type", ""))
+	_shape = ATTACK_FX.shape_for(weapon_type, class_id)
+	_light = ATTACK_FX.tint(_shape, _sprite.muzzle_color() if _sprite != null else Color.WHITE, class_id)
+	if _projectile_pool != null:
+		_attack_fx = ATTACK_FX.new()
+		_attack_fx.setup(self)
 	if _sprite != null:
 		add_child(_sprite)
 	else:
@@ -64,6 +77,7 @@ func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bou
 	_input = PlayerInput.new()
 	add_child(_input)
 	add_to_group("players")
+	Events.hero_spawned.emit(class_id)
 	Events.player_hp_changed.emit(hp, stats["max_hp"])
 
 
@@ -121,6 +135,11 @@ func take_damage(amount: float, _source: Node = null) -> void:
 			_sprite.set_base_anim(&"idle")
 		_tint(DOWNED_TINT)
 		Events.player_downed.emit(self)
+
+
+func _process(delta: float) -> void:
+	if _attack_fx != null and _attack_fx.visible_instance_count > 0:
+		_attack_fx.tick(delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -191,30 +210,34 @@ func _fire_pending() -> void:
 		base_dir = _pending_target.global_position - global_position
 	var spreads := _pending_shots.duplicate()
 	_pending_shots.clear()
+	Events.hero_attacked.emit(weapon_type, global_position)
 	_pending_target = null
 	for spread: float in spreads:
 		_fire(base_dir.rotated(Vector3.UP, spread), true)
 
 
-func _fire(dir: Vector3, at_hit := false) -> void:
+func _fire(dir: Vector3, at_hit := false, skill_id := "") -> void:
 	if _projectile_pool == null:
 		return
 	var p := _projectile_pool.acquire() as Projectile
 	if p == null:
 		return
 	var offset := Vector3.ZERO
-	var color := Projectile.BALL_COLOR
+	var shape := _shape
+	var color := _light
+	if not skill_id.is_empty():
+		shape = ATTACK_FX.Shape.STAR if skill_id == "star_rain" else ATTACK_FX.Shape.RING
+		color = ATTACK_FX.LIGHT[shape]
 	if _sprite != null and _sprite.has_muzzle():
 		offset = _sprite.muzzle_global(at_hit) - (global_position + Vector3(0.0, Projectile.BALL_Y, 0.0))
-		color = _sprite.muzzle_color()
 	p.launch(global_position, dir, stats["projectile_speed"], stats["damage"],
-			stats["attack_range"] * 1.2, int(stats["pierce"]), offset, color)
+			stats["attack_range"] * 1.2, int(stats["pierce"]), offset, color, shape, _attack_fx)
 
 
 ## 둘레로 고르게 count 발 (스킬 volley)
-func fire_ring(count: int) -> void:
+func fire_ring(count: int, skill_id := "") -> void:
 	for i: int in maxi(1, count):
-		_fire(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / maxi(1, count)))
+		_fire(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / maxi(1, count)), false, skill_id)
 
 
 func _nearest_monster(max_range: float) -> Monster:

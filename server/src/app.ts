@@ -2,9 +2,12 @@
 //   로그인 확인 → 트랜잭션 → 같은 request_id 면 처음 응답 그대로 → 플레이어 잠금 → 규칙 확인 · 변경 → 새 상태를 응답에 담아 기록.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { registerAccount } from "./account.ts";
+import { registerWebLogin, type WebLoginOptions } from "./web_login.ts";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { bal, itemExists, nextStage, openEvents, shopItems, shopPerks, shopTickets, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
+import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
 import * as enhance from "./rules/enhance.ts";
 import * as gacha from "./rules/gacha.ts";
@@ -22,11 +25,14 @@ import {
 	saveGachaRow,
 } from "./state.ts";
 import type { StoreVerifier } from "./stores.ts";
+import { body, DEVICE_PATTERN, makeLimiter, num, randomCode, sha256, text } from "./util.ts";
 
 export interface AppOptions {
 	data: GameData;
 	db: Db;
 	stores: StoreVerifier;
+	/** 로그인 토큰 확인 (Apple · Google · test). 기본 = 진짜 공개 키로, test 로그인은 끔 */
+	identity?: IdentityVerifier;
 	/** 0 이상 1 미만 난수 (기본 = 암호학적 난수). 테스트가 정해진 수열을 넣는다 */
 	random?: gacha.Random;
 	/** 지금 시각 (테스트가 하루 넘기기 · 전투 시간을 흉내 낸다) */
@@ -38,10 +44,11 @@ export interface AppOptions {
 	adminKey?: string;
 	/** 앞에 HTTPS 프록시(Caddy)가 있으면 true → 요청 IP 를 X-Forwarded-For 에서 (요청 수 제한이 프록시 하나로 뭉치지 않게) */
 	trustProxy?: boolean;
+	/** Google 웹 로그인 (web_login.ts). 없으면 그 길이 501 login_unavailable */
+	webLogin?: WebLoginOptions;
 }
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-const DEVICE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 const LOADOUT_MAX_BYTES = 16384;
 
@@ -60,32 +67,10 @@ function sameSecret(given: unknown, secret: string): boolean {
 	return timingSafeEqual(createHash("sha256").update(given).digest(), createHash("sha256").update(secret).digest());
 }
 
-function sha256(text: string): string {
-	return createHash("sha256").update(text).digest("hex");
-}
-
 /** 서버의 "오늘" (YYYY-MM-DD): 하루가 바뀌는 때 = UTC + backend.day_offset_hours 의 자정 (기본 9 = 한국 · 일본 자정) */
 export function serverDay(data: GameData, now: Date): string {
 	const offset = Number(bal(data, "backend.day_offset_hours", 9));
 	return new Date(now.getTime() + offset * 3600_000).toISOString().slice(0, 10);
-}
-
-function body(req: FastifyRequest): Row {
-	const b = req.body;
-	if (b === null || typeof b !== "object" || Array.isArray(b)) throw new ApiError(400, "bad_request", "body");
-	return b as Row;
-}
-
-function text(b: Row, key: string, pattern?: RegExp): string {
-	const v = b[key];
-	if (typeof v !== "string" || (pattern !== undefined && !pattern.test(v))) throw new ApiError(400, "bad_request", key);
-	return v;
-}
-
-function num(b: Row, key: string, min: number, max: number): number {
-	const v = b[key];
-	if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) throw new ApiError(400, "bad_request", key);
-	return v;
 }
 
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
@@ -152,15 +137,34 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return count > 0 || Boolean(bal(data, "gacha.own_everything", false)) || starterOwned(data, pool, item);
 	}
 
+	/** 새 로그인 토큰: 모두에게 보낸 우편의 내 몫을 만들고 마지막 접속을 적는다. 토큰 원문은 저장하지 않는다 (sha256 만) */
+	async function openSession(q: Queryable, playerId: string): Promise<string> {
+		const token = randomBytes(32).toString("base64url");
+		const days = Number(bal(data, "backend.session_days", 90));
+		await deliverBroadcasts(q, playerId, now());
+		await q.query("INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ($1, $2, $3)", [sha256(token), playerId, new Date(now().getTime() + days * 86400_000)]);
+		await q.query("UPDATE players SET last_seen = $2 WHERE id = $1", [playerId, now()]);
+		return token;
+	}
+
 	app.get("/v1/health", async () => ({ ok: true, day: serverDay(data, now()) }));
+
+	registerAccount(app, {
+		db,
+		data,
+		now,
+		identity: opts.identity ?? makeIdentityVerifier({ data, allowTest: false, now }),
+		auth,
+		openSession,
+		state: (q, playerId) => loadState(q, playerId, serverDay(data, now()), now()),
+	});
+	registerWebLogin(app, { db, data, now, auth }, opts.webLogin ?? { clientSecret: "", publicUrl: "" });
 
 	// 게스트 로그인: 기기 id 로 계정을 찾거나 만들고 새 토큰을 준다
 	app.post("/v1/auth/device", async (req, reply) => {
 		const b = body(req);
 		const deviceId = text(b, "device_id", DEVICE_PATTERN);
 		const country = typeof b.country === "string" && COUNTRY_PATTERN.test(b.country) ? b.country : "";
-		const token = randomBytes(32).toString("base64url");
-		const days = Number(bal(data, "backend.session_days", 90));
 		const out = await db.tx(async (q) => {
 			const found = await q.query<{ player_id: string }>("SELECT player_id FROM devices WHERE device_id = $1", [deviceId]);
 			let playerId = found.rows[0]?.player_id ?? "";
@@ -171,13 +175,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				const welcome = bal<Row>(data, "mail.welcome", {});
 				await sendMail(q, data, playerId, { kind: "welcome", title: { key: "mail.welcome.title" }, body: { key: "mail.welcome.body" }, ...rewardOf(welcome) }, now());
 			}
-			await deliverBroadcasts(q, playerId, now());
-			await q.query("INSERT INTO sessions (token_hash, player_id, expires_at) VALUES ($1, $2, $3)", [
-				sha256(token),
-				playerId,
-				new Date(now().getTime() + days * 86400_000),
-			]);
-			await q.query("UPDATE players SET last_seen = $2 WHERE id = $1", [playerId, now()]);
+			const token = await openSession(q, playerId);
 			return { token, player_id: playerId, created, state: await loadState(q, playerId, serverDay(data, now()), now()) };
 		});
 		return reply.send(out);
@@ -780,8 +778,6 @@ export const RANK_BOARDS = ["stars", "survival", "endless_best"];
 /** 무한 모드 한 판의 최대 (8시간 — 그보다 긴 보고는 받지 않는다) */
 const ENDLESS_MAX_SEC = 8 * 3600;
 
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
 /** 보상 칸만 골라낸다 (coins · gems · tickets · items) */
 function rewardOf(row: Row): { coins: number; gems: number; tickets: string; items: string } {
 	return {
@@ -809,8 +805,7 @@ async function inviteCode(q: Queryable, playerId: string, length: number): Promi
 	const have = (await q.query<{ invite_code: string | null }>("SELECT invite_code FROM players WHERE id = $1", [playerId])).rows[0]?.invite_code;
 	if (have) return have;
 	for (let tries = 0; tries < 20; tries++) {
-		const bytes = randomBytes(length);
-		const code = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+		const code = randomCode(length);
 		if ((await q.query("SELECT 1 FROM players WHERE invite_code = $1", [code])).rows.length > 0) continue;
 		const set = await q.query<{ invite_code: string }>("UPDATE players SET invite_code = COALESCE(invite_code, $2) WHERE id = $1 RETURNING invite_code", [playerId, code]);
 		return set.rows[0].invite_code;
@@ -821,7 +816,7 @@ async function inviteCode(q: Queryable, playerId: string, length: number): Promi
 /** 계정을 지운 뒤 구매 기록을 두는 햇수 (전자상거래법 시행령 6조: 대금 결제 · 재화 공급 기록 5년) */
 const ARCHIVE_YEARS = 5;
 
-/** 쌓이기만 하는 표 정리 (서버가 한 시간마다): 오래된 요청 기록 · 만료된 세션 · 보고 없이 오래된 전투 · 5년 지난 보관 구매 기록 → 지운 줄 수 */
+/** 쌓이기만 하는 표 정리 (서버가 한 시간마다): 오래된 요청 기록 · 만료된 세션 · 로그인 일회용 값 · 합치기 대기표 · 보고 없이 오래된 전투 · 5년 지난 보관 구매 기록 → 지운 줄 수 */
 export async function cleanup(db: Queryable, now: Date): Promise<{ requests: number; sessions: number; battles: number; archive: number }> {
 	const day = 86400_000;
 	const archiveAge = new Date(now);
@@ -830,24 +825,10 @@ export async function cleanup(db: Queryable, now: Date): Promise<{ requests: num
 	const requests = await db.query("DELETE FROM requests WHERE created_at < $1 RETURNING request_id", [new Date(now.getTime() - 30 * day)]);
 	const sessions = await db.query("DELETE FROM sessions WHERE expires_at < $1 RETURNING token_hash", [now]);
 	const battles = await db.query("DELETE FROM battles WHERE reported_at IS NULL AND started_at < $1 RETURNING id", [new Date(now.getTime() - 7 * day)]);
+	await db.query("DELETE FROM login_nonces WHERE expires_at < $1", [now]);
+	await db.query("DELETE FROM account_tickets WHERE expires_at < $1", [now]);
+	await db.query("DELETE FROM web_logins WHERE expires_at < $1", [now]);
 	const oldDay = new Date(now.getTime() - 14 * day).toISOString().slice(0, 10);
 	for (const table of ["daily_progress", "daily_claims", "daily_chests"]) await db.query(`DELETE FROM ${table} WHERE day < $1`, [oldDay]);
 	return { requests: requests.rows.length, sessions: sessions.rows.length, battles: battles.rows.length, archive: archive.rows.length };
 }
-
-/** IP 마다 토큰 통: 초당 perSec 개씩 차고 최대 burst 개. 비면 거절 (서버 한 대 기준 — 여러 대면 프록시에서 막는다) */
-function makeLimiter(perSec: number, burst: number, now: () => Date): (ip: string) => boolean {
-	const buckets = new Map<string, { tokens: number; at: number }>();
-	return (ip) => {
-		const t = now().getTime() / 1000;
-		const b = buckets.get(ip) ?? { tokens: burst, at: t };
-		b.tokens = Math.min(burst, b.tokens + (t - b.at) * perSec);
-		b.at = t;
-		if (buckets.size > 50_000) buckets.clear();
-		buckets.set(ip, b);
-		if (b.tokens < 1) return false;
-		b.tokens -= 1;
-		return true;
-	};
-}
-

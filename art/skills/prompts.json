@@ -1,0 +1,39 @@
+{
+	"_comment": "용사 스킬 아이콘 (data/source/skills.csv 의 id 마다 하나). tools/art/gen_skills.py 가 sheets 마다 한 장(초록 배경, 3칸 × 2줄)을 만들고 오려 art/skills/<id>.png 로. 린트 skill-art 가 skills.csv ↔ 이 목록 ↔ 파일을 맞춰 본다. 바탕 원의 색 = 속성 (불 주황 · 얼음 파랑 · 빛 금색 · 공허 보라 …) 이라 작게 보여도 무엇인지 읽힌다. 순수 초록(#00FF00)과 가까운 색은 배경과 함께 지워지므로 쓰지 않는다.",
+	"style_ref": "art/ui/raw/lobby_shortcuts.png",
+	"size": 256,
+	"emblem": "Every icon is a ROUND SKILL EMBLEM for a fantasy action game: a circular medallion with a thick worn-gold rim around a softly painted background disc in the colour given for that icon. The skill's subject is painted big, bold and simple in the centre, filling most of the disc, and may break slightly out of the rim. Every spark, effect and piece of one icon touches its own medallion, so each icon is one single connected shape. All six medallions are exactly the same size, evenly spaced in a grid of 3 columns and 2 rows, with wide empty green gaps between them. Never use bright pure green inside an icon.",
+	"rim_edit": "Change ONLY the gold rim of each of the six medallions so it matches the rim of the medallions in the SECOND attached image exactly: a smooth, thick, worn-gold ring with small round rivets evenly spaced all around it, the same thickness and the same colour. Remove any triangle studs or carved patterns from the rims. Keep every medallion's subject, background disc colour, position, size and the green background exactly as they are in the first image.",
+	"sheets": [
+		{ "name": "passive", "ids": ["sharp_edge", "thick_skin", "quick_hands", "long_reach", "swift_feet", "piercing"] },
+		{ "name": "warrior", "ids": ["multishot", "whirl", "earth_slam", "ring_shot", "shadow_step", "battle_cry"] },
+		{ "name": "arcane", "ids": ["fireball", "meteor", "frost_nova", "chill_touch", "lightning", "star_rain"] },
+		{ "name": "spirit", "ids": ["second_wind", "prayer", "bloodlust", "holy_light", "thorns", "void_burst"] }
+	],
+	"skills": {
+		"sharp_edge": "a gleaming steel sword blade held diagonally with a bright white star-shaped glint running along its razor-sharp edge; disc colour warm crimson red",
+		"thick_skin": "a sturdy riveted iron chest plate with a glowing ruby-red heart set in its centre; disc colour steel blue-grey",
+		"quick_hands": "a brown leather fighting gauntlet punching forward fast with curved white speed lines and two faint after-images behind it; disc colour amber orange",
+		"long_reach": "a long spear thrusting diagonally up to the right, its tip just touching a small red-and-white bullseye target; disc colour sky blue",
+		"swift_feet": "a leather boot with small white feathered wings at the heel, kicking up a puff of dust with speed lines; disc colour soft teal",
+		"piercing": "an arrow flying diagonally clean through two small wooden planks, splinters bursting out of the holes; disc colour dark bronze brown",
+		"multishot": "a small wooden bow with three arrows fanning out from it in a spread, flying upward; disc colour deep sea teal",
+		"whirl": "a steel sword caught mid-spin inside a swirling circle of white-blue slash trails; disc colour slate blue",
+		"earth_slam": "a heavy stone war hammer smashing down into cracked ground, chunks of rock bursting upward; disc colour earthy rust brown",
+		"ring_shot": "a ring of eight small glowing golden arrows pointing outward in a perfect circle around a bright centre spark; disc colour navy blue",
+		"shadow_step": "a curved dagger striking out of a dark purple shadow cloud, leaving one sharp white slash line; disc colour dark violet",
+		"battle_cry": "a curved war horn with gold bands blowing out bold curved shock-wave lines; disc colour scarlet red",
+		"fireball": "a big blazing fireball with a swirling orange-yellow flame tail; disc colour deep orange red",
+		"meteor": "a flaming rock meteor plunging diagonally down from the upper right with a long fiery trail; disc colour dusk purple night sky",
+		"frost_nova": "sharp ice crystals bursting outward in a ring from a bright frosty snowflake in the centre; disc colour pale icy blue",
+		"chill_touch": "an open hand made of glowing blue ice, little ice crystals forming at its fingertips; disc colour deep cold blue",
+		"lightning": "a jagged bright yellow lightning bolt striking down from a small dark storm cloud; disc colour indigo",
+		"star_rain": "many small golden shooting stars raining down diagonally from a crescent moon; disc colour midnight blue",
+		"second_wind": "a cracked red heart being mended by a swirl of warm golden healing wind with a few small leaves; disc colour warm rose pink",
+		"prayer": "two hands pressed together in prayer under a small glowing halo, soft golden light rays behind them; disc colour pale gold",
+		"bloodlust": "a fierce battle axe wrapped in a flame-like red rage aura; disc colour dark crimson",
+		"holy_light": "a radiant golden sun-cross bursting with bright white-gold light rays; disc colour soft sky gold",
+		"thorns": "thick twisting thorny vines erupting from the ground, sharp thorns pointing outward; disc colour dark forest green",
+		"void_burst": "a swirling dark purple void orb exploding outward with glowing violet energy shards; disc colour black purple"
+	}
+}

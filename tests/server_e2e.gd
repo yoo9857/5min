@@ -1,11 +1,14 @@
 ## 게임 ↔ 서버 끝까지 검사 (python tools/verify/server_e2e.py 가 서버를 띄우고 BACKEND_URL 을 넘겨 이 장면을 돌린다).
-## 게임의 Backend(http) 로 실제 요청: 로그인 → 무료 뽑기 → 모자람 → 보석 구매 → 유료 뽑기 → VIP → 코인 구매 → 강화 → 전투 → 랭킹 → 끊김 → 다시 켜도 로그인 유지.
+## 게임의 Backend(http) 로 실제 요청: 로그인 → 무료 뽑기 → 모자람 → 보석 구매 → 유료 뽑기 → VIP → 코인 구매 → 강화 → 전투 → 랭킹 → 끊김 → 다시 켜도 로그인 유지
+## → 계정 잇기 (test 로그인 연결 → 진행이 있는 게스트 합치기 → 인계 코드로 새 폰에 옮기기 → 옛 기기는 새 게스트).
 ## 종료 코드 = 실패 수. 테스트 전용 세이브 · 로그인 파일을 써서 개발 중인 세이브를 건드리지 않는다.
 extends Node
 
 const PROFILE_PATH := "user://e2e_profile.json"
 const SESSION_PATH := "user://e2e_session.json"
 const FRIEND_SESSION := "user://e2e_friend_session.json"
+const MAIN_SESSION := "user://e2e_main_session.json"
+const NEW_PHONE := "user://e2e_new_phone_session.json"
 const WAIT_SEC := 15.0
 ## 전체가 이 안에 끝나지 않으면 실패로 끝낸다 (어느 단계가 멈춰도 조용히 매달리지 않게)
 const WATCHDOG_SEC := 240.0
@@ -47,7 +50,7 @@ func _run() -> void:
 		print("BACKEND_URL 이 없다 — python tools/verify/server_e2e.py 로 돌린다")
 		get_tree().quit(1)
 		return
-	for path: String in [PROFILE_PATH, SESSION_PATH, FRIEND_SESSION]:
+	for path: String in [PROFILE_PATH, SESSION_PATH, FRIEND_SESSION, MAIN_SESSION, NEW_PHONE]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Profile.open(PROFILE_PATH)
@@ -191,12 +194,67 @@ func _run() -> void:
 	check(bool(gone["ok"]) and Profile.currency("coins") == 0 and not (Backend.impl() as HttpBackend).logged_in(), "계정 삭제 → 기기 세이브 처음으로 · 토큰 지움")
 	var fresh := await ask("pull", ["character", 1])
 	check(bool(fresh["ok"]) and bool(fresh["free"]), "지운 뒤 같은 기기로 새 계정 (오늘 무료 뽑기 다시)")
+	await _accounts(url)
 
 	Backend.use_mode(Backend.MODE_HTTP, "http://127.0.0.1:9", SESSION_PATH)
 	var offline := await ask("pull", ["character", 1])
 	check(str(offline["error"]) == Backend.ERR_OFFLINE, "서버가 없으면 한 번 더 해 보고 offline (%s)" % str(offline["error"]))
 
 	Backend.use_mode(Backend.MODE_LOCAL)
+	SignIn.test_subject = ""
 	print("결과: 통과 %d / 실패 %d" % [_passes, _fails])
 	get_tree().quit(_fails)
 
+
+## 가진 것 전부의 수 (합치기 전후 비교)
+func _owned_total() -> int:
+	var total := 0
+	var owned: Variant = (Profile.data.get("gacha", {}) as Dictionary).get("owned", {})
+	if owned is Dictionary:
+		for pool: Variant in owned:
+			for item: Variant in ((owned as Dictionary)[pool] as Dictionary):
+				total += int(((owned as Dictionary)[pool] as Dictionary)[item])
+	return total
+
+
+## 계정 잇기: SESSION_PATH 는 바로 앞에서 무료 뽑기를 한 '진행이 있는 게스트'
+func _accounts(url: String) -> void:
+	SignIn.test_subject = "e2e%d" % Time.get_ticks_usec()
+	Backend.use_mode(Backend.MODE_HTTP, url, MAIN_SESSION)
+	var info := await ask("account_info", [])
+	check(bool(info["ok"]) and bool((info["account"] as Dictionary)["guest"]) and ((info["account"] as Dictionary)["available"] as Array).has("test"),
+			"계정: 새 기기는 게스트 · 개발 서버는 test 로그인을 받는다 %s" % str(info.get("error", "")))
+	var linked := await ask("link_account", ["test"])
+	check(str(linked.get("result", "")) == "linked" and not bool((linked["account"] as Dictionary)["guest"]), "계정: test 로그인 연결 → 본 계정 %s" % str(linked.get("error", "")))
+	await ask("pull", ["character", 1])
+	var main_total := _owned_total()
+	var made := await ask("make_transfer_code", [])
+	var code := str(made.get("code", ""))
+	check(bool(made["ok"]) and code.length() == 19 and bool((made["account"] as Dictionary)["transfer_code"]), "계정: 인계 코드 %s" % code)
+
+	Backend.use_mode(Backend.MODE_HTTP, url, SESSION_PATH)
+	await ask("sync", [])
+	var guest_total := _owned_total()
+	var asked := await ask("link_account", ["test"])
+	var conflict: Dictionary = asked.get("conflict", {})
+	check(str(asked.get("result", "")) == "conflict" and bool(conflict.get("guest", false)) and bool(conflict.get("can_merge", false))
+			and int((conflict.get("other", {}) as Dictionary).get("heroes", 0)) >= 1, "계정: 진행이 있는 게스트가 그 로그인 → 고르기 (두 계정 요약)")
+	var merged := await ask("resolve_account", [str(conflict.get("ticket", "")), "merge"])
+	check(str(merged.get("result", "")) == "merged" and _owned_total() == main_total + guest_total and ((merged["account"] as Dictionary)["providers"] as Array).has("test"),
+			"계정: 합치기 → 가진 것이 더해지고 이 기기는 본 계정 (%d + %d = %d)" % [main_total, guest_total, _owned_total()])
+
+	Backend.use_mode(Backend.MODE_HTTP, url, NEW_PHONE)
+	var moved := await ask("use_transfer_code", [code.to_lower().replace("-", " ")])
+	check(str(moved.get("result", "")) == "switched" and _owned_total() == main_total + guest_total and not bool((moved["account"] as Dictionary)["transfer_code"]),
+			"계정: 새 폰(빈 게스트)에서 인계 코드 → 묻지 않고 옮김 · 코드는 없어짐 %s" % str(moved.get("error", "")))
+	var again := await ask("use_transfer_code", [code])
+	check(str(again["error"]) == "self" or str(again["error"]) == "not_found", "계정: 쓴 인계 코드는 다시 못 쓴다 (%s)" % str(again["error"]))
+
+	var lost: Array[int] = []
+	var on_lost := func() -> void: lost.append(1)
+	Backend.account_lost.connect(on_lost)
+	Backend.use_mode(Backend.MODE_HTTP, url, MAIN_SESSION)
+	var old_phone := await ask("account_info", [])
+	check(bool(old_phone["ok"]) and bool((old_phone["account"] as Dictionary)["guest"]) and lost.size() == 1 and _owned_total() == 0,
+			"계정: 인계 뒤 옛 기기는 로그아웃 → 다시 켜면 새 게스트 · 세이브를 비우고 account_lost (%d)" % lost.size())
+	Backend.account_lost.disconnect(on_lost)

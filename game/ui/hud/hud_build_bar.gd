@@ -11,10 +11,9 @@ const BUILD_ROW_HEIGHT := SLOT.HEIGHT
 const BUILD_PAD := 6.0
 const BUILD_SLOT_GAP := 7
 const DECK_GAP := 13
-const SWAP_WIDTH := 94.0
+const SWAP_WIDTH := float(SLOT.FRAMES.SWITCH)
 const SIDE_PAD := 10.0
-const HERO_SLOT_WIDTH := 128.0
-const HERO_SLOT_GAP := 18
+const HERO_SLOT_GAP := 11
 const BUILD_BAR_HEIGHT := BUILD_ROW_HEIGHT + BUILD_PAD * 2.0
 const BUILD_HINT_HEIGHT := 40.0
 const BUILD_HINT_GAP := 4.0
@@ -115,8 +114,6 @@ func show_build_bar(basic: Array[Dictionary], heroes: Array, hero_slots: int) ->
 		else:
 			slot.name = "Empty%d" % i
 			slot.empty_slot()
-		slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		slot.custom_minimum_size.x = HERO_SLOT_WIDTH
 		hero_row.add_child(slot)
 	for def: Dictionary in basic:
 		var slot := SLOT.new()
@@ -196,6 +193,13 @@ func selected_tower() -> String:
 	return _selected
 
 
+func built_message(id: String) -> String:
+	var def: Dictionary = GameDB.towers.get(id, GameDB.hero_towers.get(id, {}))
+	var family := "hero_tower" if GameDB.hero_towers.has(id) else "tower"
+	var title := T.data(family, id, "name", str(def.get("name", id)))
+	return T.t("build.done", [title])
+
+
 ## 칸을 한 번 누르면 고르고, 고른 칸을 한 번 더 누르면 설치를 요청한다
 func _on_card_pressed(id: String) -> void:
 	if _selected == id:
@@ -268,8 +272,14 @@ func zones(safe: Rect2) -> Array[Dictionary]:
 	out.append(HudKit.zone("swap", "묶음 교체", "action", swap_button.get_global_rect()))
 	var row := hero_row if _deck_special else basic_row
 	var n := 0
-	for card: Control in row.get_children():
+	for card: SLOT in row.get_children():
 		if not card.is_queued_for_deletion():
-			out.append(HudKit.zone("slot_%d" % n, "칸 %d" % (n + 1), "action", card.get_global_rect()))
+			var zone := HudKit.zone("slot_%d" % n, "칸 %d" % (n + 1), "action", card.get_global_rect())
+			zone["title"] = card.title.text
+			zone["title_y"] = card.title.get_global_rect().get_center().y
+			if card.price != null:
+				zone["price"] = card.price.text
+				zone["price_y"] = card.price.get_global_rect().get_center().y
+			out.append(zone)
 			n += 1
 	return out

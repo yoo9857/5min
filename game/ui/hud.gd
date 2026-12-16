@@ -114,7 +114,7 @@ func _ready() -> void:
 	Events.ring_started.connect(_on_ring)
 	Events.gold_changed.connect(_on_gold)
 	Events.build_failed.connect(func(message: String) -> void: notices.show_banner(message))
-	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: notices.show_banner("%s 설치!" % tower_id))
+	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: notices.show_banner(build_bar.built_message(tower_id)))
 	Events.battle_ended.connect(_on_battle_ended)
 	Events.circle_hp_changed.connect(_on_circle_hp)
 	Events.player_hp_changed.connect(_on_player_hp)

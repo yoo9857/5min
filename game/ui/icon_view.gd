@@ -118,6 +118,12 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([p.call(0.14, 0.82), p.call(0.2, 0.56), p.call(0.56, 0.56), p.call(0.62, 0.82)]), tint)
 			draw_line(p.call(0.78, 0.36), p.call(0.78, 0.64), tint, w * 1.6, true)
 			draw_line(p.call(0.64, 0.5), p.call(0.92, 0.5), tint, w * 1.6, true)
+		"account":
+			draw_circle(p.call(0.4, 0.3), s * 0.15, tint)
+			draw_colored_polygon(PackedVector2Array([p.call(0.12, 0.84), p.call(0.18, 0.56), p.call(0.62, 0.56), p.call(0.68, 0.84)]), tint)
+			draw_arc(p.call(0.78, 0.5), s * 0.09, 0.0, TAU, 16, tint.darkened(0.25), w * 1.4, true)
+			draw_line(p.call(0.78, 0.59), p.call(0.78, 0.88), tint.darkened(0.25), w * 1.4, true)
+			draw_line(p.call(0.78, 0.8), p.call(0.88, 0.8), tint.darkened(0.25), w * 1.4, true)
 		"event", "gift":
 			draw_rect(Rect2(p.call(0.18, 0.42), Vector2(0.64, 0.44) * s), tint)
 			draw_rect(Rect2(p.call(0.12, 0.3), Vector2(0.76, 0.14) * s), tint.darkened(0.15))

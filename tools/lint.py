@@ -669,12 +669,49 @@ def lint_battle_vram():
                    "godot --headless --path . --import (새 그림은 기본이 무손실이라 4배 메모리). docs/PERFORMANCE.md")
 
 
+def lint_skill_art():
+    """스킬 아이콘: skills.csv ↔ art/skills/prompts.json 의 시트 목록 ↔ art/skills/<id>.png 가 어긋나면 그림 없는 스킬이 생기거나
+    다시 만들 때 빠진다. 작게(28~64px) 그리므로 밉맵으로 가져와야 자글거리지 않는다 (SkillArt.view)."""
+    spec_path = ROOT / "art/skills/prompts.json"
+    if not spec_path.exists():
+        return
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    ids = [r["id"] for r in _csv_rows("skills")]
+    listed = [sid for sh in spec["sheets"] for sid in sh["ids"]]
+    fix = "python tools/art/gen_skills.py generate --engine agy → process"
+    for sid in sorted({s for s in listed if listed.count(s) > 1}):
+        report(spec_path, 1, "skill-art", f"스킬 '{sid}' 가 시트 목록에 두 번 있다")
+    for sid in ids:
+        if sid not in listed:
+            report(spec_path, 1, "skill-art", f"스킬 '{sid}' (skills.csv) 가 시트 목록에 없다 → sheets 와 skills 에 넣고 {fix}")
+        elif sid not in spec["skills"]:
+            report(spec_path, 1, "skill-art", f"스킬 '{sid}' 의 그림 설명(skills)이 없다")
+        png = ROOT / "art/skills" / f"{sid}.png"
+        if not png.exists():
+            report(spec_path, 1, "skill-art", f"스킬 '{sid}' 아이콘 파일이 없다 → {fix}")
+            continue
+        imp = Path(str(png) + ".import")
+        if imp.exists() and "mipmaps/generate=true" not in imp.read_text(encoding="utf-8"):
+            report(imp, 1, "skill-art", "스킬 아이콘은 작게 그리므로 밉맵으로 가져온다: mipmaps/generate=true 로 바꾸고 godot --headless --path . --import")
+    for sid in listed:
+        if sid not in ids:
+            report(spec_path, 1, "skill-art", f"시트 목록의 '{sid}' 는 skills.csv 에 없는 스킬. 목록에서 지워라")
+    for png in (ROOT / "art/skills").glob("*.png"):
+        if png.stem not in ids:
+            report(png, 1, "skill-art", "skills.csv 에 없는 스킬의 아이콘. 지워라")
+
+
 def lint_texts():
     """화면 글자 표(data/source/texts.csv)의 구조 문제 — 규칙 · 설명은 tools/texts.py (docs/TEXT_SYSTEM.md)."""
     sys.path.insert(0, str(ROOT / "tools"))
     import texts
     for rule, msg in texts.problems():
         report(texts.TABLE, 1, "texts", f"({rule}) {msg}")
+
+
+## 이름을 코드가 이어 붙여 트는 소리: <접두어><표의 id> (Sfx 가 Events 를 듣고 atk_<무기 종류> · kill_<몬스터>)
+SFX_BY_ID = {"atk_": "weapon_types", "kill_": "monsters", "skill_": "skills",
+             "vo_skill_": "classes", "vo_hurt_": "classes", "vo_down_": "classes"}
 
 
 def lint_sfx():
@@ -688,7 +725,21 @@ def lint_sfx():
             calls = "Sfx.play(" in raw or (f.name == "sfx.gd" and "play(" in raw and "func play" not in raw)
             if calls:
                 for name in re.findall(r'"(\w+)"', raw[raw.index("play("):]):
-                    used.setdefault(name, (f, n))
+                    if not name.endswith("_"):
+                        used.setdefault(name, (f, n))
+    for prefix, table in SFX_BY_ID.items():
+        ids = {r["id"] for r in _csv_rows(table)}
+        for name in spec["sounds"]:
+            if name.startswith(prefix):
+                if name[len(prefix):] in ids:
+                    used.setdefault(name, (spec_path, 1))
+                else:
+                    report(spec_path, 1, "sfx", f"'{name}': '{name[len(prefix):]}' 은 {table}.csv 에 없는 id (소리 이름 = {prefix}<id>)")
+    skill_ids = {r["id"] for r in _csv_rows("skills")}
+    for name, d in spec["sounds"].items():
+        for sid in d.get("for", []):
+            if sid not in skill_ids:
+                report(spec_path, 1, "sfx", f"'{name}'.for: '{sid}' 은 skills.csv 에 없는 id")
     for name in spec["sounds"]:
         if not (out_dir / f"{name}.wav").exists():
             report(spec_path, 1, "sfx", f"'{name}' 의 파일이 없다 → python tools/audio/gen_sfx.py")
@@ -698,13 +749,36 @@ def lint_sfx():
         if name not in spec["sounds"]:
             report(f, n, "sfx", f"'{name}' 은 효과음 목록(data/config/sfx.json)에 없다. 목록에 추가하고 gen_sfx.py 를 돌려라.")
     for wav in out_dir.glob("*.wav"):
-        if wav.stem not in spec["sounds"]:
-            report(wav, 1, "sfx", "효과음 목록에 없는 파일. 목록에 넣거나 지워라.")
+        base = re.sub(r"_\d+$", "", wav.stem) if re.search(r"_\d+$", wav.stem) else wav.stem
+        if wav.stem not in spec["sounds"] and base not in spec["sounds"]:
+            report(wav, 1, "sfx", "효과음 목록에 없는 파일. 목록에 넣거나 지워라 (<이름>_2.wav 처럼 번호가 붙은 것은 같은 소리의 후보).")
+
+
+def lint_music():
+    """배경음악: 목록(data/config/music.json) ↔ 파일(art/audio/music/*.ogg) ↔ 장면 · 신호가 부르는 곡. 어긋나면 음악이 조용히 안 난다."""
+    spec_path = ROOT / "data/config/music.json"
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    out_dir = ROOT / spec["dir"].replace("res://", "")
+    tracks = spec.get("tracks", {})
+    for name in tracks:
+        if not (out_dir / f"{name}.ogg").exists():
+            report(spec_path, 1, "music", f"'{name}' 의 파일이 없다 → python tools/audio/gen_music_eleven.py process {name}")
+        imp = out_dir / f"{name}.ogg.import"
+        if imp.exists() and "loop=true" not in imp.read_text(encoding="utf-8"):
+            report(imp, 1, "music", f"'{name}' 이 반복하지 않는다 (loop=true · loop_offset 은 gen_music_eleven.py 가 쓴다)")
+    for kind in ("scenes", "events"):
+        for key, name in spec.get(kind, {}).items():
+            if name and name not in tracks:
+                report(spec_path, 1, "music", f"{kind}.{key} 의 곡 '{name}' 이 tracks 에 없다")
+    for ogg in out_dir.glob("*.ogg") if out_dir.exists() else []:
+        if ogg.stem not in tracks:
+            report(ogg, 1, "music", "배경음악 목록에 없는 파일. 목록에 넣거나 지워라.")
 
 
 def main():
     lint_sources()
     lint_sfx()
+    lint_music()
     lint_story_art()
     lint_i18n()
     lint_portrait()
@@ -722,6 +796,7 @@ def main():
     lint_server_boundary()
     lint_file_size()
     lint_battle_vram()
+    lint_skill_art()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

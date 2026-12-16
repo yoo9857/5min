@@ -3,22 +3,22 @@ extends Button
 
 const COPY := preload("res://game/ui/hud/build_copy.gd")
 const FRAME := preload("res://game/ui/hud/build_frame.gdshader")
-const HEIGHT := 166.0
+const ICON := preload("res://game/ui/hud/build_icon.gdshader")
+const TRIM := preload("res://art/ui/build_trim.png")
+const FRAMES := preload("res://game/ui/hud/build_frames.gd")
+const HEIGHT := float(FRAMES.HEIGHT)
 const TITLE_SIZE := 21
 const PRICE_SIZE := 25
 const PRICE_LOW := Color("ff837a")
 const PRICE_OK := Color("ffe287")
 const TEXT := Color("fff4da")
-const SHADES := {
-	"arrow": Color("d74b27"), "cannon": Color("ed9b39"), "laser": Color("ce53ee"),
-	"ice": Color("37b8ff"), "heal": Color("25c78c")
-}
 ## 원화에서 투명한 윗부분을 제외한 높이. 타워의 발은 명판에 맞춘다.
 const TOP := { "arrow": 12, "cannon": 109, "laser": 4, "ice": 35, "heal": 88 }
 
 var title: Label
 var price: Label
 var _face: Control
+var _plate: TextureRect
 var _rim: ShaderMaterial
 var _art: Control
 var _caption := ""
@@ -28,7 +28,11 @@ var _lit := false
 var _rise: Tween
 var _flash: Tween
 var _press: Tween
+var _reveal: Tween
 var _banner := false
+var _affordable := false
+var _initialized := false
+static var _small_art: ShaderMaterial
 
 
 func _init() -> void:
@@ -45,19 +49,21 @@ func _init() -> void:
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_face)
 	_face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var plate := _picture(UiTheme.battle_texture("card"))
-	plate.stretch_mode = TextureRect.STRETCH_SCALE
-	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_plate = _picture(UiTheme.battle_texture("niche"), false)
+	_plate.stretch_mode = TextureRect.STRETCH_SCALE
+	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_rim = ShaderMaterial.new()
 	_rim.shader = FRAME
-	plate.material = _rim
+	_rim.set_shader_parameter("trim", TRIM)
+	_plate.material = _rim
 	resized.connect(_layout)
+	ready.connect(_layout)
 
 
 func tower(def: Dictionary) -> void:
 	var id := str(def["id"])
 	_caption = COPY.title(def)
-	_rim.set_shader_parameter("hue", SHADES.get(id, Color("9560ff")))
+	FRAMES.select_frame(_rim, id if id in FRAMES.COLORS else "guardian")
 	var path := HudKit.TOWER_ICON % id
 	if ResourceLoader.exists(path):
 		var raw := load(path) as Texture2D
@@ -66,13 +72,11 @@ func tower(def: Dictionary) -> void:
 		var y := roundf(float(TOP.get(id, 0)) * raw.get_height() / 448.0)
 		crop.region = Rect2(0.0, y, raw.get_width(), raw.get_height() - y)
 		crop.filter_clip = true
-		var picture := _picture(crop)
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		_art = picture
+		_art = _picture(crop)
 	elif def.has("parts"):
 		var assembly := TowerAssembly.new()
 		var parts: Dictionary = def["parts"]
-		assembly.ready.connect(func() -> void: assembly.show_parts(parts))
+		assembly.ready.connect(_prepare_assembly.bind(assembly, parts))
 		_face.add_child(assembly)
 		_art = assembly
 	title = _label(_caption, TITLE_SIZE)
@@ -80,11 +84,15 @@ func tower(def: Dictionary) -> void:
 	_coin = _picture(preload("res://art/ui/icons/coin.png"))
 
 
+func _prepare_assembly(assembly: TowerAssembly, parts: Dictionary) -> void:
+	assembly.show_parts(parts)
+	for layer: TextureRect in assembly.find_children("*", "TextureRect", true, false):
+		layer.material = _small_art
+
+
 func empty_slot() -> void:
 	disabled = true
-	_rim.set_shader_parameter("vacant", true)
-	_art = _picture(preload("res://art/ui/icons/tower.png"))
-	_art.modulate = Color(0.62, 0.61, 0.81, 0.42)
+	FRAMES.select_frame(_rim, "empty")
 	_caption = COPY.empty()
 	title = _label(_caption, TITLE_SIZE)
 	title.add_theme_color_override("font_color", Color("aba6bc"))
@@ -93,6 +101,7 @@ func empty_slot() -> void:
 func switcher(special: bool) -> void:
 	if not _banner:
 		_banner = true
+		_plate.texture = UiTheme.battle_texture("gate")
 		_rim.set_shader_parameter("banner", true)
 		_art = _picture(preload("res://art/ui/icons/tower.png"))
 		_face.show_behind_parent = true
@@ -109,26 +118,33 @@ func switcher(special: bool) -> void:
 		clip_text = true
 		draw.connect(_draw_exchange)
 	text = COPY.swap(special)
-	_rim.set_shader_parameter("hue", Color("167e97") if special else Color("8945ce"))
+	FRAMES.select_frame(_rim, "to_basic" if special else "to_special")
 	_art.modulate = Color.WHITE if special else Color(1.16, 0.92, 1.24)
 
 
 func _draw_exchange() -> void:
-	var center := Vector2(roundf(size.x * 0.5), HEIGHT - 24.0)
+	var center := Vector2(roundf(size.x * 0.5), HEIGHT - 27.0)
 	for direction: float in [1.0, -1.0]:
 		var arrow := PackedVector2Array()
-		for point: Vector2 in [Vector2(-14,-2), Vector2(-10,-5), Vector2(6,-5), Vector2(4,-10), Vector2(16,-2)]:
+		for point: Vector2 in [Vector2(-16,-2), Vector2(-12,-6), Vector2(6,-6), Vector2(5,-11), Vector2(18,-2)]:
 			arrow.append(center + point * direction)
-		draw_colored_polygon(arrow, Color("ffdf8a"))
+		draw_polyline(arrow, Color("2d1d24"), 2.3, true)
+		draw_colored_polygon(arrow, Color("ffe093"))
+		draw_line(center + Vector2(-10,-5)*direction, center + Vector2(8,-5)*direction, Color("fff7cf"), 1.0, true)
 
 
-func _picture(texture: Texture2D) -> TextureRect:
+func _picture(texture: Texture2D, small := true) -> TextureRect:
 	var pic := TextureRect.new()
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pic.texture = texture
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if small:
+		if _small_art == null:
+			_small_art = ShaderMaterial.new()
+			_small_art.shader = ICON
+		pic.material = _small_art
 	_face.add_child(pic)
 	return pic
 
@@ -150,10 +166,8 @@ func _layout() -> void:
 	_rim.set_shader_parameter("extent", size)
 	_face.pivot_offset = size * Vector2(0.5, 0.70)
 	if _art != null:
-		var vacant := price == null and not _banner
-		var height := 73.0 if _banner else (67.0 if vacant else 102.0)
-		var bottom := 74.0 if _banner else (96.0 if vacant else 103.0)
-		_art.position = Vector2(5.0, bottom - height)
+		var height := 73.0 if _banner else (118.0 if _art is TowerAssembly else 102.0)
+		_art.position = Vector2(5.0, _art_y(_selected))
 		_art.size = Vector2(maxf(1.0, size.x - 10.0), height + (TowerAssembly.BOTTOM_MARGIN if _art is TowerAssembly else 0.0))
 		_art.pivot_offset = Vector2(_art.size.x * 0.5, height)
 	if _banner:
@@ -161,12 +175,17 @@ func _layout() -> void:
 		return
 	_fit_title()
 	if price != null:
-		var width := ceilf(HudKit.text_width(price))
+		var width := ceilf(HudKit.text_width(price)) + price.get_theme_constant("outline_size")
 		var left := roundf((size.x - 25.0 - width) * 0.5)
-		_coin.position = Vector2(left, 136.0)
+		_coin.position = Vector2(left, 133.0)
 		_coin.size = Vector2(22.0, 22.0)
 		price.size = Vector2(width, 32.0)
-		price.position = Vector2(left + 25.0, roundf(147.0 - price.size.y * 0.5))
+		price.position = Vector2(left + 25.0, roundf(144.0 - price.size.y * 0.5))
+
+
+func _art_y(selected: bool) -> float:
+	var rest := -15.0 if _art is TowerAssembly else 1.0
+	return rest - (5.0 if selected else 0.0)
 
 
 func _fit_title() -> void:
@@ -178,17 +197,21 @@ func _fit_title() -> void:
 		points -= 1
 		title.add_theme_font_size_override("font_size", points)
 	title.size = Vector2(size.x - 10.0, 30.0)
-	title.position = Vector2(5.0, roundf(116.0 - title.size.y * 0.5))
+	title.position = Vector2(5.0, roundf((115.0 if price != null else 122.0) - title.size.y * 0.5))
 
 
 func refresh(short: bool, blocked: bool, chosen: bool) -> void:
 	disabled = short or blocked
 	var active := not disabled
 	var selected := chosen and active
+	if _initialized and selected == _selected and _lit == active and _affordable == (not short):
+		return
+	_initialized = true
 	price.add_theme_color_override("font_color", PRICE_LOW if short else PRICE_OK)
 	_coin.modulate = Color("bcb0aa") if short else Color.WHITE
 	title.add_theme_color_override("font_color", Color("97ffd4") if selected else (TEXT if active else Color("dbd6cf")))
 	if selected != _selected:
+		_plate.texture = UiTheme.battle_texture("niche_lit" if selected else "niche")
 		title.text = COPY.install() if selected else _caption
 		_fit_title()
 	if _art != null:
@@ -197,12 +220,13 @@ func refresh(short: bool, blocked: bool, chosen: bool) -> void:
 	_rim.set_shader_parameter("picked", 1.0 if selected else 0.0)
 	if _selected != selected:
 		_raise(selected)
-	if selected and not _selected or active and not _lit and is_visible_in_tree():
+	if (selected and not _selected) or (not short and not _affordable and is_visible_in_tree()):
 		glint()
 	if disabled and _lit:
 		_release()
 	_selected = selected
 	_lit = active
+	_affordable = not short
 
 
 func glint() -> void:
@@ -221,7 +245,7 @@ func _raise(picked: bool) -> void:
 	_rise = create_tween().set_parallel(true)
 	_rise.set_trans(Tween.TRANS_BACK if picked else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_rise.tween_property(_art, "scale", Vector2.ONE * (1.09 if picked else 1.0), 0.20)
-	_rise.tween_property(_art, "position:y", -4.0 if picked else 1.0, 0.18)
+	_rise.tween_property(_art, "position:y", _art_y(picked), 0.18)
 
 
 func _press_down() -> void:
@@ -241,8 +265,10 @@ func _release() -> void:
 
 
 func enter(delay: float) -> void:
+	if _reveal != null:
+		_reveal.kill()
 	_face.position.y = 12.0
-	_face.modulate.a = 0.0
-	var reveal := create_tween().set_parallel(true)
-	reveal.tween_property(_face, "position:y", 0.0, 0.23).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	reveal.tween_property(_face, "modulate:a", 1.0, 0.15).set_delay(delay)
+	modulate.a = 0.18
+	_reveal = create_tween().set_parallel(true)
+	_reveal.tween_property(_face, "position:y", 0.0, 0.23).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_reveal.tween_property(self, "modulate:a", 1.0, 0.15).set_delay(delay)

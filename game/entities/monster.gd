@@ -168,6 +168,7 @@ func _physics_process(delta: float) -> void:
 	_attack_cd -= delta
 	if _attack_cd <= 0.0:
 		_attack_cd = float(_def.get("attack_interval", 1.0))
+		Events.monster_attacked.emit(monster_id, global_position, _target.global_position)
 		_target.take_damage(float(_def.get("damage", 0.0)), self)
 		if _sprite != null:
 			_sprite.play_once(&"attack", ATTACK_POSE_SEC)

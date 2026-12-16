@@ -1,0 +1,125 @@
+{
+	"comment": "용사 목소리 (말 없는 기합 · 피격 · 쓰러짐) — ElevenLabs Voice Design. 한 번 부르면 한 목소리가 text 전체를 읽은 미리듣기 3개(서로 다른 목소리)가 온다 → 한 목소리를 골라 마디를 잘라 쓰면 같은 용사의 소리가 늘 같은 목소리다. 도구: tools/audio/gen_voice_eleven.py · 규칙: docs/SOUND.md. text 의 마디 순서 = lines. 성별: 2026-12-16 사용자 확인 (배역표, 솔라 = 종지기의 딸). 목소리는 애니메이션처럼 20대 성우가 소년 · 소녀 용사를 연기하는 것으로 쓴다 (ElevenLabs 는 아이 목소리 지시를 막는다 — blocked_generation). sex = 연기하는 배역.",
+	"model": "eleven_ttv_v3",
+	"guidance_scale": 5,
+	"style": "Performing a hero in a cozy storybook fantasy mobile game, like an animation voice actor: cute, warm and charming, never harsh or scary. Clean studio recording, dry and close to the mic, no music, no background noise.",
+	"lines": [
+		"skill",
+		"skill",
+		"hurt",
+		"hurt",
+		"down"
+	],
+	"line_spec": {
+		"skill": {
+			"where": "자동 스킬이 터질 때 (스킬 소리 위에)",
+			"max_sec": 1.1,
+			"lufs": -16,
+			"mix_lu": -22,
+			"min_gap_sec": 6.0
+		},
+		"hurt": {
+			"where": "용사가 맞을 때 (hurt 위에, 자주 나지 않게)",
+			"max_sec": 0.7,
+			"lufs": -16,
+			"mix_lu": -24,
+			"min_gap_sec": 2.5
+		},
+		"down": {
+			"where": "용사가 쓰러질 때",
+			"max_sec": 1.8,
+			"lufs": -16,
+			"mix_lu": -20,
+			"min_gap_sec": 3.0
+		}
+	},
+	"heroes": {
+		"swordsman": {
+			"name": "리오",
+			"sex": "boy",
+			"seed": 101,
+			"voice": "A voice actress in her early twenties with a bright, clear, boyish voice, playing a brave, eager hero who always charges in first.",
+			"text": "[determined battle shout] Hyaaah!\n\n[excited effort shout] Haa-ah!\n\n[sharp pained grunt] Ugh!\n\n[surprised pained yelp] Agh!\n\n[falling down, exhausted groan] Nnngh... ahh..."
+		},
+		"mage": {
+			"name": "미아",
+			"sex": "girl",
+			"seed": 102,
+			"voice": "A voice actress in her early twenties with a soft, clear, sweet voice, playing a clever, bookish heroine who worries a lot but stands firm.",
+			"text": "[focused casting shout] Haah!\n\n[determined effort] Ya-ah!\n\n[startled pained squeak] Eek!\n\n[sharp pained gasp] Ah!\n\n[worried tired whimper, falling] Nnn... ahh..."
+		},
+		"knight": {
+			"name": "테오",
+			"sex": "boy",
+			"seed": 203,
+			"voice": "A voice actress in her early twenties with a calm, slightly husky, low boyish voice, playing a quiet, steady guardian of few words.",
+			"text": "[short firm battle shout] Hah!\n\n[steady effort grunt] Hup!\n\n[low pained grunt] Hmph!\n\n[tight pained grunt] Ngh!\n\n[quiet exhausted groan, falling] Uuuh.",
+			"guidance_scale": 7
+		},
+		"berserker": {
+			"name": "비요",
+			"sex": "boy",
+			"seed": 204,
+			"voice": "A voice actress in her early twenties with a big, hearty, raspy boyish voice and a huge laugh, playing a cheerful brawler who is always hungry.",
+			"text": "[booming battle roar] Raaah!\n\n[hearty war cry] Hoooh!\n\n[gruff pained grunt] Oof!\n\n[pained grunt] Ngh!\n\n[big tired groan, flopping down] Uwaaah.",
+			"guidance_scale": 7
+		},
+		"lancer": {
+			"name": "세라",
+			"sex": "girl",
+			"seed": 105,
+			"voice": "A voice actress in her early twenties with a cool, focused, clear voice, playing a calm, swift heroine who always sees the path first.",
+			"text": "[calm swift battle shout] Hah!\n\n[quick sharp effort] Hyup!\n\n[short controlled pained grunt] Hn!\n\n[sharp hissed breath] Tsk!\n\n[tired breathy sigh, falling] Hhh... ah..."
+		},
+		"paladin": {
+			"name": "솔라",
+			"sex": "girl",
+			"seed": 106,
+			"voice": "A voice actress in her early twenties with a warm, bright, ringing voice, playing a big-hearted heroine who comforts everyone.",
+			"text": "[warm, bright battle shout] Haaah!\n\n[brave cheerful shout] Yaa-ah!\n\n[pained gasp] Ah!\n\n[soft pained grunt] Ugh!\n\n[gentle tired sigh, falling] Ahh... mm..."
+		},
+		"assassin": {
+			"name": "카이",
+			"sex": "boy",
+			"seed": 107,
+			"voice": "A voice actress in her early twenties with a low, cool, hushed boyish voice, playing a quiet loner who moves fast and speaks little.",
+			"text": "[quick sharp exhale strike] Hff!\n\n[low quick effort] Hah!\n\n[quiet sharp pained grunt] Kh!\n\n[annoyed hiss] Tch!\n\n[soft strained breath, falling] Hhh... ugh..."
+		},
+		"priest": {
+			"name": "엘린",
+			"sex": "girl",
+			"seed": 108,
+			"voice": "A voice actress in her early twenties with a soft, gentle, warm voice, playing a quiet, stubborn healer who never gives up.",
+			"text": "[quiet firm effort] Hah!\n\n[soft determined effort] Haa!\n\n[quiet pained gasp] Ah!\n\n[small pained grunt] Nn!\n\n[faint tired sigh, falling] Haaah."
+		},
+		"warlock": {
+			"name": "녹스",
+			"sex": "boy",
+			"seed": 109,
+			"voice": "A voice actress in her early twenties with a playful, cheeky, slightly raspy boyish voice, playing a mischievous prankster who fears nothing.",
+			"text": "[mischievous battle shout] Hyah!\n\n[cheeky shout] Heyah!\n\n[annoyed pained yelp] Ow!\n\n[pained grunt] Ugh!\n\n[dramatic groan, falling] Uwaaah."
+		},
+		"frost_witch": {
+			"name": "네바",
+			"sex": "girl",
+			"seed": 210,
+			"voice": "A voice actress in her early twenties with a cool, crisp, clear voice, playing an aloof ice mage who is secretly kind.",
+			"text": "[cool crisp casting shout] Hah!\n\n[sharp icy effort] Hff!\n\n[annoyed pained grunt] Tch!\n\n[pained gasp] Ah!\n\n[shivering tired sigh, falling] Haaah.",
+			"guidance_scale": 7
+		},
+		"druid": {
+			"name": "모스",
+			"sex": "boy",
+			"seed": 111,
+			"voice": "A voice actress in her early twenties with a relaxed, warm, soft boyish voice, playing an easygoing forest keeper who laughs easily.",
+			"text": "[cheerful easygoing shout] Hoo-yah!\n\n[warm laughing effort] Heh-hah!\n\n[surprised pained grunt] Oof!\n\n[pained yelp] Ow!\n\n[sleepy tired sigh, falling] Haaah... mm..."
+		},
+		"pyromancer": {
+			"name": "피아",
+			"sex": "girl",
+			"seed": 112,
+			"voice": "A voice actress in her early twenties with a bright, bold, fiery voice, playing a confident, competitive fire mage who hates to lose.",
+			"text": "[confident fiery battle shout] Haaah!\n\n[bold shout] Hyaah!\n\n[angry pained grunt] Ugh!\n\n[frustrated pained yelp] Agh!\n\n[tired groan, falling] Nnngh."
+		}
+	}
+}

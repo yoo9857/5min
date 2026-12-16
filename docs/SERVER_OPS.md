@@ -3,14 +3,14 @@
 > 무엇을 만드는지(API · 규칙 · DB 표)는 docs/SERVER.md. 이 문서는 **돌리는 법**.
 > 명령은 전부 `bash tools/server.sh <명령>` (어느 컴퓨터에서든 같음). 서버 기본 설정은 `server/deploy/setup_host.sh` 에 코드로 있다 — 손으로 바꾼 설정은 여기에도 넣는다.
 
-## 1. 지금 구성 (2026-12-15)
+## 1. 지금 구성 (2026-12-16)
 
 | 층 | 무엇 | 어디 |
 |---|---|---|
 | 서버 | Akamai Linode **2GB Shared** (1 CPU · 50GB · 디스크 암호화), Ubuntu 26.04, 이름 `5min` | **Osaka** `172.235.198.59` |
-| 주소 | 임시 `172-235-198-59.sslip.io` → **`api.5defense.com`** (도메인 등록 중, §7) | `.env` DOMAIN |
+| 주소 | **`api.5defense.com`** (2026-12-16 부터, 그전 임시 `172-235-198-59.sslip.io` 는 더 안 씀). DNS 는 Linode Domains: A 레코드 `@` · `www` · `api` → `172.235.198.59` | `.env` DOMAIN |
 | HTTPS | Caddy 2 — Let's Encrypt 인증서 자동 발급 · 갱신, 보안 헤더, API 주소는 `/v1/*` 밖은 404 | `server/deploy/Caddyfile` |
-| 웹사이트 | `web/landing` 정적 파일을 같은 Caddy 가 내보냄 (`WEB_DOMAIN`, www → 맨 주소). 비우면 꺼짐 | `web/README.md` |
+| 웹사이트 | **`5defense.com`** — `web/landing` 정적 파일을 같은 Caddy 가 내보냄 (`WEB_DOMAIN`, www → 맨 주소). 비우면 꺼짐 | `web/README.md` |
 | API | Node 22 + TypeScript + Fastify 5, 한 프로세스 | `server/src`, `server/Dockerfile` |
 | DB | PostgreSQL 17 (컨테이너, 밖으로 포트 안 엶), 마이그레이션은 API 가 켜질 때 | `server/migrations` |
 | 묶음 | Docker Compose (`restart: unless-stopped`) | `server/deploy/docker-compose.yml` |
@@ -104,8 +104,8 @@
 | **계정 2단계 인증** | Akamai · GitHub · 도메인 등록 업체 · Apple 계정 중 하나만 털려도 서버 · 코드 · 주소를 잃는다 | 각 계정에서 2FA 켜기 (Akamai: Profile → Login & Access) |
 | **root 비밀번호 교체** | 대화에 적힌 적이 있다. SSH 로는 못 쓰지만 LISH 콘솔에는 통한다 | Linode → 5min → Settings → Reset Root Password → 비밀번호 관리자 |
 | **`.env` 사본** | DB 비밀번호 · ADMIN_KEY 는 서버에서 만들어 서버에만 있다 | 내 터미널에서 직접 `ssh 5min cat /opt/5min/server/deploy/.env` → 비밀번호 관리자 (대화 · 채팅에 붙이지 않기) |
-| **도메인 `5defense.com`** | 임시 sslip.io 는 남의 서비스 — 앱에 박히는 주소라 바꾸기 어렵다 | DNS A 레코드 3개 `@` · `www` · `api` → `172.235.198.59` → `.env` DOMAIN=api.5defense.com · WEB_DOMAIN=5defense.com → `docker compose up -d`. 등록 업체에서 자동 갱신 · 이전 잠금(transfer lock) · WHOIS 비공개 |
-| **게임이 서버를 쓰게** | 지금 `balance.json backend.mode` = local, url = 127.0.0.1 → 출시판은 서버를 안 쓴다 | 도메인이 되면 출시 빌드에서 mode=http, url=https://api.5defense.com (개발은 local 유지 방법도 같이 정하기) |
+| ~~**도메인 `5defense.com`**~~ ✅ 2026-12-16 | DNS A 레코드 3개 → `.env` DOMAIN · WEB_DOMAIN → 인증서 3개 받음 (서버 `.env.bak-20261216-*` 가 바꾸기 전 사본) | 남은 것: 등록 업체에서 자동 갱신 · 이전 잠금(transfer lock) · WHOIS 비공개 확인 |
+| **게임이 서버를 쓰게** | 지금 `balance.json backend.mode` = local, url = 127.0.0.1 → 출시판은 서버를 안 쓴다 | 도메인 됨 (`https://api.5defense.com/v1/health` 응답 확인) → 출시 빌드에서 mode=http, url=https://api.5defense.com (개발은 local 유지 방법도 같이 정하기) |
 | **개인정보 처리방침 · 지원 주소** | App Store 심사 필수. 서버가 기기 id · 국가 · 접속 IP(로그)를 다룬다 | `5defense.com` 에 정적 페이지 두 개 (Caddy 로 같은 서버에서 가능) + 지원 메일 |
 | **저장소 공개 여부** | GitHub 저장소가 **공개** — 그림 · 세계관 · 서버 규칙까지 누구나 받는다. 비밀은 기록에 없음(확인함) | 비공개로 바꾸면 서버에 읽기 전용 배포 키를 하나 등록하면 된다 |
 | ~~**다른 컴퓨터의 SSH**~~ ✅ 2026-12-15 | Windows PC(DESKTOP-GNION03)도 붙음: 자기 키 `~/.ssh/akamai_5min` + 방화벽 IP. (그 PC 의 `id_rsa` 는 서버에 없었다) | 새 컴퓨터는 위 "새 컴퓨터 붙이기". 브라우저 Weblish 콘솔에서는 `Ctrl+V` · `Shift+Insert` 가 안 먹을 수 있다 → 마우스 오른쪽 붙여넣기, 안 되면 이미 붙은 컴퓨터에서 등록 |

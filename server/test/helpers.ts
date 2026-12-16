@@ -1,9 +1,12 @@
 // 테스트 도우미: 메모리 PGlite(진짜 PostgreSQL) + 실제 게임 데이터 + 시계 · 난수를 손에 쥔 서버
+import { createSign, generateKeyPairSync } from "node:crypto";
 import { join } from "node:path";
 import { buildApp } from "../src/app.ts";
 import { migrate, openDb, type Db } from "../src/db.ts";
 import { loadGameData, type GameData } from "../src/gamedata.ts";
+import { makeIdentityVerifier, type Jwk } from "../src/identity.ts";
 import { makeStoreVerifier } from "../src/stores.ts";
+import type { WebLoginOptions } from "../src/web_login.ts";
 import type { FastifyInstance } from "fastify";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -21,12 +24,26 @@ export interface Harness {
 
 let seq = 0;
 
+// 로그인 토큰 테스트용 RSA 열쇠 (Apple · Google 의 공개 키 자리에 이것을 넣는다)
+const SIGNER = generateKeyPairSync("rsa", { modulusLength: 2048 });
+export const TEST_KID = "test-kid";
+export const TEST_JWK: Jwk = { ...(SIGNER.publicKey.export({ format: "jwk" }) as Jwk), kid: TEST_KID, alg: "RS256", use: "sig" };
+
+/** RS256 JWT (header 를 바꿔 alg · kid 를 속여 볼 수 있다). key 를 주면 그 열쇠로 서명 (가짜 서명) */
+export function signJwt(claims: object, header: object = {}, key = SIGNER.privateKey): string {
+	const h = Buffer.from(JSON.stringify({ alg: "RS256", kid: TEST_KID, ...header })).toString("base64url");
+	const p = Buffer.from(JSON.stringify(claims)).toString("base64url");
+	return `${h}.${p}.${createSign("RSA-SHA256").update(`${h}.${p}`).sign(key).toString("base64url")}`;
+}
+
+export const OTHER_KEY = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+
 export function requestId(): string {
 	seq += 1;
 	return `req-${process.pid}-${seq}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export async function harness(opts: { allowTest?: boolean; devUnlock?: boolean; data?: (d: GameData) => void } = {}): Promise<Harness> {
+export async function harness(opts: { allowTest?: boolean; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void } = {}): Promise<Harness> {
 	const db = await openDb("", "");
 	await migrate(db, join(ROOT, "server", "migrations"));
 	const data = loadGameData(ROOT);
@@ -38,10 +55,12 @@ export async function harness(opts: { allowTest?: boolean; devUnlock?: boolean; 
 		data,
 		db,
 		stores: makeStoreVerifier(opts.allowTest ?? true),
+		identity: makeIdentityVerifier({ data, allowTest: opts.allowTestLogin ?? true, now: () => clock.now, fetchJwks: async () => ({ keys: [TEST_JWK] }) }),
 		random: () => (randoms.length > 0 ? (randoms.shift() as number) : 0.5),
 		now: () => clock.now,
 		devUnlock: opts.devUnlock ?? false,
 		adminKey: "test-admin-key",
+		webLogin: opts.webLogin,
 	});
 	const call: Harness["call"] = async (method, url, token, payload) => {
 		const res = await app.inject({ method, url, headers: token === "" ? {} : { authorization: `Bearer ${token}` }, payload });

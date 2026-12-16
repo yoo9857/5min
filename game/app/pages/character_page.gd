@@ -22,6 +22,10 @@ const INK := UiTheme.PAPER_TEXT
 const BROWN := UiTheme.PAPER_DIM
 const TOP := Rect2(0, 0, 1, 0)
 const RIGHT := Rect2(1, 0, 0, 0)
+const CORNER := Rect2(0, 0, 0, 0)
+## 스킬 줄: 왼쪽 아이콘 크기 · 글자가 시작하는 x (줄 높이 74)
+const SKILL_ICON := 60.0
+const SKILL_TEXT_X := 70.0
 const STATS := [
 	["max_hp", "collection.health", 0], ["damage", "tower.stat.damage", 1],
 	["move_speed", "collection.speed", 1], ["attack_range", "tower.stat.range", 1],
@@ -48,6 +52,7 @@ var _delta: Dictionary = {}
 var _compare: Label
 var _skills: VBoxContainer
 var _skill_rows: Array[Array] = []
+var _skill_icons: Array[TextureRect] = []
 var _switches: Array[Button] = []
 var _filters: Array[Button] = []
 var _owned_only := false
@@ -323,15 +328,19 @@ func _build_info(info: Control) -> void:
 		var line := _ruled_row(_skills)
 		var content := Control.new()
 		ShopSkin.place(line, content, 0, -37, 0, 37, Rect2(0, 0.5, 1, 0))
+		var icon := SkillArt.view(SKILL_ICON)
+		var icon_top := (74.0 - SKILL_ICON) * 0.5
+		ShopSkin.place(content, icon, 0, icon_top, SKILL_ICON, icon_top + SKILL_ICON, CORNER)
 		var title := _paper("", 22)
-		ShopSkin.place(content, title, 0, 0, -118, 29, TOP)
+		ShopSkin.place(content, title, SKILL_TEXT_X, 0, -118, 29, TOP)
 		var badge := _paper("", 16, BROWN, HORIZONTAL_ALIGNMENT_RIGHT)
 		ShopSkin.place(content, badge, -117, 0, 0, 29, RIGHT)
 		var condition := _paper("", 17, BROWN)
-		ShopSkin.place(content, condition, 0, 28, 0, 50, TOP)
+		ShopSkin.place(content, condition, SKILL_TEXT_X, 28, 0, 50, TOP)
 		var effect := _paper("", 18)
-		ShopSkin.place(content, effect, 0, 49, 0, 73, TOP)
+		ShopSkin.place(content, effect, SKILL_TEXT_X, 49, 0, 73, TOP)
 		_skill_rows.append([title, badge, condition, effect])
+		_skill_icons.append(icon)
 	_skills.resized.connect(func() -> void:
 		if _skills.visible and _viewing != "":
 			_fill_skills())
@@ -425,6 +434,7 @@ func _fill_skills() -> void:
 		var tone := Color("235286") if kind == "passive" else Color("9e350a")
 		var lines := SkillText.lines(skill)
 		var badge := T.t("skill.kind." + kind) if unlocked else T.t("skill.locked", [int(skill["unlock"])])
+		SkillArt.show_in(_skill_icons[i], str(skill["id"]), unlocked)
 		var words := [HeroSkills.skill_name(str(skill["id"])), badge, lines[0], lines[1]]
 		var colors := [tone, tone, BROWN, INK]
 		for j: int in words.size():
@@ -432,7 +442,7 @@ func _fill_skills() -> void:
 			label.text = words[j]
 			label.add_theme_color_override("font_color", colors[j] if unlocked else Color("775332"))
 			var px := int([22, 16, 17, 18][j])
-			var room := _skills.size.x - 118.0 if j == 0 else 117.0 if j == 1 else _skills.size.x
+			var room := _skills.size.x - 118.0 - SKILL_TEXT_X if j == 0 else 117.0 if j == 1 else _skills.size.x - SKILL_TEXT_X
 			_fit_line(label, px, room)
 
 

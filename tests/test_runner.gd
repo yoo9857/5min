@@ -33,6 +33,7 @@ func _ready() -> void:
 	await test_daily()
 	await test_events()
 	await test_mail_invite()
+	await test_account()
 	await test_endless()
 	await test_legal()
 	await test_character_page_many()
@@ -421,10 +422,21 @@ func test_pause_and_hud() -> void:
 	hud.set_build_available(true)
 	var asked_build: Array[String] = []
 	hud.build_requested.connect(func(id: String) -> void: asked_build.append(id))
+	var slot_bounds := fx_card.get_global_rect()
 	(hud.build_bar.buttons["arrow"] as Button).pressed.emit()
 	check(hud.selected_tower() == "arrow" and asked_build.is_empty() and battle._ghost.range_shown > 0.0
 			and hud.build_bar.hint.text.contains("화살") and (hud.build_bar.labels["arrow"] as Label).text == "설치!",
 			"설치 판: 칸을 한 번 누르면 고르기만 — 사거리 원 + 한 줄 설명, 아직 짓지 않음")
+	var coin_label: Label = hud.build_bar.buttons["arrow"].price
+	check(slot_bounds == fx_card.get_global_rect(), "설치 판: 선택해도 터치 위치와 크기가 그대로 유지됨")
+	check(coin_label.is_visible_in_tree() and coin_label.text == str(int(GameDB.towers["arrow"]["cost"])),
+			"설치 판: 선택해도 설치 비용이 정수 골드로 표시됨")
+	hud.set_build_available(false)
+	check(fx_card.disabled and hud.selected_tower() == "arrow" and hud.build_bar.labels["arrow"].text == "화살",
+			"설치 판: 불가 지역에 들어가면 선택을 기억하고 설치 문구만 숨김")
+	hud.set_build_available(true)
+	check(not fx_card.disabled and hud.build_bar.labels["arrow"].text == "설치!" and coin_label.is_visible_in_tree(),
+			"설치 판: 지을 수 있는 땅으로 돌아오면 설치 문구와 가격이 함께 보임")
 	(hud.build_bar.buttons["cannon"] as Button).pressed.emit()
 	check(hud.selected_tower() == "cannon" and asked_build.is_empty(), "설치 판: 다른 칸을 누르면 그 타워로 바꿔 고름")
 	(hud.build_bar.buttons["cannon"] as Button).pressed.emit()
@@ -528,6 +540,95 @@ func test_pause_and_hud() -> void:
 			"전투 연출: 몬스터가 맞으면 monster_hit 신호(피해량 · 치명타) + 피해 숫자 하나")
 	check(int(Sfx.played.get("hit", 0)) + int(Sfx.played.get("crit", 0)) >= hits_before and Sfx._sounds.size() >= 10 and Sfx._streams.size() == Sfx._sounds.size(),
 			"효과음: 목록의 소리 파일이 모두 로드됨 (%d / %d)" % [Sfx._streams.size(), Sfx._sounds.size()])
+	var hit_takes: Array = Sfx._streams.get("hit", [])
+	var rotated := true
+	var previous: AudioStream = null
+	for i: int in 12:
+		var picked := Sfx._pick("hit")
+		rotated = rotated and hit_takes.has(picked) and picked != previous
+		previous = picked
+	check(hit_takes.size() >= 2 and rotated, "효과음: 자주 나는 소리(hit)는 후보 %d개를 번갈아, 같은 후보를 연달아 틀지 않음" % hit_takes.size())
+	for sound: String in ["atk_sword", "kill_slime", "kill"]:
+		Sfx._last_ms.erase(sound)
+	var sword_before := int(Sfx.played.get("atk_sword", 0))
+	var slime_before := int(Sfx.played.get("kill_slime", 0))
+	var plain_before := int(Sfx.played.get("kill", 0))
+	Events.hero_attacked.emit("sword", Vector3.ZERO)
+	Events.hero_attacked.emit("no_such_weapon", Vector3.ZERO)
+	Events.monster_killed.emit("slime", Vector3.ZERO, 0)
+	Events.monster_killed.emit("no_such_monster", Vector3.ZERO, 0)
+	check(int(Sfx.played.get("atk_sword", 0)) == sword_before + 1 and int(Sfx.played.get("kill_slime", 0)) == slime_before + 1
+			and int(Sfx.played.get("kill", 0)) == plain_before + 1,
+			"효과음: 검으로 치면 atk_sword, 슬라임이 쓰러지면 kill_slime, 전용 소리가 없는 몬스터는 공통 kill, 모르는 무기는 조용히")
+	Sfx._last_ms.erase("skill_fireball")
+	var skill_before := int(Sfx.played.get("skill_fireball", 0))
+	Events.hero_skill_fired.emit("fireball", Vector3.ZERO, 2.0)
+	Events.hero_skill_fired.emit("sharp_edge", Vector3.ZERO, 0.0)
+	check(int(Sfx.played.get("skill_fireball", 0)) == skill_before + 1 and not Sfx.played.has("skill_sharp_edge"),
+			"효과음: 화염구가 터지면 skill_fireball, 소리가 없는 스킬(패시브)은 조용히")
+	for sound: String in ["cast_magic", "skill_fireball", "skill_whirl"]:
+		Sfx._last_ms.erase(sound)
+	var cast_before := int(Sfx.played.get("cast_magic", 0))
+	Events.hero_skill_fired.emit("whirl", Vector3.ZERO, 2.0)
+	var cast_after_whirl := int(Sfx.played.get("cast_magic", 0))
+	Events.hero_skill_fired.emit("fireball", Vector3.ZERO, 2.0)
+	check(cast_after_whirl == cast_before and int(Sfx.played.get("cast_magic", 0)) == cast_before + 1,
+			"효과음: 마법 스킬(화염구)에는 공통 시전음 cast_magic 을 깔고, 검 스킬(회오리 베기)에는 안 깖")
+	var voiced := 0
+	var voiceless: Array[String] = []
+	for class_id: String in GameDB.classes:
+		var lines := ["skill", "hurt", "down"].filter(func(line: String) -> bool: return Sfx._streams.has("vo_%s_%s" % [line, class_id]))
+		voiced += 1 if lines.size() == 3 else 0
+		if lines.size() in [1, 2]:
+			voiceless.append(class_id)
+	check(voiced == GameDB.classes.size() and voiceless.is_empty(), "용사 목소리: 모든 용사(%d / %d명)에게 기합 · 피격 · 쓰러짐 목소리가 있음 (빠진 줄이 있는 용사 %s)" % [voiced, GameDB.classes.size(), str(voiceless)])
+	var me: String = battle._players[0].class_id
+	check(Sfx._hero == me, "용사 목소리: 전투에 나온 용사(%s)의 목소리를 씀 (%s)" % [me, Sfx._hero])
+	for voice: AudioStreamPlayer in Sfx._voices:
+		voice.stop()
+	for line: String in ["skill", "hurt", "down"]:
+		Sfx._last_ms.erase("vo_%s_%s" % [line, me])
+	Sfx._last_ms.erase("skill_fireball")
+	var said := func(line: String) -> int: return int(Sfx.played.get("vo_%s_%s" % [line, me], 0))
+	var said_before: Array = [said.call("skill"), said.call("hurt"), said.call("down")]
+	Events.hero_skill_fired.emit("fireball", Vector3.ZERO, 2.0)
+	Sfx._last_ms.erase("skill_fireball")
+	Events.hero_skill_fired.emit("fireball", Vector3.ZERO, 2.0)
+	Events.hero_skill_fired.emit("sharp_edge", Vector3.ZERO, 0.0)
+	var real_hp: float = battle._players[0].hp
+	var real_max := float(battle._players[0].stats["max_hp"])
+	Events.player_hp_changed.emit(real_hp - 1.0, real_max)
+	Events.player_hp_changed.emit(real_hp - 2.0, real_max)
+	Events.player_hp_changed.emit(0.0, real_max)
+	Events.player_downed.emit(battle._players[0])
+	Events.player_hp_changed.emit(real_hp, real_max)
+	check(said.call("skill") == said_before[0] + 1 and said.call("hurt") == said_before[1] + 1 and said.call("down") == said_before[2] + 1,
+			"용사 목소리: 스킬에 기합 한 번(6초 안 반복 없음, 패시브는 조용히) · 맞으면 비명 한 번(간격) · 쓰러지는 순간은 비명 대신 쓰러짐 (%s → %s)"
+			% [str(said_before), str([said.call("skill"), said.call("hurt"), said.call("down")])])
+	Events.hero_spawned.emit(me)
+	Events.player_hp_changed.emit(real_hp - 1.0, real_max)
+	check(said.call("hurt") == said_before[1] + 1, "용사 목소리: 새 전투의 첫 체력 알림에는 비명이 나지 않음 (지난 전투 체력과 비교 안 함)")
+	var music: MusicPlayer = Sfx.music
+	var music_scenes: Dictionary = music._spec.get("scenes", {})
+	var music_events: Dictionary = music._spec.get("events", {})
+	music.leave()
+	music.on_scene(Routes.BATTLE)
+	var before_delay := music.current
+	music._process(1.0)
+	var battle_song := music._decks[music._active].stream as AudioStreamOggVorbis
+	check(before_delay == "" and music.current != "" and music.current == str(music_scenes.get(Routes.BATTLE, "")) and battle_song != null and battle_song.loop and battle_song.loop_offset > 1.0,
+			"배경음악: 전투 화면이 보이고 잠깐 뒤에 music.json 이 정한 전투 곡을 도입부부터, 반복은 도입부 뒤부터 (loop_offset %.2f초)" % (battle_song.loop_offset if battle_song != null else -1.0))
+	music._on_event("boss_spawned")
+	var boss_song := music.current
+	music.play("no_such_track")
+	var silent_unknown := music.current == ""
+	music.on_scene(Routes.LOBBY)
+	music._process(1.0)
+	var lobby_song := music.current
+	music.leave()
+	check(boss_song != "" and boss_song == str(music_events.get("boss_spawned", "")) and silent_unknown and lobby_song == "lobby" and music.current == "",
+			"배경음악: 보스가 나오면 보스 곡, 로비는 로비 곡, 출전 버튼(장면을 떠남)에 멈춤, 목록에 없는 곡은 조용히 멈춤")
+	Events.player_hp_changed.emit(real_hp, real_max)
 	Sfx._last_ms.erase("click")
 	check(Sfx.play("click") and not Sfx.play("click") and not Sfx.play("no_such_sound"), "효과음: 같은 소리는 최소 간격 안에 다시 안 틂, 목록에 없는 이름은 조용히 거절")
 	victim.take_damage(victim.hp + 1.0)
@@ -1068,6 +1169,8 @@ func test_monster_marches_and_breaks_off() -> void:
 	var hero := Player.new()
 	add_child(hero)
 	hero.setup("mage", GameDB.get_class_def("mage"), null, Rect2(-20, -20, 40, 40), 0.1)
+	check(hero.weapon_type != "" and GameDB.weapon_types.has(hero.weapon_type),
+			"용사: 손에 든 무기 종류를 안다 (마법사 = '%s', 공격 소리 atk_<종류>)" % hero.weapon_type)
 	hero.position = Vector3(0, 0, -8)
 	var g := Monster.new()
 	add_child(g)
@@ -1537,6 +1640,14 @@ func test_character_page_many() -> void:
 	check(not real._enhance_fx.visible, "도감: 다른 용사를 보면 이전 강화 연출 종료")
 	check(real._skills.visible and real._skills.get_child_count() == 3 and first_row == real._skills.get_child(0),
 			"도감: 용사를 바꿔도 스킬 탭과 행을 유지")
+	var knight_skills := HeroSkills.of(GameDB.classes["knight"], Enhance.level("character", "knight"))
+	var icons_ok := knight_skills.size() == 3
+	for i: int in knight_skills.size():
+		var icon: TextureRect = real._skill_icons[i]
+		var name_label: Label = real._skill_rows[i][0]
+		icons_ok = icons_ok and icon.texture != null and icon.texture == SkillArt.icon(str(knight_skills[i]["id"])) \
+				and icon.get_global_rect().end.x <= name_label.get_global_rect().position.x
+	check(icons_ok, "도감: 스킬 줄마다 그 스킬의 아이콘이 이름 왼쪽에 (겹치지 않음)")
 	real.show_skills(false)
 	real.mark_selected("knight")
 	check(not health.visible and real.select_button.disabled, "도감: 현재 출전 용사의 차이값은 숨김")
@@ -3462,6 +3573,13 @@ func test_hero_skills() -> void:
 				refs_ok = refs_ok and (sid == "" or GameDB.skills.has(sid))
 	var hero_full := GameDB.classes.keys().all(func(id: String) -> bool: return HeroSkills.of(GameDB.classes[id], 0).size() == 3)
 	check(refs_ok and hero_full and GameDB.skills.size() >= 20, "스킬 표: 용사 · 무기의 스킬이 모두 표에 있고, 용사는 모두 패시브 1 + 자동 2 (%d종)" % GameDB.skills.size())
+	var no_art: Array[String] = []
+	for sid: String in GameDB.skills:
+		if SkillArt.icon(sid) == null:
+			no_art.append(sid)
+	var fire := SkillArt.icon("fireball")
+	check(no_art.is_empty() and fire != null and SkillArt.icon("fireball") == fire and SkillArt.icon("no_such_skill") == null,
+			"스킬 아이콘: %d종 모두 그림이 있고 한 번 읽은 그림을 다시 씀, 없는 스킬은 그림 없이 (빠짐 %s)" % [GameDB.skills.size(), no_art])
 	var keen: Dictionary = GameDB.skills["sharp_edge"]
 	var low := float(HeroSkills.passive_mods(keen, 0)[0]["value"])
 	var high := float(HeroSkills.passive_mods(keen, 10)[0]["value"])
@@ -3539,9 +3657,43 @@ func test_skill_runner() -> void:
 	runner._process(float(GameDB.skills["battle_cry"]["duration"]) + 0.1)
 	check(fast < speed and is_equal_approx(float(hero.stats["attack_interval"]), speed), "스킬: '함성' 동안 공격이 빨라졌다가 끝나면 원래대로 (%.2f → %.2f → %.2f)" % [speed, fast, float(hero.stats["attack_interval"])])
 	Events.hero_skill_fired.disconnect(heard)
+	_check_skill_fx(battle._fx, hero)
 	get_tree().paused = false
 	battle.queue_free()
 	await get_tree().process_frame
+
+
+func _check_skill_fx(fx: BattleFx, hero: Player) -> void:
+	var layer := fx.skill_fx
+	var modes := {}
+	var missing: Array[String] = []
+	layer.clear()
+	for id: String in GameDB.skills:
+		var def: Dictionary = GameDB.skills[id]
+		if def.get("kind") != "auto":
+			continue
+		if not layer.CAST.has(id) or not Sfx._streams.has("skill_" + id):
+			missing.append(id)
+			continue
+		modes[layer.CAST[id][0]] = true
+		layer.cast(id, hero.global_position, float(def["radius"]), hero)
+	check(missing.is_empty() and modes.size() == layer.CAST.size(), "전투 연출: 자동 스킬별 고유 문양과 음원, 누락 %s" % str(missing))
+	for i: int in 72:
+		layer.critical(hero.global_position)
+		layer.contact("slime", hero.global_position + Vector3.RIGHT * i, hero.global_position)
+	layer.tick(0.23)
+	layer.tick(0.0)
+	check(layer._floor.visible_instance_count == layer.CAP and layer._air.visible_instance_count > layer.CAP
+			and layer._air.visible_instance_count <= layer._air.instance_count, "전투 연출: 스킬 중첩과 72개 동시 적중 시에도 표시량 상한 유지")
+	layer.tick(1.5)
+	layer.tick(0.0)
+	check(layer._air.visible_instance_count == 0 and layer._floor.visible_instance_count == 0,
+			"전투 연출: 종료 뒤 지면·공중의 잔상 제거")
+	if hero._attack_fx != null:
+		hero._attack_fx.hit(hero.global_position, Vector3.RIGHT, Color.WHITE)
+		var flashed := hero._attack_fx.visible_instance_count > 0
+		hero._attack_fx.tick(1.0)
+		check(flashed and hero._attack_fx.visible_instance_count == 0, "전투 연출: 용사 공격 적중광이 사라지면 그리기를 멈춤")
 
 
 func test_shop() -> void:
@@ -3727,9 +3879,9 @@ func test_dev_mode() -> void:
 	lobby.enter({})
 	add_child(lobby)
 	await get_tree().process_frame
-	lobby.nickname_edit.text = "가나다라마바사아자차"
-	lobby.save_nickname()
-	check(lobby.nickname_edit.text.length() == Profile.NICKNAME_MAX and Profile.nickname() == "가나다라마바사아" and lobby._progress_label.text == "가나다라마바사아", "닉네임: 설정 칸은 8글자까지만 들어가고, 저장하면 칩에 반영")
+	lobby._settings.nickname_edit.text = "가나다라마바사아자차"
+	lobby._settings.save_nickname()
+	check(lobby._settings.nickname_edit.text.length() == Profile.NICKNAME_MAX and Profile.nickname() == "가나다라마바사아" and lobby._progress_label.text == "가나다라마바사아", "닉네임: 설정 칸은 8글자까지만 들어가고, 저장하면 칩에 반영")
 	lobby.queue_free()
 	await get_tree().process_frame
 	Profile.data["wallet"]["gems"] = 99
@@ -4048,6 +4200,107 @@ func test_mail_invite() -> void:
 	Profile._apply_settings()
 	Profile.save_now()
 
+
+## 계정 잇기 (docs/SERVER.md "계정"): local 은 서버가 필요하다는 안내 · 로그인 창 다리(SignIn) · 서버 응답 읽기 · 계정 창의 상태 · 인계 코드 · 고르기 화면 · 설정 창 / 동의 창 입구.
+## 서버와 끝까지는 python tools/verify/server_e2e.py (연결 · 불러오기 · 합치기 · 인계)
+func test_account() -> void:
+	var box := {}
+	Backend.account_info(func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_OFFLINE, "계정: local 에서는 서버가 있어야 한다 (offline)")
+	Backend.use_transfer_code("ABCD-EFGH-JKLM-NPQR", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_OFFLINE, "계정: local 인계 코드도 offline")
+	var usable := SignIn.usable(["apple", "google", "test"])
+	check(usable == [SignIn.GOOGLE, SignIn.TEST] and not SignIn.supported(SignIn.APPLE) and SignIn.web(SignIn.GOOGLE) and not SignIn.web(SignIn.TEST),
+			"로그인 창: Google 은 웹 로그인이라 어디서나, Apple 은 플러그인 전에는 없음, 디버그 실행은 test 도 (서버가 받는 것과 겹치는 것)")
+	check(SignIn.usable(["test"]) == [SignIn.TEST], "로그인 창: 서버가 Google 을 안 받으면 그 줄이 없다")
+	check(SignIn.usable(["apple"]).is_empty(), "로그인 창: 서버가 test 를 안 받으면 보일 로그인이 없다")
+	SignIn.test_subject = "tester"
+	SignIn.request(SignIn.TEST, "nonce-123", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["token"]) == "test.tester.nonce-123", "로그인 창: test 토큰 = test.<계정>.<서버의 일회용 값>")
+	SignIn.request(SignIn.APPLE, "n", func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box["r"] as Dictionary)["error"]) == SignIn.ERR_UNAVAILABLE, "로그인 창: 안 되는 로그인은 login_unavailable")
+	SignIn.test_subject = ""
+	var blank := HttpBackend.account_of(null)
+	var read := HttpBackend.summary_of({ "nickname": "용사", "stars": 12.0, "heroes": 3.0, "gems": 50.0, "paid": true, "last_seen": "2026-12-16T03:00:00.000Z" })
+	check(bool(blank["guest"]) and (blank["providers"] as Array).is_empty() and int(read["stars"]) == 12 and str(read["last_seen"]) == "2026-12-16" and bool(read["paid"]),
+			"계정: 서버 응답 읽기 (빠진 칸은 게스트 · 숫자는 정수 · 마지막 접속은 날짜만)")
+	check(not HttpBackend.transient(HTTPRequest.RESULT_SUCCESS, 501) and HttpBackend.transient(HTTPRequest.RESULT_SUCCESS, 503) and HttpBackend.transient(HTTPRequest.RESULT_CANT_CONNECT, 0),
+			"Backend: 501(서버에 아직 없는 기능)은 다시 보내지 않고 바로 오류, 503 · 끊김은 다시")
+	check(AccountSheet.format_code("abcd efgh2345jklm") == "ABCD-EFGH-2345-JKLM" and AccountSheet.format_code("ab0O1Icd") == "ABCD",
+			"인계 코드: 대문자 · 네 글자씩 · 헷갈리는 0 O 1 I 는 뺀다")
+
+	var sheet := AccountSheet.new()
+	sheet.size = Vector2(720, 1280)
+	add_child(sheet)
+	await get_tree().process_frame
+	sheet.open()
+	check(sheet.account.is_empty() and sheet.status_text() == T.t("account.offline") and not sheet.load_button.is_visible_in_tree(), "계정 창: 서버 없이는 안내 한 줄만")
+	sheet._fill({ "guest": true, "providers": [], "transfer_code": false, "available": ["apple", "test"], "merge_ready_at": "" })
+	check(sheet.status_text() == T.t("account.guest") and sheet.provider_buttons.keys() == ["test"] and (sheet.provider_buttons["test"] as Button).text == T.t("account.link")
+			and sheet.make_code_button.text == T.t("account.make_code") and not sheet._code_plate.visible and sheet.load_button.is_visible_in_tree(),
+			"계정 창: 게스트 경고 · 이 기기에서 되는 로그인만 [연결] · [인계 코드 만들기] · 불러오기 칸")
+	sheet.shown_code = "ABCD-EFGH-JKLM-NPQR"
+	sheet._fill({ "guest": false, "providers": ["test"], "transfer_code": true, "available": ["test"], "merge_ready_at": "" })
+	check(sheet.status_text() == T.t("account.linked", [T.t("account.provider.test") + " · " + T.t("account.provider.transfer")])
+			and (sheet.provider_buttons["test"] as Button).text == T.t("account.unlink") and sheet._code_plate.visible and sheet._code_label.text == "ABCD-EFGH-JKLM-NPQR"
+			and sheet.make_code_button.text == T.t("account.remake_code") and sheet._code_note.text == T.t("account.code_warn"),
+			"계정 창: 연결된 수단 목록 · [해제] · 방금 만든 코드 판 + 경고 · [새 코드로 바꾸기]")
+	var notices: Array[String] = []
+	sheet.notice_requested.connect(func(t: String) -> void: notices.append(t))
+	sheet.copy_code()
+	check(notices.back() == T.t("account.copied"), "계정 창: [복사] → 안내 (창 없는 테스트에는 클립보드가 없다)")
+	sheet.shown_code = ""
+	sheet._fill({ "guest": false, "providers": ["test"], "transfer_code": false, "available": ["test"], "merge_ready_at": "" })
+	(sheet.provider_buttons["test"] as Button).pressed.emit()
+	check((sheet.provider_buttons["test"] as Button).text == T.t("account.unlink_confirm") and notices.back() == T.t("account.unlink_last"),
+			"계정 창: 마지막 로그인 [해제] 는 한 번 더 눌러야 (게스트가 된다는 안내)")
+	(sheet.provider_buttons["test"] as Button).pressed.emit()
+	check(notices.back() == NetText.error(Backend.ERR_OFFLINE), "계정 창: 두 번째 누름 → 서버로 (local = offline 안내)")
+	sheet.code_edit.text = "abcdefgh"
+	sheet.code_edit.text_changed.emit("abcdefgh")
+	check(sheet.code_edit.text == "ABCD-EFGH", "계정 창: 코드 칸은 치는 대로 대문자 · 네 글자씩")
+	sheet.load_code()
+	check(notices.back() == T.t("account.err.short"), "계정 창: 짧은 코드는 보내지 않고 안내")
+
+	var mine := { "nickname": "", "stars": 5, "heroes": 2, "gems": 20, "last_seen": "2026-12-16", "paid": true }
+	var other := { "nickname": "본계정", "stars": 30, "heroes": 9, "gems": 500, "last_seen": "2026-12-01", "paid": false }
+	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": true, "can_merge": true, "must_merge": true, "merge_ready_at": "", "mine": mine, "other": other })
+	check(sheet.choose_view.visible and not sheet.main_view.visible and sheet.merge_button.visible and not sheet.switch_button.visible
+			and sheet._choose_note.text == T.t("account.conflict.must_merge") and sheet._cards.get_child_count() == 2 and not sheet.close_button.visible,
+			"고르기: 결제한 게스트는 [합치기]만 (두 계정 카드 · [닫기] 대신 [취소] 하나)")
+	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": true, "can_merge": true, "must_merge": false, "merge_ready_at": "", "mine": mine, "other": other })
+	check(sheet.merge_button.visible and sheet.switch_button.visible and sheet.switch_button.text == T.t("account.switch_guest")
+			and sheet._choose_note.text == T.t("account.conflict.merge_note", [int(GameDB.bal("account.merge_cooldown_days", 30))]), "고르기: 게스트는 [합치기] · [불러오기만]")
+	sheet.switch_button.pressed.emit()
+	check(sheet.switch_button.text == T.t("account.switch_confirm"), "고르기: 게스트 진행을 버리는 [불러오기만] 은 한 번 더 눌러야")
+	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": true, "can_merge": false, "must_merge": false, "merge_ready_at": "2027-01-15T03:00:00.000Z", "mine": mine, "other": other })
+	check(not sheet.merge_button.visible and sheet.switch_button.visible and sheet._choose_note.text == T.t("account.conflict.locked", ["2027-01-15"]),
+			"고르기: 30일 제한이면 합치기 없이 언제 다시 되는지")
+	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": false, "can_merge": false, "must_merge": false, "merge_ready_at": "", "mine": mine, "other": other })
+	check(sheet.switch_button.text == T.t("account.switch_main") and sheet._choose_note.text == T.t("account.conflict.not_guest"), "고르기: 본 계정끼리는 바꾸기만 (지금 계정은 남는다)")
+	sheet.cancel_button.pressed.emit()
+	check(sheet.main_view.visible and not sheet.choose_view.visible and sheet.conflict.is_empty() and sheet.close_button.visible, "고르기: [취소] → 처음 화면 ([닫기] 다시 보임)")
+	var changed: Array[String] = []
+	sheet.changed.connect(func(t: String) -> void: changed.append(t))
+	sheet._on_outcome({ "ok": true, "error": "", "result": "merged", "account": {}, "conflict": {} }, "test")
+	check(changed == [T.t("account.done.merged")] and not sheet.visible, "계정 창: 합쳐지면 창을 닫고 로비에 '합쳤어요'")
+	sheet._on_outcome({ "ok": false, "error": "not_found" }, "transfer")
+	check(notices.back() == T.t("account.err.not_found") and AccountSheet.error_text("weird") == NetText.error("weird"), "계정 창: 아는 오류는 글자 표, 모르는 것은 공통 안내")
+	sheet.queue_free()
+
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await get_tree().process_frame
+	var manage_shown := false
+	for node: Node in lobby._settings.find_children("*", "Button", true, false):
+		if (node as Button).text == T.t("settings.account_manage"):
+			manage_shown = (node as Button).is_visible_in_tree() or (node.get_parent() as Control).visible
+	check(not manage_shown and not lobby.consent.load_button.visible, "계정: local 에서는 설정 창 [계정 연결] · 동의 창 [이전 계정 불러오기] 가 없다")
+	lobby.open_account()
+	check(lobby.account_open() and lobby.overlay_open(), "계정: 로비가 계정 창을 연다 (창이 열린 것으로 셈)")
+	lobby.queue_free()
+	await get_tree().process_frame
 
 ## 약관 · 정책: 처음 동의 창 · 설정 창 링크 · 사업자 한 줄 · 상점 청약철회 안내 (web/landing 과 같은 주소)
 func test_legal() -> void:

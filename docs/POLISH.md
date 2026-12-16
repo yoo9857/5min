@@ -7,7 +7,7 @@
 
 | 항목 | 점수 | 증거 (찍는 법) | 자동 검사 | 다음 일 |
 |---|---|---|---|---|
-| 소리 | 0 → 6 | `combat_shots` 의 summary.json `sounds_played` | lint `sfx` (목록 ↔ 파일 ↔ 코드), 테스트 "효과음" | 배경음악(음원 필요), 합성음을 녹음 음원으로 교체 |
+| 소리 | 0 → 6 | `combat_shots` 의 summary.json `sounds_played` | lint `sfx` (목록 ↔ 파일 ↔ 코드), 테스트 "효과음" | 배경음악(음원 필요), 몬스터 공격 소리 `foe_*` 만 합성음 (나머지는 ElevenLabs, docs/SOUND.md) |
 | 타격감 · 연출 | 3 → 7 | `evidence/combat_*/fight_*.png` · `field_lineup` | 테스트 "전투 연출" | 검사·마법사 외 10직업 전용 동작, 실기기에서 다수 타워의 효과 확인 |
 | 화면 밀도 · 카메라 | 4 → 7.5 | `combat_shots`, `hud_shots` play | balance `camera` 키 (lint balance-key) | 실기기 화면비 확인 |
 | 빛 · 색 대비 | 5 → 7 | `map_shots` | — | 시간대별 색, 물 반짝임 |

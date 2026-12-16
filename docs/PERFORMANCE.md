@@ -59,8 +59,8 @@
 | mass_kill.call_ms | 25 | 6~11 |
 | storm.max_ms | 60 | 23~45 |
 | crowd.draw_calls (220마리) | 800 | 715~740 |
-| crowd.nodes | 1100 | 1003 |
-| storm.draw_calls · nodes | 950 · 1450 | 851 · 1317 |
+| crowd.nodes | 1100 | 1099 (덱 타워를 미리 지어 둔 `WarmTowers` 포함 — 여유 1, docs/WORK_ORDER.md 1-2) |
+| storm.draw_calls · nodes | 950 · 1450 | 868~873 · 1386~1416 |
 | memory.texture (MB, 로비를 거친 전투) | 175 | 151 (로비 없이 101~112) |
 | lobby.texture_mb (로비 탭 중 가장 큰 값) | 220 | 181 (뽑기 탭) |
 | 기기: 프레임 | 16.6ms (부드럽게) / 33.3ms (절약) | 아직 못 잼 |
@@ -99,7 +99,6 @@
 | 이펙트를 늘림 | 처음 쓸 때 셰이더 준비 → 전투 시작 때 미리 한 번 (`warm_monster_art` 처럼). 동시 개수 상한 + 돌려 쓰기. 화면을 덮는 반투명 겹침이 폰 GPU 의 약점 |
 | 몬스터 수천 마리 (상한 `max_monsters` 를 크게 올림) | 몬스터마다 노드 대신 관리자 하나가 배열로 계산 → 그래도 느리면 그 관리자만 **GDExtension(C++)** (CLAUDE.md 의 "GDScript 만" 규칙을 먼저 바꿔야 함) |
 | 서버 | 게임 프레임과 무관. 사용자 수가 늘 때 docs/SERVER_OPS.md 의 순서 |
-
 | 로비를 거친 전투의 텍스처가 기기 예산에 다가감 | 로비 전용 그림 캐시(StoryArt._held · summon_circle._cache · HeroLook._held, 약 40MB)를 전투로 들어갈 때 비우기. 대신 전투에서 로비로 돌아올 때 다시 읽는다 (로비 복귀가 느려짐) — 지금은 151MB 로 예산(300MB) 안이라 하지 않음 |
 
 ## 6. 아직 모르는 것

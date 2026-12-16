@@ -1,16 +1,20 @@
 ## 처음 동의 창 (로비, 지금 약관 버전에 아직 동의하지 않았을 때 다른 창보다 먼저): 이용약관 · 개인정보 처리방침 링크,
 ## 만 14세 미만은 보호자와 함께 보라는 안내, [동의하고 시작하기]. 닫기 단추는 없다 — 동의해야 다른 창(출석 등)이 뜬다.
+## 서버 모드에서는 [이전 계정 불러오기]: 동의하고 바로 계정 창으로 (새 폰에서 예전 계정을 이어 가는 사람이 게스트로 한참 하지 않게).
 class_name ConsentSheet
 extends ColorRect
 
 ## 동의했다 (로비가 미뤄 둔 출석 창을 연다)
 signal agreed
+## 동의하고 예전 계정을 불러오겠다 (로비가 계정 창을 연다)
+signal load_requested
 
 const PANEL_WIDTH := 600.0
 const LINK_HEIGHT := 60.0
 const AGREE_HEIGHT := 84.0
 
 var agree_button: Button
+var load_button: Button
 
 
 func _ready() -> void:
@@ -34,6 +38,11 @@ func _ready() -> void:
 	agree_button.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE + 2)
 	agree_button.pressed.connect(agree)
 	box.add_child(agree_button)
+	load_button = UiTheme.button(T.t("legal.load_account"), LINK_HEIGHT)
+	load_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 1)
+	load_button.pressed.connect(agree_and_load)
+	load_button.visible = Backend.is_online()
+	box.add_child(load_button)
 
 
 func agree() -> void:
@@ -41,6 +50,14 @@ func agree() -> void:
 	visible = false
 	Sfx.play("click")
 	agreed.emit()
+
+
+## [이전 계정 불러오기]: 약관 동의는 같고, 출석 창 대신 계정 창
+func agree_and_load() -> void:
+	Legal.agree()
+	visible = false
+	Sfx.play("click")
+	load_requested.emit()
 
 
 func _paragraph(text: String, tone: String) -> Label:

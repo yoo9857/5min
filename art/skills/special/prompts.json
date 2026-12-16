@@ -1,0 +1,25 @@
+{
+	"_comment": "스페셜 스킬 (용사마다 하나인 필살기 · 시안). 기본 스킬(art/skills/<id>.png, 메달 한 장)과 달리 세 겹: frame.png(모든 스페셜이 같이 쓰는 전설 테, 가운데 비어 있음) + <id>.png(스킬 장면 한 장을 꽉 채운 그림, 게임이 원으로 오린다) + 게임이 그리는 빛(번쩍임 · 준비 완료 빛 · 쿨타임). tools/art/gen_skills.py special generate → special process. 이름 · 효과 · 수치는 아직 기획 전 (docs/world/도구/스킬 도감.md 에 확정되면 skills.csv 로).",
+	"frame": "An ornate LEGENDARY SKILL BUTTON FRAME for a premium fantasy mobile game: one perfectly circular ring of polished gold filigree, about 13 percent of the diameter thick, engraved with fine scrolling vines and tiny runes, with a slim inner bevel of darker antique gold. On the top of the ring sits a small symmetrical crest of two little golden wings around one round faceted clear-white crystal gem; at the bottom of the ring a smaller matching gold clasp. The whole centre inside the ring is EMPTY: flat pure green (#00FF00) shows through it, exactly like the background, nothing painted inside the ring. The ring and decorations fill about 90 percent of the canvas.",
+	"art_rules": "A square SKILL SPLASH ILLUSTRATION that will be cut into a circle by the game: the main subject is centred and every important part stays inside the central circle (inner 80 percent of the square); the painted background still fills all four corners edge to edge. Dramatic lighting from the subject itself, rich saturated colours, crisp clean shapes and bold readable silhouette that still reads when shown 116 pixels wide, premium gacha-game splash art polish. No frame, no border, no ring, no UI, no text, no people.",
+	"specials": {
+		"phoenix_descent": {
+			"hero": "pyromancer",
+			"name_ko": "불사조 강림",
+			"glow": "#ff7a1a",
+			"prompt": "A blazing phoenix made of living fire diving straight toward the viewer with its huge flaming wings spread wide, long tail feathers of orange and gold flame curling behind it, glowing embers and sparks swirling around, a bright white-hot core at its chest; deep crimson and ember-orange night sky behind."
+		},
+		"eternal_winter": {
+			"hero": "frost_witch",
+			"name_ko": "만년설 폭풍",
+			"glow": "#7fd8ff",
+			"prompt": "A giant flower of sharp ice crystals blooming open in the centre, glowing pale cyan from within, a spiral blizzard of snowflakes and frost shards whirling around it, cold blue light beams shooting up between the crystal petals; deep midnight-blue frozen sky behind."
+		},
+		"judgement_light": {
+			"hero": "paladin",
+			"name_ko": "심판의 빛",
+			"glow": "#ffd75a",
+			"prompt": "A colossal sword made of radiant golden light plunging point-down from the sky into a glowing circular holy sigil of golden runes on the ground, vertical pillars of white-gold light and feathers of light bursting outward around it; warm sunrise-gold heaven with parting clouds behind."
+		}
+	}
+}

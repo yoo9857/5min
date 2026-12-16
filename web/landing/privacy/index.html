@@ -40,6 +40,7 @@
 					<tr><th>정보</th><th>언제</th><th>왜</th></tr>
 					<tr><td>기기 ID — 앱이 처음 켜질 때 만드는 무작위 값 (기기 고유번호 · 광고 ID 가 아님)</td><td>게임 시작</td><td>손님 계정을 알아보기 위해</td></tr>
 					<tr><td>닉네임</td><td>정할 때</td><td>게임 안 표시 · 랭킹 · 친구 초대</td></tr>
+					<tr><td>로그인 연결 정보 — Apple · Google 이 주는 계정 번호 (이메일 · 이름은 저장하지 않음), 인계 코드 (되돌릴 수 없게 바꾼 값만)</td><td>계정을 연결하거나 인계 코드를 만들 때</td><td>폰을 바꾸거나 앱을 다시 설치해도 같은 계정을 이어 주기 위해</td></tr>
 					<tr><td>국가 · 지역 코드 (기기 언어 설정에서)</td><td>게임 시작</td><td>지역에 맞는 운영 · 통계</td></tr>
 					<tr><td>게임 기록 — 재화, 가진 아이템, 이야기 진행, 전투 결과, 랭킹 점수, 우편, 초대</td><td>플레이 중</td><td>게임 제공 · 부정 이용 방지 · 문의 대응</td></tr>
 					<tr><td>구매 기록 — 상품, 스토어 결제 확인 결과, 시각</td><td>결제할 때</td><td>지급 확인 · 중복 지급 방지 · 환불 대응</td></tr>
@@ -63,7 +64,7 @@
 				<table>
 					<tr><th>받는 곳</th><th>나라 · 위치</th><th>맡기는 일</th><th>정보</th></tr>
 					<tr><td>Akamai Technologies, Inc. (Linode)</td><td>일본 오사카 데이터센터</td><td>게임 서버 · 웹사이트 운영(보관)</td><td>1번의 모든 정보</td></tr>
-					<tr><td>Apple Inc. · Google LLC</td><td>미국 등</td><td>앱 배포 · 결제</td><td>스토어 결제 정보 (각 회사 방침에 따름)</td></tr>
+					<tr><td>Apple Inc. · Google LLC</td><td>미국 등</td><td>앱 배포 · 결제 · 로그인</td><td>스토어 결제 정보 · 로그인 연결 (각 회사 방침에 따름)</td></tr>
 					<tr><td>Google LLC (Google Fonts)</td><td>미국 등</td><td>웹사이트 글꼴 제공</td><td>웹사이트 접속 시 IP 주소 · 브라우저 정보</td></tr>
 				</table>
 				<p>정보는 이용할 때 암호화된 통신(HTTPS)으로 전송되며, 보관 기간은 2번과 같습니다.</p>
@@ -106,6 +107,7 @@
 					<tr><th>Information</th><th>When</th><th>Why</th></tr>
 					<tr><td>Device ID — a random value the app creates on first launch (not a hardware ID or advertising ID)</td><td>On first play</td><td>To recognize your guest account</td></tr>
 					<tr><td>Nickname</td><td>When you set it</td><td>Shown in game, rankings, and invites</td></tr>
+					<tr><td>Sign-in link — the account number Apple or Google gives us (we do not store your email or name), and transfer codes (stored only as a one-way hash)</td><td>When you link an account or create a transfer code</td><td>To keep the same account when you change phones or reinstall</td></tr>
 					<tr><td>Country/region code (from your device's language settings)</td><td>On first play</td><td>Regional operation and statistics</td></tr>
 					<tr><td>Game records — currencies, items, story progress, battle results, ranking scores, mail, invites</td><td>While playing</td><td>Providing the game, preventing abuse, support</td></tr>
 					<tr><td>Purchase records — product, store verification result, time</td><td>When you buy</td><td>Delivering items, preventing double grants, refunds</td></tr>
@@ -128,7 +130,7 @@
 				<table>
 					<tr><th>Provider</th><th>Location</th><th>Purpose</th><th>Information</th></tr>
 					<tr><td>Akamai Technologies, Inc. (Linode)</td><td>Osaka, Japan data center</td><td>Hosting the game server and website</td><td>Everything in section 1</td></tr>
-					<tr><td>Apple Inc., Google LLC</td><td>United States and others</td><td>App distribution and payments</td><td>Store payment information (under their policies)</td></tr>
+					<tr><td>Apple Inc., Google LLC</td><td>United States and others</td><td>App distribution, payments, and sign-in</td><td>Store payment information and sign-in link (under their policies)</td></tr>
 					<tr><td>Google LLC (Google Fonts)</td><td>United States and others</td><td>Web fonts for the website</td><td>IP address and browser information when you visit the website</td></tr>
 				</table>
 				<p>Information is sent over encrypted connections (HTTPS) and kept for the periods in section 2. Our game server is in Osaka, Japan, so the information in section 1 is transferred to and stored in Akamai's data center whenever you play. If you do not want this, you can stop using the game or delete your account.</p>

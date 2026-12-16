@@ -1,8 +1,11 @@
-## 로비 창들(출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
+## 로비 창들(출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인 · 계정)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
+## 계정 창 · 서버 모드의 설정 / 동의 창은 http 처리기(닿지 않는 주소)로 열고 계정 내용은 채워 넣어 찍는다 (게스트 · 연결됨 + 방금 만든 인계 코드 · 고르기).
 ## 글이 긴 언어(영어 · 일본어)에서 칸을 넘치거나 잘리는지 본다. 세이브는 따로 (user://verify_sheets.json).
 extends Node
 
 const LANGS: Array[String] = ["ko", "en", "ja", "zh"]
+const OFFLINE_URL := "http://127.0.0.1:9"
+const SESSION := "user://verify_sheets_session.json"
 
 var _dir := ""
 
@@ -73,6 +76,7 @@ func _run() -> void:
 		lobby._shop_page._cancel()
 		lobby.queue_free()
 		await _wait(0.1)
+		await _account_shots(code)
 	# 개발자 묶음까지 있는 설정 창 (dev_run 실행) — 가장 긴 설정 창도 [닫기]가 화면 안에
 	Profile.set_setting("language", "ko")
 	DevReload.enabled = true
@@ -89,6 +93,38 @@ func _run() -> void:
 	Gacha.date_override = ""
 	print("sheets: ", ProjectSettings.globalize_path(_dir))
 	get_tree().quit(0)
+
+
+## 서버 모드의 창들: 설정 창의 [계정 연결] 줄 · 동의 창의 [이전 계정 불러오기] · 계정 창 세 가지 모습
+func _account_shots(code: String) -> void:
+	Backend.use_mode(Backend.MODE_HTTP, OFFLINE_URL, SESSION)
+	SignIn.test_subject = "verify"
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({})
+	add_child(lobby)
+	await _wait(0.4)
+	lobby.consent.visible = true
+	await _shot(code, "consent_online")
+	lobby.consent.visible = false
+	lobby._settings.visible = true
+	await _shot(code, "settings_online")
+	lobby._settings.visible = false
+	var sheet: AccountSheet = lobby._account
+	lobby.open_account()
+	sheet._fill({ "guest": true, "providers": [], "transfer_code": false, "available": ["test"], "merge_ready_at": "" })
+	await _shot(code, "account_guest")
+	sheet.shown_code = "K7QX-M2PA-9HTD-R4WZ"
+	sheet._fill({ "guest": false, "providers": ["test"], "transfer_code": true, "available": ["test"], "merge_ready_at": "" })
+	await _shot(code, "account_linked")
+	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": true, "can_merge": true, "must_merge": false, "merge_ready_at": "",
+			"mine": { "nickname": "", "stars": 6, "heroes": 2, "gems": 120, "last_seen": "2026-12-16", "paid": false },
+			"other": { "nickname": "Dawnstar", "stars": 41, "heroes": 9, "gems": 2350, "last_seen": "2026-12-01", "paid": true } })
+	await _shot(code, "account_choose")
+	sheet.close_sheet()
+	lobby.queue_free()
+	await _wait(0.1)
+	SignIn.test_subject = ""
+	Backend.use_mode(Backend.MODE_LOCAL)
 
 
 func _shot(code: String, label: String) -> void:

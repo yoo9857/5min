@@ -10,6 +10,11 @@ signal circle_destroyed
 
 signal player_hp_changed(current: float, maximum: float)
 signal player_downed(player: Node)
+## 용사가 전투에 나왔다 (Player.setup). class_id = classes.csv id — 그 용사의 목소리 vo_<줄>_<id>
+signal hero_spawned(class_id: String)
+## 용사가 무기를 휘둘러(쏘아) 친 순간 — 그림의 타격 프레임. weapon_type = weapon_types.csv id (소리 atk_<종류>)
+signal hero_attacked(weapon_type: String, position: Vector3)
+signal monster_attacked(monster_id: String, origin: Vector3, target: Vector3)
 
 ## 몬스터가 피해를 입을 때마다 (연출 · 소리용). crit = 타워 치명타
 signal monster_hit(position: Vector3, amount: float, crit: bool)

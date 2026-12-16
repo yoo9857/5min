@@ -104,6 +104,7 @@ func _run() -> void:
 	await _tap(_button("cannon"))
 	await _tap(_button("cannon"))
 	_check(_battle._towers.size() == 1 and _bar.selected_tower() == "" and wallet.gold == 120 - int(GameDB.towers["cannon"]["cost"]), "일반 타워 설치와 비용")
+	_check_built("tower", "cannon")
 	_check(not _bar.is_build_ready() and _bar.hint.visible and _button("arrow").disabled, "중복 설치 차단")
 	await _tap(_button("arrow"))
 	_check(_battle._towers.size() == 1 and _bar.selected_tower() == "", "막힌 땅 입력")
@@ -115,8 +116,16 @@ func _run() -> void:
 	await _tap(_button("guardian"))
 	await _tap(_button("guardian"))
 	_check(_battle._towers.size() == 2 and wallet.gold == gold - int(_battle._hero_defs["guardian"]["cost"]), "특별 타워 설치와 비용")
+	_check_built("hero_tower", "guardian")
 	if full:
 		_shot("built")
+
+
+func _check_built(table: String, id: String) -> void:
+	var title := T.data(table, id, "name", "")
+	var banner := _battle._hud.notices.banner
+	_check(not title.is_empty() and banner.is_visible_in_tree() and banner.text == T.t("build.done", [title]),
+			id + " 설치 완료 번역 " + banner.text)
 
 
 func _button(id: String) -> Button:
@@ -151,11 +160,25 @@ func _shot(state: String) -> void:
 	var screen := Rect2(0, 0, 720, _height - (40 if _height == 1560 else 0))
 	var rects: Array[Rect2] = [_bar.swap_button.get_global_rect()]
 	var row := _bar.hero_row if _bar.is_special_deck() else _bar.basic_row
+	var row_bounds := row.get_global_rect()
+	var span := Rect2()
 	for cell: Control in row.get_children():
 		var rect := cell.get_global_rect()
+		span = span.merge(rect) if span.has_area() else rect
+		_check(rect.size.x >= 94 and rect.size.y >= 160, file + " 터치 크기")
 		for other: Rect2 in rects:
 			_check(not rect.intersects(other), file + " 칸 겹침")
 		rects.append(rect)
+		var slot := cell as HudBuildBar.SLOT
+		var title := slot.title
+		_check(HudKit.text_width(title) <= title.size.x + 0.5, file + " 타워 이름 잘림")
+		if slot.price != null:
+			_check(slot.price.is_visible_in_tree() and HudKit.text_width(slot.price) <= slot.price.size.x + 0.5, file + " 가격 잘림")
+			var name_y := title.get_global_rect().get_center().y
+			var price_y := slot.price.get_global_rect().get_center().y
+			_check(price_y - name_y >= 24.0, file + " 가격과 이름 간격")
+			_check(rect.grow(0.5).encloses(slot.price.get_global_rect()), file + " 가격 영역")
+	_check(row_bounds.grow(0.5).encloses(span) and span.grow(0.5).encloses(row_bounds), file + " 양끝 정렬")
 	for rect: Rect2 in rects:
 		_check(screen.grow(0.5).encloses(rect), file + " 안전 영역")
 	if _bar.hint.visible:

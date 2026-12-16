@@ -1,5 +1,5 @@
 {
-	"total": 82,
+	"total": 77,
 	"files": {
 		"game/app/boot.gd": 11,
 		"game/app/lobby.gd": 1,
@@ -7,8 +7,8 @@
 		"game/battle/battle.gd": 15,
 		"game/progression/hero_weapons.gd": 2,
 		"game/progression/tower_craft.gd": 2,
-		"game/ui/hud.gd": 3,
-		"game/ui/hud/hud_build_bar.gd": 9,
+		"game/ui/hud.gd": 2,
+		"game/ui/hud/hud_build_bar.gd": 5,
 		"game/ui/hud/hud_details_sheet.gd": 2,
 		"game/ui/hud/hud_header.gd": 10,
 		"game/ui/hud/hud_hero_dock.gd": 1,

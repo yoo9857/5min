@@ -1,0 +1,588 @@
+{
+	"comment": "배경음악 — ElevenLabs Music (composition plan). 도구: tools/audio/gen_music_eleven.py · 규칙: docs/SOUND.md. 효과음과 같은 「온빛」 악기(나무 · 놋쇠 · 유리 장난감 오케스트라). 조는 F 장조 또는 나란한조 D 단조 — 효과음의 F 장조 5음 음계(F G A C D)와 음이 같아 겹쳐도 화음. 로비는 밝게, 전투는 긴장되고 굳세게 (5분 버티기, 공포는 아님). 박 · 마디 단위로 구간을 짠다. 반복 = loop.from_bar 부터 loop.bars 마디 (잰 빠르기의 딱 그 마디 수). 곡 끝에 턴어라운드 → 주제 A 를 한 번 더 두어 이음매가 '주제 A ↔ 주제 A' 사이에 오게 한다 (북 연타 → 주제는 녹음 그대로, 이어 붙인 곳은 같은 선율끼리 한 마디 겹침). 전투 후보 a · b · c 중 쓰는 것은 data/config/music.json scenes. 가수 · 곡 · 작곡가 이름은 쓰지 않는다 (ElevenLabs 음악 약관).",
+	"model": "music_v2_5",
+	"style": [
+		"instrumental",
+		"storybook fantasy mobile game soundtrack",
+		"enchanted toy orchestra",
+		"clean studio mix"
+	],
+	"avoid": [
+		"vocals",
+		"singing",
+		"choir",
+		"spoken words",
+		"distorted electric guitar",
+		"dubstep",
+		"horror",
+		"harsh noise"
+	],
+	"tracks": {
+		"lobby": {
+			"where": "로비 (용사들의 수련원) — 밝고 통통 튀는 행진. 처음엔 전투 곡이었다가 너무 밝아 로비로. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 108,
+			"key": "F major",
+			"bar_beats": 4,
+			"mood": [
+				"cozy",
+				"warm marimba and wooden percussion",
+				"glass celesta and glockenspiel sparkles",
+				"soft round brass",
+				"pizzicato strings",
+				"brave, bouncy and hopeful",
+				"light marching energy",
+				"never dark or scary"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"gentle pizzicato and marimba setting the groove",
+						"glockenspiel hint of the main motif",
+						"builds anticipation"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"bright flute and celesta melody",
+						"bouncy pizzicato bass",
+						"light hand drums and tambourine",
+						"hopeful and brave"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"warm horn and clarinet counter-melody",
+						"marimba arpeggios",
+						"steady snare and shaker",
+						"a little more adventurous"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"main melody returns fuller with soft brass support",
+						"glockenspiel sparkles",
+						"energetic but cozy"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"short drum fill and rising marimba run",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"battle_f": {
+			"where": "보통 전투 — 금관 · 높은 목관 없이 현악 · 나무 북 · 마림바 · 하프 · 낮은 피아노만, 리듬 중심의 긴장 (사용자: 전투에 금관 · '삐리리' 목관이 거슬림, 웅장하면 안 됨). 출전 팡파르 뒤 '둥' 하고 현악이 들어오며 시작. 74초 (반복 34마디 ≈ 65초)",
+			"bpm": 126,
+			"key": "D minor",
+			"bar_beats": 4,
+			"loop": {
+				"from_bar": 2,
+				"bars": 34
+			},
+			"mood": [
+				"tense, rhythmic and focused battle groove",
+				"steady and determined, not epic",
+				"driving staccato string ostinato with violins, violas and cellos",
+				"deep wooden taiko and frame drums with a tight snare",
+				"warm marimba pulse",
+				"plucked harp arpeggios",
+				"low piano ostinato",
+				"storybook fantasy but serious",
+				"strings and percussion only"
+			],
+			"avoid": [
+				"brass",
+				"trumpet",
+				"french horn",
+				"trombone",
+				"tuba",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"oboe",
+				"recorder",
+				"whistle",
+				"woodwind trills",
+				"fast high runs",
+				"xylophone runs",
+				"glockenspiel runs",
+				"epic trailer",
+				"cinematic",
+				"big orchestra",
+				"cheerful",
+				"happy major key",
+				"bouncy",
+				"silly cartoon"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one deep taiko hit",
+						"then the staccato string ostinato starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"driving string ostinato with taiko and snare",
+						"cello melody in D minor",
+						"marimba pulse"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"low piano ostinato and plucked harp",
+						"violins take a tense melody",
+						"drums build"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"cello and violin melody together",
+						"full groove, a little stronger"
+					]
+				},
+				{
+					"name": "Bridge",
+					"bars": 8,
+					"styles": [
+						"drums drop to a soft taiko pulse",
+						"low piano and harp arpeggios",
+						"quiet tension, then builds back"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"taiko and snare fill",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				},
+				{
+					"name": "Main Theme A Again",
+					"bars": 3,
+					"styles": [
+						"exactly the same as the first Main Theme A",
+						"same instruments, same melody, same energy",
+						"keeps going, no ending, no fade"
+					]
+				}
+			]
+		},
+		"battle_b": {
+			"where": "전투 후보 B — 빠르고 급박한 타악: 실로폰 · 마림바 반복 음형 · 짧게 끊는 금관 (2026-12-16 세 번째 묶음, 게임에서 아직 안 들어 봄) · 금관 때문에 게임에 안 넣음 (사용자: 전투에 금관 · '삐리리' 목관이 거슬림)",
+			"bpm": 132,
+			"key": "D minor",
+			"bar_beats": 4,
+			"loop": {
+				"from_bar": 4,
+				"bars": 34
+			},
+			"mood": [
+				"tense, urgent and determined",
+				"heroic struggle against the odds",
+				"adventurous fantasy battle, not horror",
+				"fast percussive action",
+				"rapid xylophone and marimba ostinato",
+				"pizzicato strings",
+				"wooden toy drums and frame drums",
+				"short staccato brass hits",
+				"arcade urgency"
+			],
+			"avoid": [
+				"cheerful",
+				"happy major key",
+				"bouncy",
+				"silly cartoon",
+				"lullaby"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"ticking marimba ostinato alone",
+						"frame drum pulse",
+						"clock-like urgency"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"full percussive groove",
+						"xylophone melody in D minor",
+						"staccato brass punches"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"call and response between pizzicato strings and marimba",
+						"rising tension",
+						"enemies rushing in"
+					]
+				},
+				{
+					"name": "Main Theme A Climax",
+					"bars": 8,
+					"styles": [
+						"everything together, fastest energy",
+						"brass and xylophone melody in unison",
+						"relentless"
+					]
+				},
+				{
+					"name": "Bridge",
+					"bars": 8,
+					"styles": [
+						"breakdown to drums and plucked strings",
+						"syncopated wooden percussion",
+						"builds back up"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"rapid drum roll",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				},
+				{
+					"name": "Main Theme A Again",
+					"bars": 4,
+					"styles": [
+						"exactly the same as the first Main Theme A",
+						"same instruments, same melody, same energy",
+						"keeps going, no ending, no fade"
+					]
+				}
+			]
+		},
+		"battle_d": {
+			"where": "전투 후보 D — 가벼운 긴장, 작은 실내악: 피치카토 · 마림바 반복 음형 · 클라리넷 · 바순 · 사용자: '삐리리' (클라리넷 · 플루트 꾸밈음) 거슬림",
+			"bpm": 120,
+			"key": "D minor",
+			"bar_beats": 4,
+			"loop": {
+				"from_bar": 4,
+				"bars": 34
+			},
+			"mood": [
+				"light, focused tension",
+				"playful suspense, clever and nimble",
+				"small chamber ensemble, not epic",
+				"pizzicato strings and marimba ostinato",
+				"staccato clarinet and bassoon melody",
+				"woodblock, shaker and light snare",
+				"glockenspiel accents"
+			],
+			"avoid": [
+				"cheerful",
+				"happy major key",
+				"bouncy",
+				"silly cartoon",
+				"lullaby",
+				"epic",
+				"cinematic trailer",
+				"big orchestra",
+				"timpani",
+				"huge brass",
+				"pounding drums"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"starts with one bold wooden drum hit and a quick rising glockenspiel run",
+						"then the ostinato kicks in",
+						"a clear 'let's go' start"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"clarinet melody in D minor over pizzicato and marimba",
+						"woodblock and shaker groove",
+						"focused"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"bassoon answers, glockenspiel accents",
+						"a little more tension"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"melody returns with flute doubling",
+						"light snare added",
+						"steady drive"
+					]
+				},
+				{
+					"name": "Bridge",
+					"bars": 8,
+					"styles": [
+						"pizzicato and woodblock only",
+						"sneaky, holding breath",
+						"builds back up"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"quick woodblock and snare fill",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				},
+				{
+					"name": "Main Theme A Again",
+					"bars": 4,
+					"styles": [
+						"exactly the same as the first Main Theme A",
+						"same instruments, same melody, same energy",
+						"keeps going, no ending, no fade"
+					]
+				}
+			]
+		},
+		"battle_e": {
+			"where": "전투 후보 E — 씩씩한 숲길 모험, 작은 민속 악단: 하프 · 만돌린 반복 음형 · 피리 · 손북",
+			"bpm": 126,
+			"key": "D minor",
+			"bar_beats": 4,
+			"loop": {
+				"from_bar": 4,
+				"bars": 34
+			},
+			"mood": [
+				"brisk adventurous tension",
+				"small folk fantasy band, not epic",
+				"plucked harp and mandolin ostinato",
+				"warm marimba",
+				"flute melody in D minor",
+				"hand drums, tambourine and woodblock",
+				"light upright bass",
+				"keeps moving forward"
+			],
+			"avoid": [
+				"cheerful",
+				"happy major key",
+				"bouncy",
+				"silly cartoon",
+				"lullaby",
+				"epic",
+				"cinematic trailer",
+				"big orchestra",
+				"timpani",
+				"huge brass",
+				"pounding drums"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"starts with one bold wooden drum hit and a quick rising glockenspiel run",
+						"then the ostinato kicks in",
+						"a clear 'let's go' start"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"flute melody in D minor over plucked harp and mandolin",
+						"hand drums and tambourine",
+						"brisk"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"marimba takes the tune",
+						"woodwind counter-line",
+						"rising tension"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"flute returns with fuller strings pizzicato",
+						"steady and determined"
+					]
+				},
+				{
+					"name": "Bridge",
+					"bars": 8,
+					"styles": [
+						"hand drums and bass only",
+						"quiet and watchful",
+						"builds back up"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"hand drum fill",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				},
+				{
+					"name": "Main Theme A Again",
+					"bars": 4,
+					"styles": [
+						"exactly the same as the first Main Theme A",
+						"same instruments, same melody, same energy",
+						"keeps going, no ending, no fade"
+					]
+				}
+			]
+		},
+		"boss": {
+			"where": "보스 (보스가 나오면 전투 곡에서 넘어감) — 몰아치는 영웅: 낮은 현악 · 나무 북 · 호른. 처음엔 전투 후보 A 였다가 '보통 판엔 너무 웅장' → 보스로",
+			"bpm": 124,
+			"key": "D minor",
+			"bar_beats": 4,
+			"loop": {
+				"from_bar": 4,
+				"bars": 34
+			},
+			"mood": [
+				"tense, urgent and determined",
+				"heroic struggle against the odds",
+				"adventurous fantasy battle, not horror",
+				"driving staccato low strings ostinato",
+				"deep wooden taiko drums and snare",
+				"bold french horns and low brass",
+				"glass celesta motif in minor"
+			],
+			"avoid": [
+				"cheerful",
+				"happy major key",
+				"bouncy",
+				"silly cartoon",
+				"lullaby"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"low string ostinato starts",
+						"wooden taiko heartbeat",
+						"tension rising fast"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"driving string ostinato with taiko and snare",
+						"heroic horn melody in D minor",
+						"urgent"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"celesta and glockenspiel minor motif over pulsing marimba",
+						"low brass stabs",
+						"tension builds"
+					]
+				},
+				{
+					"name": "Main Theme A Climax",
+					"bars": 8,
+					"styles": [
+						"full orchestra, horns and strings in unison",
+						"pounding drums",
+						"brave"
+					]
+				},
+				{
+					"name": "Bridge",
+					"bars": 8,
+					"styles": [
+						"drums drop to a tense pulse",
+						"low strings tremolo and celesta",
+						"suspense rising again"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"big wooden drum fill",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				},
+				{
+					"name": "Main Theme A Again",
+					"bars": 4,
+					"styles": [
+						"exactly the same as the first Main Theme A",
+						"same instruments, same melody, same energy",
+						"keeps going, no ending, no fade"
+					]
+				}
+			]
+		},
+		"sortie": {
+			"kind": "stinger",
+			"where": "출전 신호음 (효과음 sortie) — 출전 버튼부터 전투 화면이 뜨는 사이. 트럼펫 팡파르: 두 대가 화음으로 부르고 받고, 스네어 연타 · 심벌이 차오른 뒤 힘찬 화음. 1차 나팔(효과음 생성, 0.9초) '너무 빨리 끝남' → 2차 마법진(첼레스타 · 하프) '트럼펫으로 더 디테일하게' → 3차 → 3차 5초는 '너무 길어' → 4차 3초: 짧은 부름 + 힘찬 마무리 화음",
+			"bpm": 120,
+			"key": "D minor",
+			"sec": 3.0,
+			"takes": 2,
+			"sfx": "sortie",
+			"mix_lu": -19,
+			"prompt": "A short, detailed heroic trumpet fanfare for the start of a battle in a storybook fantasy mobile game, about 2.5 seconds. Two bright trumpets in harmony play one quick rising call with a crisp snare roll underneath, then land on a strong trumpet chord with one deep drum hit that rings briefly and stops. Brave and polished, warm hall ambience. D minor, 120 BPM. Instrumental only, no vocals, no choir.",
+			"pick": 2
+		}
+	}
+}

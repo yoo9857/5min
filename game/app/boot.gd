@@ -67,6 +67,8 @@ static func _on_dev_reload(paths: PackedStringArray) -> void:
 		if p.begins_with("res://art/ui/"):
 			UiTheme.clear_cache()
 			IconView.clear_cache()
+		if p.begins_with("res://art/skills/"):
+			SkillArt.clear_cache()
 		if p.begins_with("res://data/"):
 			data_changed = true
 	if data_changed:

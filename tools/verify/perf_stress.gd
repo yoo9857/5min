@@ -72,6 +72,8 @@ func _run() -> void:
 	result["over_budget"] = _gate(result, _cfg.get("gate", {}) as Dictionary)
 	JsonIO.write(_dir + "summary.json", result, false)
 	print("perf_stress: ", ProjectSettings.globalize_path(_dir), "\n", JSON.stringify(result, "  "))
+	await _close_battle()
+	await preload("res://tools/verify/shot_audio.gd").drain(get_tree())
 	get_tree().quit((result["over_budget"] as Array).size())
 
 

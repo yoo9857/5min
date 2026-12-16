@@ -39,7 +39,7 @@ def main() -> int:
 	out.mkdir(parents=True, exist_ok=True)
 	port = free_port()
 	url = f"http://127.0.0.1:{port}"
-	env = dict(os.environ, PORT=str(port), HOST="127.0.0.1", PGLITE_DIR="memory", ALLOW_TEST_PURCHASE="1")
+	env = dict(os.environ, PORT=str(port), HOST="127.0.0.1", PGLITE_DIR="memory", ALLOW_TEST_PURCHASE="1", ALLOW_TEST_LOGIN="1")
 	log = open(out / "server.log", "w", encoding="utf-8")
 	server = subprocess.Popen(["node", "src/main.ts"], cwd=ROOT / "server", env=env, stdout=log, stderr=subprocess.STDOUT)
 	try:

@@ -758,6 +758,7 @@ build.swap_basic,일반%s타워,Basic%sTowers,通常%sタワー,普通%s防御�
 build.swap_special,특별%s타워,Special%sTowers,特別%sタワー,特殊%s防御塔,묶음 교체 단추. %s = 줄바꿈
 build.empty,빈 칸,Empty,空き,空位,비어 있는 특별 타워 칸
 build.install,설치!,Build!,設置！,建造！,선택한 타워를 한 번 더 누르면 설치
+build.done,%s 설치!,%s built!,%sを設置！,%s建造完成！,%s = 설치를 마친 타워 이름
 build.splash,범위,Splash,範囲,范围,설치 안내의 짧은 공격 방식
 build.attack,공격,Attack,攻撃,攻击,설치 안내의 기본 공격 방식
 build.power,%s %d,%s %d,%s %d,%s %d,%s = 공격 방식 또는 회복. %d = 적용된 위력
@@ -784,3 +785,68 @@ legal.consent_child,만 14세 미만이라면 보호자와 함께 읽고 보호�
 legal.agree,동의하고 시작하기,Agree and start,同意してはじめる,同意并开始,처음 동의 창 단추
 settings.legal,약관 · 정책,Terms & policies,規約・ポリシー,条款与政策,설정 창 묶음 제목
 shop.refund_note,쓰거나 연 상품은 청약철회가 제한돼요. 쓰지 않았다면 7일 안에 환불받을 수 있어요.,Used or opened items can't be cancelled. Unused items can be refunded within 7 days.,使用・開封した商品は購入の取り消しができません。未使用なら7日以内に返金できます。,已使用或已开启的商品无法撤销购买。未使用的商品可在7天内退款。,"구매 확인 창 (현금 상품): 청약철회 제한 사전 고지 (전자상거래법 17조, 환불 정책 3조)"
+settings.account,계정 연결,Account link,アカウント連携,账号绑定,설정 창 [계정 · 데이터] 묶음의 한 줄 이름 (서버 모드에서만)
+settings.account_manage,연결 · 인계 관리,Link & transfer,連携・引き継ぎ,绑定与转移,설정 창 계정 줄 단추 → 계정 창
+legal.load_account,이전 계정 불러오기,Load my existing account,以前のアカウントを読み込む,读取已有账号,"처음 동의 창 아래 단추 (동의하고 계정 창으로, 서버 모드에서만)"
+account.title,계정,Account,アカウント,账号,계정 창 제목
+account.guest,게스트 계정이에요. 앱을 지우거나 폰을 바꾸면 진행이 사라져요. 아래에서 계정을 연결해 두세요.,You're playing as a guest. Deleting the app or changing phones loses your progress. Link an account below.,ゲストアカウントです。アプリを削除したり機種変更したりすると進行が消えます。下でアカウントを連携してください。,当前为游客账号。删除应用或更换手机会丢失进度，请在下方绑定账号。,계정 창 맨 위 경고 (연결된 로그인도 인계 코드도 없을 때)
+account.linked,연결됨: %s. 폰을 바꿔도 이어서 할 수 있어요.,Linked: %s. Your progress follows you to a new phone.,連携中: %s。機種変更しても続きから遊べます。,已绑定：%s。换手机也能继续游戏。,"계정 창 맨 위 (%s = 연결된 로그인 이름들, · 로 이음)"
+account.provider.apple,Apple,Apple,Apple,Apple,로그인 이름
+account.provider.google,Google,Google,Google,Google,로그인 이름
+account.provider.test,테스트 로그인 (개발),Test login (dev),テストログイン（開発）,测试登录（开发）,개발 서버 전용 가짜 로그인 (출시 빌드에는 안 보임)
+account.provider.transfer,인계 코드,Transfer code,引き継ぎコード,转移码,연결된 수단 목록에 보이는 이름
+account.section.login,로그인 연결,Sign-in,ログイン連携,登录绑定,계정 창 묶음 제목
+account.link_note,이 로그인에 이미 계정이 있으면 그 계정을 불러와요.,"If this sign-in already has an account, that account will be loaded.",このログインにすでにアカウントがあれば、そのアカウントを読み込みます。,若该登录已有账号，将读取该账号。,로그인 줄 아래 작은 글
+account.link,연결,Link,連携,绑定,로그인 줄 단추
+account.linked_tag,연결됨,Linked,連携済み,已绑定,로그인 줄의 체크 옆 글
+account.unlink,해제,Unlink,解除,解绑,로그인 줄 단추 (연결됐을 때)
+account.unlink_confirm,한 번 더,Tap again,もう一度,再按一次,"마지막 로그인 해제 확인 (단추 안, 아주 짧게)"
+account.unlink_last,마지막 연결이에요. 해제하면 게스트가 되어 폰을 바꾸면 진행이 사라져요.,This is your last link. Unlinking makes you a guest, and changing phones would lose your progress.,最後の連携です。解除するとゲストになり、機種変更で進行が消えます。,这是最后的绑定。解绑后将变为游客，换手机会丢失进度。,마지막 로그인 [해제] 첫 누름 안내
+account.section.transfer,인계 코드,Transfer code,引き継ぎコード,转移码,계정 창 묶음 제목
+account.transfer_note,"새 폰에서 이 코드를 넣으면 지금 계정을 그대로 옮겨요. 한 번 쓰면 없어지고, 이 폰은 로그아웃돼요.","Enter this code on a new phone to move this account there. It works once, and this phone will be signed out.",新しい端末でこのコードを入力すると、このアカウントをそのまま移せます。一度使うと無効になり、この端末はログアウトします。,在新手机输入此码即可转移当前账号。仅可使用一次，本机将退出登录。,인계 코드를 만들기 전 설명
+account.make_code,인계 코드 만들기,Create transfer code,引き継ぎコードを発行,生成转移码,인계 코드 단추
+account.remake_code,새 코드로 바꾸기,Replace with a new code,新しいコードに変更,更换新码,인계 코드가 이미 있을 때 단추
+account.code_exists,인계 코드가 있어요. 잃어버렸으면 새 코드로 바꾸세요 (예전 코드는 못 써요).,You have a transfer code. Lost it? Replace it (the old one stops working).,引き継ぎコードがあります。なくした場合は新しいコードに変更してください（古いコードは使えなくなります）。,已有转移码。若遗失请更换新码（旧码将失效）。,코드가 있지만 원문은 서버에 없을 때 (만든 그때만 보인다)
+account.code_caption,내 인계 코드,My transfer code,引き継ぎコード,我的转移码,코드 판 위 작은 글
+account.code_warn,적어 두거나 화면을 찍어 두세요. 이 코드를 아는 사람은 계정을 가져갈 수 있어요. 남에게 알려 주지 마세요.,Write it down or take a screenshot. Anyone with this code can take your account. Never share it.,メモするかスクリーンショットで保存してください。このコードを知る人はアカウントを奪えます。他人に教えないでください。,请抄写或截图保存。知道此码的人可夺走账号，请勿告诉他人。,코드를 만든 뒤 경고
+account.copy,복사,Copy,コピー,复制,코드 판 단추
+account.copied,인계 코드를 복사했어요,Transfer code copied,引き継ぎコードをコピーしました,已复制转移码,복사 안내
+account.section.load,다른 계정 불러오기,Load another account,別のアカウントを読み込む,读取其他账号,계정 창 묶음 제목 (인계 코드 입력)
+account.load,불러오기,Load,読み込む,读取,인계 코드 입력 옆 단추
+account.conflict.title,이미 진행이 있는 계정이에요. 어떻게 할까요?,That account already has progress. What would you like to do?,すでに進行のあるアカウントです。どうしますか？,该账号已有进度。要怎么做？,고르기 화면 제목
+account.conflict.mine,이 기기,This device,この端末,本机,고르기 화면 왼쪽 카드 제목
+account.conflict.other,불러올 계정,Account to load,読み込むアカウント,要读取的账号,고르기 화면 오른쪽 카드 제목
+account.conflict.merge_note,합치면 두 계정의 재화 · 용사 · 별이 하나로 모여요. 합치기는 계정마다 %d일에 한 번이에요.,"Merging brings both accounts' currency, heroes and stars together. Each account can merge once every %d days.",統合すると、両方の通貨・勇者・星がひとつにまとまります。統合はアカウントごとに%d日に1回です。,合并后两个账号的货币、勇者、星星将合为一体。每个账号每%d天可合并一次。,합칠 수 있을 때 설명 (%d = balance account.merge_cooldown_days)
+account.conflict.must_merge,이 기기에서 결제한 상품이 있어 합치기만 할 수 있어요. 결제한 것은 사라지지 않아요.,"Purchases were made on this device, so it can only be merged. Nothing you paid for is lost.",この端末で購入した商品があるため、統合のみ可能です。購入したものは消えません。,本机有付费购买，只能合并。已购内容不会丢失。,현금 결제가 있는 게스트일 때
+account.conflict.locked,최근에 합친 계정이라 %s부터 다시 합칠 수 있어요. 지금은 불러오기만 할 수 있어요.,This account merged recently and can merge again from %s. For now you can only load it.,最近統合したアカウントのため、%sから再び統合できます。今は読み込みのみ可能です。,该账号最近已合并，%s起可再次合并。现在只能读取。,30일 제한에 걸렸을 때 (%s = 날짜 YYYY-MM-DD)
+account.conflict.not_guest,지금 계정은 그대로 남아요. 연결한 로그인으로 언제든 돌아올 수 있어요.,Your current account stays as it is. You can come back anytime with its sign-in.,現在のアカウントはそのまま残ります。連携したログインでいつでも戻れます。,当前账号会保留，可随时用已绑定的登录切回。,지금 계정이 본 계정일 때 (합치기 없음)
+account.summary.stars,★ %d,★ %d,★ %d,★ %d,카드: 이야기 별 합
+account.summary.heroes,용사 %d명,%d heroes,勇者 %d人,勇者 %d名,카드: 가진 용사 수
+account.summary.gems,보석 %d,%d gems,ジェム %d,宝石 %d,카드: 보석
+account.summary.last,마지막 접속 %s,Last played %s,最終プレイ %s,最后游玩 %s,카드: 마지막 접속 날짜 (%s = YYYY-MM-DD)
+account.summary.paid,결제한 상품 있음,Has purchases,購入あり,有付费购买,카드: 현금 결제가 있을 때
+account.merge,합치기,Merge,統合する,合并,고르기 단추
+account.switch_guest,이 기기 진행은 버리고 불러오기,Discard this device's progress and load,この端末の進行を捨てて読み込む,放弃本机进度并读取,고르기 단추 (게스트일 때)
+account.switch_confirm,한 번 더 누르면 이 기기 진행이 지워져요,Tap again to erase this device's progress,もう一度押すとこの端末の進行が消えます,再按一次将清除本机进度,게스트 버리기 확인 (두 번째 누름 전)
+account.switch_main,이 계정으로 바꾸기,Switch to this account,このアカウントに切り替える,切换到此账号,고르기 단추 (지금 계정이 본 계정일 때)
+account.cancel,취소,Cancel,キャンセル,取消,고르기 화면 단추
+account.done.merged,계정을 합쳤어요,Accounts merged,アカウントを統合しました,已合并账号,합친 뒤 로비 안내
+account.done.switched,계정을 불러왔어요,Account loaded,アカウントを読み込みました,已读取账号,불러온 뒤 로비 안내
+account.done.linked,%s 로그인을 연결했어요,%s sign-in linked,%s ログインを連携しました,已绑定 %s 登录,연결 안내 (%s = 로그인 이름)
+account.done.unlinked,연결을 해제했어요,Unlinked,連携を解除しました,已解绑,해제 안내
+account.offline,서버에 연결하면 계정을 연결하고 옮길 수 있어요.,Connect to the server to link or move your account.,サーバーに接続すると、アカウントの連携や引き継ぎができます。,连接服务器后即可绑定或转移账号。,서버 없이 계정 창을 열었을 때
+account.moved_away,이 기기의 계정이 다른 기기로 옮겨졌거나 지워졌어요. 새로 시작해요.,This device's account was moved to another device or deleted. Starting fresh.,この端末のアカウントは別の端末に引き継がれたか、削除されました。最初から始めます。,本机账号已转移到其他设备或已删除，将重新开始。,다른 기기가 인계 코드를 썼거나 계정을 지워 이 기기가 새 게스트가 됐을 때 로비 안내
+account.err.not_found,없는 인계 코드예요. 다시 확인해 주세요.,That transfer code doesn't exist. Please check it.,存在しない引き継ぎコードです。もう一度ご確認ください。,转移码不存在，请再次确认。,인계 코드가 틀렸을 때
+account.err.self,이 계정의 코드예요. 새 폰에서 넣어 주세요.,That's this account's own code. Enter it on the new phone.,このアカウントのコードです。新しい端末で入力してください。,这是本账号的转移码，请在新手机上输入。,자기 코드를 넣었을 때
+account.err.too_many_tries,너무 많이 틀렸어요. 잠시 뒤 다시 해 주세요.,Too many tries. Please wait a while and try again.,間違いが多すぎます。しばらくしてからもう一度お試しください。,错误次数过多，请稍后再试。,인계 코드 틀리기 제한
+account.err.ticket_expired,시간이 지났어요. 처음부터 다시 해 주세요.,That took too long. Please start again.,時間切れです。最初からやり直してください。,已超时，请重新开始。,고르기 화면에서 오래 기다렸을 때
+account.err.provider_taken,이 계정에는 이미 같은 종류의 다른 로그인이 연결돼 있어요. 해제한 뒤 다시 해 주세요.,Another sign-in of the same kind is already linked. Unlink it first.,このアカウントには同じ種類の別のログインが連携済みです。解除してからお試しください。,该账号已绑定同类的其他登录，请先解绑。,같은 종류 로그인이 이미 있을 때
+account.err.login_unavailable,이 로그인은 아직 쓸 수 없어요.,This sign-in isn't available yet.,このログインはまだ使えません。,该登录暂不可用。,서버에 그 로그인 설정이 없을 때
+account.err.cancelled,로그인을 취소했어요.,Sign-in cancelled.,ログインをキャンセルしました。,已取消登录。,로그인 창을 닫았을 때
+account.web_wait,"브라우저에서 %s 로그인을 마친 뒤 게임으로 돌아와 주세요.","Finish signing in with %s in your browser, then come back to the game.","ブラウザで%sのログインを済ませてから、ゲームに戻ってください。","请在浏览器中完成%s登录，然后返回游戏。","%s = 로그인 이름 (Google). 웹 로그인으로 브라우저를 열 때"
+account.err.bad_login,로그인을 확인하지 못했어요. 다시 해 주세요.,Couldn't verify the sign-in. Please try again.,ログインを確認できませんでした。もう一度お試しください。,无法验证登录，请重试。,서버가 로그인 토큰을 거절
+account.err.login_expired,로그인이 만료됐어요. 다시 해 주세요.,The sign-in expired. Please try again.,ログインの有効期限が切れました。もう一度お試しください。,登录已过期，请重试。,토큰이 오래됨
+account.err.merge_locked,지금은 합칠 수 없어요. 불러오기만 할 수 있어요.,You can't merge right now. You can only load.,今は統合できません。読み込みのみ可能です。,现在无法合并，只能读取。,30일 제한
+account.err.must_merge,결제한 상품이 있어 합치기만 할 수 있어요.,"Purchases exist, so you can only merge.",購入した商品があるため、統合のみ可能です。,有付费购买，只能合并。,결제한 게스트를 버리려 할 때
+account.err.last_login,마지막 연결은 한 번 더 눌러야 해제돼요.,Tap again to unlink your last sign-in.,最後の連携は、もう一度押すと解除されます。,最后的绑定需再按一次才能解绑。,마지막 로그인 해제
+account.err.short,인계 코드를 끝까지 넣어 주세요.,Please enter the full transfer code.,引き継ぎコードを最後まで入力してください。,请输入完整的转移码。,코드가 짧을 때

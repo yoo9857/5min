@@ -3,6 +3,8 @@ extends RefCounted
 
 
 static func drain(tree: SceneTree) -> void:
+	if Sfx.music != null:
+		Sfx.music.stop_now()
 	await tree.process_frame
 	for sound: String in Sfx.played:
 		Sfx.stop(sound)

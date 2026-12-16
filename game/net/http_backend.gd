@@ -1,6 +1,7 @@
 ## 게임 서버에 묻는 Backend (docs/SERVER.md): 게스트 로그인(기기 id → 토큰) 뒤 JSON 요청. 응답의 state 를 Profile 에 받아 적는다.
 ## 바꾸는 요청에는 request_id 를 붙이고, 끊기거나 서버가 5xx 면 같은 request_id 로 다시 보낸다 (서버가 두 번 실행하지 않는다).
 ## 토큰이 만료(401)면 한 번 다시 로그인하고 이어 간다. 끝내 안 되면 error = offline.
+## 다시 로그인했더니 다른 플레이어가 됐다 (다른 기기가 인계 코드로 이 계정을 가져감 · 지워짐) → 기기 세이브를 비우고 Backend.account_lost.
 class_name HttpBackend
 extends Node
 
@@ -12,6 +13,8 @@ var base_url := ""
 var session_path := SESSION_PATH
 var _device_id := ""
 var _token := ""
+## 이 기기가 마지막으로 로그인한 플레이어 (다시 로그인했을 때 계정이 바뀌었는지 보려고)
+var _player_id := ""
 var _logging_in := false
 var _after_login: Array[Array] = []
 var _battle_id := ""
@@ -19,6 +22,8 @@ var _battle_id := ""
 var _pending_reports: Array = []
 ## 다시 보낼 요청: [남은 초, [method, path, body, done, attempt, authed]]
 var _retries: Array[Array] = []
+## 브라우저 로그인 기다리기 (SignIn.WEB): { provider, state, done, wait } — 비면 기다리는 것 없음
+var _web_login := {}
 
 
 func _ready() -> void:
@@ -27,6 +32,7 @@ func _ready() -> void:
 	var saved: Dictionary = read if read is Dictionary else {}
 	_device_id = str(saved.get("device_id", ""))
 	_token = str(saved.get("token", ""))
+	_player_id = str(saved.get("player_id", ""))
 	_pending_reports = (saved.get("pending_reports", []) as Array).duplicate(true) if saved.get("pending_reports") is Array else []
 	if _device_id == "":
 		_device_id = Crypto.new().generate_random_bytes(DEVICE_BYTES).hex_encode()
@@ -122,11 +128,147 @@ func delete_account(done: Callable) -> void:
 	_send(HTTPClient.METHOD_DELETE, "/v1/account", { "confirm": "DELETE" }, func(r: Dictionary) -> void:
 		if bool(r["ok"]):
 			_token = ""
+			_player_id = ""
 			_battle_id = ""
 			_pending_reports.clear()
 			_save_session()
 			Profile.wipe()
 		done.call({ "error": str(r.get("error", "")) }))
+
+
+func account_info(done: Callable) -> void:
+	_send(HTTPClient.METHOD_GET, "/v1/account", {}, func(r: Dictionary) -> void:
+		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }))
+
+
+## 서버가 준 일회용 값 → 기기의 로그인 창 → 서버에 토큰.
+## 웹 로그인(SignIn.web)은 서버가 로그인 주소를 주고 → 브라우저 → 서버가 토큰을 받아 두면 → 물어 가져와 → 똑같이 /link
+func link_account(provider: String, done: Callable) -> void:
+	if SignIn.web(provider):
+		_start_web_login(provider, done)
+		return
+	_send(HTTPClient.METHOD_POST, "/v1/account/nonce", {}, func(r: Dictionary) -> void:
+		if not bool(r["ok"]):
+			done.call({ "error": str(r.get("error", "")) })
+			return
+		SignIn.request(provider, str(r.get("nonce", "")), func(login: Dictionary) -> void:
+			if str(login.get("error", "")) != "":
+				done.call({ "error": str(login["error"]) })
+				return
+			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": provider, "token": str(login["token"]), "device_id": _device_id },
+					func(l: Dictionary) -> void: done.call(_outcome(l)))))
+
+
+func _start_web_login(provider: String, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/account/%s/start" % provider, {}, func(r: Dictionary) -> void:
+		if not bool(r["ok"]):
+			done.call({ "error": str(r.get("error", "")) })
+			return
+		if OS.shell_open(str(r.get("url", ""))) != OK:
+			done.call({ "error": SignIn.ERR_UNAVAILABLE })
+			return
+		_web_login = { "provider": provider, "state": str(r.get("state", "")), "done": done, "wait": _poll_seconds() })
+
+
+## 브라우저 로그인을 그만 기다린다 (계정 창을 닫음) → 기다리던 done 에 cancelled
+func cancel_login() -> void:
+	if _web_login.is_empty():
+		return
+	var done: Callable = _web_login["done"]
+	_web_login = {}
+	done.call({ "error": SignIn.ERR_CANCELLED })
+
+
+static func _poll_seconds() -> float:
+	return float(GameDB.bal("account.web_login_poll_seconds", 2.0))
+
+
+func _poll_web_login() -> void:
+	var login := _web_login
+	_send(HTTPClient.METHOD_POST, "/v1/account/%s/poll" % str(login["provider"]), { "state": login["state"] }, func(r: Dictionary) -> void:
+		if _web_login != login:
+			return
+		var status := str(r.get("status", ""))
+		if bool(r["ok"]) and status == "pending":
+			login["wait"] = _poll_seconds()
+			return
+		_web_login = {}
+		var done: Callable = login["done"]
+		if not bool(r["ok"]):
+			done.call({ "error": str(r.get("error", "")) })
+		elif status == "done":
+			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": login["provider"], "token": str(r.get("token", "")), "device_id": _device_id },
+					func(l: Dictionary) -> void: done.call(_outcome(l)))
+		else:
+			done.call({ "error": SignIn.ERR_CANCELLED if status == "expired" else str(r.get("error", "bad_login")) }))
+
+
+func resolve_account(ticket: String, choice: String, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/account/resolve", { "ticket": ticket, "choice": choice }, func(r: Dictionary) -> void: done.call(_outcome(r)))
+
+
+func unlink_account(provider: String, force: bool, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/account/unlink", { "provider": provider, "force": force }, func(r: Dictionary) -> void:
+		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }))
+
+
+func make_transfer_code(done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/account/transfer_code", {}, func(r: Dictionary) -> void:
+		done.call({ "error": str(r.get("error", "")), "code": str(r.get("code", "")), "account": account_of(r.get("account")) }))
+
+
+func use_transfer_code(code: String, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/account/transfer", { "code": code, "device_id": _device_id }, func(r: Dictionary) -> void: done.call(_outcome(r)))
+
+
+## 연결 · 불러오기 응답 → { error, result, account, conflict }. 이 기기가 다른 계정이 됐으면 새 토큰을 쓰고 기기 세이브를 그 계정 것으로
+func _outcome(r: Dictionary) -> Dictionary:
+	var out := { "error": str(r.get("error", "")), "result": str(r.get("result", "")), "account": account_of(r.get("account")), "conflict": {} }
+	if str(out["error"]) != "":
+		return out
+	match str(out["result"]):
+		"switched", "merged":
+			_adopt(r)
+		"conflict":
+			out["conflict"] = { "ticket": str(r.get("ticket", "")), "via": str(r.get("via", "")), "guest": bool(r.get("guest", false)),
+					"can_merge": bool(r.get("can_merge", false)), "must_merge": bool(r.get("must_merge", false)),
+					"merge_ready_at": str(r.get("merge_ready_at")) if r.get("merge_ready_at") is String else "",
+					"mine": summary_of(r.get("mine")), "other": summary_of(r.get("other")) }
+	return out
+
+
+## 이 기기가 다른 계정이 됐다: 새 토큰 · 그 계정의 서버 값 (이전 계정의 밀린 전투 결과는 그 판과 함께 사라졌다)
+func _adopt(r: Dictionary) -> void:
+	_token = str(r.get("token", ""))
+	_player_id = str(r.get("player_id", ""))
+	_battle_id = ""
+	_pending_reports.clear()
+	_save_session()
+	Profile.wipe()
+	if r.get("state") is Dictionary:
+		Profile.apply_server_state(r["state"])
+
+
+## 서버의 account → 게임이 쓰는 모양 (빠진 칸은 기본값)
+static func account_of(raw: Variant) -> Dictionary:
+	var a: Dictionary = raw if raw is Dictionary else {}
+	return { "guest": bool(a.get("guest", true)), "providers": _strings(a.get("providers", [])), "transfer_code": bool(a.get("transfer_code", false)),
+			"available": _strings(a.get("available", [])), "merge_ready_at": str(a.get("merge_ready_at")) if a.get("merge_ready_at") is String else "" }
+
+
+## '합칠까요?' 창의 계정 요약 (JSON 숫자 → 정수, 마지막 접속은 날짜만)
+static func summary_of(raw: Variant) -> Dictionary:
+	var a: Dictionary = raw if raw is Dictionary else {}
+	return { "nickname": str(a.get("nickname", "")), "stars": int(a.get("stars", 0)), "heroes": int(a.get("heroes", 0)), "coins": int(a.get("coins", 0)),
+			"gems": int(a.get("gems", 0)), "plays": int(a.get("plays", 0)), "paid": bool(a.get("paid", false)), "last_seen": str(a.get("last_seen", "")).left(10) }
+
+
+static func _strings(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if raw is Array:
+		for v: Variant in raw:
+			out.append(str(v))
+	return out
 
 
 func claim_chest(chapter_id: String, index: int, done: Callable) -> void:
@@ -260,8 +402,13 @@ func _send(method: int, path: String, body: Dictionary, done: Callable, attempt:
 		_retry_or_fail([method, path, body, done, attempt, authed])
 
 
+## 다시 보내 볼 실패인가: 끊김 · 서버 5xx. 501 = 서버에 아직 없는 기능 (스토어 결제 · 로그인 설정 전) 은 다시 보내도 같으니 아니다
+static func transient(result: int, code: int) -> bool:
+	return result != HTTPRequest.RESULT_SUCCESS or code == 0 or (code >= 500 and code != 501)
+
+
 func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code == 0 or code >= 500:
+	if transient(result, code):
 		GameLog.warn(TAG, "%s 실패 (result %d, http %d) — 시도 %d" % [str(job[1]), result, code, int(job[4]) + 1])
 		_retry_or_fail(job)
 		return
@@ -294,6 +441,10 @@ func _retry_or_fail(job: Array) -> void:
 
 ## 다시 보낼 때가 된 요청 (임시 타이머 대신 남은 시간을 깎는다)
 func _process(delta: float) -> void:
+	if not _web_login.is_empty() and float(_web_login["wait"]) > 0.0:
+		_web_login["wait"] = float(_web_login["wait"]) - delta
+		if float(_web_login["wait"]) <= 0.0:
+			_poll_web_login()
 	var due: Array[Array] = []
 	for wait: Array in _retries:
 		wait[0] = float(wait[0]) - delta
@@ -318,7 +469,11 @@ func _login_then(next: Callable, fail: Callable) -> void:
 		_after_login.clear()
 		if bool(r["ok"]):
 			_token = str(r.get("token", ""))
+			var before := _player_id
+			_player_id = str(r.get("player_id", ""))
 			_save_session()
+			if before != "" and before != _player_id:
+				_lost_account(r)
 		for pair: Array in waiting:
 			if _token != "":
 				(pair[0] as Callable).call()
@@ -326,5 +481,17 @@ func _login_then(next: Callable, fail: Callable) -> void:
 				(pair[1] as Callable).call({ "ok": false, "error": str(r.get("error", Backend.ERR_OFFLINE)) }), 0, false)
 
 
+## 다시 로그인했더니 이 기기가 새 게스트가 됐다: 예전 계정의 기기 세이브 · 밀린 결과를 비우고 새 계정의 서버 값으로
+func _lost_account(r: Dictionary) -> void:
+	GameLog.info(TAG, "이 기기의 계정이 바뀜 (다른 기기로 옮겨졌거나 지워짐) → 새 게스트")
+	_battle_id = ""
+	_pending_reports.clear()
+	_save_session()
+	Profile.wipe()
+	if r.get("state") is Dictionary:
+		Profile.apply_server_state(r["state"])
+	Backend.account_lost.emit()
+
+
 func _save_session() -> void:
-	JsonIO.write(session_path, { "device_id": _device_id, "token": _token, "pending_reports": _pending_reports }, false)
+	JsonIO.write(session_path, { "device_id": _device_id, "token": _token, "player_id": _player_id, "pending_reports": _pending_reports }, false)

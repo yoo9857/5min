@@ -348,13 +348,15 @@ func _reset_marks() -> void:
 func _play_sfx() -> void:
 	match _kind:
 		"cannon":
-			Sfx.play("cannon_fire")
+			Sfx.play("cannon_fire", global_position)
 		"arrow":
-			Sfx.play("arrow_whoosh")
+			Sfx.play("arrow_whoosh", global_position)
 		"ice":
-			Sfx.play("ice_pulse")
+			Sfx.play("ice_pulse", global_position)
 		"heal":
-			Sfx.play("heal_chime")
+			Sfx.play("heal_chime", global_position)
+		"laser":
+			Sfx.play("laser_beam", global_position)
 
 
 func _process(delta: float) -> void:

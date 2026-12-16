@@ -85,6 +85,31 @@ func delete_account(done: Callable) -> void:
 	done.call({ "error": "" })
 
 
+## 계정 잇기는 서버가 있어야 한다 (폰 안에서는 옮길 곳이 없다)
+func account_info(done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE, "account": {} })
+
+
+func link_account(_provider: String, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
+
+
+func resolve_account(_ticket: String, _choice: String, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
+
+
+func unlink_account(_provider: String, _force: bool, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
+
+
+func make_transfer_code(done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
+
+
+func use_transfer_code(_code: String, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
+
+
 func claim_attendance(done: Callable) -> void:
 	var at := Profile.attendance_next()
 	var row := Profile.claim_attendance()

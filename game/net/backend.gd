@@ -20,6 +20,8 @@ const ERR_CLOSED := "closed"
 
 ## 요청이 하나라도 끝나지 않았으면 true (화면이 단추를 잠그고 "처리 중" 을 보인다)
 signal busy_changed(on: bool)
+## 이 기기의 계정이 서버에서 사라졌다 (다른 기기가 인계 코드로 가져갔거나 지워졌다) → 기기 세이브는 새 게스트로 비웠다. 로비가 새로 열고 안내한다
+signal account_lost
 
 var _impl: Object
 var _mode := ""
@@ -169,6 +171,45 @@ func sync(done: Callable = Callable()) -> void:
 ## 계정을 지운다 (스토어 정책) → { ok, error }. 성공하면 이 기기의 세이브도 처음으로
 func delete_account(done: Callable) -> void:
 	_run("delete_account", [], done)
+
+
+## 계정 잇기 (docs/SERVER.md "계정"). 서버가 있어야 한다 (local = offline).
+## 계정 정보 → { ok, error, account: { guest, providers: [연결된 로그인], transfer_code, available: [서버가 받는 로그인], merge_ready_at } }
+func account_info(done: Callable) -> void:
+	_run("account_info", [], done)
+
+
+## 로그인 연결 (기기의 로그인 창 → 서버) → { ok, error, result, account, conflict }.
+## result: linked = 이 계정에 붙음 / switched · merged = 이 기기가 그 계정이 됨 (기기 세이브를 비우고 서버 값으로) / conflict = 고르기를 기다림
+## conflict = { ticket, via, guest, can_merge, must_merge, merge_ready_at, mine: 요약, other: 요약 }. 요약 = { nickname, stars, heroes, coins, gems, plays, paid, last_seen }
+func link_account(provider: String, done: Callable) -> void:
+	_run("link_account", [provider], done)
+
+
+## 브라우저 로그인(구글)을 기다리는 중이면 그만둔다 → 그 link_account 는 error = cancelled
+func cancel_login() -> void:
+	if _impl.has_method("cancel_login"):
+		_impl.call("cancel_login")
+
+
+## 고르기: choice = merge (게스트를 그 계정에 합침) · switch (이 기기를 그 계정으로) → link_account 와 같은 모양
+func resolve_account(ticket: String, choice: String, done: Callable) -> void:
+	_run("resolve_account", [ticket, choice], done)
+
+
+## 로그인 연결 해제 → { ok, error, account }. 마지막 수단이면 force 없이는 error = last_login
+func unlink_account(provider: String, force: bool, done: Callable) -> void:
+	_run("unlink_account", [provider, force], done)
+
+
+## 인계 코드 만들기 (예전 코드는 무효) → { ok, error, code, account }. 코드는 이때 한 번만 보인다 (서버는 원문을 갖지 않는다)
+func make_transfer_code(done: Callable) -> void:
+	_run("make_transfer_code", [], done)
+
+
+## 인계 코드로 불러오기 → link_account 와 같은 모양 (인계 = 옮기기: 코드는 없어지고 그 계정의 다른 기기는 로그아웃)
+func use_transfer_code(code: String, done: Callable) -> void:
+	_run("use_transfer_code", [code], done)
 
 
 ## 앱이 다시 앞으로 오면 서버 값을 다시 받는다 (하루가 바뀌어 무료 뽑기가 생겼을 수 있다) — resync_sec 에 한 번까지

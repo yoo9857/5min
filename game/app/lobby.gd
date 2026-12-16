@@ -34,14 +34,6 @@ const CHIP_PAD_X := 4.0
 const CHIP_WIDTH := 179.0
 ## 설정 창이 페이지 안의 겹쳐 그린 것(용사 그림의 무기 · 모자 층)보다 위에 오게
 const OVERLAY_Z := 100
-const SETTING_CONTROL_WIDTH := 250.0
-const SETTING_BUTTON_HEIGHT := 64.0
-## 설정 창 약관 · 정책 링크 단추 높이 (두 줄이라 조금 낮게)
-const SETTING_LINK_HEIGHT := 54.0
-## 설정 창 위아래로 남길 여백 + [닫기] 단추 · 판 테두리 몫
-const SETTINGS_ROOM_MARGIN := 200.0
-## 언어 단추를 한 줄에 몇 개 (언어가 늘어도 단추 너비가 줄지 않게 여러 줄로)
-const LANGUAGE_COLUMNS := 2
 
 var _params: Dictionary = {}
 var _pages: Dictionary = {}
@@ -57,16 +49,17 @@ var _gacha_page: GachaPage
 ## [상점] 탭 = 뽑기 + 패키지 (뽑기는 _gacha_page 로 그대로 부른다)
 var _shop_page: ShopPage
 var _page_host: Control
-var _settings: Control
+var _settings: SettingsSheet
 var _ranking: RankingSheet
 var _attendance: AttendanceSheet
 ## 처음 동의 창 (약관 버전에 아직 동의하지 않았으면 다른 창보다 먼저)
 var consent: ConsentSheet
-var _settings_scroll: ScrollContainer
 var _daily: DailySheet
 var _events: EventSheet
 var _mail: MailSheet
 var _invite: InviteSheet
+## 계정 창 (설정 창 [계정 연결] · 처음 동의 창 [이전 계정 불러오기])
+var _account: AccountSheet
 ## 출석 창을 저절로 연 날 (하루 한 번)
 static var _attendance_auto_day := ""
 ## 왼쪽 위 프로필 칩: 출전 용사 얼굴 + 닉네임 (깬 스테이지 / 전체)
@@ -84,10 +77,6 @@ var _progress_label: Label
 ## 눌림 연출 (이 화면의 모든 단추에 붙는다)
 var click_fx: ClickFx
 var _chip_rows: Array[HBoxContainer] = []
-var _reset_armed := false
-var _delete_armed := false
-## 설정 창의 닉네임 칸
-var nickname_edit: LineEdit
 var _coin_label: Label
 var _gem_label: Label
 var _safe := { "top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0 }
@@ -112,7 +101,15 @@ func _ready() -> void:
 	_build_pages()
 	_build_top_bar()
 	_build_nav()
-	_settings = _build_settings()
+	_settings = SettingsSheet.new()
+	_settings.visible = false
+	_settings.z_index = OVERLAY_Z
+	_settings.notice_requested.connect(show_notice)
+	_settings.progress_changed.connect(func() -> void:
+		_battle_page.refresh()
+		_refresh_name())
+	_settings.account_requested.connect(open_account)
+	_settings.language_changed.connect(func() -> void: Router.goto(Routes.LOBBY, { "tab": _tab }))
 	add_child(_settings)
 	_ranking = RankingSheet.new()
 	_ranking.visible = false
@@ -158,10 +155,18 @@ func _ready() -> void:
 	_invite.notice_requested.connect(show_notice)
 	_invite.redeemed.connect(_refresh_attendance_dot)
 	add_child(_invite)
+	_account = AccountSheet.new()
+	_account.visible = false
+	_account.z_index = OVERLAY_Z
+	_account.notice_requested.connect(show_notice)
+	_account.changed.connect(_on_account_changed)
+	add_child(_account)
+	Backend.account_lost.connect(_on_account_lost)
 	consent = ConsentSheet.new()
 	consent.visible = false
 	consent.z_index = OVERLAY_Z
 	consent.agreed.connect(_maybe_auto_attendance)
+	consent.load_requested.connect(open_account)
 	add_child(consent)
 	_busy_hint = UiTheme.label(T.t("net.connecting"), UiTheme.SMALL_SIZE, UiTheme.TEXT)
 	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -214,8 +219,7 @@ func _on_server_state() -> void:
 	_refresh_wallet()
 	_refresh_vip()
 	_refresh_name()
-	if nickname_edit != null and not nickname_edit.has_focus():
-		nickname_edit.text = str(Profile.data.get("nickname", ""))
+	_settings.refresh_nickname()
 	if not _battle_page.stage_map.is_celebrating():
 		_battle_page.refresh()
 	_shop_page.refresh()
@@ -280,6 +284,24 @@ func open_invite() -> void:
 
 func invite_open() -> bool:
 	return _invite.visible
+
+
+func open_account() -> void:
+	_account.open()
+
+
+func account_open() -> bool:
+	return _account.visible
+
+
+## 이 기기가 다른 계정이 됐다 (불러오기 · 합치기) → 로비를 그 계정으로 새로
+func _on_account_changed(notice: String) -> void:
+	Router.goto(Routes.LOBBY, { "notice": notice, "tab": _tab })
+
+
+## 다른 기기가 인계 코드로 이 계정을 가져갔다 (또는 지워졌다) → 새 게스트로 새로 열고 안내
+func _on_account_lost() -> void:
+	Router.goto(Routes.LOBBY, { "notice": T.t("account.moved_away") })
 
 
 ## 일일 미션 [이동]: 그 미션을 하는 곳으로 (출석 → 출석 창, 뽑기 → 상점 뽑기, 강화 → 캐릭터, 그 밖 = 전투)
@@ -488,8 +510,7 @@ func _fit_name() -> void:
 
 
 func _edit_profile() -> void:
-	_settings.visible = true
-	_settings_scroll.ensure_control_visible.call_deferred(nickname_edit)
+	_settings.open_nickname()
 
 
 func _currency_chip(bar: HBoxContainer, kind: String) -> Label:
@@ -578,207 +599,6 @@ func _build_background() -> void:
 	add_child(shade)
 
 
-func _build_settings() -> Control:
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.visible = false
-	dim.z_index = OVERLAY_Z
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 0)
-	center.add_child(panel)
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 10)
-	panel.add_child(outer)
-	_settings_scroll = ScrollContainer.new()
-	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(_settings_scroll)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_settings_scroll.add_child(box)
-	box.add_child(UiTheme.panel_label(T.t("settings.title"), UiTheme.HEADING_SIZE))
-	_settings_section(box, "settings.sound")
-	var vol_row := _settings_row(box, "settings.volume")
-	var vol := HSlider.new()
-	vol.min_value = 0.0
-	vol.max_value = 1.0
-	vol.step = 0.05
-	vol.value = float(Profile.setting("volume"))
-	vol.custom_minimum_size = Vector2(SETTING_CONTROL_WIDTH, 44)
-	vol.drag_ended.connect(func(_changed: bool) -> void:
-		Profile.set_setting("volume", vol.value)
-		Sfx.play("click"))
-	vol_row.add_child(vol)
-	_settings_section(box, "settings.display")
-	_settings_toggle(box, "settings.fps", "smooth_fps")
-	_settings_toggle(box, "settings.damage_numbers", "damage_numbers")
-	if Profile.has_perk("speed_x2"):
-		_settings_toggle(box, "settings.battle_speed_x2", "battle_speed_x2")
-	_settings_section(box, "settings.controls")
-	_settings_toggle(box, "settings.vibration", "vibration")
-	_settings_section(box, "settings.language")
-	var lang_row := GridContainer.new()
-	lang_row.columns = LANGUAGE_COLUMNS
-	lang_row.add_theme_constant_override("h_separation", 10)
-	lang_row.add_theme_constant_override("v_separation", 8)
-	box.add_child(lang_row)
-	for code: String in GameDB.locales():
-		var pick := UiTheme.button(T.t("lang." + code), SETTING_BUTTON_HEIGHT)
-		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-		pick.add_theme_font_override("font", UiTheme.font_for(code))
-		if code == Profile.language():
-			UiTheme.primary(pick)
-		pick.pressed.connect(_set_language.bind(code))
-		lang_row.add_child(pick)
-	if DevReload.enabled:
-		_settings_section(box, "settings.dev")
-		var dev_row := _settings_row(box, "settings.dev_mode")
-		var dev_toggle := ToggleSwitch.create(Profile.dev_mode())
-		dev_toggle.toggled.connect(func(on: bool) -> void:
-			Profile.set_setting("dev_mode", on)
-			Sfx.play("click")
-			_battle_page.refresh())
-		dev_row.add_child(dev_toggle)
-	_settings_section(box, "settings.data")
-	var name_row := _settings_row(box, "settings.nickname")
-	nickname_edit = LineEdit.new()
-	nickname_edit.max_length = Profile.NICKNAME_MAX
-	nickname_edit.text = str(Profile.data.get("nickname", ""))
-	nickname_edit.placeholder_text = T.t("profile.default_name")
-	nickname_edit.custom_minimum_size = Vector2(SETTING_CONTROL_WIDTH - 90.0, 52)
-	nickname_edit.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
-	name_row.add_child(nickname_edit)
-	var name_save := UiTheme.button(T.t("settings.nickname_save"), 52)
-	name_save.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-	name_save.custom_minimum_size.x = 84
-	name_save.pressed.connect(save_nickname)
-	nickname_edit.text_submitted.connect(func(_t: String) -> void: save_nickname())
-	name_row.add_child(name_save)
-	var reset := UiTheme.button(T.t("settings.reset"), SETTING_BUTTON_HEIGHT)
-	reset.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-	reset.pressed.connect(_on_reset_pressed.bind(reset))
-	reset.visible = not Backend.is_online()
-	box.add_child(reset)
-	var delete := UiTheme.button(T.t("settings.delete_account"), SETTING_BUTTON_HEIGHT)
-	delete.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-	delete.pressed.connect(_on_delete_pressed.bind(delete))
-	delete.visible = Backend.is_online()
-	box.add_child(delete)
-	_settings_section(box, "settings.legal")
-	box.add_child(Legal.links(Legal.PAGES.keys(), SETTING_LINK_HEIGHT))
-	var business := UiTheme.panel_label(Legal.business_line(), UiTheme.SMALL_SIZE - 4, "dim")
-	box.add_child(business)
-	box.add_child(UiTheme.panel_label(version_text(), UiTheme.SMALL_SIZE, "dim"))
-	var close := UiTheme.button(T.t("settings.close"), 76)
-	close.pressed.connect(func() -> void:
-		dim.visible = false
-		_reset_armed = false
-		_delete_armed = false
-		reset.text = T.t("settings.reset")
-		delete.text = T.t("settings.delete_account"))
-	outer.add_child(close)
-	dim.visibility_changed.connect(_fit_settings.bind(dim, box))
-	return dim
-
-
-## 설정 창 높이: 내용이 화면(안전 영역 안)보다 길면 스크롤 (개발자 묶음 · 긴 언어에서도 [닫기]가 화면 안에)
-func _fit_settings(dim: Control, box: Control) -> void:
-	if not dim.visible:
-		return
-	var room := get_viewport_rect().size.y - float(_safe["top"]) - float(_safe["bottom"]) - SETTINGS_ROOM_MARGIN
-	_settings_scroll.custom_minimum_size.y = minf(box.get_combined_minimum_size().y, room)
-	_settings_scroll.scroll_vertical = 0
-
-
-## 설정 창의 묶음 제목 (소리 · 화면 · 조작 · 언어 · 계정)
-func _settings_section(box: VBoxContainer, key: String) -> void:
-	var title := UiTheme.panel_label(T.t(key), UiTheme.SMALL_SIZE, "accent")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(title)
-
-
-## 설정 한 줄: 왼쪽 이름, 오른쪽에 부르는 쪽이 조작부를 붙인다
-func _settings_row(box: VBoxContainer, key: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var caption := UiTheme.panel_label(T.t(key), UiTheme.FONT_SIZE - 2)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(caption)
-	box.add_child(row)
-	return row
-
-
-## 켜고 끄는 설정 한 줄 (Profile 설정 키에 바로 저장)
-func _settings_toggle(box: VBoxContainer, key: String, setting: String) -> void:
-	var row := _settings_row(box, key)
-	var toggle := ToggleSwitch.create(bool(Profile.setting(setting)))
-	toggle.toggled.connect(func(on: bool) -> void:
-		Profile.set_setting(setting, on)
-		Sfx.play("click"))
-	row.add_child(toggle)
-
-
-## 언어를 바꾸면 로비를 새로 만든다 (화면 글자는 만들 때 한 번 정해진다)
-func _set_language(code: String) -> void:
-	if code == Profile.language() or Router.busy:
-		return
-	Profile.set_setting("language", code)
-	Router.goto(Routes.LOBBY, { "tab": _tab })
-
-
-## 닉네임 저장 (앞뒤 빈칸 빼고 최대 NICKNAME_MAX 글자, 빈칸이면 기본 이름으로)
-func save_nickname() -> void:
-	var wanted := nickname_edit.text.strip_edges().left(Profile.NICKNAME_MAX)
-	nickname_edit.release_focus()
-	Backend.set_nickname(wanted, func(result: Dictionary) -> void:
-		if not bool(result["ok"]):
-			show_notice(NetText.error(str(result.get("error", ""))))
-			return
-		Profile.data["nickname"] = wanted
-		Profile.save_now()
-		nickname_edit.text = wanted
-		_refresh_name()
-		show_notice(T.t("settings.nickname_saved")))
-
-
-## 계정 삭제 (서버 모드에서만 보임): 한 번 누르면 확인 글, 한 번 더 누르면 서버에서 지우고 처음부터
-func _on_delete_pressed(button: Button) -> void:
-	if not _delete_armed:
-		_delete_armed = true
-		button.text = T.t("settings.delete_confirm")
-		return
-	_delete_armed = false
-	button.disabled = true
-	Backend.delete_account(func(result: Dictionary) -> void:
-		button.disabled = false
-		button.text = T.t("settings.delete_account")
-		if not bool(result["ok"]):
-			show_notice(NetText.error(str(result.get("error", ""))))
-			return
-		Router.goto(Routes.LOBBY, { "notice": T.t("settings.delete_done") }))
-
-
-## 이야기 진행 초기화: 한 번 누르면 확인 글로 바뀌고, 한 번 더 누르면 초기화
-func _on_reset_pressed(button: Button) -> void:
-	if not _reset_armed:
-		_reset_armed = true
-		button.text = T.t("settings.reset_confirm")
-		return
-	_reset_armed = false
-	button.text = T.t("settings.reset")
-	Profile.reset_story()
-	_battle_page.refresh()
-	_refresh_name()
-	_settings.visible = false
-	show_notice(T.t("settings.reset_done"))
-
-
 func _select_class(id: String) -> void:
 	if not GameDB.classes.has(id) or not Profile.has("character", id):
 		return
@@ -828,7 +648,7 @@ func show_notice(text: String) -> void:
 
 ## 로비 위에 창이 열려 있나
 func overlay_open() -> bool:
-	return _settings.visible or _ranking.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible
+	return _settings.visible or _ranking.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible
 
 
 func notice_anchor() -> float:
@@ -880,6 +700,3 @@ static func progress_text() -> String:
 			cleared += 1
 	return T.t("story.progress", [cleared, ids.size()])
 
-
-static func version_text() -> String:
-	return T.t("settings.version", [str(ProjectSettings.get_setting("application/config/version", "0.0.0"))])

@@ -85,6 +85,18 @@
 		"battle": { "kills_per_sec": 10, "gold_per_sec": 40, "time_ratio": 0.9, "time_slack_sec": 5 },
 		"rate": { "per_sec": 8, "burst": 40 }
 	},
+	"account": {
+		"_comment": "계정 잇기 (docs/SERVER.md \"계정\", 설정 창 [계정]). 게스트 = 기기 id 뿐인 계정, 본 계정 = Apple · Google 이 연결됐거나 인계 코드가 있는 계정. 합치기는 게스트 → 본 계정만, 본 계정마다 merge_cooldown_days 에 한 번 (현금 결제가 있는 게스트는 버릴 수 없어 늘 합치고 이 제한도 받지 않는다). transfer_code_length: 인계 코드 글자 수 (헷갈리는 0 O 1 I 를 뺀 32글자 → 16자 = 80비트), transfer_tries: 인계 코드 틀리기를 한 사람이 한꺼번에 burst 번 · 그 뒤 per_hour 번씩. nonce_minutes: 로그인 요청에 붙이는 일회용 값의 수명, ticket_minutes: '합칠까요?' 창에서 고르기까지 기다리는 시간. apple_audiences · google_audiences: 서버가 받는 로그인 토큰의 aud (Apple = 번들 id, Google = 웹 클라이언트 id · iOS 클라이언트 id). 비어 있으면 그 로그인은 아직 없다 (login_unavailable). google_server_client_id: 웹 로그인 때 서버가 Google 에 보내는 웹 클라이언트 id (google_audiences 에도 넣는다, 비밀은 서버 .env GOOGLE_CLIENT_SECRET). web_login_poll_seconds: 브라우저 로그인 결과를 서버에 묻는 간격",
+		"merge_cooldown_days": 30,
+		"transfer_code_length": 16,
+		"transfer_tries": { "burst": 10, "per_hour": 10 },
+		"nonce_minutes": 10,
+		"ticket_minutes": 15,
+		"apple_audiences": [],
+		"google_audiences": ["172086423751-bjojj3994jtvov06ue72k36vo21iljni.apps.googleusercontent.com"],
+		"google_server_client_id": "172086423751-bjojj3994jtvov06ue72k36vo21iljni.apps.googleusercontent.com",
+		"web_login_poll_seconds": 2
+	},
 	"missions": {
 		"_comment": "일일 미션 점수 상자 (data/source/missions.csv 의 points 를 모아 연다, 하루마다 처음으로). 상자마다 points 이상이면 받기: coins · gems · tickets(뽑기권 pool:장수)",
 		"chests": [
@@ -100,7 +112,7 @@
 	"legal": {
 		"_comment": "약관 · 정책 (web/landing, docs/SERVER_OPS.md). site: 웹사이트 주소 — 설정 창 · 처음 동의 창의 링크가 site + /terms/ · /privacy/ · /refund/ · /support/ 를 연다. terms_version: 약관 · 개인정보 처리방침을 크게 바꾸면 올린다 → 다음 실행 때 동의 창이 다시 뜬다. business_*: 설정 창 맨 아래 사업자 표시 (xel.kr 과 같은 사업자, 웹사이트 맨 아래와 같아야 한다)",
 		"site": "https://5defense.com",
-		"terms_version": "2026-12-15",
+		"terms_version": "2026-12-16",
 		"business_name": "사인포스트",
 		"business_reg": "753-18-02714",
 		"mail_order": "2026-경기안산-0170"

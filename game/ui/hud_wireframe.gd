@@ -56,12 +56,16 @@ func _draw() -> void:
 			y += GRID_STEP
 			i += 1
 	var area_captions: Array[Vector2] = []
+	var dock_labels: Array[String] = []
 	for z: Dictionary in _zones:
 		var rect: Rect2 = z["rect"]
 		rect.position -= global_position
 		var color: Color = GROUP_COLORS.get(str(z["group"]), Color.WHITE)
 		if str(z["group"]) == "area":
 			_dashed(rect, Color(color, 0.7))
+			if z["id"] in ["safe", "rampart", "tray"]:
+				dock_labels.append("%s  %d×%d" % [z["name"], roundi(rect.size.x), roundi(rect.size.y)])
+				continue
 			var at := rect.position + Vector2(TEXT_PAD, rect.size.y - TEXT_PAD)
 			while area_captions.any(func(used: Vector2) -> bool: return absf(used.y - at.y) < SIZE_FONT + 2.0 and absf(used.x - at.x) < size.x * 0.5):
 				at.y -= SIZE_FONT + 4.0
@@ -70,6 +74,9 @@ func _draw() -> void:
 			continue
 		draw_rect(rect, Color(color, FILL_ALPHA))
 		draw_rect(rect, color, false, LINE)
+		if z.has("title_y"):
+			_slot(font, z, rect, color)
+			continue
 		var name_size := font.get_string_size(str(z["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT)
 		var fits := name_size.x + TEXT_PAD * 2.0 <= rect.size.x and rect.size.y >= NAME_FONT + SIZE_FONT + TEXT_PAD * 2.0
 		var dims := "%d×%d" % [roundi(rect.size.x), roundi(rect.size.y)]
@@ -78,7 +85,37 @@ func _draw() -> void:
 			_caption(font, dims, rect.position + Vector2(TEXT_PAD, TEXT_PAD + NAME_FONT + SIZE_FONT + 2.0), SIZE_FONT, Color(color, 0.8))
 		else:
 			_caption(font, _short(font, str(z["name"]), rect.size.x - TEXT_PAD * 2.0), rect.position + Vector2(TEXT_PAD, rect.size.y * 0.5 + SIZE_FONT * 0.4), SIZE_FONT, color)
+	if not dock_labels.is_empty():
+		var third := size.x / dock_labels.size()
+		for i: int in dock_labels.size():
+			var at := Vector2(third * (i + 0.5), size.y - 6.0)
+			_center(font, _short(font, dock_labels[i], third - TEXT_PAD), at, SIZE_FONT, GROUP_COLORS["area"])
 	_legend(font)
+
+
+func _slot(font: Font, zone: Dictionary, rect: Rect2, color: Color) -> void:
+	var center := rect.get_center().x
+	var top := rect.position.y
+	var dims := "%d×%d" % [roundi(rect.size.x), roundi(rect.size.y)]
+	if mode == Mode.OVERLAY:
+		_center(font, dims, Vector2(center, top + 15.0), SIZE_FONT, color)
+		return
+	_center(font, str(zone["name"]), Vector2(center, top + 41.0), NAME_FONT, color)
+	_center(font, dims, Vector2(center, top + 61.0), SIZE_FONT, Color(color, 0.87))
+	var title_y := float(zone["title_y"]) - global_position.y
+	var price_y := float(zone.get("price_y", zone["title_y"])) - global_position.y
+	var half := (price_y - title_y) * 0.5
+	if half > 0.0:
+		var start := Vector2(rect.position.x + 4, title_y)
+		for h: float in [-half, half]:
+			draw_line(start + Vector2(0, h), start + Vector2(rect.size.x - 8.0, h), Color(color, 0.58), 1.0)
+		_center(font, str(zone["price"]) + " G", Vector2(center, price_y + 5.0), NAME_FONT, GROUP_COLORS["alert"])
+	_center(font, str(zone["title"]), Vector2(center, title_y + 5.0), NAME_FONT, Color.WHITE)
+
+
+func _center(font: Font, text: String, at: Vector2, points: int, color: Color) -> void:
+	var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x * 0.5
+	_caption(font, text, Vector2(roundf(at.x - half), roundf(at.y)), points, color)
 
 
 func _short(font: Font, text: String, width: float) -> String:

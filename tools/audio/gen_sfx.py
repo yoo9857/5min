@@ -1,5 +1,5 @@
 """효과음 합성: data/config/sfx.json 의 recipe → art/audio/sfx/<이름>.wav (16비트 44.1kHz).
-녹음 파일 없이 숫자만으로 만든다 → 소리를 바꾸려면 recipe 를 고치고 다시 돌린다 (같은 recipe 는 항상 같은 파일).
+ElevenLabs 로 만든 소리(art/audio/raw/eleven 에 원본이 있는 것)는 건너뛴다 (--synth 면 덮어씀). 녹음 파일 없이 숫자만으로 만든다 → 소리를 바꾸려면 recipe 를 고치고 다시 돌린다 (같은 recipe 는 항상 같은 파일).
 기본 효과음은 모노. layers 가 있으면 악기마다 음을 겹쳐 연주하고 양쪽에 따로 잔향을 더한다.
 
   python tools/audio/gen_sfx.py            # 전부
@@ -12,6 +12,8 @@ from pathlib import Path
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "data/config/sfx.json"
+## ElevenLabs 로 만든 소리의 원본 (tools/audio/gen_sfx_eleven.py). 여기 원본이 있는 소리는 합성하지 않는다
+ELEVEN_RAW = ROOT / "art/audio/raw/eleven"
 RATE = 44100
 ATTACK_SEC = 0.004
 PEAK = 0.89
@@ -55,6 +57,15 @@ def _lowpass(x, cutoff):
 
 def _instrument(voice, hz, t, rng):
     phase = 2 * np.pi * hz * t
+    if voice == "bubble":
+        # 말랑한 공기가 눌렸다가 튀며 음높이가 떨어진다.
+        bend = phase + 2 * np.pi * hz * .019 * (1 - np.exp(-62 * t))
+        return np.sin(bend) + .32 * np.sin(2 * bend) * np.exp(-25 * t)
+    if voice == "wood":
+        # 나무 타악기. 치는 순간의 짧은 울림과 빠르게 사라지는 비정수 배음.
+        return (np.sin(phase) + .50 * np.sin(2.72 * phase) * np.exp(-32*t)
+                + .36 * np.sin(4.18 * phase) * np.exp(-80*t)
+                + .13 * np.sin(6.32 * phase) * np.exp(-126*t))
     if voice == "glass":
         # 유리종의 높은 부분음부터 먼저 사라진다.
         return (np.sin(phase) + 0.32 * np.sin(2.006 * phase) * np.exp(-6 * t)
@@ -141,12 +152,20 @@ def render(recipe, seed):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*", help="비우면 목록 전부")
+    ap.add_argument("--synth", action="store_true", help="ElevenLabs 로 만든 소리(art/audio/raw/eleven 에 원본이 있는 것)도 합성음으로 덮어쓴다")
     a = ap.parse_args()
+    made = {p.stem.rsplit("_", 1)[0] for p in ELEVEN_RAW.glob("*_*.*")} if ELEVEN_RAW.exists() else set()
     spec = json.loads(SPEC.read_text(encoding="utf-8"))
     out_dir = ROOT / spec["dir"].replace("res://", "")
     out_dir.mkdir(parents=True, exist_ok=True)
     for k, (name, s) in enumerate(spec["sounds"].items()):
         if a.names and name not in a.names:
+            continue
+        if "recipe" not in s:
+            print(f"{name}: 합성 recipe 없음 (ElevenLabs 로만 만드는 소리) → tools/audio/gen_sfx_eleven.py")
+            continue
+        if name in made and not a.synth:
+            print(f"{name}: ElevenLabs 소리를 쓴다 (건너뜀, 합성음으로 바꾸려면 --synth) → tools/audio/gen_sfx_eleven.py process {name}")
             continue
         x = render(s["recipe"], SEED + k)
         with wave.open(str(out_dir / f"{name}.wav"), "wb") as w:

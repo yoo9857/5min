@@ -335,7 +335,7 @@ func request_build(tower_id: String) -> bool:
 	tower.position = Vector3(at.x, _layout.height_at(at), at.y)
 	tower.setup(def, _tower_stats(tower_id), _layout)
 	_towers.append(tower)
-	Events.tower_built.emit(def["name"], _towers.size() - 1)
+	Events.tower_built.emit(tower_id, _towers.size() - 1)
 	return true
 
 

@@ -13,8 +13,8 @@ const HURT_SEC := 0.28
 const MAX_BARS := 14
 const LABEL_OFFSETS := [Vector2.ZERO, Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2(1, -1), Vector2(-1, -1), Vector2(0, -2)]
 
-## 자동 스킬 이름 · 빛 색
-const SKILL_COLOR := Color(0.55, 0.95, 1.0)
+const SKILL_FX := preload("res://game/battle/skill_fx.gd")
+var skill_fx := SKILL_FX.new()
 var _overlay := Node2D.new()
 var _texts: Array[Label] = []
 var _text_runs: Array[Dictionary] = []
@@ -42,6 +42,7 @@ var _spill_at := Vector3.ZERO
 func _ready() -> void:
 	_cfg = GameDB.bal("fx", {})
 	_hero_gap = float(GameDB.bal("ui.head_bar_gap", _hero_gap))
+	skill_fx.setup(self)
 	add_child(_overlay)
 	_overlay.draw.connect(_draw_marks)
 	var font := UiTheme.font_for(TranslationServer.get_locale())
@@ -62,6 +63,7 @@ func _ready() -> void:
 	Events.monster_hit.connect(_on_monster_hit)
 	Events.monster_killed.connect(_on_monster_killed)
 	Events.hero_skill_fired.connect(_on_skill_fired)
+	Events.monster_attacked.connect(_on_foe_swing)
 	Events.player_hp_changed.connect(_on_player_hp)
 
 
@@ -98,6 +100,7 @@ func _make_burst() -> CPUParticles3D:
 
 
 func _process(delta: float) -> void:
+	skill_fx.tick(delta)
 	_shown_this_frame = 0
 	_crits_this_frame = 0
 	_kills_this_frame = 0
@@ -146,6 +149,7 @@ func _place_text(i: int, cam: Camera3D, k: float, protected: Array[Rect2]) -> vo
 
 
 func finish() -> void:
+	skill_fx.clear()
 	_overlay.hide()
 
 
@@ -158,7 +162,13 @@ func shown_texts() -> int:
 	return n
 
 
+func _on_foe_swing(id: String, from: Vector3, target: Vector3) -> void:
+	skill_fx.contact(id, from, target)
+
+
 func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
+	if crit:
+		skill_fx.critical(at)
 	if not bool(Profile.setting("damage_numbers")):
 		return
 	if crit:
@@ -202,16 +212,11 @@ func spilled_gold() -> int:
 	return _spill_gold
 
 
-## 자동 스킬: 그 자리에서 빛 조각이 터지고 스킬 이름이 떠오른다
+## 타격 판정이 끝난 위치와 반경을 그대로 받아 표시한다.
 func _on_skill_fired(skill_id: String, at: Vector3, radius: float) -> void:
-	var burst := _bursts[_next_burst % _bursts.size()] if not _bursts.is_empty() else null
-	_next_burst += 1
-	if burst != null:
-		burst.global_position = at + Vector3.UP * 0.4
-		burst.color = SKILL_COLOR
-		burst.scale = Vector3.ONE * clampf(radius * 0.5, 1.0, 3.0)
-		burst.restart()
-	_show_text(HeroSkills.skill_name(skill_id), at + Vector3.UP * float(_cfg.get("text_height", 1.4)) * 1.3, SKILL_COLOR,
+	var hero := get_tree().get_first_node_in_group("players") as Player
+	var hue := skill_fx.cast(skill_id, at, radius, hero)
+	_show_text(HeroSkills.skill_name(skill_id), at + Vector3.UP * float(_cfg.get("text_height", 1.4)) * 1.3, hue,
 			int(_cfg.get("skill_font", 50)), float(_cfg.get("hit_pop", 1.3)))
 
 
@@ -387,9 +392,3 @@ func _draw_wound(box: Rect2, monster: Monster) -> void:
 		for i: int in range(1, 4):
 			var x := roundf(fill.position.x + fill.size.x * i * 0.25)
 			_overlay.draw_line(Vector2(x, fill.position.y), Vector2(x, fill.end.y), Color(OUTLINE_COLOR, alpha * 0.77), 2.0)
-	if monster.critical_hit and age < 0.24:
-		var k := age / 0.24
-		var point := box.get_center() + Vector2.DOWN * box.size.x * 0.68
-		for i: int in 6:
-			var ray := Vector2.from_angle(TAU * i / 6.0 + 0.28)
-			_overlay.draw_line(point + ray * k * 31.0, point + ray * (22.0 + k * 14.0), Color(GOLD_TEXT_COLOR, 1.0 - k), 4.0, true)
