@@ -76,6 +76,7 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 |---|---|
 | 코드 구조 · 예외 처리 원칙 | docs/ARCHITECTURE.md |
 | 성능 예산 · 측정 · 커질 때 무엇을 (몬스터 · 필살기 · 이펙트 · 텍스처) | docs/PERFORMANCE.md |
+| **출시 준비 현황** (로그인 · 결제 · 쿠폰 · 영상 · 대시보드 · 남은 일 · 비밀 값 위치) | docs/LAUNCH.md |
 | 다음에 이어 할 일 (작업지시서: 결정 · 성능 · CI · 기기 측정) | docs/WORK_ORDER.md |
 | lint 규칙 전체 | docs/QUALITY.md |
 | 완성도 점수판 · 증거 도구 · 숫자로 조정하는 곳 | docs/POLISH.md |
