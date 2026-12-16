@@ -24,6 +24,10 @@ var _pending_reports: Array = []
 var _retries: Array[Array] = []
 ## 브라우저 로그인 기다리기 (SignIn.WEB): { provider, state, done, wait } — 비면 기다리는 것 없음
 var _web_login := {}
+## 서버에 있다고 아는 장착 묶음 (LoadoutSync.digest). 지금 묶음과 다르면 보낼 것이 있다 — "" = 아직 서버 값을 못 받음
+var _loadout_known := ""
+var _loadout_sending := false
+var _loadout_wait := 0.0
 
 
 func _ready() -> void:
@@ -248,8 +252,9 @@ func _adopt(r: Dictionary) -> void:
 	_pending_reports.clear()
 	_save_session()
 	Profile.wipe()
+	_loadout_known = ""
 	if r.get("state") is Dictionary:
-		Profile.apply_server_state(r["state"])
+		_apply_state(r["state"])
 
 
 ## 서버의 account → 게임이 쓰는 모양 (빠진 칸은 기본값)
@@ -427,7 +432,7 @@ func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void
 		done.call({ "ok": false, "error": str(reply.get("error", "server")) })
 		return
 	if reply.get("state") is Dictionary:
-		Profile.apply_server_state(reply["state"])
+		_apply_state(reply["state"])
 	reply["ok"] = true
 	reply["error"] = ""
 	done.call(reply)
@@ -444,6 +449,7 @@ func _retry_or_fail(job: Array) -> void:
 
 ## 다시 보낼 때가 된 요청 (임시 타이머 대신 남은 시간을 깎는다)
 func _process(delta: float) -> void:
+	_push_loadout(delta)
 	if not _web_login.is_empty() and float(_web_login["wait"]) > 0.0:
 		_web_login["wait"] = float(_web_login["wait"]) - delta
 		if float(_web_login["wait"]) <= 0.0:
@@ -491,9 +497,39 @@ func _lost_account(r: Dictionary) -> void:
 	_pending_reports.clear()
 	_save_session()
 	Profile.wipe()
+	_loadout_known = ""
 	if r.get("state") is Dictionary:
-		Profile.apply_server_state(r["state"])
+		_apply_state(r["state"])
 	Backend.account_lost.emit()
+
+
+## 서버 상태 → Profile. 장착 묶음은 이 기기에 아직 안 보낸 변경이 없을 때만 서버 것으로 (방금 바꾼 장착을 되돌리지 않게)
+func _apply_state(state: Dictionary) -> void:
+	var server: Variant = state.get("loadout")
+	if server is Dictionary:
+		var unsent := _loadout_known != "" and LoadoutSync.digest(LoadoutSync.pack(Profile.data)) != _loadout_known
+		if not unsent and not (server as Dictionary).is_empty():
+			LoadoutSync.unpack(Profile.data, server)
+		if not unsent:
+			_loadout_known = LoadoutSync.digest(server)
+	Profile.apply_server_state(state)
+
+
+## 장착이 바뀌었으면 서버로 (backend.loadout_save_sec 마다 한 번까지, 보내는 중이면 다음 번에)
+func _push_loadout(delta: float) -> void:
+	_loadout_wait -= delta
+	if _loadout_wait > 0.0 or _loadout_sending or _token == "" or _loadout_known == "":
+		return
+	_loadout_wait = float(GameDB.bal("backend.loadout_save_sec", 3.0))
+	var loadout := LoadoutSync.pack(Profile.data)
+	var digest := LoadoutSync.digest(loadout)
+	if digest == _loadout_known:
+		return
+	_loadout_sending = true
+	_send(HTTPClient.METHOD_PUT, "/v1/profile", { "loadout": loadout }, func(r: Dictionary) -> void:
+		_loadout_sending = false
+		if bool(r["ok"]):
+			_loadout_known = digest)
 
 
 func _save_session() -> void:

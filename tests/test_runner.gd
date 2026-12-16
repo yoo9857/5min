@@ -4215,6 +4215,18 @@ func test_account() -> void:
 	check(usable == [SignIn.GOOGLE, SignIn.TEST] and not SignIn.supported(SignIn.APPLE) and SignIn.web(SignIn.GOOGLE) and not SignIn.web(SignIn.TEST),
 			"로그인 창: Google 은 웹 로그인이라 어디서나, Apple 은 플러그인 전에는 없음, 디버그 실행은 test 도 (서버가 받는 것과 겹치는 것)")
 	check(SignIn.usable(["test"]) == [SignIn.TEST], "로그인 창: 서버가 Google 을 안 받으면 그 줄이 없다")
+	var kit := { "selected_class": "mage", "heroes": { "h1": { "base": "b2" } }, "presets": { "h1": { "index": 1, "sets": [{}, { "base": "b2" }] } },
+			"hero_deck": ["h1"], "weapons": { "mage": "w3" }, "story": { "stars": {}, "stage": "1-4" }, "wallet": { "coins": 99 } }
+	var sent := LoadoutSync.pack(kit)
+	var back: Variant = JSON.parse_string(JSON.stringify(sent))
+	var fresh := { "selected_class": "", "heroes": {}, "presets": {}, "hero_deck": [], "weapons": {}, "story": { "stars": {}, "stage": "" }, "wallet": { "coins": 0 } }
+	LoadoutSync.unpack(fresh, back)
+	check(not sent.has("wallet") and fresh["selected_class"] == "mage" and fresh["hero_deck"] == ["h1"] and fresh["weapons"] == { "mage": "w3" }
+			and (fresh["story"] as Dictionary)["stage"] == "1-4" and typeof((fresh["presets"]["h1"] as Dictionary)["index"]) == TYPE_INT and int(fresh["wallet"]["coins"]) == 0,
+			"장착 저장: 고른 것 · 부품 · 세트 · 덱 · 무기 · 스테이지만 묶고, 서버를 거쳐도 그대로 (세트 번호는 정수, 지갑은 안 건드림)")
+	LoadoutSync.unpack(fresh, { "hero_deck": "망가진 값", "weapons": null })
+	check(fresh["hero_deck"] == ["h1"] and fresh["weapons"] == { "mage": "w3" }, "장착 저장: 모양이 틀린 서버 값은 무시")
+	check(LoadoutSync.digest({ "a": 1, "b": 2 }) == LoadoutSync.digest({ "b": 2, "a": 1 }), "장착 저장: 순서만 다른 묶음은 같은 것으로")
 	check(SignIn.supported(SignIn.GOOGLE) and SignIn.supported(SignIn.GOOGLE) == (SignIn.web(SignIn.GOOGLE) or SignIn.native(SignIn.GOOGLE)),
 			"로그인 창: Google 은 게임 안 창이든 브라우저든 늘 된다 (둘 중 하나)")
 	check(not SignIn.native(SignIn.GOOGLE) and SignIn.web(SignIn.GOOGLE) and not Engine.has_singleton(SignIn.NATIVE),

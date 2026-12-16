@@ -69,10 +69,11 @@
 		"battle_speed": 2.0
 	},
 	"backend": {
-		"_comment": "게임 서버 (docs/SERVER.md). mode: local = 폰 안에서 처리 (서버 없이) / http = url 의 서버가 재화 · 뽑기 · 상점 · 강화 · 전투 보상을 정한다. store: 원 상품 결제 확인 방식 (test = 개발 서버에서만, 나중에 google · apple). local_delay_sec: local 응답을 일부러 늦춰 화면의 기다림을 본다. 요청 하나가 timeout_sec 안에 안 오면 retry_sec 뒤 retries 번 더 (같은 request_id) → 끝내 안 되면 offline. busy_hint_sec 넘게 기다리면 로비에 '연결 중' 한 줄. 앱이 다시 앞으로 오면 resync_sec 에 한 번까지 서버 값을 다시 받는다. rate = 서버가 IP 하나에 허용하는 요청 (초당 per_sec, 한꺼번에 burst). 서버도 이 값을 읽는다: day_offset_hours = 하루가 바뀌는 때(UTC+9 자정 = 한국 · 일본 자정), battle = 전투 보고 검사(초당 처치 · 골드 상한, 실제 지난 시간이 게임 시간 × time_ratio − time_slack_sec 보다 짧으면 거절)",
+		"_comment": "게임 서버 (docs/SERVER.md). mode: local = 폰 안에서 처리 (서버 없이) / http = url 의 서버가 재화 · 뽑기 · 상점 · 강화 · 전투 보상을 정한다. store: 원 상품 결제 확인 방식 (test = 개발 서버에서만, 나중에 google · apple). local_delay_sec: local 응답을 일부러 늦춰 화면의 기다림을 본다. 요청 하나가 timeout_sec 안에 안 오면 retry_sec 뒤 retries 번 더 (같은 request_id) → 끝내 안 되면 offline. busy_hint_sec 넘게 기다리면 로비에 '연결 중' 한 줄. 앱이 다시 앞으로 오면 resync_sec 에 한 번까지 서버 값을 다시 받는다. rate = 서버가 IP 하나에 허용하는 요청 (초당 per_sec, 한꺼번에 burst). 서버도 이 값을 읽는다: day_offset_hours = 하루가 바뀌는 때(UTC+9 자정 = 한국 · 일본 자정), battle = 전투 보고 검사(초당 처치 · 골드 상한, 실제 지난 시간이 게임 시간 × time_ratio − time_slack_sec 보다 짧으면 거절) server_url: 내보내기 기능 태그 server 가 붙은 빌드(Android)가 쓰는 게임 서버. loadout_save_sec: 장착 · 고른 것(LoadoutSync)이 바뀌었는지 보고 서버에 저장하는 간격.",
 		"mode": "local",
 		"url": "http://127.0.0.1:8787",
 		"server_url": "https://api.5defense.com",
+		"loadout_save_sec": 3.0,
 		"timeout_sec": 8.0,
 		"retries": 1,
 		"retry_sec": 1.0,
