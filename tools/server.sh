@@ -47,6 +47,8 @@ case "${1:-}" in
          git fetch --quiet origin && git checkout --quiet $BRANCH && git reset --hard --quiet origin/$BRANCH
          echo \"\$(date -u +%FT%TZ) $WHO 배포: \$(git log --oneline -1)\" | tee -a /var/log/5min-deploy.log
          cd $DEPLOY && docker compose up -d --build --remove-orphans
+         # Caddyfile 은 파일 하나를 묶어 둬서, git 이 새 파일로 바꾸면 컨테이너는 예전 것을 계속 본다 → 다르면 Caddy 를 다시 만든다 (몇 초)
+         docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile || { echo 'Caddyfile 바뀜 → Caddy 다시 만들기'; docker compose up -d --force-recreate caddy; }
          . ./.env && for i in \$(seq 30); do curl -fsS -m 5 https://\$DOMAIN/v1/health && echo && exit 0; sleep 2; done
          echo '헬스 체크 실패 → bash tools/server.sh logs'; exit 1" ;;
   backup)
