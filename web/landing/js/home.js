@@ -211,15 +211,41 @@
 		$(".profile-class").textContent = $("i", h).textContent;
 		$(".profile-name").textContent = open ? $("b", h).textContent : "???";
 		$(".profile-bio").textContent = open ? $("em", h).textContent : $("#sealed-text")?.textContent ?? "";
-		spot.classList.add("swap");
-		setTimeout(() => {
-			spotImg.srcset = `/img/heroes/card-${id}-420.webp 420w, /img/heroes/card-${id}-840.webp 840w`;
-			spotImg.src = `/img/heroes/card-${id}-420.webp`;
-			spot.classList.toggle("sealed", !open);
-			spotImg.onload = () => spot.classList.remove("swap");
-			if (spotImg.complete) spot.classList.remove("swap");
-		}, 140);
+		showCard(id, open);
+		[heroes[(i + 1) % heroes.length], heroes[(i + heroes.length - 1) % heroes.length]].forEach((n) => load(n.dataset.id));
 	}
+
+	// 카드 그림 두 장을 겹쳐 두고, 새 그림을 다 받은 뒤(decode) 위 장으로 올려 교차한다 — 빈 순간 · 깜빡임 없이
+	const cache = new Map();
+	const wide = () => (spot.getBoundingClientRect().width * (devicePixelRatio || 1) > 420 ? 840 : 420);
+	function load(id) {
+		const src = `/img/heroes/card-${id}-${wide()}.webp`;
+		if (!cache.has(src)) {
+			const im = new Image();
+			im.src = src;
+			cache.set(src, im.decode().then(() => src, () => src));
+		}
+		return cache.get(src);
+	}
+	const layers = [spotImg, spotImg.cloneNode()];
+	layers[1].removeAttribute("srcset");
+	layers[1].classList.add("back");
+	spotImg.after(layers[1]);
+	let front = 0, want = "";
+	function showCard(id, open) {
+		want = id;
+		load(id).then((src) => {
+			if (want !== id) return;
+			const next = layers[1 - front];
+			next.removeAttribute("srcset");
+			next.src = src;
+			next.classList.toggle("dark", !open);
+			next.classList.add("up"); layers[front].classList.remove("up");
+			spot.classList.toggle("sealed", !open);
+			front = 1 - front;
+		});
+	}
+	spotImg.classList.add("up");
 	pick(0);
 	document.addEventListener("i18n:changed", () => pick(chosen));
 	if (!calm && matchMedia("(hover: hover) and (pointer: fine)").matches) {
