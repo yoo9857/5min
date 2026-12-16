@@ -1,6 +1,7 @@
 // 운영 대시보드 (admin.ts): 날마다 들어온 사람 · 번 돈 · 상품 · 나라별 · 다시 온 비율 · 열쇠
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { cleanup } from "../src/app.ts";
 import { harness, requestId, type Harness } from "./helpers.ts";
 
 describe("운영 대시보드", () => {
@@ -69,5 +70,14 @@ describe("운영 대시보드", () => {
 		assert.equal(s.previous.revenue >= 0, true);
 		void other;
 		h.clock.now = start;
+	});
+
+	test("접속한 날짜는 400일 뒤 정리", async () => {
+		const token = await join("KR");
+		void token;
+		await h.db.query("INSERT INTO player_days (player_id, day) SELECT id, '2000-01-01' FROM players LIMIT 1");
+		await cleanup(h.db, h.clock.now);
+		assert.equal((await h.db.query("SELECT 1 FROM player_days WHERE day = '2000-01-01'")).rows.length, 0);
+		assert.ok((await h.db.query("SELECT 1 FROM player_days")).rows.length > 0, "최근 기록은 남는다");
 	});
 });

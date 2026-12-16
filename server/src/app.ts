@@ -843,6 +843,8 @@ export async function cleanup(db: Queryable, now: Date): Promise<{ requests: num
 	await db.query("DELETE FROM login_nonces WHERE expires_at < $1", [now]);
 	await db.query("DELETE FROM account_tickets WHERE expires_at < $1", [now]);
 	await db.query("DELETE FROM web_logins WHERE expires_at < $1", [now]);
+	// 접속한 날짜는 400일 (개인정보 처리방침 2번)
+	await db.query("DELETE FROM player_days WHERE day < $1::date", [new Date(now.getTime() - 400 * day).toISOString().slice(0, 10)]);
 	const oldDay = new Date(now.getTime() - 14 * day).toISOString().slice(0, 10);
 	for (const table of ["daily_progress", "daily_claims", "daily_chests"]) await db.query(`DELETE FROM ${table} WHERE day < $1`, [oldDay]);
 	return { requests: requests.rows.length, sessions: sessions.rows.length, battles: battles.rows.length, archive: archive.rows.length };
