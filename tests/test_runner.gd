@@ -4209,6 +4209,8 @@ func test_account() -> void:
 	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_OFFLINE, "계정: local 에서는 서버가 있어야 한다 (offline)")
 	Backend.use_transfer_code("ABCD-EFGH-JKLM-NPQR", func(r: Dictionary) -> void: box["r"] = r)
 	check(str((box["r"] as Dictionary)["error"]) == Backend.ERR_OFFLINE, "계정: local 인계 코드도 offline")
+	check(Backend.server_arg(PackedStringArray(["--dev-reload", "--server=https://api.example.com"])) == "https://api.example.com" and Backend.server_arg(PackedStringArray(["--dev-reload"])) == "",
+			"개발 실행: --server=<주소> 면 서버 모드, 없으면 balance 대로")
 	var usable := SignIn.usable(["apple", "google", "test"])
 	check(usable == [SignIn.GOOGLE, SignIn.TEST] and not SignIn.supported(SignIn.APPLE) and SignIn.web(SignIn.GOOGLE) and not SignIn.web(SignIn.TEST),
 			"로그인 창: Google 은 웹 로그인이라 어디서나, Apple 은 플러그인 전에는 없음, 디버그 실행은 test 도 (서버가 받는 것과 겹치는 것)")

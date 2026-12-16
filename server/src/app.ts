@@ -77,8 +77,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	const { data, db, stores } = opts;
 	const random = opts.random ?? cryptoRandom;
 	const now = opts.now ?? (() => new Date());
-	// 요청 기록에는 방법 · 길만 (IP 는 Caddy 접속 기록에만 두고 90일 뒤 지운다 — 개인정보 처리방침 2번)
-	const logger = opts.logger ? { serializers: { req: (r: { method: string; url: string }) => ({ method: r.method, url: r.url }) } } : false;
+	// 요청 기록에는 방법 · 길만, 주소의 ? 뒤는 빼고 (Google 로그인 코드 · state 가 실린다). IP 는 Caddy 접속 기록에만 두고 90일 뒤 지운다 — 개인정보 처리방침 2번
+	const logger = opts.logger ? { serializers: { req: (r: { method: string; url: string }) => ({ method: r.method, url: r.url.split("?")[0] }) } } : false;
 	const app = Fastify({ logger, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
 	const limiter = makeLimiter(Number(bal(data, "backend.rate.per_sec", 8)), Number(bal(data, "backend.rate.burst", 40)), now);
 	app.addHook("onRequest", async (req) => {

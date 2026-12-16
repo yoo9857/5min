@@ -33,7 +33,19 @@ var _last_sync_msec := -1000000
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var server := server_arg(OS.get_cmdline_user_args()) if OS.is_debug_build() else ""
+	if server != "":
+		use_mode(MODE_HTTP, server)
+		return
 	use_mode(str(GameDB.bal("backend.mode", MODE_LOCAL)), str(GameDB.bal("backend.url", "")))
+
+
+## 개발 실행에서 서버 모드로 켜기: `-- --server=https://api.5defense.com` (python tools/dev_run.py --server ...). 출시 빌드는 보지 않는다
+static func server_arg(args: PackedStringArray) -> String:
+	for arg: String in args:
+		if arg.begins_with("--server="):
+			return arg.trim_prefix("--server=")
+	return ""
 
 
 ## 처리 방식을 바꾼다 (설정 · 테스트 · 증거 도구). http 는 url 의 서버, session_path 는 로그인 정보 파일 (테스트가 따로 쓴다)

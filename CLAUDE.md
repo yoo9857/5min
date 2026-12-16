@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 python tools/lint.py                                                # 프로젝트 규칙 (docs/QUALITY.md)
 bash tools/check_scripts.sh <godot>                                 # 모든 .gd 를 경고 = 오류로 컴파일
 <godot> --headless --path . res://tests/test_runner.tscn            # 테스트 전부 (약 20초, 종료 코드 = 실패 수)
-python tools/dev_run.py --godot <godot>                             # 게임 실행 + 파일을 고치면 자동 반영
+python tools/dev_run.py --godot <godot> [--server https://api.5defense.com]   # 게임 실행 + 파일을 고치면 자동 반영 (--server = 서버 모드: 구글 로그인 · 계정 잇기 시험)
 cd server && npm test                                               # 게임 서버 테스트 (메모리 PostgreSQL) · npm run typecheck · npm run dev
 python tools/verify/server_e2e.py --godot <godot>                   # 서버를 띄우고 게임의 http Backend 로 끝까지
 <godot> --headless --path . res://tools/web_rates.tscn               # 뽑기 표 · 시즌 · 천장을 고쳤으면 웹사이트 확률 페이지 다시 만들기 (안 하면 테스트 실패)

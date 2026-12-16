@@ -96,12 +96,14 @@ def handle(changed, godot, autoloads, new_scripts=()):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--godot")
+    ap.add_argument("--server", help="게임 서버 주소 (예 https://api.5defense.com) — 주면 서버 모드로 켠다 (구글 로그인 · 계정 잇기 시험)")
     a = ap.parse_args()
     godot = find_godot(a.godot)
     autoloads = autoload_scripts()
     FLAG.parent.mkdir(exist_ok=True)
     ALIVE.unlink(missing_ok=True)
-    subprocess.Popen([godot, "--path", ".", "--", "--dev-reload"], cwd=ROOT, stdin=subprocess.DEVNULL)
+    extra = [f"--server={a.server}"] if a.server else []
+    subprocess.Popen([godot, "--path", ".", "--", "--dev-reload", *extra], cwd=ROOT, stdin=subprocess.DEVNULL)
     print("게임 실행 + 감시 중 (게임 창을 닫으면 끝)")
     started = time.time()
     seen = snapshot()
