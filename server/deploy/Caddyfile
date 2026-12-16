@@ -26,8 +26,8 @@
 		Referrer-Policy "no-referrer"
 		-Server
 	}
-	# 게임 API 외의 길은 닫는다
-	@notapi not path /v1/*
+	# 게임 API 와 운영 대시보드 화면(/admin, 숫자는 열쇠가 있어야 /v1/admin/stats 에서 나온다) 외의 길은 닫는다
+	@notapi not path /v1/* /admin
 	respond @notapi 404
 	reverse_proxy api:8787 {
 		health_uri /v1/health
