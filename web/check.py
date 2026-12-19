@@ -2,6 +2,7 @@
 """웹사이트 검사 — 배포 전에. python web/check.py [--release]
 - 모든 페이지의 data-i18n / data-i18n-attr 키가 i18n/{en,ja,zh}.json 에 다 있는지, 안 쓰는 키는 없는지
 - 페이지 안의 /경로 링크 · 그림이 실제 파일로 있는지
+- 서버 보안 설정이 막을 것(HTML 안의 스크립트 · 스타일, 허용하지 않은 주소)과 첫 페이지 글꼴에 빠진 글자가 없는지
 - --release: 노란 TODO 표시(class="todo")가 남아 있으면 실패 (개인정보 처리방침 · 지원 메일 등)
 """
 import json, re, sys
@@ -48,6 +49,29 @@ for lang in LANGS:
         problems.append(f"i18n/{lang}.json: 키 없음 {k}")
     for k in sorted(keys - used):
         problems.append(f"i18n/{lang}.json: 안 쓰는 키 {k}")
+
+# 서버 보안 설정(server/deploy/Caddyfile 의 Content-Security-Policy)은 HTML 안의 스크립트 · 스타일과 허용하지 않은 주소를 막는다 — 내 컴퓨터에서는 보이고 실제 사이트에서만 빠진다
+for page in pages:
+    html, rel = page.read_text(encoding="utf-8"), page.relative_to(ROOT)
+    if re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html):
+        problems.append(f"{rel}: HTML 안의 <script> 는 서버가 막는다 → js 파일로")
+    if re.search(r"<[^>]+\sstyle=", html) or "<style" in html:
+        problems.append(f"{rel}: HTML 안의 style 은 서버가 막는다 → css 파일로")
+    for url in re.findall(r'<(?:link[^>]*rel="stylesheet"[^>]*href|script[^>]*src)="https://([^/"]+)', html):
+        if url != "fonts.googleapis.com":
+            problems.append(f"{rel}: {url} 은 서버가 막는다")
+
+# 첫 페이지 글꼴(fonts/*.woff2)은 쓰는 글자만 담았다 — 글을 고치면 빠진 글자가 생긴다
+try:
+    from fontTools.ttLib import TTFont
+    sys.path.insert(0, str(ROOT.parents[1] / "tools"))
+    from web_fonts import used as font_chars
+    for font in sorted((ROOT / "fonts").glob("*.woff2")):
+        missing = [c for c in font_chars() if ("가" <= c <= "힣" or c.isalnum() and c < "\u0250") and ord(c) not in TTFont(font).getBestCmap()]
+        if missing:
+            problems.append(f"fonts/{font.name}: 없는 글자 {''.join(missing)[:40]} → python tools/web_fonts.py")
+except ImportError:
+    warnings.append("fontTools 가 없어 글꼴의 빠진 글자는 보지 못했다 (pip install fonttools brotli)")
 
 for w in warnings:
     print("경고:", w)

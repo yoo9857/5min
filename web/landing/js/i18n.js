@@ -6,6 +6,8 @@
 	const HTML_LANG = { ko: "ko", en: "en", ja: "ja", zh: "zh-Hans" };
 	const STORE_KEY = "5defense.lang";
 	const cache = {};
+	// 일본어 · 중국어 글꼴은 크다 → 그 언어를 골랐을 때만 부른다 (한국어 · 영어는 /fonts 에 있다: tools/web_fonts.py)
+	const FONTS = { ja: "M+PLUS+Rounded+1c:wght@500;800", zh: "ZCOOL+KuaiLe" };
 
 	// <template> 안(스크립트가 꺼내 쓰는 글)까지 바꾼다
 	const scopes = [document, ...[...document.querySelectorAll("template")].map((t) => t.content)];
@@ -37,6 +39,16 @@
 		return "en";
 	}
 
+	function font(lang) {
+		const old = document.querySelector("link[data-font]") || document.querySelector('link[href*="Rounded"]');
+		if (!FONTS[lang] || (old && (!old.dataset.font || old.dataset.font === lang))) return;
+		const css = document.createElement("link");
+		css.rel = "stylesheet";
+		css.dataset.font = lang;
+		css.href = `https://fonts.googleapis.com/css2?family=${FONTS[lang]}&display=swap`;
+		document.head.append(css);
+	}
+
 	async function load(lang) {
 		if (lang === "ko") return null;
 		if (!cache[lang]) {
@@ -63,6 +75,7 @@
 			const base = new Map(originalAttr.get(n));
 			for (const [attr, key] of pairs(n)) n.setAttribute(attr, dict?.[key] ?? base.get(attr));
 		}
+		font(lang);
 		document.documentElement.lang = HTML_LANG[lang];
 		for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
 		document.dispatchEvent(new CustomEvent("i18n:changed", { detail: { lang } }));
