@@ -98,7 +98,7 @@
 		const wake = () => kv.classList.add("awake");
 		(img.decode ? img.decode() : Promise.resolve()).then(wake, wake);
 		color.addEventListener("animationend", () => kv.classList.add("painted"), { once: true });
-		if (calm || !matchMedia("(hover: hover) and (min-width: 900px) and (min-aspect-ratio: 3/2)").matches) return;
+		if (calm || !matchMedia("(hover: hover) and (min-width: 900px) and (min-aspect-ratio: 1/1)").matches) return;
 		const scene = $(".kv-scene", kv);
 		kv.addEventListener("pointermove", (e) => scene.style.setProperty("--px", (0.5 - e.clientX / innerWidth).toFixed(3)));
 	}

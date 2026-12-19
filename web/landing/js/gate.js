@@ -11,4 +11,13 @@
 	css.rel = "stylesheet";
 	css.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap&text=" + encodeURIComponent("0123456789:-?· ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
 	document.head.append(css);
+	// 가로 화면 첫 화면: 왼쪽 글 칸을 그림 높이에 맞춰 같은 비율로 (css/home.css 「가로로 놓인 화면」 의 셈과 같다). 첫 그림 전에 정해 흔들림이 없다
+	const fit = () => {
+		const w = innerWidth, view = Math.max(620, innerHeight), side = Math.min(110, Math.max(20, w * 0.042));
+		const scene = Math.max(w, Math.min((view - 92) * 1.919, (w - side - 322) / 0.648));
+		const pich = Math.min(view, scene / 1.919 + 92) - 92;
+		document.documentElement.style.setProperty("--kv-k", Math.min(1, Math.max(0.56, pich / 808)).toFixed(3));
+	};
+	fit();
+	addEventListener("resize", fit);
 })();

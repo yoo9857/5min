@@ -47,7 +47,9 @@ for ch in ("forest", "pass", "castle"):
     photo(f"art/story/ch_{ch}.jpg", f"img/world/{ch}", [800], 800)
 JOBS += [(f"art/gacha/circle_{r}.png", f"img/fx/circle-{r}-{{w}}.webp", [512], True) for r in ("outer", "mid", "core")]
 JOBS += [(f"web/landing/img/shot-{s}.jpg", f"img/shots/{s}-{{w}}.webp", [360, 720], False) for s in ("battle", "story", "tower")]
+# 금색 로고: 글자가 그림이라 언어마다 한 장 (js/i18n.js 가 언어를 바꿀 때 파일 이름의 -ko- 를 바꾼다)
 JOBS.append(("art/app/logo_ko.png", "img/logo/logo-ko-{w}.webp", [480, 780], True))
+JOBS += [(f"art/app/raw/logo_{l}.png", f"img/logo/logo-{l}-{{w}}.webp", [480, 780], True) for l in ("en", "ja", "zh")]
 for hero in HEROES:
     photo(f"art/collection/{hero}.png", f"img/heroes/card-{hero}", [420, 840], 840)
     JOBS.append((f"art/collection/cards/{hero}.jpg", f"img/heroes/thumb-{hero}-{{w}}.webp", [204], False))

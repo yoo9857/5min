@@ -1,5 +1,6 @@
 // 언어 바꾸기. 한국어는 HTML 에 그대로 쓰여 있고(원본), 다른 언어는 /i18n/<언어>.json 의 같은 키로 바꿔 끼운다.
 //   <p data-i18n="키">한국어</p> · <meta data-i18n-attr="content:키"> · <img data-i18n-attr="alt:키">
+//   글자가 그려진 그림(금색 로고): <img src="/img/logo/logo-ko-480.webp" data-i18n-img="ko:780x645 en:780x655 …"> → 파일 이름의 -ko- 를 그 언어로, 크기도 그 언어 것으로
 // 고르는 순서: 주소의 ?lang= → 전에 고른 것(브라우저 저장) → 브라우저 언어 → 영어. 키 검사: python web/check.py
 (() => {
 	const LANGS = ["ko", "en", "ja", "zh"];
@@ -15,9 +16,23 @@
 	const attrNodes = scopes.flatMap((s) => [...s.querySelectorAll("[data-i18n-attr]")]);
 	const original = new Map(textNodes.map((n) => [n, n.innerHTML]));
 	const originalAttr = new Map(attrNodes.map((n) => [n, pairs(n).map(([a]) => [a, n.getAttribute(a)])]));
+	const imgNodes = [...document.querySelectorAll("[data-i18n-img]")];
 
 	function pairs(node) {
 		return node.dataset.i18nAttr.split(";").map((p) => p.split(":").map((s) => s.trim()));
+	}
+
+	// JSON 을 기다리지 않고 바로 (한국어 로고를 받았다가 바꾸는 시간을 줄인다)
+	function images(lang) {
+		for (const n of imgNodes) {
+			const size = new Map(n.dataset.i18nImg.split(" ").map((p) => p.split(":")));
+			const l = size.has(lang) ? lang : "ko";
+			for (const a of ["src", "srcset"]) {
+				const v = n.getAttribute(a);
+				if (v) n.setAttribute(a, v.replace(/-(ko|en|ja|zh)-(\d+)\./g, `-${l}-$2.`));
+			}
+			[n.width, n.height] = size.get(l).split("x").map(Number);
+		}
 	}
 
 	function saved() {
@@ -75,6 +90,7 @@
 			const base = new Map(originalAttr.get(n));
 			for (const [attr, key] of pairs(n)) n.setAttribute(attr, dict?.[key] ?? base.get(attr));
 		}
+		images(lang);
 		font(lang);
 		document.documentElement.lang = HTML_LANG[lang];
 		for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
@@ -88,5 +104,6 @@
 		});
 	}
 	const first = pick();
+	images(first);
 	if (first !== "ko") apply(first);
 })();

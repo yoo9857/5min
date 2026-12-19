@@ -28,6 +28,16 @@ for page in pages:
             target = target / "index.html"
         if not target.exists():
             problems.append(f"{rel}: 없는 경로 {ref}")
+    # 언어마다 다른 그림(data-i18n-img): 적힌 언어마다 파일이 있고 크기가 맞는지
+    for tag in re.findall(r"<img[^>]*data-i18n-img=[^>]*>", html):
+        sizes = dict(p.split(":") for p in re.search(r'data-i18n-img="([^"]+)"', tag).group(1).split())
+        for ref in re.findall(r'(/[^\s",]+-ko-\d+\.\w+)', tag):
+            for lang, size in sizes.items():
+                f = ROOT / ref.replace("-ko-", f"-{lang}-").lstrip("/")
+                if not f.exists():
+                    problems.append(f"{rel}: {lang} 그림 없음 {f.relative_to(ROOT).as_posix()}")
+        if "ko" not in sizes or sizes["ko"] != "x".join(re.search(r'width="(\d+)" height="(\d+)"', tag).groups()):
+            problems.append(f"{rel}: data-i18n-img 의 ko 크기가 width · height 와 다르다")
     todos = len(re.findall(r'class="todo"', html))
     if todos:
         (problems if release else warnings).append(f"{rel}: TODO {todos}개 남음")
