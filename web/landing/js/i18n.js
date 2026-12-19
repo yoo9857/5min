@@ -2,6 +2,8 @@
 //   <p data-i18n="키">한국어</p> · <meta data-i18n-attr="content:키"> · <img data-i18n-attr="alt:키">
 //   글자가 그려진 그림(금색 로고): <img src="/img/logo/logo-ko-480.webp" data-i18n-img="ko:780x645 en:780x655 …"> → 파일 이름의 -ko- 를 그 언어로, 크기도 그 언어 것으로
 // 고르는 순서: 주소의 ?lang= → 전에 고른 것(브라우저 저장) → 브라우저 언어 → 영어. 키 검사: python web/check.py
+// 첫 페이지만은 언어마다 진짜 페이지가 있다(/ · /en/ · /ja/ · /zh/, tools/web_pages.py 가 만든다 — 검색 · AI 로봇은 이 스크립트를 안 돌린다).
+//   거기서는 글을 바꿔 끼우지 않고 그 주소로 간다. 처음 온 사람은 자동으로 옮기지 않고 브라우저 언어 페이지를 권하기만 한다.
 (() => {
 	const LANGS = ["ko", "en", "ja", "zh"];
 	const HTML_LANG = { ko: "ko", en: "en", ja: "ja", zh: "zh-Hans" };
@@ -9,6 +11,14 @@
 	const cache = {};
 	// 일본어 · 중국어 글꼴은 크다 → 그 언어를 골랐을 때만 부른다 (한국어 · 영어는 /fonts 에 있다: tools/web_fonts.py)
 	const FONTS = { ja: "M+PLUS+Rounded+1c:wght@500;800", zh: "ZCOOL+KuaiLe" };
+	const HOME = { ko: "/", en: "/en/", ja: "/ja/", zh: "/zh/" };
+	const home = document.documentElement.dataset.home; // 첫 페이지면 그 페이지의 언어
+	const SUGGEST = {
+		ko: ["한국어 페이지도 있어요", "한국어로 보기"],
+		en: ["This page is also in English", "View in English"],
+		ja: ["日本語のページもあります", "日本語で見る"],
+		zh: ["也有简体中文页面", "查看中文版"],
+	};
 
 	// <template> 안(스크립트가 꺼내 쓰는 글)까지 바꾼다
 	const scopes = [document, ...[...document.querySelectorAll("template")].map((t) => t.content)];
@@ -33,6 +43,31 @@
 			}
 			[n.width, n.height] = size.get(l).split("x").map(Number);
 		}
+	}
+
+	// 처음 온 사람의 브라우저 언어가 이 페이지와 다르면 아래에 한 줄로 권한다 (닫으면 이 언어를 고른 것으로)
+	function suggest() {
+		if (saved()) return;
+		const want = (navigator.languages || [navigator.language || ""]).map((l) => l.toLowerCase().slice(0, 2)).find((l) => LANGS.includes(l));
+		if (!want || want === home) return;
+		const [msg, go] = SUGGEST[want];
+		const bar = document.createElement("aside");
+		bar.className = "lang-suggest";
+		bar.lang = HTML_LANG[want];
+		const text = document.createElement("span");
+		text.textContent = msg;
+		const link = document.createElement("a");
+		link.href = HOME[want] + location.hash;
+		link.hreflang = HTML_LANG[want];
+		link.textContent = go;
+		link.addEventListener("click", () => save(want));
+		const close = document.createElement("button");
+		close.type = "button";
+		close.textContent = "×";
+		close.setAttribute("aria-label", "close");
+		close.addEventListener("click", () => { save(home); bar.remove(); });
+		bar.append(text, link, close);
+		document.body.append(bar);
 	}
 
 	function saved() {
@@ -95,6 +130,21 @@
 		document.documentElement.lang = HTML_LANG[lang];
 		for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
 		document.dispatchEvent(new CustomEvent("i18n:changed", { detail: { lang } }));
+	}
+
+	if (home) {
+		const q = new URLSearchParams(location.search);
+		const want = LANGS.includes(q.get("lang")) ? q.get("lang") : saved();
+		if (LANGS.includes(want) && want !== home) {
+			q.delete("lang");
+			const rest = q.toString();
+			location.replace(HOME[want] + (rest ? "?" + rest : "") + location.hash);
+			return;
+		}
+		for (const a of document.querySelectorAll("a[data-lang]")) a.addEventListener("click", () => save(a.dataset.lang));
+		font(home);
+		suggest();
+		return;
 	}
 
 	for (const b of document.querySelectorAll("[data-lang]")) {

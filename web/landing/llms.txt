@@ -1,0 +1,35 @@
+# 5분만 버텨! (Hold Out 5 Minutes!)
+
+> 길 잃은 꼬마 용사가 되어 귀환 마법진을 딱 5분 동안 지키는 로그라이크 타워 디펜스 모바일 게임. 무료(게임 안 선택 구매 있음), iOS · Android 같은 날 출시 준비 중.
+> A free-to-play roguelike tower defense mobile game: play a lost little hero and guard the return circle for exactly 5 minutes. Coming to iOS and Android on the same day.
+
+## 한눈에 (At a glance)
+
+- 장르 (Genre): 로그라이크 타워 디펜스 + 액션 — roguelike tower defense with action. 방치형이 아니다 (not an idle game): 용사는 자동으로 공격하고, 어디로 움직이고 어디에 어떤 타워를 세울지는 플레이어가 정한다.
+- 한 판 (One run): 딱 5분. 1분마다 마법진의 고리가 하나씩 켜지고, 5분을 버티면 귀환길이 열린다. Exactly 5 minutes; one ring of the circle lights up every minute.
+- 타워 (Towers): 길이 아닌 빈 땅 어디든 세운다. 기본 타워 5종(화살 · 캐논 · 레이저 · 얼음 · 회복) + 받침 · 몸체 · 무기 · 룬 4부위를 조립하는 히어로 타워. Build anywhere off the path; 5 basic towers plus hero towers assembled from 4 parts.
+- 로그라이크 (Roguelike): 1분마다, 그리고 보스를 쓰러뜨릴 때마다 보급 카드 3장 중 1장을 골라 매판 다른 빌드. Pick 1 of 3 supply cards every minute and after each boss.
+- 용사 (Heroes): 꼬마 용사 12명 (홈페이지에 6명 공개 — 리오 · 미아 · 테오 · 네바 · 피아 · 엘린). 12 little heroes, 6 revealed so far.
+- 모드 (Modes): 스토리(챕터마다 다른 지형과 보스, 별 세 개) · 1장을 깨면 열리는 무한 모드 「긴 밤」(The Long Night, 랭킹). Story chapters and the endless mode with a leaderboard.
+- 가격 (Price): 무료, 게임 안 선택 구매(확률형 아이템 포함). 뽑기 확률은 모두 공개: https://5defense.com/rates/
+- 계정 (Account): Google · Apple 로그인이나 인계 코드로 폰을 바꿔도 기록이 이어진다.
+- 언어 (Languages): 한국어 · English · 日本語 · 简体中文.
+- 출시 (Release): iOS · Android 같은 날. 출시일은 정해지면 공식 홈페이지에 가장 먼저 알린다.
+- 만든 곳 (Developer): 사인포스트 (대한민국).
+
+## 언어별 공식 페이지 (Official pages)
+
+- [한국어](https://5defense.com/): 5분만 버텨! : 로그라이크 타워 디펜스
+- [English](https://5defense.com/en/): Hold Out 5 Minutes! — Roguelike Tower Defense
+- [日本語](https://5defense.com/ja/): 5分だけ耐えろ！ローグライク タワーディフェンス
+- [简体中文](https://5defense.com/zh/): 坚持5分钟！小勇者肉鸽塔防手游
+
+## 그 밖의 페이지 (Other pages)
+
+- [고객 지원 · Support](https://5defense.com/support/)
+- [확률 정보 · Drop rates](https://5defense.com/rates/)
+- [確率情報（日本語）](https://5defense.com/ja/rates/) · [概率公示（简体中文）](https://5defense.com/zh/rates/) · [機率公示（繁體中文）](https://5defense.com/zh-hant/rates/)
+- [特定商取引法に基づく表記](https://5defense.com/ja/tokushoho/)
+- [이용약관 · Terms · 利用規約 · 服务条款 · 服務條款](https://5defense.com/terms/)
+- [환불 정책 · Refund policy · 返金ポリシー · 退款政策](https://5defense.com/refund/)
+- [개인정보 처리방침 · Privacy (incl. EEA/UK) · プライバシーポリシー · 隐私政策](https://5defense.com/privacy/)

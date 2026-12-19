@@ -4338,6 +4338,9 @@ func test_legal() -> void:
 			"약관: 사업자 한 줄에 사업자등록번호 · 통신판매업 신고번호 (%s)" % Legal.business_line())
 	check(FileAccess.get_file_as_string(WebRates.PATH) == WebRates.html(),
 			"약관: 웹사이트 확률 정보 페이지가 게임 확률표와 같음 (다르면 <godot> --headless --path . res://tools/web_rates.tscn 으로 다시 만든다)")
+	for locale: String in WebRates.LOCALE_PAGES:
+		check(FileAccess.get_file_as_string(str(WebRates.LOCALE_PAGES[locale])) == WebRates.page(locale),
+				"약관: 웹사이트 %s 확률 페이지(일본 · 중화권)가 게임 확률표와 같음 (res://tools/web_rates.tscn 으로 다시 만든다)" % locale)
 	var pick_season: Dictionary = GameDB.gacha_seasons[0]
 	Gacha.date_override = str(pick_season["start"])
 	var boosted := 0.0

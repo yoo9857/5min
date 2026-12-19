@@ -99,3 +99,7 @@ footer .biz { flex-basis: 100%; margin: 4px 0 0; font-size: 12.5px; line-height:
 	html { scroll-behavior: auto; }
 }
 .center { text-align: center; }
+
+/* 약관 · 환불 · 개인정보: 언어별 절 (#ja · #zh …) — 위에 붙은 머리말에 제목이 가리지 않게, 일본어 · 중국어는 그 언어의 줄바꿈으로 */
+.paper section[id] { scroll-margin-top: 84px; }
+.paper [lang="ja"], .paper [lang^="zh"] { word-break: normal; line-break: strict; }

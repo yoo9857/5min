@@ -51,3 +51,24 @@
 - 서버 보안 설정(`server/deploy/Caddyfile` 의 Content-Security-Policy)이 HTML 안의 `<script>` · `style=` 과 허용하지 않은 주소를 막는다. 내 컴퓨터에서는 멀쩡해 보이므로 `web/check.py` 로 확인한다.
 - 공개하지 않은 용사는 카드 뒷면만 보이고 그림 파일도 웹 폴더에 두지 않는다. 공개할 때 `home.js` 의 `REVEALED` 와 `tools/web_img.py` 의 `HEROES` 에 함께 더한다.
 - 확인: `python web/check.py` · 미리 보기 `cd web/landing && python -m http.server 8765`.
+
+## 검색 · AI 답변 (SEO · GEO, 2026-12-19)
+
+- **언어별 진짜 페이지**: `/` (한국어 원본) · `/en/` · `/ja/` · `/zh/` 는 `python tools/web_pages.py` 가 `index.html` + `i18n/*.json` 으로 만든다 (손으로 고치지 않는다, `web/check.py` 가 오래되면 실패).
+  검색 · AI 로봇은 대부분 자바스크립트를 안 돌리므로, 화면에서 글을 바꿔 끼우는 방식으로는 외국어가 안 보인다. 첫 페이지의 언어 고르기는 그 주소로 가는 링크.
+- 처음 온 사람은 자동으로 옮기지 않는다 (검색 로봇이 한국어 페이지를 못 보게 됨) → 브라우저 언어가 다르면 아래에 「This page is also in English」 한 줄. 한 번 고른 언어(저장)와 예전 `?lang=` 주소는 그 언어 페이지로 옮긴다.
+- 각 페이지의 `<!-- seo -->` 칸: canonical · hreflang(ko · en · ja · zh-Hans, x-default = en) · og:locale · 언어별 공유 그림(`og-{en,ja,zh}.jpg`, `store/web_kv/build_og.py`) · JSON-LD(WebSite · Organization · VideoGame · FAQPage).
+- 검색어: 2026-12 추천 글 · 스토어 순위에서 실제로 쓰는 말을 제목 · 설명 · 첫 화면 배지 · FAQ 에 넣었다 — 한국 「로그라이크 타워 디펜스 · 랜덤 디펜스 · 모바일 디펜스」, 영어 「roguelike tower defense」, 일본 「ローグライク タワーディフェンス · スマホ 無料」, 중국 「肉鸽塔防 · 塔防手游」. 스토어 앱 이름(docs/STORE_LISTING_*)과 같은 말.
+- FAQ 7개(무슨 게임 · 한 판 시간 · 방치형? · 출시 · 무료 · 기록 이어짐 · 언어)가 화면과 FAQPage 에 같이 — AI 답변이 그대로 인용하기 좋은 꼴. 사실만 적는다(출시일 · 협동 · PvP 처럼 없는 것은 쓰지 않는다).
+- `robots.txt`: 모든 로봇 허용 + AI 검색 · 답변 로봇 이름을 적어 둠. `llms.txt`: AI 용 한 장 요약(한국어 + 영어). `sitemap.xml`: 언어 짝 포함, `tools/web_pages.py` 가 만든다.
+- 사용자 계정이 필요한 것(아직): Google Search Console · 네이버 서치어드바이저 · Bing 웹마스터 도구(ChatGPT 검색 · Copilot 이 Bing 을 쓴다)에 사이트 등록과 sitemap 제출.
+
+## 나라별 법 · 안내 페이지 (2026-12-19)
+
+- 약관 · 환불 · 개인정보는 한 페이지에 언어별 절: `#ko` · `#en` · `#ja` · `#zh`(간체) · 약관만 `#zh-hant`(번체). 한국어판이 기준이라고 각 번역 맨 위에 적었다.
+  게임은 언어 없이 `/terms/` 를 연다 → `js/legal.js` 가 고른 언어 · 브라우저 언어의 절로 옮긴다. 외국어 첫 페이지 바닥글은 그 절(`/terms/#ja`)로 바로 간다.
+- 개인정보 9번: 유럽 경제 지역 · 영국(GDPR) — 처리 근거 · 권리 · 국외 이전(일본 · 한국은 EU · 영국 적정성 인정). 4개 언어.
+- 확률: `/rates/`(한 · 영) · `/ja/rates/` · `/zh/rates/` = `tools/web_rates.gd`(게임 확률표 + 글자표), `/zh-hant/rates/` = `python tools/web_hant.py`(간체를 번체로, 새 간체 글자는 --check 가 알림). 확률표를 바꾸면 둘 다 다시.
+- 일본: `/ja/tokushoho/` 「特定商取引法に基づく表記」 — 사업자 정보는 바닥글, 반품 · 취소는 환불 정책과 같게 손으로 맞춘다.
+- 계정 이동 설명(FAQ · 고객 지원 · 약관 5조): Google 연결 · 인계 코드는 됨, Apple 은 준비 중 (2026-12-19 기준). Apple 로그인이 생기면 이 네 곳을 같이 고친다.
+- 남은 것(사용자): 시행일 = 정식 출시일(심사 통과 뒤 12/25 이후) · 번역 법률 문서는 전문가 검토 권장 · GDPR 제27조 EU 대리인 지정 여부 · 일본 자금결제법 표시(유상 재화 잔액 1,000만 엔 넘을 때) · 대만 온라인 게임 정형화 계약 기재 사항.

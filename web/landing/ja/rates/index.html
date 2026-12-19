@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>確率情報（提供割合）— 5分だけ耐えろ！</title>
+<meta name="description" content="「5分だけ耐えろ！」のガチャ（確率型アイテム）の提供割合。ゲーム内ショップの［確率を見る］と同じ値です。">
+<meta name="theme-color" content="#120f29">
+<link rel="canonical" href="https://5defense.com/ja/rates/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="5defense">
+<meta property="og:title" content="確率情報（提供割合）— 5分だけ耐えろ！">
+<meta property="og:url" content="https://5defense.com/ja/rates/">
+<meta property="og:image" content="https://5defense.com/img/og-ja.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/img/favicon-96.png" type="image/png" sizes="96x96">
+<link rel="apple-touch-icon" href="/img/icon-180.png">
+<link rel="alternate" hreflang="ko" href="https://5defense.com/rates/">
+<link rel="alternate" hreflang="en" href="https://5defense.com/rates/">
+<link rel="alternate" hreflang="ja" href="https://5defense.com/ja/rates/">
+<link rel="alternate" hreflang="zh-Hans" href="https://5defense.com/zh/rates/">
+<link rel="alternate" hreflang="zh-Hant" href="https://5defense.com/zh-hant/rates/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&amp;display=swap">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<!-- 만든 파일 — 손으로 고치지 않는다. tools/web_rates.gd 가 게임의 뽑기 규칙과 글자표(texts.csv)로 만든다. -->
+<header class="top">
+	<div class="wrap">
+		<a class="brand" href="/ja/"><img src="/img/icon-64.png" alt="" width="34" height="34"><span>5defense</span></a>
+		<nav class="langs" aria-label="Language">
+			<a href="/rates/">한국어 · English</a>
+			<a href="/ja/rates/" lang="ja" aria-current="true">日本語</a>
+			<a href="/zh/rates/" lang="zh-Hans">简体中文</a>
+			<a href="/zh-hant/rates/" lang="zh-Hant">繁體中文</a>
+		</nav>
+	</div>
+</header>
+
+<main class="doc">
+	<div class="wrap">
+		<article class="paper">
+			<h1>確率情報（提供割合）</h1>
+			<p class="meta">ゲーム「5分だけ耐えろ！」のガチャ（確率型アイテム）の提供割合をすべて公開しています。ゲーム内ショップの［確率を見る］と同じ値です。</p>
+
+			<h2>ガチャのルール</h2>
+			<ul>
+				<li><strong>キャラ</strong>：1回 150 ジェム・10回 1,350 ジェム。<b>伝説</b> は遅くとも 30 回以内に必ず出ます。</li>
+				<li><strong>武器</strong>：1回 120 ジェム・10回 1,080 ジェム。<b>伝説</b> は遅くとも 30 回以内に必ず出ます。</li>
+				<li><strong>タワー素材</strong>：1回 300 コイン・10回 2,700 コイン。<b>エピック</b> は遅くとも 20 回以内に必ず出ます。</li>
+				<li>種類ごとに1日1回、無料で引けます。</li>
+				<li>シーズン中は、種類ごとにピックアップアイテム1つの確率が上がります（★）。下のシーズン表がその期間の実際の確率です。</li>
+				<li>確率は小数第3位を四捨五入して表示しています。</li>
+			</ul>
+
+			<h2>シーズンがないとき</h2>
+			<h3>キャラ</h3>
+			<table>
+				<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+				<tr><td>炎術師</td><td>伝説</td><td>0.81%</td></tr>
+				<tr><td>鐘術師</td><td>伝説</td><td>0.81%</td></tr>
+				<tr><td>記録官</td><td>伝説</td><td>0.81%</td></tr>
+				<tr><td>魔法使い</td><td>エピック</td><td>21.68%</td></tr>
+				<tr><td>聖騎士</td><td>エピック</td><td>2.71%</td></tr>
+				<tr><td>暗殺者</td><td>エピック</td><td>2.71%</td></tr>
+				<tr><td>黒魔術師</td><td>エピック</td><td>2.71%</td></tr>
+				<tr><td>氷結術師</td><td>エピック</td><td>2.71%</td></tr>
+				<tr><td>剣士</td><td>レア</td><td>32.52%</td></tr>
+				<tr><td>騎士</td><td>レア</td><td>6.50%</td></tr>
+				<tr><td>狂戦士</td><td>レア</td><td>6.50%</td></tr>
+				<tr><td>槍騎士</td><td>レア</td><td>6.50%</td></tr>
+				<tr><td>司祭</td><td>レア</td><td>6.50%</td></tr>
+				<tr><td>ドルイド</td><td>レア</td><td>6.50%</td></tr>
+			</table>
+			<h3>武器</h3>
+			<table>
+				<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+				<tr><td>暁の聖剣</td><td>伝説</td><td>0.28%</td></tr>
+				<tr><td>裁きの聖槌</td><td>伝説</td><td>0.28%</td></tr>
+				<tr><td>セラフのワンド</td><td>伝説</td><td>0.28%</td></tr>
+				<tr><td>世界樹の枝</td><td>伝説</td><td>0.28%</td></tr>
+				<tr><td>黒曜石の大剣</td><td>エピック</td><td>7.08%</td></tr>
+				<tr><td>星明かりの杖</td><td>エピック</td><td>7.08%</td></tr>
+				<tr><td>憤怒の双刃斧</td><td>エピック</td><td>0.75%</td></tr>
+				<tr><td>竜騎士の槍</td><td>エピック</td><td>0.75%</td></tr>
+				<tr><td>影の牙</td><td>エピック</td><td>0.75%</td></tr>
+				<tr><td>虚無の笏</td><td>エピック</td><td>0.75%</td></tr>
+				<tr><td>氷河の心臓</td><td>エピック</td><td>0.75%</td></tr>
+				<tr><td>劫火の核</td><td>エピック</td><td>0.75%</td></tr>
+				<tr><td>王宮近衛剣</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>骨断ち</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>潮の三叉槍</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>太陽の槌</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>毒蛇のクリス</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>天使の笏</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>髑髏の杖</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>雪華の杖</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>花咲く杖</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>不死鳥の杖</td><td>レア</td><td>1.89%</td></tr>
+				<tr><td>訓練用の剣</td><td>ノーマル</td><td>16.51%</td></tr>
+				<tr><td>オークの杖</td><td>ノーマル</td><td>16.51%</td></tr>
+				<tr><td>騎士の長剣</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>手斧</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>鉄の槍</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>戦槌</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>短剣</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>聖水のワンド</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>闇の杖</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>氷のワンド</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>樫の枝</td><td>ノーマル</td><td>2.83%</td></tr>
+				<tr><td>火種の杖</td><td>ノーマル</td><td>2.83%</td></tr>
+			</table>
+			<h3>タワー素材</h3>
+			<table>
+				<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+				<tr><td>魔法水晶の台</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>嵐の石塔</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>水晶ビーム砲</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>会心のルーン</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>蜜蝋の台</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>紅蓮の台</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>絡み根の台</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>三日月の尖塔</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>金甲虫の塔</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>星座の観測塔</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>月星の光線器</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>太陽のプリズム</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>星の望遠鏡</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>枝雷のルーン</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>流星のルーン</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>渦のルーン</td><td>エピック</td><td>1.00%</td></tr>
+				<tr><td>オークの台</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>城壁石の台</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>炎の石塔</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>氷の石塔</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>クロスボウ砲塔</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>大砲砲塔</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>連鎖のルーン</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>爆発のルーン</td><td>レア</td><td>2.63%</td></tr>
+				<tr><td>青竹の台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>ふいごの台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>日時計の台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>錨綱の台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>紫晶の台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>歯車の台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>鯨骨の台</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>風の鐘楼</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>獅子の砦</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>珊瑚の水路</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>古木の櫓</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>ぜんまい塔</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>琥珀の灯塔</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>茨の塔</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>羽根風車</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>炎獅子の咆哮</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>真珠の巻貝</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>若葉の竜</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>時止めの針</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>蛍のレンズ</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>紅の蕾</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>翼のルーン</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>砂時計のルーン</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>待雪草のルーン</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>獣跡のルーン</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>三日月のルーン</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>夢蝶のルーン</td><td>レア</td><td>2.25%</td></tr>
+				<tr><td>山頂のルーン</td><td>レア</td><td>2.25%</td></tr>
+			</table>
+
+			<h2>シーズン</h2>
+			<details>
+				<summary><strong>収穫の月</strong> · 2026-10-20 ~ 2026-11-30</summary>
+				<h3>キャラ</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>炎術師</td><td>伝説</td><td>0.49%</td></tr>
+					<tr><td>鐘術師</td><td>伝説</td><td>0.49%</td></tr>
+					<tr><td>記録官</td><td>伝説</td><td>0.49%</td></tr>
+					<tr><td>魔法使い</td><td>エピック</td><td>13.14%</td></tr>
+					<tr><td>聖騎士</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>暗殺者</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>黒魔術師</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>氷結術師</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>★ 剣士</td><td>レア</td><td>59.11%</td></tr>
+					<tr><td>騎士</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>狂戦士</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>槍騎士</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>司祭</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>ドルイド</td><td>レア</td><td>3.94%</td></tr>
+				</table>
+				<h3>武器</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>暁の聖剣</td><td>伝説</td><td>0.21%</td></tr>
+					<tr><td>裁きの聖槌</td><td>伝説</td><td>0.21%</td></tr>
+					<tr><td>セラフのワンド</td><td>伝説</td><td>0.21%</td></tr>
+					<tr><td>世界樹の枝</td><td>伝説</td><td>0.21%</td></tr>
+					<tr><td>黒曜石の大剣</td><td>エピック</td><td>5.32%</td></tr>
+					<tr><td>星明かりの杖</td><td>エピック</td><td>5.32%</td></tr>
+					<tr><td>憤怒の双刃斧</td><td>エピック</td><td>0.57%</td></tr>
+					<tr><td>竜騎士の槍</td><td>エピック</td><td>0.57%</td></tr>
+					<tr><td>影の牙</td><td>エピック</td><td>0.57%</td></tr>
+					<tr><td>虚無の笏</td><td>エピック</td><td>0.57%</td></tr>
+					<tr><td>氷河の心臓</td><td>エピック</td><td>0.57%</td></tr>
+					<tr><td>劫火の核</td><td>エピック</td><td>0.57%</td></tr>
+					<tr><td>王宮近衛剣</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>骨断ち</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>潮の三叉槍</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>太陽の槌</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>毒蛇のクリス</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>天使の笏</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>髑髏の杖</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>雪華の杖</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>花咲く杖</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>不死鳥の杖</td><td>レア</td><td>1.42%</td></tr>
+					<tr><td>★ 訓練用の剣</td><td>ノーマル</td><td>37.23%</td></tr>
+					<tr><td>オークの杖</td><td>ノーマル</td><td>12.41%</td></tr>
+					<tr><td>騎士の長剣</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>手斧</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>鉄の槍</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>戦槌</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>短剣</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>聖水のワンド</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>闇の杖</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>氷のワンド</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>樫の枝</td><td>ノーマル</td><td>2.13%</td></tr>
+					<tr><td>火種の杖</td><td>ノーマル</td><td>2.13%</td></tr>
+				</table>
+				<h3>タワー素材</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>魔法水晶の台</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>嵐の石塔</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>水晶ビーム砲</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>会心のルーン</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>蜜蝋の台</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>紅蓮の台</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>絡み根の台</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>三日月の尖塔</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>金甲虫の塔</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>星座の観測塔</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>月星の光線器</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>太陽のプリズム</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>星の望遠鏡</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>枝雷のルーン</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>流星のルーン</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>渦のルーン</td><td>エピック</td><td>0.95%</td></tr>
+					<tr><td>★ オークの台</td><td>レア</td><td>7.48%</td></tr>
+					<tr><td>城壁石の台</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>炎の石塔</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>氷の石塔</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>クロスボウ砲塔</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>大砲砲塔</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>連鎖のルーン</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>爆発のルーン</td><td>レア</td><td>2.49%</td></tr>
+					<tr><td>青竹の台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>ふいごの台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>日時計の台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>錨綱の台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>紫晶の台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>歯車の台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>鯨骨の台</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>風の鐘楼</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>獅子の砦</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>珊瑚の水路</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>古木の櫓</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>ぜんまい塔</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>琥珀の灯塔</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>茨の塔</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>羽根風車</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>炎獅子の咆哮</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>真珠の巻貝</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>若葉の竜</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>時止めの針</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>蛍のレンズ</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>紅の蕾</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>翼のルーン</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>砂時計のルーン</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>待雪草のルーン</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>獣跡のルーン</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>三日月のルーン</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>夢蝶のルーン</td><td>レア</td><td>2.14%</td></tr>
+					<tr><td>山頂のルーン</td><td>レア</td><td>2.14%</td></tr>
+				</table>
+			</details>
+			<details>
+				<summary><strong>霜の祭典</strong> · 2026-12-01 ~ 2027-01-11</summary>
+				<h3>キャラ</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>炎術師</td><td>伝説</td><td>0.57%</td></tr>
+					<tr><td>鐘術師</td><td>伝説</td><td>0.57%</td></tr>
+					<tr><td>記録官</td><td>伝説</td><td>0.57%</td></tr>
+					<tr><td>★ 魔法使い</td><td>エピック</td><td>45.37%</td></tr>
+					<tr><td>聖騎士</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>暗殺者</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>黒魔術師</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>氷結術師</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>剣士</td><td>レア</td><td>22.68%</td></tr>
+					<tr><td>騎士</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>狂戦士</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>槍騎士</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>司祭</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>ドルイド</td><td>レア</td><td>4.54%</td></tr>
+				</table>
+				<h3>武器</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>暁の聖剣</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>裁きの聖槌</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>セラフのワンド</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>世界樹の枝</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>★ 星明かりの杖</td><td>エピック</td><td>18.60%</td></tr>
+					<tr><td>黒曜石の大剣</td><td>エピック</td><td>6.20%</td></tr>
+					<tr><td>憤怒の双刃斧</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>竜騎士の槍</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>影の牙</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>虚無の笏</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>氷河の心臓</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>劫火の核</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>王宮近衛剣</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>骨断ち</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>潮の三叉槍</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>太陽の槌</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>毒蛇のクリス</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>天使の笏</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>髑髏の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>雪華の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>花咲く杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>不死鳥の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>訓練用の剣</td><td>ノーマル</td><td>14.46%</td></tr>
+					<tr><td>オークの杖</td><td>ノーマル</td><td>14.46%</td></tr>
+					<tr><td>騎士の長剣</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>手斧</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>鉄の槍</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>戦槌</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>短剣</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>聖水のワンド</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>闇の杖</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>氷のワンド</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>樫の枝</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>火種の杖</td><td>ノーマル</td><td>2.48%</td></tr>
+				</table>
+				<h3>タワー素材</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>★ 魔法水晶の台</td><td>エピック</td><td>2.94%</td></tr>
+					<tr><td>嵐の石塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>水晶ビーム砲</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>会心のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>蜜蝋の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>紅蓮の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>絡み根の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>三日月の尖塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>金甲虫の塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>星座の観測塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>月星の光線器</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>太陽のプリズム</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>星の望遠鏡</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>枝雷のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>流星のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>渦のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>オークの台</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>城壁石の台</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>炎の石塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>氷の石塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>クロスボウ砲塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>大砲砲塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>連鎖のルーン</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>爆発のルーン</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>青竹の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>ふいごの台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>日時計の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>錨綱の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>紫晶の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>歯車の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>鯨骨の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>風の鐘楼</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>獅子の砦</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>珊瑚の水路</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>古木の櫓</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>ぜんまい塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>琥珀の灯塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>茨の塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>羽根風車</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>炎獅子の咆哮</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>真珠の巻貝</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>若葉の竜</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>時止めの針</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>蛍のレンズ</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>紅の蕾</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>翼のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>砂時計のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>待雪草のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>獣跡のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>三日月のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>夢蝶のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>山頂のルーン</td><td>レア</td><td>2.21%</td></tr>
+				</table>
+			</details>
+			<details>
+				<summary><strong>炎の鍛冶場</strong> · 2027-01-12 ~ 2027-02-22</summary>
+				<h3>キャラ</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>炎術師</td><td>伝説</td><td>0.49%</td></tr>
+					<tr><td>鐘術師</td><td>伝説</td><td>0.49%</td></tr>
+					<tr><td>記録官</td><td>伝説</td><td>0.49%</td></tr>
+					<tr><td>魔法使い</td><td>エピック</td><td>13.14%</td></tr>
+					<tr><td>聖騎士</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>暗殺者</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>黒魔術師</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>氷結術師</td><td>エピック</td><td>1.64%</td></tr>
+					<tr><td>★ 剣士</td><td>レア</td><td>59.11%</td></tr>
+					<tr><td>騎士</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>狂戦士</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>槍騎士</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>司祭</td><td>レア</td><td>3.94%</td></tr>
+					<tr><td>ドルイド</td><td>レア</td><td>3.94%</td></tr>
+				</table>
+				<h3>武器</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>暁の聖剣</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>裁きの聖槌</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>セラフのワンド</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>世界樹の枝</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>★ 黒曜石の大剣</td><td>エピック</td><td>18.60%</td></tr>
+					<tr><td>星明かりの杖</td><td>エピック</td><td>6.20%</td></tr>
+					<tr><td>憤怒の双刃斧</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>竜騎士の槍</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>影の牙</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>虚無の笏</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>氷河の心臓</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>劫火の核</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>王宮近衛剣</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>骨断ち</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>潮の三叉槍</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>太陽の槌</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>毒蛇のクリス</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>天使の笏</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>髑髏の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>雪華の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>花咲く杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>不死鳥の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>訓練用の剣</td><td>ノーマル</td><td>14.46%</td></tr>
+					<tr><td>オークの杖</td><td>ノーマル</td><td>14.46%</td></tr>
+					<tr><td>騎士の長剣</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>手斧</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>鉄の槍</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>戦槌</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>短剣</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>聖水のワンド</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>闇の杖</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>氷のワンド</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>樫の枝</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>火種の杖</td><td>ノーマル</td><td>2.48%</td></tr>
+				</table>
+				<h3>タワー素材</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>★ 会心のルーン</td><td>エピック</td><td>2.94%</td></tr>
+					<tr><td>魔法水晶の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>嵐の石塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>水晶ビーム砲</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>蜜蝋の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>紅蓮の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>絡み根の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>三日月の尖塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>金甲虫の塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>星座の観測塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>月星の光線器</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>太陽のプリズム</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>星の望遠鏡</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>枝雷のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>流星のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>渦のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>オークの台</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>城壁石の台</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>炎の石塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>氷の石塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>クロスボウ砲塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>大砲砲塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>連鎖のルーン</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>爆発のルーン</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>青竹の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>ふいごの台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>日時計の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>錨綱の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>紫晶の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>歯車の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>鯨骨の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>風の鐘楼</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>獅子の砦</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>珊瑚の水路</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>古木の櫓</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>ぜんまい塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>琥珀の灯塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>茨の塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>羽根風車</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>炎獅子の咆哮</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>真珠の巻貝</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>若葉の竜</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>時止めの針</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>蛍のレンズ</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>紅の蕾</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>翼のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>砂時計のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>待雪草のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>獣跡のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>三日月のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>夢蝶のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>山頂のルーン</td><td>レア</td><td>2.21%</td></tr>
+				</table>
+			</details>
+			<details>
+				<summary><strong>嵐の前線</strong> · 2027-02-23 ~ 2027-04-05</summary>
+				<h3>キャラ</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>炎術師</td><td>伝説</td><td>0.57%</td></tr>
+					<tr><td>鐘術師</td><td>伝説</td><td>0.57%</td></tr>
+					<tr><td>記録官</td><td>伝説</td><td>0.57%</td></tr>
+					<tr><td>★ 魔法使い</td><td>エピック</td><td>45.37%</td></tr>
+					<tr><td>聖騎士</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>暗殺者</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>黒魔術師</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>氷結術師</td><td>エピック</td><td>1.89%</td></tr>
+					<tr><td>剣士</td><td>レア</td><td>22.68%</td></tr>
+					<tr><td>騎士</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>狂戦士</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>槍騎士</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>司祭</td><td>レア</td><td>4.54%</td></tr>
+					<tr><td>ドルイド</td><td>レア</td><td>4.54%</td></tr>
+				</table>
+				<h3>武器</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>暁の聖剣</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>裁きの聖槌</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>セラフのワンド</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>世界樹の枝</td><td>伝説</td><td>0.25%</td></tr>
+					<tr><td>★ 星明かりの杖</td><td>エピック</td><td>18.60%</td></tr>
+					<tr><td>黒曜石の大剣</td><td>エピック</td><td>6.20%</td></tr>
+					<tr><td>憤怒の双刃斧</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>竜騎士の槍</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>影の牙</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>虚無の笏</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>氷河の心臓</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>劫火の核</td><td>エピック</td><td>0.66%</td></tr>
+					<tr><td>王宮近衛剣</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>骨断ち</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>潮の三叉槍</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>太陽の槌</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>毒蛇のクリス</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>天使の笏</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>髑髏の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>雪華の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>花咲く杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>不死鳥の杖</td><td>レア</td><td>1.65%</td></tr>
+					<tr><td>訓練用の剣</td><td>ノーマル</td><td>14.46%</td></tr>
+					<tr><td>オークの杖</td><td>ノーマル</td><td>14.46%</td></tr>
+					<tr><td>騎士の長剣</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>手斧</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>鉄の槍</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>戦槌</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>短剣</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>聖水のワンド</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>闇の杖</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>氷のワンド</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>樫の枝</td><td>ノーマル</td><td>2.48%</td></tr>
+					<tr><td>火種の杖</td><td>ノーマル</td><td>2.48%</td></tr>
+				</table>
+				<h3>タワー素材</h3>
+				<table>
+					<tr><th>アイテム</th><th>レアリティ</th><th>確率</th></tr>
+					<tr><td>★ 嵐の石塔</td><td>エピック</td><td>2.94%</td></tr>
+					<tr><td>魔法水晶の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>水晶ビーム砲</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>会心のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>蜜蝋の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>紅蓮の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>絡み根の台</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>三日月の尖塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>金甲虫の塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>星座の観測塔</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>月星の光線器</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>太陽のプリズム</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>星の望遠鏡</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>枝雷のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>流星のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>渦のルーン</td><td>エピック</td><td>0.98%</td></tr>
+					<tr><td>オークの台</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>城壁石の台</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>炎の石塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>氷の石塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>クロスボウ砲塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>大砲砲塔</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>連鎖のルーン</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>爆発のルーン</td><td>レア</td><td>2.57%</td></tr>
+					<tr><td>青竹の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>ふいごの台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>日時計の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>錨綱の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>紫晶の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>歯車の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>鯨骨の台</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>風の鐘楼</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>獅子の砦</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>珊瑚の水路</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>古木の櫓</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>ぜんまい塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>琥珀の灯塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>茨の塔</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>羽根風車</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>炎獅子の咆哮</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>真珠の巻貝</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>若葉の竜</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>時止めの針</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>蛍のレンズ</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>紅の蕾</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>翼のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>砂時計のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>待雪草のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>獣跡のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>三日月のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>夢蝶のルーン</td><td>レア</td><td>2.21%</td></tr>
+					<tr><td>山頂のルーン</td><td>レア</td><td>2.21%</td></tr>
+				</table>
+			</details>
+		</article>
+	</div>
+</main>
+
+<footer>
+	<div class="wrap">
+		<span>© 2026 5defense</span>
+		<nav>
+			<a href="/ja/">トップ</a>
+			<a href="/support/?lang=ja">サポート</a>
+			<a href="/terms/#ja">利用規約</a>
+			<a href="/refund/#ja">返金ポリシー</a>
+			<a href="/privacy/#ja">プライバシーポリシー</a>
+			<a href="/ja/rates/">確率情報</a>
+			<a href="/ja/tokushoho/">特定商取引法に基づく表記</a>
+		</nav>
+		<p class="biz">상호 사인포스트 · 대표자 오한빈 · 사업자등록번호 753-18-02714 · 통신판매업 신고 2026-경기안산-0170<br>[15441] 경기도 안산시 단원구 신촌1길 86, 202호 (초지동) · 전화 010-8216-9857 · <a href="mailto:hello@signpost.kr">hello@signpost.kr</a> · 호스팅 제공 Akamai</p>
+	</div>
+</footer>
+</body>
+</html>

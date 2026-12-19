@@ -56,6 +56,8 @@ cd web/landing && python3 -m http.server 8765      # → http://127.0.0.1:8765  
 | `img/og.jpg`(1200×630, 공유 그림) | 첫 화면 그림 + 로고 → `store/web_kv/build_og.py` |
 | `img/icon-*.png` | `art/app/raw/icon_square.png` → `tools/app_icon.py` (앱 아이콘과 같다: 머리말 · 휴대폰 홈 화면) |
 | `favicon.ico` · `img/favicon-96.png` | `art/app/raw/logo_pia.png` → `tools/app_icon.py` (브라우저 탭만 피아 로고) |
+| `en/` · `ja/` · `zh/` 첫 페이지 · `sitemap.xml` | `index.html` + `i18n/*.json` → `tools/web_pages.py` (검색 · AI 용, docs/WEB_LANDING.md 「검색」) |
+| `img/og-{en,ja,zh}.jpg` | 첫 화면 그림 + 그 언어 로고 → `store/web_kv/build_og.py` |
 | `img/shot-battle.jpg` · `shot-story.jpg` · `shot-tower.jpg` | `tools/verify/combat_shots` · `story_shots` 를 `--resolution 720x1280` 으로 찍은 `fight_2` · `story` · `tab_tower` |
 | `img/heroes/*` (공개한 용사만) | `art/collection/*` |
 | `fonts/*.woff2` (쓰는 글자만) | `art/fonts/Jua-Regular.ttf` · `art/fonts/web/*` → `tools/web_fonts.py` |

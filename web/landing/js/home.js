@@ -90,7 +90,7 @@
 		addEventListener("keydown", (e) => { if (e.key === "Escape" && !intro.classList.contains("done")) end(true); });
 		$(".intro-skip", intro).focus({ preventScroll: true });
 	} else kvIn();
-	$(".replay")?.addEventListener("click", () => { location.href = "/?replay=1"; });
+	$(".replay")?.addEventListener("click", () => { location.href = location.pathname + "?replay=1"; });
 
 	// ── 키 비주얼: 잉크 지도에서 색이 번진다 (css wash) · 마우스를 따라 그림이 아주 조금 움직인다
 	function kvIn() {

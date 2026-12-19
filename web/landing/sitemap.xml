@@ -1,9 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-	<url><loc>https://5defense.com/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+	<url><loc>https://5defense.com/</loc><lastmod>2026-12-19</lastmod>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://5defense.com/"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://5defense.com/en/"/>
+		<xhtml:link rel="alternate" hreflang="ja" href="https://5defense.com/ja/"/>
+		<xhtml:link rel="alternate" hreflang="zh-Hans" href="https://5defense.com/zh/"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://5defense.com/en/"/>
+	</url>
+	<url><loc>https://5defense.com/en/</loc><lastmod>2026-12-19</lastmod>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://5defense.com/"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://5defense.com/en/"/>
+		<xhtml:link rel="alternate" hreflang="ja" href="https://5defense.com/ja/"/>
+		<xhtml:link rel="alternate" hreflang="zh-Hans" href="https://5defense.com/zh/"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://5defense.com/en/"/>
+	</url>
+	<url><loc>https://5defense.com/ja/</loc><lastmod>2026-12-19</lastmod>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://5defense.com/"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://5defense.com/en/"/>
+		<xhtml:link rel="alternate" hreflang="ja" href="https://5defense.com/ja/"/>
+		<xhtml:link rel="alternate" hreflang="zh-Hans" href="https://5defense.com/zh/"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://5defense.com/en/"/>
+	</url>
+	<url><loc>https://5defense.com/zh/</loc><lastmod>2026-12-19</lastmod>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://5defense.com/"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://5defense.com/en/"/>
+		<xhtml:link rel="alternate" hreflang="ja" href="https://5defense.com/ja/"/>
+		<xhtml:link rel="alternate" hreflang="zh-Hans" href="https://5defense.com/zh/"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://5defense.com/en/"/>
+	</url>
 	<url><loc>https://5defense.com/support/</loc></url>
+	<url><loc>https://5defense.com/rates/</loc></url>
 	<url><loc>https://5defense.com/terms/</loc></url>
 	<url><loc>https://5defense.com/refund/</loc></url>
 	<url><loc>https://5defense.com/privacy/</loc></url>
-	<url><loc>https://5defense.com/rates/</loc></url>
+	<url><loc>https://5defense.com/ja/rates/</loc></url>
+	<url><loc>https://5defense.com/zh/rates/</loc></url>
+	<url><loc>https://5defense.com/zh-hant/rates/</loc></url>
+	<url><loc>https://5defense.com/ja/tokushoho/</loc></url>
 </urlset>

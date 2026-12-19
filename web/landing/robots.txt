@@ -1,3 +1,21 @@
+# 5분만 버텨! — 검색 엔진과 AI 답변(ChatGPT · Claude · Perplexity · Gemini · Copilot …)에 모두 열어 둔다
 User-agent: *
 Allow: /
+
+# AI 검색 · 답변 로봇 (이름을 적어 둬야 막힌 줄 아는 로봇이 있다)
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bingbot
+User-agent: Yeti
+User-agent: Daumoa
+Allow: /
+
 Sitemap: https://5defense.com/sitemap.xml
