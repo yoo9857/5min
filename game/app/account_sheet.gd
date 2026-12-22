@@ -1,4 +1,4 @@
-## 계정 창 (설정 창 [계정 연결 · 관리] · 처음 동의 창 [이전 계정 불러오기]): 양피지 판 위에
+## 계정 창 (설정 창 [계정 연결 · 관리] · 처음 동의 창 [이전 계정 불러오기]): 공통 설정 테두리 위에
 ##   지금 상태 — 게스트면 "앱을 지우거나 폰을 바꾸면 사라져요" 경고 / 연결된 로그인 (Apple · Google · 인계 코드)
 ##   로그인 연결 — 서버가 받고 이 기기에서 되는 것만 (SignIn.usable): [연결] / 연결됨 ✓ [해제] (마지막 수단이면 한 번 더 눌러야)
 ##   인계 코드 — [만들기] → 금테 판에 코드 + [복사] + "남에게 알려 주지 마세요" (코드는 만든 그때만 보인다)
@@ -12,7 +12,7 @@ signal notice_requested(text: String)
 ## 이 기기의 계정이 바뀌었다 (불러오기 · 합치기) → 로비를 새로 연다
 signal changed(notice: String)
 
-const PANEL_WIDTH := 660.0
+const Opt := preload("res://game/ui/option_skin.gd")
 const ROW_HEIGHT := 60.0
 const CODE_HEIGHT := 104.0
 const CARD_HEIGHT := 220.0
@@ -55,35 +55,21 @@ var _waiting := false
 var _switch_armed := false
 var _unlink_armed := ""
 var _ask := 0
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
-	color = Color(0, 0, 0, 0.62)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 10)
-	head.add_child(IconView.create("account", 44, UiTheme.GOLD_DARK))
-	head.add_child(UiTheme.panel_label(T.t("account.title"), UiTheme.HEADING_SIZE))
-	box.add_child(head)
+	var outer := Opt.mount(self, "account", T.t("account.title"))
+	var box := Opt.scroll(outer, 940)
+	_scroll = box.get_meta("scroll")
 	main_view = _build_main()
 	box.add_child(main_view)
 	choose_view = _build_choose()
 	choose_view.visible = false
 	box.add_child(choose_view)
-	close_button = UiTheme.button(T.t("settings.close"), 64)
-	close_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
+	close_button = get_meta("side_close")
+	close_button.pressed.disconnect(hide)
 	close_button.pressed.connect(close_sheet)
-	box.add_child(close_button)
 	_fill({})
 
 
@@ -95,6 +81,13 @@ func open() -> void:
 
 func close_sheet() -> void:
 	Backend.cancel_login()
+	if _waiting:
+		return
+	_ask += 1
+	code_edit.release_focus()
+	code_edit.text = ""
+	_code_label.text = ""
+	_code_plate.hide()
 	visible = false
 	shown_code = ""
 	conflict = {}
@@ -105,6 +98,7 @@ func close_sheet() -> void:
 func reload() -> void:
 	_ask += 1
 	var ask := _ask
+	_fill({})
 	_status.text = T.t("mail.loading")
 	Backend.account_info(func(result: Dictionary) -> void:
 		if ask != _ask:
@@ -147,11 +141,12 @@ func _code_length() -> int:
 
 func _build_main() -> VBoxContainer:
 	var view := VBoxContainer.new()
-	view.add_theme_constant_override("separation", 10)
-	_status = UiTheme.panel_label("", UiTheme.SMALL_SIZE + 1, "accent")
+	view.add_theme_constant_override("separation", 16)
+	var status_card := Opt.Plate.new(18)
+	_status = UiTheme.label("", UiTheme.SMALL_SIZE + 2, Color("fff2bb"))
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.custom_minimum_size.x = PANEL_WIDTH - 60.0
-	view.add_child(_status)
+	status_card.add_child(_status)
+	view.add_child(status_card)
 	_login_box = VBoxContainer.new()
 	_login_box.add_theme_constant_override("separation", 6)
 	_login_box.add_child(_section("account.section.login"))
@@ -168,7 +163,7 @@ func _build_main() -> VBoxContainer:
 	transfer.add_child(_code_plate)
 	_code_note = _note("")
 	transfer.add_child(_code_note)
-	make_code_button = UiTheme.button(T.t("account.make_code"), ROW_HEIGHT)
+	make_code_button = Opt.action(T.t("account.make_code"), ROW_HEIGHT)
 	make_code_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
 	make_code_button.pressed.connect(make_code)
 	transfer.add_child(make_code_button)
@@ -181,6 +176,8 @@ func _build_main() -> VBoxContainer:
 	row.add_theme_constant_override("separation", 10)
 	_load_box.add_child(row)
 	code_edit = LineEdit.new()
+	Opt.input(code_edit)
+	code_edit.accessibility_name = T.t("account.section.transfer")
 	code_edit.max_length = _code_length() + ceili(_code_length() / float(CODE_GROUP)) - 1
 	code_edit.placeholder_text = format_code("X".repeat(_code_length()))
 	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -189,9 +186,9 @@ func _build_main() -> VBoxContainer:
 	code_edit.text_changed.connect(_on_code_typed)
 	code_edit.text_submitted.connect(func(_t: String) -> void: load_code())
 	row.add_child(code_edit)
-	load_button = UiTheme.button(T.t("account.load"), ROW_HEIGHT)
+	load_button = Opt.action(T.t("account.load"), ROW_HEIGHT, true)
+	load_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	load_button.custom_minimum_size.x = 140
-	UiTheme.primary(load_button)
 	load_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
 	load_button.pressed.connect(load_code)
 	row.add_child(load_button)
@@ -201,9 +198,8 @@ func _build_main() -> VBoxContainer:
 
 
 func _build_code_plate() -> Control:
-	var plate := PanelContainer.new()
+	var plate := Opt.Plate.new(16)
 	plate.custom_minimum_size = Vector2(0, CODE_HEIGHT)
-	plate.add_theme_stylebox_override("panel", UiTheme.skin_or("tab_cell_active", UiTheme.box(Color(0.2, 0.15, 0.05, 0.95), UiTheme.GOLD, 3, 12, 16)))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	plate.add_child(line)
@@ -211,15 +207,17 @@ func _build_code_plate() -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_child(col)
-	var caption := UiTheme.label(T.t("account.code_caption"), UiTheme.SMALL_SIZE, RewardUi.ON_GOLD)
+	var caption := Opt.ink(T.t("account.code_caption"), UiTheme.SMALL_SIZE, true)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	col.add_child(caption)
 	_code_label = UiTheme.label("", UiTheme.FONT_SIZE + 4, Color.WHITE)
+	_code_label.add_theme_font_size_override("font_size", 25)
 	_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_code_label.add_theme_constant_override("outline_size", 8)
 	_code_label.add_theme_color_override("font_outline_color", Color(0.25, 0.12, 0.02))
 	col.add_child(_code_label)
-	copy_button = UiTheme.button(T.t("account.copy"), 64)
+	copy_button = Opt.action(T.t("account.copy"), 64)
+	copy_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	copy_button.custom_minimum_size = Vector2(120, 64)
 	copy_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	copy_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
@@ -231,7 +229,7 @@ func _build_code_plate() -> Control:
 func _build_choose() -> VBoxContainer:
 	var view := VBoxContainer.new()
 	view.add_theme_constant_override("separation", 10)
-	var title := UiTheme.panel_label(T.t("account.conflict.title"), UiTheme.FONT_SIZE, "accent")
+	var title := Opt.ink(T.t("account.conflict.title"), UiTheme.FONT_SIZE, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	view.add_child(title)
 	_cards = HBoxContainer.new()
@@ -239,16 +237,15 @@ func _build_choose() -> VBoxContainer:
 	view.add_child(_cards)
 	_choose_note = _note("")
 	view.add_child(_choose_note)
-	merge_button = UiTheme.button(T.t("account.merge"), ACTION_HEIGHT)
-	UiTheme.primary(merge_button)
+	merge_button = Opt.action(T.t("account.merge"), ACTION_HEIGHT, true)
 	merge_button.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
 	merge_button.pressed.connect(choose_merge)
 	view.add_child(merge_button)
-	switch_button = UiTheme.button("", ACTION_HEIGHT)
+	switch_button = Opt.action("", ACTION_HEIGHT)
 	switch_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
 	switch_button.pressed.connect(choose_switch)
 	view.add_child(switch_button)
-	cancel_button = UiTheme.button(T.t("account.cancel"), ROW_HEIGHT)
+	cancel_button = Opt.action(T.t("account.cancel"), ROW_HEIGHT)
 	cancel_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
 	cancel_button.pressed.connect(cancel_choice)
 	view.add_child(cancel_button)
@@ -256,32 +253,36 @@ func _build_choose() -> VBoxContainer:
 
 
 func _section(key: String) -> Label:
-	var title := UiTheme.panel_label(T.t(key), UiTheme.SMALL_SIZE, "accent")
+	var title := Opt.ink(T.t(key), 25, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return title
 
 
 func _note(text: String) -> Label:
-	var label := UiTheme.panel_label(text, UiTheme.SMALL_SIZE - 1, "dim")
+	var label := Opt.ink(text, UiTheme.SMALL_SIZE)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = PANEL_WIDTH - 60.0
 	return label
 
 
 ## 계정 정보를 화면에 (a = {} 이면 서버 없이: 안내 한 줄만)
+static func summary(a: Dictionary) -> String:
+	var names: Array[String] = []
+	for p: Variant in a.get("providers", []):
+		names.append(provider_name(str(p)))
+	if bool(a.get("transfer_code", false)):
+		names.append(provider_name("transfer"))
+	return T.t("account.guest") if bool(a.get("guest", true)) else T.t("account.linked", [" · ".join(names)])
+
+
 func _fill(a: Dictionary) -> void:
 	account = a
 	var online := not a.is_empty()
 	for part: Control in _online_parts:
 		part.visible = online
 	var providers: Array = a.get("providers", [])
-	var names: Array[String] = []
-	for p: Variant in providers:
-		names.append(provider_name(str(p)))
-	if bool(a.get("transfer_code", false)):
-		names.append(provider_name("transfer"))
-	_status.text = "" if not online else (T.t("account.guest") if bool(a.get("guest", true)) else T.t("account.linked", [" · ".join(names)]))
+	_status.text = summary(a) if online else ""
+	_unlink_armed = ""
 	for child: Node in _login_rows.get_children():
 		child.queue_free()
 		_login_rows.remove_child(child)
@@ -299,12 +300,12 @@ func _fill(a: Dictionary) -> void:
 
 
 func _login_row(provider: String, linked: bool) -> Control:
-	var row := PanelContainer.new()
-	row.add_theme_stylebox_override("panel", UiTheme.skin_or("tab_cell", UiTheme.box(Color(0.12, 0.13, 0.3, 0.95), UiTheme.PANEL_EDGE, 2, 8, 12)))
+	var row := Opt.Plate.new(12)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 10)
 	row.add_child(line)
-	var label := UiTheme.label(provider_name(provider), UiTheme.FONT_SIZE - 2, UiTheme.TEXT)
+	var label := Opt.ink(provider_name(provider), UiTheme.FONT_SIZE - 2)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)
@@ -315,11 +316,10 @@ func _login_row(provider: String, linked: bool) -> Control:
 		tag.add_child(UiTheme.label(T.t("account.linked_tag"), UiTheme.SMALL_SIZE, UiTheme.TEXT))
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(tag)
-	var button := UiTheme.button(T.t("account.unlink") if linked else T.t("account.link"), ROW_HEIGHT - 8.0)
+	var button := Opt.action(T.t("account.unlink") if linked else T.t("account.link"), ROW_HEIGHT, not linked)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.custom_minimum_size.x = 130
 	button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 1)
-	if not linked:
-		UiTheme.primary(button)
 	button.pressed.connect(unlink.bind(provider) if linked else link.bind(provider))
 	line.add_child(button)
 	provider_buttons[provider] = button
@@ -328,6 +328,7 @@ func _login_row(provider: String, linked: bool) -> Control:
 
 func _set_waiting(on: bool) -> void:
 	_waiting = on
+	close_button.disabled = on
 	for button: Variant in provider_buttons.values():
 		(button as Button).disabled = on
 	for button: Button in [make_code_button, load_button, merge_button, switch_button, cancel_button]:
@@ -339,6 +340,7 @@ func link(provider: String) -> void:
 	if _waiting:
 		return
 	_set_waiting(true)
+	close_button.disabled = false
 	if SignIn.web(provider):
 		notice_requested.emit(T.t("account.web_wait", [provider_name(provider)]))
 	Backend.link_account(provider, _on_outcome.bind(provider))
@@ -444,6 +446,7 @@ func show_conflict(c: Dictionary) -> void:
 	main_view.visible = false
 	choose_view.visible = true
 	close_button.visible = false
+	_scroll.scroll_vertical = 0
 	for child: Node in _cards.get_children():
 		child.queue_free()
 		_cards.remove_child(child)
@@ -466,10 +469,9 @@ func show_conflict(c: Dictionary) -> void:
 
 
 func _card(caption: String, s: Dictionary) -> Control:
-	var card := PanelContainer.new()
+	var card := Opt.Plate.new(14)
 	card.custom_minimum_size = Vector2(0, CARD_HEIGHT)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", UiTheme.skin_or("tab_cell", UiTheme.box(Color(0.12, 0.13, 0.3, 0.95), UiTheme.PANEL_EDGE, 3, 8, 14)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	card.add_child(col)
@@ -482,6 +484,7 @@ func _card(caption: String, s: Dictionary) -> Control:
 	for line: String in [T.t("account.summary.stars", [int(s.get("stars", 0))]), T.t("account.summary.heroes", [int(s.get("heroes", 0))]),
 			T.t("account.summary.gems", [int(s.get("gems", 0))]), T.t("account.summary.last", [str(s.get("last_seen", ""))])]:
 		var label := UiTheme.label(line, UiTheme.SMALL_SIZE, UiTheme.TEXT)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(label)
 	if bool(s.get("paid", false)):
@@ -510,10 +513,12 @@ func choose_switch() -> void:
 
 
 func cancel_choice() -> void:
-	_show_main()
+	if not _waiting:
+		_show_main()
 
 
 func _show_main() -> void:
+	_scroll.scroll_vertical = 0
 	conflict = {}
 	_switch_armed = false
 	choose_view.visible = false

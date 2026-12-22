@@ -269,7 +269,7 @@ def lint_anim_events():
                 report(meta_path, 1, "anim-event", f"'{name}' durations {len(a['durations'])}개 ≠ 프레임 {n}개")
 
 
-def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait):
+def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait, drawn=False):
     """모든 방향에 독립된 8칸이 있어야 한다. 대기·공격은 같은 몸에 다른 손 각도를 쓸 수 있다."""
     atlas = sheet.get("atlas", {})
     cols = 11 if portrait else 8
@@ -323,7 +323,7 @@ def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait):
             if (len(idle) != 1 or cells.get(str(idle[0])) != base or
                     anims.get("pose", {}).get("frames") != [0] or
                     len(hits) != 5 or attack.get("hit") != 2 or attack.get("loop", True) or
-                    [cells.get(str(n)) for n in hits] != [base+9, base+9, base+10, base+10, base+9]):
+                    [cells.get(str(n)) for n in hits] != [base+9, base+9, base+10, base+10, base if drawn else base+9]):
                 fail(f"{d} 대기 또는 공격 칸과 타격 시점 오류")
 
 
@@ -409,14 +409,19 @@ def lint_hero_rigs():
             if not (body_dir / h.get("file", "")).is_file():
                 report(rig_path, 1, "hero-rig", f"'{cls}' 대표 머리 '{variant}' 그림 {h.get('file')} 없음 → {fix}")
         if cls in rig_sources.MOTION_HEROES:
-            expected = {"frame_00.png", "head_neutral.png", "weapon.png", "directions.png", "sleeve.png", "glove.png"}
+            drawn = bool(rig.get("drawn_arms"))  # 팔을 자르지 않고 그린 그대로 쓰는 용사 (hero_motion/drawn.cjs)
+            expected = {"frame_00.png", "head_neutral.png", "weapon.png", "directions.png"} | (set() if drawn else {"sleeve.png", "glove.png"})
             if (rig.get("source") != f"portraits/{cls}.png" or
                     {p.name for p in body_dir.glob("*.png")} != expected or set(heads) != {"neutral"} or
                     rig.get("held", {}).get("portrait_weapon") != f"res://art/sprites/portrait_motion/{cls}/weapon.png" or
                     any(len(rig.get("anchors", {}).get(p, [])) != 2 for p in ("grip", "neck"))):
                 report(rig_path, 1, "hero-rig", f"'{cls}' 전신 원화의 몸·머리·무기 연결 오류 → {fix}")
-            _lint_motion_atlas(cls, meta_path, meta, frames, rig_sources.RUN_DIRS, True)
-            _lint_arm(cls, body_dir, rig.get("arm", {}), anims, frames, anims)
+            _lint_motion_atlas(cls, meta_path, meta, frames, rig_sources.RUN_DIRS, True, drawn)
+            if drawn:
+                if "arm" in rig or any("shoulder" in f for f in frames.values()):
+                    report(rig_path, 1, "hero-rig", f"'{cls}' 팔을 그린 그대로 쓰는 용사에 잘라 낸 팔 관절이 남음 → {fix}")
+            else:
+                _lint_arm(cls, body_dir, rig.get("arm", {}), anims, frames, anims)
         elif cls in ("mage", "swordsman"):
             stride_path = body_dir / "stride.json"
             try:
@@ -652,7 +657,7 @@ def lint_file_size():
 
 ## 전투에서 3D 판으로만 그리는 그림: 그래픽 카드에 압축해 올린다 (compress/mode=2 = VRAM 압축, high_quality = PC BPTC · 폰 ASTC 4x4).
 ## 무손실로 두면 메모리를 4배 쓴다 (전투 텍스처 193 → 107MB, docs/PERFORMANCE.md). 화면(2D) 그림인 초상 · 움직이는 초상과 원본(raw)은 뺀다.
-BATTLE_VRAM_SKIP = {"raw", "portraits", "portrait_motion"}
+BATTLE_VRAM_SKIP = {"raw", "portraits"}
 BATTLE_VRAM_EXTRA = ["art/terrain/landmarks/arcana.png.import", "art/terrain/landmarks/relics.png.import"]
 
 
@@ -667,6 +672,108 @@ def lint_battle_vram():
             report(imp, 1, "battle-vram",
                    "전투 3D 그림은 VRAM 압축으로 가져온다: .import 에서 compress/mode=2 · compress/high_quality=true 로 바꾸고 "
                    "godot --headless --path . --import (새 그림은 기본이 무손실이라 4배 메모리). docs/PERFORMANCE.md")
+
+
+## 화면(2D) · 전장 장식 그림 중 큰 것은 손실 WebP 로 가져온다 (compress/mode=1, lossy_quality 0.9 이상). 무손실(mode=0)은 JPG 까지 다시
+## 크게 저장해, 2026-12-17 APK 그림 194MB 중 89MB 가 무손실이었다 → Google Play 기본 모듈 다운로드 상한 200MB 를 넘는다.
+## 품질 0.92 에서 가장 나쁜 그림도 2~3배 확대해야 차이가 보인다 (docs/PERFORMANCE.md §4). 메모리는 같다 (화면에 올릴 때 푼다).
+## 빼는 것: UI 틀 · 아이콘(가장자리가 또렷해야), 바닥 섞기 데이터(splat — 색이 아니다), 픽셀을 그대로 비교하는 초상(테스트 「원화」), 내보내지 않는 원본.
+SCREEN_LOSSY_MIN = 100_000
+SCREEN_LOSSY_SKIP = ("art/ui/", "art/sprites/portraits/", "art/build/")
+
+
+def lint_screen_lossy():
+    for imp in sorted((ROOT / "art").rglob("*.import")):
+        rel = imp.relative_to(ROOT).as_posix()
+        src = imp.with_suffix("")
+        if (rel.startswith(SCREEN_LOSSY_SKIP) or "/raw/" in rel or "/splat" in rel or src.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp")
+                or re.match(r"art/map/[^/]+/guide\.png", rel) or not src.exists() or src.stat().st_size < SCREEN_LOSSY_MIN):
+            continue
+        text = imp.read_text(encoding="utf-8")
+        if "compress/mode=0" in text:
+            report(imp, 1, "screen-lossy",
+                   f"{src.stat().st_size // 1000}KB 그림을 무손실로 가져옴 → .import 에서 compress/mode=1 · compress/lossy_quality=0.92 로 바꾸고 "
+                   "godot --headless --path . --import (APK 크기: Google Play 기본 모듈 200MB 상한, docs/PERFORMANCE.md)")
+
+
+def lint_string_newline():
+    """GDScript 의 따옴표 하나짜리 문자열("..." · '...')이 줄을 넘어가면 잡는다. 셸 heredoc 으로 .gd 를 고치면 "\\n" 이 진짜 줄바꿈으로
+    바뀌어 들어가는데, 컴파일은 되므로 눈에 안 띈다 (2026-12-17 하루에 세 번: 테스트 두 곳 · 검증 도구). 여러 줄 글은 \"\"\" 를 쓴다."""
+    for f in sorted([*GAME.rglob("*.gd"), *(ROOT / "core").rglob("*.gd"), *(ROOT / "tests").rglob("*.gd"), *(ROOT / "tools").rglob("*.gd")]):
+        triple = False
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            quote = ""
+            i = 0
+            while i < len(line):
+                ch = line[i]
+                if triple:
+                    if line.startswith('"""', i):
+                        triple = False
+                        i += 3
+                        continue
+                elif quote:
+                    if ch == "\\":
+                        i += 2
+                        continue
+                    if ch == quote:
+                        quote = ""
+                elif line.startswith('"""', i):
+                    triple = True
+                    i += 3
+                    continue
+                elif ch in "\"'":
+                    quote = ch
+                elif ch == "#":
+                    break
+                i += 1
+            if quote:
+                report(f, n, "string-newline",
+                       "문자열이 이 줄에서 닫히지 않는다 — \\n 이 진짜 줄바꿈으로 들어갔을 가능성이 크다 (셸 heredoc). Edit 로 \"\\n\" 을 쓰거나 여러 줄 글은 \"\"\" 로")
+
+
+def lint_shader_float_eq():
+    """조각(fragment) 셰이더에서 보간된 값을 실수 리터럴과 == / != 로 비교하면, 꼭짓점마다 같은 수를 넣어도 삼각형 안에서
+    6.9999995 처럼 어긋나 픽셀마다 참 · 거짓이 갈리고 카메라가 움직이면 자글거린다 (2026-12-16 랜드마크 빛 웅덩이)."""
+    cmp = re.compile(r"[=!]=\s*-?\d+\.\d*|\d+\.\d*\s*[=!]=")
+    for f in sorted([*GAME.rglob("*.gdshader"), *GAME.rglob("*.gdshaderinc")]):
+        depth = 0
+        inside = False
+        for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            line = raw.split("//", 1)[0]
+            if not inside and re.match(r"\s*void\s+fragment\s*\(", line):
+                inside, depth = True, 0
+            if inside:
+                if cmp.search(line):
+                    report(f, n, "shader-float-eq",
+                           "fragment 에서 실수를 == / != 로 비교함 — 보간된 값은 정확히 같지 않다. round() 한 뒤 비교하거나 범위(< 0.5)로.")
+                depth += line.count("{") - line.count("}")
+                if depth <= 0 and "}" in line:
+                    inside = False
+
+
+def _export_excludes() -> list:
+    """export_presets.cfg 의 모든 exclude_filter 무늬 (Godot 처럼 * 는 / 까지 맞는다 = fnmatch)."""
+    pats = []
+    for m in re.finditer(r'^exclude_filter="([^"]*)"', (ROOT / "export_presets.cfg").read_text(encoding="utf-8"), re.M):
+        pats += [p.strip() for p in m.group(1).split(",") if p.strip()]
+    return pats
+
+
+def lint_export_excludes():
+    """폰 · 아이폰 내보내기에서 빼는 파일(원본 그림 raw · 지도 guide · tools …)을 실행 코드 · 데이터가 부르면, PC 에서는 되고 폰에서만 조용히 빠진다."""
+    import fnmatch
+    pats = _export_excludes()
+    files = [f for d in ("game", "core", "scenes") for ext in ("*.gd", "*.tscn", "*.tres") for f in (ROOT / d).rglob(ext)]
+    files += list((ROOT / "data/config").rglob("*.json"))
+    for f in files:
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            for m in re.finditer(r"res://([\w./\-]+)", line):
+                path = m.group(1)
+                hit = next((p for p in pats if fnmatch.fnmatchcase(path, p)), None)
+                if hit:
+                    report(f, n, "export-exclude",
+                           f"'res://{path}' 는 내보내기에서 빠지는 무늬 '{hit}' 에 걸려 폰 빌드에 없다 → 게임이 쓰는 파일은 raw · guide 밖에 두거나 "
+                           "export_presets.cfg 의 exclude_filter 를 고친다.")
 
 
 def lint_skill_art():
@@ -766,13 +873,93 @@ def lint_music():
         imp = out_dir / f"{name}.ogg.import"
         if imp.exists() and "loop=true" not in imp.read_text(encoding="utf-8"):
             report(imp, 1, "music", f"'{name}' 이 반복하지 않는다 (loop=true · loop_offset 은 gen_music_eleven.py 가 쓴다)")
-    for kind in ("scenes", "events"):
-        for key, name in spec.get(kind, {}).items():
-            if name and name not in tracks:
-                report(spec_path, 1, "music", f"{kind}.{key} 의 곡 '{name}' 이 tracks 에 없다")
+    known = {"chapters": _csv_ids(ROOT / "data/source/chapters.csv"), "boss_stages": _csv_ids(ROOT / "data/source/stages.csv")}
+    for kind in ("scenes", "events", "chapters", "boss_stages"):
+        for key, names in spec.get(kind, {}).items():
+            if isinstance(names, list) and kind in ("events", "boss_stages"):
+                report(spec_path, 1, "music", f"{kind}.{key} 는 곡 하나(글자)여야 한다 — 배열은 scenes · chapters 만 (MusicPlayer 가 번갈아 튼다)")
+                continue
+            if kind in known and key not in known[kind]:
+                report(spec_path, 1, "music", f"{kind}.{key} 가 {'chapters' if kind == 'chapters' else 'stages'}.csv 에 없다 (오타면 그 곡이 조용히 안 난다)")
+            for name in names if isinstance(names, list) else [names]:
+                if name and name not in tracks:
+                    report(spec_path, 1, "music", f"{kind}.{key} 의 곡 '{name}' 이 tracks 에 없다")
     for ogg in out_dir.glob("*.ogg") if out_dir.exists() else []:
         if ogg.stem not in tracks:
             report(ogg, 1, "music", "배경음악 목록에 없는 파일. 목록에 넣거나 지워라.")
+    prompts = json.loads((ROOT / "art/audio/music_prompts.json").read_text(encoding="utf-8")).get("tracks", {})
+    called = {n for kind in ("scenes", "events", "chapters", "boss_stages") for v in spec.get(kind, {}).values() for n in (v if isinstance(v, list) else [v])}
+    free = sorted(n for n in called if prompts.get(n, {}).get("license") == "suno_free_noncommercial")
+    if free:
+        print(f"참고: 게임에서 트는 Suno 무료 계정 곡 {len(free)}개 ({' · '.join(free)}) — 상업 사용 불가, 출시 전에 교체 (docs/LAUNCH.md 5-5)")
+
+
+def _csv_ids(path):
+    rows = path.read_text(encoding="utf-8-sig").splitlines()[1:]
+    return {r.split(",", 1)[0] for r in rows if r and not r.startswith("#")}
+
+
+## 첫 화면 전에 읽히는 코드(자동 로드 + 첫 장면)는 가볍게: 여기서 클래스 이름 하나가 화면 · 전투를 부르면 그 그림 · 셰이더 수백 개가
+## 별자리 로딩 화면보다 먼저 줄줄이 읽혀, 실행 직후 멈춘 그림만 10초 넘게 보였다 (2026-12-21, docs/PERFORMANCE.md "첫 화면").
+BOOT_HEAVY = {"game/battle/battle.gd": "전투", "game/app/lobby.gd": "로비", "game/entities/player.gd": "용사", "game/app/pages/weapon_page.gd": "무기 창"}
+BOOT_RES_LIMIT = 70
+
+
+def _gd_graph():
+    names = {}
+    for f in gd_files(CORE, GAME):
+        m = re.search(r"^class_name\s+(\w+)", f.read_text(encoding="utf-8"), re.M)
+        if m:
+            names[m.group(1)] = f.relative_to(ROOT).as_posix()
+    edges = {}
+    def deps(rel):
+        if rel in edges:
+            return edges[rel]
+        out = {}
+        path = ROOT / rel
+        if rel.endswith(".gd") and path.exists():
+            for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for target in re.findall(r'(?:preload|extends)\s*\(?\s*"res://([^"]+)"', raw):
+                    out.setdefault(target, n)
+                code = code_part(raw).split("#", 1)[0]
+                for word in set(re.findall(r"\b[A-Z]\w+\b", code)):
+                    if word in names and names[word] != rel:
+                        out.setdefault(names[word], n)
+        edges[rel] = out
+        return out
+    return deps
+
+
+def lint_boot_light():
+    project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    roots = re.findall(r'^\w+="\*?res://([^"]+\.gd)"', project.split("[autoload]", 1)[1].split("\n[", 1)[0], re.M)
+    main = re.search(r'run/main_scene="res://([^"]+)"', project)
+    if main:
+        roots += re.findall(r'path="res://([^"]+\.gd)"', (ROOT / main.group(1)).read_text(encoding="utf-8"))
+    deps = _gd_graph()
+    parent = {r: None for r in roots}
+    queue = list(roots)
+    while queue:
+        rel = queue.pop()
+        for target in deps(rel):
+            if target not in parent:
+                parent[target] = rel
+                if target.endswith(".gd"):
+                    queue.append(target)
+    def chain(rel):
+        out = []
+        while rel is not None:
+            out.append(rel.rsplit("/", 1)[-1])
+            rel = parent[rel]
+        return " ← ".join(out)
+    for heavy, label in BOOT_HEAVY.items():
+        if heavy in parent:
+            first = parent[heavy]
+            report(ROOT / first, deps(first)[heavy], "boot-light",
+                   f"첫 화면 전에 {label}({heavy.rsplit('/', 1)[-1]}) 이 통째로 읽힌다: {chain(heavy)}. 이름 대신 가벼운 클래스로 옮기거나 쓸 때 load() 로 (docs/PERFORMANCE.md \"첫 화면\")")
+    loaded = [r for r in parent if not r.endswith(".gd")]
+    if len(loaded) > BOOT_RES_LIMIT:
+        report(ROOT / "project.godot", 1, "boot-light", f"첫 화면 전에 그림 · 셰이더 {len(loaded)}개를 읽는다 (상한 {BOOT_RES_LIMIT}) — 자동 로드 · boot 에서 이어지는 preload 를 줄인다")
 
 
 def main():
@@ -796,7 +983,12 @@ def main():
     lint_server_boundary()
     lint_file_size()
     lint_battle_vram()
+    lint_screen_lossy()
+    lint_export_excludes()
+    lint_shader_float_eq()
+    lint_string_newline()
     lint_skill_art()
+    lint_boot_light()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

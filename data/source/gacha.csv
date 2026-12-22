@@ -30,6 +30,8 @@ character,warlock,epic,5
 character,frost_witch,epic,5
 character,druid,rare,12
 character,pyromancer,legend,1.5
+character,bellkeeper,legend,1.5
+character,archivist,legend,1.5
 weapon,knight_sword,common,6
 weapon,royal_blade,rare,4
 weapon,dawn_saber,legend,0.6
@@ -60,6 +62,8 @@ weapon,world_tree,legend,0.6
 weapon,ember_staff,common,6
 weapon,phoenix_staff,rare,4
 weapon,inferno_core,epic,1.6
+weapon,inkpot_wand,rare,4
+weapon,inkcloud_brush,epic,1.6
 part,base_bamboo,rare,9
 part,base_bellows,rare,9
 part,base_sundial,rare,9

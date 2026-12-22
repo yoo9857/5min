@@ -6,6 +6,7 @@
                                                             #   + 듣기 art/build/music_review/index.html (이음매를 두 번 지나는 미리듣기)
 
 구간은 마디 단위로 짠다 (bpm · bar_beats · sections[].bars). 반복은 loop.from_bar 부터 loop.bars 마디 (잰 빠르기의 딱 그 마디 수 → 박이 안 밀린다).
+다른 곳에서 만든 곡 ("source": "suno", 원본을 raw/music/<곡>_1.mp3 로 둔다)은 만들지 않고 다듬기만 한다: 반복 시작은 loop.start_sec (잰 초, 마디 경계가 0 초에 안 맞아서).
 이음매를 '같은 음악 ↔ 같은 음악' 사이에 둔다: 곡 끝에 턴어라운드 → 주제 A 를 한 번 더 넣고 (from_bar 의 주제 A 와 같은 것), 반복 끝(= 둘째 주제 A 시작)
 뒤 BLEND_BARS 마디를 첫 주제 A 로 서서히 바꿔 굽는다 → 턴어라운드 → 주제 A 는 녹음된 그대로, 이어 붙인 곳은 같은 선율끼리 겹쳐 티가 안 난다.
 Godot 은 파일 끝에서 loop_offset (= 반복 시작 + BLEND_BARS) 로 뛴다. 시작 자리는 이름상 자리 ± SEARCH_SEC 에서 두 주제 A 의 소리 모양이 가장 닮은 곳.
@@ -100,6 +101,9 @@ def generate(names: list, force: bool) -> int:
     formats = list(FORMATS)
     try:
         for name in names:
+            if s["tracks"][name].get("source", "eleven") != "eleven":
+                print(f"건너뜀 {name}: {s['tracks'][name]['source']} 에서 만든 곡 (다듬기만)")
+                continue
             if force and takes_of(name):
                 keep = RAW / "old" / time.strftime("%Y%m%d_%H%M%S")
                 keep.mkdir(parents=True, exist_ok=True)
@@ -192,7 +196,7 @@ def find_loop(x: np.ndarray, t: dict) -> tuple[int, int, float, float]:
     span = int(round(int(loop["bars"]) * bar * per))
     look = int(round(MATCH_BARS * bar * per))
     tail = int(round(BLEND_BARS * bar * per))
-    mid = int(round(int(loop["from_bar"]) * bar * per))
+    mid = int(round((float(loop["start_sec"]) if "start_sec" in loop else int(loop["from_bar"]) * bar) * per))
     reach = int(SEARCH_SEC * per)
     best = (-1.0, 0)
     for s_i in range(max(0, mid - reach), mid + reach + 1):
@@ -302,7 +306,7 @@ def main() -> None:
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
     s = spec()
-    names = a.names or list(s["tracks"])
+    names = a.names or [n for n, t in s["tracks"].items() if t.get("source", "eleven") == "eleven"]
     unknown = [n for n in names if n not in s["tracks"]]
     if unknown:
         sys.exit(f"지시문에 없는 곡: {unknown}")

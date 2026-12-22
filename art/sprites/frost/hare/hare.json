@@ -1,0 +1,173 @@
+{
+	"anims": {
+		"attack": {
+			"fps": 9,
+			"frames": [
+				18,
+				2,
+				0
+			],
+			"loop": false
+		},
+		"attack_down": {
+			"durations": [
+				1.32,
+				0.78,
+				0.9
+			],
+			"fps": 10,
+			"frames": [
+				19,
+				23,
+				6
+			],
+			"hit": 0,
+			"loop": false
+		},
+		"attack_side": {
+			"durations": [
+				1.32,
+				0.78,
+				0.9
+			],
+			"fps": 10,
+			"frames": [
+				18,
+				2,
+				0
+			],
+			"hit": 0,
+			"loop": false
+		},
+		"attack_up": {
+			"durations": [
+				1.32,
+				0.78,
+				0.9
+			],
+			"fps": 10,
+			"frames": [
+				20,
+				14,
+				12
+			],
+			"hit": 0,
+			"loop": false
+		},
+		"idle": {
+			"fps": 8,
+			"frames": [
+				0
+			],
+			"loop": true
+		},
+		"idle_down": {
+			"fps": 8,
+			"frames": [
+				6
+			],
+			"loop": true
+		},
+		"idle_side": {
+			"fps": 8,
+			"frames": [
+				0
+			],
+			"loop": true
+		},
+		"idle_up": {
+			"fps": 8,
+			"frames": [
+				12
+			],
+			"loop": true
+		},
+		"load_down": {
+			"fps": 14,
+			"frames": [
+				21,
+				22
+			],
+			"loop": false
+		},
+		"walk_down": {
+			"fps": 10,
+			"frames": [
+				6,
+				7,
+				8,
+				9,
+				10,
+				11
+			],
+			"loop": true
+		},
+		"walk_side": {
+			"fps": 10,
+			"frames": [
+				0,
+				1,
+				2,
+				3,
+				4,
+				5
+			],
+			"loop": true
+		},
+		"walk_up": {
+			"fps": 10,
+			"frames": [
+				12,
+				13,
+				14,
+				15,
+				16,
+				17
+			],
+			"loop": true
+		}
+	},
+	"atlas": {
+		"cell": [
+			212,
+			192
+		],
+		"cells": {
+			"0": 0,
+			"1": 1,
+			"10": 10,
+			"11": 11,
+			"12": 12,
+			"13": 13,
+			"14": 14,
+			"15": 15,
+			"16": 16,
+			"17": 17,
+			"18": 18,
+			"19": 19,
+			"2": 2,
+			"20": 20,
+			"21": 21,
+			"22": 22,
+			"23": 23,
+			"3": 3,
+			"4": 4,
+			"5": 5,
+			"6": 6,
+			"7": 7,
+			"8": 8,
+			"9": 9
+		},
+		"columns": 4,
+		"file": "moves.png"
+	},
+	"frame_count": 24,
+	"frame_h": 192,
+	"frame_w": 212,
+	"name": "hare",
+	"pad": [
+		0,
+		34
+	],
+	"pivot": "bottom_center"
+}

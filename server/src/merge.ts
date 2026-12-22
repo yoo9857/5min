@@ -38,7 +38,8 @@ export async function accountFacts(q: Queryable, playerId: string): Promise<Acco
 			        (SELECT count(*)::int FROM purchases WHERE player_id = $1 AND pay = 'krw') AS paid,
 			        (SELECT count(*)::int FROM purchases WHERE player_id = $1) AS bought,
 			        (SELECT count(*)::int FROM inventory WHERE player_id = $1) AS inv,
-			        COALESCE((SELECT plays FROM stats WHERE player_id = $1), 0)::int AS plays`,
+			        (COALESCE((SELECT plays FROM stats WHERE player_id = $1), 0)
+			         + COALESCE((SELECT sum(plays) FROM raid_records WHERE player_id = $1), 0))::int AS plays`,
 			[playerId],
 		)
 	).rows[0];
@@ -142,18 +143,36 @@ export async function mergeInto(q: Queryable, fromId: string, intoId: string, no
 		   best_ring = GREATEST(endless_records.best_ring, EXCLUDED.best_ring), plays = endless_records.plays + EXCLUDED.plays`,
 		args,
 	);
+	await q.query(
+		`INSERT INTO raid_grants (player_id, raid_id, difficulty, period)
+		 SELECT $2, raid_id, difficulty, period FROM raid_grants WHERE player_id = $1 ON CONFLICT DO NOTHING`,
+		args,
+	);
+	await q.query(
+		`INSERT INTO raid_records (player_id, raid_id, difficulty, rules_version, plays, wins, kills, best_ms, best_ratio)
+		 SELECT $2, raid_id, difficulty, rules_version, plays, wins, kills, best_ms, best_ratio FROM raid_records WHERE player_id = $1
+		 ON CONFLICT (player_id, raid_id, difficulty, rules_version) DO UPDATE SET
+		   plays = raid_records.plays + EXCLUDED.plays, wins = raid_records.wins + EXCLUDED.wins, kills = raid_records.kills + EXCLUDED.kills,
+		   best_ms = LEAST(raid_records.best_ms, EXCLUDED.best_ms),
+		   best_ratio = CASE WHEN raid_records.best_ms IS NULL OR EXCLUDED.best_ms < raid_records.best_ms THEN EXCLUDED.best_ratio
+		                     WHEN EXCLUDED.best_ms = raid_records.best_ms THEN GREATEST(raid_records.best_ratio, EXCLUDED.best_ratio)
+		                     ELSE raid_records.best_ratio END`,
+		args,
+	);
 	// 상점: 현금 · 보석 구매 기록을 통째로 (영수증 번호는 그대로 유일), 혜택은 합침
 	await q.query("UPDATE purchases SET player_id = $2 WHERE player_id = $1", args);
 	await q.query("INSERT INTO perks (player_id, perk, granted_at) SELECT $2, perk, granted_at FROM perks WHERE player_id = $1 ON CONFLICT DO NOTHING", args);
-	// 랭킹: 판마다 높은 쪽, 별 합은 이야기를 합친 뒤 다시 센다 (합친 별은 두 계정 어느 쪽보다 많을 수 있다)
+	// 랭킹: 판마다 앞서는 쪽 (점수 → 동점 값, 그 기록의 용사 · 시각째로), 별 합은 이야기를 합친 뒤 다시 센다 (합친 별은 두 계정 어느 쪽보다 많을 수 있다).
+	// 운영자가 순위에서 뺀 계정은 합쳐도 빠진 채로 (docs/RANKING.md)
 	await q.query(
-		`INSERT INTO rankings (board, player_id, score, updated_at)
-		 SELECT board, $2, score, updated_at FROM rankings WHERE player_id = $1
+		`INSERT INTO rankings (board, player_id, score, tiebreak, class_id, updated_at)
+		 SELECT board, $2, score, tiebreak, class_id, updated_at FROM rankings WHERE player_id = $1
 		 ON CONFLICT (board, player_id) DO UPDATE SET
-		   updated_at = CASE WHEN EXCLUDED.score > rankings.score THEN EXCLUDED.updated_at ELSE rankings.updated_at END,
-		   score = GREATEST(rankings.score, EXCLUDED.score)`,
+		   score = EXCLUDED.score, tiebreak = EXCLUDED.tiebreak, class_id = EXCLUDED.class_id, updated_at = EXCLUDED.updated_at
+		 WHERE EXCLUDED.score > rankings.score OR (EXCLUDED.score = rankings.score AND EXCLUDED.tiebreak > rankings.tiebreak)`,
 		args,
 	);
+	await q.query("UPDATE players SET rank_hidden = true WHERE id = $2 AND (SELECT rank_hidden FROM players WHERE id = $1)", args);
 	const stars = Number((await q.query<{ n: number }>("SELECT COALESCE(sum(stars), 0)::int AS n FROM story_stars WHERE player_id = $1", [intoId])).rows[0].n);
 	if (stars > 0) {
 		await q.query(
@@ -162,6 +181,27 @@ export async function mergeInto(q: Queryable, fromId: string, intoId: string, no
 			[intoId, stars, now],
 		);
 	}
+	// 쿠폰: 두 계정이 같은 쿠폰을 등록했으면 게스트의 보상 우편은 옮기지 않는다 (합친 계정도 쿠폰마다 한 번). 등록 기록은 본 계정으로
+	await q.query(
+		`DELETE FROM mails m USING coupon_redemptions g, coupon_redemptions i
+		 WHERE g.player_id = $1 AND i.player_id = $2 AND g.code_key = i.code_key AND m.id = g.mail_id AND m.player_id = $1`,
+		args,
+	);
+	await q.query(
+		"INSERT INTO coupon_redemptions (code_key, player_id, mail_id, created_at) SELECT code_key, $2, mail_id, created_at FROM coupon_redemptions WHERE player_id = $1 ON CONFLICT DO NOTHING",
+		args,
+	);
+	// 주간 랭킹 보상: 두 계정이 같은 판(같은 주) 보상을 받았으면 게스트의 보상 우편은 옮기지 않는다 (판 × 주마다 한 번). 정산 기록은 본 계정에 없는 것만
+	await q.query(
+		`DELETE FROM mails m USING ranking_rewards g, ranking_rewards i
+		 WHERE g.player_id = $1 AND i.player_id = $2 AND g.board = i.board AND i.mail_id IS NOT NULL AND m.id = g.mail_id AND m.player_id = $1`,
+		args,
+	);
+	await q.query(
+		`INSERT INTO ranking_rewards (board, player_id, kind, week, rank, total, tier, mail_id, created_at)
+		 SELECT board, $2, kind, week, rank, total, tier, mail_id, created_at FROM ranking_rewards WHERE player_id = $1 ON CONFLICT DO NOTHING`,
+		args,
+	);
 	// 우편: 아직 안 받은 것만 (환영 선물은 본 계정이 이미 받았다 · 같은 전체 우편은 한 번만)
 	await q.query(
 		`UPDATE mails SET player_id = $2

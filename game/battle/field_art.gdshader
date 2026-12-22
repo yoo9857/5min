@@ -24,6 +24,12 @@ void fragment() {
 	vec2 uv = vec2(flip ? 1.0 - UV.x : UV.x, UV.y);
 	float t = TIME + phase;
 	float breath = 0.5 + 0.5 * sin(t * 2.65);
+	if (kind == 15) {
+		// Suspend the bell from its beam. Keep the posts and snow cap still.
+		vec2 hinge = uv - vec2(0.533,0.402);
+		float brass = (1.0-smoothstep(0.12,0.153,abs(hinge.x))) * smoothstep(0.0,0.05,hinge.y) * (1.0-smoothstep(0.204,0.235,hinge.y));
+		uv += vec2(-hinge.y,hinge.x) * 0.059 * sin(t*2.6) * brass;
+	}
 	if (kind == 1) {
 		// Lift the suspended gem inside the two gold prongs.
 		float gem = 1.0 - smoothstep(0.16, 0.19, abs(uv.x - 0.485) + abs(uv.y - 0.27) * 0.63);
@@ -43,7 +49,9 @@ void fragment() {
 		vec3 ochre = vec3(1.32 * ink.g, 0.54 * ink.g + 0.2 * ink.r, 0.27 * ink.b);
 		ink = mix(ink, ochre, 0.89 * leaves);
 	}
-	ink *= 1.0 - 0.28 * smoothstep(0.72, 1.0, uv.y);
+	float west = 1.0-UV.x;
+	float beam = 0.5+0.5*sin(uv.x*14.0-uv.y*7.0+0.8*sin(t*1.4));
+	ink *= (0.77+0.29*west+0.18*west*beam)*(1.0-0.42*smoothstep(0.72,1.0,uv.y));
 	if (kind == 1 || kind == 10 || kind == 7) {
 		float luminous = kind == 7 ? src.b - src.g : min(src.g,src.b) - src.r;
 		float glint = 1.0 - smoothstep(0.008, 0.073, abs(uv.y + 0.28*uv.x - fract(t*0.31)*1.75));
@@ -53,6 +61,18 @@ void fragment() {
 		float glow = kind == 8 ? smoothstep(0.48,0.96,src.g)*src.r : 1.0-smoothstep(0.02,0.22,distance(uv,lamp));
 		if (kind == 2) { glow = 0.32 * src.r * smoothstep(0.35, 0.7, src.g); }
 		ink += vec3(1.0,0.48,0.095)*glow*(0.44+0.24*breath+0.075*sin(13.0*t));
+		if (kind==5 || kind==6) {
+			float spill = 1.0-smoothstep(0.13,0.59,distance(uv,lamp));
+			ink += vec3(0.54,0.26,0.045)*spill*src.r*(0.73+breath*0.27);
+		}
+	}
+	if (kind >= 11) {
+		float flame = smoothstep(0.17,0.59,src.r-src.b) * smoothstep(0.21,0.71,src.g);
+		float pulse = 0.61 + 0.18 * breath + 0.11 * sin(6.32*t + 0.48*sin(7.1*t));
+		float ice = smoothstep(0.15,0.50,src.b-src.r) * smoothstep(0.19,0.66,src.g);
+		float sweep = 1.0 - smoothstep(0.0,0.077,abs(uv.y + 0.38*uv.x - (1.85*fract(t*0.18)-0.26)));
+		ink += src.rgb * ice * (0.38 + 0.57 * sweep);
+		ink += vec3(1.0,0.56,0.12) * pulse * flame * (kind == 12 || kind == 16 ? 0.25 : 0.99);
 	}
 	ALBEDO = ink;
 }

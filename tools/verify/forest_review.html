@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숲 가장자리 · 마물 도감</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a161d;color:#f8f0db;font:15px/1.6 "Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:1190px;margin:auto;padding:clamp(14px,3vw,34px)}
+header,footer,.tools,.line{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:18px}
+header div span,h2{font-size:13px;font-weight:bold;letter-spacing:.13em;color:#93d2b4}
+h1{font-size:clamp(23px,3.2vw,37px);margin:0;letter-spacing:-.04em}
+h2{margin:0 0 9px}
+a{color:#ffe1a2;text-underline-offset:5px}
+article{display:grid;grid-template-columns:1.7fr 1fr;gap:22px}
+section,aside{min-width:0}
+.stage{position:relative;border:1px solid #675640;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,#365a50,#183235 65%,#12232a);box-shadow:inset 0 0 40px #0b181a}
+canvas{display:block;width:100%}
+.line{justify-content:space-between;margin:9px 0}
+output{font-variant-numeric:tabular-nums;color:#ffda85}
+input{width:100%;accent-color:#efc778;cursor:pointer}
+button{color:#eceada;border:1px solid #3c575b;background:#142830;border-radius:10px;min-height:43px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer}
+button:hover,button:focus-visible{border-color:#edc181}
+button[aria-pressed=true]{background:#e9ce92;border-color:#ffe6af;color:#15232a}
+.tools{margin-top:10px}
+.tools button{flex:auto}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#list button{display:flex;align-items:center;gap:7px;text-align:left;padding:8px;min-height:72px;background:#10232a}
+#list button[aria-pressed=true]{background:#264238;box-shadow:inset 3px 0 #edce88;color:#ffe1a2}
+#list small{display:block;letter-spacing:.12em;color:#9ec7b9;font-weight:400}
+#list img{width:38%;height:56px;object-fit:contain;min-width:0}
+p{font-size:14px;color:#a4bdb8}
+footer{margin-top:21px;gap:20px;border-top:1px solid #354540;padding-top:12px}
+@media(max-width:850px){article{grid-template-columns:1fr}#list img{max-width:72px}button{font-size:14px}}
+</style>
+<main>
+<header><div><span>CHAPTER 01　 /　 숲 가장자리</span><h1>마물 열 종의 발걸음과 공격</h1></div><a href="rear/guards.mp4">오크·골렘 위쪽과 측면 공격 비교 ↗</a></header>
+<article>
+<section>
+<div class="stage"><canvas width="920" height="550" aria-label="선택한 마물의 연속 동작"></canvas></div>
+<div class="line"><strong id="phase"></strong><output></output></div>
+<input type="range" min="0" value="0" step="1" aria-label="동작 시점">
+<div class="tools"><button id="play">일시정지</button><button id="back">이전 프레임</button><button id="next">다음 프레임</button><button id="plant">공격 전환</button><button id="contact">타격 순간</button></div>
+<nav class="tools" id="direction" aria-label="방향"></nav>
+<div class="tools" id="rate"><button id="loop" aria-pressed="false">이동만 반복</button><button id="ref" aria-pressed="true">원화 비교</button></div>
+</section>
+<aside>
+<h2>기존 마물　 /　 신규 마물</h2>
+<div id="list"></div>
+<p>왼쪽 열은 기존 5종, 오른쪽 열은 새로 합류한 5종입니다. 원화 비교를 끄면 전투 동작이 확대됩니다.</p>
+<p>전투에서 초당 60번 기록한 자세입니다. 비교를 위해 마물 크기와 이동 거리를 맞췄습니다. 타격 순간은 대상과의 시작 거리를 조정해 3초로 통일했습니다.</p>
+</aside>
+</article>
+<footer><a href="rear/upper.mp4">오크·골렘 뒷모습 0.25배속</a><a href="rear/guards.mp4">실전 비교 0.5배속</a><a href="forest.mp4">10종 전체 동작</a><a href="up_walk.png">뒷모습</a><a href="left_hit.png">왼쪽 공격</a><a href="side_hit.png">오른쪽 공격</a><a href="down_walk.png">정면</a></footer>
+</main>
+<script>
+const [report, poses]=__DATA__;
+const q=s=>document.querySelector(s), ctx=q("canvas").getContext("2d"), timeline=q("input");
+const image=src=>{const img=new Image();img.src=src;return img};
+const sheets=report.actors.map(a=>image(a.src)), icons=report.actors.map(a=>image(a.original));
+const heading=["오른쪽","위쪽","왼쪽","아래쪽"];
+const names=report.actors.map(a=>a.name);
+let index=4,dir=1,time=0,run=true,rate=1,last=performance.now(),loop=false,compare=true;
+timeline.max=report.duration-1;
+function button(id,active,action){
+ const b=document.createElement("button");
+ b.setAttribute("aria-pressed",String(active));
+ b.onclick=()=>{for(const peer of q(id).querySelectorAll("button[data-group]"))peer.setAttribute("aria-pressed",String(peer===b));action()};
+ b.dataset.group=id;q(id).append(b);return b
+}
+for(const i of [0,5,1,6,2,7,3,8,4,9]){
+ const b=button("#list",i===index,()=>{index=i;if(loop) time=0});
+ const text=document.createElement("span"), tag=document.createElement("small");
+ tag.textContent=i<5?"기존":"신규";text.append(tag,names[i]);b.append(icons[i],text)
+}
+heading.forEach((name,i)=>button("#direction",i===dir,()=>{dir=i;if(loop)time=0}).textContent=name);
+[.25,.5,1].forEach(s=>button("#rate",s===rate,()=>rate=s).textContent=s+"배");
+function running(v){run=v;q("#play").textContent=run?"일시정지":"재생"}
+function cycle(v){loop=v;q("#loop").setAttribute("aria-pressed",String(v))}
+function pause(t){cycle(false);running(false);time=(t+report.duration)%report.duration}
+q("#play").onclick=()=>running(!run);
+q("#ref").onclick=()=>{compare=!compare;q("#ref").setAttribute("aria-pressed",String(compare))};
+q("#loop").onclick=()=>{cycle(!loop);time=0;running(true)};
+q("#plant").onclick=()=>pause(report.actors[index].phase[dir]-1);
+q("#contact").onclick=()=>pause(report.contact);
+q("#back").onclick=()=>pause(Math.floor(time)-1);
+q("#next").onclick=()=>pause(Math.floor(time)+1);
+timeline.oninput=()=>pause(+timeline.value);
+function shadow(x,y){
+ ctx.fillStyle="#0a171d70";ctx.beginPath();ctx.ellipse(x,y,116,21,0,0,Math.PI*2);ctx.fill()
+}
+function paint(now){
+ const a=report.actors[index], sheet=sheets[index], icon=icons[index];
+ if(run)time=(time+Math.min(70,now-last)*.001*report.fps*rate)%(loop?a.steps[dir]:report.duration);
+ last=now;
+ const f=Math.floor(time), [w,h]=a.size, [k,flip,sx,sy,dx,dy]=poses[dir*report.duration+f][index];
+ const progress=compare||loop?0:Math.min(f/report.contact,1)-.5;
+ const x=(compare?669:460)+[1,0,-1,0][dir]*progress*155, y=437+[0,-1,0,1][dir]*progress*49;
+ const base=Math.min(compare?206:250,(compare?256:336)*h/w);
+ const width=base*sx*w/h,height=base*sy;
+ ctx.clearRect(0,0,920,550);ctx.fillStyle="#fae9be";ctx.font="bold 31px sans-serif";ctx.textAlign="left";ctx.fillText(a.name,32,51);
+ ctx.textAlign="right";ctx.font="23px sans-serif";ctx.fillText(heading[dir],885,48);
+ ctx.textAlign="center";
+ if(compare){
+  shadow(225,437);
+  if(icon.naturalWidth){
+   const scale=Math.min(308/icon.naturalWidth,216/icon.naturalHeight);
+   ctx.drawImage(icon,225-icon.naturalWidth*scale/2,437-icon.naturalHeight*scale,icon.naturalWidth*scale,icon.naturalHeight*scale)
+  }
+  ctx.fillStyle="#abdace";ctx.fillText(index<5?"기존 도감":"신규 도감",225,507);ctx.fillText("전투 동작",669,507);
+  ctx.fillStyle="#cae2c32b";ctx.fillRect(459,96,2,386)
+ }
+ shadow(x,y);
+ ctx.save();ctx.translate(x+dx*width*h/w,y-dy*height);
+ if(flip)ctx.scale(-1,1);
+ if(sheet.naturalWidth)ctx.drawImage(sheet,k%a.columns*w,Math.floor(k/a.columns)*h,w,h,-width/2,-height,width,height);
+ ctx.restore();
+ const state=f<a.phase[dir]?"이동":a.plants.includes(k)?"공격 전환":f<report.contact?"준비":f===report.contact?"타격":"타격 후 복귀";
+ q("#phase").textContent=a.name+"  ·  "+state;
+ q("output").textContent=(f/report.fps).toFixed(2)+"초　"+(f+1)+" / "+report.duration;
+ timeline.value=f;requestAnimationFrame(paint)
+}
+requestAnimationFrame(paint)
+</script>
+</html>

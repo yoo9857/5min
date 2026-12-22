@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4q8vgvh0q7ye"
-path="res://.godot/imported/sleeve.png-50ea4f0aa19ef77a0162931d073ca99b.ctex"
+path.bptc="res://.godot/imported/sleeve.png-50ea4f0aa19ef77a0162931d073ca99b.bptc.ctex"
+path.astc="res://.godot/imported/sleeve.png-50ea4f0aa19ef77a0162931d073ca99b.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/lancer/sleeve.png"
-dest_files=["res://.godot/imported/sleeve.png-50ea4f0aa19ef77a0162931d073ca99b.ctex"]
+dest_files=["res://.godot/imported/sleeve.png-50ea4f0aa19ef77a0162931d073ca99b.bptc.ctex", "res://.godot/imported/sleeve.png-50ea4f0aa19ef77a0162931d073ca99b.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcnmrfk04rjh3"
-path="res://.godot/imported/weapon.png-abaaaf316fc48eacf8c5468c1a639370.ctex"
+path.bptc="res://.godot/imported/weapon.png-abaaaf316fc48eacf8c5468c1a639370.bptc.ctex"
+path.astc="res://.godot/imported/weapon.png-abaaaf316fc48eacf8c5468c1a639370.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/warlock/weapon.png"
-dest_files=["res://.godot/imported/weapon.png-abaaaf316fc48eacf8c5468c1a639370.ctex"]
+dest_files=["res://.godot/imported/weapon.png-abaaaf316fc48eacf8c5468c1a639370.bptc.ctex", "res://.godot/imported/weapon.png-abaaaf316fc48eacf8c5468c1a639370.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

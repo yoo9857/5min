@@ -139,7 +139,7 @@ static func dir_index(world_dir: Vector3) -> int:
 	return posmod(roundi(atan2(world_dir.z, world_dir.x) / (PI / 4.0)), 8)
 
 
-func build(equipped: Dictionary, world_height: float) -> bool:
+func build(equipped: Dictionary, world_height: float, behind_tree := false) -> bool:
 	var total := total_height(equipped)
 	if total <= 0.0:
 		return false
@@ -156,7 +156,9 @@ func build(equipped: Dictionary, world_height: float) -> bool:
 		var s := Sprite3D.new()
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		s.shaded = false
-		s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if behind_tree else SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		if behind_tree:
+			s.render_priority = Visuals.REAR_TOWER_PRIORITY
 		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		s.pixel_size = pixel
 		s.modulate = grade

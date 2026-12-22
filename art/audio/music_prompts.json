@@ -87,6 +87,458 @@
 				"bars": 16
 			}
 		},
+		"lobby_a": {
+			"where": "로비 후보 A 「별빛 성채」 — 더 판타지스럽게 (사용자 12/19): 현악 · 하프 · 호른의 장엄하지만 잔잔한 하이 판타지. 날카로운 목관('삐리리') 없이. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 84,
+			"key": "D major",
+			"bar_beats": 4,
+			"mood": [
+				"majestic but calm high fantasy",
+				"a storybook kingdom at dusk, inviting and wondrous",
+				"sweeping legato strings",
+				"flowing harp arpeggios",
+				"warm solo French horn melody",
+				"celesta and glockenspiel sparkles like starlight",
+				"soft timpani swells",
+				"lydian touches for a sense of magic",
+				"never dark or scary"
+			],
+			"avoid": [
+				"shrill flute",
+				"piccolo",
+				"woodwind trills",
+				"recorder",
+				"whistle",
+				"bouncy",
+				"silly cartoon",
+				"march",
+				"heavy drums",
+				"trailer hits",
+				"vocals",
+				"choir"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"harp arpeggios and a soft string pad open like a storybook",
+						"celesta hints the main motif",
+						"a gentle timpani swell"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"warm solo French horn sings the main melody",
+						"sweeping strings underneath",
+						"flowing harp arpeggios",
+						"wondrous and hopeful"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"cellos take a tender counter-melody",
+						"harp and celesta sparkle above",
+						"strings rise a little, more adventurous",
+						"soft cymbal swells"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"the main melody returns on horn and violins together, fuller",
+						"harp arpeggios and celesta starlight",
+						"majestic but still calm"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"a short rising harp glissando and string swell",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"lobby_b": {
+			"where": "로비 후보 B 「모닥불 여관」 — 더 판타지스럽게 (사용자 12/19): 켈트풍 판타지 민속 악단, 피들 · 류트 · 해머 덜시머 · 손북. 날카로운 목관('삐리리') 없이. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 100,
+			"key": "E dorian",
+			"bar_beats": 4,
+			"mood": [
+				"cozy fantasy adventurers' tavern by the fire",
+				"celtic-inspired fantasy folk band",
+				"solo fiddle melody",
+				"plucked lute and harp ostinato",
+				"hammered dulcimer sparkle",
+				"warm cello drone",
+				"bodhran frame drum and soft hand percussion",
+				"adventurous, warm and friendly",
+				"never dark or scary"
+			],
+			"avoid": [
+				"shrill flute",
+				"piccolo",
+				"tin whistle",
+				"bagpipes",
+				"woodwind trills",
+				"recorder",
+				"silly cartoon",
+				"march",
+				"electric instruments",
+				"trailer hits",
+				"vocals",
+				"choir"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"plucked lute and harp ostinato alone",
+						"a cello drone enters",
+						"a soft bodhran pulse builds"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"solo fiddle plays the warm main melody",
+						"lute and harp ostinato",
+						"bodhran and hand percussion groove",
+						"adventurous and friendly"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"hammered dulcimer takes a bright counter-melody",
+						"cello answers below",
+						"the groove lifts a little, like dancing by the fire"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"the fiddle melody returns fuller with dulcimer and cello harmony",
+						"full folk band groove",
+						"warm and cozy"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"short bodhran fill and a rising lute run",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"lobby_c": {
+			"where": "로비 후보 C 「온빛 오르골」 — 게임에 어울리게 (사용자 12/19: A · B 는 게임과 안 어울림). 같은 장난감 오케스트라 · F 장조 (규칙 12). 마법 걸린 오르골 · 유리 첼레스타 선율, 하프, 피치카토, 따뜻한 현악. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 92,
+			"key": "F major",
+			"bar_beats": 4,
+			"mood": [
+				"enchanted toy orchestra",
+				"a magical storybook workshop full of warm golden light",
+				"music box and glass celesta melody",
+				"harp arpeggios",
+				"gentle pizzicato strings",
+				"soft warm string pad",
+				"small glass chimes rising two notes",
+				"light wooden hand percussion",
+				"cozy, wondrous and cute",
+				"never dark or scary"
+			],
+			"avoid": [
+				"big epic orchestra",
+				"cinematic trailer",
+				"celtic folk",
+				"fiddle",
+				"bagpipes",
+				"shrill flute",
+				"piccolo",
+				"woodwind trills",
+				"recorder",
+				"whistle",
+				"heavy drums",
+				"dark",
+				"scary",
+				"vocals",
+				"choir"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"a music box plays the main motif softly",
+						"harp arpeggios join",
+						"glass chimes rise two notes"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"glass celesta and glockenspiel sing a sweet magical melody",
+						"pizzicato bass and soft marimba",
+						"light wooden hand percussion",
+						"cozy and wondrous"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"warm strings take a gentle counter-melody",
+						"harp and music box sparkle above",
+						"soft round horn pad",
+						"a little more magical"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"the celesta melody returns with warm strings and marimba",
+						"glass chime sparkles",
+						"cozy and cute"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"a short rising harp run and a soft chime",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"lobby_d": {
+			"where": "로비 후보 D 「꼬마 용사 원정대」 — 게임에 어울리게 (사용자 12/19). 지금 로비 곡과 같은 장난감 오케스트라 · F 장조 (규칙 12)에 판타지 모험을 더함: 마림바 반복 음형, 첼레스타 · 글로켄 선율, 하프 글리산도, 부드러운 호른. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 104,
+			"key": "F major",
+			"bar_beats": 4,
+			"mood": [
+				"enchanted toy orchestra",
+				"little heroes setting off on a storybook fantasy quest",
+				"warm marimba ostinato",
+				"glass celesta and glockenspiel melody",
+				"sweeping harp glissandi",
+				"soft round French horn",
+				"pizzicato and light warm strings",
+				"light snare and wooden percussion",
+				"brave, magical and hopeful",
+				"never dark or scary"
+			],
+			"avoid": [
+				"big epic orchestra",
+				"cinematic trailer",
+				"celtic folk",
+				"fiddle",
+				"bagpipes",
+				"shrill flute",
+				"piccolo",
+				"woodwind trills",
+				"recorder",
+				"whistle",
+				"heavy drums",
+				"dark",
+				"scary",
+				"vocals",
+				"choir"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"a warm marimba ostinato starts the groove",
+						"a harp glissando opens the scene",
+						"glockenspiel hints the main motif"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"glass celesta and glockenspiel play a brave, magical melody",
+						"marimba ostinato and pizzicato bass",
+						"light snare and wooden percussion",
+						"hopeful adventure"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"soft round French horn takes a warm heroic counter-melody",
+						"light strings rise underneath",
+						"harp sparkles",
+						"a little more adventurous"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"the main melody returns fuller with horn and strings",
+						"glockenspiel sparkles",
+						"brave but cozy"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"a short snare fill and a rising harp glissando",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"lobby_e": {
+			"where": "로비 후보 E 「온빛 마을」 — 사용자가 Suno 시험곡 'Onbit Town II' 를 골랐다 (12/19). Suno 무료 곡은 상업 사용 불가라 같은 결을 여기서 다시: 90년대 일본 판타지 SRPG 마을 테마 느낌, 중간 빠르기, 클라리넷 주선율 · 현악 · 하프 · 피치카토 · 손북 · 탬버린 · 첼레스타. 게임 이름은 지시문에 쓰지 않는다. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 96,
+			"key": "F major",
+			"bar_beats": 4,
+			"mood": [
+				"nostalgic 90s Japanese fantasy strategy RPG town theme",
+				"orchestral game BGM",
+				"warm, melodic and heartwarming",
+				"gently lively, never bouncy",
+				"a peaceful town where heroes gather",
+				"singable main melody on warm clarinet",
+				"warm strings",
+				"harp arpeggios",
+				"light pizzicato",
+				"soft hand drums and a gentle tambourine",
+				"celesta touches",
+				"a slight warm retro charm"
+			],
+			"avoid": [
+				"vocals",
+				"choir",
+				"flute",
+				"piccolo",
+				"recorder",
+				"whistle",
+				"synth bass",
+				"EDM",
+				"electric guitar",
+				"march",
+				"bouncy cartoon",
+				"epic trailer",
+				"dark",
+				"scary"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"solo harp arpeggios over a soft string pad",
+						"gentle and nostalgic",
+						"a hint of the main motif on celesta"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"warm clarinet sings a heartwarming, singable melody",
+						"pizzicato strings and harp",
+						"soft hand drums",
+						"gently lively"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"violins take the melody",
+						"harp countermelody",
+						"gentle tambourine",
+						"a little brighter and hopeful"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"the clarinet melody returns with violins together",
+						"full warm orchestra but still gentle",
+						"harp and celesta touches"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"a soft harp phrase and a short drum fill",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"lobby_heroes": {
+			"where": "로비 — Suno 'Little Heroes Quest' (사용자 12/19 선택, Suno 무료 계정 hanbin920506 에서 만듦, 원본 다운로드 폴더 → raw/music/lobby_heroes_1.mp3). ⚠ Suno 무료 계정 곡은 상업 사용 불가 · 나중에 유료로 바꿔도 소급 안 됨 → 출시 전에 Pro 로 다시 만들거나 ElevenLabs 곡으로 교체 (docs/LAUNCH.md). 반복: 잰 104 BPM, 9.77초부터 44마디 (닮음 0.92, 4마디 단위로 찾음)",
+			"source": "suno",
+			"license": "suno_free_noncommercial",
+			"bpm": 104,
+			"key": "F major",
+			"bar_beats": 4,
+			"style": "Instrumental storybook fantasy mobile game lobby music, enchanted toy orchestra, F major, 104 BPM, warm marimba ostinato, glass celesta and glockenspiel melody, sweeping harp glissandi, soft round French horn, pizzicato and light warm strings, light snare and wooden percussion, brave, magical, cozy and hopeful, cute little heroes on a quest, seamless loop, no vocals, no choir, no flute",
+			"sections": [
+				{
+					"name": "Suno 곡 전체",
+					"bars": 64,
+					"styles": []
+				}
+			],
+			"loop": {
+				"start_sec": 9.77,
+				"bars": 44
+			}
+		},
 		"battle_f": {
 			"where": "보통 전투 — 금관 · 높은 목관 없이 현악 · 나무 북 · 마림바 · 하프 · 낮은 피아노만, 리듬 중심의 긴장 (사용자: 전투에 금관 · '삐리리' 목관이 거슬림, 웅장하면 안 됨). 출전 팡파르 뒤 '둥' 하고 현악이 들어오며 시작. 74초 (반복 34마디 ≈ 65초)",
 			"bpm": 126,
@@ -583,6 +1035,423 @@
 			"mix_lu": -19,
 			"prompt": "A short, detailed heroic trumpet fanfare for the start of a battle in a storybook fantasy mobile game, about 2.5 seconds. Two bright trumpets in harmony play one quick rising call with a crisp snare roll underneath, then land on a strong trumpet chord with one deep drum hit that rings briefly and stops. Brave and polished, warm hall ambience. D minor, 120 BPM. Instrumental only, no vocals, no choir.",
 			"pick": 2
+		},
+		"winter_a": {
+			"where": "겨울 챕터(얼어붙은 고개) 전투 A 'Frozen Pass A' 3:15 — 눈보라 고개, 잰 129 BPM, 74.61초부터 40마디 (닮음 0.93) — ⚠ Suno 무료 계정 곡 (resourcefulaudacity755): 상업 사용 불가 · 소급 안 됨 → 출시 전 교체 (docs/LAUNCH.md 5-5). 사용자가 두 버전 중 골랐다 (12/19). 반복은 4마디 단위로 찾은 자리",
+			"source": "suno",
+			"license": "suno_free_noncommercial",
+			"bpm": 129,
+			"key": "D minor",
+			"bar_beats": 4,
+			"style": "instrumental fantasy mobile game battle music, a frozen mountain pass in a blizzard, D minor, 126 BPM, tense rhythmic groove, driving staccato string ostinato, low piano, harp, soft taiko and frame drums, icy celesta and glass textures, cold wind atmosphere, determined, not epic, no brass, no flute, no woodwinds, no vocals, no choir, seamless loop",
+			"sections": [
+				{
+					"name": "Suno 곡 전체",
+					"bars": 104,
+					"styles": []
+				}
+			],
+			"loop": {
+				"start_sec": 74.61,
+				"bars": 40
+			}
+		},
+		"winter_b": {
+			"where": "겨울 챕터 전투 B 'Frozen Pass B' 3:14 — 얼어붙은 밤, 잰 134 BPM, 95.60초부터 40마디 (닮음 0.93) — ⚠ Suno 무료 계정 곡 (resourcefulaudacity755): 상업 사용 불가 · 소급 안 됨 → 출시 전 교체 (docs/LAUNCH.md 5-5). 사용자가 두 버전 중 골랐다 (12/19). 반복은 4마디 단위로 찾은 자리",
+			"source": "suno",
+			"license": "suno_free_noncommercial",
+			"bpm": 134,
+			"key": "D minor",
+			"bar_beats": 4,
+			"style": "instrumental fantasy mobile game battle music, night on a frozen mountain pass, crystalline and tense, D minor, 132 BPM, fast spiccato strings, pulsing low cello, plucked harp ostinato, frame drums and wooden percussion, bowed glass and bell textures, brisk and focused, not epic, no brass, no flute, no woodwinds, no vocals, no choir, seamless loop",
+			"sections": [
+				{
+					"name": "Suno 곡 전체",
+					"bars": 108,
+					"styles": []
+				}
+			],
+			"loop": {
+				"start_sec": 95.6,
+				"bars": 40
+			}
+		},
+		"frost_boss": {
+			"where": "겨울 10스테이지(pass_10) 서리 골렘 보스 'Frost Golem' 3:12 — 잰 127 BPM, 27.25초부터 48마디 (닮음 0.93) — ⚠ Suno 무료 계정 곡 (resourcefulaudacity755): 상업 사용 불가 · 소급 안 됨 → 출시 전 교체 (docs/LAUNCH.md 5-5). 사용자가 두 버전 중 골랐다 (12/19). 반복은 4마디 단위로 찾은 자리",
+			"source": "suno",
+			"license": "suno_free_noncommercial",
+			"bpm": 127,
+			"key": "D minor",
+			"bar_beats": 4,
+			"style": "instrumental fantasy mobile game boss battle music, a giant frost golem awakens on a frozen mountain pass, D minor, 124 BPM, heavy and driving, thunderous taiko, pounding low string ostinato, powerful low brass and horns, icy bells and glass shards, cold and massive, heroic struggle, intense, no vocals, no choir, no flute, seamless loop",
+			"sections": [
+				{
+					"name": "Suno 곡 전체",
+					"bars": 101,
+					"styles": []
+				}
+			],
+			"loop": {
+				"start_sec": 27.25,
+				"bars": 48
+			}
+		},
+		"lobby_f": {
+			"where": "로비 「온빛 수련원」 심플판 — 사용자 12/19: '일레븐랩스로 게임음을 해야겠어, 심플하고 집중, 몰입감 있게' — 앞의 ElevenLabs 곡은 '너무 빠른 전조와 다이나믹' 이었다 → 한 조 끝까지 · 고른 세기 · 구간 지시를 거의 같게 · 선율 적게 리듬 먼저. 반복은 주제 A(4마디째) → 주제 A 다시(20마디째) 사이 16마디",
+			"bpm": 92,
+			"key": "F major",
+			"bar_beats": 4,
+			"mood": [
+				"simple, calm and immersive lobby music",
+				"a background that never distracts",
+				"one gentle motif repeated with small variations",
+				"soft felt piano",
+				"glass celesta",
+				"warm string pad",
+				"light pizzicato pulse",
+				"steady soft dynamics",
+				"stays in F major the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"brass fanfare",
+				"march",
+				"bouncy",
+				"busy melody",
+				"flute",
+				"piccolo"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 4,
+					"styles": [
+						"soft piano and string pad introduce the motif",
+						"calm"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"the motif on glass celesta with soft piano and string pad",
+						"light pizzicato pulse",
+						"calm and immersive"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"the same motif continues on piano",
+						"a soft cello line joins underneath",
+						"same key, same calm energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"the motif on glass celesta again, just like theme A",
+						"soft piano and string pad",
+						"light pizzicato pulse"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"a soft piano phrase leads back to the motif",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 4,
+				"bars": 16
+			}
+		},
+		"winter_c": {
+			"where": "겨울 챕터 전투 C 「눈보라 고개」 심플판 — 사용자 12/19: '일레븐랩스로 게임음을 해야겠어, 심플하고 집중, 몰입감 있게' — 앞의 ElevenLabs 곡은 '너무 빠른 전조와 다이나믹' 이었다 → 한 조 끝까지 · 고른 세기 · 구간 지시를 거의 같게 · 선율 적게 리듬 먼저. 반복은 주제 A(2마디째) → 주제 A 다시(26마디째) 사이 24마디",
+			"bpm": 126,
+			"key": "D minor",
+			"bar_beats": 4,
+			"mood": [
+				"simple, focused battle groove on a frozen mountain pass",
+				"immersive and steady, keeps the player focused",
+				"driving staccato string ostinato",
+				"low piano pulse",
+				"soft taiko and frame drum groove",
+				"sparse icy celesta and glass accents",
+				"minimal melody, rhythm first",
+				"steady dynamics, stays in D minor the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"epic",
+				"cinematic trailer",
+				"brass",
+				"trumpet",
+				"french horn",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"woodwinds",
+				"xylophone runs",
+				"glockenspiel runs",
+				"cheerful",
+				"major key",
+				"bouncy"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one deep taiko hit",
+						"then the ostinato starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 12,
+					"styles": [
+						"staccato string ostinato and taiko groove",
+						"low piano pulse",
+						"sparse icy accents",
+						"focused"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 12,
+					"styles": [
+						"the same groove continues",
+						"a low cello line adds weight",
+						"same key, same energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"staccato string ostinato and taiko groove",
+						"low piano pulse",
+						"sparse icy accents",
+						"focused"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft taiko pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 24
+			}
+		},
+		"winter_d": {
+			"where": "겨울 챕터 전투 D 「얼어붙은 밤」 심플판 — 사용자 12/19: '일레븐랩스로 게임음을 해야겠어, 심플하고 집중, 몰입감 있게' — 앞의 ElevenLabs 곡은 '너무 빠른 전조와 다이나믹' 이었다 → 한 조 끝까지 · 고른 세기 · 구간 지시를 거의 같게 · 선율 적게 리듬 먼저. 반복은 주제 A(2마디째) → 주제 A 다시(26마디째) 사이 24마디",
+			"bpm": 132,
+			"key": "D minor",
+			"bar_beats": 4,
+			"mood": [
+				"simple, focused battle groove on a frozen night",
+				"immersive and steady, keeps the player focused",
+				"plucked harp and spiccato string ostinato",
+				"pulsing low cello",
+				"frame drums and wooden percussion",
+				"sparse bowed glass shimmer",
+				"minimal melody, rhythm first",
+				"steady dynamics, stays in D minor the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"epic",
+				"cinematic trailer",
+				"brass",
+				"trumpet",
+				"french horn",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"woodwinds",
+				"xylophone runs",
+				"glockenspiel runs",
+				"cheerful",
+				"major key",
+				"bouncy"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one deep taiko hit",
+						"then the ostinato starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 12,
+					"styles": [
+						"harp and spiccato string ostinato",
+						"pulsing low cello",
+						"frame drum groove",
+						"focused"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 12,
+					"styles": [
+						"the same groove continues",
+						"a soft low piano figure adds tension",
+						"same key, same energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"harp and spiccato string ostinato",
+						"pulsing low cello",
+						"frame drum groove",
+						"focused"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft taiko pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 24
+			}
+		},
+		"frost_boss_b": {
+			"where": "겨울 10스테이지(pass_10) 서리 골렘 보스 심플판 — 사용자 12/19: '일레븐랩스로 게임음을 해야겠어, 심플하고 집중, 몰입감 있게' — 앞의 ElevenLabs 곡은 '너무 빠른 전조와 다이나믹' 이었다 → 한 조 끝까지 · 고른 세기 · 구간 지시를 거의 같게 · 선율 적게 리듬 먼저. 반복은 주제 A(2마디째) → 주제 A 다시(26마디째) 사이 24마디",
+			"bpm": 124,
+			"key": "D minor",
+			"bar_beats": 4,
+			"mood": [
+				"heavy, focused boss battle groove against a giant frost golem",
+				"immersive and steady, relentless but not chaotic",
+				"pounding low string ostinato",
+				"deep taiko groove",
+				"a few low horn swells",
+				"low piano hits",
+				"sparse icy bells",
+				"minimal melody, rhythm and weight first",
+				"steady dynamics, stays in D minor the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"cinematic trailer",
+				"trumpet",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"woodwinds",
+				"xylophone runs",
+				"glockenspiel runs",
+				"cheerful",
+				"major key",
+				"bouncy",
+				"bright brass fanfare"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one deep taiko hit",
+						"then the ostinato starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 12,
+					"styles": [
+						"pounding low string ostinato and deep taiko groove",
+						"low piano hits",
+						"sparse icy bells",
+						"relentless"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 12,
+					"styles": [
+						"the same heavy groove continues",
+						"higher strings add urgency",
+						"same key, same energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"pounding low string ostinato and deep taiko groove",
+						"low piano hits",
+						"sparse icy bells",
+						"relentless"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft taiko pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 24
+			}
 		}
 	}
 }

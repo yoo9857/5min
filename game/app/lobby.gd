@@ -27,7 +27,9 @@ const NAV_HEIGHT := NavBar.BAR_HEIGHT
 const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
+const BossSheet := preload("res://game/app/boss_sheet.gd")
 const LobbyRail := preload("res://game/ui/lobby_rail.gd")
+const VipPass := preload("res://game/app/vip_pass.gd")
 const Portrait := preload("res://game/app/pages/collection_art.gd")
 const CHIP_ICON := 44.0
 const CHIP_PAD_X := 4.0
@@ -36,9 +38,11 @@ const CHIP_WIDTH := 179.0
 const OVERLAY_Z := 100
 
 var _params: Dictionary = {}
+var entry := preload("res://game/app/lobby_entry.gd").new()
 var _pages: Dictionary = {}
 var _nav: Dictionary = {}
 var _nav_bar: NavBar
+var _top_row: HBoxContainer
 var _page_tween: Tween
 var _tab := ""
 var _battle_page: BattlePage
@@ -51,6 +55,7 @@ var _shop_page: ShopPage
 var _page_host: Control
 var _settings: SettingsSheet
 var _ranking: RankingSheet
+var _boss: BossSheet
 var _attendance: AttendanceSheet
 ## 처음 동의 창 (약관 버전에 아직 동의하지 않았으면 다른 창보다 먼저)
 var consent: ConsentSheet
@@ -66,10 +71,15 @@ static var _attendance_auto_day := ""
 var _profile_button: LobbyButton
 var _wallet_buttons := {}
 var _avatar: TextureRect
-## 평생 VIP 를 샀으면 닉네임 옆에 VIP 방패
-var _vip_tag: IconView
+var _vip_tag: VipPass.Nameplate
+var _portrait_ring: TextureRect
+var _face_mask: Panel
 var _notice: Label
 var _notice_t := 0.0
+var _badge_day := ""
+var _day_tick := 1.0
+var _return_mission: Callable
+var _refresh_after_batch := false
 ## 서버 요청이 busy_hint_sec 넘게 걸리면 보이는 '연결 중' 한 줄
 var _busy_hint: Label
 var _busy_t := -1.0
@@ -94,19 +104,26 @@ func _ready() -> void:
 	_page_host = Control.new()
 	_page_host.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_page_host.offset_top = float(_safe["top"]) + TOP_BAR_HEIGHT
-	_page_host.offset_bottom = -(float(_safe["bottom"]) + NAV_HEIGHT)
 	_page_host.clip_contents = true
 	_page_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page_host)
-	_build_pages()
-	_build_top_bar()
-	_build_nav()
-	_settings = SettingsSheet.new()
+	entry.pages(self)
+	_pages = { "character":_character_page, "battle":_battle_page, "tower":_tower_page, "weapon":_weapon_page, "gacha":_shop_page }
+	if not entry.staged:
+		while not entry.advance(self):
+			pass
+
+
+func _mount_controls() -> void:
+	_gacha_page = _shop_page.gacha
+	_gacha_page.free_changed.connect(_refresh_gacha_badge)
+	_settings = SettingsSheet.new(open_mail)
 	_settings.visible = false
 	_settings.z_index = OVERLAY_Z
-	_settings.notice_requested.connect(show_notice)
+	_settings.notice_requested.connect(_side_notice.bind(_settings))
 	_settings.progress_changed.connect(func() -> void:
 		_battle_page.refresh()
+		_refresh_attendance_dot()
 		_refresh_name())
 	_settings.account_requested.connect(open_account)
 	_settings.language_changed.connect(func() -> void: Router.goto(Routes.LOBBY, { "tab": _tab }))
@@ -115,36 +132,46 @@ func _ready() -> void:
 	_ranking.visible = false
 	_ranking.z_index = OVERLAY_Z
 	add_child(_ranking)
+	_boss = BossSheet.new()
+	_boss.hide()
+	_boss.z_index = OVERLAY_Z
+	_boss.edit_requested.connect(select_tab)
+	_boss.launch_requested.connect(_start_boss)
+	add_child(_boss)
+
+
+func _mount_rewards() -> void:
 	_attendance = AttendanceSheet.new()
 	_attendance.visible = false
 	_attendance.z_index = OVERLAY_Z
-	_attendance.notice_requested.connect(show_notice)
+	_attendance.notice_requested.connect(_side_notice.bind(_attendance))
 	_attendance.claimed.connect(func(_day: int) -> void:
 		_refresh_wallet()
 		_refresh_attendance_dot())
 	add_child(_attendance)
+	_attendance.visibility_changed.connect(_return_after_attendance)
 	_daily = DailySheet.new()
 	_daily.visible = false
 	_daily.z_index = OVERLAY_Z
-	_daily.notice_requested.connect(show_notice)
+	_daily.notice_requested.connect(_side_notice.bind(_daily))
 	_daily.claimed.connect(func() -> void:
 		_refresh_wallet()
 		_refresh_attendance_dot())
-	_daily.go_requested.connect(_go_mission)
+	_daily.go_requested.connect(_go_mission.bind(_daily.open))
 	add_child(_daily)
 	_events = EventSheet.new()
 	_events.visible = false
 	_events.z_index = OVERLAY_Z
-	_events.notice_requested.connect(show_notice)
+	_events.notice_requested.connect(_side_notice.bind(_events))
 	_events.claimed.connect(func() -> void:
 		_refresh_wallet()
 		_refresh_attendance_dot())
-	_events.go_requested.connect(_go_mission)
+	_events.go_requested.connect(_go_mission.bind(_reopen_event))
 	add_child(_events)
 	_mail = MailSheet.new()
 	_mail.visible = false
 	_mail.z_index = OVERLAY_Z
-	_mail.notice_requested.connect(show_notice)
+	_mail.notice_requested.connect(_side_notice.bind(_mail))
 	_mail.claimed.connect(func() -> void:
 		_refresh_wallet()
 		_refresh_attendance_dot())
@@ -152,14 +179,19 @@ func _ready() -> void:
 	_invite = InviteSheet.new()
 	_invite.visible = false
 	_invite.z_index = OVERLAY_Z
-	_invite.notice_requested.connect(show_notice)
+	_invite.notice_requested.connect(_side_notice.bind(_invite))
 	_invite.redeemed.connect(_refresh_attendance_dot)
+	_invite.mail_requested.connect(open_mail)
 	add_child(_invite)
+
+
+func _mount_session() -> void:
 	_account = AccountSheet.new()
 	_account.visible = false
 	_account.z_index = OVERLAY_Z
-	_account.notice_requested.connect(show_notice)
+	_account.notice_requested.connect(_side_notice.bind(_account))
 	_account.changed.connect(_on_account_changed)
+	_account.hidden.connect(_settings.refresh_session)
 	add_child(_account)
 	Backend.account_lost.connect(_on_account_lost)
 	consent = ConsentSheet.new()
@@ -178,20 +210,30 @@ func _ready() -> void:
 	_busy_hint.z_index = OVERLAY_Z
 	add_child(_busy_hint)
 	Backend.busy_changed.connect(_on_backend_busy)
-	_notice = UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.GOLD)
+	_notice = UiTheme.label("", 23, Color("fff2b0"))
+	_notice.add_theme_constant_override("outline_size", 3)
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice.add_theme_stylebox_override("normal", UiTheme.box(Color("0e1935f7"), Color("edba6d"), 2, 13, 16))
+	_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_notice.anchor_top = NOTICE_HIGH
 	_notice.anchor_bottom = NOTICE_HIGH
-	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_notice.offset_left = -298
+	_notice.offset_right = 298
 	_notice.modulate.a = 0.0
 	_notice.z_index = OVERLAY_Z + 1
 	add_child(_notice)
+
+
+func _enter_home() -> void:
 	Profile.currency_changed.connect(func(_k: String, _v: int) -> void: _refresh_wallet())
 	Profile.server_state_applied.connect(_on_server_state)
 	_refresh_wallet()
 	_refresh_attendance_dot()
 	Backend.sync()
 	_maybe_consent()
+	if bool(_params.get("boss_ready", false)):
+		_boss.open()
 	_maybe_auto_attendance()
 	var notice := str(_params.get("notice", ""))
 	if notice == "" and Profile.recovered_notice != "":
@@ -207,6 +249,16 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _refresh_after_batch and (not _daily.collecting() or not _daily.visible):
+		_on_server_state()
+	_day_tick -= delta
+	if _day_tick <= 0.0:
+		_day_tick = 1.0
+		if Gacha.today() != _badge_day:
+			_refresh_attendance_dot()
+			_refresh_gacha_badge()
+			if _boss.visible:
+				_boss.refresh()
 	if _notice_t > 0.0:
 		_notice_t -= delta
 		_notice.modulate.a = clampf(_notice_t, 0.0, 1.0)
@@ -218,16 +270,22 @@ func _process(delta: float) -> void:
 ## 서버가 보낸 값이 들어왔다 (켤 때 · 앱 복귀 · 요청 응답): 지갑 · VIP · 닉네임 · 진행 · 상점을 다시 그린다
 func _on_server_state() -> void:
 	_refresh_wallet()
+	_refresh_after_batch = _daily.collecting() and _daily.visible
+	if _refresh_after_batch:
+		_daily.refresh()
+		return
 	_refresh_vip()
-	_refresh_name()
 	_settings.refresh_nickname()
-	if not _battle_page.stage_map.is_celebrating():
+	if _boss.visible:
+		_boss.refresh()
+	elif not _boss.returning and not _battle_page.stage_map.is_celebrating():
 		_battle_page.refresh()
 	_shop_page.refresh()
 	_character_page.refresh_look()
 	_refresh_gacha_badge()
 	_refresh_attendance_dot()
-	_attendance.refresh()
+	if _attendance.visible:
+		_attendance.refresh()
 	if _daily.visible:
 		_daily.refresh()
 	if _events.visible:
@@ -243,16 +301,10 @@ func attendance_open() -> bool:
 	return _attendance.visible
 
 
-## 지도 옆 배지의 빨간 점: 출석 (오늘 받을 수 있음) · 일일 미션 (받을 미션 · 상자)
+## 화면을 열거나 보상을 받으면 바로 갱신한다. 열려 있는 목록은 각 창이 갱신한다.
 func _refresh_attendance_dot() -> void:
-	_battle_page.set_side_dot("attendance", Profile.attendance_ready())
-	_battle_page.set_side_dot("daily", Profile.daily_claimable())
-	_battle_page.set_side_dot("event", Profile.events_claimable())
-	_battle_page.set_side_dot("mail", Profile.mail_unclaimed() > 0)
-	if _daily != null and _daily.visible:
-		_daily.refresh()
-	if _events != null and _events.visible:
-		_events.refresh()
+	_badge_day = Gacha.today()
+	_battle_page.refresh_badges()
 
 
 func open_daily() -> void:
@@ -305,10 +357,22 @@ func _on_account_lost() -> void:
 	Router.goto(Routes.LOBBY, { "notice": T.t("account.moved_away") })
 
 
-## 일일 미션 [이동]: 그 미션을 하는 곳으로 (출석 → 출석 창, 뽑기 → 상점 뽑기, 강화 → 캐릭터, 그 밖 = 전투)
-func _go_mission(event: String) -> void:
+## 미션에서 출석으로 이동했을 때만 닫은 뒤 원래 목록을 다시 연다.
+func _return_after_attendance() -> void:
+	if not _attendance.visible and _return_mission.is_valid() and is_inside_tree():
+		var resume := _return_mission
+		_return_mission = Callable()
+		resume.call()
+
+
+func _reopen_event() -> void:
+	_events.open(_events.selected)
+
+
+func _go_mission(event: String, resume: Callable) -> void:
 	match event:
 		"attendance":
+			_return_mission = resume
 			open_attendance()
 		"pull":
 			select_tab("gacha")
@@ -321,7 +385,7 @@ func _go_mission(event: String) -> void:
 
 ## 그날 처음 로비에 오면 출석 창을 저절로 (실제 실행에서만 — 테스트 · 증거 도구는 화면이 바뀌지 않게 열지 않는다)
 func _maybe_auto_attendance() -> void:
-	if not auto_popups() or consent.visible or not Profile.attendance_ready() or _attendance_auto_day == Gacha.today() or _params.has("cleared"):
+	if not auto_popups() or consent.visible or overlay_open() or not Profile.attendance_ready() or _attendance_auto_day == Gacha.today() or _params.has("cleared"):
 		return
 	_attendance_auto_day = Gacha.today()
 	open_attendance()
@@ -347,7 +411,6 @@ func busy_hint_visible() -> bool:
 	return _busy_hint.visible
 
 
-
 func current_tab() -> String:
 	return _tab
 
@@ -359,6 +422,8 @@ func select_tab(id: String, animate: bool = true) -> void:
 	if id == _tab and animate:
 		_nav_bar.select(id, true)
 		return
+	if id == HOME_TAB and _tab != "":
+		_refresh_attendance_dot()
 	var from := _tab_index(_tab)
 	var to := _tab_index(id)
 	if _page_tween != null and _page_tween.is_valid():
@@ -379,6 +444,8 @@ func select_tab(id: String, animate: bool = true) -> void:
 		_page_tween.tween_property(page, "position:x", 0.0, PAGE_SLIDE_SEC)
 		_page_tween.tween_property(page, "modulate:a", 1.0, PAGE_SLIDE_SEC)
 	_nav_bar.select(id, animate and from >= 0)
+	if id == HOME_TAB and _boss.returning:
+		_boss.open()
 
 
 func _tab_index(id: String) -> int:
@@ -388,47 +455,12 @@ func _tab_index(id: String) -> int:
 	return -1
 
 
-func _build_pages() -> void:
-	_character_page = CharacterPage.new()
-	_character_page.class_selected.connect(_select_class)
-	_character_page.summon_requested.connect(func() -> void:
-		select_tab("gacha")
-		_shop_page.show_section("gacha")
-		_gacha_page.open_pool("character"))
-	_character_page.notice_requested.connect(show_notice)
-	_battle_page = BattlePage.new()
-	_battle_page.start_requested.connect(_on_start)
-	_battle_page.notice_requested.connect(show_notice)
-	_battle_page.ranking_requested.connect(func() -> void: _ranking.open())
-	_battle_page.attendance_requested.connect(open_attendance)
-	_battle_page.daily_requested.connect(open_daily)
-	_battle_page.event_requested.connect(open_events)
-	_battle_page.invite_requested.connect(open_invite)
-	_battle_page.mail_requested.connect(open_mail)
-	_battle_page.endless_requested.connect(start_endless)
-	_tower_page = TowerPage.new()
-	_weapon_page = WeaponPage.new()
-	_weapon_page.weapon_equipped.connect(_on_weapon_equipped)
-	_weapon_page.notice_requested.connect(show_notice)
-	_shop_page = ShopPage.new()
-	_shop_page.notice_requested.connect(show_notice)
-	_shop_page.purchased.connect(func(_id: String) -> void:
-		_refresh_wallet()
-		_refresh_vip())
-	_pages = { "character": _character_page, "battle": _battle_page, "tower": _tower_page, "weapon": _weapon_page, "gacha": _shop_page }
-	for tab: Dictionary in TABS:
-		var page: Control = _pages[tab["id"]]
-		page.visible = false
-		_page_host.add_child(page)
-	_gacha_page = _shop_page.gacha
-	_gacha_page.free_changed.connect(_refresh_gacha_badge)
-
-
 func _build_nav() -> void:
 	_nav_bar = NavBar.new()
 	_nav_bar.setup(TABS, _safe, select_tab)
 	_nav = _nav_bar.cells
 	add_child(_nav_bar)
+	_nav_bar.place(_page_host, _top_row, TOP_BAR_HEIGHT)
 
 
 ## 칸 하나에 알림 점 켜기/끄기 (새 보상·무료 뽑기 등 확인할 것이 있을 때)
@@ -449,39 +481,42 @@ func tab_badge(id: String) -> bool:
 func _build_top_bar() -> void:
 	var rail := LobbyRail.new()
 	ShopSkin.place(self, rail, -1, -1, 1, float(_safe["top"]) + TOP_BAR_HEIGHT, Rect2(0, 0, 1, 0))
-	var bar := HBoxContainer.new()
+	_top_row = HBoxContainer.new()
+	var bar := _top_row
 	bar.add_theme_constant_override("separation", 8)
 	var y := float(_safe["top"]) + 12
 	ShopSkin.place(self, bar, 16, y, -16, y + TOP_BAR_HEIGHT - 24, Rect2(0, 0, 1, 0))
 	_profile_button = LobbyButton.new()
 	_profile_button.display(LobbyButton.Face.PROFILE)
 	_profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_profile_button.pressed.connect(_edit_profile)
+	_profile_button.pressed.connect(func() -> void: _settings.open_nickname())
 	bar.add_child(_profile_button)
-	var mount := ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 32, 0)
-	mount.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	ShopSkin.place(_profile_button, mount, 5, -32, 67, 30, Rect2(0, 0.5, 0, 0))
+	_face_mask = ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 32, 0)
+	_face_mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	ShopSkin.place(_profile_button, _face_mask, 5, -32, 67, 30, Rect2(0, 0.5, 0, 0))
 	_avatar = TextureRect.new()
 	_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	ShopSkin.place(mount, _avatar, 0, 0, 0, 0)
-	var medal := TextureRect.new()
-	medal.texture = preload("res://art/collection/trim/portrait_ring.svg")
-	medal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	medal.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	ShopSkin.place(_profile_button, medal, -3, -40, 75, 38, Rect2(0, 0.5, 0, 0))
+	ShopSkin.place(_face_mask, _avatar, 0, 0, 0, 0)
+	_portrait_ring = TextureRect.new()
+	_portrait_ring.texture = VipPass.STANDARD
+	_portrait_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait_ring.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ShopSkin.place(_profile_button, _portrait_ring, -9, -46, 81, 44, Rect2(0, 0.5, 0, 0))
 	_progress_label = ShopSkin.text("", 23, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	_progress_label.add_theme_constant_override("outline_size", 3)
 	_progress_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	ShopSkin.place(_profile_button, _progress_label, 77, 0, -14, -2)
+	ShopSkin.place(_profile_button, _progress_label, 81, 0, -14, -2)
 	_progress_label.resized.connect(_fit_name)
-	_refresh_name()
-	_vip_tag = IconView.create("vip", 27, UiTheme.GOLD)
-	_vip_tag.tooltip_text = T.t("shop.vip.name")
-	ShopSkin.place(_profile_button, _vip_tag, 49, -28, 76, -1, Rect2(0, 1, 0, 0))
+	_vip_tag = VipPass.badge()
+	_vip_tag.hide()
+	_profile_button.vip_badge = _vip_tag
+	ShopSkin.place(_profile_button, _vip_tag, -9, -46, 0, 44, Rect2(0, 0.5, 1, 0))
+	_profile_button.move_child(_progress_label, -1)
+	ShopSkin.place(_vip_tag, VipPass.Glint.new(true), 0, 0, 0, 0)
 	_refresh_vip()
 	_coin_label = _currency_chip(bar, "coin")
 	_gem_label = _currency_chip(bar, "gem")
@@ -496,7 +531,11 @@ func _build_top_bar() -> void:
 
 func _refresh_name() -> void:
 	_progress_label.text = badge_text()
-	_profile_button.accessibility_name = badge_text() + ", " + T.t("settings.nickname")
+	var action := T.t("settings.nickname")
+	if _vip_tag != null and _vip_tag.visible:
+		action = T.t("settings.vip_title")+" · "+action
+	_profile_button.accessibility_name = badge_text() + ", " + action
+	_profile_button.tooltip_text = action
 	_fit_name()
 
 
@@ -510,14 +549,10 @@ func _fit_name() -> void:
 		_progress_label.add_theme_font_size_override("font_size", px)
 
 
-func _edit_profile() -> void:
-	_settings.open_nickname()
-
-
 func _currency_chip(bar: HBoxContainer, kind: String) -> Label:
 	var chip := LobbyButton.new()
 	chip.display(LobbyButton.Face.COIN if kind == "coin" else LobbyButton.Face.GEM)
-	chip.pressed.connect(open_currency_shop)
+	chip.pressed.connect(open_currency_shop.bind(kind))
 	chip.custom_minimum_size = Vector2(CHIP_WIDTH, 60)
 	bar.add_child(chip)
 	var row := HBoxContainer.new()
@@ -565,7 +600,6 @@ static func _short_number(n: int) -> String:
 	return str(n)
 
 
-
 func _build_background() -> void:
 	var tex := load(BG_ART) as Texture2D if ResourceLoader.exists(BG_ART) else null
 	if tex != null:
@@ -608,7 +642,7 @@ func _select_class(id: String) -> void:
 	_character_page.mark_selected(id)
 	_battle_page.show_hero(id)
 	_weapon_page.refresh()
-	_refresh_avatar(id)
+	_avatar.texture = Portrait.avatar(id)
 
 
 func _on_weapon_equipped(_class_id: String, _weapon_id: String) -> void:
@@ -616,10 +650,24 @@ func _on_weapon_equipped(_class_id: String, _weapon_id: String) -> void:
 	_battle_page.show_hero(Profile.selected_class())
 
 
+func _start_boss() -> void:
+	if not _boss.visible or _boss.launch_button.disabled or Router.busy or Backend.raid_pending():
+		return
+	if _daily.collecting():
+		show_notice(T.t("daily.collecting"))
+		return
+	var id := Profile.selected_class()
+	if id != "" and BattlePage.ShortcutButton.boss_unlocked():
+		Router.goto(Routes.BATTLE, { "class_id": id, "mode": "boss" })
+
+
 ## 지도 옆 [무한 모드]: 열렸으면 「긴 밤」 시작, 아니면 무엇을 깨야 하는지
 func start_endless() -> void:
 	if not EndlessPlan.unlocked():
 		show_notice(T.t("endless.locked", [GameDB.stage_code(str(GameDB.bal("endless.unlock_stage", "")))]))
+		return
+	if _daily.collecting():
+		show_notice(T.t("daily.collecting"))
 		return
 	var id := Profile.selected_class()
 	if id == "" or Router.busy:
@@ -628,28 +676,49 @@ func start_endless() -> void:
 
 
 func _on_start() -> void:
+	if _daily.collecting():
+		show_notice(T.t("daily.collecting"))
+		return
 	var id := Profile.selected_class()
 	if id == "":
 		show_notice("고를 수 있는 용사가 없어요")
 		return
 	if Router.busy:
 		return
+	var stage := _battle_page.prepare_stage()
+	if stage == "":
+		return
 	_battle_page.start_button.disabled = true
-	Router.goto(Routes.BATTLE, { "class_id": id, "stage_id": Profile.current_stage() })
+	Router.goto(Routes.BATTLE, { "class_id": id, "stage_id": stage })
 
 
-## 안내 한 줄: 평소에는 위쪽, 창(설정 · 랭킹 · 출석 · 일일 미션)이 열려 있으면 창 제목을 가리지 않게 아래쪽
+func _side_notice(text: String, sheet: Control) -> void:
+	if sheet.is_visible_in_tree():
+		var frame: Control = sheet.get_meta("side_frame")
+		if frame.feedback(text, NOTICE_SEC):
+			_notice_t = 0.0
+			_notice.modulate.a = 0.0
+			return
+	show_notice(text)
+
+
+## 창이 닫힌 뒤 오는 응답과 긴 안내는 별도 말풍선에 표시한다.
 func show_notice(text: String) -> void:
 	_notice.text = text
 	_notice_t = NOTICE_SEC
+	_notice.modulate.a = 1.0
 	var anchor := NOTICE_LOW if overlay_open() else NOTICE_HIGH
+	if _daily.visible or _events.visible:
+		anchor = 0.83
+	_notice.offset_top = 0
+	_notice.offset_bottom = 0
 	_notice.anchor_top = anchor
 	_notice.anchor_bottom = anchor
 
 
 ## 로비 위에 창이 열려 있나
 func overlay_open() -> bool:
-	return _settings.visible or _ranking.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible
+	return _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible
 
 
 func notice_anchor() -> float:
@@ -660,36 +729,64 @@ func is_settings_open() -> bool:
 	return _settings.visible
 
 
-## 안드로이드 뒤로 가기: 설정이 열려 있으면 닫고, 다른 탭이면 [전투] 탭으로
+func _close_side_menu() -> bool:
+	if _account != null and _account.visible:
+		if _account.choose_view.visible:
+			_account.cancel_choice()
+		else:
+			_account.close_sheet()
+		return true
+	if _settings != null and _settings.visible:
+		_settings.close_sheet()
+		return true
+	for sheet: Control in [_invite, _mail, _events, _daily, _attendance, _boss, _ranking]:
+		if sheet != null and sheet.visible:
+			sheet.hide()
+			return true
+	if _tab == "tower" and _tower_page != null and _tower_page.go_back():
+		return true
+	return _shop_page != null and _tab == "gacha" and _shop_page.go_back()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and _close_side_menu():
+		get_viewport().set_input_as_handled()
+
+
+## 안드로이드 뒤로 가기: 맨 앞에 열린 창부터 닫는다.
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_GO_BACK_REQUEST or _settings == null:
 		return
+	if _close_side_menu():
+		return
 	if _character_page != null and _character_page.art_open():
 		_character_page.close_art()
-	elif _settings.visible:
-		_settings.visible = false
 	elif _tab != HOME_TAB:
 		select_tab(HOME_TAB)
 
 
-## 상단 왼쪽 칩: 지금 챕터에서 깬 스테이지 수 / 전체 (예: 4 / 10)
 ## 프로필 칩 글: 닉네임만
 static func badge_text() -> String:
 	return Profile.nickname()
 
 
-## 상단 재화 칩 [+]: 상점 탭을 [재화] 칸으로 연다
-func open_currency_shop() -> void:
+func open_currency_shop(kind := "gem") -> void:
 	select_tab("gacha")
-	_shop_page.show_section("currency")
+	_shop_page.show_currency(kind)
 
 
 func _refresh_vip() -> void:
-	_vip_tag.visible = Profile.has_perk("no_ads")
-
-
-func _refresh_avatar(class_id: String) -> void:
-	_avatar.texture = Portrait.avatar(class_id)
+	var member := VipPass.member()
+	_portrait_ring.visible = not member
+	_face_mask.offset_top = -35 if member else -32
+	_face_mask.offset_bottom = 27 if member else 30
+	_vip_tag.visible = member
+	_profile_button.queue_redraw()
+	_progress_label.offset_right = -23 if member else -14
+	_progress_label.add_theme_color_override("font_color",Color("fff2b9") if member else ShopSkin.IVORY)
+	_refresh_name()
+	if _settings != null:
+		_settings.refresh_perks()
 
 
 static func progress_text() -> String:

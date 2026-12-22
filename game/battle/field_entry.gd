@@ -1,0 +1,274 @@
+## 화면 전환 중에는 전장 조립을 한 단계씩 실행한다. 단독 전투는 같은 단계를 즉시 마친다.
+extends RefCounted
+
+enum Step { HUD, FLOOR, SCENERY, CROSSINGS, EFFECTS, STACK, SKILLS, PLASMA, CIRCLE, GUARDIAN, SURFACE, CONNECT, ADMISSION, POOLS, PLAYER,
+	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, ACTIVE, DONE }
+
+const SKY_COLOR := Color(0.62, 0.78, 0.74)
+const AMBIENT_COLOR := Color(0.72, 0.82, 0.95)
+const AMBIENT_ENERGY := 0.55
+const SUN_COLOR := Color(1.0, 0.93, 0.8)
+const SUN_ENERGY := 1.15
+const VIGNETTE_SHADER := "res://game/battle/vignette.gdshader"
+
+var staged := false
+var _dressing := preload("res://game/battle/field_scenery.gd").new()
+var _deck: Array = []
+var _tower := 0
+var _admission_since := 0
+var _step := Step.HUD
+var _sampled: GroundMesh
+var _planes: Array[Image] = []
+var _view: MapView
+var sun: DirectionalLight3D
+var env: Environment
+
+
+func prepare(host: Battle) -> Callable:
+	staged = true
+	if host.raid != null:
+		host._layout = GameDB.layout_for_raid(true)
+		if host._layout == null:
+			return Callable()
+		_sampled = GroundMesh.new(host._layout)
+		return _sample.bind(true,RaidArena.needs_flow())
+	if host.stage_id.is_empty():
+		return Callable()
+	host._layout = GameDB.layout_for_stage(host.stage_id,true)
+	if host._layout == GameDB.map_layout:
+		return Callable()
+	_sampled = GroundMesh.new(host._layout)
+	_sampled.deferred = true
+	return _sample.bind(false,RaidArena.needs_flow())
+
+
+func _sample(raid: bool, need_flow: bool) -> void:
+	if raid:
+		_sampled.sample_arena()
+	else:
+		_sampled.sample_field()
+	if need_flow:
+		_planes = RaidArena.flow_planes()
+
+
+func completion() -> float:
+	var portion := 0.
+	if _step == Step.SCENERY:
+		portion = float(_dressing.step)/float(_dressing.Step.DONE)
+	elif _step == Step.TOWERS:
+		portion = float(_tower)/maxi(1,_deck.size())
+	return (float(_step)+portion)/float(Step.DONE)
+
+
+func awaiting_receipt() -> bool:
+	return _step == Step.ADMISSION and Time.get_ticks_msec()-_admission_since>400
+
+
+func admitted() -> bool:
+	if _step != Step.ADMISSION:
+		return false
+	_step = Step.POOLS
+	return true
+
+
+func advance(host: Battle) -> bool:
+	match _step:
+		Step.HUD:
+			_step = Step.FLOOR if host._load_hud() else Step.DONE
+		Step.FLOOR:
+			_floor(host)
+			_step = Step.SCENERY
+		Step.SCENERY:
+			if host.raid != null:
+				host.raid.ground.build_lava()
+				_step = Step.CROSSINGS
+			elif _dressing.advance(_view):
+				_step = Step.EFFECTS
+		Step.CROSSINGS:
+			host.raid.ground.build_crossings()
+			_step = Step.EFFECTS
+		Step.EFFECTS:
+			RaidArena.install_flow(_planes)
+			_planes.clear()
+			_effects(host)
+			_step = Step.STACK if staged else Step.CIRCLE
+		Step.STACK:
+			host._fx.skill_fx.prepare_stack(host._fx)
+			_step = Step.SKILLS
+		Step.SKILLS:
+			host._fx.skill_fx.prepare_layers(host._fx)
+			_step = Step.PLASMA
+		Step.PLASMA:
+			host._fx.plasma.setup(host._fx)
+			_step = Step.CIRCLE
+		Step.CIRCLE:
+			_circle(host)
+			_step = Step.GUARDIAN
+		Step.GUARDIAN:
+			host._circle.prepare_guardian(host._layout)
+			_step = Step.SURFACE
+		Step.SURFACE:
+			if _view._ground.deferred:
+				if not _view._ground.assembled():
+					return false
+				if not _view._ground.commit_one(_view):
+					return false
+			_view = null
+			sun = null
+			env = null
+			_step = Step.CONNECT
+		Step.CONNECT:
+			var routed := GameDB.classes.has(str(host._route_params.get("class_id","")))
+			_step = Step.ADMISSION if staged and routed else Step.DONE
+			_admission_since = Time.get_ticks_msec()
+			host._connect_stage()
+		Step.ADMISSION:
+			if host.state == Battle.State.ENDED or (not Backend.busy() and awaiting_receipt()):
+				_step = Step.DONE
+		Step.POOLS:
+			host._load_pools()
+			_step = Step.PLAYER
+		Step.PLAYER:
+			host._load_player()
+			_step = Step.WAVES
+		Step.WAVES:
+			host._load_waves()
+			_step = Step.KEEPER if host.raid!=null else Step.DECK
+		Step.KEEPER:
+			host.raid.load_keeper()
+			_step = Step.SANCTUM
+		Step.SANCTUM:
+			host.raid.load_sanctum()
+			_step = Step.BELL
+		Step.BELL:
+			host.raid.hang_bell()
+			_step = Step.ARENA
+		Step.ARENA:
+			host.raid.load_arena()
+			_step = Step.PATTERNS
+		Step.PATTERNS:
+			host.raid.load_patterns()
+			_step = Step.INTRO
+		Step.INTRO:
+			host.raid.begin_intro()
+			_step = Step.DECK
+		Step.DECK:
+			_deck = host._prepare_deck()
+			_step = Step.TOWERS
+		Step.TOWERS:
+			if _tower<_deck.size():
+				host.warm_tower_art([_deck[_tower]])
+				_tower += 1
+			if _tower>=_deck.size():
+				_deck.clear()
+				_step = Step.CONTROLS
+		Step.CONTROLS:
+			host._show_deck()
+			_step = Step.ACTIVE
+		Step.ACTIVE:
+			host._activate()
+			_step = Step.DONE
+	return _step == Step.DONE
+
+
+func _floor(host: Battle) -> void:
+	host._world = Node3D.new()
+	host._world.name = "World"
+	host.add_child(host._world)
+
+	if host.raid == null and host._layout == null:
+		host._layout = GameDB.layout_for_stage(host.stage_id)
+	host._cam_follow = float(GameDB.bal("march.camera_follow", 4.0))
+	_view = MapView.new() if host.raid == null else host.raid.ground
+	host._cam_offset = _view.camera_offset(host._cam_offset)
+	host._cam = Camera3D.new()
+	host._world.add_child(host._cam)
+	var cam := host._cam
+	var viewport := host.get_viewport()
+	var base := host._cam_offset
+	var fit := func() -> void:
+		var zoom := ScreenMode.fit_camera(cam, Battle.CAMERA_FOV)
+		host._cam_offset = base * zoom
+		if env != null:
+			env.fog_depth_begin = float(GameDB.bal("camera.fog_begin", 26.0)) * zoom
+			env.fog_depth_end = float(GameDB.bal("camera.fog_end", 75.0)) * zoom
+	fit.call()
+	viewport.size_changed.connect(fit)
+	cam.tree_exiting.connect(func() -> void: viewport.size_changed.disconnect(fit), CONNECT_ONE_SHOT)
+	cam.position = host._cam_offset
+	host.add_child(RenderScale.new())
+	host._setup_hero_reveal()
+	host._cam.look_at(Vector3(0, 0.5, 0))
+
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 35, 0)
+	sun.light_color = host._layout.tone("sun", SUN_COLOR)
+	sun.light_energy = float(host._layout.lighting.get("power", SUN_ENERGY))
+	host._world.add_child(sun)
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = host._layout.tone("sky", SKY_COLOR)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = host._layout.tone("shade", AMBIENT_COLOR)
+	env.ambient_light_energy = AMBIENT_ENERGY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.2
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = env.background_color
+	env.fog_depth_begin = float(GameDB.bal("camera.fog_begin", 26.0)) * host._cam_offset.length() / base.length()
+	env.fog_depth_end = float(GameDB.bal("camera.fog_end", 75.0)) * host._cam_offset.length() / base.length()
+	env.fog_density = 0.85
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_hdr_threshold = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.06
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	host._world.add_child(world_env)
+	_share_scene_light()
+
+	host._world.add_child(_view)
+	_view.build_floor(host._layout,_sampled)
+	_sampled = null
+
+
+func _effects(host: Battle) -> void:
+	var air := preload("res://game/battle/field_air.gd").new()
+	host._world.add_child(air)
+	air.setup(host._layout)
+	host._fx = BattleFx.new()
+	host._fx.staged = staged
+	host._world.add_child(host._fx)
+	var shade_layer := CanvasLayer.new()
+	shade_layer.layer = -1
+	host.add_child(shade_layer)
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade_mat := ShaderMaterial.new()
+	shade_mat.shader = load(VIGNETTE_SHADER) as Shader
+	shade_mat.set_shader_parameter("strength", float(GameDB.bal("camera.vignette", 0.35)))
+	shade_mat.set_shader_parameter("light", sun.light_color)
+	shade_mat.set_shader_parameter("shaft", float(host._layout.lighting.get("shaft", 0.0)))
+	shade_mat.set_shader_parameter("tone", env.background_color.darkened(0.85))
+	shade.material = shade_mat
+	shade_layer.add_child(shade)
+
+
+func _circle(host: Battle) -> void:
+	host._circle = MagicCircle.new()
+	host._world.add_child(host._circle)
+	host._circle.prepare_seal(float(GameDB.bal("circle.max_hp", 1000.0)), float(GameDB.bal("circle.hit_radius", 1.6)),
+			float(GameDB.bal("circle.danger_ratio", 0.3)), host._layout)
+
+
+## 조명을 셰이더 안에서 하는 재질(바닥 ground.gdshader 의 scene_*)이 Godot 조명과 같은 해 방향 · 빛 · 주변광을 받는다 (선형 색 × 세기)
+func _share_scene_light() -> void:
+	var light := sun.light_color.srgb_to_linear() * sun.light_energy
+	var ambient := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
+	RenderingServer.global_shader_parameter_set(&"scene_sun_dir", sun.transform.basis.z.normalized())
+	RenderingServer.global_shader_parameter_set(&"scene_sun_light", Vector3(light.r, light.g, light.b))
+	RenderingServer.global_shader_parameter_set(&"scene_ambient", Vector3(ambient.r, ambient.g, ambient.b))

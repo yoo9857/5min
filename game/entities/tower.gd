@@ -25,6 +25,7 @@ const HEAL_PULSE_SEC := 0.4
 var tower_id: String = ""
 var stats: Dictionary = {}
 var _cd: float = 0.0
+var _scan_left := 0.0
 var _color := Color.ORANGE
 var _aura: BuildGhost
 var _coverage_left := 0.0
@@ -49,7 +50,8 @@ var _sprite: SpriteVisual
 var _fire_fx: TowerFireFx
 
 
-func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> void:
+func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null, canopy := Vector4.ZERO) -> void:
+	var behind_tree := canopy.w > 0.0
 	tower_id = def.get("id", "")
 	add_to_group("towers")
 	_color = Visuals.parse_color(def.get("color"), Color.ORANGE)
@@ -60,7 +62,7 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 		_craft = TowerArt.new()
 		add_child(_craft)
 		_craft.pull = float(GameDB.bal("visual.billboard_pull", 0.0))
-		_craft.build(def["parts"], height)
+		_craft.build(def["parts"], height, behind_tree)
 		_craft.play_build()
 		art = _craft
 	if art == null:
@@ -68,10 +70,11 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 		art = _sprite
 		if _sprite != null:
 			add_child(_sprite)
+	var shadow_order := Visuals.REAR_TOWER_PRIORITY - 1 if behind_tree else -1
 	if _sprite != null:
-		add_child(GROUND.shadow(tower_id, height, position, layout))
+		add_child(GROUND.shadow(tower_id, height, position, layout, shadow_order))
 	elif art != null:
-		add_child(Visuals.blob_shadow(1.4, 0.7))
+		add_child(Visuals.blob_shadow(1.4, 0.7, 0.45, shadow_order))
 	else:
 		add_child(Visuals.capsule(0.45, 1.8, _color))
 		height = RUNE_HEIGHT
@@ -84,7 +87,7 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null) -> vo
 	if _craft == null and _sprite != null:
 		_fire_fx = TowerFireFx.new()
 		add_child(_fire_fx)
-		_fire_fx.setup(_fx_kind(p_stats), _sprite, _top, _pull, layout)
+		_fire_fx.setup(_fx_kind(p_stats), _sprite, _top, _pull, layout, canopy)
 	if layout != null:
 		_aura = BuildGhost.new()
 		add_child(_aura)
@@ -105,6 +108,29 @@ static func warm(def: Dictionary, p_stats: Dictionary, holder: Node3D, layout: M
 	holder.add_child(probe)
 	probe.setup(def, p_stats, layout)
 	probe.remove_from_group("towers")
+
+## 리허설 (전투 시작, 화면에 안 보이는 RehearsalStage 에서): 발사 · 맞힘 · 폭발 · 파동 · 표식 그림을 한 번씩 띄운다.
+## 폰은 그림이 처음 그려지는 순간 셰이더를 준비하느라 50~250ms 멈추므로 그 준비를 전투 시작으로 옮긴다.
+## 적을 건드리지 않는 그림 함수만 불러 피해 · 이벤트가 없다 (소리는 리허설 동안 꺼진다). target = 표식을 달 빈 노드
+func rehearse(at: Vector3, target: Node3D) -> void:
+	var attack := str(stats.get("attack", ""))
+	var splash := float(stats.get("splash", 0.0))
+	_fire_sprite()
+	if _fire_fx != null:
+		_fire_fx.set_charge(1.0)
+		if _fire_fx.uses_custom_pulse():
+			_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
+			_fire_fx.mark_target(target)
+		if _fire_fx.uses_custom_shot():
+			_fire_fx.fire(0, at, 0.5, splash, true)
+		if attack == "beam":
+			_fire_fx.pulse_beam(1)
+	if _fire_fx == null or not _fire_fx.uses_custom_shot():
+		if float(stats.get("damage", 0.0)) > 0.0 and not _hits.is_empty():
+			_show_hit(0, at, 0.5, true)
+		if not _bursts.is_empty():
+			_show_burst(0, at, maxf(splash, 1.0))
+
 
 ## 보급 카드를 고를 때마다 battle 이 새 능력치로 다시 부른다 (사거리 원·룬 구슬·타격 표시 수도 따라 바뀜).
 func apply_stats(p_stats: Dictionary) -> void:
@@ -187,18 +213,28 @@ func _physics_process(delta: float) -> void:
 		_burst_t -= delta
 		_fade(_bursts, _burst_t / _pulse_sec())
 	_rune_pivot.rotation.y += RUNE_SPIN * delta
-	_cd -= delta
+	if _scan_left > 0.0:
+		_scan_left -= delta
+		if _scan_left > 0.0:
+			return
+	var interval := float(stats["interval"])
 	if _cd > 0.0:
-		_update_charge()
-		return
+		_cd -= delta
+		if _cd > 0.000001:
+			_update_charge()
+			return
 	if _fire_fx != null:
 		_fire_fx.set_charge(0.0)
-	_cd = float(stats.get("interval", 1.0))
+	_cd = interval + _cd if _cd < 0.0 and _cd > -interval else interval
 	if str(stats.get("attack", "")) == "heal":
 		_heal_allies()
 		return
 	var in_range := _monsters_in_range()
 	if in_range.is_empty():
+		_cd = 0.0
+		_scan_left = UpgradeSystem.MIN_INTERVAL
+		_beam_target = null
+		_beam_hits = 0
 		if _fire_fx != null:
 			_fire_fx.cancel_pending()
 		return
@@ -222,20 +258,26 @@ func _physics_process(delta: float) -> void:
 
 ## 가까운 순서로 1 + 연쇄 수만큼 친다. 이미 죽은 적(폭발로 먼저 쓰러진 적)은 건너뛴다.
 func _attack(in_range: Array[Monster]) -> void:
-	var targets := in_range.slice(0, 1 + int(stats.get("extra_targets", 0)))
+	var limit := 1 + int(stats.get("extra_targets", 0))
 	var splash := float(stats.get("splash", 0.0))
+	var splashed: Dictionary[Monster, bool] = {}
 	if _hit_t > 0.0:
 		_fade(_hits, 0.0)
 	if _burst_t > 0.0 and splash > 0.0:
 		_fade(_bursts, 0.0)
-	for i: int in targets.size():
-		var target: Monster = targets[i]
+	var slot := 0
+	for target: Monster in in_range:
+		if slot >= limit:
+			break
 		if not target.is_alive():
 			continue
+		var i := slot
+		slot += 1
 		if _fire_fx != null and _fire_fx.uses_custom_shot():
 			_fire_fx.match_target(i, target)
 		var crit := _rng.randf() < float(stats.get("crit_chance", 0.0))
 		var dmg := float(stats["damage"]) * (float(stats.get("crit_mult", 1.0)) if crit else 1.0)
+		var splash_damage := dmg * float(stats.get("splash_ratio", 0.5))
 		if i == 0:
 			if _craft != null:
 				_craft.aim(target.global_position - global_position)
@@ -251,13 +293,20 @@ func _attack(in_range: Array[Monster]) -> void:
 		var at := target.global_position
 		var height := target.visual_height * HIT_HEIGHT_RATIO
 		target.take_damage(dmg, self, crit)
+		if target == _beam_target and not target.is_alive():
+			_beam_target = null
+			_beam_hits = 0
 		if _fire_fx != null and _fire_fx.uses_custom_shot():
 			_fire_fx.fire(i, at, height, splash, crit)
 		else:
 			_show_hit(i, at, height, crit)
 		if splash > 0.0:
 			for m: Monster in monsters_near(at, splash, target):
-				m.take_damage(dmg * float(stats.get("splash_ratio", 0.5)), self)
+				if limit > 1:
+					if splashed.has(m):
+						continue
+					splashed[m] = true
+				m.take_damage(splash_damage, self)
 			if tower_id != "cannon" or _fire_fx == null:
 				_show_burst(i, at, splash)
 
@@ -353,7 +402,7 @@ func _update_charge() -> void:
 
 
 func _flat_dist2(p: Vector3) -> float:
-	return Vector2(p.x - global_position.x, p.z - global_position.z).length_squared()
+	return MapLayout.ground_distance_squared(global_position, p)
 
 
 func _show_hit(i: int, at: Vector3, height: float, crit: bool) -> void:
@@ -428,19 +477,48 @@ func monsters_near(at: Vector3, radius: float, except: Monster) -> Array[Monster
 	var r2 := radius * radius
 	for node: Node in get_tree().get_nodes_in_group("monsters"):
 		var m := node as Monster
-		if m != null and m != except and m.is_alive() and at.distance_squared_to(m.global_position) <= r2:
+		if m != null and m != except and m.is_alive() and MapLayout.ground_distance_squared(at, m.global_position) <= r2:
 			out.append(m)
 	return out
 
 
+## 기본 단일 표적은 한 번의 순회로 고른다. 연쇄나 감속이 있을 때만 사거리 전체를 정렬한다.
 func _monsters_in_range() -> Array[Monster]:
 	var out: Array[Monster] = []
 	var r := float(stats.get("range", 4.0))
 	var r2 := r * r
+	var single := int(stats.get("extra_targets", 0)) == 0 and float(stats.get("slow_ratio", 0.0)) <= 0.0
+	var best: Monster
+	var nearest := INF
+	var beam_d := INF
 	for node: Node in get_tree().get_nodes_in_group("monsters"):
 		var m := node as Monster
-		if m != null and m.is_alive() and global_position.distance_squared_to(m.global_position) <= r2:
+		if m == null or not m.is_alive():
+			continue
+		var d := _flat_dist2(m.global_position)
+		if d > r2:
+			continue
+		if m == _beam_target:
+			beam_d = d
+		if not single:
 			out.append(m)
-	out.sort_custom(func(a: Monster, b: Monster) -> bool:
-		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
+		elif best == null or (m.raid_priority and not best.raid_priority) \
+				or (m.raid_priority == best.raid_priority and d < nearest):
+			best = m
+			nearest = d
+	if best != null:
+		out.append(best)
+	elif out.size() > 1:
+		out.sort_custom(func(a: Monster, b: Monster) -> bool:
+			if a.raid_priority != b.raid_priority:
+				return a.raid_priority
+			return _flat_dist2(a.global_position) < _flat_dist2(b.global_position))
+	if beam_d < INF and out[0] != _beam_target and _beam_target.raid_priority == out[0].raid_priority:
+		var keep := sqrt(_flat_dist2(out[0].global_position)) + float(stats.get("beam_hold_gap", 0.0))
+		if beam_d <= keep * keep:
+			if single:
+				out[0] = _beam_target
+				return out
+			out.erase(_beam_target)
+			out.push_front(_beam_target)
 	return out

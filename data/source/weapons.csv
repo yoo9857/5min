@@ -37,3 +37,7 @@ world_tree,세계수의 가지,,staff,legend,false,1.15,1,#8fff7a,damage*1.3;pie
 ember_staff,불씨 지팡이,pyromancer,staff,common,true,1.0,1,#ffffff,,끝에서 불씨가 피어오르는 지팡이,sharp_edge,,
 phoenix_staff,불사조 지팡이,,staff,rare,false,1.05,1,#ffb35a,damage*1.2;attack_interval*0.95,불사조 깃털로 장식한 지팡이,sharp_edge,fireball,
 inferno_core,겁화의 핵,,staff,epic,false,1.15,1,#ff6a2a,damage*1.45;projectile_count+1,타오르는 태양 조각을 품은 지팡이,multishot,fireball,meteor
+bell_staff,초승달 종 지팡이,bellkeeper,staff,common,true,1.0,1.6,#ffffff,,초승달에 은종이 달린 종지기의 지팡이,long_reach,,
+archive_quill,기록관의 깃펜,archivist,wand,common,true,1.0,1.44,#ffffff,,금 펜촉이 달린 커다란 흰 깃펜,piercing,,
+inkpot_wand,먹물병 완드,,wand,rare,false,1.05,1.7,#b9a6ff,damage*1.2;projectile_speed*1.1,밤빛 먹물이 출렁이는 유리병에 금 펜촉을 단 완드,quick_hands,ink_flick,
+inkcloud_brush,먹구름 붓,,wand,epic,false,1.1,1.26,#8f9dff,damage*1.35;pierce+1,먹구름을 머금은 남빛 대붓 — 한 획에 적을 쓸어 낸다,multishot,ink_flick,ink_brush

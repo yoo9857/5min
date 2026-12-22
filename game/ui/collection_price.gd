@@ -53,14 +53,14 @@ func _amount(parent: Panel, x: int) -> Label:
 	return value
 
 
-func display(button: LobbyButton, id: String, level: int) -> void:
-	var locked := not Profile.has("character", id)
+func display(button: LobbyButton, id: String, level: int, pool: String) -> void:
+	var locked := not Profile.has(pool, id)
 	_resting = locked or level >= Enhance.max_level()
-	var need := Enhance.dupes_needed("character", id)
+	var need := Enhance.dupes_needed(pool, id)
 	_coins.visible = not _resting
 	_copies.visible = not _resting and need > 0
 	button.display(LobbyButton.Face.LOCKED if _resting else LobbyButton.Face.ENHANCE)
-	_badge.visible = not _resting
+	_badge.visible = not _resting and not _copies.visible
 	var current := T.t("enhance.level", [level])
 	button.tooltip_text = ""
 	dupes.text = ""
@@ -70,16 +70,16 @@ func display(button: LobbyButton, id: String, level: int) -> void:
 		button.accessibility_name = title.text
 	else:
 		var next := T.t("enhance.level", [level + 1])
-		var price := Enhance.cost("character", id)
+		var price := Enhance.cost(pool, id)
 		title.text = "%s %s" % [T.t("enhance.button"), next if need > 0 else current + "→" + next]
 		cost.text = str(price)
 		button.accessibility_name = title.text + ", " + T.t("shop.coins", [cost.text])
 		_color(_coins, Profile.currency("coins") < price)
 		if need > 0:
-			var have := Enhance.dupes_have("character", id)
+			var have := Enhance.dupes_have(pool, id)
 			dupes.text = "%d/%d" % [have, need]
 			_color(_copies, have < need)
-			button.tooltip_text = T.t("collection.copies", [have, need])
+			button.tooltip_text = T.t("weapon.copies" if pool == "weapon" else "collection.copies", [have, need])
 			button.accessibility_name += ", " + button.tooltip_text
 	_layout()
 
@@ -96,7 +96,7 @@ func _layout() -> void:
 	var right := size.x
 	var left := 0.0
 	if not _resting:
-		left = 45.0
+		left = 45.0 if _badge.visible else 0.0
 		if _copies.visible:
 			right = _place_cost(_copies, dupes, right, 78, 21) - 3
 		right = _place_cost(_coins, cost, right, 96, 23) - 4

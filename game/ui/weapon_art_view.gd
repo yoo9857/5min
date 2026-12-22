@@ -1,30 +1,36 @@
-## 무기 탭 상세 판의 큰 무기 그림: 등급 색 빛 위에 무기가 둥실 떠 있고 천천히 흔들린다. play_equip() = 장착 연출(번쩍 + 튀어 오름).
-## 빛은 뽑기와 같은 부드러운 빛살 그림(art/gacha/rays_stage.png)을 천천히 돌린다 (없으면 번짐 원만).
+## 무기 전시대. 고정 배경 위에서만 광원과 무기를 그린다.
 class_name WeaponArtView
 extends Control
 
-const RAYS_ART := "res://art/gacha/rays_stage.png"
-const BOB_PX := 8.0
-const BOB_SEC := 2.4
-const SWAY := 0.05
-const FILL := 0.86
-const EQUIP_SEC := 0.45
+const RAYS := preload("res://art/gacha/rays_stage.png")
+const GLOW := preload("res://art/gacha/spark_dot.png")
+const STAR := preload("res://art/gacha/spark_star.png")
+const EQUIP_SEC := 0.54
 
 var _tex: Texture2D
 var _glow := Color.WHITE
-var _rays: Texture2D
 var _t := 0.0
 var _equip_t := -1.0
+var _entrance := 1.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rays = load(RAYS_ART) as Texture2D if ResourceLoader.exists(RAYS_ART) else null
+	clip_contents = true
+	visibility_changed.connect(_sync)
+	_sync()
+
+
+func _sync() -> void:
+	set_process(is_visible_in_tree())
 
 
 func show_weapon(tex: Texture2D, glow: Color) -> void:
+	if tex != _tex:
+		_entrance = 0.0 if is_visible_in_tree() else 1.0
+		_equip_t = -1.0
 	_tex = tex
-	_glow = glow
+	_glow = glow.lightened(0.22)
 	queue_redraw()
 
 
@@ -37,9 +43,8 @@ func play_equip() -> void:
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
-		return
 	_t += delta
+	_entrance = minf(1.0, _entrance + delta / 0.18)
 	if _equip_t >= 0.0:
 		_equip_t += delta
 		if _equip_t >= EQUIP_SEC:
@@ -48,26 +53,34 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if size.x < 2.0 or size.y < 2.0:
+	if size.x < 2.0 or size.y < 2.0 or _tex == null:
 		return
-	var center := size * 0.5
-	var reach := minf(size.x, size.y) * 0.62
-	for i: int in 5:
-		draw_circle(center, reach * (0.9 - i * 0.16), Color(_glow, 0.07))
-	if _rays != null:
-		draw_set_transform(center, _t * 0.25, Vector2.ONE)
-		draw_texture_rect(_rays, Rect2(Vector2(-reach, -reach), Vector2(reach, reach) * 2.0), false, Color(_glow.lightened(0.3), 0.45))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if _tex == null:
-		return
-	var pop := 0.0
-	if _equip_t >= 0.0:
-		pop = sin(PI * _equip_t / EQUIP_SEC)
-	var fit := minf(size.x / _tex.get_width(), size.y / _tex.get_height()) * FILL * (1.0 + 0.12 * pop)
-	var pic := Vector2(_tex.get_size()) * fit
-	var bob := sin(_t * TAU / BOB_SEC) * BOB_PX
-	draw_set_transform(center + Vector2(0, bob), sin(_t * 1.3) * SWAY, Vector2.ONE)
+	var floor_y := minf(size.y * 0.81, size.y - 98)
+	var center := Vector2(size.x * 0.48, (floor_y + 46) * 0.5)
+	var span := minf(size.x, size.y) * 0.94
+	var pop := sin(PI * maxf(_equip_t, 0) / EQUIP_SEC)
+	var start := pow(1.0 - _entrance, 3)
+	var glow := _glow.lerp(Color("fff4c0"), pop)
+	var floor_at := Vector2(center.x, floor_y)
+	draw_texture_rect(GLOW, Rect2(floor_at - Vector2(92, 15), Vector2(184, 30)), false, Color("080624cb"))
+	draw_texture_rect(GLOW, Rect2(floor_at - Vector2(110, 9), Vector2(220, 18)), false, Color(glow, 0.67))
+	draw_set_transform(center, _t * 0.12)
+	draw_texture_rect(RAYS, Rect2(-span, -span, span * 2, span * 2), false, Color(glow, 0.31 + pop * 0.35))
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(GLOW, Rect2(center - Vector2.ONE * span * 0.5, Vector2.ONE * span), false, Color(glow, 0.65))
+	for i: int in 17:
+		var phase := fposmod(i * 0.34 + _t * (0.11 + (i % 4) * 0.017), 1.0)
+		var at := floor_at + Vector2(sin(i * 9.9 + phase * 1.2) * span * 0.44, -phase * size.y * 0.76)
+		var radius := 3.0 + 7.0 * sin(phase * PI)
+		draw_texture_rect(STAR if i % 4 == 0 else GLOW, Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), false, Color(glow, sin(phase * PI)))
+	var fit := minf((size.x - 49) / _tex.get_width(), (floor_y - 48) / _tex.get_height())
+	var pic := _tex.get_size() * fit * (1.0 + 0.095 * pop - 0.13 * start)
+	draw_set_transform(center + Vector2(0, sin(_t * 2.15) * 5 + 10 * start), sin(_t * 1.3) * 0.027 - 0.08 * start)
+	draw_texture_rect(_tex, Rect2(-pic * 0.5 + Vector2(0, 8), pic), false, Color("0608228c"))
 	draw_texture_rect(_tex, Rect2(-pic * 0.5, pic), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if pop > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.35 * pop))
+		draw_texture_rect(_tex, Rect2(-pic * 0.5, pic), false, Color(2.5, 2.0, 1.6, 0.6 * pop))
+		draw_set_transform(Vector2.ZERO)
+		for i: int in 10:
+			var pos := center + Vector2.from_angle(i * TAU / 10.0 + 0.18) * span * (0.21 + 0.33 * _equip_t / EQUIP_SEC)
+			draw_texture_rect(STAR, Rect2(pos - Vector2(22, 22), Vector2(44, 44)), false, Color(1, 0.93, 0.62, pop))

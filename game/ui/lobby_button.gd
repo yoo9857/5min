@@ -16,9 +16,11 @@ const PALETTE := {
 	Face.SUMMON: [Color("ffdb65"), Color("df7714")],
 }
 
+var vip_badge: Control
 var _face := Face.PROFILE
 var _caption: Label
 var _symbol: TextureRect
+var symbol_size := 50
 var _glint: Tween
 var _phase := 1.0
 
@@ -63,9 +65,9 @@ func display(face: Face, caption := "", symbol: Texture2D = null) -> void:
 func _layout() -> void:
 	if _caption == null or size.x < 70:
 		return
-	var side := 0 if _symbol.texture == null else 50
-	var gap := 0 if side == 0 else 10
-	var px := mini(31, int(size.y * 0.44)) if side == 0 else 31
+	var side := 0 if _symbol.texture == null else symbol_size
+	var gap := mini(10,roundi(side*0.23))
+	var px := mini(31, int(size.y * 0.44)) if side < 50 else 31
 	_symbol.visible = side > 0
 	var room := size.x - 44 - side - gap
 	var font := _caption.get_theme_font("font")
@@ -122,14 +124,22 @@ func _draw() -> void:
 		draw_texture_rect(STAR, Rect2(plate.end.x - 64, plate.position.y - 10, 40, 26), false, Color("fffdeb"))
 
 
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(point) or (
+			vip_badge != null and Rect2(vip_badge.position, Vector2.ONE * vip_badge.size.y).has_point(point))
+
+
 func _profile(down: bool, hover: bool) -> void:
+	if vip_badge != null and vip_badge.visible:
+		vip_badge.self_modulate = Color("d0b09a") if down else Color(1.1, 1.07, 1.03) if hover else Color.WHITE
+		return
 	var r := Rect2(26, 6, size.x - 26, size.y - 14)
 	var base := Color("244f94") if hover else Color("20447b")
 	_band(r, 14, Color("facf7c"), Color("ae6825"))
 	_band(r.grow(-1.5), 13, Color("171532"), EDGE)
 	_band(r.grow(-3), 12, base if down else base.lightened(0.23), Color("101938"))
-	_band(Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, 21)), 9, Color("d7f4ff29"), Color("cce2ff00"))
 	_jewel(Vector2(r.end.x - 2, r.get_center().y), LIGHT)
+	_band(Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, 21)), 9, Color("d7f4ff29"), Color("cce2ff00"))
 	draw_texture_rect(GLOW, Rect2(61, r.end.y - 9, size.x - 83, 16), false, Color("ffdc8373"))
 	draw_texture_rect(STAR, Rect2(size.x - 55, -4, 27, 20), false, LIGHT)
 
@@ -194,7 +204,9 @@ func _jewel(at: Vector2, tone: Color) -> void:
 			PackedColorArray([Color.WHITE, GOLD, tone.darkened(0.38), tone]))
 
 
+## 낮은 단추의 상단 광택도 양쪽 절단선이 교차하지 않게 한다.
 func _band(r: Rect2, cut: float, top: Color, bottom: Color) -> void:
+	cut = minf(cut, minf(r.size.x, r.size.y) * 0.48)
 	var a := r.position
 	var b := r.end
 	var h := Vector2(cut, 0)

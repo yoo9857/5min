@@ -1,7 +1,7 @@
 ## 메뉴 아이콘. art/ui/icons/<kind>.png 가 있으면 그 그림, 없으면 코드로 그린 벡터 아이콘 (그림이 생기면 코드 수정 없이 바뀜).
 ## 돌아가는 아이콘: art/ui/icons/<kind>_spin/ (frame_NN.png + spin.json, tools/art/gen_spin.py)이 있으면 그 프레임을 돌린다 (지금 coin).
 ##   create(kind, 크기, 색, spin = false) 로 멈춘 그림만 쓸 수도 있다. 화면에 안 보일 때는 돌리지 않는다.
-## kind: character · tower · battle · weapon · gacha · coin · gem · 전투 HUD 의 코드 그림뿐인 것: pause · play · retry · home · sound · vibrate · rune(마법진 문양) · stats(전투 정보)
+## kind: character · tower · battle · weapon · gacha · coin · gem · 전투 HUD 의 코드 그림뿐인 것: pause · play · retry · home · sound · vibrate · rune(마법진 문양) · stats(전투 정보) · speed(전투 속도, 두 겹 화살)
 class_name IconView
 extends Control
 
@@ -183,6 +183,9 @@ func _draw() -> void:
 		"pause":
 			draw_rect(Rect2(p.call(0.24, 0.18), Vector2(0.18, 0.64) * s), tint)
 			draw_rect(Rect2(p.call(0.58, 0.18), Vector2(0.18, 0.64) * s), tint)
+		"speed":
+			draw_colored_polygon(PackedVector2Array([p.call(0.08, 0.18), p.call(0.5, 0.5), p.call(0.08, 0.82)]), tint)
+			draw_colored_polygon(PackedVector2Array([p.call(0.48, 0.18), p.call(0.9, 0.5), p.call(0.48, 0.82)]), tint)
 		"play":
 			draw_colored_polygon(PackedVector2Array([p.call(0.28, 0.16), p.call(0.82, 0.5), p.call(0.28, 0.84)]), tint)
 		"retry":
@@ -196,6 +199,12 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([p.call(0.1, 0.38), p.call(0.28, 0.38), p.call(0.5, 0.18), p.call(0.5, 0.82), p.call(0.28, 0.62), p.call(0.1, 0.62)]), tint)
 			draw_arc(p.call(0.5, 0.5), s * 0.2, -PI * 0.28, PI * 0.28, 12, tint, w, true)
 			draw_arc(p.call(0.5, 0.5), s * 0.36, -PI * 0.28, PI * 0.28, 16, tint, w, true)
+		"timer":
+			draw_arc(p.call(0.5, 0.56), s * 0.36, 0.0, TAU, 32, tint, w * 1.2, true)
+			draw_line(p.call(0.4, 0.1), p.call(0.6, 0.1), tint, w * 1.2, true)
+			draw_line(p.call(0.5, 0.1), p.call(0.5, 0.2), tint, w, true)
+			draw_line(p.call(0.5, 0.56), p.call(0.5, 0.34), tint, w, true)
+			draw_line(p.call(0.5, 0.56), p.call(0.66, 0.64), tint, w, true)
 		"vibrate":
 			draw_rect(Rect2(p.call(0.34, 0.12), Vector2(0.32, 0.76) * s), tint, false, w * 1.4)
 			draw_line(p.call(0.44, 0.76), p.call(0.56, 0.76), tint, w, true)

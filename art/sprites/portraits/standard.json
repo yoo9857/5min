@@ -18,7 +18,12 @@
 		"warlock",
 		"frost_witch",
 		"druid",
-		"pyromancer"
+		"pyromancer",
+		"bellkeeper",
+		"archivist"
 	],
-	"feet_to_eye": 240
+	"feet_to_eye": 240,
+	"eyes": {
+		"archivist": [597, 517]
+	}
 }

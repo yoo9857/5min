@@ -60,6 +60,16 @@
 			"source": "art/sprites/raw/portrait_pyromancer.png",
 			"source_md5": "6dd6da3834b4d409d1a93591eb6aa75f",
 			"out_md5": "94f30bfc1617e94ff3adc4ca8fd35dc5"
+		},
+		"bellkeeper": {
+			"source": "art/sprites/raw/portrait_bellkeeper.png",
+			"source_md5": "b0e002991f0fc374a29fc51fff497431",
+			"out_md5": "1dbdd11c28313530cba7bf6fe477d568"
+		},
+		"archivist": {
+			"source": "art/sprites/raw/portrait_archivist.png",
+			"source_md5": "01d69b2e2c622a3fa239a1645ceabe4a",
+			"out_md5": "e29e3c55343be9e23dee46d54fb7a7aa"
 		}
 	}
 }

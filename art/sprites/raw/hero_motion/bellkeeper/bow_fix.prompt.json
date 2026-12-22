@@ -1,0 +1,12 @@
+{
+ "engine": "ChatGPT web, chat 'Bella 달리기 스프라이트 제작'",
+ "referenced_image_paths": [
+  "art/build/motion/bellkeeper_dirs/bow_base.png"
+ ],
+ "applies_to": [
+  "run_lr.png (top row, 4 left cels)",
+  "idle.png (left, back-left)"
+ ],
+ "steps": "bow_base.py -> ChatGPT edit (bow_fix_raw.png) -> bow_tone.py (hair colour back to the original) -> bow_paste.py",
+ "prompt": "Change ONLY the bow: her bow is on the RIGHT side of her head, so from her left side it is on the far side; remove the bow and gold bell from the near side, paint lavender hair there, and let just the top loop peek out from behind the crown (behind-left view: from behind the right edge). Keep everything else exactly."
+}

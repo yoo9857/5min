@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhc1pbeqk0sgo"
-path="res://.godot/imported/weapon.png-686165c9fc96428993f5e65a4fc86dec.ctex"
+path.bptc="res://.godot/imported/weapon.png-686165c9fc96428993f5e65a4fc86dec.bptc.ctex"
+path.astc="res://.godot/imported/weapon.png-686165c9fc96428993f5e65a4fc86dec.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/paladin/weapon.png"
-dest_files=["res://.godot/imported/weapon.png-686165c9fc96428993f5e65a4fc86dec.ctex"]
+dest_files=["res://.godot/imported/weapon.png-686165c9fc96428993f5e65a4fc86dec.bptc.ctex", "res://.godot/imported/weapon.png-686165c9fc96428993f5e65a4fc86dec.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

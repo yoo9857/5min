@@ -16,7 +16,8 @@ RUN_SLOT = 20
 ATTACK_BASE = 300
 ATTACK_SLOT = 10
 MOTION_HEROES = ("knight", "berserker", "lancer", "paladin", "assassin", "priest",
-                 "warlock", "frost_witch", "druid", "pyromancer")
+                 "warlock", "frost_witch", "druid", "pyromancer", "bellkeeper",
+                 "archivist")
 
 
 def frame_paths(cls: str) -> list[Path]:
@@ -69,6 +70,12 @@ def stride_md5(cls: str) -> str:
     return hashlib.md5(b"".join(_material(path) for path in files)).hexdigest()
 
 
+def motion_sheets(motion: Path) -> list[str]:
+    """동작 원화 시트 이름: 팔을 그린 그대로 쓰는 용사(drawn.cjs)는 등록표의 sheets, 나머지는 축 · 대각선 두 장"""
+    reg = json.loads((motion / "registration.json").read_text(encoding="utf-8"))
+    return sorted(reg["sheets"]) if "sheets" in reg else ["axes.png", "diagonals.png"]
+
+
 def sources_md5(cls: str) -> str:
     """몸 세트를 만든 재료(무장 프레임 · 생성 그림 · 기본 무기 이음점)의 지문 — 재료가 바뀌었는데 process 를 안 돌리면 lint 가 잡는다.
     글자 파일은 줄바꿈과 무관하게 (_material)."""
@@ -79,7 +86,7 @@ def sources_md5(cls: str) -> str:
         files.append(SPRITES / "portraits" / (cls + ".png"))
         files.append(SPRITES / "portraits" / "standard.json")
         motion = RAW / "hero_motion" / cls
-        files.extend(motion / f for f in ("registration.json", "axes.png", "diagonals.png"))
+        files.extend(motion / f for f in ("registration.json", *motion_sheets(motion)))
         if (motion / "profile_impact.png").exists():
             files.append(motion / "profile_impact.png")
         files.extend(sorted((ROOT / "tools/art/hero_motion").glob("*.cjs")))

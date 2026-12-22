@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://tools/verify/boss_guide_field.gd" id="1"]
+[node name="GuideField" type="Node"]
+script = ExtResource("1")

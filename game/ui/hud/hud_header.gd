@@ -6,14 +6,19 @@
 ## 마법진 체력 줄 = 마법진 문양 + 눈금(25%) 있는 굵은 막대 안에 "640 / 1000" + 오른쪽 %. 색이 남은 양을 말한다: 넉넉(하늘) → 절반 이하(노랑) → 4분의 1 이하(빨강 + 깜빡임).
 ## 미니맵을 누르면 머리줄 아래로 내려와 크게 펼쳐진다 (마법진 체력 · 다음 적 예고를 가리지 않는다).
 ## 일시정지: 골드 칩 옆 버튼(뒤로 가기가 없는 폰에서도 열 수 있게).
+## 전투 속도(VIP 평생 혜택 speed_x2 가 있을 때만): 전투 정보 왼쪽 같은 모양 단추. 누를 때마다 ×1 ↔ ×2, 켜지면 금빛 (add_speed_key · set_speed).
 ## 그 아래 한 줄: 다음 적 예고 ("다음 적 0:12 · 고블린"). 무한 모드에서는 "고리 n · 다음 고리까지".
 class_name HudHeader
 extends RefCounted
 
 signal details_requested
 signal pause_requested
+signal speed_requested
 ## 미니맵이 자리를 옮겼다 (안내 띠가 펼친 지도를 피해 다시 놓인다)
 signal minimap_moved
+
+var stage_id := ""
+var story_waves: Array = []
 
 ## 마법진 막대 줄의 좌우 끝 (화면 폭 비율) — 오른쪽 위 모서리의 미니맵을 피한다
 const CIRCLE_BAR_HEIGHT := 28.0
@@ -52,6 +57,14 @@ const TIME_FONT := 42
 const LOW_TIME_SEC := 10.0
 const TOP_ROW_HEIGHT := 64.0
 const PAUSE_ICON_INSET := 14.0
+## 전투 속도 단추: 위에 두 겹 화살, 아래에 배수 글자. 켜지면(×2) 단추 판에 금빛을 입힌다
+const SPEED_ICON := 24.0
+const SPEED_ICON_TOP := 8.0
+const SPEED_FONT := 22
+const SPEED_LABEL_BOTTOM := 5.0
+const SPEED_ON_TINT := Color(1.0, 0.84, 0.5)
+const SPEED_POP := Vector2(1.12, 1.12)
+const SPEED_POP_SEC := 0.16
 const KEY_FALLBACK := Color(0.08, 0.08, 0.14, 0.85)
 const KEY_MARGIN := 6
 const WAVE_ROW_HEIGHT := 34.0
@@ -61,11 +74,15 @@ const BOSS_COLOR := Color(0.85, 0.25, 0.9)
 const BOSS_ROW_HEIGHT := 48.0
 const BOSS_FONT := 22
 const BOSS_HIDE_DELAY := 1.2
+const RaidMeter := preload("res://game/ui/hud/hud_raid_meter.gd")
+const RAID_HEADER_END := 188.0
 
 var time_plate: PanelContainer
 var time_label: Label
 var details_button: Button
 var pause_button: Button
+## VIP 만 있다 (없으면 null)
+var speed_button: Button
 var gold_chip: PanelContainer
 var gold_label: Label
 var circle_row: PanelContainer
@@ -88,6 +105,11 @@ var _gold_pop_frame := -1
 var _gold_tween: Tween
 var _minimap_big := false
 var _play_layer: Control
+var _raid_meter: RaidMeter
+var _wave_row: Control
+var _buttons: HBoxContainer
+var _speed_icon: IconView
+var _speed_label: Label
 
 
 ## 맨 위 한 줄: 골드 칩 + 일시정지(왼쪽) · 남은 시간 판(가운데) / 마법진 체력 / 다음 적 예고 / 보스 체력(보스가 있을 때만)
@@ -107,22 +129,23 @@ func build(root: Control, endless: bool) -> void:
 	root.add_child(time_plate)
 	time_label = HudKit.label("00:00" if endless else "05:00", TIME_FONT)
 	time_plate.add_child(time_label)
-	var right := HBoxContainer.new()
-	right.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	right.offset_right = -HudKit.MARGIN
-	right.offset_left = -HudKit.MARGIN
-	right.offset_top = 14.0
-	right.offset_bottom = top_bottom
-	right.add_theme_constant_override("separation", int(TOP_BUTTON_GAP))
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(right)
+	_buttons = HBoxContainer.new()
+	_buttons.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_buttons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_buttons.offset_right = -HudKit.MARGIN
+	_buttons.offset_left = -HudKit.MARGIN
+	_buttons.offset_top = 14.0
+	_buttons.offset_bottom = top_bottom
+	_buttons.add_theme_constant_override("separation", int(TOP_BUTTON_GAP))
+	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_buttons)
 	details_button = _top_button("stats")
 	details_button.pressed.connect(func() -> void: details_requested.emit())
-	right.add_child(details_button)
+	_buttons.add_child(details_button)
 	pause_button = _top_button("pause")
+	pause_button.accessibility_name = T.t("boss.hud.pause")
 	pause_button.pressed.connect(func() -> void: pause_requested.emit())
-	right.add_child(pause_button)
+	_buttons.add_child(pause_button)
 
 	var right_width := TOP_ROW_HEIGHT * 2.0 + TOP_BUTTON_GAP
 	var side := maxf(HudKit.MARGIN + float(GameDB.bal("ui.minimap_width", 130.0)) + MINIMAP_GAP, HudKit.MARGIN + right_width + COLUMN_GAP)
@@ -178,20 +201,20 @@ func build(root: Control, endless: bool) -> void:
 	circle_pct.add_theme_color_override("font_color", CIRCLE_COLOR)
 	circle_line.add_child(circle_pct)
 
-	var wave_row := Control.new()
-	wave_row.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	wave_row.offset_left = side
-	wave_row.offset_right = -side
-	wave_row.offset_top = gold_chip.offset_bottom + HudKit.ROW_GAP
-	wave_row.offset_bottom = wave_row.offset_top + WAVE_ROW_HEIGHT
-	wave_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(wave_row)
+	_wave_row = Control.new()
+	_wave_row.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_wave_row.offset_left = side
+	_wave_row.offset_right = -side
+	_wave_row.offset_top = gold_chip.offset_bottom + HudKit.ROW_GAP
+	_wave_row.offset_bottom = _wave_row.offset_top + WAVE_ROW_HEIGHT
+	_wave_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_wave_row)
 	wave_label = HudKit.pill("", WAVE_FONT)
 	wave_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	wave_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	wave_label.offset_bottom = WAVE_ROW_HEIGHT
-	wave_row.add_child(wave_label)
-	bottom = wave_row.offset_bottom
+	_wave_row.add_child(wave_label)
+	bottom = _wave_row.offset_bottom
 
 	boss_row = _bar_strip(side, bottom + HudKit.ROW_GAP, BOSS_ROW_HEIGHT - HudKit.ROW_GAP)
 	boss_row.visible = false
@@ -202,6 +225,76 @@ func build(root: Control, endless: bool) -> void:
 	boss_name = HudKit.label("", BOSS_FONT)
 	boss_bar.add_child(boss_name)
 	boss_name.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## 레이드는 골드 · 시간 · 조작을 한 줄에 두고 두 체력 줄의 좌우를 맞춘다.
+## 낮은 화면에서도 용의 얼굴을 덮지 않도록 다음 적 자리까지 접어 쓴다.
+func set_raid() -> void:
+	if _raid_meter != null:
+		return
+	_buttons.offset_top = 8
+	_buttons.offset_bottom = _buttons.offset_top + TOP_ROW_HEIGHT
+	var left := circle_row.offset_left
+	gold_chip.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	gold_chip.offset_left = left
+	gold_chip.offset_right = left + gold_chip.custom_minimum_size.x
+	gold_chip.offset_top = 17
+	gold_chip.offset_bottom = gold_chip.offset_top + GOLD_ROW_HEIGHT
+	time_plate.offset_top = 2
+	time_plate.offset_bottom = 72
+	circle_row.offset_top = 74
+	circle_row.offset_bottom = 114
+	circle_row.offset_right = -HudKit.MARGIN
+	circle_row.resized.connect(_fit_raid_clock)
+	_fit_raid_clock()
+	boss_row.offset_top = 116
+	boss_row.offset_bottom = RAID_HEADER_END
+	boss_row.offset_right = -HudKit.MARGIN
+	bottom = RAID_HEADER_END - BOSS_ROW_HEIGHT
+	var plate := UiTheme.battle_skin("plate", UiTheme.box(HudKit.PILL_COLOR, HudKit.PILL_EDGE, 2))
+	plate.set_content_margin_all(6)
+	plate.content_margin_left = 18
+	plate.content_margin_right = 18
+	boss_row.add_theme_stylebox_override("panel", plate)
+	_wave_row.remove_child(wave_label)
+	_wave_row.queue_free()
+	boss_bar.remove_child(boss_name)
+	boss_row.remove_child(boss_bar)
+	boss_bar.queue_free()
+	_raid_meter = RaidMeter.new()
+	boss_bar = _raid_meter
+	boss_row.add_child(_raid_meter)
+	_raid_meter.setup(boss_name, wave_label)
+	_boss_hide_t = 0.0
+	boss_row.show()
+	place_minimap()
+
+
+## 레이드 시간 판: 왼쪽 골드 칩과 오른쪽 단추 묶음(보이는 단추 수만큼 — VIP 속도 단추가 있으면 셋) 사이 한가운데, 남는 폭에 맞춘다
+func _fit_raid_clock() -> void:
+	var total := circle_row.offset_left + circle_row.size.x + HudKit.MARGIN
+	var keys := _buttons.get_children().filter(func(c: Node) -> bool: return (c as Control).visible).size()
+	var start := circle_row.offset_left + gold_chip.custom_minimum_size.x + TOP_BUTTON_GAP
+	var finish := total - HudKit.MARGIN - keys * TOP_ROW_HEIGHT - maxi(keys - 1, 0) * TOP_BUTTON_GAP - TOP_BUTTON_GAP
+	var width := clampf(finish - start, 120, TIMER_SIZE.x)
+	time_plate.offset_left = (start + finish - total - width) * 0.5
+	time_plate.offset_right = time_plate.offset_left + width
+	time_label.add_theme_font_size_override("font_size", mini(38, floori(width * 0.21)))
+
+
+func raid_cue(text: String, kind: String) -> void:
+	if _raid_meter != null:
+		_raid_meter.cue(text, kind)
+
+
+func raid_clock(timeline: RaidTimeline) -> void:
+	if _raid_meter != null:
+		_raid_meter.sync(timeline)
+
+
+## 가운데 열의 줄들 (가로 화면에서 가운데 띠로 모을 것: 마법진 체력 · 다음 적 · 보스 체력)
+func center_rows() -> Array[Control]:
+	return [circle_row, _wave_row, boss_row]
 
 
 ## 가운데 열의 막대 틀 (마법진 체력 · 보스 체력): 화면 가운데 축에 맞춰 좌우 여백이 같고, 다음 적 알약과 같은 그림(pill)을 쓴다
@@ -234,6 +327,57 @@ func _top_button(icon_kind: String) -> Button:
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(PAUSE_ICON_INSET))
 	b.add_child(icon)
 	return b
+
+
+## 전투 속도 단추를 전투 정보 왼쪽에 붙인다 (VIP 평생 혜택이 있을 때 전투가 부른다)
+func add_speed_key() -> void:
+	if speed_button != null:
+		return
+	speed_button = Button.new()
+	speed_button.custom_minimum_size = Vector2(TOP_ROW_HEIGHT, TOP_ROW_HEIGHT)
+	speed_button.focus_mode = Control.FOCUS_NONE
+	speed_button.pressed.connect(func() -> void: Sfx.play("click"))
+	speed_button.pressed.connect(func() -> void: speed_requested.emit())
+	_speed_icon = IconView.create("speed", SPEED_ICON, UiTheme.TEXT)
+	_speed_icon.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_speed_icon.offset_left = -SPEED_ICON * 0.5
+	_speed_icon.offset_right = SPEED_ICON * 0.5
+	_speed_icon.offset_top = SPEED_ICON_TOP
+	_speed_icon.offset_bottom = SPEED_ICON_TOP + SPEED_ICON
+	speed_button.add_child(_speed_icon)
+	_speed_label = HudKit.label("", SPEED_FONT)
+	_speed_label.add_theme_constant_override("outline_size", 4)
+	speed_button.add_child(_speed_label)
+	_speed_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_speed_label.offset_bottom = -SPEED_LABEL_BOTTOM
+	_speed_label.offset_top = -SPEED_LABEL_BOTTOM - SPEED_FONT - 6.0
+	_buttons.add_child(speed_button)
+	_buttons.move_child(speed_button, 0)
+	if _raid_meter != null:
+		_fit_raid_clock()
+
+
+## 지금 배수를 단추에 보인다: ×1 = 다른 단추와 같은 판 · ×2 이상 = 금빛 판과 금빛 화살. pop 이면 눌렀을 때처럼 한 번 튄다
+func set_speed(mult: float, pop := false) -> void:
+	if speed_button == null:
+		return
+	if _raid_meter != null:
+		_fit_raid_clock()
+	var fast := mult > 1.0
+	var color := HudKit.GOLD_COLOR if fast else UiTheme.TEXT
+	var tint := SPEED_ON_TINT if fast else Color.WHITE
+	speed_button.add_theme_stylebox_override("normal", _key(tint))
+	speed_button.add_theme_stylebox_override("hover", _key(tint))
+	speed_button.add_theme_stylebox_override("pressed", _key(tint * UiTheme.PRESSED_TINT))
+	_speed_icon.tint = color
+	_speed_icon.queue_redraw()
+	_speed_label.text = "×%d" % roundi(mult)
+	_speed_label.add_theme_color_override("font_color", color)
+	speed_button.accessibility_name = T.t("battle.speed_name", [roundi(mult)])
+	if pop:
+		speed_button.pivot_offset = speed_button.size * 0.5
+		speed_button.scale = SPEED_POP
+		speed_button.create_tween().set_ignore_time_scale().tween_property(speed_button, "scale", Vector2.ONE, SPEED_POP_SEC).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 재화 판: 전투 세트의 판 그림(plate)이 있으면 그것, 없으면 어두운 둥근 판
@@ -312,17 +456,24 @@ func place_minimap() -> void:
 	minimap_moved.emit()
 
 
+func use_stage(id: String) -> Array:
+	stage_id = id
+	story_waves = GameDB.stage_waves(id)
+	return story_waves
+
+
 func on_time(remaining: float, total: float) -> void:
 	var s := ceili(remaining)
 	time_label.text = "%02d:%02d" % [s / 60, s % 60]
 	time_label.modulate = Color(1, 0.35, 0.35) if remaining <= LOW_TIME_SEC else Color.WHITE
-	_refresh_next_wave(total - remaining)
+	if _raid_meter == null:
+		_refresh_next_wave(total - remaining)
 
 
 ## 다음에 시작할 웨이브까지 남은 시간과 몬스터 이름. 임박하면(WAVE_SOON_SEC) 빨갛게
 func _refresh_next_wave(elapsed: float) -> void:
 	var next: Dictionary = {}
-	for e: Dictionary in GameDB.waves:
+	for e: Dictionary in (story_waves if not story_waves.is_empty() else GameDB.waves):
 		var start := float(e.get("start", 0.0))
 		if start > elapsed and (next.is_empty() or start < float(next["start"])):
 			next = e
@@ -332,7 +483,7 @@ func _refresh_next_wave(elapsed: float) -> void:
 		return
 	var left := ceili(float(next["start"]) - elapsed)
 	var id := str(next["monster"])
-	var who := T.data("monster", id, "name", str(GameDB.monsters.get(id, {}).get("name", id)))
+	var who := T.foe(stage_id, id)
 	wave_label.text = T.t("wave.next", ["%d:%02d" % [left / 60, left % 60], who])
 	wave_label.add_theme_color_override("font_color", HudKit.NOTICE_COLOR if left <= WAVE_SOON_SEC else UiTheme.TEXT)
 
@@ -408,7 +559,8 @@ static func circle_tone(ratio: float) -> Color:
 
 ## 보스가 나오면 가운데 위에 이름 + 체력 막대. 쓰러지면 잠깐 뒤 숨긴다.
 func on_boss_spawned(monster_id: String) -> void:
-	boss_name.text = T.data("monster", monster_id, "name", str(GameDB.monsters.get(monster_id, {}).get("name", monster_id)))
+	if _raid_meter == null:
+		boss_name.text = T.foe(stage_id, monster_id)
 	boss_row.visible = true
 	_boss_hide_t = 0.0
 	place_minimap()
@@ -416,7 +568,9 @@ func on_boss_spawned(monster_id: String) -> void:
 
 func on_boss_hp(current: float, maximum: float) -> void:
 	HudKit.set_bar(boss_bar, current, maximum)
-	if current <= 0.0:
+	if _raid_meter != null:
+		_raid_meter.refresh_text()
+	elif current <= 0.0:
 		_boss_hide_t = BOSS_HIDE_DELAY
 
 
@@ -424,17 +578,25 @@ func is_boss_bar_shown() -> bool:
 	return boss_row.visible
 
 
-## 머리줄의 배치 구역: 골드 · 전투 정보 · 일시정지 · 남은 시간 · 마법진 · 다음 적 예고 · 보스 · 미니맵
+## 머리줄의 배치 구역: 골드 · 전투 정보 · 일시정지 · 전투 속도(VIP) · 남은 시간 · 마법진 · 다음 적 예고 · 보스 · 미니맵
 func zones() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append(HudKit.zone("gold", "골드", "status", gold_chip.get_global_rect()))
 	out.append(HudKit.zone("details", "전투 정보", "action", details_button.get_global_rect()))
-	out.append(HudKit.zone("pause", "일시정지", "action", pause_button.get_global_rect()))
+	out.append(HudKit.zone("pause", pause_button.accessibility_name, "action", pause_button.get_global_rect()))
+	if speed_button != null and speed_button.visible:
+		out.append(HudKit.zone("speed", "전투 속도", "action", speed_button.get_global_rect()))
 	out.append(HudKit.zone("time", "남은 시간", "status", time_plate.get_global_rect()))
 	out.append(HudKit.zone("circle", T.t("battle.stone"), "status", circle_row.get_global_rect()))
-	var circle := circle_row.get_global_rect()
-	out.append(HudKit.zone("wave", "다음 적 예고", "alert", Rect2(circle.position.x, wave_label.get_global_rect().position.y, circle.size.x, WAVE_ROW_HEIGHT)))
-	out.append(HudKit.zone("boss", "보스 체력 (보스가 있을 때)", "status", boss_row.get_global_rect()))
+	if _raid_meter != null:
+		out.append(HudKit.zone("wave", wave_label.text, "alert", wave_label.get_global_rect()))
+		var area := boss_row.get_global_rect()
+		area.size.y = wave_label.global_position.y - area.position.y
+		out.append(HudKit.zone("boss", boss_name.text, "status", area))
+	else:
+		var circle := circle_row.get_global_rect()
+		out.append(HudKit.zone("wave", "다음 적 예고", "alert", Rect2(circle.position.x, wave_label.get_global_rect().position.y, circle.size.x, WAVE_ROW_HEIGHT)))
+		out.append(HudKit.zone("boss", "보스 체력 (보스가 있을 때)", "status", boss_row.get_global_rect()))
 	if minimap != null:
 		out.append(HudKit.zone("minimap", "미니맵 (누르면 펼침)", "action", minimap.get_global_rect()))
 	return out

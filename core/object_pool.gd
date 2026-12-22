@@ -93,7 +93,7 @@ func free_count() -> int:
 static func release_self(node: Variant) -> void:
 	if not is_instance_valid(node):
 		return
-	var pool: Variant = node.get_meta(META_KEY, null)
+	var pool: Variant = node.get_meta(META_KEY) if node.has_meta(META_KEY) else null
 	if pool is ObjectPool and is_instance_valid(pool):
 		(pool as ObjectPool).release(node)
 	else:

@@ -9,4 +9,6 @@ static func error(code: String) -> String:
 			return T.t("net.offline")
 		"implausible":
 			return T.t("net.implausible")
+		Backend.ERR_NICKNAME_BANNED:
+			return T.t("settings.nickname_banned")
 	return T.t("net.failed", [code])

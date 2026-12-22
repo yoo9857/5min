@@ -1,82 +1,137 @@
-## 친구 초대 창 (로비 지도 옆 [친구 초대]): 양피지 판 위에
-##   내 초대 코드 (금테 판, 큰 글자) + [코드 복사] (친구에게 보낼 글이 클립보드로)
-##   초대한 친구 n / 최대 · 누적 보상 단계 칸 (1 · 3 · 5 · 10명, 닿으면 우편으로 — 받은 칸은 체크)
-##   친구가 등록하면: 친구 보상 · 내 보상 안내
-##   내가 받은 코드 등록 칸 (가입 redeem_days 일 안에 한 번) / 이미 등록 / 기간 지남
-##   초대한 친구 이름들
-## 서버가 있어야 한다: local 모드 · 끊김이면 보상 안내와 "서버에 연결하면" 한 줄만. 표: balance invite.
+## 두 사람의 등록 보상과 누적 초대 보상은 모두 우편으로 지급된다.
+## 연결 전에는 보상 표만 보여 주고, 코드와 실제 인원은 서버 응답으로만 채운다.
 class_name InviteSheet
 extends ColorRect
 
 signal notice_requested(text: String)
-## 등록했다 (보상은 우편으로 — 로비가 빨간 점을 다시 그린다)
 signal redeemed
+signal mail_requested
 
-const PANEL_WIDTH := 660.0
-const CODE_HEIGHT := 110.0
-const STEP_HEIGHT := 110.0
+const Opt := preload("res://game/ui/option_skin.gd")
+const SideSkin := preload("res://game/ui/side_skin.gd")
+const LETTER := preload("res://art/ui/social/invite.png")
+const CODE_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+const PASTE_LIMIT := 256
+const GOLD := Color("ffdb89")
+const MINT := Color("96ffce")
 const FRIENDS_SHOWN := 6
+const GIFT_ART := { "coin": "coins", "gem": "gems", "character": "character", "tower": "part", "weapon": "weapon" }
+const GIFT_TONES := { "gem": Color("ff7777"), "character": Color("956aea"), "weapon": Color("50c4cc") }
 
 var copy_button: Button
 var redeem_button: Button
 var code_edit: LineEdit
-## 지금 보이는 정보 (invite_info 결과, 끊김이면 {})
 var info: Dictionary = {}
+var _code_panel: HBoxContainer
 var _code: Label
-var _friends: Label
-var _steps: HBoxContainer
-var _rewards: VBoxContainer
-var _redeem_box: VBoxContainer
-var _redeem_note: Label
-var _redeem_row: HBoxContainer
-var _names: Label
+var _copy_plain: Button
 var _status: Label
-var _online_parts: Array[Control] = []
+var _retry: Button
+var _redeem_box: VBoxContainer
+var _redeem_row: HBoxContainer
+var _redeem_note: Label
+var _paste: Button
+var _mail: Button
+var _friends: Label
+var _steps: GridContainer
+var _rewards: HBoxContainer
+var _names: Label
+var _space: Control
+var _scroll: ScrollContainer
+var _safe_bottom := 0.0
 var _waiting := false
 var _ask := 0
+var _seen_code := ""
+var _sent: Array[int] = []
+
+
+class Letter extends PanelContainer:
+	func _draw() -> void:
+		var rect := Rect2(Vector2.ZERO, size)
+		if size.x < 150 or size.y < 90:
+			return
+		var paper := Color("182642")
+		draw_style_box(UiTheme.box(paper, Color("704526"), 2, 0, 12), rect)
+		var wide := minf(size.y * LETTER.get_size().aspect(), 213)
+		var picture := Rect2(3, 3, wide, size.y - 6)
+		draw_texture_rect(LETTER, picture, false)
+		var x := picture.end.x
+		var blend := PackedVector2Array([Vector2(x * 0.65, 2), Vector2(x + 1, 2), Vector2(x + 1, size.y - 2), Vector2(x * 0.72, size.y - 2)])
+		draw_polygon(blend, PackedColorArray([Color(paper, 0), paper, paper, Color(paper, 0)]))
+		draw_texture_rect(SideSkin.Trim.GLOW, Rect2(165, 6, 260, size.y - 12), false, Color("4488ce64"))
+		for y: float in [3, size.y - 4]:
+			draw_line(Vector2(4, y), Vector2(size.x - 7, y), Color("edc16b99"), 1.6, true)
 
 
 func _ready() -> void:
-	color = Color(0, 0, 0, 0.62)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 10)
-	head.add_child(IconView.create("invite", 44, UiTheme.GOLD_DARK))
-	head.add_child(UiTheme.panel_label(T.t("invite.title"), UiTheme.HEADING_SIZE))
-	box.add_child(head)
-	_status = UiTheme.panel_label("", UiTheme.SMALL_SIZE + 1, "dim")
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_status)
-	box.add_child(_build_code())
-	_friends = UiTheme.panel_label("", UiTheme.FONT_SIZE - 2, "accent")
-	box.add_child(_friends)
-	_online_parts.append(_friends)
-	_steps = HBoxContainer.new()
-	_steps.add_theme_constant_override("separation", 8)
-	box.add_child(_steps)
-	_rewards = VBoxContainer.new()
+	var box := Opt.mount(self, "invite", T.t("invite.title"))
+	var body := Opt.scroll(box, 840)
+	_space = box.get_meta("space")
+	_safe_bottom = -_space.offset_bottom
+	_scroll = body.get_meta("scroll")
+	_scroll.resized.connect(_show_entry, Object.CONNECT_DEFERRED)
+	resized.connect(_fit_spacing.bind(body))
+	_fit_spacing(body)
+	set_process(false)
+	body.add_child(_build_code())
+	body.add_child(_build_redeem())
+	var bonus := Opt.ink(T.t("invite.bonus"), 22)
+	bonus.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(bonus)
+	_rewards = HBoxContainer.new()
 	_rewards.add_theme_constant_override("separation", 4)
-	box.add_child(_rewards)
-	box.add_child(_build_redeem())
-	_names = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "dim")
+	body.add_child(_rewards)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	body.add_child(head)
+	var milestones := Opt.ink(T.t("invite.milestones"), 26)
+	milestones.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.add_child(milestones)
+	var rule := ColorRect.new()
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rule.custom_minimum_size.y = 2
+	rule.color = Color("e3c28080")
+	head.add_child(rule)
+	_friends = Opt.ink("", 22, true)
+	head.add_child(_friends)
+	_steps = GridContainer.new()
+	_steps.add_theme_constant_override("h_separation", 4)
+	_steps.add_theme_constant_override("v_separation", 6)
+	body.add_child(_steps)
+	_names = Opt.ink("", 20)
 	_names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_names)
-	_online_parts.append(_names)
-	var close := UiTheme.button(T.t("settings.close"), 64)
-	close.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
-	close.pressed.connect(func() -> void: visible = false)
-	box.add_child(close)
-	_fill({})
+	body.add_child(_names)
+
+
+func _fit_spacing(body: VBoxContainer) -> void:
+	body.add_theme_constant_override("separation", 8 if size.y < 1024 else 14)
+
+
+## 키보드가 올라온 동안만 아래 여백을 조절한다. 기기 픽셀을 게임 화면 단위로 바꾼다.
+func _process(_delta: float) -> void:
+	var scale_y := get_screen_transform().get_scale().y
+	if scale_y > 0.0:
+		_keyboard_gap(ceilf(DisplayServer.virtual_keyboard_get_height() / scale_y))
+
+
+func _keyboard_gap(height: float) -> void:
+	var bottom := maxf(height, _safe_bottom)
+	if _space.offset_bottom != -bottom:
+		_space.offset_bottom = -bottom
+
+
+func _show_entry() -> void:
+	if _space.offset_bottom < -_safe_bottom and _redeem_row.is_visible_in_tree():
+		if _scroll.size.y >= _redeem_box.size.y:
+			_scroll.ensure_control_visible(_redeem_box)
+		else:
+			_scroll.ensure_control_visible(_redeem_row)
+
+
+func _end_entry() -> void:
+	set_process(false)
+	_keyboard_gap(0.0)
 
 
 func open() -> void:
@@ -85,43 +140,146 @@ func open() -> void:
 
 
 func reload() -> void:
+	if _waiting:
+		return
 	_ask += 1
 	var ask := _ask
+	_code_panel.hide()
+	_redeem_box.hide()
+	_retry.hide()
+	_status.show()
 	_status.text = T.t("mail.loading")
+	_friends.hide()
+	_names.hide()
+	if _steps.get_child_count() == 0 or not info.is_empty():
+		_fill_rewards({})
+	info = {}
 	Backend.invite_info(func(result: Dictionary) -> void:
 		if ask != _ask:
 			return
 		if not bool(result["ok"]):
-			_fill({})
-			_status.text = T.t("invite.offline") if str(result.get("error", "")) == Backend.ERR_OFFLINE else NetText.error(str(result.get("error", "")))
+			var error := str(result.get("error", ""))
+			_retry.visible = Backend.is_online()
+			_status.add_theme_font_size_override("font_size", 22 if _retry.visible else 27)
+			if error == Backend.ERR_OFFLINE and not _retry.visible:
+				_status.text = T.t("invite.offline")
+			else:
+				_status.text = NetText.error(error).replace(". ", ".\n").replace("。", "。\n").strip_edges()
 			return
 		_fill(result))
 
 
-## 친구에게 보낼 글 (코드 포함, balance invite.share_url 이 있으면 게임 받기 주소도 끝에)
 static func share_text(code: String) -> String:
 	var url := str(GameDB.bal("invite.share_url", ""))
-	return T.t("invite.share", [code]) + ("
-" + url if url != "" else "")
+	return T.t("invite.share", [code]) + ("\n" + url if url != "" else "")
 
 
-## [코드 복사]
-func copy_code() -> void:
+func copy_code(message: bool = true) -> void:
 	var code := str(info.get("code", ""))
-	if code == "":
+	if code.is_empty():
 		return
-	DisplayServer.clipboard_set(share_text(code))
+	DisplayServer.clipboard_set(share_text(code) if message else code)
 	Sfx.play("click")
-	notice_requested.emit(T.t("invite.copied"))
+	SideSkin.celebrate(self, copy_button if message else _copy_plain, {}, false, true)
+	notice_requested.emit(T.t("invite.copied") if message else T.t("invite.code_copied"))
 
 
-## [등록]: 친구의 코드
+## 초대 글을 통째로 붙여도 코드만 남긴다. 인계 코드처럼 더 긴 값의 일부를 떼어 등록하지 않는다.
+static func _normalize(raw: String) -> String:
+	var first := raw.strip_edges().get_slice("\n", 0).replace("：", ":")
+	first = first.split("https://", true, 1)[0].split("http://", true, 1)[0]
+	var value := first.rsplit(":", true, 1)[-1].strip_edges()
+	if value.length() > PASTE_LIMIT:
+		return ""
+	var out := ""
+	for i: int in value.length():
+		var point := value.unicode_at(i)
+		if point >= 0xff01 and point <= 0xff5e:
+			point -= 0xfee0
+		out += String.chr(point)
+	return out.replace(" ", "").replace("　", "").replace("-", "").to_upper()
+
+
+static func _length() -> int:
+	return int(GameDB.bal("invite.code_length", 8))
+
+
+static func _valid(code: String) -> bool:
+	if code.length() != _length():
+		return false
+	for c: String in code:
+		if not CODE_ALPHABET.contains(c):
+			return false
+	return true
+
+
+func _paste_code() -> void:
+	_accept_paste(DisplayServer.clipboard_get())
+
+
+func _accept_paste(raw: String) -> void:
+	if _waiting or not bool(info.get("can_redeem", false)):
+		return
+	var code := _normalize(raw)
+	if not _valid(code):
+		code_edit.clear()
+		_update_input()
+		_warn(T.t("invite.err.format", [_length()]))
+		return
+	code_edit.text = code
+	code_edit.caret_column = code.length()
+	_update_input()
+
+
+func _warn(message: String) -> void:
+	_redeem_note.text = message
+	_redeem_note.add_theme_color_override("font_color", Opt.GOLD)
+	notice_requested.emit(message)
+
+
+func _typed(raw: String) -> void:
+	var code := _normalize(raw)
+	if raw != code:
+		var at := code_edit.caret_column
+		code_edit.text = code
+		code_edit.caret_column = clampi(at + code.length() - raw.length(), 0, code.length())
+	_update_input()
+
+
+func _update_input() -> void:
+	var can := bool(info.get("can_redeem", false))
+	var code := code_edit.text
+	var own := code != "" and code == str(info.get("code", ""))
+	var valid := _valid(code)
+	var warning := ""
+	if own:
+		warning = T.t("invite.err.self")
+	elif code.length() >= _length() and not valid:
+		warning = T.t("invite.err.format", [_length()])
+	redeem_button.disabled = _waiting or not can or not valid or own
+	redeem_button.text = T.t("invite.pending") if _waiting else T.t("invite.redeem")
+	code_edit.editable = can and not _waiting
+	_paste.disabled = not can or _waiting
+	_redeem_row.visible = can
+	_mail.visible = bool(info.get("redeemed", false))
+	_redeem_note.add_theme_color_override("font_color", Opt.ICE if warning.is_empty() else Opt.GOLD)
+	if can:
+		_redeem_note.text = warning if warning != "" else T.t("invite.enter_note", [int(GameDB.bal("invite.redeem_days", 30))])
+	else:
+		_redeem_note.text = T.t("invite.done") if _mail.visible else T.t("invite.closed")
+
+
 func redeem() -> void:
-	var code := code_edit.text.strip_edges().to_upper()
-	if _waiting or code.length() < 4:
+	if _waiting or not bool(info.get("can_redeem", false)):
+		return
+	_typed(code_edit.text)
+	var code := code_edit.text
+	if redeem_button.disabled:
+		_warn(T.t("invite.err.self") if code == str(info.get("code", "")) else T.t("invite.err.format", [_length()]))
 		return
 	_waiting = true
-	redeem_button.disabled = true
+	code_edit.release_focus()
+	_update_input()
 	Backend.redeem_invite(code, func(result: Dictionary) -> void:
 		_waiting = false
 		if not bool(result["ok"]):
@@ -129,149 +287,282 @@ func redeem() -> void:
 			var error := str(result.get("error", ""))
 			var known := { "not_found": "invite.err.not_found", "self": "invite.err.self", Backend.ERR_ALREADY: "invite.err.already",
 					"expired": "invite.err.expired", "device_used": "invite.err.device" }
-			notice_requested.emit(T.t(known[error]) if known.has(error) else NetText.error(error))
-			redeem_button.disabled = false
+			var message := T.t(known[error]) if known.has(error) else NetText.error(error)
+			if error in [Backend.ERR_ALREADY, "expired", "device_used"]:
+				info["can_redeem"] = false
+				info["redeemed"] = error == Backend.ERR_ALREADY
+			_update_input()
+			_warn(message)
 			return
 		Sfx.play("supply")
-		code_edit.text = ""
-		notice_requested.emit(T.t("invite.redeemed", [str(result.get("inviter", ""))]))
-		redeemed.emit()
-		reload())
+		SideSkin.celebrate(self, redeem_button, {}, false, true)
+		code_edit.clear()
+		info["can_redeem"] = false
+		info["redeemed"] = true
+		_update_input()
+		var inviter := str(result.get("inviter", ""))
+		notice_requested.emit(T.t("invite.redeemed", [inviter if inviter != "" else T.t("profile.default_name")]))
+		redeemed.emit())
 
 
 func _build_code() -> Control:
-	var plate := PanelContainer.new()
-	plate.custom_minimum_size = Vector2(0, CODE_HEIGHT)
-	plate.add_theme_stylebox_override("panel", UiTheme.skin_or("tab_cell_active", UiTheme.box(Color(0.2, 0.15, 0.05, 0.95), UiTheme.GOLD, 3, 12, 16)))
+	var plate := Letter.new()
+	plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var margins := StyleBoxEmpty.new()
+	margins.set_content_margin_all(13)
+	margins.content_margin_left = 215
+	plate.add_theme_stylebox_override("panel", margins)
+	plate.custom_minimum_size.y = 154
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 12)
+	line.add_theme_constant_override("separation", 14)
 	plate.add_child(line)
+	_status = _caption("", 27, Color.WHITE)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(_status)
+	_retry = Opt.command(T.t("invite.retry"), 66, true)
+	_retry.custom_minimum_size.x = 166
+	_retry.pressed.connect(reload)
+	_retry.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(_retry)
+	_code_panel = HBoxContainer.new()
+	_code_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_code_panel.add_theme_constant_override("separation", 12)
+	line.add_child(_code_panel)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_child(col)
-	var caption := UiTheme.label(T.t("invite.my_code"), UiTheme.SMALL_SIZE, RewardUi.ON_GOLD)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	col.add_child(caption)
-	_code = UiTheme.label("", UiTheme.HEADING_SIZE + 8, Color.WHITE)
-	_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_code.add_theme_constant_override("outline_size", 10)
-	_code.add_theme_color_override("font_outline_color", Color(0.25, 0.12, 0.02))
+	_code_panel.add_child(col)
+	col.add_child(_caption(T.t("invite.my_code"), 22, GOLD))
+	_code = UiTheme.label("", 42, Color.WHITE)
+	_code.add_theme_constant_override("outline_size", 3)
+	_code.clip_text = true
+	_code.resized.connect(_fit_label.bind(_code, 42, 18))
 	col.add_child(_code)
-	copy_button = UiTheme.button(T.t("invite.copy"), 70)
-	copy_button.custom_minimum_size = Vector2(150, 70)
-	copy_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	copy_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
+	var actions := VBoxContainer.new()
+	actions.custom_minimum_size.x = 182
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 7)
+	_code_panel.add_child(actions)
+	copy_button = Opt.command(T.t("invite.copy_message"), 62, true)
 	copy_button.pressed.connect(copy_code)
-	line.add_child(copy_button)
-	_online_parts.append(plate)
+	actions.add_child(copy_button)
+	_copy_plain = SideSkin.secondary(T.t("invite.copy"), 58)
+	_copy_plain.pressed.connect(copy_code.bind(false))
+	actions.add_child(_copy_plain)
 	return plate
+
+
+static func _fit_label(label: Label, start: int, minimum: int, detail := "") -> void:
+	var width := label.size.x - 2.0
+	if width <= 0.0 or label.text.is_empty():
+		return
+	var font := label.get_theme_font("font")
+	var px := start
+	var lines := PackedStringArray()
+	for row: String in (detail if detail != "" else label.text).split("\n"):
+		while px > minimum and font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			px -= 1
+		if detail != "" and font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+			lines.append_array(row.rsplit(" ", false, 1))
+		else:
+			lines.append(row)
+	if detail != "" and label.text != "\n".join(lines):
+		label.text = "\n".join(lines)
+	if label.get_theme_font_size("font_size") != px:
+		label.add_theme_font_size_override("font_size", px)
 
 
 func _build_redeem() -> Control:
 	_redeem_box = VBoxContainer.new()
 	_redeem_box.add_theme_constant_override("separation", 6)
-	var caption := UiTheme.panel_label(T.t("invite.enter"), UiTheme.SMALL_SIZE, "accent")
+	var header := HBoxContainer.new()
+	_redeem_box.add_child(header)
+	var caption := Opt.ink(T.t("invite.enter"), 25)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_redeem_box.add_child(caption)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(caption)
+	_mail = Opt.command(T.t("mail.title"), 62)
+	_mail.custom_minimum_size.x = 164
+	_mail.pressed.connect(func() -> void:
+		visible = false
+		mail_requested.emit())
+	header.add_child(_mail)
 	_redeem_row = HBoxContainer.new()
-	_redeem_row.add_theme_constant_override("separation", 10)
+	_redeem_row.add_theme_constant_override("separation", 9)
 	_redeem_box.add_child(_redeem_row)
 	code_edit = LineEdit.new()
-	code_edit.max_length = int(GameDB.bal("invite.code_length", 8))
-	code_edit.placeholder_text = T.t("invite.placeholder")
+	code_edit.max_length = PASTE_LIMIT
+	code_edit.placeholder_text = T.t("invite.code_hint", [_length()])
+	code_edit.accessibility_name = T.t("invite.enter")
 	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	code_edit.custom_minimum_size = Vector2(0, 60)
-	code_edit.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
-	code_edit.text_changed.connect(func(t: String) -> void:
-		var upper := t.to_upper()
-		if upper != t:
-			var at := code_edit.caret_column
-			code_edit.text = upper
-			code_edit.caret_column = at)
+	code_edit.custom_minimum_size.y = 68
+	code_edit.clear_button_enabled = true
+	code_edit.add_theme_font_size_override("font_size", 22)
+	var field := UiTheme.battle_skin("plate", UiTheme.box(Color("182340"), Color("8f6531"), 2, 12, 22))
+	field.content_margin_left = 19
+	field.content_margin_right = 19
+	field.content_margin_top = 8
+	field.content_margin_bottom = 8
+	code_edit.add_theme_stylebox_override("normal", field)
+	code_edit.add_theme_stylebox_override("focus", UiTheme.box(Color.TRANSPARENT, Color("79eaff"), 3, 12, 26))
+	code_edit.add_theme_color_override("font_color", Color.WHITE)
+	code_edit.add_theme_color_override("font_placeholder_color", Color("c1cee5"))
+	code_edit.add_theme_color_override("caret_color", GOLD)
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		code_edit.focus_entered.connect(set_process.bind(true))
+		code_edit.focus_exited.connect(_end_entry)
+	code_edit.text_changed.connect(_typed)
 	code_edit.text_submitted.connect(func(_t: String) -> void: redeem())
 	_redeem_row.add_child(code_edit)
-	redeem_button = UiTheme.button(T.t("invite.redeem"), 60)
-	redeem_button.custom_minimum_size = Vector2(120, 60)
-	UiTheme.primary(redeem_button)
-	redeem_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
+	_paste = Opt.command(T.t("invite.paste"), 68)
+	_paste.custom_minimum_size.x = 130
+	_paste.pressed.connect(_paste_code)
+	_redeem_row.add_child(_paste)
+	redeem_button = Opt.command(T.t("invite.redeem"), 68, true)
+	redeem_button.custom_minimum_size.x = 130
 	redeem_button.pressed.connect(redeem)
 	_redeem_row.add_child(redeem_button)
-	_redeem_note = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "dim")
+	_redeem_note = Opt.ink("", 20)
 	_redeem_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_redeem_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_redeem_box.add_child(_redeem_note)
-	_online_parts.append(_redeem_box)
 	return _redeem_box
 
 
-## 정보를 화면에 (info = {} 이면 서버 없이 볼 수 있는 보상 안내만)
 func _fill(result: Dictionary) -> void:
-	info = result
+	info = result.duplicate()
 	var online := not result.is_empty()
-	for part: Control in _online_parts:
-		part.visible = online
-	_status.text = "" if online else T.t("invite.offline")
+	_code_panel.visible = online
+	_redeem_box.visible = online
 	_status.visible = not online
-	var max_friends := int(result.get("max_friends", GameDB.bal("invite.max_friends", 50)))
-	_code.text = str(result.get("code", "--------"))
-	_friends.text = T.t("invite.friends", [int(result.get("friends", 0)), max_friends])
-	for child: Node in _steps.get_children():
-		child.queue_free()
-		_steps.remove_child(child)
-	var milestones: Array = result.get("milestones", GameDB.bal("invite.milestones", []))
-	for m: Dictionary in milestones:
-		_steps.add_child(_step(m, int(result.get("friends", 0))))
-	for child: Node in _rewards.get_children():
-		child.queue_free()
-		_rewards.remove_child(child)
-	_rewards.add_child(_reward_row("invite.for_friend", result.get("invitee", GameDB.bal("invite.invitee", {}))))
-	_rewards.add_child(_reward_row("invite.for_me", result.get("inviter", GameDB.bal("invite.inviter", {}))))
-	var can := bool(result.get("can_redeem", false))
-	_redeem_row.visible = can
-	_redeem_note.text = T.t("invite.enter_note", [int(GameDB.bal("invite.redeem_days", 30))]) if can else (T.t("invite.done") if bool(result.get("redeemed", false)) else T.t("invite.closed"))
-	redeem_button.disabled = _waiting
+	_status.text = "" if online else T.t("invite.offline")
+	_retry.visible = not online and Backend.is_online()
+	_code.text = str(result.get("code", ""))
+	_fit_label(_code, 42, 18)
+	copy_button.disabled = _code.text.is_empty()
+	_copy_plain.disabled = copy_button.disabled
+	_update_input()
+	_fill_rewards(result)
+	_friends.visible = online
+	_friends.text = T.t("invite.count", [int(result.get("friends", 0))])
+	_names.visible = online
 	var names: Array[String] = []
-	for f: Variant in (result.get("list", []) as Array).slice(0, FRIENDS_SHOWN):
-		var shown := str((f as Dictionary).get("nickname", ""))
+	for f: Dictionary in (result.get("list", []) as Array).slice(0, FRIENDS_SHOWN):
+		var shown := str(f.get("nickname", ""))
 		names.append(shown if shown != "" else T.t("profile.default_name"))
 	_names.text = T.t("invite.names", [", ".join(names)]) if not names.is_empty() else T.t("invite.no_friends")
 
 
-## 누적 보상 단계 칸: "n명" · 보상 · 받았으면(우편으로 보냄) 체크, 아직이면 흐리게
-func _step(m: Dictionary, have: int) -> Control:
-	var need := int(m.get("friends", 0))
-	var done := bool(m.get("sent", false)) or have >= need
-	var cell := PanelContainer.new()
-	cell.custom_minimum_size = Vector2(0, STEP_HEIGHT)
+func _fill_rewards(result: Dictionary) -> void:
+	for group: Container in [_steps, _rewards]:
+		for child: Node in group.get_children():
+			group.remove_child(child)
+			child.queue_free()
+	var have := int(result.get("friends", 0))
+	var limit := int(result.get("max_friends", GameDB.bal("invite.max_friends", 50)))
+	var milestones: Array = result.get("milestones", GameDB.bal("invite.milestones", []))
+	_steps.columns = clampi(milestones.size(), 1, 4)
+	var highlight := not result.is_empty()
+	var code := str(result.get("code", ""))
+	var sent: Array[int] = []
+	var newest: Control
+	for step: Dictionary in milestones:
+		var need := int(step.get("friends", 0))
+		var done := bool(step.get("sent", have >= need))
+		var kind := "green" if done else "gold" if highlight else "navy"
+		var item := _gift(T.t("invite.step", [need]), step, kind, done)
+		_steps.add_child(item)
+		if done:
+			sent.append(need)
+			if code != "" and _seen_code == code and not _sent.has(need):
+				newest = item
+		if not done:
+			highlight = false
+	if code != "":
+		_seen_code = code
+		_sent = sent
+		if newest != null:
+			_mark_milestone.call_deferred(newest)
+	_rewards.add_child(_gift(T.t("invite.friend_gift"), result.get("invitee", GameDB.bal("invite.invitee", {})), "royal"))
+	var mine := T.t("invite.maxed") if have >= limit else T.t("invite.my_gift", [limit])
+	_rewards.add_child(_gift(mine, result.get("inviter", GameDB.bal("invite.inviter", {})), "green" if have >= limit else "navy"))
+
+
+func _mark_milestone(item: Control) -> void:
+	if not is_instance_valid(item) or not item.is_visible_in_tree():
+		return
+	item.pivot_offset = item.size * 0.5
+	item.create_tween().tween_property(item, "scale", Vector2.ONE, 0.42).from(Vector2.ONE * 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	SideSkin.celebrate(self, item, {}, true, true)
+
+
+static func _caption(value: String, px: int, tone: Color) -> Label:
+	var label := UiTheme.label(value, px, tone)
+	label.add_theme_constant_override("outline_size", 2)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+func _gift(title: String, reward: Dictionary, kind: String, done := false) -> Control:
+	var milestone := reward.has("friends")
+	var cell := SideSkin.card("taken" if done else "milestone" if kind == "gold" else "partner" if kind == "royal" else "doing", 8)
+	if milestone:
+		cell.ornament = _path.bind(cell, kind, done)
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cell.add_theme_stylebox_override("panel", UiTheme.skin_or("tab_cell_active" if done else "tab_cell", UiTheme.box(Color(0.12, 0.13, 0.3, 0.95), UiTheme.GOLD if done else UiTheme.PANEL_EDGE, 3, 6, 14)))
 	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 2)
+	col.add_theme_constant_override("separation", 4)
 	cell.add_child(col)
-	var tag := UiTheme.label(T.t("invite.step", [need]), UiTheme.SMALL_SIZE, RewardUi.ON_GOLD if done else UiTheme.TEXT)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(tag)
-	col.add_child(RewardUi.reward_line(m, 0, true))
+	var head := HBoxContainer.new()
+	head.custom_minimum_size.y = 30
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(head)
 	if done:
-		var check := IconView.create("check", 30, Color(0.35, 0.95, 0.45))
-		check.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(check)
-	else:
-		cell.modulate = Color(1, 1, 1, 0.75)
+		head.add_child(IconView.create("check", 28, Color("1bc98a")))
+	var caption := UiTheme.label(title, 21, MINT if done else GOLD if not milestone or kind == "gold" else Color("c6d5f0"))
+	caption.add_theme_constant_override("outline_size", 2)
+	head.add_child(caption)
+	if milestone:
+		var space := Control.new()
+		space.custom_minimum_size.y = 11
+		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(space)
+	var art := HBoxContainer.new()
+	art.custom_minimum_size.y = 56
+	art.add_theme_constant_override("separation", 0)
+	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(art)
+	var parts := RewardUi.parts(reward)
+	for part: Array in parts:
+		var icon := str(part[0])
+		if reward.has("friends") and parts.size() > 1 and icon in ["coin", "gem"]:
+			var token := SideSkin.icon(icon, 52)
+			token.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			art.add_child(token)
+			continue
+		var piece := ShopArt.create(str(GIFT_ART.get(icon, "")), GIFT_TONES.get(icon, GOLD), 1)
+		piece.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		art.add_child(piece)
+	var detail := RewardUi.text(reward)
+	cell.accessibility_name = title + "  " + detail
+	var label := _caption(detail.replace(" · ", "\n") if reward.has("friends") else detail, 19, Color.WHITE)
+	label.resized.connect(_fit_label.bind(label, 19, 16, label.text))
+	col.add_child(label)
 	return cell
 
 
-func _reward_row(key: String, reward: Variant) -> Control:
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
-	var caption := UiTheme.panel_label(T.t(key), UiTheme.SMALL_SIZE, "text")
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	caption.custom_minimum_size.x = 230
-	line.add_child(caption)
-	var tray := PanelContainer.new()
-	tray.add_theme_stylebox_override("panel", UiTheme.box(Color(0.1, 0.1, 0.22, 0.9), UiTheme.PANEL_EDGE, 2, 6, 12))
-	tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tray.add_child(RewardUi.reward_line(reward if reward is Dictionary else {}))
-	line.add_child(tray)
-	return line
+func _path(cell: Control, kind: String, done: bool) -> void:
+	var middle := Vector2(cell.size.x * 0.5, 47)
+	var edge := Vector2(cell.size.x * 0.5 + 2, 0)
+	var tone := MINT if done else GOLD if kind == "gold" else Color("7388af")
+	var active := kind == "gold"
+	var slot := cell.get_index()
+	if slot % _steps.columns > 0:
+		cell.draw_line(middle - edge, middle, MINT if done else Color("7388af"), 3, true)
+	if (slot + 1) % _steps.columns != 0 and slot < _steps.get_child_count() - 1:
+		var next := _steps.get_child(slot + 1) as SideSkin.Tile
+		cell.draw_line(middle, middle + edge, MINT if done and next.kind == "taken" else Color("7388af"), 3, true)
+	if active:
+		cell.draw_texture_rect(SideSkin.Trim.GLOW, Rect2(Vector2(0, 15), Vector2(cell.size.x, 115)), false, Color("ffbf428a"))
+		cell.draw_style_box(UiTheme.box(Color.TRANSPARENT, GOLD, 2, 0, 12), Rect2(Vector2.ZERO, cell.size))
+	var radius := Vector2.ONE * (11 if active else 7)
+	SideSkin.Trim.stone(cell, middle, radius, tone)

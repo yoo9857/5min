@@ -5,8 +5,8 @@ enum Shape { ORB, SWORD, AXE, SPEAR, HAMMER, DAGGER, WAND, VOID_ORB, LEAF, EMBER
 
 const FLIGHT := preload("res://game/entities/hero_attack.gdshader")
 const IMPACT := preload("res://game/entities/hero_attack_hit.gdshader")
-const IMPACT_COUNT := 10
-const IMPACT_SEC := 0.205
+const IMPACT_COUNT := 12
+const IMPACT_SEC := 0.27
 const WEAPONS := { "sword": Shape.SWORD, "axe": Shape.AXE, "spear": Shape.SPEAR, "hammer": Shape.HAMMER,
 	"dagger": Shape.DAGGER, "wand": Shape.WAND }
 const STAFF := { "druid": Shape.LEAF, "warlock": Shape.VOID_ORB, "pyromancer": Shape.EMBER }
@@ -16,6 +16,7 @@ const LIGHT := [Color("43baff"), Color("ffbe48"), Color("ff572a"), Color("17eed0
 
 static var _flight_mesh: QuadMesh
 var _cursor := 0
+var _seed := 0.0
 var _left := PackedFloat32Array()
 var _phase := PackedColorArray()
 
@@ -55,12 +56,19 @@ func setup(parent: Node3D) -> void:
 
 
 func hit(at: Vector3, dir: Vector3, tint_color: Color) -> void:
+	strike(at, dir, tint_color, Shape.ORB)
+
+
+## 셰이더의 마지막 채널은 정수부에 탄종, 소수부에 파편 방향의 변화를 담는다. 색의 알파 = 크기 배율의 절반 (마무리 일격은 크게).
+func strike(at: Vector3, dir: Vector3, tint_color: Color, shape: int, size := 1.0) -> void:
 	var i := _cursor
 	_cursor = (_cursor + 1) % IMPACT_COUNT
+	_seed = fposmod(_seed + 0.618034, 1.0)
 	_left[i] = IMPACT_SEC
 	set_instance_transform(i, Transform3D(Basis.IDENTITY, at))
-	set_instance_color(i, tint_color)
-	_phase[i] = Color(dir.x, dir.z, 0.0, i * 2.4)
+	var ink := tint_color.srgb_to_linear()
+	set_instance_color(i, Color(ink.r, ink.g, ink.b, clampf(size, 0.5, 2.0) * 0.5))
+	_phase[i] = Color(dir.x, dir.z, 0.0, float(shape) + 0.02 + _seed * 0.96)
 	set_instance_custom_data(i, _phase[i])
 	visible_instance_count = maxi(visible_instance_count, i + 1)
 

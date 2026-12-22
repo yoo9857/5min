@@ -35,9 +35,11 @@ const palettes={
  spruce:['50502b','634022','64321c','96592b','b57a39','54291a','30191c'],
  mage:['ffc58c','96501f','70381e','975129','bc702a','562613','36191c'],
  hair:['ffd491','985f36','7b4420','a25d2c','d59444','562d19','391a17'],
+ bell:['d9b8aa','a98673','d9b8aa','dcbcae','d9b8aa','6d4636','3a1d17'],
+ ink:['2b2541','221d34','4a2c20','5a3424','d6a446','2f1b15','22110e'],
 };
 const wardrobe={knight:'plate',paladin:'holy',berserker:'amber',swordsman:'leather',lancer:'leather',
- assassin:'shade',druid:'spruce',priest:'hair',mage:'mage',warlock:'leather',pyromancer:'amber',frost_witch:'leather'};
+ assassin:'shade',druid:'spruce',priest:'hair',mage:'mage',warlock:'leather',pyromancer:'amber',frost_witch:'leather',bellkeeper:'bell',archivist:'ink'};
 function rgb(hex){return [0,2,4].map(k=>parseInt(hex.slice(k,k+2),16));}
 
 // A small z-buffer lets the closer knee and toe occlude the other leg in
@@ -113,15 +115,15 @@ function render(id,dir,i){
  for(const {side,knee,ankle,flex,shin,foot} of joints){
   const tag=side<0?20:0;
   const near=clamp(.92-.11*side*sn+.0021*ankle[1]*cs,.73,1.04);
-  const bare=kind==='mage'||kind==='hair';
+  const plain=kind==='bell', bare=kind==='mage'||kind==='hair'||plain;
   loft(knee,flex,[[-12,.1,.1],[-8,14,13],[1,17,17],[15,18,19],[34,20,23],[53,22,24],[61,.1,.1]],cloth,tag+1,near);
   if(!armor&&!bare){
    loft(knee,flex,[[-4,14,15],[1,19,20],[7,18,19],[11,17,18],[15,20,22],[21,18,20]],cloth,tag+2,near);
   }
   loft(ankle,shin,[[-4,15,16],[5,18,18],[26,17,18],[41,15,15],[50,14,14],[57,.1,.1]],bare?cloth:boot,tag+3,near);
   loft(ankle,shin,[[-5,16,16],[6,18,19],[14,17,18],[28,19,19],[33,20,20],[35,16,16]],dye,tag+4,near,armor);
-  loft(ankle,shin,[[25,18,18],[28,21,22],[36,22,23],[39,20,21],[40,15,16]],armor&&!trim?boot:dye,tag+5,near,armor);
-  loft(ankle,shin,[[34,21,21],[35,22.6,23.4],[38,22.3,23.3],[39,19,20]],edge,tag+6,near,armor);
+  if(!plain)loft(ankle,shin,[[25,18,18],[28,21,22],[36,22,23],[39,20,21],[40,15,16]],armor&&!trim?boot:dye,tag+5,near,armor);
+  if(!plain)loft(ankle,shin,[[34,21,21],[35,22.6,23.4],[38,22.3,23.3],[39,19,20]],edge,tag+6,near,armor);
   if(armor){
    const cap=(flex+shin)*.5;
    loft(knee,cap,[[-17,10,9,6],[-12,21,19,5],[0,23,24,5],[13,20,17,4],[19,5,9,4],[20,.1,.1,4]],trim?edge:boot,tag+7,near,true);

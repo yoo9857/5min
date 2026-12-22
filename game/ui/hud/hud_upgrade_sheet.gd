@@ -10,6 +10,8 @@ const CARD_PAD := 26.0
 const CARD_TAG_FONT := 20
 const CARD_NAME_FONT := 30
 const CARD_DESC_FONT := 26
+## 언어마다 설명 길이가 달라 칸에서 넘치면 이 크기들 중 들어가는 가장 큰 글자로
+const DESC_SIZES: Array[int] = [CARD_DESC_FONT, CARD_DESC_FONT - 3, CARD_DESC_FONT - 6, CARD_DESC_FONT - 9]
 const CARD_TINT := 0.3
 const AUTO_PICK_BAR_HEIGHT := 14.0
 
@@ -47,7 +49,7 @@ func _card(card: Dictionary, auto_pick: bool) -> Button:
 	var rune := str(card.get("kind", "")) == UpgradeSystem.RUNE
 	var target := str(card.get("target", UpgradeSystem.ALL))
 	var tower: Dictionary = GameDB.towers.get(target, {})
-	var who := "모든 타워" if target == UpgradeSystem.ALL else str(tower.get("name", target))
+	var who := T.t("supply.all") if target == UpgradeSystem.ALL else T.data("tower", target, "name", str(tower.get("name", target)))
 	var edge := RUNE_CARD_COLOR if rune else (Color.from_string(str(tower.get("color", "")), HudKit.GOLD_COLOR) if not tower.is_empty() else HudKit.GOLD_COLOR)
 	var btn := HudKit.button("")
 	btn.custom_minimum_size = Vector2(0, CARD_HEIGHT)
@@ -79,7 +81,7 @@ func _card(card: Dictionary, auto_pick: bool) -> Button:
 	text.add_theme_constant_override("separation", 0)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(text)
-	var tag := HudKit.label("%s · %s" % ["룬" if rune else "타워 강화", who], CARD_TAG_FONT)
+	var tag := HudKit.label("%s · %s" % [T.t("supply.rune") if rune else T.t("supply.boost"), who], CARD_TAG_FONT)
 	tag.add_theme_color_override("font_color", edge.lightened(0.45))
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -97,9 +99,16 @@ func _card(card: Dictionary, auto_pick: bool) -> Button:
 		badge.add_theme_constant_override("outline_size", 0)
 		heading.add_child(badge)
 	text.add_child(heading)
-	var title := HudKit.label(str(card["name"]), CARD_NAME_FONT)
-	var desc := HudKit.label(str(card["desc"]), CARD_DESC_FONT)
+	var title := HudKit.label(UpgradeSystem.card_name(card), CARD_NAME_FONT)
+	var desc := HudKit.label(UpgradeSystem.card_desc(card), CARD_DESC_FONT)
 	desc.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
+	desc.clip_text = true
+	var fitted := [-1.0]
+	desc.resized.connect(func() -> void:
+		if is_equal_approx(fitted[0], desc.size.x):
+			return
+		fitted[0] = desc.size.x
+		BattlePage.fit_font(desc, DESC_SIZES, Vector2(desc.size.x, 0.0)))
 	for line: Label in [title, desc]:
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		line.clip_text = true

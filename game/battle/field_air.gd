@@ -1,8 +1,8 @@
-## 흩날리는 꽃가루·불빛·나뭇잎·비. 바람은 월드 좌표로 흐르며 카메라 주위의 작은 영역만 재활용한다.
+## 흩날리는 꽃가루·불빛·나뭇잎·비·눈. 바람은 월드 좌표로 흐르며 카메라 주위의 작은 영역만 재활용한다.
 extends MultiMeshInstance3D
 
 const FX := preload("res://game/battle/field_air.gdshader")
-const MODES: Array[String] = ["pollen", "wisp", "leaf", "ember", "rain"]
+const MODES: Array[String] = ["pollen", "wisp", "leaf", "ember", "rain", "snow"]
 
 
 func setup(layout: MapLayout) -> void:
@@ -16,7 +16,7 @@ func setup(layout: MapLayout) -> void:
 	var data := MultiMesh.new()
 	data.transform_format = MultiMesh.TRANSFORM_3D
 	data.mesh = quad
-	data.instance_count = [94, 124, 76, 108, 440][mode]
+	data.instance_count = [94, 124, 76, 108, 440, 385][mode]
 	data.custom_aabb = AABB(Vector3(-96, -4, -108), Vector3(192, 22, 216))
 	for i: int in data.instance_count:
 		data.set_instance_transform(i, Transform3D.IDENTITY)

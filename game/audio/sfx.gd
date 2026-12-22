@@ -6,6 +6,11 @@ extends Node
 
 const TAG := "Sfx"
 const SPEC_PATH := "res://data/config/sfx.json"
+## tools/audio/render_skill_mix.py 에서 스킬 원음에 재질별 울림과 초기 반사를 합친다.
+## 신규 숲 마물은 같은 재질의 기존 타격·소멸 음원을 쓴다.
+const FOREST_SOUND := {"thorn_snail":"slime","axe_mantis":"goblin","lantern_jelly":"bat",
+		"iron_pangolin":"orc_elite","rose_hydra":"golem_boss"}
+const SKILL_MIX := "res://art/audio/skill_mix/"
 ## 한 소리의 후보 파일 수 상한 (<이름>.wav, <이름>_2.wav … _N.wav)
 const MAX_VARIANTS := 4
 const PAN := 0.29
@@ -21,6 +26,7 @@ class Voice extends AudioStreamPlayer:
 	var layer := Layer.DETAIL
 	var stamp := 0
 	var gain := 0.0
+	var duck_weight := 0.0
 
 var _sounds: Dictionary = {}
 ## 이름 → 후보 소리들 (Array[AudioStream]) · 이름 → 방금 튼 후보 번호
@@ -59,6 +65,8 @@ func _ready() -> void:
 		var takes: Array[AudioStream] = []
 		for k: int in range(1, MAX_VARIANTS + 1):
 			var path := base + (".wav" if k == 1 else "_%d.wav" % k)
+			if id.begins_with("skill_") and ResourceLoader.exists(SKILL_MIX + path.get_file()):
+				path = SKILL_MIX + path.get_file()
 			if not ResourceLoader.exists(path):
 				break
 			takes.append(load(path) as AudioStream)
@@ -74,13 +82,8 @@ func _ready() -> void:
 		_voices.append(voice)
 	Events.monster_attacked.connect(_on_foe)
 	Events.monster_hit.connect(func(at: Vector3, _amount: float, crit: bool) -> void: play("crit" if crit else "hit", at))
-	Events.monster_killed.connect(func(id: String, at: Vector3, _gold: int) -> void: play(_own("kill_" + id, "kill"), at))
-	Events.hero_skill_fired.connect(func(skill_id: String, at: Vector3, _radius: float) -> void:
-		if _sounds.has("skill_" + skill_id):
-			if _is_magic(skill_id):
-				play("cast_magic", at)
-			play("skill_" + skill_id, at)
-			_voice("skill", at))
+	Events.monster_killed.connect(func(id: String, at: Vector3, _gold: int) -> void: play(_own("kill_" + str(FOREST_SOUND.get(id,id)), "kill"), at))
+	Events.hero_skill_fired.connect(_on_skill)
 	Events.hero_attacked.connect(func(weapon_type: String, at: Vector3) -> void:
 		if _sounds.has("atk_" + weapon_type):
 			play("atk_" + weapon_type, at))
@@ -96,6 +99,21 @@ func _ready() -> void:
 	Events.player_hp_changed.connect(_on_player_hp)
 	Events.hero_spawned.connect(_on_hero_spawned)
 	Events.player_downed.connect(func(_player: Node) -> void: _voice("down"))
+
+
+## 먼저 적중 위치에 스킬 본음을 확보한다. 기합과 시전음은 용사 쪽에서 들린다.
+## 공명 필살기(용사 · 무기가 같은 스킬)면 금빛 화음을 위에 겹친다 — 스킬 소리가 간격에 막혀도 공명음은 난다
+func _on_skill(skill_id: String, at: Vector3, _radius: float) -> void:
+	if ResonanceCheck.firing(get_tree(), skill_id):
+		play("resonance", at)
+	var sound := "skill_" + skill_id
+	if not _sounds.has(sound) or not play(sound, at):
+		return
+	var hero := get_tree().get_first_node_in_group("players") as Node3D
+	var origin := hero.global_position if hero != null else at
+	if _is_magic(skill_id):
+		play("cast_magic", origin)
+	_voice("skill", origin)
 
 
 ## 이름으로 한 번 튼다. 틀었으면 true (목록에 없거나, 파일이 없거나, 방금 튼 소리면 false).
@@ -122,13 +140,18 @@ func play(sound: String, at := Vector3.INF) -> bool:
 	var jitter := float(def.get("pitch_jitter", 0.0))
 	voice.stream = _pick(sound)
 	voice.gain = float(def.get("volume_db", 0.0))
+	voice.duck_weight = 1.0 if layer <= Layer.IMPACT or sound == "crit" else 0.0
+	if sound == "cast_magic":
+		voice.gain -= 6.0
+	elif sound.begins_with("atk_"):
+		voice.duck_weight = 0.45
 	_position(voice, at)
 	if layer == Layer.SKILL or sound in ["boss", "warn", "win", "lose", "kill_golem_boss"]:
 		_duck_left = DUCK_HOLD + DUCK_RELEASE
 		_duck_db = DUCK_DB
 		_set_detail_level()
 		set_process(true)
-	voice.volume_db = voice.gain - (_duck_db if layer <= Layer.IMPACT else 0.0)
+	voice.volume_db = voice.gain - _duck_db * voice.duck_weight
 	voice.pitch_scale = 1.0 + _rng.randf_range(-jitter, jitter)
 	voice.play()
 	return true
@@ -136,6 +159,7 @@ func play(sound: String, at := Vector3.INF) -> bool:
 
 ## 휘두름과 실제 피해는 별개다. 짧은 잡몹 소리는 무리에서 한 번만 내고 정예와 보스에게는 고유한 박자를 남긴다.
 func _on_foe(id: String, origin: Vector3, target: Vector3) -> void:
+	id = FOREST_SOUND.get(id,id)
 	var at := origin.lerp(target, 0.65)
 	if id == "golem_boss":
 		play("foe_golem_boss", at)
@@ -196,8 +220,8 @@ func _process(delta: float) -> void:
 
 func _set_detail_level() -> void:
 	for voice: Voice in _voices:
-		if voice.playing and voice.layer <= Layer.IMPACT:
-			voice.volume_db = voice.gain - _duck_db
+		if voice.playing and voice.duck_weight > 0.0:
+			voice.volume_db = voice.gain - _duck_db * voice.duck_weight
 
 
 ## 카메라를 기준으로 양쪽에 살짝 펼친다. 화면 밖은 거리에 따라 최대 5 dB 줄이고 중앙·메뉴는 원음 그대로 둔다.

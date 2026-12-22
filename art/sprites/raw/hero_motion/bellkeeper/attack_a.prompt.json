@@ -1,0 +1,12 @@
+{
+ "engine": "ChatGPT web, chat 'Bella 달리기 스프라이트 제작'",
+ "referenced_image_paths": [
+  "art/build/motion/bellkeeper_dirs/base_attack_a.png"
+ ],
+ "rows": [
+  "wind-up: down, down_right, right, up_right",
+  "strike: same order"
+ ],
+ "steps": "base_attack.py -> ChatGPT (attack_a_raw.png) -> tone_match.py (hair) -> navy_match.py (skirt) -> preview_atk2.cjs (drawn arms, staff in the painted fist; registration_atk.json + attack_keys.json)",
+ "prompt": "Edit the priest's ATTACK sheet: keep every figure's position, pose, both arms and expression; only repaint WHO it is into Bella. Full white sleeve with gold cuff and bare fist, clear of face and hair; plain silver-white bow with a gold bell on HER right (hidden side rules per column); no belt; long closed navy skirt also in the wide stance; no staff, no effects; cool icy lavender hair; exactly 8 figures on flat green."
+}

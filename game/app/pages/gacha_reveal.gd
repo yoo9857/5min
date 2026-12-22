@@ -1,6 +1,4 @@
-## 이미 지급된 뽑기 결과만 연출한다. 바닥에서 별을 깨워 카드를 부르고, 높은 등급은 해당 카드가
-## 앞으로 나와 봉인을 푼 뒤 정체를 드러낸다. 용사 초상은 클로즈업에서 결과 칸까지 같은 리그를 쓴다.
-## 시간표는 play()에서 한 번 만들고 화면 · 소리 · 건너뛰기가 같은 공개 시각을 따른다.
+## 이미 지급된 결과를 연출한다. 화면과 소리, 건너뛰기는 play()에서 만든 시간표를 따른다.
 class_name GachaReveal
 extends Control
 
@@ -15,17 +13,14 @@ const FOIL := preload("res://game/app/pages/gacha_foil.gdshader")
 const DIM := Color(0.03, 0.02, 0.08)
 const DIM_ALPHA := 0.94
 const HOT := Color(1.0, 0.97, 0.85)
-const CARD_FILL := Color(0.12, 0.11, 0.2)
+const Card := preload("res://game/app/pages/summon_card.gd")
+const Fx := preload("res://game/app/pages/summon_impact.gd")
+const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const CARD_BACK := Color(0.1, 0.12, 0.26)
 const CENTER_AT := Vector2(0.5, 0.42)
-const COLUMNS := 5
-const CARD_GAP := 12.0
-const SIDE := 22.0
 const CARD_RATIO := 1.42
 const SOLO_WIDTH := 350.0
 const CIRCLE_RADIUS := 182.0
-const NAME_SIZES: Array[int] = [21, 19, 17, 16, 15, 14, 13, 12]
-const SOLO_NAME_SIZES: Array[int] = [42, 36, 32, 28, 24, 20]
 const CUT_NAME_SIZES: Array[int] = [72, 64, 56, 48, 40, 32]
 const LINE_SIZES: Array[int] = [32, 30, 28, 26, 24, 22]
 const BUTTON_WIDTH := 290.0
@@ -37,11 +32,6 @@ const BG_ART := "res://art/gacha/summon_bg.jpg"
 const FLOOR_AT := 0.775
 const FLOOR_SQUASH := 0.3
 const CIRCLE_LIGHT := Color(0.55, 0.83, 1.0)
-
-class CardTitle:
-	var rows: PackedStringArray
-	var px: int
-
 
 var _pool := ""
 var _items: Array[Dictionary] = []
@@ -56,13 +46,13 @@ var _done_at := 0.0
 var _best := "common"
 var _cfg: Dictionary = {}
 var _textures: Dictionary = {}
-var _faces: Dictionary = {}
-var _titles: Dictionary[String, CardTitle] = {}
+var _faces: Array[Card] = []
+var _deck := Control.new()
+var _spot := Control.new()
+var _spot_light: Light
+var _portraits := Fx.new()
+var _titles: Dictionary[String, Card.Title] = {}
 var _divider := 0.812
-var _new_badge := UiTheme.box(UiTheme.GOLD, UiTheme.INK, 2, 0, 8)
-var _pickup_badge := UiTheme.box(UiTheme.DANGER, UiTheme.INK, 2, 0, 8)
-var _new_width := 0.0
-var _pickup_width := 0.0
 var _back: StyleBox
 var _card_back: Texture2D
 var _bg: Texture2D
@@ -70,12 +60,13 @@ var _light: Light
 var _foil := TextureRect.new()
 var _metal := ShaderMaterial.new()
 var _heroes: Array[Portrait] = []
+var _regalia := preload("res://game/app/pages/summon_relics.gd").new()
 var _front := Control.new()
 var _front_light: Light
 var _inspect := -1
 var _inspect_t := 0.0
 var _hint: Label
-var _buttons: HBoxContainer
+var _buttons := HBoxContainer.new()
 var ok_button: Button
 var again_button: Button
 var _again_face: Action
@@ -92,6 +83,11 @@ func _ready() -> void:
 	_bg = load(BG_ART) as Texture2D if ResourceLoader.exists(BG_ART) else null
 	_light = Light.new(self, _cfg)
 	_front_light = Light.new(_front, _cfg)
+	_spot_light = Light.new(_spot, _cfg)
+	for layer: Control in [_deck, _spot]:
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(layer)
+	_spot.draw.connect(_draw_special)
 	_metal.shader = FOIL
 	_foil.material = _metal
 	_foil.texture = _card_back
@@ -99,28 +95,35 @@ func _ready() -> void:
 	_foil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_foil.visible = false
 	add_child(_foil)
+	_regalia.hide()
+	add_child(_regalia)
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_front.draw.connect(_draw_front)
 	add_child(_front)
 	_hint = UiTheme.label(T.t("gacha.skip"), UiTheme.SMALL_SIZE, UiTheme.TEXT_DIM)
 	add_child(_hint)
-	_buttons = HBoxContainer.new()
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_buttons.add_theme_constant_override("separation", 18)
 	add_child(_buttons)
-	ok_button = UiTheme.button("", BUTTON_HEIGHT)
-	ok_button.custom_minimum_size.x = BUTTON_WIDTH
-	ok_button.pressed.connect(close)
-	_buttons.add_child(ok_button)
-	ShopSkin.place(ok_button, Action.new(ok_button, Action.Role.OK), 0, 0, 0, 0)
-	again_button = UiTheme.button("", BUTTON_HEIGHT)
-	again_button.custom_minimum_size.x = BUTTON_WIDTH
-	again_button.pressed.connect(func() -> void: again_requested.emit())
-	_buttons.add_child(again_button)
-	_again_face = Action.new(again_button, Action.Role.AGAIN)
-	ShopSkin.place(again_button, _again_face, 0, 0, 0, 0)
+	ok_button = _action_button(close, Action.Role.OK)
+	again_button = _action_button(func() -> void: again_requested.emit(), Action.Role.AGAIN)
+	_buttons.draw.connect(func() -> void: SummonSkin.results(_buttons, _pool, _items, _slot(0).position.y))
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+
+
+func _action_button(on_pressed: Callable, role: Action.Role) -> Button:
+	var b := UiTheme.button("", BUTTON_HEIGHT)
+	b.custom_minimum_size.x = BUTTON_WIDTH
+	b.pressed.connect(on_pressed)
+	_buttons.add_child(b)
+	var face := Action.new(b, role)
+	if role == Action.Role.AGAIN:
+		_again_face = face
+	ShopSkin.place(b, face, 0, 0, 0, 0)
+	return b
 
 
 func _n(key: String) -> float:
@@ -132,6 +135,9 @@ func _fit() -> void:
 	position = Vector2.ZERO
 	size = view
 	_front.size = view
+	_spot.size = view
+	_deck.size = view
+	_buttons.queue_redraw()
 	var at := 0.76 if is_done() and _inspect < 0 else HINT_AT
 	_hint.position = Vector2(0, view.y * (0.62 if is_waiting() else at))
 	_hint.size = Vector2(view.x, 40)
@@ -157,6 +163,9 @@ func play(pool: String, items: Array[Dictionary]) -> void:
 	_wait_t = 0.0
 	_best = "common"
 	_textures.clear()
+	_portraits.clear()
+	for face: Card in _faces:
+		face.hide()
 	_foil.hide()
 	for hero: Portrait in _heroes:
 		hero.hide()
@@ -167,10 +176,12 @@ func play(pool: String, items: Array[Dictionary]) -> void:
 			_best = rarity
 		_textures[item] = Gacha.item_texture(pool, item)
 		if pool == "character":
+			if rarity == "legend":
+				_portraits.prepare(item)
 			if i >= _heroes.size():
 				var hero := Portrait.new()
 				add_child(hero)
-				move_child(hero, _front.get_index())
+				move_child(hero, _regalia.get_index())
 				_heroes.append(hero)
 			_heroes[i].bind_hero(item, _textures[item], i)
 	_layout_cards()
@@ -278,6 +289,7 @@ func skip() -> void:
 	if _flipped < _items.size():
 		_chime(_best)
 	_flipped = _items.size()
+	_sync_counts()
 	_show_buttons()
 	_redraw()
 
@@ -289,7 +301,12 @@ func close() -> void:
 	_inspect = -1
 	_t = -1.0
 	visible = false
+	_portraits.clear()
 	closed.emit()
+
+
+func _exit_tree() -> void:
+	_portraits.clear()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -303,17 +320,17 @@ func _gui_input(event: InputEvent) -> void:
 		_inspect = -1
 		_show_buttons()
 		_redraw()
-	elif _pool == "character":
+	else:
 		for i: int in _items.size():
 			if _slot(i).has_point(event.position):
-				inspect_hero(i)
+				inspect_card(i)
 				break
 	accept_event()
 
 
-## 획득한 용사 다시 보기. 연출 시간과 이미 받은 결과는 그대로 두고 누를 때까지 대기한다.
-func inspect_hero(index: int) -> void:
-	if not is_done() or _pool != "character" or index < 0 or index >= _items.size():
+## 지급된 카드 다시 보기. 연출 시간과 이미 받은 결과는 그대로 두고 누를 때까지 대기한다.
+func inspect_card(index: int) -> void:
+	if not is_done() or index < 0 or index >= _items.size():
 		return
 	_inspect = index
 	_inspect_t = 0.0
@@ -343,13 +360,13 @@ func _deal_start() -> float:
 
 func _show_buttons() -> void:
 	refresh_again()
-	_buttons.visible = true
-	_hint.visible = _pool == "character"
-	if _hint.visible:
-		_hint.text = T.t("gacha.inspect")
-		_hint.position.y = size.y * 0.76
-		_hint.add_theme_font_size_override("font_size", 24)
-		_hint.add_theme_color_override("font_color", UiTheme.TEXT)
+	_buttons.queue_redraw()
+	_buttons.show()
+	_hint.show()
+	_hint.text = T.t("gacha.inspect")
+	_hint.position.y = size.y * 0.76
+	_hint.add_theme_font_size_override("font_size", 24)
+	_hint.add_theme_color_override("font_color", UiTheme.TEXT)
 
 
 func _chime(rarity: String) -> void:
@@ -364,6 +381,7 @@ func _chime(rarity: String) -> void:
 func _process(delta: float) -> void:
 	if _t < 0.0:
 		return
+	_portraits.poll()
 	if not _opened:
 		_wait_t += delta
 		if _wait_t >= _n("ready_auto_sec"):
@@ -382,7 +400,11 @@ func _process(delta: float) -> void:
 	while _flipped < _items.size() and _t >= _reveal_at[_flipped]:
 		_flipped += 1
 	if previous < _flipped:
-		_chime(str(_items[_flipped - 1]["rarity"]))
+		_sync_counts()
+		var rank := str(_items[_flipped - 1]["rarity"])
+		_chime(rank)
+		if rank == "legend" and cutin_index() >= 0:
+			Profile.vibrate_hit()
 	var sealed := seal_index()
 	if sealed >= 0 and before < _reveal_at[sealed] - _seals[sealed]:
 		Sfx.play("gacha_seal")
@@ -393,6 +415,7 @@ func _process(delta: float) -> void:
 
 func _redraw() -> void:
 	queue_redraw()
+	_spot.queue_redraw()
 	_front.queue_redraw()
 
 
@@ -400,20 +423,13 @@ func _center() -> Vector2:
 	return size * CENTER_AT
 
 
-## 카드 i 가 놓일 자리 (한 장이면 가운데 크게, 여러 장이면 COLUMNS 칸씩 줄지어)
 func _slot(index: int) -> Rect2:
 	if _items.size() <= 1:
 		var solo := Vector2(SOLO_WIDTH, SOLO_WIDTH * CARD_RATIO)
-		return Rect2(_center() - solo * 0.5, solo)
-	var columns := mini(COLUMNS, _items.size())
-	var rows := ceili(float(_items.size()) / columns)
-	var w := (size.x - SIDE * 2.0 - CARD_GAP * (columns - 1)) / columns
-	var card := Vector2(w, w * CARD_RATIO)
-	var block := Vector2(columns * w + (columns - 1) * CARD_GAP, rows * card.y + (rows - 1) * CARD_GAP)
-	var origin := _center() - block * 0.5
-	@warning_ignore("integer_division")
-	var cell := Vector2i(index % columns, index / columns)
-	return Rect2(origin + Vector2(cell.x * (w + CARD_GAP), cell.y * (card.y + CARD_GAP)), card)
+		var corner := _center() - solo * 0.5
+		corner.y = minf(corner.y, size.y * 0.76 - solo.y - 106)
+		return Rect2(corner.round(), solo)
+	return Card.grid_slot(size, _center(), _items.size(), index)
 
 
 func _shake(elapsed: float) -> Vector2:
@@ -439,6 +455,10 @@ func _draw() -> void:
 	var seal := seal_index()
 	var cut := _spotlight()
 	_foil.visible = seal >= 0 and _card_back != null
+	if cut >= 0 and _items[cut].rarity == "legend":
+		_regalia.unveil(size, _items[cut].item, _age(cut), _returning(cut))
+	else:
+		_regalia.hide()
 	if _pool == "character" and (cut >= 0 or seal >= 0):
 		for i: int in _items.size():
 			if i != cut and _heroes[i].visible:
@@ -451,17 +471,25 @@ func _draw() -> void:
 		_light.burst(center, size.x * 0.93, k, tell)
 	if after >= 0.0 and after < 1.2:
 		_light.sparks(center, after, tell, false)
-	if is_done():
-		_light.rays(center, _t - _done_at, size.length() * 0.64, Color(tell, smoothstep(0.0, 0.48, _t - _done_at) * 0.75), true)
+	var show_deck := smoothstep(_deal_start() - 0.08, _deal_start() + 0.62, _t)
+	if show_deck > 0.0:
+		Fx.stage(self, _light, center, tell, show_deck, _t - _done_at)
 	for i: int in _items.size():
 		if i != seal:
 			_draw_card(i, _shake(after), cut, seal)
+
+
+func _draw_special() -> void:
+	if _t < 0.0:
+		return
+	var seal := seal_index()
+	var cut := _spotlight()
 	if seal >= 0:
 		_draw_seal(seal)
-	if cut >= 0:
+	elif cut >= 0:
 		_draw_cutin(cut)
 	elif is_done() and _items.size() == 1 and _pool == "character":
-		_draw_voice(self, 0, size.y * 0.685, smoothstep(0.0, 0.21, _t - _done_at))
+		_draw_voice(_spot, 0, Card.voice_baseline(_slot(0), size.y), smoothstep(0.0, 0.21, _t - _done_at))
 
 
 func _draw_sanctum(clock: float, charge: float, after: float, fade: float, tint: Color) -> void:
@@ -524,13 +552,13 @@ func _draw_seal(i: int) -> void:
 	var rarity := str(_items[i]["rarity"])
 	var color := _rarity_color(rarity)
 	var w := lerpf(slot.size.x, size.x * 0.51, rise) * (1.0 + power * 0.06)
-	var span := Vector2(w, w * CARD_RATIO)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(DIM, 0.92 * rise))
-	_light.rays(at, _t * 2.2, size.x * 1.3, Color(color, rise * (1.0 - split)))
-	SummonCircle.draw(self, at, size.x * (0.38 + 0.2 * power), _t * 2.2, Color(color, 0.75 * rise), power)
-	_light.column(at, 150.0 + 185.0 * power, Color(color, power))
-	_light.glow(at, 1000.0, Color(color, 0.52 * power))
-	_light.dust(_t * 2.0, color, rise)
+	var span := Vector2(w, lerpf(slot.size.y, w * CARD_RATIO, rise))
+	_spot.draw_rect(Rect2(Vector2.ZERO, size), Color(DIM, 0.92 * rise))
+	_spot_light.rays(at, _t * 2.2, size.x * 1.3, Color(color, rise * (1.0 - split)))
+	SummonCircle.draw(_spot, at, size.x * (0.38 + 0.2 * power), _t * 2.2, Color(color, 0.75 * rise), power)
+	_spot_light.column(at, 150.0 + 185.0 * power, Color(color, power))
+	_spot_light.glow(at, 1000.0, Color(color, 0.52 * power))
+	_spot_light.dust(_t * 2.0, color, rise)
 	if _card_back != null:
 		_foil.size = span
 		_foil.position = at - span * 0.5
@@ -539,8 +567,8 @@ func _draw_seal(i: int) -> void:
 		_metal.set_shader_parameter("legendary", rarity == "legend")
 		_metal.set_shader_parameter("tint", color)
 	else:
-		_back.draw(get_canvas_item(), Rect2(at - span * 0.5, span))
-		_light.gem(at, w * 0.24, UiTheme.GOLD)
+		_back.draw(_spot.get_canvas_item(), Rect2(at - span * 0.5, span))
+		_spot_light.gem(at, w * 0.24, UiTheme.GOLD)
 
 
 func _returning(i: int) -> float:
@@ -558,38 +586,46 @@ func _draw_cutin(i: int) -> void:
 	var rarity := str(got["rarity"])
 	var tint := _rarity_color(rarity)
 	var legend := rarity == "legend"
-	var center := size * Vector2(0.5, 0.36) + _shake(t)
-	var radius := minf(size.x * 0.51, size.y * 0.31)
+	var center := size * Vector2(0.5, 0.36) + (Fx.kick(t, _n("shake_px")) if legend else _shake(t))
+	var radius := minf(size.x * 0.51, size.y * (0.286 if legend else 0.31))
 	var id := str(got["item"])
 	var hero := _pool == "character" and _heroes[i].id != ""
 	var aura := tint.lerp(Signature.TINT.get(id, tint), 0.46)
-	var pull := 1.0 - smoothstep(0.24, 0.69 if legend else 0.53, t)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(DIM, alpha))
-	_light.rays(center, t * 1.75, size.length() * 0.66, Color(aura, 0.74 * alpha), true)
-	_light.column(center, size.x * (0.72 + pull), Color(aura, 0.3 * alpha))
-	SummonCircle.draw(self, center, radius * (1.1 + pull * 0.45), t * 0.93, Color(tint.lightened(0.26), 0.45 * alpha), 0.6)
+	var pull := 1.0 - smoothstep(0.22, 0.66 if legend else 0.53, t)
+	_spot.draw_rect(Rect2(Vector2.ZERO, size), Color(DIM, alpha))
+	if legend:
+		var painting: Texture2D = _portraits.art.get(id)
+		Fx.panorama(_spot, _spot_light, painting, id, center, t, alpha)
+		if painting != null:
+			center.x -= size.x * 0.155 * (1.0 - pull)
+	_spot_light.rays(center, t * 1.75, size.length() * 0.66, Color(aura, (0.36 if legend else 0.58) * alpha), true)
+	_spot_light.column(center, size.x * (0.72 + pull), Color(aura, (0.16 if legend else 0.3) * alpha))
+	SummonCircle.draw(_spot, center, radius * (1.1 + pull * 0.45), t * 0.93, Color(tint.lightened(0.26), 0.45 * alpha), 0.6)
 	var ground := center + Vector2(0.0, radius * 0.8)
-	SummonCircle.draw(self, ground, radius * 0.85, -t * 1.7, Color(tint, alpha * 0.74), 0.75, 0.16)
-	_light.dust(t, aura, alpha)
+	SummonCircle.draw(_spot, ground, radius * 0.85, -t * 1.7, Color(tint, alpha * 0.74), 0.75, 0.16)
+	_spot_light.dust(t, aura, alpha)
 	if hero:
-		_light.orbit(center, radius, t, aura, false)
+		_spot_light.orbit(center, radius, t, aura, false)
 	if t < 1.2:
-		_light.sparks(center, t, tint, legend)
+		_spot_light.sparks(center, t, tint, legend)
 	var tex: Texture2D = _textures[id]
 	if tex == null:
-		_light.gem(center.lerp(_slot(i).get_center(), go), radius * 0.38 * alpha, tint)
+		_spot_light.gem(center.lerp(_slot(i).get_center(), go), radius * 0.38 * alpha, tint)
 		return
-	var art := _picture(_slot(i), tex)
+	var art := Card.picture(_slot(i), tex, _divider, _items.size() == 1)
 	var natural := Vector2(tex.get_size())
 	var fit := minf(size.x * 0.78 / natural.x, radius * 1.63 / natural.y)
 	var span := natural * fit
-	var at := center + Vector2(0, 12.0 * sin(t * 3.6))
+	var at := center + Vector2(0, 9.0 * sin(t * 3.6))
+	if legend:
+		at.y += Fx.landing(t) * radius
+		span *= 1.0 + Fx.landing(t) * 0.4
 	var impact := sin((t - 0.05) * 9.0) * exp(-t * 2.8)
 	var shade := 1.0 - smoothstep(0.015, 0.14, t)
 	var flash := sin(smoothstep(0.045, 0.21, t) * PI)
 	if hero:
 		var actor := _heroes[i]
-		var close_up := span * (2.38 if legend else 1.92)
+		var close_up := span * (2.06 if legend else 1.92)
 		var eyes := actor.eye_center() - Vector2.ONE * 0.5
 		at = at.lerp(center - eyes * close_up + Vector2(-95.0 * pull + 54.0, 43.0), pull)
 		span = span.lerp(close_up, pull)
@@ -598,9 +634,9 @@ func _draw_cutin(i: int) -> void:
 		span *= 1.0 + 0.35 * impact
 		at = at.lerp(art.get_center(), go)
 		span = span.lerp(art.size, go)
-		draw_set_transform(at, -0.42 * pull + 0.06 * impact, Vector2.ONE)
-		draw_texture_rect(tex, Rect2(-span * 0.5, span), false, Color.WHITE.lerp(tint.darkened(0.91), shade))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_spot.draw_set_transform(at, -0.42 * pull + 0.06 * impact, Vector2.ONE)
+		_spot.draw_texture_rect(tex, Rect2(-span * 0.5, span), false, Color.WHITE.lerp(tint.darkened(0.91), shade))
+		_spot.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## 카드 및 용사보다 앞에서 보이는 장식. 이름과 대사는 얼굴을 충분히 본 뒤 들어온다.
@@ -613,8 +649,15 @@ func _draw_front() -> void:
 		var strength := smoothstep(0.4, 0.96, k)
 		var color := _rarity_color(str(_items[seal]["rarity"]))
 		_front_light.flare(_center(), size.x * (0.38 + strength * 0.88), Color(color, strength))
+		if _items[seal].rarity == "legend":
+			Fx.focus(_front, _front_light, _center(), k, color)
 		return
 	var cut := _spotlight()
+	if cut < 0:
+		for i: int in _flipped:
+			var age := _t - _reveal_at[i] - _cuts[i] - (0.0 if _cuts[i] > 0 else _n("flip_sec") * 0.34)
+			if age >= 0:
+				Fx.land(_front, _front_light, _slot(i), age, Gacha.rank(_items[i].rarity), i, _divider)
 	if _pool == "character":
 		for i: int in _items.size():
 			var actor := _heroes[i]
@@ -625,7 +668,7 @@ func _draw_front() -> void:
 			if i == cut:
 				var tint := _rarity_color(str(_items[i]["rarity"]))
 				var color := tint.lerp(Signature.TINT.get(actor.id, tint), 0.46)
-				_front_light.orbit(size * Vector2(0.5, 0.36), minf(size.x * 0.51, size.y * 0.31), t, color, true)
+				_front_light.orbit(actor.position, minf(size.x * 0.51, size.y * 0.31), t, color, true)
 				var cast := sin(clampf((t - 0.55) * 8.2, 0.0, PI))
 				_front_light.flare(actor.glow_at(), actor.scale.y * 0.58, Color(color, cast))
 			if _items.size() > 1 and i != cut:
@@ -636,32 +679,30 @@ func _draw_front() -> void:
 	var elapsed := _age(cut)
 	var rarity := str(_items[cut]["rarity"])
 	var tint := _rarity_color(rarity)
-	if elapsed < 0.21:
-		_front_light.burst(_center(), size.x * 1.05, elapsed / 0.21, tint)
 	var alpha := 1.0 - _returning(cut)
-	var stamp := 0.57 if rarity == "legend" else 0.42
+	if rarity == "legend":
+		Fx.break_seal(_front, _front_light, elapsed, tint, alpha)
+	elif elapsed < 0.21:
+		_front_light.burst(_center(), size.x * 1.05, elapsed / 0.21, tint)
+	var stamp := 0.61 if rarity == "legend" else 0.42
 	var caption := smoothstep(stamp, stamp + 0.16, elapsed) * smoothstep(0.46, 1.0, alpha)
 	if caption <= 0.0:
 		return
-	var y := size.y * 0.675 + 35.0 * (1.0 - caption)
+	var legend := rarity == "legend"
+	var y := size.y * 0.715 if legend else size.y * 0.675 + 35.0 * (1.0 - caption)
 	var mid := Vector2(size.x * 0.5, y)
-	_front_light.glow(mid, size.x * 1.05, Color(DIM, caption * 0.94))
-	var label := TowerPage.rarity_name(rarity)
-	if bool(_items[cut].get("pickup", false)):
-		label += "   " + T.t("gacha.pickup")
-	_text(_front, label, y - 32.0, 32, Color(tint.lightened(0.38), caption))
+	if not legend:
+		_front_light.glow(mid, size.x * 1.05, Color(DIM, caption * 0.94))
+	Fx.caption(_front, _front_light, mid, elapsed, _items[cut], caption)
+	_text(_front, Fx.label(_items[cut]), y - (11.0 if legend else 32.0), 32, Color(tint.lightened(0.38), caption))
 	var font := get_theme_font("font", "Label")
-	var gap := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x * 0.5 + 30.0
-	for side: int in [-1, 1]:
-		var from := mid + Vector2(side * gap, -42.0)
-		var to := mid + Vector2(side * (gap + (size.x * 0.37 - gap) * caption), -42.0)
-		_front.draw_line(from, to, Color(tint, 0.92 * caption), 2.0, true)
-		_front_light.gem(from, 10.0, Color(tint, caption))
-		_front_light.flare(to, 90.0, Color(tint, caption))
 	var title := Gacha.item_name(_pool, str(_items[cut]["item"]))
-	_text(_front, title, y + 46.0, _fit_size(font, title, size.x * 0.9, CUT_NAME_SIZES), Color(HOT, caption))
+	var px := Card.fit_size(font, title, size.x - 158 if legend else size.x * 0.9, CUT_NAME_SIZES)
+	if legend:
+		px = mini(px, 60)
+	_text(_front, title, y + (27 + px * 0.42 if legend else 46.0), px, Color(HOT, caption))
 	if _pool == "character":
-		_draw_voice(_front, cut, y + 112.0, smoothstep(stamp + 0.11, stamp + 0.29, elapsed) * caption)
+		_draw_voice(_front, cut, y + (125.0 if legend else 112.0), smoothstep(stamp + 0.11, stamp + 0.29, elapsed) * caption)
 
 
 func _text(canvas: Control, word: String, y: float, px: int, color: Color) -> void:
@@ -674,60 +715,49 @@ func _draw_voice(canvas: Control, i: int, y: float, alpha: float) -> void:
 	var key := "gacha.voice." + str(_items[i]["item"])
 	if alpha > 0.0 and T.has(key):
 		var word := T.t(key)
-		var px := _fit_size(get_theme_font("font", "Label"), word, size.x * 0.88, LINE_SIZES)
+		var px := Card.fit_size(get_theme_font("font", "Label"), word, size.x * 0.88, LINE_SIZES)
 		_text(canvas, word, y + (1.0 - alpha) * 12.0, px, Color(UiTheme.TEXT, alpha))
 
 
 ## 뽑거나 창 크기가 바뀔 때만 글꼴을 잰다. 두 줄이 필요하면 전체 카드의 구분선을 함께 올린다.
 func _layout_cards() -> void:
 	_titles.clear()
-	_faces.clear()
-	_divider = 0.812
+	_divider = 0.805 if _items.size() == 1 else 1.0 - 43.0 / _slot(0).size.y
 	if _items.is_empty():
 		return
 	var font := get_theme_font("font", "Label")
 	var solo := _items.size() == 1
 	var room := maxf(1.0, _slot(0).size.x - (40.0 if solo else 26.0))
-	_new_width = font.get_string_size(T.t("gacha.new"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26 if solo else 15).x + 14.0
-	_pickup_width = font.get_string_size(T.t("gacha.pickup"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if solo else 11).x + 12.0
 	for got: Dictionary in _items:
 		var key := str(got["item"])
 		if _titles.has(key):
 			continue
 		var title := Gacha.item_name(_pool, key)
-		var caption := CardTitle.new()
-		caption.rows = PackedStringArray([title])
-		caption.px = _fit_size(font, title, room, SOLO_NAME_SIZES if solo else NAME_SIZES)
-		if caption.px < 15 and title.contains(" "):
-			caption.rows = _split_title(font, title)
-			caption.px = 17
-			_divider = 0.704
-		for row: String in caption.rows:
-			while caption.px > 1 and font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, caption.px).x > room:
-				caption.px -= 1
+		var caption := Card.measure(font, title, room, solo)
+		if caption.rows.size() > 1:
+			_divider = 1.0 - 62.0 / _slot(0).size.y
 		_titles[key] = caption
+	for i: int in _items.size():
+		if i >= _faces.size():
+			var face := Card.new()
+			_deck.add_child(face)
+			_faces.append(face)
+		var extent := _slot(i).size
+		var item := str(_items[i].item)
+		var title := _titles[item]
+		var tex: Texture2D = _textures[item]
+		var image := Card.picture(Rect2(-extent * 0.5, extent), tex, _divider, solo) if tex != null else Rect2()
+		_faces[i].bind(_items[i], extent, _divider, solo, font, title.rows, title.px, tex, image, SummonSkin.portrait(item) if _pool == "character" else null)
+	_sync_counts()
 
 
-## 단어를 자르지 않고 더 긴 쪽의 폭이 가장 짧아지는 경계를 고른다.
-static func _split_title(font: Font, title: String) -> PackedStringArray:
-	var best := INF
-	var split := 0
-	for i: int in title.length():
-		if title[i] != " ":
-			continue
-		var left := font.get_string_size(title.left(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		var right := font.get_string_size(title.substr(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		if maxf(left, right) < best:
-			best = maxf(left, right)
-			split = i
-	return PackedStringArray([title.left(split), title.substr(split + 1)])
-
-
-func _picture(box: Rect2, tex: Texture2D) -> Rect2:
-	var room := Vector2(box.size.x * 0.84, box.size.y * (_divider - 0.14))
-	var span := Vector2(tex.get_size()) * minf(room.x / tex.get_width(), room.y / tex.get_height())
-	var center := Vector2(box.get_center().x, box.position.y + box.size.y * 0.117 + room.y * 0.5)
-	return Rect2(center - span * 0.5, span)
+func _sync_counts() -> void:
+	var owned := {}
+	for i: int in range(_flipped - 1, -1, -1):
+		var id := str(_items[i].item)
+		if not owned.has(id):
+			owned[id] = int(_items[i].get("count", 1))
+		_faces[i].show_owned(owned[id])
 
 
 func _draw_card(i: int, shake: Vector2, cut: int, seal: int) -> void:
@@ -739,9 +769,13 @@ func _draw_card(i: int, shake: Vector2, cut: int, seal: int) -> void:
 	var slot := _slot(i)
 	var since := _t - _reveal_at[i]
 	var flip := clampf(0.5 + since / _n("flip_sec"), 0.0, 1.0) if _seals[i] == 0.0 else float(i < _flipped)
-	var pop := 1.0 + 0.12 * sin(PI * flip) + 0.08 * sin(PI * deal)
+	var landed := since - _cuts[i] - (0.0 if _cuts[i] > 0 else _n("flip_sec") * 0.34)
+	var strike := Fx.bounce(landed)
+	var pop := 1.0 + 0.09 * sin(PI * flip) + 0.08 * sin(PI * deal) + strike * (0.98 if _cuts[i] > 0 else 0.5)
 	var center := _center().lerp(slot.get_center(), ease_out) + shake - Vector2(0, sin(PI * deal) * 84.0)
 	var got := _items[i]
+	var flight := sin(PI * deal) * (slot.get_center().x - _center().x)
+	center += Vector2(flight * 0.22, -flight * 0.1 - strike * slot.size.y * 0.52)
 	var tint := _rarity_color(str(got["rarity"]))
 	var box := Rect2(-slot.size * 0.5, slot.size)
 	var faced := i < _flipped
@@ -749,105 +783,18 @@ func _draw_card(i: int, shake: Vector2, cut: int, seal: int) -> void:
 		_light.glow(center, slot.size.y * 2.1, Color(tint, 0.36))
 	var zoom := (0.15 + 0.85 * ease_out) * pop
 	var stretch := Vector2(zoom * maxf(0.018, absf(cos(PI * flip))), zoom)
-	draw_set_transform(center, (1.0 - ease_out) * 0.78, stretch)
+	draw_set_transform(center, (1.0 - ease_out) * 0.86 + flight * 0.00058, stretch)
 	if not faced:
 		if _card_back != null:
-			draw_texture_rect(_card_back, box, false)
+			Card.back(self, box, _card_back)
 		else:
 			_back.draw(get_canvas_item(), box)
 			_light.gem(Vector2.ZERO, box.size.x * 0.23, UiTheme.GOLD)
 	else:
 		var live := _pool == "character" and cut < 0 and seal < 0 and _heroes[i].id != ""
-		_draw_face(box, got, tint, i != cut and not live)
+		_faces[i].present(center, stretch, i != cut and not live)
 		if live:
-			var art := _picture(box, _textures[got["item"]])
+			var art := Card.picture(box, _textures[got["item"]], _divider, _items.size() == 1)
 			var motion := sin(since * 11.0) * exp(-since * 4.0) if _cuts[i] <= 0.0 else 0.0
 			_heroes[i].pose(center + art.get_center() * stretch, art.size * stretch, since, tint, motion)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if faced and _is_high(str(got["rarity"])) and i != cut:
-		var shine := 0.5 + 0.5 * cos(3.0 * since)
-		var glint_y := slot.size.y * 0.26 if bool(got.get("pickup", false)) else 8.0
-		_light.flare(slot.position + Vector2(slot.size.x - 9, glint_y), slot.size.x * (0.36 + 0.35 * shine), Color(tint, 0.95))
-
-
-## 전설은 금테 안쪽에만 밤하늘 색을 입히고 빛을 받은 윗면과 아래 명패를 구분한다.
-func _legend_finish(inner: Rect2, line: float) -> void:
-	var a := inner.position
-	var b := inner.end
-	draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]),
-			PackedColorArray([Color("28316a"), Color("633974"), Color("171c3b"), Color("10192e")]))
-	var gleam := Color(0.92, 0.75, 1.0, 0.13)
-	var clear := Color(gleam, 0.0)
-	draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), Vector2(a.x, line)]), PackedColorArray([clear, gleam, clear]))
-	_light.glow(Vector2(inner.get_center().x, lerpf(a.y, line, 0.48)), inner.size.x, Color(1.0, 0.64, 0.39, 0.46))
-	draw_rect(Rect2(a.x, line, inner.size.x, b.y - line), Color(0.05, 0.045, 0.16, 0.65))
-	for x: float in [a.x + 4.0, b.x - 4.0]:
-		_light.gem(Vector2(x, line), inner.size.x * 0.023, UiTheme.GOLD)
-
-
-func _draw_face(box: Rect2, got: Dictionary, color: Color, draw_item: bool) -> void:
-	var solo := _items.size() <= 1
-	var edge := 6 if solo else 4
-	var rarity := str(got["rarity"])
-	_face(rarity, color, edge).draw(get_canvas_item(), box)
-	var inner := box.grow(-float(edge) - (8.0 if solo else 5.0))
-	var line := box.position.y + box.size.y * _divider
-	if rarity == "legend":
-		_legend_finish(inner.grow(0.0 if solo else -3.0), line)
-	else:
-		var light := Color(color, 0.46)
-		var clear := Color(color, 0.0)
-		draw_polygon(PackedVector2Array([inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]),
-				PackedColorArray([light, light, clear, clear]))
-	draw_line(Vector2(inner.position.x, line), Vector2(inner.end.x, line), Color(color, 0.68), 1.8, true)
-	if solo:
-		var grade := TowerPage.rarity_name(rarity)
-		var pos := Vector2(inner.position.x, inner.position.y + 32.0)
-		draw_string_outline(get_theme_font("font", "Label"), pos, grade, HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 27, 6, UiTheme.INK)
-		draw_string(get_theme_font("font", "Label"), pos, grade, HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 27, color.lightened(0.48))
-	if draw_item:
-		var tex: Texture2D = _textures.get(got["item"])
-		if tex != null:
-			draw_texture_rect(tex, _picture(box, tex), false)
-		else:
-			_light.gem(box.get_center(), box.size.x * 0.23, color)
-	var font := get_theme_font("font", "Label")
-	var caption := _titles[str(got["item"])]
-	var step := caption.px * 1.14
-	var base := Vector2(inner.position.x, (line + inner.end.y) * 0.5 + caption.px * 0.32)
-	base.y -= (caption.rows.size() - 1) * step * 0.5
-	for row: String in caption.rows:
-		draw_string_outline(font, base, row, HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, caption.px, 6 if solo else 3, UiTheme.INK)
-		draw_string(font, base, row, HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, caption.px, UiTheme.TEXT)
-		base.y += step
-	if bool(got.get("pickup", false)):
-		var up := T.t("gacha.pickup")
-		var up_size := 20 if solo else 11
-		var up_tag := Rect2(box.end.x - _pickup_width, box.position.y - 6.0, _pickup_width, up_size + 8.0)
-		_pickup_badge.draw(get_canvas_item(), up_tag)
-		draw_string(font, up_tag.position + Vector2(0, up_size + 1.0), up, HORIZONTAL_ALIGNMENT_CENTER, _pickup_width, up_size, Color.WHITE)
-	var tag_size := 26 if solo else 15
-	if bool(got.get("new", false)):
-		var word := T.t("gacha.new")
-		var tag := Rect2(box.position + Vector2(-4, -6), Vector2(_new_width, tag_size + 10.0))
-		_new_badge.draw(get_canvas_item(), tag)
-		draw_string(font, tag.position + Vector2(0, tag_size + 2.0), word, HORIZONTAL_ALIGNMENT_CENTER, _new_width, tag_size, UiTheme.INK)
-	else:
-		var count := "×%d" % int(got.get("count", 1))
-		var at := Vector2(box.position.x + float(edge) + 4.0, box.position.y + tag_size + float(edge) + 2.0)
-		draw_string_outline(font, at, count, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - float(edge) - 6.0, tag_size, 5, UiTheme.INK)
-		draw_string(font, at, count, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - float(edge) - 6.0, tag_size, UiTheme.TEXT)
-
-
-## 카드 앞면 판: UI 세트의 칸 그림을 등급 색으로 물들인 것 (없으면 등급 색 테두리 판). 등급마다 한 번 만들어 둔다
-func _face(rarity: String, color: Color, edge: int) -> StyleBox:
-	if not _faces.has(rarity):
-		_faces[rarity] = UiTheme.skin_or("tab_cell", UiTheme.box(CARD_FILL, color, edge, 0, 14), color.lerp(Color.WHITE, 0.45))
-	return _faces[rarity]
-
-
-static func _fit_size(font: Font, text: String, room: float, sizes: Array[int]) -> int:
-	for s: int in sizes:
-		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x <= room:
-			return s
-	return sizes[sizes.size() - 1]

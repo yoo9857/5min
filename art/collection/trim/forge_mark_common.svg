@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="128" viewBox="0 0 48 32">
+<defs>
+<linearGradient id="brass" x2="0%" y2="100%"><stop offset="0.000" stop-color="#fff6c9"/><stop offset="0.200" stop-color="#f6bd57"/><stop offset="0.400" stop-color="#99512d"/><stop offset="0.600" stop-color="#ffeb8a"/><stop offset="0.800" stop-color="#ac4b26"/><stop offset="1.000" stop-color="#ffde7b"/></linearGradient>
+<linearGradient id="silver" x2="0%" y2="100%"><stop offset="0.000" stop-color="#ecfaff"/><stop offset="0.200" stop-color="#8caad1"/><stop offset="0.400" stop-color="#354269"/><stop offset="0.600" stop-color="#b3c9ee"/><stop offset="0.800" stop-color="#475883"/><stop offset="1.000" stop-color="#99bdd8"/></linearGradient>
+<linearGradient id="metal" x2="0%" y2="100%"><stop offset="0.000" stop-color="#e6f4ff"/><stop offset="0.111" stop-color="#98aec7"/><stop offset="0.222" stop-color="#566885"/><stop offset="0.333" stop-color="#313d5a"/><stop offset="0.444" stop-color="#566885"/><stop offset="0.556" stop-color="#e6f4ff"/><stop offset="0.667" stop-color="#98aec7"/><stop offset="0.778" stop-color="#566885"/><stop offset="0.889" stop-color="#313d5a"/><stop offset="1.000" stop-color="#e6f4ff"/></linearGradient>
+<linearGradient id="rim" x2="100%" y2="0%"><stop offset="0.000" stop-color="#566885"/><stop offset="0.167" stop-color="#e6f4ff"/><stop offset="0.333" stop-color="#566885"/><stop offset="0.500" stop-color="#313d5a"/><stop offset="0.667" stop-color="#98aec7"/><stop offset="0.833" stop-color="#e6f4ff"/><stop offset="1.000" stop-color="#566885"/></linearGradient>
+<linearGradient id="gem" x2="62%" y2="92%"><stop offset="0.000" stop-color="#fffff5"/><stop offset="0.250" stop-color="#98aec7"/><stop offset="0.500" stop-color="#566885"/><stop offset="0.750" stop-color="#313d5a"/><stop offset="1.000" stop-color="#98aec7"/></linearGradient>
+</defs>
+<path d="M9 16L15 6H33L39 16L33 26H15Z" fill="url(#silver)" stroke="#090c1e" stroke-width="2"/>
+<path d="M13 16L18 9H30L35 16L30 23H18Z" fill="#090c1e"/>
+<path d="M16 16L24 10L32 16L24 22Z" fill="url(#gem)"/>
+<path d="M16 16L24 10V16Z" fill="#fffff5"/>
+</svg>

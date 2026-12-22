@@ -14,6 +14,15 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * point;
 }
 
+// A pair of unfurling leaves on either side of each larger setting.
+float sprig(vec2 q, float aa) {
+	q.x = abs(q.x);
+	vec2 bud = q - vec2(0.049,-0.019);
+	float x = dot(bud,vec2(0.81,0.59));
+	float y = dot(bud,vec2(-0.59,0.81));
+	return 1.0-smoothstep(0.011-aa,0.011+aa,abs(y+0.003)+x*x*10.5);
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float radius = length(p);
@@ -21,46 +30,60 @@ void fragment() {
 	float angle = atan(p.x, -p.y);
 	float t = TIME;
 	float strength = abs(impact);
-	vec3 hit = impact > 0.0 ? vec3(1.4, 0.11, 0.04) : vec3(0.13, 1.4, 0.42);
-	vec3 tint = mix(magic.rgb, hit, strength);
-	float phase = 0.5 + 0.5 * cos(4.0 * angle - 2.15 * t);
-	float rim = abs(radius - 0.838);
-	float edge = 1.0 - smoothstep(0.003, 0.019, rim);
-	float haze = exp(-rim * 14.0);
-	float dome = (1.0 - smoothstep(0.82, 0.84, radius)) * radius * radius;
-	float fade = 1.0 - smoothstep(0.14, 0.72, p.y);
-	float energy = 0.14 + 0.18 * charge + 0.24 * phase + strength * 0.34;
-	vec3 col = tint * (0.68 + 0.64 * phase) + 0.14;
-	float alpha = fade * (edge * energy + haze * 0.17 + dome * (0.046 + 0.24 * strength));
-	// The five settings sit on the canopy, in the same order as the five vows.
-	float slot = clamp(round(angle / 0.37), -2.0, 2.0);
-	vec2 d = vec2((angle - slot * 0.37) * 0.835, radius - 0.838);
-	float leaf = abs(d.x + 0.12 * d.y) * 1.53 + abs(d.y) * 0.47 + 7.4 * d.y * d.y;
-	float lit = step(slot + 3.0, floor(charge * 5.0));
-	float setting = 1.0 - smoothstep(0.046, 0.061, leaf);
-	vec3 gold = vec3(1.55, 0.84, 0.17);
-	float facet = smoothstep(-0.006, 0.006, -d.x - 0.12 * d.y);
-	vec3 fill = mix(vec3(0.007, 0.059, 0.063), vec3(1.25, 0.75, 0.14), lit);
-	fill *= 0.61 + facet * 1.42;
-	vec3 socket = mix(fill, gold * (0.55 + d.y * 8.0), smoothstep(0.02, 0.032, leaf));
-	socket = mix(socket, vec3(0.082, 0.028, 0.015), smoothstep(0.039, 0.05, leaf));
-	col = mix(col, socket, setting);
-	alpha = max(alpha, setting);
-	float glow = lit * exp(-length(d) * 18.0) * (1.0 - smoothstep(0.07, 0.15, length(d)));
-	float pulse = (1.0 - smoothstep(0.0, 0.033, abs(radius - 0.92 + flare * 0.29))) * flare;
-	float wave = (1.0 - smoothstep(0.0, 0.048, abs(radius - 0.96 + strength * 0.46))) * strength;
-	float strand = 0.30 + 0.70 * pow(phase, 2.0);
-	col += gold * (glow * 0.32 + pulse * 0.6) + hit * wave;
-	alpha += 0.37 * glow + (0.32 * pulse + 0.51 * wave) * strand;
-	// Sparks drift from the roots to the five seats of light.
-	vec2 grid = vec2(p.x * 8.0, p.y * 4.0 + t * 0.74);
-	vec2 cell = floor(grid);
-	float seed = fract(sin(dot(cell, vec2(7.75, 19.2))) * 712.0);
-	vec2 q = fract(grid) - vec2(0.5 + 0.24 * sin(t * 1.7 + seed * 42.0), 0.5);
-	float mote = (1.0 - smoothstep(0.01, 0.13, abs(q.x) + abs(q.y) * 1.36)) * step(0.78, seed);
-	mote *= (1.0 - smoothstep(0.76, 0.91, radius)) * (0.56 + 0.38 * sin(t * 3.0 + seed * 17.0));
-	col += gold * mote;
-	alpha += mote;
+	float aa = clamp(fwidth(radius)*0.65,0.0015,0.008);
+	vec3 hit = impact > 0.0 ? vec3(1.4,0.11,0.04) : vec3(0.13,1.4,0.42);
+	vec3 tint = mix(magic.rgb,hit,strength);
+	float phase = 0.5 + 0.5 * cos(4.0*angle - 1.64*t);
+	float rim = abs(radius-0.838);
+	float edge = 1.0-smoothstep(0.001,0.004+aa,rim);
+	float dome = (1.0-smoothstep(0.79,0.84,radius))*radius*radius;
+	float fade = 1.0-smoothstep(-0.16,0.48,p.y);
+	float peril = 1.0-smoothstep(0.30,0.52,health);
+	float energy = 0.04+0.10*charge+0.28*phase*phase+strength*0.42+0.32*peril;
+	vec3 col = tint*(0.79+0.41*phase)+0.095;
+	float alpha = fade*(edge*energy+exp(-rim*22.0)*(0.06+0.075*phase+0.21*peril)+dome*(0.016+0.23*strength));
+	// The vine drapes between five buds, following the upper silhouette of the crown.
+	float slot = clamp(round(angle/0.353),-2.0,2.0);
+	vec2 d = vec2((angle-slot*0.353)*0.835,radius-0.838);
+	float lit = step(slot+3.0,floor(charge*5.0));
+	vec3 gold = vec3(1.62,0.86,0.17);
+	if (abs(angle)<0.90 && rim<0.16) {
+		float fold = 0.5-0.5*cos(17.8*angle);
+		float lace = d.y+0.032+0.021*fold;
+		float taper = 1.0-smoothstep(0.727,0.883,abs(angle));
+		float stem = (1.0-smoothstep(0.0012,0.003+aa,abs(lace)))*taper;
+		float dot_light = length(vec2(abs(d.x)-0.147,lace));
+		float bead = (1.0-smoothstep(0.003,0.006+aa,dot_light))*taper;
+		float leaves = sprig(d,aa);
+		float chain = max(max(stem*0.64,leaves*0.92),bead);
+		col = mix(col,gold*(0.32+0.38*phase+0.31*lit+bead),chain);
+		alpha = max(alpha,chain);
+		// Rounded shoulders narrow into a pointed tip and a petiole.
+		float y = d.y+0.002;
+		float x = d.x+0.006-y*(0.16+2.7*y);
+		float skin = abs(x)+y*y*10.6+0.046*y;
+		float body = 1.0-smoothstep(0.033-aa,0.033+aa,skin);
+		float border = smoothstep(0.020-aa,0.021+aa,skin);
+		float glint = 0.5-0.5*sin(58.0*y+39.0*x);
+		vec3 frame = gold*(0.30+0.51*glint+0.24*lit);
+		float vein = 1.0-smoothstep(0.0004,aa+0.001,abs(x+0.005*sin(42.0*y)));
+		float plane = 1.0-smoothstep(-aa,aa,x);
+		vec3 jewel = mix(vec3(0.006,0.084,0.071),vec3(1.63,0.70,0.044),lit);
+		jewel *= 0.57+0.82*plane+0.39*glint;
+		jewel += vec3(0.16,0.34,0.18)*vein*(0.32+lit);
+		jewel += vec3(1.6,1.40,0.54)*lit*(1.0-smoothstep(0.0,0.032,length(d)));
+		vec3 socket = mix(jewel,frame,border);
+		socket = mix(socket,vec3(0.053,0.021,0.006),smoothstep(0.026,0.031,skin));
+		col = mix(col,socket,body);
+		alpha = max(alpha,body);
+		float glow = lit*exp(-length(d)*19.0)*(1.0-smoothstep(0.07,0.14,length(d)));
+		col += gold*glow*0.38;
+		alpha += 0.49*glow;
+	}
+	float pulse = (1.0-smoothstep(0.0,0.033,abs(radius-0.92+flare*0.29)))*flare;
+	float wave = (1.0-smoothstep(0.0,0.048,abs(radius-0.96+strength*0.46)))*strength;
+	col += gold*pulse*0.6 + hit*wave;
+	alpha += (0.32*pulse+0.51*wave)*(0.30+0.70*phase*phase);
 	ALBEDO = col;
-	ALPHA = clamp(alpha, 0.0, 1.0) * (1.0 - smoothstep(0.94, 1.0, radius));
+	ALPHA = clamp(alpha,0.0,1.0)*(1.0-smoothstep(0.94,1.0,radius));
 }

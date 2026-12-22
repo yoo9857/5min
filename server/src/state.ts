@@ -21,6 +21,7 @@ export interface PlayerState {
 	day: string;
 	mail_unclaimed: number;
 	endless: { best_sec: number; best_ring: number; plays: number };
+	raid: { first_won: boolean; daily_day: string; records: Record<string, { best_ms: number; best_ratio: number; plays: number; wins: number; kills: number }> };
 }
 
 export async function createPlayer(q: Queryable, country: string): Promise<string> {
@@ -111,6 +112,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		day,
 		mail_unclaimed: 0,
 		endless: { best_sec: 0, best_ring: 0, plays: 0 },
+		raid: { first_won: false, daily_day: "", records: {} },
 	};
 	const inv = await q.query<{ pool: string; item: string; count: number; level: number; spent_dupes: number }>(
 		"SELECT pool, item, count, level, spent_dupes FROM inventory WHERE player_id = $1 ORDER BY pool, item",
@@ -169,6 +171,18 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 	const endless = (await q.query<{ best_sec: number; best_ring: number; plays: number }>("SELECT best_sec, best_ring, plays FROM endless_records WHERE player_id = $1", [playerId]))
 		.rows[0];
 	if (endless) state.endless = { best_sec: Number(endless.best_sec), best_ring: endless.best_ring, plays: endless.plays };
+	const raid = [playerId, "bell_warden", "normal"];
+	for (const { period } of (await q.query<{ period: string }>(
+		"SELECT period FROM raid_grants WHERE player_id = $1 AND raid_id = $2 AND difficulty = $3 AND period IN ('first', $4)", [...raid, day],
+	)).rows) {
+		if (period === "first") state.raid.first_won = true;
+		else state.raid.daily_day = period;
+	}
+	for (const row of (await q.query<{ rules_version: number; best_ms: number | null; best_ratio: number; plays: number; wins: number; kills: number }>(
+		"SELECT rules_version, best_ms, best_ratio, plays, wins, kills FROM raid_records WHERE player_id = $1 AND raid_id = $2 AND difficulty = $3", raid,
+	)).rows) {
+		state.raid.records[String(row.rules_version)] = { best_ms: row.best_ms ?? 0, best_ratio: Number(row.best_ratio), plays: row.plays, wins: row.wins, kills: Number(row.kills) };
+	}
 	const att = (await q.query<{ count: number; last_day: string }>("SELECT count, last_day FROM attendance WHERE player_id = $1", [playerId])).rows[0];
 	if (att) state.attendance = { count: att.count, last_day: att.last_day };
 	const player = (await q.query<{ nickname: string; loadout: Record<string, unknown> }>("SELECT nickname, loadout FROM players WHERE id = $1", [playerId])).rows[0];

@@ -100,4 +100,15 @@ static func compute(base: Dictionary, mods: Array, rules: Dictionary) -> Diction
 	s["splash_ratio"] = clampf(float(rules.get("splash_ratio", 0.5)), 0.0, 1.0)
 	s["crit_mult"] = maxf(1.0, float(rules.get("crit_mult", 2.0)))
 	s["beam_max_mult"] = maxf(1.0, float(rules.get("beam_max_mult", 3.0)))
+	s["beam_hold_gap"] = maxf(0.0, float(rules.get("beam_hold_gap", 0.0)))
 	return s
+
+
+## 카드 이름 · 설명 (글자 표 upgrade.<id>.name · desc, 없으면 upgrades.csv 의 글자)
+static func card_name(card: Dictionary) -> String:
+	return T.data("upgrade", str(card.get("id", "")), "name", str(card.get("name", "")))
+
+
+static func card_desc(card: Dictionary) -> String:
+	return T.data("upgrade", str(card.get("id", "")), "desc", str(card.get("desc", "")))
+

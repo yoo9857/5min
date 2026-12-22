@@ -1,4 +1,4 @@
-## 숲의 열 길목. 한 맵의 모든 입체 장식은 한 표면으로, 발밑 그림자는 지면을 따르는 별도 표면으로 굽는다.
+## 이야기 전장. 한 맵의 모든 입체 장식은 한 표면으로, 발밑 그림자는 지면을 따르는 별도 표면으로 굽는다.
 ## 로컬 +Z가 전면. 맨 앞 좌표가 주역이고 나머지는 같은 지역의 작은 장식으로 쓴다.
 extends Node3D
 
@@ -22,7 +22,9 @@ var _frame := Transform3D.IDENTITY
 
 func build(layout: MapLayout) -> void:
 	var spots := MapLayout.points(layout.terrain.get("landmarks", []))
-	var stage := layout.map_id.trim_prefix("forest_").to_int() if layout.map_id.begins_with("forest_") else 0
+	var snow := layout.snowbound()
+	var prefix := "pass_" if snow else "forest_"
+	var stage := layout.map_id.trim_prefix(prefix).to_int() if layout.map_id.begins_with(prefix) else 0
 	if spots.is_empty() or stage < 1 or stage > 10:
 		return
 	_body.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -39,17 +41,24 @@ func build(layout: MapLayout) -> void:
 				5: factor = 0.93
 				6: kind = 5 if i == 1 else 3
 				10: kind = 9
+		if snow:
+			kind = ART.PASS_ART[stage - 1][i % 2]
+			if stage == 7:
+				kind = ART.REFUGE if i < 2 else ART.SIGN
+				factor = 0.92 if i < 2 else 0.64
+			elif i >= 2:
+				kind = ART.WALL if stage == 10 else ART.SIGN
 		var scale_factor := factor * lerpf(0.78, 1.0, _clearance(layout, p, factor))
 		var sprite := ART.create(layout, kind, p, scale_factor, i % 2 == 1)
 		if sprite != null:
-			_shadow(layout, p, float(ART.WIDTHS[kind]) * scale_factor * 0.39)
+			_shadow(layout, p, float(ART.WIDTHS[kind]) * scale_factor * 0.39, kind, i % 2 == 1)
 			add_child(sprite)
 			continue
 		has_solids = true
 		var yaw := clampf(-p.x * 0.045, -0.32, 0.32) + 0.12 * sin(i * 3.8 + stage)
 		var axes := Basis(Vector3.UP, yaw).scaled(Vector3(1, _clearance(layout, p, factor), 1) * factor)
 		_frame = Transform3D(axes, Vector3(p.x, layout.ground_height_at(p) - 0.06, p.y))
-		_shadow(layout, p, factor)
+		_shadow(layout, p, factor, kind, false)
 		match stage:
 			1: _lantern(true)
 			2: _marsh()
@@ -67,12 +76,9 @@ func build(layout: MapLayout) -> void:
 		_attach(_body, finish)
 	else:
 		_body.clear()
-	var shadow := StandardMaterial3D.new()
-	shadow.albedo_texture = Visuals.shadow_texture()
-	shadow.albedo_color = Color(0.06, 0.025, 0.09, 0.62)
-	shadow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var shadow := ShaderMaterial.new()
+	shadow.shader = preload("res://game/battle/landmark_light.gdshader")
+	shadow.render_priority = -10
 	_attach(_shade, shadow)
 
 
@@ -96,13 +102,15 @@ func _clearance(layout: MapLayout, p: Vector2, factor: float) -> float:
 	return lerpf(0.72, 1.0, smoothstep(0.25, layout.road_width * 0.8, gap))
 
 
-func _shadow(layout: MapLayout, p: Vector2, factor: float) -> void:
+func _shadow(layout: MapLayout, p: Vector2, factor: float, kind: int, flip: bool) -> void:
+	var phase := p.x * 0.78 + p.y * 0.44
 	for x: int in 5:
 		for z: int in 5:
 			for d: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
 				var uv := (Vector2(x, z) + d) / 5.0
-				var pos := p + ((uv - Vector2.ONE * 0.5) * Vector2(3.85, 3.08) + Vector2(0.12, -0.08)) * factor
+				var pos := p + (uv - Vector2.ONE * 0.5) * Vector2(5.5, 4.0) * factor
 				_shade.set_uv(uv)
+				_shade.set_uv2(Vector2(-kind if flip else kind, phase))
 				_shade.add_vertex(Vector3(pos.x, layout.ground_height_at(pos) + 0.028, pos.y))
 
 

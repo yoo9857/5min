@@ -17,6 +17,7 @@ const DAY_SEC := 86400
 const FREE_ART := "res://art/ui/icons/gacha.png"
 const FREE_COLOR := Color(1.0, 0.45, 0.5)
 const PoolRow := preload("res://game/app/pages/gacha_home_row.gd")
+const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const Action := preload("res://game/app/pages/summon_action.gd")
 
 var carousel: GachaCarousel
@@ -31,6 +32,7 @@ var _day := ""
 var _event_reset: Label
 var _clock := 1.0
 var _season_tail: Label
+var _heading: HBoxContainer
 var _next: Label
 
 
@@ -42,19 +44,25 @@ func _ready() -> void:
 	_feature.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var daily := bool(GameDB.bal("gacha.free_daily", false))
 	_column.add_child(_feature)
-	_frame = ShopSkin.card(CAROUSEL_HEIGHT, ShopSkin.GOLD, true)
+	_frame = Control.new()
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.draw.connect(SummonSkin.border.bind(_frame))
 	ShopSkin.place(_feature, _frame, 0, 0, 0, CAROUSEL_HEIGHT, Rect2(0, 0, 1, 0))
 	carousel = GachaCarousel.new()
 	carousel.picked.connect(_on_slide_picked)
-	ShopSkin.place(_frame, carousel, 8, 8, -8, -8)
+	ShopSkin.place(_frame, carousel, 6, 6, -6, -6)
+	var trim := Control.new()
+	trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trim.draw.connect(SummonSkin.corners.bind(trim))
+	ShopSkin.place(_frame, trim, 6, 6, -6, -6)
 	var event := _build_event()
 	event.visible = daily
 	ShopSkin.place(_feature, event, 10, -DAILY_HEIGHT, -10, 0, Rect2(0, 1, 1, 0))
-	var head := ShopSkin.header(T.t("gacha.home.list"))
+	_heading = ShopSkin.header(T.t("gacha.home.list"))
 	_season_tail = ShopSkin.text("", 20, ShopSkin.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_season_tail.clip_text = false
-	head.add_child(_season_tail)
-	_column.add_child(head)
+	_heading.add_child(_season_tail)
+	_column.add_child(_heading)
 	_column.add_child(_build_row("character"))
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 12)
@@ -78,6 +86,10 @@ func _fit_home() -> void:
 	var ribbon := DAILY_HEIGHT - DAILY_OVERLAP if bool(GameDB.bal("gacha.free_daily", false)) else 0
 	var t := clampf((size.y - ribbon - 678.0) / 192.0, 0.0, 1.0)
 	var height := roundi(lerpf(207, CAROUSEL_HEIGHT, t))
+	var tight := size.y < ribbon + 655
+	_heading.visible = not tight
+	if tight:
+		height = 190
 	_frame.custom_minimum_size.y = height
 	_frame.offset_bottom = height
 	_feature.custom_minimum_size.y = height + ribbon
@@ -85,6 +97,8 @@ func _fit_home() -> void:
 	_next.custom_minimum_size.y = roundi(lerpf(24, 30, t))
 	for pool: String in rows:
 		var target := lerpf(185, HERO_HEIGHT, t) if pool == "character" else lerpf(201, PAIR_HEIGHT, t)
+		if tight:
+			target = 177.0 if pool == "character" else 180.0
 		(rows[pool] as Button).custom_minimum_size.y = roundi(target)
 
 
@@ -130,13 +144,16 @@ func refresh() -> void:
 	var left := free_left()
 	if not season.is_empty():
 		var star := Gacha.pickup(Gacha.POOLS[0])
-		var art := banner("season_" + str(season["id"]))
+		var key := "season_" + str(season["id"])
+		var portrait := SummonSkin.portrait(star)
+		var art := banner(key) if portrait == null else null
 		slides.append({ "id": SEASON_SLIDE, "kicker": T.t("gacha.season"), "title": Gacha.season_name(season), "sub": Gacha.season_sub(season),
-				"tail": season_left_text(season), "color": Gacha.season_color(season, UiTheme.GOLD), "art": art,
-				"texture": Gacha.item_texture(Gacha.POOLS[0], star) if art == null and star != "" else null, "free": false })
+				"tail": season_left_text(season), "color": Gacha.season_color(season, UiTheme.GOLD), "art": art, "hero": star, "portrait": portrait, "season_key": key,
+				"texture": Gacha.item_texture(Gacha.POOLS[0], star) if portrait == null and art == null and star != "" else null, "free": false })
 	if bool(GameDB.bal("gacha.free_daily", false)):
 		var daily := banner("free")
-		slides.append({ "id": FREE_SLIDE, "kicker": T.t("gacha.home.events"), "title": T.t("gacha.event.free.title"), "sub": T.t("gacha.event.free.desc"),
+		var subtitle := T.t("gacha.event.free.desc") if left > 0 else T.t("gacha.event.free.done")
+		slides.append({ "id": FREE_SLIDE, "kicker": T.t("gacha.home.events"), "title": T.t("gacha.event.free.title"), "sub": subtitle,
 				"color": FREE_COLOR, "art": daily, "texture": load(FREE_ART) as Texture2D if daily == null and ResourceLoader.exists(FREE_ART) else null, "free": left > 0 })
 	for id: String in Gacha.POOLS:
 		var pick := Gacha.pickup(id)
@@ -147,9 +164,19 @@ func refresh() -> void:
 		var picture := banner("pool_" + id)
 		var free := Gacha.free_ready(id)
 		_row_parts[id].display(picture, item, pick != "", Gacha.season_color(season, UiTheme.GOLD))
-		slides.append({ "id": id, "kicker": T.t("gacha.pool." + id), "title": T.t("gacha.title." + id), "sub": T.t("gacha.sub." + id),
+		var slide := { "id": id, "kicker": T.t("gacha.pool." + id), "title": T.t("gacha.title." + id), "sub": T.t("gacha.sub." + id),
 				"color": GachaStage.POOL_COLORS.get(id, Color.WHITE), "art": picture,
-				"texture": Gacha.item_texture(id, item) if picture == null and item != "" else null, "free": free })
+				"texture": Gacha.item_texture(id, item) if picture == null and item != "" else null, "free": free }
+		if id == "character":
+			for row: Dictionary in Gacha.rates(id):
+				var hero := str(row["item"])
+				if hero == pick:
+					continue
+				slide["portrait"] = SummonSkin.portrait(hero)
+				slide["hero"] = hero
+				slide["season_key"] = "pool_character"
+				break
+		slides.append(slide)
 	carousel.set_slides(slides)
 	_season_tail.text = "%s · %s" % [Gacha.season_name(season), season_left_text(season)] if not season.is_empty() else ""
 	_season_tail.add_theme_color_override("font_color", Gacha.season_color(season, UiTheme.TEXT_DIM))
@@ -177,6 +204,7 @@ func _process(delta: float) -> void:
 
 func _tick_clock() -> void:
 	_event_reset.text = T.t("gacha.event.reset", [clock_text(seconds_to_reset())])
+	ShopSkin.fit_now(_event_reset, 18)
 
 
 func _on_slide_picked(id: String) -> void:
@@ -209,7 +237,7 @@ func _build_event() -> Control:
 	_daily_face = Action.new(free_button, Action.Role.DAILY)
 	ShopSkin.place(free_button, _daily_face, 0, 0, 0, 0)
 	free_button.pressed.connect(_go_free)
-	ShopSkin.place(card, free_button, -190, -30, -16, 30, Rect2(1, 0.5, 0, 0))
+	ShopSkin.place(card, free_button, -190, -28, -16, 28, Rect2(1, 0.5, 0, 0))
 	return card
 
 

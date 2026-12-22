@@ -1,16 +1,27 @@
 {
-	"comment": "배경음악 (MusicPlayer = Sfx.music). 파일은 dir/<곡>.ogg — tools/audio/gen_music_eleven.py 가 만든다 (반복 구간은 .import 의 loop · loop_offset). 장면을 떠나기 시작하면 (출전 버튼 = 출전 신호음 sortie) 하던 곡을 leave_fade_sec 에 빼고, 새 장면이 보이고 start_delay_sec 뒤에 (출전 신호음 start_after_sfx 가 울리는 중이면 끝난 뒤에) scenes 의 곡을 도입부(첫 북소리)부터 enter_fade_sec 로 튼다 → '시작한다' 는 느낌. 보스가 나오면 events.boss_spawned 의 곡으로 fade_sec 동안 넘긴다. 전투가 끝나면 서서히 멈춘다 (승리 · 패배 소리가 들리게). volume_db = 게임 안 크기: 파일은 -16 LUFS, 전투는 효과음 전체(-15.5 LUFS)보다 약 9 LU 아래, 로비는 버튼 소리 밑에 조금 더 작게. 목록에 없는 곡 · 파일이 없는 곡은 조용히 멈춘다.",
+	"comment": "배경음악 (MusicPlayer = Sfx.music). 파일은 dir/<곡>.ogg — tools/audio/gen_music_eleven.py 가 만든다 (반복 구간은 .import 의 loop · loop_offset). 장면을 떠나기 시작하면 (출전 버튼 = 출전 신호음 sortie) 하던 곡을 leave_fade_sec 에 빼고, 새 장면이 보이고 start_delay_sec 뒤에 (출전 신호음 start_after_sfx 가 울리는 중이면 끝난 뒤에) scenes 의 곡을 도입부(첫 북소리)부터 enter_fade_sec 로 튼다 → '시작한다' 는 느낌. 보스가 나오면 events.boss_spawned 의 곡으로 fade_sec 동안 넘긴다. scenes 의 곡이 배열이면 장면에 들어올 때마다 다음 곡이고, 머무는 동안 rotate_sec 마다 다음 곡으로 서서히 넘긴다 (2026-12-19: 사용자 '심플하고 집중, 몰입감 있게' → 로비 lobby_f, 겨울 챕터 winter_c · winter_d, 서리 골렘 frost_boss_b 모두 ElevenLabs. Suno 시험곡은 상업 사용이 안 돼 게임 밖 art/audio/raw/music/suno_review 에만 둔다). 전투가 끝나면 서서히 멈춘다 (승리 · 패배 소리가 들리게). volume_db = 게임 안 크기: 파일은 -16 LUFS, 전투는 효과음 전체(-15.5 LUFS)보다 약 9 LU 아래, 로비는 버튼 소리 밑에 조금 더 작게. 목록에 없는 곡 · 파일이 없는 곡은 조용히 멈춘다.",
 	"dir": "res://art/audio/music/",
 	"fade_sec": 1.2,
 	"leave_fade_sec": 0.4,
 	"start_delay_sec": 0.6,
 	"enter_fade_sec": 0.05,
 	"start_after_sfx": "sortie",
-	"scenes": { "res://scenes/lobby.tscn": "lobby", "res://scenes/battle.tscn": "battle_f" },
+	"rotate_sec": 150,
+	"scenes": { "res://scenes/lobby.tscn": "lobby_f", "res://scenes/battle.tscn": "battle_f" },
 	"events": { "boss_spawned": "boss" },
+	"chapters": { "pass": ["winter_c", "winter_d"] },
+	"boss_stages": { "pass_10": "frost_boss_b" },
 	"tracks": {
 		"lobby": { "volume_db": -10 },
+		"lobby_a": { "volume_db": -10 },
+		"lobby_b": { "volume_db": -10 },
+		"lobby_c": { "volume_db": -10 },
+		"lobby_d": { "volume_db": -10 },
+		"lobby_f": { "volume_db": -10 },
 		"battle_f": { "volume_db": -9 },
-		"boss": { "volume_db": -9 }
+		"boss": { "volume_db": -9 },
+		"winter_c": { "volume_db": -9 },
+		"winter_d": { "volume_db": -9 },
+		"frost_boss_b": { "volume_db": -9 }
 	}
 }

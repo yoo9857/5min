@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chic1yqrqudgq"
-path="res://.godot/imported/sleeve.png-b67c51cf8d6abe3640babf33d2e8fff3.ctex"
+path.bptc="res://.godot/imported/sleeve.png-b67c51cf8d6abe3640babf33d2e8fff3.bptc.ctex"
+path.astc="res://.godot/imported/sleeve.png-b67c51cf8d6abe3640babf33d2e8fff3.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/frost_witch/sleeve.png"
-dest_files=["res://.godot/imported/sleeve.png-b67c51cf8d6abe3640babf33d2e8fff3.ctex"]
+dest_files=["res://.godot/imported/sleeve.png-b67c51cf8d6abe3640babf33d2e8fff3.bptc.ctex", "res://.godot/imported/sleeve.png-b67c51cf8d6abe3640babf33d2e8fff3.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -1,12 +1,23 @@
 ; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
 
 config/name="5분만 버텨! (FIVE MINUTES : LITTLE HEROES)"
-run/main_scene="res://scenes/boot.tscn"
 config/version="0.1.0"
+config/version.tester="0.1.0 PC 1221.4"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(0.027451, 0.058824, 0.141176, 1)
+boot_splash/image="res://art/app/launch/dawn.png"
+config/icon="res://art/app/icon_1024.png"
 
 [autoload]
 
@@ -19,6 +30,19 @@ Profile="*res://game/app/profile.gd"
 Backend="*res://game/net/backend.gd"
 Sfx="*res://game/audio/sfx.gd"
 
+[debug]
+
+gdscript/warnings/unused_variable=2
+gdscript/warnings/unused_local_constant=2
+gdscript/warnings/unused_private_class_variable=2
+gdscript/warnings/shadowed_variable=2
+gdscript/warnings/shadowed_variable_base_class=2
+gdscript/warnings/unreachable_code=2
+gdscript/warnings/standalone_expression=2
+gdscript/warnings/incompatible_ternary=2
+gdscript/warnings/untyped_declaration=2
+gdscript/warnings/narrowing_conversion=2
+
 [display]
 
 window/size/viewport_width=720
@@ -27,7 +51,7 @@ window/size/window_width_override=450
 window/size/window_height_override=800
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=1
+window/handheld/orientation=6
 
 [editor_plugins]
 
@@ -42,15 +66,29 @@ pointing/emulate_touch_from_mouse=true
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 
-[debug]
+[shader_globals]
 
-gdscript/warnings/untyped_declaration=2
-gdscript/warnings/unused_variable=2
-gdscript/warnings/unused_local_constant=2
-gdscript/warnings/unused_private_class_variable=2
-gdscript/warnings/shadowed_variable=2
-gdscript/warnings/shadowed_variable_base_class=2
-gdscript/warnings/unreachable_code=2
-gdscript/warnings/standalone_expression=2
-gdscript/warnings/incompatible_ternary=2
-gdscript/warnings/narrowing_conversion=2
+hero_reveal={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+boss_reveal={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+hero_reveal_shape={
+"type": "vec4",
+"value": Vector4(0.32, 0.12, 0.72, 0.35)
+}
+scene_sun_dir={
+"type": "vec3",
+"value": Vector3(0.369, 0.766, 0.527)
+}
+scene_sun_light={
+"type": "vec3",
+"value": Vector3(1.15, 0.973, 0.695)
+}
+scene_ambient={
+"type": "vec3",
+"value": Vector3(0.262, 0.351, 0.49)
+}

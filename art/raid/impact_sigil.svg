@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="768" height="768" viewBox="-256 -256 512 512">
+  <title>잿불룡의 눈 · 외곽 문자, 불꽃 발톱과 눈동자의 채널별 선화</title>
+  <rect x="-256" y="-256" width="512" height="512" fill="black"/>
+  <defs>
+    <!-- The broken crown and its inscription occupy the annulus from 205 to 242. -->
+    <g id="crown" stroke="#f00" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke-width="3.1" d="M-81 -220 A234 234 0 0 1 -17 -233 L-8 -225 M8 -225 L17 -233 A234 234 0 0 1 81 -220"/>
+      <path stroke-width="2.3" d="M-74 -208 A221 221 0 0 1 -24 -220 M24 -220 A221 221 0 0 1 74 -208" transform="scale(.954)"/>
+      <path stroke-width="3.3" d="M-78 -215 l7 6 -2 -13 7 3 -1 10 M-61 -220 l3 10 5 -7 -6 -5 M-48 -214 l-1 -10 8 4 -6 2 M-37 -226 l8 10 -2 -11 -5 6 M-23 -218 l1 -10 4 9 M17 -218 l3 -11 1 10 5 -6 M31 -227 l-1 11 7 -7 -5 -1 M43 -216 l2 -9 6 7 -5 -1 M55 -222 l-1 10 6 -3 -3 -7 M65 -211 l5 -8 4 9 -7 -4"/>
+      <path stroke-width="3.6" d="M0 -242 L12 -224 0 -206 -12 -224Z M-25 -214 L0 -195 25 -214"/>
+      <path stroke-width="1.7" fill="#f00" d="M0 -232 l4 8 -4 7 -4 -7Z M-90 -222 l7 6 -1 18 -7 -10Z M90 -222 l-7 6 1 18 7 -10Z"/>
+    </g>
+    <!-- Split hooks bend around a scale and turn back toward the eye. -->
+    <g id="talon" fill="none" stroke="#0f0" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke-width="3.9" d="M0 -202 Q-5 -176 -32 -156 Q-11 -161 0 -178 Q11 -161 32 -156 Q5 -176 0 -202Z"/>
+      <path fill="#060" stroke-width="3.1" d="M0 -163 Q8 -143 22 -137 Q6 -134 0 -118 Q-6 -134 -22 -137 Q-8 -143 0 -163Z"/>
+      <path stroke-width="2.5" d="M0 -155 V-128 M-26 -126 L0 -109 26 -126"/>
+      <path id="claw" stroke-width="3.6" fill="#030" d="M-14 -181 C-48 -164 -84 -174 -96 -148 C-111 -115 -66 -94 -41 -114 C-65 -105 -89 -122 -78 -138 C-69 -149 -56 -140 -63 -128 C-38 -141 -58 -160 -77 -150 C-64 -160 -39 -151 -14 -181Z"/>
+      <use xlink:href="#claw" transform="scale(-1 1)"/>
+      <path stroke-width="2.5" d="M-105 -126 C-91 -82 -48 -89 -25 -112 M105 -126 C91 -82 48 -89 25 -112 M-52 -96 L-26 -107 -39 -95 M52 -96 L26 -107 39 -95"/>
+      <path fill="#0f0" stroke="none" d="M-45 -183 Q-91 -191 -110 -149 Q-84 -174 -45 -183 M45 -183 Q91 -191 110 -149 Q84 -174 45 -183"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#crown"/>
+      <use xlink:href="#crown" transform="rotate(45)"/>
+      <use xlink:href="#talon"/>
+      <path d="M0 -202 L-12 -179 0 -146 12 -179Z M0 -185 V-160" transform="rotate(45)" fill="none" stroke="#0f0" stroke-width="3.6"/>
+    </g>
+    <g id="horn" fill="none" stroke="#00f" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="4.8" d="M-94 -31 C-61 -18 -37 -53 0 -34 M-84 -24 C-61 -3 -51 41 0 45"/>
+      <path stroke-width="3.4" d="M-84 -39 Q-47 -43 -42 -72 Q-37 -60 -44 -50 Q-12 -58 -15 -82 L0 -98"/>
+      <path stroke-width="3.2" d="M-84 -6 Q-76 19 -53 36 L-65 37 Q-42 57 -17 58 L0 76 M-51 60 L-21 72 0 95"/>
+      <path stroke-width="2.4" d="M-35 -27 Q-48 18 -13 34 M-56 -21 L-42 -27 -48 -9Z"/>
+    </g>
+  </defs>
+  <use xlink:href="#quarter"/>
+  <use xlink:href="#quarter" transform="rotate(90)"/>
+  <use xlink:href="#quarter" transform="rotate(180)"/>
+  <use xlink:href="#quarter" transform="rotate(270)"/>
+  <g stroke="#00f" fill="none">
+    <circle r="105" stroke-width="3.6"/>
+    <circle r="98" stroke-width="2.2" stroke-dasharray="17 5 3 5"/>
+    <use xlink:href="#horn"/>
+    <use xlink:href="#horn" transform="scale(-1 1)"/>
+    <path stroke-width="4.4" d="M0 -39 C-32 -19 -25 14 0 36 C25 14 32 -19 0 -39Z"/>
+    <path fill="#00f" d="M0 -30 Q-12 1 0 26 Q12 1 0 -30 M0 -85 L-8 -61 0 -49 8 -61Z"/>
+  </g>
+</svg>

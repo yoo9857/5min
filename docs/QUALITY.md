@@ -47,6 +47,10 @@
 | hot-path-load | 매 프레임 · 입력마다 불리는 함수(`_process` · `_physics_process` · `_draw` · `_input` 계열)에서 파일 읽기(`load` · `JsonIO.read` · `FileAccess.open`) — 미리 읽어 두기 (docs/PERFORMANCE.md) |
 | file-size | `game/` · `core/` 의 .gd 가 800줄을 넘음 (이미 넘은 파일은 `tools/file_size_baseline.json` 의 줄 수보다 늘어남) — 바뀌는 이유가 다른 덩어리를 따로 떼어 낸다 |
 | battle-vram | 전투 3D 그림(`art/sprites/*` — 초상 · 움직이는 초상 · raw 제외, 전장 장식 arcana · relics)을 무손실로 가져옴 → `compress/mode=2` · `high_quality=true` (메모리 4배 방지) |
+| shader-float-eq | 조각(fragment) 셰이더에서 실수를 `==` · `!=` 로 비교함 — 꼭짓점마다 같은 수를 넣어도 삼각형 안에서 보간되면 6.9999995 처럼 어긋나 픽셀마다 참 · 거짓이 갈리고, 카메라가 움직이면 자글거린다 (2026-12-16 자수정 · 연등 빛 웅덩이). `round()` 해 정수로 비교하거나 범위로 |
+| screen-lossy | 원본 100KB 이상 그림을 무손실(`compress/mode=0`)로 가져옴 → `compress/mode=1` · `lossy_quality=0.92`. 무손실은 JPG 까지 크게 다시 저장해 APK 가 Google Play 기본 모듈 상한 200MB 를 넘었다 (2026-12-17, 예상 다운로드 222 → 174MB). 빼는 것: UI 틀 · 아이콘(`art/ui`), 바닥 섞기 데이터(splat), 픽셀 비교 테스트가 쓰는 초상(`art/sprites/portraits`), 원본(raw) |
+| string-newline | GDScript 의 따옴표 하나짜리 문자열이 줄을 넘어감 — 셸 heredoc 으로 고치면 `"\n"` 이 진짜 줄바꿈으로 들어가고, 컴파일은 되므로 숨는다. `tools/build_data.gd` 의 줄 끝 통일이 이렇게 아무 일도 안 하게 되어 있었다 (12-09 ~ 12-17). 여러 줄 글은 `"""` |
+| export-exclude | 게임 코드 · 장면 · `data/config` 가 폰 · 아이폰 내보내기에서 빠지는 파일(`export_presets.cfg` 의 exclude_filter: 원본 그림 `art/*/raw/*` · 지도 `guide.png` · tools …)을 `res://` 로 부름 — PC 에서는 되고 폰에서만 조용히 빠진다 |
 | skill-art | 스킬 아이콘: `skills.csv` 의 스킬이 `art/skills/prompts.json` 시트 목록에 없음 · 두 번 있음 · 그림 설명 없음, `art/skills/<id>.png` 없음 · 표에 없는 스킬의 그림, 밉맵 없이 가져옴 (`tools/art/gen_skills.py`) |
 
 ## 실행 검증 기준선 (자동 조종: 마법진 둘레를 돌기만 함, 회피 없음)

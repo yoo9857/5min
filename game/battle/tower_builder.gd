@@ -18,6 +18,8 @@ const BLOCK_MESSAGES := {
 	MapLayout.Block.WATER: "build.block.water",
 	MapLayout.Block.PLAZA: "build.block.plaza",
 	MapLayout.Block.FOREST: "build.block.forest",
+	MapLayout.Block.BELL: "boss.block",
+	MapLayout.Block.LIMIT: "boss.limit",
 }
 
 var min_gap := 2.2

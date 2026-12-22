@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/ch_forest.jpg-41ec8e99348d773f7a4105f4b31b53f
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

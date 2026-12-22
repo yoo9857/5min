@@ -9,6 +9,7 @@ const TAG := "GameDB"
 const BALANCE_PATH := "res://data/config/balance.json"
 const GENERATED_DIR := "res://data/generated/"
 const MAP_DIR := "res://data/config/maps/"
+const FROST := preload("res://game/entities/frost_roster.gd")
 ## 번역이 빈 칸일 때 먼저 대신 쓸 언어
 const FALLBACK_LOCALE := "en"
 
@@ -298,28 +299,91 @@ func _read_list(path: String) -> Array:
 	return []
 
 
+## 이야기 대군 간격·설원 관문을 반영한다. 전투와 HUD가 동일한 사본을 사용한다.
+func stage_waves(stage_id: String) -> Array:
+	if not stages.has(stage_id):
+		return waves
+	var gates: Dictionary = bal("pass_gates." + stage_id, {}) if stage_id.begins_with("pass_") else {}
+	var pressure: Dictionary = bal("story_pressure.waves", {})
+	var hunt: Dictionary = bal("story_pressure.hunt_intro", {})
+	var roster: Dictionary = bal("forest_waves", {}).get(stage_id,{})
+	var warnings: Dictionary = bal("forest_warnings", {})
+	var schedule := waves.duplicate(true)
+	for entry: Dictionary in schedule:
+		var wave: Dictionary = pressure.get(entry.get("label", ""), {})
+		if not wave.is_empty():
+			entry["rate"] = float(wave.rate)
+			entry["hp"] = float(wave.hp)
+		if entry.get("label", "") == "wave.goblins" and hunt.get("initial_rate", {}).has(stage_id):
+			entry["intro_rate"] = float(hunt.initial_rate[stage_id])
+			entry["intro_seconds"] = float(hunt.seconds)
+		var spawn_time := str(int(entry.start))
+		if roster.has(spawn_time):
+			var replacement: String = roster[spawn_time]
+			if monsters.has(replacement):
+				entry.monster = replacement
+				if entry.get("label","") in ["wave.goblins","wave.bats","wave.elite"]:
+					entry.label = warnings.get(replacement,entry.label)
+			else:
+				GameLog.warn_once("foe:"+replacement,TAG,"잘못된 숲 마물 %s" % replacement)
+		if gates.is_empty():
+			continue
+		entry["gate"] = gates.get(str(int(entry["start"])), entry["gate"])
+		if entry["monster"] == "golem_boss" and entry.get("once", false):
+			var delay := float(bal("pass_golem_sec." + stage_id, entry["start"])) - float(entry["start"])
+			entry["start"] += delay
+			entry["end"] += delay
+		match entry.get("label", ""):
+			"wave.slimes": entry["label"] = "wave.frost_gate"
+			"wave.goblins": entry["label"] = "wave.frost_hunt"
+			"wave.bats": entry["label"] = "wave.frost_wing"
+	schedule.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.start < b.start)
+	return schedule
+
+
+## 로딩과 개체 풀이 해당 전장에서 실제 등장하는 종만 준비한다.
+func wave_ids(stage_id: String, endless := false) -> Array:
+	var ids: Array = []
+	for entry: Dictionary in (endless_waves if endless else stage_waves(stage_id)):
+		if not entry.monster in ids:
+			ids.append(entry.monster)
+	return ids
+
+
 ## 입장할 때만 높이 격자를 만든다. 다른 전투의 경로·건설 판정을 전역에 덮어쓰지 않는다.
-func layout_for_stage(stage_id: String) -> MapLayout:
+func layout_for_stage(stage_id: String, defer_height := false) -> MapLayout:
 	if stage_id.is_empty() or not stages.has(stage_id):
 		return map_layout
 	if not FileAccess.file_exists(MAP_DIR + stage_id + ".json"):
 		GameLog.warn_once("layout:" + stage_id, TAG, "스테이지 맵이 없어 기본 맵 사용: %s" % stage_id)
 		return map_layout
-	var layout := _load_map(stage_id)
+	var layout := _load_map(stage_id,defer_height)
 	if not layout.is_valid():
 		return map_layout
-	for entry: Dictionary in waves:
+	for entry: Dictionary in stage_waves(stage_id):
 		if not layout.knows_gate_key(str(entry.get("gate", ""))):
 			_fail("스테이지 %s 에 웨이브 관문이 없음: %s" % [stage_id, entry.get("gate", "")])
 			return map_layout
 	return layout
 
 
-func _load_map(id: String) -> MapLayout:
+## 레이드에는 자유 전투용 대체 맵이 없다.
+func layout_for_raid(defer_height := false) -> MapLayout:
+	var id := str(bal("boss.map_id", ""))
+	if id == "" or not FileAccess.file_exists(MAP_DIR + id + ".json"):
+		return null
+	var arena := _load_map(id,defer_height)
+	for gate: Variant in bal("boss.gates", []):
+		if not arena.gates.has(str(gate)):
+			return null
+	return arena
+
+
+func _load_map(id: String, defer_height := false) -> MapLayout:
 	if id == "":
 		_fail("balance.map 이 없음 — 전투 맵을 고를 수 없음")
 		return MapLayout.new()
-	var layout := MapLayout.from_dict(_read_dict(MAP_DIR + id + ".json"), id)
+	var layout := MapLayout.from_dict(_read_dict(MAP_DIR + id + ".json"), id,defer_height)
 	layout.lighting = _lighting.get(id, _lighting.get("forest_edge", {}))
 	if not layout.is_valid():
 		_fail("맵 '%s' 에 쓸 수 있는 관문이 없음" % id)

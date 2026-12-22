@@ -13,18 +13,14 @@ signal claimed
 ## [이동] · [뽑으러 가기] (action = missions.csv event 또는 pull)
 signal go_requested(action: String)
 
-const PANEL_WIDTH := 680.0
+const Opt := preload("res://game/ui/option_skin.gd")
+const SideSkin := preload("res://game/ui/side_skin.gd")
 const CHIP_HEIGHT := 58.0
-## 칩: 글자 길이에 맞추고 (최소 CHIP_MIN_WIDTH), 한 줄에 안 들어가면 다음 줄로
-const CHIP_MIN_WIDTH := 120.0
-const CHIP_PAD := 22.0
 const BANNER_HEIGHT := 200.0
-const BODY_HEIGHT := 470.0
+const BODY_HEIGHT := 620.0
 const DOT := 18.0
 const PICK_ART := 84.0
 const PICK_HEIGHT := 112.0
-const PULSE_SEC := 1.2
-const POP_SEC := 0.45
 ## 칩 · 카드 id: 이벤트 id, 뽑기 시즌은 이 앞붙이 + 시즌 id
 const SEASON_PREFIX := "season:"
 
@@ -36,60 +32,57 @@ var chips: Dictionary = {}
 var buttons: Dictionary = {}
 ## 출석 이벤트의 [오늘 보상 받기]
 var login_button: Button
-var _chip_row: HFlowContainer
+var _chip_row: GridContainer
 var _banner: EventBanner
 var _desc: Label
 var _body: VBoxContainer
+var _footer: Button
 var _cells: Array[Control] = []
 var _waiting := false
-var _t := 0.0
-var _pop_at := -1
-var _pop_t := 0.0
+var _clock := 0.0
+var _date := ""
 
 
 func _ready() -> void:
-	color = Color(0, 0, 0, 0.62)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 10)
-	head.add_child(IconView.create("event", 44, UiTheme.GOLD_DARK))
-	head.add_child(UiTheme.panel_label(T.t("event.title"), UiTheme.HEADING_SIZE))
-	box.add_child(head)
-	_chip_row = HFlowContainer.new()
-	_chip_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	var box := Opt.mount(self, "event", T.t("event.title"))
+	_chip_row = GridContainer.new()
+	_chip_row.columns = 2
 	_chip_row.add_theme_constant_override("h_separation", 8)
 	_chip_row.add_theme_constant_override("v_separation", 8)
 	box.add_child(_chip_row)
 	_banner = EventBanner.new()
 	_banner.custom_minimum_size = Vector2(0, BANNER_HEIGHT)
 	box.add_child(_banner)
-	_desc = UiTheme.panel_label("", UiTheme.SMALL_SIZE + 1)
+	_desc = Opt.ink("", UiTheme.SMALL_SIZE + 1)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	box.add_child(_desc)
-	var body_scroll := ScrollContainer.new()
-	body_scroll.custom_minimum_size = Vector2(0, BODY_HEIGHT)
-	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(body_scroll)
-	_body = VBoxContainer.new()
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 8)
-	body_scroll.add_child(_body)
-	var close := UiTheme.button(T.t("settings.close"), 64)
-	close.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
-	close.pressed.connect(func() -> void: visible = false)
-	box.add_child(close)
-	refresh()
+	_body = Opt.scroll(box, BODY_HEIGHT)
+	_footer = Opt.command("", 80, true)
+	_footer.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
+	_footer.pressed.connect(_on_footer)
+	box.add_child(_footer)
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
+	set_process(is_visible_in_tree())
+	resized.connect(_fit_banner)
+	_fit_banner()
+	if visible:
+		refresh()
+
+
+func _fit_banner() -> void:
+	_banner.custom_minimum_size.y = clampf(size.y - 1000.0, 156, BANNER_HEIGHT)
+	for cell: Control in _cells:
+		cell.custom_minimum_size.y = clampf(RewardUi.Day.HEIGHT - ceilf((1040.0 - size.y) * 0.32), 132, RewardUi.Day.HEIGHT)
+
+
+func _on_footer() -> void:
+	match card_kind(selected):
+		"login":
+			claim_login()
+		"season":
+			visible = false
+			go_requested.emit("pull")
 
 
 ## 열면 받을 것이 있는 첫 카드 (없으면 맨 앞)
@@ -146,14 +139,18 @@ static func mission_state(event_id: String, mission_id: String) -> String:
 
 func select(card_id: String) -> void:
 	selected = card_id
+	(_body.get_meta("scroll") as ScrollContainer).scroll_vertical = 0
 	refresh()
 
 
 func refresh() -> void:
+	_date = Gacha.today()
 	var ids := cards()
 	if not ids.has(selected):
 		selected = ids[0] if not ids.is_empty() else ""
 	_build_chips(ids)
+	_chip_row.visible = ids.size() > 1
+	_banner.visible = selected != ""
 	_fill_banner()
 	for child: Node in _body.get_children():
 		child.queue_free()
@@ -161,6 +158,7 @@ func refresh() -> void:
 	buttons.clear()
 	_cells.clear()
 	login_button = null
+	_footer.visible = false
 	if selected == "":
 		_desc.text = T.t("event.none")
 		return
@@ -175,11 +173,17 @@ func refresh() -> void:
 
 ## 미션 이벤트 [받기]
 func claim_mission(mission_id: String) -> void:
-	if _waiting:
+	if _waiting or not Profile.event_is_open(selected) or mission_state(selected, mission_id) != "ready":
 		return
 	_waiting = true
+	for button: Button in buttons.values():
+		button.disabled = true
+	if buttons.has(mission_id):
+		(buttons[mission_id] as Button).text = T.t("daily.collecting")
 	Backend.claim_event_mission(selected, mission_id, func(result: Dictionary) -> void:
 		_waiting = false
+		if bool(result["ok"]):
+			SideSkin.celebrate(self, buttons.get(mission_id), result)
 		_finish(result))
 
 
@@ -188,13 +192,19 @@ func claim_login() -> void:
 	if _waiting or not Profile.event_login_ready(selected):
 		return
 	_waiting = true
+	if login_button != null:
+		login_button.disabled = true
+		login_button.text = T.t("daily.collecting")
 	var at := Profile.event_login_count(selected)
+	if at < _cells.size():
+		(_cells[at] as Button).disabled = true
+	var requested := selected
 	Backend.claim_event_login(selected, func(result: Dictionary) -> void:
 		_waiting = false
-		if bool(result["ok"]):
-			_pop_at = at
-			_pop_t = POP_SEC
-		_finish(result))
+		_finish(result)
+		if bool(result["ok"]) and selected == requested:
+			SideSkin.celebrate(self, _cells[at] if at < _cells.size() else _footer, result, at == _cells.size() - 1)
+			RewardUi.stamp(_cells, at))
 
 
 func _finish(result: Dictionary) -> void:
@@ -219,25 +229,19 @@ func _build_chips(ids: Array[String]) -> void:
 	for id: String in ids:
 		var on := id == selected
 		var soon := card_soon(id)
-		var chip := Button.new()
-		chip.focus_mode = Control.FOCUS_NONE
-		chip.text = (T.t("event.soon_tag", [Gacha.days_until(_start(id))]) + " " if soon else "") + card_name(id)
-		chip.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-		var text_width := chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.SMALL_SIZE).x
-		chip.custom_minimum_size = Vector2(maxf(CHIP_MIN_WIDTH, text_width + CHIP_PAD * 2.0), CHIP_HEIGHT)
-		var tone := _color(id)
-		var look := UiTheme.skin_or("chip_active" if on else "chip", UiTheme.box(tone.darkened(0.2) if on else Color(0.1, 0.1, 0.2, 0.85), tone, 3, 6, 20))
-		chip.add_theme_stylebox_override("normal", look)
-		chip.add_theme_stylebox_override("hover", look)
-		chip.add_theme_stylebox_override("pressed", look)
-		chip.add_theme_color_override("font_color", UiTheme.INK if on else (UiTheme.TEXT_DIM if soon else UiTheme.TEXT))
-		chip.add_theme_color_override("font_hover_color", chip.get_theme_color("font_color"))
+		var title := (T.t("event.soon_tag", [Gacha.days_until(_start(id))]) + "   " if soon else "") + card_name(id)
+		var chip := Opt.action(title, CHIP_HEIGHT, on)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.accessibility_name = title
+		chip.add_theme_font_size_override("font_size", 22)
 		chip.pressed.connect(select.bind(id))
 		var dot := Panel.new()
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dot.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.DANGER, Color(0.4, 0.05, 0.05), 2, 0, int(DOT * 0.5)))
 		dot.size = Vector2(DOT, DOT)
-		dot.position = Vector2(chip.custom_minimum_size.x - DOT - 4, 2)
+		dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		dot.offset_left = -DOT
+		dot.offset_bottom = DOT
 		dot.visible = card_claimable(id)
 		chip.add_child(dot)
 		chip.set_meta("dot", dot)
@@ -268,41 +272,58 @@ func _fill_banner() -> void:
 
 
 func _fill_missions() -> void:
-	for row: Dictionary in GameDB.event_missions.get(selected, []):
+	var rows: Array = GameDB.event_missions.get(selected, [])
+	var order := { "ready": 0, "doing": 1, "claimed": 2, "later": 3 }
+	var sorted: Array = []
+	for row: Dictionary in rows:
+		var state := mission_state(selected, str(row["id"]))
+		sorted.append({ "row": row, "state": state, "index": sorted.size() })
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.index < b.index if a.state == b.state else order[a.state] < order[b.state])
+	for entry: Dictionary in sorted:
+		var row: Dictionary = entry.row
 		var mission_id := str(row["id"])
 		var action := str(row["event"])
 		var goal := int(row["goal"])
-		var line := RewardUi.mission_row(T.t("mission.%s.name" % mission_id, [goal]), action, Profile.event_progress(selected, action), goal, row, 0,
-				mission_state(selected, mission_id), claim_mission.bind(mission_id), func() -> void:
+		var line := RewardUi.mission_row(RewardUi.mission_title(mission_id, goal), action, Profile.event_progress(selected, action), goal, row, 0,
+				entry.state, claim_mission.bind(mission_id), func() -> void:
 					visible = false
 					go_requested.emit(action))
 		buttons[mission_id] = line.get_meta("button")
+		if _waiting:
+			(buttons[mission_id] as Button).disabled = true
 		_body.add_child(line)
 
 
 func _fill_login() -> void:
 	var days: Array = GameDB.event_login.get(selected, [])
 	var count := Profile.event_login_count(selected)
-	var total := UiTheme.panel_label(T.t("event.login_count", [count, days.size()]), UiTheme.FONT_SIZE - 2, "accent")
+	var total := Opt.ink(T.t("event.login_count", [count, days.size()]), UiTheme.FONT_SIZE - 2, true)
 	_body.add_child(total)
-	_body.add_child(RewardUi.day_grid(days, _cells))
+	_body.add_child(RewardUi.day_grid(days, _cells, claim_login))
+	_fit_banner()
 	var ready_today := Profile.event_login_ready(selected)
+	var soon := card_soon(selected)
+	var last_day := Gacha.days_until(_end(selected)) == 0
 	for i: int in _cells.size():
-		RewardUi.style_day_cell(_cells[i], "later" if card_soon(selected) else RewardUi.day_state(i, count, ready_today, count < days.size()))
-	login_button = UiTheme.button("", 80)
-	UiTheme.primary(login_button)
-	login_button.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
-	login_button.pressed.connect(claim_login)
-	if card_soon(selected):
+		var state := "later" if soon else RewardUi.day_state(i, count, ready_today, ready_today or not last_day)
+		RewardUi.style_day_cell(_cells[i], state)
+		(_cells[i] as Button).disabled = _waiting or state != "today"
+	login_button = _footer
+	login_button.visible = true
+	if soon:
 		login_button.text = T.t("event.soon_button")
 	elif count >= days.size():
 		login_button.text = T.t("event.login_all")
+	elif _waiting:
+		login_button.text = T.t("daily.collecting")
 	elif ready_today:
 		login_button.text = T.t("attendance.claim")
+	elif last_day:
+		login_button.text = T.t("event.login_last")
 	else:
 		login_button.text = T.t("attendance.next", [GachaHome.clock_text(Gacha.seconds_to_next_day())])
 	login_button.disabled = not ready_today or _waiting
-	_body.add_child(login_button)
 
 
 ## 뽑기 시즌: 종류마다 픽업 물건 (그림 · 이름 · 확률 n배) + [뽑으러 가기]
@@ -312,9 +333,8 @@ func _fill_season() -> void:
 		var item := Gacha.pickup(pool)
 		if item == "":
 			continue
-		var row := PanelContainer.new()
+		var row := SideSkin.card("royal")
 		row.custom_minimum_size = Vector2(0, PICK_HEIGHT)
-		row.add_theme_stylebox_override("panel", UiTheme.skin_or("tab_cell", UiTheme.box(Color(0.12, 0.13, 0.3, 0.95), UiTheme.PANEL_EDGE, 3, 10, 14)))
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)
 		row.add_child(line)
@@ -339,26 +359,22 @@ func _fill_season() -> void:
 		boost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(boost)
 		_body.add_child(row)
-	var go := UiTheme.button(T.t("event.go_gacha"), 80)
-	UiTheme.primary(go)
-	go.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
-	go.pressed.connect(func() -> void:
-		visible = false
-		go_requested.emit("pull"))
-	_body.add_child(go)
-	buttons["go_gacha"] = go
+	_footer.visible = true
+	_footer.disabled = false
+	_footer.text = T.t("event.go_gacha")
+	buttons["go_gacha"] = _footer
 
 
 func _process(delta: float) -> void:
-	if not visible or _cells.is_empty():
+	_clock -= delta
+	if _clock > 0.0:
 		return
-	_t = fmod(_t + delta, PULSE_SEC)
-	var count := Profile.event_login_count(selected)
-	var states: Array[String] = []
-	for i: int in _cells.size():
-		states.append(RewardUi.day_state(i, count, Profile.event_login_ready(selected), true))
-	RewardUi.animate_cells(_cells, states, _t / PULSE_SEC, _pop_at, _pop_t / POP_SEC)
-	_pop_t = maxf(0.0, _pop_t - delta)
+	_clock = 1.0
+	if _date != Gacha.today():
+		refresh()
+	elif not _waiting and login_button != null and login_button.disabled and not card_soon(selected) \
+			and Gacha.days_until(_end(selected)) > 0 and Profile.event_login_count(selected) < _cells.size():
+		login_button.text = T.t("attendance.next", [GachaHome.clock_text(Gacha.seconds_to_next_day())])
 
 
 static func _start(card_id: String) -> String:

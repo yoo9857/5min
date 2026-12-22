@@ -12,9 +12,16 @@ void vertex(){
 	xy=VERTEX.xy;
 	vec2 extent=vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz));
 	vec4 v=VIEW_MATRIX*MODEL_MATRIX[3];
-	v.xy+=VERTEX.xy*extent;
+	if (fx.x>63.5) {
+		vec3 along = (VIEW_MATRIX*vec4(MODEL_MATRIX[0].xyz,0.)).xyz;
+		vec2 ortho = vec2(-along.y,along.x)/max(.003,length(along.xy));
+		v.xyz+=VERTEX.x*along;
+		v.xy+=ortho*VERTEX.y*(.54+min(1.28,.21*length(along.xy)));
+	} else {
+		v.xy+=VERTEX.xy*extent;
+	}
 	if(fx.x<19.5) {v.y+=extent.y*.70;}
-	else if(fx.x<31.5) {v.y+=.70;}
+	else if(fx.x<24.5) {v.y+=.70;}
 	POSITION=PROJECTION_MATRIX*v;
 }
 
@@ -59,7 +66,54 @@ void fragment() {
 	float fade=1.-smoothstep(.46,1.,t);
 	float fall=1.-smoothstep(.0,.42,t);
 	float r=length(p);
-	if(m>=32) {
+	if(m>=64) {
+		// Filaments share their endpoints. The leading front runs into the impact and the wake retracts.
+		float u=p.x*.5+.5;
+		float s=sin(u*PI);
+		float axis=.31*s;
+		if(m==77){axis=s*(bolt(u*11.,seed*9.+floor(t*4.))*.40+.12);}
+		if(m==79){axis=-s*.16;}
+		float line=p.y-axis;
+		float stroke=smoothstep(.0,.42,u+.32-t*.93)*(1.-smoothstep(.34,1.,t));
+		float w=.047+.062*s*(1.-t);
+		float streak=silk(line,w,aa)*stroke;
+		float loose=silk(line+s*(.18+.08*sin(u*12.+t*5.)),.014,aa);
+		float filament=silk(line-s*.21,.011,aa);
+		float launch=1.-smoothstep(.03,.57,t);
+		hot=.84*streak+launch*(loose*.61+filament*.48)*s;
+		mid=stroke*(.78*silk(line,.11,.19)+.29*silk(line,.22,.32));
+		shade=.42*silk(line,w+.06,.05)*stroke;
+		if(m==66 || m==67) {ink=mix(vec3(1.,.031,.002),vec3(1.,.47,.015),s);}
+		edge=1.-smoothstep(.81,1.,abs(p.y));
+	} else if(m==60) {
+		hot=star(turn(p,t*.33)*1.1)*1.6*fall;
+		mid=.88*pow(max(0.,1.-r),2.)+.42*silk(r-.12-.63*t,.026,aa)*fall;
+		fade=1.-smoothstep(.0,.88,t);
+	} else if(m==51) {
+		// Impact flash: a soft bloom with four long rays that collapses in a few frames.
+		float a=atan(p.y,p.x+.0001);
+		float ray=pow(.5+.5*cos(4.*a+fx.w),16.)+.5*pow(.5+.5*cos(8.*a+2.*fx.w+1.),26.);
+		float bloom=pow(max(0.,1.-r),2.2);
+		mid=bloom*(1.-t)*1.25;
+		hot=(1.-smoothstep(.0,.36-.2*t,r))*1.3*(1.-t)+ray*(1.-smoothstep(.08,.96-.34*t,r))*(1.-t);
+		fade=1.-smoothstep(.25,1.,t);
+	} else if(m==27) {
+		vec2 z=turn(p,-fx.w);
+		float rush=t*(2.-t);
+		float nose=.09+.75*rush;
+		float width=.074-.052*rush;
+		float d=length(vec2(z.x-.13*rush,z.y*.82))-.76*nose;
+		float tip=smoothstep(.01,.62,z.x/max(r,.01));
+		float gap=smoothstep(.02,.19,abs(z.y+.043+z.x*.12));
+		float arc=tip*gap*(.50+.50*smoothstep(-.61,.14,z.y));
+		float a=atan(z.y,z.x+.0001);
+		float cuts=pow(.5+.5*cos(7.*a+.57),24.)*smoothstep(-.75,.77,cos(a));
+		float tail=smoothstep(.0,.34,r-.48*rush)*(1.-smoothstep(nose-.16,nose+.14,r));
+		float streak=silk(z.y-.035*z.x,width*.47,aa)*silk(z.x-.15*rush,.18,.62);
+		hot=arc*silk(d,width,aa)*(.94-.57*t)+.91*cuts*tail+streak*fall;
+		mid=arc*silk(d,.038,.16)+cuts*tail*.8+silk(r,.03,.48)*fall;
+		fade=1.-smoothstep(.12,.98,t);
+	} else if(m>=32) {
 		int k=m-32;
 		float spin=fx.w+3.3*t;
 		vec2 z=turn(p,spin);
@@ -111,7 +165,7 @@ void fragment() {
 		vec2 noise=vec2(p.x*5.2+seed*17.,h*3.9-t*5.1);
 		float ch=vapor(noise)+.42*vapor(noise*2.37);
 		float b=length(z*vec2(1.15,1.11));
-		float skin=.26+.29*sin(PI*pow(t,.68))+.31*(ch-.73);
+		float skin=.29+.36*sin(PI*pow(t,.65))+.47*(ch-.73);
 		float base=smoothstep(-.03,.16,h);
 		float tongue=1.-smoothstep(skin-.20,skin+.09,b+.12*z.y);
 		float fire=base*(1.-.56*t)*tongue;
@@ -197,6 +251,7 @@ void fragment() {
 		}
 		if(m==1 || m==14){hot*=.54;ink*=.75;}
 		if(m==1){mid*=.69;fade*=1.-smoothstep(.3,.77,t);}
+		if(m==6||m==7){ink=mix(vec3(.015,.06,.54),hue,smoothstep(-.05,.93,q.y));hot*=.85;}
 	} else if(m==0 || m==15) {
 		vec2 z=turn(p+vec2(0,.23),m==15?-.70:.30);
 		float d=m==15 ? min(abs(z.y),abs(z.x)) : abs(z.y+.31-.71*z.x*z.x);
@@ -268,6 +323,12 @@ void fragment() {
 				hot+=silk(chevron,.021,.023)*smoothstep(.34,.54,x);
 			}
 		}
+	}
+	if(m<17) {
+		// Concentrate the bounce on the foot of the effect, not the entire screen.
+		vec2 base=(p+vec2(0.,.52))*vec2(1.17,1.69);
+		float halo=pow(max(0.,1.-length(base)),2.);
+		mid+=halo*(.38+1.33*fall);
 	}
 	vec3 core=mix(ink*1.34+vec3(.145),vec3(1.76,1.7,1.49),clamp(hot,0.,1.));
 	if(m==2 || m==3) {core=mix(vec3(1.4,.24,.005),vec3(1.92,1.21,.26),clamp(hot,0.,1.));}

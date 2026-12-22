@@ -63,6 +63,4 @@ func _run(check_only: bool) -> int:
 
 
 func _normalized_md5(path: String) -> String:
-	return FileAccess.get_file_as_string(path).replace("
-", "
-").md5_text()
+	return FileAccess.get_file_as_string(path).replace("\r\n", "\n").md5_text()

@@ -93,7 +93,7 @@ func _process(delta: float) -> void:
 	if _reveal.item_count() > 1 and _held >= HOLD_SEC and not _replaying:
 		_replaying = true
 		_held = 0.0
-		_reveal.inspect_hero(1)
+		_reveal.inspect_card(1)
 		return
 	var hold := 2.7 if _replaying else HOLD_SEC
 	_fade.modulate.a = smoothstep(hold, hold + FADE_SEC, _held)

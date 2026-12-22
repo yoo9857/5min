@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="304" height="128" viewBox="0 0 76 32">
+<defs>
+<linearGradient id="metal" x2="0%" y2="100%">
+<stop offset="0" stop-color="#fff3ff"/>
+<stop offset="0.26" stop-color="#e199ff"/>
+<stop offset="0.5" stop-color="#6327a0"/>
+<stop offset="0.72" stop-color="#e199ff"/>
+<stop offset="0.78" stop-color="#fff3ff"/>
+<stop offset="1" stop-color="#6327a0"/>
+</linearGradient>
+<linearGradient id="crystal" x2="38%" y2="100%">
+<stop offset="0" stop-color="#fff2ff"/>
+<stop offset="0.4" stop-color="#ad3dff"/>
+<stop offset="0.75" stop-color="#411297"/>
+<stop offset="1" stop-color="#f1a1ff"/>
+</linearGradient>
+</defs>
+<g transform="translate(38 16)" stroke-linejoin="round">
+<path d="M-37 1L-29 -3L-30 -9L-10 -5L0 -12L10 -5L30 -9L29 -3L37 1L29 5L18 6L0 10L-18 6L-29 5Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.4"/>
+<g transform="scale(1 1)">
+<path d="M12 -3L27 -6L25 0L16 7Z" fill="url(#crystal)" stroke="#080c20" stroke-width="1.4"/>
+<path d="M12 -3L27 -6L19 -1Z" fill="#fff2ff"/>
+<path d="M19 -1L27 -6L25 0L16 7Z" fill="#ad3dff"/>
+<path d="M19 -1L25 0L16 7Z" fill="#ffc9ff"/>
+<path d="M25 4L28 -1L35 1Z" fill="#fff3ff"/>
+</g>
+<g transform="scale(-1 1)">
+<path d="M12 -3L27 -6L25 0L16 7Z" fill="url(#crystal)" stroke="#080c20" stroke-width="1.4"/>
+<path d="M12 -3L27 -6L19 -1Z" fill="#fff2ff"/>
+<path d="M19 -1L27 -6L25 0L16 7Z" fill="#ad3dff"/>
+<path d="M19 -1L25 0L16 7Z" fill="#ffc9ff"/>
+<path d="M25 4L28 -1L35 1Z" fill="#fff3ff"/>
+</g>
+<path d="M0 -14Q9 -9 12 -2L9 4L0 11L-9 4L-12 -2Q-9 -9 0 -14Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.5"/>
+<path d="M0 -11L9 -2L7 3L0 8L-7 3L-9 -2Z" fill="url(#crystal)" stroke="#6327a0" stroke-width="1"/>
+<path d="M0 -11L9 -2L3 -4L0 -7L-4 -2L-9 -2Z" fill="#fff2ff"/>
+<path d="M0 -7L3 -4L4 1L0 5L-4 -2Z" fill="#f1a1ff"/>
+<path d="M-9 -2L-4 -2L0 5L-7 3Z" fill="#411297"/>
+<path d="M7 3L0 8L-7 3L0 5Z" fill="#ffc9ff"/>
+<path d="M-6 -3L-1 -8L1 -5L-3 -1Z" fill="#ffffff"/>
+</g>
+</svg>

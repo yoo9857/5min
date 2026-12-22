@@ -14,7 +14,12 @@ const BORDER := 3.0
 const KNOB_INSET := 6.0
 const SLIDE_SPEED := 9.0
 
-var on := false
+var on := false:
+	set(value):
+		if on != value:
+			on = value
+			set_process(true)
+var ornament: Callable
 var _at := 0.0
 
 
@@ -26,6 +31,7 @@ static func create(start_on: bool) -> ToggleSwitch:
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	t.mouse_filter = Control.MOUSE_FILTER_STOP
 	t.process_mode = Node.PROCESS_MODE_ALWAYS
+	t.set_process(false)
 	return t
 
 
@@ -37,6 +43,10 @@ func set_on(value: bool) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if has_focus() and event.is_action_pressed("ui_accept"):
+		accept_event()
+		set_on(not on)
+		return
 	var touch := event as InputEventScreenTouch
 	var click := event as InputEventMouseButton
 	if (touch != null and touch.pressed) or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
@@ -47,6 +57,7 @@ func _gui_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var goal := 1.0 if on else 0.0
 	if is_equal_approx(_at, goal):
+		set_process(false)
 		return
 	_at = move_toward(_at, goal, SLIDE_SPEED * delta)
 	queue_redraw()
@@ -54,6 +65,11 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var track := Rect2((size - SIZE) * 0.5, SIZE)
+	var from := track.position + Vector2(SIZE.y * 0.5, SIZE.y * 0.5)
+	var center := from + Vector2((SIZE.x - SIZE.y) * _at, 0.0)
+	if ornament.is_valid():
+		ornament.call(self, center, _at)
+		return
 	var edge := StyleBoxFlat.new()
 	edge.bg_color = EDGE
 	edge.set_corner_radius_all(int(SIZE.y * 0.5))
@@ -65,7 +81,5 @@ func _draw() -> void:
 	fill.anti_aliasing = true
 	draw_style_box(fill, track.grow(-BORDER))
 	var r := SIZE.y * 0.5 - KNOB_INSET
-	var from := track.position + Vector2(SIZE.y * 0.5, SIZE.y * 0.5)
-	var center := from + Vector2((SIZE.x - SIZE.y) * _at, 0.0)
 	draw_circle(center, r + 2.0, EDGE)
 	draw_circle(center, r, KNOB)

@@ -17,7 +17,7 @@ const REDIRECT_SEC := 0.085
 const ARC_STEPS := 7
 const FLASH_SEC := 0.16
 const Z_FLASH := 3.5
-## 전투 용사의 모든 겹이 전장과 설치 표시(우선순위 2) 앞에 오게 한다. 가장 뒤의 빛은 16 - 3 × 4 = 4.
+## 용사 겹끼리 순서 + 바닥 표시(우선순위 2) 앞(가장 뒤 빛 16 - 3 × 4 = 4). 깊이 검사는 해서 앞의 나무 · 타워 · 몬스터에 가려진다 (hero_reveal.gdshaderinc).
 const BODY_PRIORITY := 16
 const LAYER_STEPS := 4
 const RIM_FADE := 0.3
@@ -94,8 +94,8 @@ var _trail_phase := 0.0
 var _flash: MeshInstance3D
 var _flash_mat: StandardMaterial3D
 var _flash_t := 0.0
+var cast_fx := preload("res://game/entities/hero_cast.gd").new()
 var _rim_t := 0.0
-var _rim_strength := 0.0
 var _rim_frame := -1
 var _body_rim: ShaderMaterial
 var _head_rim: ShaderMaterial
@@ -510,33 +510,11 @@ static func _rim(center: float) -> ShaderMaterial:
 	return mat
 
 
-## 교전 중에만 청록빛 가장자리를 몸과 얼굴 뒤에 그린다. 머리가 바뀌는 프레임까지 같이 따른다.
-func _update_rim(delta: float) -> void:
-	if _rim_t <= 0.0:
-		return
-	_rim_t = maxf(0.0, _rim_t - delta)
-	var strength := 0.82 * smoothstep(0.0, RIM_FADE, _rim_t) * _alpha
-	if strength == _rim_strength:
-		return
-	if (strength > 0.0) != (_rim_strength > 0.0):
-		_body.material_overlay = _body_rim if strength > 0.0 else null
-		if _head != null:
-			_head.material_overlay = _head_rim if strength > 0.0 else null
-		for i: int in _arm.size():
-			_arm[i].material_overlay = _arm_rims[i] if strength > 0.0 else null
-	_rim_strength = strength
-	_body_rim.set_shader_parameter("strength", strength)
-	for rim: ShaderMaterial in _arm_rims:
-		rim.set_shader_parameter("strength", strength)
-	if _head != null:
-		_head_rim.set_shader_parameter("strength", strength)
-
-
 static func _flat(s: SpriteBase3D, layer := 0.0) -> void:
 	s.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	s.shaded = false
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-	s.no_depth_test = true
+	s.no_depth_test = false
 	s.render_priority = _priority(layer)
 	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -596,7 +574,7 @@ static func _additive(layer: float) -> StandardMaterial3D:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	m.no_depth_test = true
+	m.no_depth_test = false
 	m.render_priority = _priority(layer)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return m
@@ -604,6 +582,7 @@ static func _additive(layer: float) -> StandardMaterial3D:
 
 func _apply_tint() -> void:
 	var m := Color(_tint.r * grade.r, _tint.g * grade.g, _tint.b * grade.b, _alpha)
+	m += cast_fx.tint()
 	for s: SpriteBase3D in [_body, _head, _over, _turn_body]:
 		if s != null:
 			s.modulate = m
@@ -945,7 +924,8 @@ func _draw_trail(life: float) -> void:
 	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for p: Dictionary in _trail_pts:
 		var k := clampf(1.0 - float(p["age"]) / life, 0.0, 1.0)
-		var c := Color(_glow_color.r, _glow_color.g, _glow_color.b, k * k * _trail_alpha * _alpha)
+		var hue := cast_fx.trail(_glow_color)
+		var c := Color(hue.r, hue.g, hue.b, k * k * _trail_alpha * _alpha)
 		_trail_mesh.surface_set_color(c)
 		_trail_mesh.surface_add_vertex(p["a"])
 		_trail_mesh.surface_set_color(Color(c.r, c.g, c.b, 0.0))
@@ -968,6 +948,7 @@ func _update_flash(delta: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_face_camera()
+	cast_fx.motion(self, delta)
 	if _once_t > 0.0:
 		_once_t -= delta
 		if _body.frame >= _hit_index or _once_t <= 0.0:
@@ -990,7 +971,7 @@ func _process(delta: float) -> void:
 	else:
 		_update_breath(delta)
 	_update_layers()
-	_update_rim(delta)
+	cast_fx.update_rim(self, delta)
 	if _turn_body != null and _turn_body.visible:
 		_turn_body.material_overlay = _body.material_overlay
 	_update_glow()

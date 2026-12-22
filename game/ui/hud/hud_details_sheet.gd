@@ -3,6 +3,7 @@
 class_name HudDetailsSheet
 extends RefCounted
 
+const Opt := preload("res://game/ui/option_skin.gd")
 const DETAILS_HEIGHT := 600.0
 const DETAILS_ICON := 40.0
 const DETAILS_NAME_WIDTH := 118.0
@@ -13,8 +14,19 @@ const DETAILS_HEAD_FONT := 18
 const DETAILS_CHIP_FONT := 26
 ## 전투 정보 표: 보급 카드로 오른 값의 색 · 줄 바탕(번갈아) · 값이 없는 칸
 const DETAILS_UP_COLOR := Color(0.5, 1.0, 0.55)
-const DETAILS_ROW_FILLS: Array[Color] = [Color(0, 0, 0, 0.34), Color(0, 0, 0, 0.16)]
+const DETAILS_ROW_FILLS: Array[Color] = [Color("203858c4"), Color("0b162ac4")]
 const DETAILS_NONE := "–"
+
+class DetailsList extends ScrollContainer:
+	var overlay: Control
+
+	func _ready() -> void:
+		overlay.resized.connect(_fit)
+		_fit()
+
+	func _fit() -> void:
+		custom_minimum_size.y = clampf(overlay.size.y - 380.0, 110.0, DETAILS_HEIGHT)
+
 
 ## 전투 정보 창의 내용 묶음 (열려 있는 동안, 위아래로 민다)
 var scroll_box: VBoxContainer
@@ -29,12 +41,12 @@ func _init(modal: HudModal) -> void:
 ## { chips: [[이름, 값], …] } 맨 위에 늘 보이는 한 줄 요약 / { title, table: { columns, rows: [{ icon, name, values: [{ text, up }] }] }, note } 열을 맞춘 표 (up = 카드로 오른 값, 초록)
 ## / { title, lines: [{ badge, name, text }] , empty } 고른 카드 줄. 표와 줄은 길면 창 안에서 위아래로 민다. 닫으면 resume_requested
 func show(sections: Array[Dictionary]) -> void:
-	_modal.open("전투 정보")
+	_modal.open_pause(T.t("details.title"))
 	for section: Dictionary in sections:
 		if section.has("chips"):
 			_modal.content.add_child(_chips(section["chips"]))
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, DETAILS_HEIGHT)
+	var scroll := DetailsList.new()
+	scroll.overlay = _modal.overlay
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_modal.content.add_child(scroll)
 	var box := VBoxContainer.new()
@@ -59,7 +71,8 @@ func show(sections: Array[Dictionary]) -> void:
 			var none := HudKit.label(str(section.get("empty", "")), DETAILS_FONT)
 			none.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 			box.add_child(none)
-	var close := HudModal.button("닫고 계속하기", "play", true)
+	var close := Opt.action(T.t("details.close"), 82, true, Opt.Mark.PLAY)
+	close.pressed.connect(Sfx.play.bind("click"))
 	close.pressed.connect(func() -> void: _modal.resume_requested.emit())
 	_modal.content.add_child(close)
 
@@ -69,9 +82,8 @@ static func _chips(chips: Array) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	for chip: Array in chips:
-		var cell := PanelContainer.new()
+		var cell := Opt.Plate.new(10)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.add_theme_stylebox_override("panel", UiTheme.box(HudModal.STAT_FILL, HudModal.DIVIDER_COLOR, 1, 8, 12))
 		var pair := HBoxContainer.new()
 		pair.alignment = BoxContainer.ALIGNMENT_CENTER
 		pair.add_theme_constant_override("separation", 10)

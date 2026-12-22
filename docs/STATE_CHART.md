@@ -10,6 +10,7 @@ stateDiagram-v2
     RUNNING --> CHOOSING_UPGRADE: 보급 도착 (balance supply.at_sec 시각 · 보스 처치, 솔로는 일시정지)
     CHOOSING_UPGRADE --> RUNNING: 카드 선택 / 10초 자동 선택 (쌓인 보급이 더 있으면 이어서)
     RUNNING --> PAUSED: II 버튼 · 앱이 백그라운드로
+    PAUSED --> ENDED: 보스전 포기 확인
     PAUSED --> RUNNING: 계속하기 (처음부터 → 씬 재시작)
     RUNNING --> ENDED: 300초 생존(승리) · 마법진 파괴 · 전원 전투불능
     CHOOSING_UPGRADE --> ENDED: 선택 중 패배 조건

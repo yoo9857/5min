@@ -6,6 +6,7 @@ extends Control
 
 const TAG := "Boot"
 const SHOW_PROBLEMS := 4
+const Arrival := preload("res://game/app/arrival.gd")
 
 var _status: Label
 var _retry: Button
@@ -13,9 +14,10 @@ var _retry: Button
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
+	ScreenMode.first_launch()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = UiTheme.INK
+	bg.color = Arrival.INK
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var box := VBoxContainer.new()
@@ -25,12 +27,10 @@ func _ready() -> void:
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.add_theme_constant_override("separation", 24)
 	add_child(box)
-	box.add_child(UiTheme.label("5분만 버텨!", UiTheme.TITLE_SIZE, UiTheme.GOLD))
-	box.add_child(UiTheme.label("LITTLE HEROES", UiTheme.FONT_SIZE, UiTheme.ACCENT))
-	_status = UiTheme.label("준비 중…", UiTheme.SMALL_SIZE, UiTheme.TEXT_DIM)
+	_status = UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.TEXT_DIM)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
-	_retry = UiTheme.button("다시 시도")
+	_retry = UiTheme.button(_boot_text("launch.retry", "다시 시도"))
 	_retry.visible = false
 	_retry.pressed.connect(_on_retry)
 	box.add_child(_retry)
@@ -42,16 +42,22 @@ func _ready() -> void:
 	_check_and_go.call_deferred()
 
 
+func _boot_text(key: String, backup: String) -> String:
+	var line := str(TranslationServer.translate(key))
+	return backup if line == key else line
+
+
 func _check_and_go() -> void:
 	var problems := fatal_problems()
 	if not problems.is_empty():
 		GameLog.error(TAG, "필수 데이터 문제 %d건: %s" % [problems.size(), " / ".join(problems)])
-		_status.text = "게임 데이터를 불러오지 못했어요.\n\n" + "\n".join(problems.slice(0, SHOW_PROBLEMS))
+		_status.text = _boot_text("launch.error", "게임 데이터를 불러오지 못했어요.") + "\n\n" + "\n".join(problems.slice(0, SHOW_PROBLEMS))
 		_status.add_theme_color_override("font_color", UiTheme.DANGER)
 		_retry.visible = true
 		return
 	if not GameDB.load_errors.is_empty():
 		GameLog.warn(TAG, "데이터 일부(%d건)를 빼고 시작" % GameDB.load_errors.size())
+	Router.install_loading(Arrival.new())
 	Router.goto(Routes.LOBBY)
 
 
@@ -77,7 +83,7 @@ static func _on_dev_reload(paths: PackedStringArray) -> void:
 
 func _on_retry() -> void:
 	_retry.visible = false
-	_status.text = "다시 불러오는 중…"
+	_status.text = ""
 	_status.remove_theme_color_override("font_color")
 	GameDB.reload()
 	_check_and_go()

@@ -1,0 +1,6 @@
+Generating the image with the `image-generator` subagent...
+Unable to generate the image because the `image-generator` subagent hit a quota/capacity error from `generate_image`:
+
+`image generation quota exceeded, try again later: transport error (ResourceExhausted, HTTP 429): You have exhausted your capacity on this model. Your quota will reset after 75h57m42s.`
+
+No image file was created.

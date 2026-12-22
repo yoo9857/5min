@@ -6,11 +6,11 @@ const SHADOW := preload("res://game/entities/tower_shadow.gdshader")
 const BASE_WIDTH := {"arrow": 244, "cannon": 260, "laser": 228, "ice": 246, "heal": 272}
 
 
-static func shadow(kind: String, tower_height: float, at: Vector3, layout: MapLayout) -> Node3D:
+static func shadow(kind: String, tower_height: float, at: Vector3, layout: MapLayout, priority := -1) -> Node3D:
 	var radius := tower_height * 0.56
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADOW
-	mat.render_priority = -1
+	mat.render_priority = priority
 	mat.set_shader_parameter("width_factor", float(BASE_WIDTH.get(kind, 246)) / 246.0)
 	var shade := MeshInstance3D.new()
 	shade.mesh = surface(at, layout, radius)

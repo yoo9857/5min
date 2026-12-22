@@ -13,24 +13,33 @@ const EnhanceFx := preload("res://game/app/pages/collection_enhance_fx.gd")
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const DEPLOY_ICON := preload("res://art/collection/trim/deploy.svg")
 const ACTIVE_ICON := preload("res://art/collection/trim/active.svg")
-const Glyph := preload("res://game/app/pages/collection_glyph.gd")
-const SkillText := preload("res://game/app/pages/collection_skill.gd")
+const Detail := preload("res://game/app/pages/collection_detail.gd")
+const HeroOrder := preload("res://game/app/pages/hero_order.gd")
 const GRID_COLUMNS := 4
 const GOLD := ShopSkin.GOLD
 const IVORY := ShopSkin.IVORY
 const INK := UiTheme.PAPER_TEXT
-const BROWN := UiTheme.PAPER_DIM
 const TOP := Rect2(0, 0, 1, 0)
 const RIGHT := Rect2(1, 0, 0, 0)
 const CORNER := Rect2(0, 0, 0, 0)
-## 스킬 줄: 왼쪽 아이콘 크기 · 글자가 시작하는 x (줄 높이 74)
-const SKILL_ICON := 60.0
-const SKILL_TEXT_X := 70.0
-const STATS := [
-	["max_hp", "collection.health", 0], ["damage", "tower.stat.damage", 1],
-	["move_speed", "collection.speed", 1], ["attack_range", "tower.stat.range", 1],
-	["attack_interval", "collection.interval", 2], ["projectile_count", "collection.shots", 0],
-]
+const STATS := Detail.STATS
+
+var _info := Detail.new()
+var _order := HeroOrder.new()
+var _column := VBoxContainer.new()
+var _head := Control.new()
+var _gear_icon := TextureRect.new()
+var _gear_name: Label
+var _return := Button.new()
+var _return_face := TextureRect.new()
+var _return_name: Label
+var _card_names := {}
+var _sort_badges := {}
+var _visible_ids: Array[String] = []
+var _inspect := LobbyButton.new()
+var _portrait_bar := Control.new()
+var _biography_sizes := {}
+var _equipped := {}
 
 var source: Dictionary = {}
 var class_buttons: Dictionary = {}
@@ -39,17 +48,14 @@ var loadout: LoadoutBox
 var _summon: LobbyButton
 var _viewing := ""
 var _selected := ""
-var _reference: Dictionary = {}
 var _detail: Control
 var _detail_name: Label
 var _detail_bio: Label
 var _list_title: Label
 var _grid: GridContainer
 var _scroll: ScrollContainer
-var _stats: VBoxContainer
 var _stats_labels: Dictionary = {}
 var _delta: Dictionary = {}
-var _compare: Label
 var _skills: VBoxContainer
 var _skill_rows: Array[Array] = []
 var _skill_icons: Array[TextureRect] = []
@@ -75,7 +81,6 @@ var _gallery_bar: Control
 var _down := Vector2.ZERO
 var _gallery_id := ""
 var _gallery_fade: Tween
-var _tabs_fade: Tween
 
 
 func _ready() -> void:
@@ -87,14 +92,15 @@ func _ready() -> void:
 				source[row["item"]] = GameDB.classes[row["item"]]
 		source.merge(GameDB.classes)
 	ShopSkin.place(self, ShopSkin.panel(Color("0b1223cc"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	ShopSkin.place(self, col, 16, 12, -16, -12)
+	var col := _column
+	ShopSkin.place(self, col, 16, 12, -16, -11)
 	_detail = Control.new()
 	col.add_child(_detail)
 	_build_detail()
 	_build_roster(col)
 	_build_actions(col)
+	ShopSkin.place(self, _order, 0, 0, 0, 0)
+	_order.chosen.connect(_on_order)
 	_build_gallery()
 	resized.connect(_fit_detail)
 	_fit_detail()
@@ -111,6 +117,7 @@ func _ready() -> void:
 
 
 func _on_shown() -> void:
+	_order.close()
 	if not is_visible_in_tree():
 		_stop_enhance()
 		close_art()
@@ -120,14 +127,30 @@ func _on_shown() -> void:
 
 
 func _fit_detail() -> void:
-	_detail.custom_minimum_size.y = clampf(roundf(0.46 * size.y), 450, 535)
+	var compact := size.y < 800
+	_column.offset_top = 8 if compact else 12
+	_column.offset_bottom = -6 if compact else -11
+	_column.add_theme_constant_override("separation", 6 if compact else 8)
+	_head.custom_minimum_size.y = 56 if compact else 62
+	_detail.custom_minimum_size.y = clampf(size.y - 366, 352, 383) if compact else clampf(roundf(size.y * 0.45), 386, 515)
+	for action: Button in [loadout.enhance_button, select_button, _summon]:
+		action.custom_minimum_size.y = 74 if compact else 90
+	_info.compact_layout(compact)
+	_order.close()
+	_show_card.call_deferred()
 
 
 func _fit_roster() -> void:
-	var rows := 3 if _scroll.size.y >= 284 else 2
-	var height := clampf(floorf((_scroll.size.y + 10.0) / rows) - 10.0, 84, 225)
+	var rows := clampi(floori((_scroll.size.y + 8) / 102.0), 2, 4)
+	var height := clampf(floorf((_scroll.size.y + 8) / rows) - 8, 88, 154)
+	_grid.columns = ScreenMode.grid_columns(_scroll, height, GRID_COLUMNS, 2.0, 8)
+	var need := ceili(float(class_buttons.size()) / _grid.columns)
+	if need < rows:
+		height = minf(floorf((_scroll.size.y + 8) / need) - 8, height * 1.6)
+		_grid.columns = ScreenMode.grid_columns(_scroll, height, GRID_COLUMNS, 2.0, 8)
 	for card: Button in class_buttons.values():
 		card.custom_minimum_size.y = height
+	_show_card.call_deferred()
 
 
 func _show_card() -> void:
@@ -158,7 +181,6 @@ func view(id: String) -> void:
 	_viewing = id
 	var hero := T.data("class", id, "hero", "")
 	var bio := T.data("class", id, "bio", "")
-	_detail_name.text = _name_of(id)
 	if TranslationServer.get_locale().begins_with("ko"):
 		bio = bio.replace(". ", ".\n")
 	_detail_bio.text = hero + (" · " if hero != "" and bio != "" else "") + bio
@@ -168,21 +190,21 @@ func view(id: String) -> void:
 	var rarity := Enhance.rarity("character", id)
 	_crest.display(rarity)
 	_grade.text = TowerPage.rarity_name(rarity)
-	_fit_line(_grade, 20, 70)
+	_info._fit(_grade, 19)
 	_level.visible = Profile.has("character", id) and level > 0
 	_level.text = T.t("enhance.level", [level])
+	_detail_name.offset_right = -55 if _level.visible else 0
+	_show_gear(id)
 	loadout.show_item("character", id)
-	if _skills.visible:
-		_fill_skills()
-	else:
-		_fill_stats()
+	_present()
 	if is_visible_in_tree():
-		_picture.display(id)
+		var art: Artwork = class_buttons[id].get_meta("art")
+		_picture.display(id, art.texture if art.hero == id and art._original else null)
 		if previous != id:
 			_reveal()
 	if previous != id:
-		_mark_card(previous)
-		_mark_card(id)
+		_mark_focus(previous)
+		_mark_focus(id)
 		_show_card.call_deferred()
 	_update_action()
 
@@ -196,29 +218,65 @@ func _reveal() -> void:
 	_swap.tween_property(_picture, "scale", Vector2.ONE, 0.22).from(Vector2.ONE * 1.045)
 
 
+func _with_level(id: String) -> String:
+	var level := Enhance.level("character", id)
+	return _name_of(id) + (" " + T.t("enhance.level", [level]) if level > 0 else "")
+
+
+func _present() -> void:
+	var base := _selected if source.has(_selected) else _viewing
+	_info.present(base, _viewing, _name_of(_viewing), _with_level(base), source[_viewing])
+	_return.visible = _viewing != base
+	_return_name.text = _with_level(base)
+	_info._fit(_return_name, 17)
+	if _return.visible and _return.get_meta("hero", "") != base:
+		_return.set_meta("hero", base)
+		_return_face.texture = Artwork.avatar(base)
+	_return.accessibility_name = T.t("collection.active") + " " + _return_name.text
+
+
+func _show_gear(id: String) -> void:
+	var weapon := Profile.worn_weapon(id)
+	_portrait_bar.visible = not weapon.is_empty()
+	if weapon.is_empty():
+		return
+	if not _equipped.has(weapon):
+		_equipped[weapon] = WeaponPage.art(weapon)
+	_gear_icon.texture = _equipped[weapon]
+	var level := Enhance.level("weapon", weapon)
+	_gear_name.text = WeaponPage.weapon_name(weapon) + (" " + T.t("enhance.level", [level]) if level > 0 else "")
+	_info._fit(_gear_name, 19)
+
+
 func refresh_look() -> void:
 	if _viewing == "":
 		return
-	_reference.clear()
+	var actual := Profile.selected_class()
+	if source.has(actual):
+		_selected = actual
+	_info.clear_stats()
+	if _owned_only and not Profile.has("character", _viewing) and source.has(_selected):
+		_viewing = _selected
 	_refresh_roster()
 	if is_visible_in_tree():
 		view(_viewing)
+		if art_open():
+			_display_art(_gallery_id if _gallery_id in _visible_ids else _viewing)
 
 
 func mark_selected(id: String) -> void:
 	if not source.has(id):
 		return
-	var previous := _selected
 	_selected = id
-	_reference.clear()
-	_mark_card(previous)
-	_mark_card(id)
+	_refresh_roster()
 	if _viewing == "":
 		view(id)
 	else:
 		_update_action()
-		if is_visible_in_tree() and _stats.visible:
-			_fill_stats()
+		if is_visible_in_tree():
+			_present()
+			select_button.flash()
+			_show_card.call_deferred()
 
 
 func _build_detail() -> void:
@@ -227,21 +285,14 @@ func _build_detail() -> void:
 	ShopSkin.place(_detail, paper, 0, 0, 0, 0)
 	var holder := Control.new()
 	holder.clip_contents = true
-	ShopSkin.place(_detail, holder, 12, 12, 16, -12, Rect2(0, 0, 0.5, 1))
+	ShopSkin.place(_detail, holder, 12, 12, 12, -12, Rect2(0, 0, 0.47, 1))
 	_build_art(holder)
-	var seam := TextureRect.new()
-	var gradient := GradientTexture1D.new()
-	gradient.gradient = Gradient.new()
-	gradient.gradient.colors = PackedColorArray([Color("ffe19c00"), Color("ffe19c")])
-	seam.texture = gradient
-	seam.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(holder, seam, -54, 0, 0, 0, Rect2(1, 0, 0, 1))
+	Artwork.blend_into_paper(_detail, holder, 30)
 	_enhance_fx = EnhanceFx.new()
+	_enhance_fx.bottom_inset = 131
 	ShopSkin.place(holder, _enhance_fx, 0, 0, 0, 0)
-	var info := Control.new()
-	ShopSkin.place(_detail, info, 22, 20, -32, -23, Rect2(0.5, 0, 0.5, 1))
-	_build_info(info)
+	ShopSkin.place(_detail, _info, 17, 21, -31, -19, Rect2(0.47, 0, 0.53, 1))
+	_build_info()
 	var frame := NinePatchRect.new()
 	frame.texture = StoryArt.tex("frame_map")
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -269,221 +320,131 @@ func _build_art(holder: Control) -> void:
 	_grade = ShopSkin.text("", 20, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	_grade.add_theme_constant_override("outline_size", 4)
 	ShopSkin.place(_crest, _grade, 6, 44, -6, 72, TOP)
-	var expand := ShopSkin.text(T.t("collection.gallery"), 19, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	expand.add_theme_constant_override("outline_size", 4)
-	expand.add_theme_stylebox_override("normal", UiTheme.box(Color("111630ba"), Color("dcbc82d9"), 1, 0, 18))
-	ShopSkin.place(_art_button, expand, 22, -58, 143, -19, Rect2(0, 1, 0, 0))
-
-
-func _paper(text: String, px: int, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var label := ShopSkin.text(text, px, color, align)
-	label.add_theme_constant_override("outline_size", 0)
-	return label
-
-
-func _build_info(info: Control) -> void:
-	_detail_name = _paper("", 41)
-	ShopSkin.place(info, _detail_name, 0, 0, -68, 51, TOP)
-	_level = _paper("", 26, UiTheme.PAPER_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
-	ShopSkin.place(info, _level, -67, 4, -5, 49, RIGHT)
-	var divider := ShopSkin.panel(Color("b57d36a2"), Color.TRANSPARENT, 0, 0)
-	ShopSkin.place(info, divider, 0, 52, 0, 54, TOP)
-	_detail_bio = _paper("", 19, BROWN)
+	_art_button.accessibility_name = T.t("collection.gallery")
+	var shade := TextureRect.new()
+	var gradient := GradientTexture2D.new()
+	gradient.gradient = Gradient.new()
+	gradient.gradient.offsets = PackedFloat32Array([0.0, 0.38, 1.0])
+	gradient.gradient.colors = PackedColorArray([Color("060b1b00"), Color("060b1bcd"), Color("080f21fa")])
+	gradient.fill_to = Vector2.DOWN
+	shade.texture = gradient
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShopSkin.place(_art_button, shade, 0, -162, 0, 0, Rect2(0, 1, 1, 0))
+	_detail_bio = ShopSkin.text("", 18, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	_detail_bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_bio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_detail_bio.add_theme_constant_override("line_spacing", 0)
-	ShopSkin.place(info, _detail_bio, 0, 55, 0, 114, TOP)
-	info.resized.connect(_fit_copy)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	ShopSkin.place(info, tabs, -4, 118, 3, 176, TOP)
-	for key: String in ["collection.stats", "collection.skills"]:
-		var button := Choice.new()
-		button.setup(key)
-		button.pressed.connect(show_skills.bind(key == "collection.skills"))
-		tabs.add_child(button)
-		_switches.append(button)
-	_compare = _paper("", 17, BROWN, HORIZONTAL_ALIGNMENT_RIGHT)
-	ShopSkin.place(info, _compare, 0, 179, 0, 205, TOP)
-	_stats = VBoxContainer.new()
-	_stats.add_theme_constant_override("separation", 0)
-	ShopSkin.place(info, _stats, 0, 204, 0, 0)
-	for entry: Array in STATS:
-		var row := _ruled_row(_stats)
-		var glyph := Glyph.new()
-		glyph.key = entry[0]
-		ShopSkin.place(row, glyph, 0, -13, 26, 13, Rect2(0, 0.5, 0, 0))
-		var title := _paper(T.t(str(entry[1])), 21, BROWN)
-		ShopSkin.place(row, title, 35, 0, -166, 0)
-		var value := _paper("", 25, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-		ShopSkin.place(row, value, -165, 0, 0, 0, Rect2(1, 0, 0, 1))
-		_stats_labels[entry[0]] = value
-		var change := _paper("", 20, INK, HORIZONTAL_ALIGNMENT_RIGHT)
-		ShopSkin.place(row, change, -78, 0, 0, 0, Rect2(1, 0, 0, 1))
-		_delta[entry[0]] = change
-	_skills = VBoxContainer.new()
-	_skills.add_theme_constant_override("separation", 2)
-	ShopSkin.place(info, _skills, 0, 182, 0, 0)
-	for slot: String in HeroSkills.SLOTS:
-		var line := _ruled_row(_skills)
-		var content := Control.new()
-		ShopSkin.place(line, content, 0, -37, 0, 37, Rect2(0, 0.5, 1, 0))
-		var icon := SkillArt.view(SKILL_ICON)
-		var icon_top := (74.0 - SKILL_ICON) * 0.5
-		ShopSkin.place(content, icon, 0, icon_top, SKILL_ICON, icon_top + SKILL_ICON, CORNER)
-		var title := _paper("", 22)
-		ShopSkin.place(content, title, SKILL_TEXT_X, 0, -118, 29, TOP)
-		var badge := _paper("", 16, BROWN, HORIZONTAL_ALIGNMENT_RIGHT)
-		ShopSkin.place(content, badge, -117, 0, 0, 29, RIGHT)
-		var condition := _paper("", 17, BROWN)
-		ShopSkin.place(content, condition, SKILL_TEXT_X, 28, 0, 50, TOP)
-		var effect := _paper("", 18)
-		ShopSkin.place(content, effect, SKILL_TEXT_X, 49, 0, 73, TOP)
-		_skill_rows.append([title, badge, condition, effect])
-		_skill_icons.append(icon)
-	_skills.resized.connect(func() -> void:
-		if _skills.visible and _viewing != "":
-			_fill_skills())
-	show_skills(false)
+	_detail_bio.resized.connect(_fit_copy)
+	ShopSkin.place(_art_button, _detail_bio, 12, -113, -22, -53, Rect2(0, 1, 1, 0))
+	ShopSkin.place(_art_button, ShopSkin.panel(Color("e8c07a82"), Color.TRANSPARENT, 0, 0), 20, -53, -31, -52, Rect2(0, 1, 1, 0))
+	_portrait_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShopSkin.place(_art_button, _portrait_bar, 14, -51, -116, -7, Rect2(0, 1, 1, 0))
+	_gear_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_gear_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_gear_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShopSkin.place(_portrait_bar, _gear_icon, 0, 3, 38, 41, CORNER)
+	_gear_name = ShopSkin.text("", 19, GOLD)
+	ShopSkin.place(_portrait_bar, _gear_name, 40, 0, 0, 0)
+	_gear_name.resized.connect(_info._fit.bind(_gear_name, 19))
+	var expand := ShopSkin.text(T.t("collection.gallery"), 17, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	expand.add_theme_stylebox_override("normal", UiTheme.box(Color("182342ed"), Color("dcbc82d9"), 1, 0, 15))
+	ShopSkin.place(_art_button, expand, -111, -47, -24, -12, Rect2(1, 1, 0, 0))
+	ShopSkin.fit(expand, 17, 14)
+	_return.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed"]:
+		_return.add_theme_stylebox_override(state, UiTheme.box(Color("10162bef") if state == "normal" else Color("26375a"), GOLD, 1, 0, 22))
+	_return.pressed.connect(_return_to_active)
+	ShopSkin.place(holder, _return, -201, 9, -27, 62, RIGHT)
+	var mask := ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 19, 0)
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	ShopSkin.place(_return, mask, 7, 7, 46, 46, CORNER)
+	_return_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_return_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_return_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	ShopSkin.place(mask, _return_face, 0, 0, 0, 0)
+	var active := ShopSkin.text(T.t("collection.active"), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ShopSkin.place(_return, active, 46, 4, -10, 25, TOP)
+	_return_name = ShopSkin.text("", 17, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	ShopSkin.place(_return, _return_name, 46, 23, -10, 47, TOP)
+	_return_name.resized.connect(_info._fit.bind(_return_name, 17))
+
+
+func _return_to_active() -> void:
+	view(_selected)
+	_show_card.call_deferred()
+
+
+func _build_info() -> void:
+	_detail_name = _info._title
+	_level = ShopSkin.text("", 26, UiTheme.PAPER_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_level.add_theme_constant_override("outline_size", 0)
+	ShopSkin.place(_info, _level, -54, 0, -2, 36, RIGHT)
+	_delta = _info.changes
+	_stats_labels = _info.values
+	_skills = _info._skills
+	_switches.assign(_info._tabs)
+	for row: Array in _info._rows:
+		_skill_icons.append(row[0])
+		_skill_rows.append(row.slice(1))
 
 
 func _fit_copy() -> void:
-	if _detail_name.size.x <= 0:
+	if _detail_bio == null or _detail_bio.size.x < 1 or _detail_bio.text.is_empty():
 		return
-	_fit_line(_detail_name, 41, _detail_name.size.x)
-	BattlePage.fit_font(_detail_bio, [19, 18, 17, 16, 15], _detail_bio.size)
-
-
-func _fit_line(label: Label, px: int, width: float) -> void:
-	var font := label.get_theme_font("font")
-	while px > 14 and width > 0 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-		px -= 1
-	if label.get_theme_font_size("font_size") != px:
-		label.add_theme_font_size_override("font_size", px)
-
-
-func _ruled_row(parent: Control) -> Control:
-	var line := Control.new()
-	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(line)
-	var rule := ShopSkin.panel(Color("99591466"), Color.TRANSPARENT, 0, 0)
-	ShopSkin.place(line, rule, 0, 0, 0, 1, TOP)
-	return line
+	var key := str(_detail_bio.size) + _detail_bio.text
+	if not _biography_sizes.has(key):
+		BattlePage.fit_font(_detail_bio, [19, 18, 17, 16, 15, 14], _detail_bio.size)
+		_biography_sizes[key] = _detail_bio.get_theme_font_size("font_size")
+	else:
+		if _detail_bio.get_theme_font_size("font_size") != _biography_sizes[key]:
+			_detail_bio.add_theme_font_size_override("font_size", _biography_sizes[key])
 
 
 func _highlight(group: Array[Button], second: bool, animate: bool) -> void:
 	for i: int in group.size():
-		(group[i] as Choice).highlight((i == 1) == second, animate)
-
-
-func _fill_stats() -> void:
-	var compare := _viewing != _selected and source.has(_selected)
-	if compare and _reference.is_empty():
-		_reference = HeroLoadout.stats(_selected, Profile.worn_weapon(_selected))
-	_compare.text = T.t("collection.compare", [_name_of(_selected)]) if compare else T.t("collection.equipped")
-	var stats := HeroLoadout.stats(_viewing, Profile.worn_weapon(_viewing))
-	for entry: Array in STATS:
-		var key: String = entry[0]
-		var digits: int = entry[2]
-		var n := String.num(float(stats[key]), digits)
-		var interval := key == "attack_interval"
-		var value: Label = _stats_labels[key]
-		value.text = T.t("collection.seconds", [n]) if interval else n
-		value.offset_right = -83 if compare else 0
-		var change: Label = _delta[key]
-		change.visible = compare
-		if not compare:
-			continue
-		var diff := n.to_float() - String.num(float(_reference[key]), digits).to_float()
-		if is_zero_approx(diff):
-			change.text = "-"
-			change.add_theme_color_override("font_color", BROWN)
-			continue
-		var better := diff < 0.0 if interval else diff > 0.0
-		change.text = ("+" if diff > 0.0 else "") + String.num(diff, digits)
-		change.add_theme_color_override("font_color", Color("066148") if better else Color("ac2d26"))
+		(group[i] as Choice).highlight(i == int(second), animate)
 
 
 func show_skills(on: bool) -> void:
-	var changed := _skills.visible != on
-	_skills.visible = on
-	_compare.visible = not on
-	_stats.visible = not on
-	if on and _viewing != "":
-		_fill_skills()
-	elif changed and _viewing != "":
-		_fill_stats()
-	_highlight(_switches, on, changed and _viewing != "")
-	if changed and is_visible_in_tree():
-		if _tabs_fade != null:
-			_tabs_fade.kill()
-		var content := _skills if on else _stats
-		_tabs_fade = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_tabs_fade.tween_property(content, "modulate:a", 1.0, 0.14).from(0.55)
-
-
-func _fill_skills() -> void:
-	var skills := HeroSkills.of(source[_viewing], Enhance.level("character", _viewing))
-	for i: int in _skill_rows.size():
-		(_skills.get_child(i) as Control).visible = i < skills.size()
-		if i >= skills.size():
-			continue
-		var skill := skills[i]
-		var unlocked := bool(skill["open"])
-		var kind := str(skill["def"].get("kind", "auto"))
-		var tone := Color("235286") if kind == "passive" else Color("9e350a")
-		var lines := SkillText.lines(skill)
-		var badge := T.t("skill.kind." + kind) if unlocked else T.t("skill.locked", [int(skill["unlock"])])
-		SkillArt.show_in(_skill_icons[i], str(skill["id"]), unlocked)
-		var words := [HeroSkills.skill_name(str(skill["id"])), badge, lines[0], lines[1]]
-		var colors := [tone, tone, BROWN, INK]
-		for j: int in words.size():
-			var label: Label = _skill_rows[i][j]
-			label.text = words[j]
-			label.add_theme_color_override("font_color", colors[j] if unlocked else Color("775332"))
-			var px := int([22, 16, 17, 18][j])
-			var room := _skills.size.x - 118.0 - SKILL_TEXT_X if j == 0 else 117.0 if j == 1 else _skills.size.x - SKILL_TEXT_X
-			_fit_line(label, px, room)
+	_info.show_skills(on)
 
 
 func _build_roster(col: VBoxContainer) -> void:
-	var head := Control.new()
-	head.custom_minimum_size.y = 68
+	var head := _head
 	col.add_child(head)
 	var ribbon := TextureRect.new()
 	ribbon.texture = preload("res://art/ui/kit_battle/ribbon.png")
 	ribbon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(head, ribbon, 1, 3, 394, -2, Rect2(0, 0, 0, 1))
+	ShopSkin.place(head, ribbon, 0, 1, 307, 0, Rect2(0, 0, 0, 1))
 	var book := TextureRect.new()
 	book.texture = preload("res://art/collection/trim/codex.svg")
 	book.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	book.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(head, book, 3, -10, 90, 77, Rect2())
-	var title := ShopSkin.text(T.t("collection.roster"), 29, Color("fff2c7"), HORIZONTAL_ALIGNMENT_CENTER)
-	title.add_theme_constant_override("outline_size", 5)
+	ShopSkin.place(head, book, 0, -6, 74, 66, CORNER)
+	var title := ShopSkin.text(T.t("collection.roster"), 25, Color("fff2c7"), HORIZONTAL_ALIGNMENT_CENTER)
+	title.add_theme_constant_override("outline_size", 4)
 	title.add_theme_color_override("font_outline_color", Color("611524"))
-	ShopSkin.fit(title, 29, 23)
-	ShopSkin.place(head, title, 86, 2, 230, -2, Rect2(0, 0, 0, 1))
-	_list_title = ShopSkin.text("", 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_list_title.add_theme_constant_override("outline_size", 4)
-	ShopSkin.fit(_list_title, 22)
-	ShopSkin.place(head, _list_title, 235, 10, 347, 43, Rect2())
+	ShopSkin.fit(title, 25, 19)
+	ShopSkin.place(head, title, 73, 0, 187, -2, Rect2(0, 0, 0, 1))
+	_list_title = ShopSkin.text("", 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ShopSkin.place(head, _list_title, 188, 5, 270, 37, CORNER)
 	_progress = ProgressBar.new()
 	_progress.show_percentage = false
 	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_progress.add_theme_stylebox_override("background", UiTheme.box(Color("321423"), Color("6d211c"), 1, 0, 4))
 	_progress.add_theme_stylebox_override("fill", UiTheme.box(Color("ffc64f"), Color("ffe8a0"), 1, 0, 4))
-	ShopSkin.place(head, _progress, 235, 43, 347, 50, Rect2())
+	ShopSkin.place(head, _progress, 190, 37, 268, 44, CORNER)
 	var filters := HBoxContainer.new()
-	filters.add_theme_constant_override("separation", 8)
-	ShopSkin.place(head, filters, -270, 6, 0, -5, Rect2(1, 0, 0, 1))
+	filters.add_theme_constant_override("separation", 5)
+	ShopSkin.place(head, filters, 314, 2, 0, -1)
 	for key: String in ["collection.all", "collection.owned"]:
 		var tab := Choice.new()
 		tab.setup(key)
 		tab.pressed.connect(_set_filter.bind(key == "collection.owned"))
 		filters.add_child(tab)
 		_filters.append(tab)
+	filters.add_child(_order.button)
 	_highlight(_filters, false, false)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -493,8 +454,8 @@ func _build_roster(col: VBoxContainer) -> void:
 	_grid = GridContainer.new()
 	_grid.columns = GRID_COLUMNS
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 10)
-	_grid.add_theme_constant_override("v_separation", 10)
+	_grid.add_theme_constant_override("h_separation", 8)
+	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.add_child(_grid)
 	for id: String in source:
 		_grid.add_child(_card(id))
@@ -507,6 +468,8 @@ func _card(id: String) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(view.bind(id))
+	button.accessibility_name = _name_of(id)
+	button.set_meta(ClickFx.KEEP_SCALE, true)
 	for state: String in ["normal", "hover", "pressed"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	var art := Artwork.new()
@@ -518,7 +481,13 @@ func _card(id: String) -> Button:
 	caption.add_theme_constant_override("outline_size", 5)
 	caption.add_theme_color_override("font_outline_color", Color("080f20"))
 	ShopSkin.fit(caption, 21)
-	ShopSkin.place(button, caption, 6, -36, -6, -6, Rect2(0, 1, 1, 0))
+	ShopSkin.place(button, caption, 6, -34, -6, -5, Rect2(0, 1, 1, 0))
+	_card_names[id] = caption
+	var score := ShopSkin.text("", 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	score.add_theme_stylebox_override("normal", UiTheme.box(Color("121929ed"), GOLD, 1, 0, 6))
+	ShopSkin.place(button, score, -57, -57, -6, -34, Rect2(1, 1, 0, 0))
+	score.hide()
+	_sort_badges[id] = score
 	var tag := ShopSkin.text("", 17, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	tag.add_theme_constant_override("outline_size", 1)
 	tag.clip_text = false
@@ -543,8 +512,30 @@ func _set_filter(owned: bool) -> void:
 	_refresh_roster()
 	if owned and not Profile.has("character", _viewing) and _selected != "":
 		view(_selected)
-	_scroll.scroll_vertical = 0
 	_show_card.call_deferred()
+
+
+func _on_order(_key: String) -> void:
+	_sort_cards()
+	_show_card.call_deferred()
+
+
+func _sort_cards() -> void:
+	_visible_ids.clear()
+	var ids := _order.ordered(class_buttons, _selected, _info._stats_for)
+	for i: int in ids.size():
+		var id: String = ids[i]
+		var card: Button = class_buttons[id]
+		if card.get_index() != i:
+			_grid.move_child(card, i)
+		if card.visible:
+			_visible_ids.append(id)
+		var badge: Label = _sort_badges[id]
+		badge.visible = _order.key in ["weapon.by_attack", "collection.by_hp"]
+		if badge.visible:
+			var damage := _order.key == "weapon.by_attack"
+			var stat := "damage" if damage else "max_hp"
+			badge.text = String.num(_info._stats_for(id)[stat], 1 if damage else 0)
 
 
 func _refresh_roster() -> void:
@@ -556,6 +547,7 @@ func _refresh_roster() -> void:
 	_list_title.text = T.t("story.progress", [count, source.size()])
 	_progress.max_value = source.size()
 	_progress.value = count
+	_sort_cards()
 
 
 func _mark_card(id: String) -> void:
@@ -567,7 +559,7 @@ func _mark_card(id: String) -> void:
 	var art: Artwork = card.get_meta("art")
 	if is_visible_in_tree() and card.visible:
 		art.display(id)
-	art.mark(id == _viewing, not owned)
+	_mark_focus(id)
 	var tag: Label = _tags[id]
 	var level := Enhance.level("character", id)
 	tag.visible = id == _selected
@@ -575,6 +567,17 @@ func _mark_card(id: String) -> void:
 	var rank: Label = _ranks[id]
 	rank.visible = owned and level > 0
 	rank.text = T.t("enhance.level", [level])
+
+
+func _mark_focus(id: String) -> void:
+	if not class_buttons.has(id):
+		return
+	var owned := Profile.has("character", id)
+	var art: Artwork = class_buttons[id].get_meta("art")
+	art.mark(id == _viewing, not owned)
+	var caption: Label = _card_names[id]
+	caption.add_theme_color_override("font_color", Color("432109") if id == _viewing else IVORY if owned else Color("cbd4e9"))
+	caption.add_theme_constant_override("outline_size", 0 if id == _viewing else 4)
 
 
 func _build_actions(col: VBoxContainer) -> void:
@@ -615,9 +618,10 @@ func _stop_enhance() -> void:
 
 
 func _on_enhanced(_pool: String, item: String, level: int) -> void:
+	_info.clear_stats()
 	_mark_card(item)
-	if item == _selected:
-		_reference.clear()
+	_sort_cards()
+	_show_card.call_deferred()
 	if not is_visible_in_tree():
 		return
 	if item == _viewing or item == _selected:
@@ -703,12 +707,21 @@ func _build_gallery() -> void:
 	ShopSkin.action(close, 21, true)
 	close.pressed.connect(close_art)
 	ShopSkin.place(head, close, -144, 6, -9, -9, Rect2(1, 0, 0, 1))
+	var bottom := -18.0 - float(safe["bottom"])
+	_inspect.display(LobbyButton.Face.DEPLOY, T.t("collection.inspect"))
+	_inspect.pressed.connect(_inspect_hero)
+	ShopSkin.place(_gallery_bar, _inspect, -143, bottom - 73, 143, bottom, Rect2(0.5, 1, 0, 0))
 	for right: bool in [false, true]:
 		var button := UiTheme.button(T.t("collection.next" if right else "collection.prev"), 60)
 		ShopSkin.action(button, 21, true)
 		button.pressed.connect(_cycle.bind(1 if right else -1))
-		var bottom := -18.0 - float(safe["bottom"])
 		ShopSkin.place(_gallery_bar, button, -159 if right else 22, bottom - 60, -22 if right else 159, bottom, Rect2(1.0 if right else 0.0, 1, 0, 0))
+
+
+func _inspect_hero() -> void:
+	var id := _gallery_id
+	close_art()
+	view(id)
 
 
 func open_art() -> void:
@@ -736,7 +749,8 @@ func _display_art(id: String) -> void:
 	var tex := Artwork.full(id)
 	_poster.texture = tex if tex != null else HeroLook.portrait(id)
 	var title := T.data("class", id, "hero", "")
-	_caption.text = "%02d / %02d    %s  ·  %s" % [source.keys().find(id) + 1, source.size(), title, _name_of(id)]
+	_caption.text = "%02d / %02d    %s  ·  %s" % [_visible_ids.find(id) + 1, _visible_ids.size(), title, _name_of(id)]
+	_info._fit(_caption, 25)
 	if _gallery_fade != null:
 		_gallery_fade.kill()
 	_gallery_fade = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -744,8 +758,8 @@ func _display_art(id: String) -> void:
 
 
 func _cycle(step: int) -> void:
-	var keys := source.keys()
-	_display_art(str(keys[posmod(keys.find(_gallery_id) + step, keys.size())]))
+	if not _visible_ids.is_empty():
+		_display_art(_visible_ids[posmod(_visible_ids.find(_gallery_id) + step, _visible_ids.size())])
 
 
 func _gallery_input(event: InputEvent) -> void:

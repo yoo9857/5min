@@ -3,16 +3,24 @@ extends Control
 
 const ROOT := "res://art/collection/"
 const GOLD := Color("ffda68")
+const PAPER := Color("fedf92")
+const EDGE_OVERLAP := 3.0
 const LIGHT := preload("res://art/gacha/spark_dot.png")
+## 살아 움직이는 카드: 프레임 시트의 칸 수 · 프레임 수 · 초당 장수 (tools/art/live_card.py)
+const LIVE := "res://data/config/live_cards.json"
 ## 카드용 408×612 원화에서 양 눈의 중심. 카드 높이가 바뀌어도 이름표 위에 얼굴을 둔다.
 const EYES := {
-	"swordsman": Vector2(214, 154), "mage": Vector2(201, 164),
-	"knight": Vector2(208, 134), "berserker": Vector2(214, 154),
-	"lancer": Vector2(230, 175), "paladin": Vector2(202, 168),
-	"assassin": Vector2(228, 155), "priest": Vector2(205, 167),
-	"warlock": Vector2(215, 155), "frost_witch": Vector2(198, 166),
-	"druid": Vector2(201, 160), "pyromancer": Vector2(195, 157),
+	"swordsman": Vector2(215, 100), "mage": Vector2(216, 176),
+	"knight": Vector2(200, 174), "berserker": Vector2(197, 122),
+	"lancer": Vector2(230, 175), "paladin": Vector2(239, 173),
+	"assassin": Vector2(240, 192), "priest": Vector2(206, 168),
+	"warlock": Vector2(222, 217), "frost_witch": Vector2(198, 166),
+	"druid": Vector2(201, 160), "pyromancer": Vector2(245, 253),
+	"bellkeeper": Vector2(256, 155),
+	"archivist": Vector2(183, 256),
 }
+
+static var _live_cards: Dictionary = {}
 
 var thumbnail := false
 var texture: Texture2D
@@ -23,6 +31,23 @@ var dim := false
 var _original := false
 var _frame: StyleBoxTexture
 var _pending := ""
+var _live: Dictionary = {}
+var _live_t := 0.0
+var _live_frame := 0
+
+
+## 잘림 경계와 그림 끝이 서로 다른 픽셀에 반올림돼도 마지막 열이 비치지 않게, 바깥 패널에서 경계 양쪽을 덮는다.
+static func blend_into_paper(detail: Control, holder: Control, width: float) -> void:
+	var fade := GradientTexture1D.new()
+	fade.gradient = Gradient.new()
+	fade.gradient.colors = PackedColorArray([Color(PAPER, 0.0), PAPER, PAPER])
+	fade.gradient.offsets = PackedFloat32Array([0.0, (width - EDGE_OVERLAP) / (width + EDGE_OVERLAP), 1.0])
+	var seam := TextureRect.new()
+	seam.texture = fade
+	seam.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShopSkin.place(detail, seam, holder.offset_right - width, holder.offset_top,
+			holder.offset_right + EDGE_OVERLAP, holder.offset_bottom, Rect2(holder.anchor_right, 0, 0, 1))
 
 
 static func full(id: String) -> Texture2D:
@@ -44,6 +69,7 @@ static func avatar(id: String) -> Texture2D:
 
 
 func _ready() -> void:
+	set_process(not _live.is_empty())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if thumbnail and StoryArt.tex("frame_map") != null:
@@ -65,12 +91,14 @@ func _exit_tree() -> void:
 		_pending = ""
 
 
-func display(id: String) -> void:
+func display(id: String, prepared: Texture2D = null) -> void:
 	if id == hero:
 		return
 	hero = id
 	var path := ROOT + "cards/" + id + ".jpg"
-	if _pending == path:
+	if prepared != null:
+		texture = prepared
+	elif _pending == path:
 		texture = ResourceLoader.load_threaded_get(path) as Texture2D
 		_pending = ""
 	else:
@@ -79,7 +107,49 @@ func display(id: String) -> void:
 	if not _original:
 		texture = HeroLook.portrait(id)
 	tint = TowerPage.RARITY_COLORS.get(Enhance.rarity("character", id), GOLD)
+	_load_live(id)
 	queue_redraw()
+
+
+## 큰 그림(상세)에서만, 시트가 있는 용사만 움직인다. 목록의 작은 카드는 멈춘 그림 그대로 — 시트는 다른 용사를 보면 풀린다.
+func _load_live(id: String) -> void:
+	_live = {}
+	_live_t = 0.0
+	_live_frame = 0
+	var path := ROOT + "live/" + id + ".jpg"
+	if not thumbnail:
+		if _live_cards.is_empty():
+			_live_cards = JsonIO.read(LIVE).get("data", {})
+		var card: Dictionary = _live_cards.get(id, {})
+		if not card.is_empty() and ResourceLoader.exists(path):
+			_live = card.duplicate()
+			_live["sheet"] = load(path) as Texture2D
+	set_process(not _live.is_empty())
+
+
+func is_live() -> bool:
+	return not _live.is_empty()
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_live_t += delta
+	var now := int(_live_t * float(_live["fps"])) % int(_live["frames"])
+	if now != _live_frame:
+		_live_frame = now
+		queue_redraw()
+
+
+## 지금 그릴 그림과 그 안의 영역 (움직이는 카드면 시트의 한 칸)
+func _picture() -> Array:
+	if _live.is_empty():
+		return [texture, Rect2(Vector2.ZERO, texture.get_size())]
+	var sheet: Texture2D = _live["sheet"]
+	var columns := int(_live["columns"])
+	var rows := ceilf(float(_live["frames"]) / columns)
+	var cell := sheet.get_size() / Vector2(columns, rows)
+	return [sheet, Rect2(Vector2(_live_frame % columns, floorf(float(_live_frame) / columns)) * cell, cell)]
 
 
 func mark(active: bool, locked: bool) -> void:
@@ -98,7 +168,9 @@ func _draw() -> void:
 	var tone := Color("858599") if dim else Color.WHITE
 	draw_rect(rect, Color("111931"))
 	if texture != null:
-		var src := texture.get_size()
+		var picture := _picture()
+		var area: Rect2 = picture[1]
+		var src := area.size
 		if _original:
 			var span := inner.size * minf(src.x / inner.size.x, src.y / inner.size.y)
 			var start := Vector2((src.x - span.x) * 0.5, (src.y - span.y) * 0.1)
@@ -106,7 +178,7 @@ func _draw() -> void:
 				span *= 0.68
 				var eyes: Vector2 = EYES.get(hero, Vector2(204, 160))
 				start = (eyes * src / Vector2(408, 612) - span * Vector2(0.5, 0.44)).clamp(Vector2.ZERO, src - span)
-			draw_texture_rect_region(texture, inner, Rect2(start, span), tone)
+			draw_texture_rect_region(picture[0] as Texture2D, inner, Rect2(area.position + start, span), tone)
 		else:
 			var extent := src * minf(inner.size.x / src.x, inner.size.y / src.y)
 			draw_texture_rect(texture, Rect2(inner.get_center() - extent * 0.5, extent), false, tone)
@@ -120,6 +192,10 @@ func _draw() -> void:
 	draw_rect(rect.grow(-1.5), rim, false, 3.0)
 	if focused:
 		draw_rect(rect.grow(-4), GOLD, false, 5.5)
+		var bar := Rect2(4, size.y - 34, size.x - 8, 30)
+		draw_polygon(PackedVector2Array([bar.position, Vector2(bar.end.x, bar.position.y), bar.end, Vector2(bar.position.x, bar.end.y)]),
+				PackedColorArray([Color("fff2b0"), Color("fff2b0"), Color("f9af42"), Color("f9af42")]))
+		draw_line(bar.position, Vector2(bar.end.x, bar.position.y), Color("ffffde"), 1.5)
 		if _frame != null:
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * 0.095)
 			draw_style_box(_frame, Rect2(Vector2.ZERO, size / 0.095))

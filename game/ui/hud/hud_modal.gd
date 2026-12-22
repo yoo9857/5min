@@ -11,6 +11,8 @@ signal restart_requested
 signal lobby_requested
 signal resume_requested
 
+const Opt := preload("res://game/ui/option_skin.gd")
+const Art := preload("res://game/ui/hud/result_art.gd")
 const DIM_COLOR := Color(0, 0, 0, 0.62)
 const MODAL_BOX_WIDTH := 520.0
 const MODAL_PAD := 36
@@ -35,6 +37,10 @@ var overlay: PanelContainer
 var title_label: Label
 var frame: PanelContainer
 var content: VBoxContainer
+var _stack: VBoxContainer
+var _ribbon: StyleBox
+var _trim: Control
+var _opening: Tween
 var _play_layer: Control
 var _hero: HudHeroDock
 
@@ -53,6 +59,7 @@ func build(root: Control, play_layer: Control, hero: HudHeroDock) -> void:
 	var center := CenterContainer.new()
 	overlay.add_child(center)
 	var stack := VBoxContainer.new()
+	_stack = stack
 	stack.add_theme_constant_override("separation", -RIBBON_OVERLAP)
 	center.add_child(stack)
 	title_label = HudKit.label("", MODAL_TITLE_FONT)
@@ -64,6 +71,7 @@ func build(root: Control, play_layer: Control, hero: HudHeroDock) -> void:
 	ribbon.content_margin_left = RIBBON_SIZE.x * 0.2
 	ribbon.content_margin_right = RIBBON_SIZE.x * 0.2
 	ribbon.content_margin_bottom = RIBBON_TEXT_LIFT
+	_ribbon = ribbon
 	title_label.add_theme_stylebox_override("normal", ribbon)
 	stack.add_child(title_label)
 	frame = PanelContainer.new()
@@ -76,7 +84,25 @@ func build(root: Control, play_layer: Control, hero: HudHeroDock) -> void:
 
 ## 모달을 연다: 제목은 띠에, 내용은 content 에. framed = 돌 테 판 위에 (보급 카드처럼 스스로 판인 내용은 false)
 func open(heading: String, framed: bool = true) -> void:
+	if _opening != null:
+		_opening.kill()
+		_opening = null
+		_stack.modulate.a = 1.0
+	if is_instance_valid(_trim):
+		_trim.hide()
+		_trim.queue_free()
+		_trim = null
+		_stack.add_theme_constant_override("separation",-RIBBON_OVERLAP)
+		title_label.custom_minimum_size = RIBBON_SIZE
+		title_label.add_theme_stylebox_override("normal",_ribbon)
+		title_label.add_theme_font_size_override("font_size",MODAL_TITLE_FONT)
+		title_label.remove_theme_color_override("font_color")
+		content.custom_minimum_size.x = MODAL_BOX_WIDTH
+		content.add_theme_constant_override("separation",16)
+		overlay.add_theme_stylebox_override("panel",UiTheme.box(DIM_COLOR,DIM_COLOR,0,0,0))
 	for c: Node in content.get_children():
+		if c is Control:
+			(c as Control).hide()
 		c.queue_free()
 	title_label.text = heading
 	var look: StyleBox = UiTheme.battle_skin("dialog", UiTheme.box(UiTheme.PANEL, UiTheme.GOLD_DARK, 4, 0, 24)) if framed else StyleBoxEmpty.new()
@@ -86,6 +112,62 @@ func open(heading: String, framed: bool = true) -> void:
 	overlay.visible = true
 	_play_layer.visible = false
 	_hero.joystick.release()
+
+
+func open_pause(heading: String) -> void:
+	open(heading, false)
+	overlay.add_theme_stylebox_override("panel", UiTheme.box(Color("02071aba"),Color.TRANSPARENT,0,0,0))
+	_stack.add_theme_constant_override("separation", -112)
+	title_label.custom_minimum_size = Vector2(354,112)
+	title_label.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	title_label.add_theme_color_override("font_color", Opt.IVORY)
+	title_label.add_theme_font_size_override("font_size", 39)
+	content.custom_minimum_size.x = 582
+	content.add_theme_constant_override("separation", 14)
+	var look := StyleBoxEmpty.new()
+	look.set_content_margin_all(34)
+	look.content_margin_top = 122
+	look.content_margin_bottom = 38
+	frame.add_theme_stylebox_override("panel", look)
+	_trim = Control.new()
+	_trim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(_trim)
+	frame.move_child(_trim, 0)
+	var decoration := Opt.Backdrop.new()
+	_trim.add_child(decoration)
+	decoration.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	decoration.offset_left = -34
+	decoration.offset_right = 34
+	decoration.offset_top = -122
+	decoration.offset_bottom = 38
+	var half := title_label.get_theme_font("font").get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,39).x * 0.5
+	decoration.set_meta("title_half", half + 26.0)
+	_opening = _stack.create_tween()
+	_opening.tween_property(_stack, "modulate:a", 1.0, 0.14).from(0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func open_result(heading: String, tint: Color) -> void:
+	open(heading,false)
+	overlay.add_theme_stylebox_override("panel",UiTheme.box(Color("020717b4"),Color.TRANSPARENT,0,0,0))
+	_stack.add_theme_constant_override("separation",-78)
+	title_label.custom_minimum_size = Vector2(356,78)
+	title_label.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	title_label.add_theme_color_override("font_color",Art.IVORY)
+	var font := title_label.get_theme_font("font")
+	var px := 43
+	while px>20 and font.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>333:
+		px -= 1
+	title_label.add_theme_font_size_override("font_size",px)
+	content.custom_minimum_size.x = Art.WIDTH
+	content.add_theme_constant_override("separation",12)
+	var look := StyleBoxEmpty.new()
+	look.set_content_margin_all(Art.PAD)
+	look.content_margin_top = Art.HEAD
+	look.content_margin_bottom = 34
+	frame.add_theme_stylebox_override("panel",look)
+	_trim = Art.new(tint)
+	frame.add_child(_trim)
+	frame.move_child(_trim,0)
 
 
 func close() -> void:
@@ -116,23 +198,6 @@ func show_fatal(msg: String) -> void:
 	var lobby := button("로비로", "home", true)
 	lobby.pressed.connect(func() -> void: lobby_requested.emit())
 	content.add_child(lobby)
-
-
-## 다시 하기 + 로비로. 결과 화면에서는 다시 하기가 주요 행동(금색, 한 줄씩), 일시정지에서는 계속하기가 주요라 둘을 한 줄에 나란히.
-func add_exit_buttons(again_is_primary: bool) -> void:
-	var again := button("다시 하기", "retry", again_is_primary)
-	again.pressed.connect(func() -> void: restart_requested.emit())
-	var lobby := button("로비로", "home")
-	lobby.pressed.connect(func() -> void: lobby_requested.emit())
-	if again_is_primary:
-		content.add_child(again)
-		content.add_child(lobby)
-		return
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	row.add_child(again)
-	row.add_child(lobby)
-	content.add_child(row)
 
 
 ## 모달 창의 버튼: 전투 세트 그림(주요 = 금 btn_primary, 일반 = 돌 btn) + 왼쪽 아이콘. 누르면 어두워진다
@@ -195,14 +260,14 @@ static func divider(text: String) -> HBoxContainer:
 static func stat(title: String, value: String, value_font: int = STAT_VALUE_FONT) -> PanelContainer:
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cell.add_theme_stylebox_override("panel", UiTheme.box(STAT_FILL, DIVIDER_COLOR, 1, 12, 14))
+	Art.mount(cell,Color("699bc4"))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	cell.add_child(box)
-	var number := HudKit.label(value, value_font)
-	number.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
+	var number := Art.label(value,value_font,Art.IVORY)
+	number.add_theme_color_override("font_color", Art.IVORY)
 	box.add_child(number)
-	var caption := HudKit.label(title, STAT_NAME_FONT)
+	var caption := Art.label(title,STAT_NAME_FONT)
 	caption.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	box.add_child(caption)
 	return cell

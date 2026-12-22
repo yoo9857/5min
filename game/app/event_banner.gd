@@ -4,11 +4,11 @@
 class_name EventBanner
 extends Control
 
-const RADIUS := 18
 const MOTES := 14
 const MOTE_SPEED := 0.06
 const FADE := 0.55
 const TAG_HEIGHT := 34.0
+const EDGE := preload("res://art/ui/kit_battle/map_frame.png")
 
 var _art: Texture2D
 var _tone := UiTheme.GOLD
@@ -21,20 +21,25 @@ var _tag: PanelContainer
 
 func _ready() -> void:
 	clip_contents = true
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
+	set_process(is_visible_in_tree())
 	_tag = PanelContainer.new()
-	_tag.position = Vector2(18, 16)
+	_tag.position = Vector2(22, 16)
 	add_child(_tag)
 	_kicker = UiTheme.label("", UiTheme.SMALL_SIZE - 1, UiTheme.INK)
+	_kicker.add_theme_constant_override("outline_size", 0)
 	_tag.add_child(_kicker)
-	_title = UiTheme.label("", UiTheme.HEADING_SIZE + 6, Color.WHITE)
-	_title.position = Vector2(20, 60)
-	_title.add_theme_constant_override("outline_size", 10)
+	_title = UiTheme.label("", UiTheme.HEADING_SIZE + 6, Color("fff7db"))
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_title.add_theme_constant_override("outline_size", 6)
 	_title.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	add_child(_title)
 	_period = UiTheme.label("", UiTheme.SMALL_SIZE, Color.WHITE)
+	_period.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_period.add_theme_constant_override("outline_size", 6)
 	_period.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	add_child(_period)
+	resized.connect(_layout)
 
 
 func show_card(art: Texture2D, tone: Color, kicker: String, title: String, period: String) -> void:
@@ -46,9 +51,30 @@ func show_card(art: Texture2D, tone: Color, kicker: String, title: String, perio
 	tag_style.content_margin_left = 14
 	tag_style.content_margin_right = 14
 	_tag.add_theme_stylebox_override("panel", tag_style)
+	_tag.reset_size()
 	_title.text = title
 	_period.text = period
+	_layout()
 	queue_redraw()
+
+
+func _layout() -> void:
+	var compact := size.y < 180.0
+	_fit(_title, 35 if compact else 42, 400)
+	_fit(_period, 22 if compact else 24, 390)
+	_title.reset_size()
+	_period.reset_size()
+	_tag.position.y = 13 if compact else 17
+	_period.position = Vector2(22, size.y - _period.size.y - (13 if compact else 22))
+	_title.position = Vector2(22, roundf((_tag.position.y + _tag.size.y + _period.position.y - _title.size.y) * 0.5))
+
+
+func _fit(label: Label, start: int, room: float) -> void:
+	var font := label.get_theme_font("font")
+	var px := start
+	while px > 16 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 1
+	label.add_theme_font_size_override("font_size", px)
 
 
 func title_text() -> String:
@@ -60,14 +86,15 @@ func period_text() -> String:
 
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		_t += delta
-		queue_redraw()
+	_t += delta
+	queue_redraw()
 
 
 func _draw() -> void:
+	if size.x < 1.0 or size.y < 1.0:
+		return
 	var whole := Rect2(Vector2.ZERO, size)
-	var sky := _tone.darkened(0.78)
+	var sky := Color("0d1230").lerp(_tone.darkened(0.72), 0.32)
 	draw_rect(whole, sky)
 	if _art != null:
 		var full := _art.get_size()
@@ -77,9 +104,10 @@ func _draw() -> void:
 		var src := Rect2(Vector2.ZERO, dst.size * (full.y / size.y / zoom))
 		src.position = (full - src.size) * Vector2(1.0, 0.5)
 		draw_texture_rect_region(_art, dst, src)
-		var edge := dst.position.x + width * FADE
-		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(edge, 0), Vector2(edge, size.y), Vector2(0, size.y)]),
-				PackedColorArray([Color(sky, 0.98), Color(sky, 0.0), Color(sky, 0.0), Color(sky, 0.98)]))
+		var edge := width * FADE
+		var left := dst.position.x - 1
+		draw_polygon(PackedVector2Array([Vector2(left, 0), Vector2(left + edge, 0), Vector2(left + edge, size.y), Vector2(left, size.y)]),
+				PackedColorArray([sky, Color(sky, 0.0), Color(sky, 0.0), sky]))
 		draw_rect(Rect2(Vector2.ZERO, Vector2(maxf(0.0, dst.position.x), size.y)), sky)
 	else:
 		draw_rect(whole, Color(_tone, 0.25))
@@ -92,5 +120,9 @@ func _draw() -> void:
 		var at := Vector2(x, size.y * (1.0 - rise))
 		var glow := sin(rise * PI)
 		draw_circle(at, 2.0 + 2.0 * glow, Color(_tone.lightened(0.5), 0.55 * glow))
-	draw_rect(Rect2(Vector2(0, size.y - 4.0), Vector2(size.x, 4.0)), Color(_tone, 0.9))
-	_period.position = Vector2(20, size.y - 46.0)
+	## 접합부의 금속 장식은 배너 높이에 관계없이 같은 크기로 그린다.
+	const SCALE := 0.42
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * SCALE)
+	RenderingServer.canvas_item_add_nine_patch(get_canvas_item(), Rect2(Vector2.ZERO, size / SCALE),
+			Rect2(Vector2.ZERO, EDGE.get_size()), EDGE.get_rid(), Vector2(31, 31), Vector2(31, 31), 0, 0, false)
+	draw_set_transform(Vector2.ZERO)

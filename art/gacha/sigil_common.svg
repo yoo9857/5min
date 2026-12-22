@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="128" viewBox="0 0 44 32">
+<defs>
+<linearGradient id="metal" x2="0%" y2="100%">
+<stop offset="0" stop-color="#f3fcff"/>
+<stop offset="0.26" stop-color="#9eb3ce"/>
+<stop offset="0.5" stop-color="#394862"/>
+<stop offset="0.72" stop-color="#9eb3ce"/>
+<stop offset="0.78" stop-color="#f3fcff"/>
+<stop offset="1" stop-color="#394862"/>
+</linearGradient>
+<linearGradient id="crystal" x2="38%" y2="100%">
+<stop offset="0" stop-color="#f7feff"/>
+<stop offset="0.4" stop-color="#628dbc"/>
+<stop offset="0.75" stop-color="#2c4770"/>
+<stop offset="1" stop-color="#b9dcff"/>
+</linearGradient>
+</defs>
+<g transform="translate(22 16)" stroke-linejoin="round">
+<path d="M-21 1L-12 -2L-9 -7H9L12 -2L21 1L10 4L6 7L0 10L-6 7L-10 4Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.2"/>
+<path d="M-11 -5L-6 -9H6L11 -5L8 5L0 10L-8 5Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.4"/>
+<path d="M-8 -4L-5 -7H5L8 -4L6 3L0 7L-6 3Z" fill="url(#crystal)" stroke="#394862" stroke-width="1.2"/>
+<path d="M-8 -4L-5 -7H5L8 -4L4 -3H-4Z" fill="#f7feff"/>
+<path d="M-8 -4L-4 -3L0 4L-6 3Z" fill="#628dbc"/>
+<path d="M8 -4L4 -3L0 4L6 3Z" fill="#2c4770"/>
+<path d="M-6 3L0 7L6 3L0 4Z" fill="#e2faff"/>
+<path d="M-5 -2L-3 -5L2 -4L-2 0Z" fill="#ffffff"/>
+</g>
+</svg>

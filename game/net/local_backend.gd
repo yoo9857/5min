@@ -3,7 +3,12 @@
 class_name LocalBackend
 extends RefCounted
 
+const RaidRules := preload("res://game/net/raid_rules.gd")
+const AdRewardRules := preload("res://game/net/ad_reward_rules.gd")
+const NicknameRules := preload("res://game/net/nickname_rules.gd")
+
 var _rng := RandomNumberGenerator.new()
+var _raid := {}
 
 
 func _init() -> void:
@@ -43,22 +48,153 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 	done.call({ "error": why, "level": Enhance.level(pool, item) })
 
 
-func start_battle(_stage_id: String, _mode: String) -> void:
+func start_battle(_stage_id: String, _mode: String, _class_id: String = "") -> void:
 	pass
 
 
+func start_raid(class_id: String, first_side: String, done: Callable) -> void:
+	var stage := str(GameDB.bal("boss.unlock_stage", "forest_10"))
+	if (Profile.stage_stars(stage) <= 0 and not Profile.dev_mode()) or not GameDB.classes.has(class_id) or not Profile.has("character", class_id):
+		done.call({ "error": Backend.ERR_LOCKED, "battle_id": "" })
+		return
+	var before: Dictionary = Profile.data.get("raid", {})
+	var last := str(before.get("last_side", ""))
+	if first_side != "" and (first_side != last or first_side not in ["left", "right"]):
+		done.call({ "error": "bad_request", "battle_id": "" })
+		return
+	if first_side == "":
+		first_side = "right" if bool(before.get("first_won", false)) and last == "left" else "left"
+	var rules: Dictionary = GameDB.bal("boss", {})
+	if not bool(rules.get("enabled", false)) or (rules.get("shell_hp", []) as Array).size() != 3 or (rules.get("waves", []) as Array).size() != 3 \
+			or int(rules.get("cycle_sec", 0)) != 30 or int(rules.get("rules_version", 0)) <= 0 \
+			or int(rules.get("first_coins", -1)) < 0 or int(rules.get("daily_coins", -1)) < 0:
+		done.call({ "error": "unavailable", "battle_id": "" })
+		return
+	var approval := { "error": "", "battle_id": Crypto.new().generate_random_bytes(16).hex_encode(), "start_day": RaidRules.today(),
+			"first_side": first_side, "rules_version": int(rules["rules_version"]), "speed_cap": float(GameDB.bal("shop.battle_speed", 2.0)) if Profile.has_perk("speed_x2") else 1.0 }
+	var book := before.duplicate(true)
+	book["last_side"] = first_side
+	Profile.data["raid"] = book
+	if not Profile.save_now():
+		Profile.data["raid"] = before
+		done.call({ "error": "save_failed", "battle_id": "" })
+		return
+	_raid = approval.duplicate()
+	_raid.merge({ "started": Time.get_ticks_msec(), "rules": rules.duplicate(true), "class_id": class_id,
+			"deck": Profile.hero_deck(), "owner": Profile.data })
+	done.call(approval)
+
+
+func _report_raid(victory: bool, summary: Dictionary) -> Dictionary:
+	var b := RaidRules.report(victory, summary)
+	var id := str(b["battle_id"])
+	var before: Dictionary = Profile.data.get("raid", {})
+	var previous: Dictionary = before.get("receipts", {})
+	if previous.has(id):
+		var saved: Dictionary = (previous[id] as Dictionary).duplicate()
+		saved.erase("until")
+		saved.merge({ "error": "", "replayed": true, "battle_id": id })
+		return saved
+	if id == "" or id != _raid.get("battle_id") or not is_same(Profile.data, _raid.get("owner")):
+		return { "error": "not_found" }
+	var real_ms := Time.get_ticks_msec() - int(_raid["started"])
+	if real_ms > 86400000:
+		return { "error": "expired" }
+	var need_ms := float(b["elapsed_ms"]) / float(_raid["speed_cap"]) * float(GameDB.bal("backend.battle.time_ratio", 0.9)) - float(GameDB.bal("backend.battle.time_slack_sec", 5)) * 1000
+	if (not OS.is_debug_build() and real_ms < need_ms) or not RaidRules.valid(b, _raid["rules"]):
+		return { "error": "implausible" }
+	var book := before.duplicate(true)
+	var receipt := RaidRules.settle(book, _raid, b)
+	var receipts: Dictionary = book.get_or_add("receipts", {})
+	var now := int(Time.get_unix_time_from_system())
+	for key: Variant in receipts.keys():
+		if int((receipts[key] as Dictionary).get("until", 0)) < now:
+			receipts.erase(key)
+	receipts[id] = receipt.duplicate()
+	receipts[id]["until"] = now + 86400
+	Profile.data["raid"] = book
+	var amount := int(receipt["reward"])
+	var coins := Profile.currency("coins")
+	Profile.data["wallet"]["coins"] = coins + amount
+	if not Profile.save_now():
+		Profile.data["raid"] = before
+		Profile.data["wallet"]["coins"] = coins
+		return { "error": "save_failed" }
+	_raid = {}
+	if amount > 0:
+		Profile.currency_changed.emit("coins", coins + amount)
+	return receipt
+
+
 func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: Callable) -> void:
+	if summary.get("mode") == "boss" or summary.has("raid_battle_id"):
+		var result := _report_raid(victory, summary) if stage_id == "" else { "error": "bad_request" }
+		result.merge({ "reward": 0, "new_record": false })
+		done.call(result)
+		return
 	var out := { "error": "", "stars": 0, "first_clear": false, "reward": 0, "next": "" }
 	if str(summary.get("mode", "")) == EndlessPlan.MODE:
 		out.merge(Profile.record_endless(summary), true)
 	elif stage_id != "":
-		out.merge(Profile.record_stage(stage_id, victory, Battle.stars_for(float(summary.get("circle_ratio", 0.0)))), true)
+		if not Profile.stage_open(stage_id):
+			out["error"] = Backend.ERR_LOCKED if GameDB.stages.has(stage_id) else "bad_request"
+			done.call(out)
+			return
+		out.merge(Profile.record_stage(stage_id, victory, StageStars.of(float(summary.get("circle_ratio", 0.0)))), true)
 	Profile.record_battle(victory, summary)
 	Profile.daily_bump("battle", 1)
 	Profile.daily_bump("win", 1 if victory else 0)
 	Profile.daily_bump("kills", int(summary.get("kills", 0)))
 	Profile.daily_bump("gold", int(summary.get("gold_earned", 0)))
+	out["ad_offer"] = _offer_ad(AdRewardRules.base_of(int(summary.get("gold_earned", 0)), int(out.get("reward", 0))))
 	done.call(out)
+
+
+## 광고 보상 장부 (Profile.data.ad_bonus): { day, used, jackpots, offer: { id, base, mult } }. 날이 바뀌면 수만 비운다 (제안은 그 판의 것)
+func _ad_book() -> Dictionary:
+	var book: Dictionary = Profile.data.get("ad_bonus", {}) if Profile.data.get("ad_bonus") is Dictionary else {}
+	var today := RaidRules.today()
+	if str(book.get("day", "")) != today:
+		book = { "day": today, "used": 0, "jackpots": 0, "offer": book.get("offer", {}) if book.get("offer") is Dictionary else {} }
+	return book
+
+
+## 이번 판의 광고 보상 제안을 만든다 (이전 판의 받지 않은 제안은 사라진다). {} = 제안 없음
+func _offer_ad(base: int) -> Dictionary:
+	var book := _ad_book().duplicate(true)
+	var mult := AdRewardRules.offer_mult(base, int(book["used"]), int(book["jackpots"]), _rng.randf())
+	book["offer"] = { "id": Crypto.new().generate_random_bytes(16).hex_encode(), "base": base, "mult": mult } if mult > 0 else {}
+	Profile.data["ad_bonus"] = book
+	Profile.save_now()
+	return (book["offer"] as Dictionary).duplicate()
+
+
+## 광고를 끝까지 봤다 → 그 판의 제안을 한 번 받는다 { error, bonus, mult }. 이미 받았거나 다른 판이면 claimed, 오늘 다 받았으면 limit
+func claim_ad_bonus(offer_id: String, done: Callable) -> void:
+	var before: Dictionary = Profile.data.get("ad_bonus", {}) if Profile.data.get("ad_bonus") is Dictionary else {}
+	var book := _ad_book().duplicate(true)
+	var offer := AdRewardRules.clean_offer(book.get("offer"))
+	if offer.is_empty() or offer_id == "" or str(offer["id"]) != offer_id:
+		done.call({ "error": AdRewardRules.ERR_CLAIMED, "bonus": 0, "mult": 0 })
+		return
+	if int(book["used"]) >= int(GameDB.bal("ad_reward.daily_limit", 0)):
+		done.call({ "error": AdRewardRules.ERR_LIMIT, "bonus": 0, "mult": 0 })
+		return
+	var mult := int(offer["mult"])
+	var bonus := AdRewardRules.bonus(int(offer["base"]), mult)
+	book["offer"] = {}
+	book["used"] = int(book["used"]) + 1
+	book["jackpots"] = int(book["jackpots"]) + (1 if AdRewardRules.is_jackpot(mult) else 0)
+	var coins := Profile.currency("coins")
+	Profile.data["ad_bonus"] = book
+	Profile.data["wallet"]["coins"] = coins + bonus
+	if not Profile.save_now():
+		Profile.data["ad_bonus"] = before
+		Profile.data["wallet"]["coins"] = coins
+		done.call({ "error": "save_failed", "bonus": 0, "mult": 0 })
+		return
+	Profile.currency_changed.emit("coins", coins + bonus)
+	done.call({ "error": "", "bonus": bonus, "mult": mult })
 
 
 func claim_chest(chapter_id: String, index: int, done: Callable) -> void:
@@ -66,17 +202,21 @@ func claim_chest(chapter_id: String, index: int, done: Callable) -> void:
 	done.call({ "error": "" if coins > 0 else "locked", "coins": coins })
 
 
-func ranking(_board: String, done: Callable) -> void:
-	done.call({ "error": Backend.ERR_OFFLINE, "top": [], "me": null })
+## 순위는 서버에만 있다 (폰 안 기록은 랭킹 창의 '내 기록')
+func ranking(_board: String, _period: String, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE, "top": [], "me": null, "around": [], "total": 0, "ends_in": 0 })
 
 
 func set_nickname(name_text: String, done: Callable) -> void:
-	Profile.set_nickname(name_text)
-	done.call({ "error": "" })
+	if NicknameRules.banned(name_text):
+		done.call({ "error": Backend.ERR_NICKNAME_BANNED })
+		return
+	done.call({ "error": "" if Profile.set_nickname(name_text) else "save_failed" })
 
 
 func sync(done: Callable) -> void:
 	Profile.ensure_welcome_mail()
+	TesterGift.ensure(Profile.data["mail"])
 	done.call({ "error": "" })
 
 
@@ -170,6 +310,7 @@ func claim_event_login(event_id: String, done: Callable) -> void:
 
 func mail_list(done: Callable) -> void:
 	Profile.ensure_welcome_mail()
+	TesterGift.ensure(Profile.data["mail"])
 	done.call({ "error": "", "mails": Profile.local_mails() })
 
 
@@ -187,5 +328,10 @@ func invite_info(done: Callable) -> void:
 
 
 func redeem_invite(_code: String, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
+
+
+## 쿠폰과 보상은 서버 DB 에만 있다 (게임 파일에 코드를 두지 않는다)
+func redeem_coupon(_code: String, done: Callable) -> void:
 	done.call({ "error": Backend.ERR_OFFLINE })
 

@@ -90,6 +90,26 @@ def _instrument(voice, hz, t, rng):
         band = np.exp(-0.5 * (np.log2(np.maximum(1, freq) / hz) / 0.7) ** 2)
         air = np.fft.irfft(np.fft.rfft(rng.standard_normal(len(t))) * band, n=len(t))
         return air / max(np.std(air), 1e-8)
+    if voice == "bell":
+        # 청동 종: 낮은 험 · 으뜸 · 단3도 · 5도 · 옥타브 부분음. 높은 것부터 사라지고, 살짝 어긋난 짝이 맥놀이를 만든다.
+        parts = ((0.5, 0.55, 1.1), (1.0, 1.0, 2.0), (1.19, 0.6, 3.4), (1.5, 0.42, 5.0), (2.0, 0.5, 6.5),
+                 (2.51, 0.24, 10.0), (3.01, 0.16, 15.0), (4.07, 0.1, 24.0))
+        ring = np.zeros_like(t)
+        for ratio, level, fade in parts:
+            ring += level * (np.sin(ratio * phase) + 0.45 * np.sin(ratio * 1.0035 * phase + 1.0)) * np.exp(-fade * t)
+        return ring / 1.45
+    if voice == "growl":
+        # 큰 짐승의 포효: 거친 성대 떨림(톱니 + 한 옥타브 아래) 위에 숨소리를 얹고, 목 공명 두 곳만 남긴다. 음높이는 끝으로 갈수록 가라앉는다.
+        span = max(t[-1], 1e-6)
+        wobble = 1 + 0.05 * np.sin(2 * np.pi * 23 * t) + 0.035 * np.sin(2 * np.pi * 37 * t + 1.3)
+        throat = 2 * np.pi * np.cumsum(hz * (1.22 - 0.36 * t / span) * wobble) / RATE
+        raw = _osc("saw", throat) + 0.7 * _osc("saw", throat * 0.5) + 0.55 * rng.standard_normal(len(t))
+        freq = np.fft.rfftfreq(len(t), 1.0 / RATE)
+        tone = np.maximum(1.0, freq)
+        mask = (np.exp(-0.5 * (np.log2(tone / 430.0) / 0.55) ** 2) + 0.7 * np.exp(-0.5 * (np.log2(tone / 1150.0) / 0.4) ** 2)
+                + 0.5 * np.exp(-0.5 * (np.log2(tone / (hz * 1.5)) / 0.9) ** 2))
+        roar = np.fft.irfft(np.fft.rfft(raw) * mask, n=len(t))
+        return roar / max(np.std(roar), 1e-8) * 0.6
     raise ValueError(f"알 수 없는 악기: {voice}")
 
 

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw2l8ap7vq0ad"
-path="res://.godot/imported/directions.png-160a5a09607205aede3cbc387d11ea1f.ctex"
+path.bptc="res://.godot/imported/directions.png-160a5a09607205aede3cbc387d11ea1f.bptc.ctex"
+path.astc="res://.godot/imported/directions.png-160a5a09607205aede3cbc387d11ea1f.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/knight/directions.png"
-dest_files=["res://.godot/imported/directions.png-160a5a09607205aede3cbc387d11ea1f.ctex"]
+dest_files=["res://.godot/imported/directions.png-160a5a09607205aede3cbc387d11ea1f.bptc.ctex", "res://.godot/imported/directions.png-160a5a09607205aede3cbc387d11ea1f.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

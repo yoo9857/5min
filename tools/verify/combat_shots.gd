@@ -19,6 +19,10 @@ var _shots: Array[String] = []
 
 func _ready() -> void:
 	Profile.unlock_all = true
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty() and args[0] == "impact":
+		await _record_duel(args[1] if args.size() > 1 else "swordsman")
+		return
 	_dir = "res://evidence/combat_%s/" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count
@@ -60,6 +64,70 @@ func _ready() -> void:
 	battle.queue_free()
 	await preload("res://tools/verify/shot_audio.gd").drain(get_tree())
 	get_tree().quit(0 if result["errors_logged"] == 0 else 1)
+
+
+## --fixed-fps 60 res://tools/verify/combat_shots.tscn -- impact swordsman
+## 공격과 피격이 겹치는 근거리 교전. 적 배치와 체력 배율만 고정하며 피해는 전투 판정에 맡긴다.
+func _record_duel(id: String) -> void:
+	if not GameDB.classes.has(id) or not id.is_valid_filename():
+		get_tree().quit(1)
+		return
+	_dir = "res://evidence/impact_%s/" % id
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
+	Backend.use_mode(Backend.MODE_LOCAL)
+	Profile.open("user://verify_impact.json")
+	Profile.data = Profile.DEFAULTS.duplicate(true)
+	Profile.set_setting("language", "ko")
+	Profile.select_class(id)
+	var screen := SubViewport.new()
+	screen.size = Vector2i(720, 1280)
+	screen.own_world_3d = true
+	screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(screen)
+	var battle := (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
+	battle.enter({ "class_id": id })
+	screen.add_child(battle)
+	await _wait(0.45)
+	var hero := battle._players[0]
+	var start := Vector2(-1.5, 4.1)
+	hero.global_position = Vector3(start.x, battle._layout.height_at(start), start.y)
+	battle._cam.position = battle._camera_goal(start)
+	var foe := (battle._monster_pools["goblin"] as ObjectPool).acquire() as Monster
+	var loc := start + Vector2(3.8, -1.3)
+	foe.spawn("goblin", GameDB.get_monster("goblin"), Vector3(loc.x, battle._layout.height_at(loc), loc.y),
+			4.0, PackedVector2Array(), 0.0, battle._layout)
+	var frames := 246
+	var log := { "frame": 0, "blows": [], "hurt": [], "finishers": [], "physics_hz": Engine.physics_ticks_per_second,
+			"overlap_frames": 0, "max_numbers": 0 }
+	Events.hero_blow_landed.connect(func(_at: Vector3, _dir3: Vector3, _hue: Color, power: float, _tip: Vector3) -> void:
+		log.blows.append(log.frame)
+		if power > 1.0:
+			log.finishers.append(log.frame))
+	Events.player_hurt.connect(func(_player: Player, loss: float, _push: Vector3) -> void: log.hurt.append([log.frame, loss]))
+	for frame: int in frames:
+		log.frame = frame
+		await RenderingServer.frame_post_draw
+		var boxes: Array[Rect2] = []
+		var overlap := false
+		var fx := battle._fx
+		for i: int in fx._text_runs.size():
+			var run := fx._text_runs[i]
+			if run.is_empty() or not fx._texts[i].visible or fx._texts[i].modulate.a < 0.05:
+				continue
+			var box: Rect2 = run.bounds
+			overlap = overlap or fx._overlaps(box, boxes)
+			boxes.append(box)
+		log.overlap_frames += int(overlap)
+		log.max_numbers = maxi(log.max_numbers, boxes.size())
+		if screen.get_texture().get_image().save_jpg(_dir + "fight_%04d.jpg" % frame, 0.97) != OK:
+			get_tree().quit(1)
+			return
+	log["ok"] = not log.hurt.is_empty() and not log.blows.is_empty() and not log.finishers.is_empty() and log.overlap_frames == 0
+	JsonIO.write(_dir + "summary.json", log, false)
+	print(log)
+	battle.queue_free()
+	await preload("res://tools/verify/shot_audio.gd").drain(get_tree())
+	get_tree().quit(0 if log.ok else 1)
 
 
 func _wait(sec: float) -> void:

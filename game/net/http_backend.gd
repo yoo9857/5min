@@ -8,6 +8,8 @@ extends Node
 const TAG := "HttpBackend"
 const SESSION_PATH := "user://backend_session.json"
 const DEVICE_BYTES := 24
+const RaidRules := preload("res://game/net/raid_rules.gd")
+const AdRewardRules := preload("res://game/net/ad_reward_rules.gd")
 
 var base_url := ""
 var session_path := SESSION_PATH
@@ -20,7 +22,14 @@ var _after_login: Array[Array] = []
 var _battle_id := ""
 ## 끊겨서 못 보낸 전투 결과 (request_id 포함, 세션 파일에 남겨 다음 sync 때 다시 보낸다 — 번 코인을 잃지 않게)
 var _pending_reports: Array = []
-## 다시 보낼 요청: [남은 초, [method, path, body, done, attempt, authed]]
+## 광고를 끝까지 봤는데 서버가 받았는지 모르는 광고 보상 요청 (request_id 포함, 세션 파일에 남겨 다음 sync 때 같은 id 로 — 본 광고의 보상을 잃지 않고 두 번 받지도 않게)
+var _pending_ads: Array = []
+## 레이드는 승인·보고 본문을 계정과 함께 먼저 저장한다. 진행 중 강제 종료는 새 판, 끝난 판은 먼저 복구.
+var _raid_start := {}
+var _raid_report := {}
+var _raid_id := ""
+var _raid_waiters: Array[Callable] = []
+## 다시 보낼 요청: [남은 초, [method, path, body, done, attempt, authed, request_owner]]
 var _retries: Array[Array] = []
 ## 브라우저 로그인 기다리기 (SignIn.WEB): { provider, state, done, wait } — 비면 기다리는 것 없음
 var _web_login := {}
@@ -28,6 +37,8 @@ var _web_login := {}
 var _loadout_known := ""
 var _loadout_sending := false
 var _loadout_wait := 0.0
+## 결과를 모르고 끝난 쿠폰 등록 (끊김): "플레이어|코드" → request_id. 다시 누르면 같은 id 로 보내 서버가 처음 결과를 그대로 준다 (already 대신 성공)
+var _coupon_requests := {}
 
 
 func _ready() -> void:
@@ -38,6 +49,12 @@ func _ready() -> void:
 	_token = str(saved.get("token", ""))
 	_player_id = str(saved.get("player_id", ""))
 	_pending_reports = (saved.get("pending_reports", []) as Array).duplicate(true) if saved.get("pending_reports") is Array else []
+	_pending_ads = (saved.get("pending_ads", []) as Array).duplicate(true) if saved.get("pending_ads") is Array else []
+	if _player_id != "" and saved.get("raid_owner") == _player_id:
+		if saved.get("raid_start") is Dictionary:
+			_raid_start = saved["raid_start"]
+		if saved.get("raid_report") is Dictionary:
+			_raid_report = saved["raid_report"]
 	if _device_id == "":
 		_device_id = Crypto.new().generate_random_bytes(DEVICE_BYTES).hex_encode()
 		_save_session()
@@ -76,33 +93,154 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 		done.call({ "error": Enhance.ERR_COINS if error == Backend.ERR_SHORT else error, "level": int(r.get("level", Enhance.level(pool, item))) }))
 
 
-func start_battle(stage_id: String, mode: String) -> void:
+func start_battle(stage_id: String, mode: String, class_id: String = "") -> void:
 	_battle_id = ""
-	_send(HTTPClient.METHOD_POST, "/v1/battle/start", { "stage_id": stage_id, "mode": mode }, func(r: Dictionary) -> void:
+	var body := { "stage_id": stage_id, "mode": mode }
+	if mode == "endless" and class_id != "":
+		body["class_id"] = class_id
+	_send(HTTPClient.METHOD_POST, "/v1/battle/start", body, func(r: Dictionary) -> void:
 		if bool(r["ok"]):
 			_battle_id = str(r.get("battle_id", "")))
 
 
+func raid_pending() -> bool:
+	return not _raid_report.is_empty()
+
+
+func _clear_raid() -> void:
+	_raid_start = {}
+	_raid_report = {}
+	_raid_id = ""
+	_raid_waiters = []
+
+
+func start_raid(class_id: String, first_side: String, done: Callable) -> void:
+	if _player_id == "":
+		_login_then(start_raid.bind(class_id, first_side, done), done)
+		return
+	if raid_pending():
+		_flush_raid(func(result: Dictionary) -> void:
+			if result.get("ok", false):
+				start_raid(class_id, first_side, done)
+			else:
+				done.call(result))
+		return
+	var request := { "mode": "boss", "stage_id": "", "raid_id": RaidRules.RAID, "difficulty": RaidRules.DIFFICULTY,
+			"rules_version": int(GameDB.bal("boss.rules_version", 1)), "class_id": class_id, "first_side": first_side, "deck": Profile.hero_deck() }
+	var now := int(Time.get_unix_time_from_system())
+	var body: Dictionary = _raid_start.get("body", {})
+	if not body.has_all(request.keys()) or not request.keys().all(func(k: String) -> bool: return request[k] == body[k]) \
+			or now - int(_raid_start.get("time", 0)) > int(GameDB.bal("battle_duration_sec", 300)):
+		body = request
+		body["request_id"] = _new_request_id()
+		_raid_start = { "body": body, "time": now }
+	if not _save_session():
+		done.call({ "error": "save_failed" })
+		return
+	_raid_id = ""
+	_send(HTTPClient.METHOD_POST, "/v1/battle/start", body, func(r: Dictionary) -> void:
+		if not is_same(body, _raid_start.get("body")):
+			done.call({ "error": "account_changed" })
+			return
+		if r.get("ok", false) and (r.get("first_side") not in ["left", "right"] or str(r.get("battle_id", "")) == ""
+				or r.get("rules_version") != body["rules_version"]):
+			r = { "error": "unavailable" }
+		if r.get("error") not in [Backend.ERR_OFFLINE, "rate_limited"]:
+			_raid_start = {}
+			if not _save_session():
+				done.call({ "error": "save_failed" })
+				return
+		if r.get("ok", false):
+			_raid_id = str(r["battle_id"])
+		r.erase("state")
+		done.call(r), 0, true, _player_id)
+
+
+func _report_raid(victory: bool, summary: Dictionary, done: Callable) -> void:
+	if _raid_id == "" or summary.get("raid_battle_id") != _raid_id:
+		done.call({ "error": "not_found" })
+		return
+	if not raid_pending():
+		_raid_report = RaidRules.report(victory, summary)
+		_raid_report["request_id"] = _new_request_id()
+	_flush_raid(done)
+
+
+## 같은 판의 재전송·앱 복귀·즉시 재도전이 겹치면 모두 한 응답을 기다린다.
+func _flush_raid(done: Callable) -> void:
+	if not _raid_waiters.is_empty():
+		_raid_waiters.append(done)
+		return
+	if not _save_session():
+		done.call({ "error": "save_failed" })
+		return
+	_raid_waiters.append(done)
+	var waiting := _raid_waiters
+	var body := _raid_report
+	_send(HTTPClient.METHOD_POST, "/v1/battle/report", body, func(r: Dictionary) -> void:
+		if is_same(body, _raid_report):
+			_raid_waiters = []
+			if r.get("ok", false) and (r.get("battle_id") != body["battle_id"] or not r.has("reward")):
+				r = { "error": Backend.ERR_OFFLINE }
+			if r.get("ok", false) or r.get("error") in ["not_found", "expired", "bad_request", "request_reused", "implausible"]:
+				_raid_report = {}
+				_save_session()
+		else:
+			r = { "error": "account_changed" }
+		r.erase("state")
+		for callback: Callable in waiting:
+			if callback.is_valid():
+				callback.call(r.duplicate()), 0, true, _player_id)
+
+
 func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: Callable) -> void:
+	if summary.get("mode") == "boss" or summary.has("raid_battle_id"):
+		if stage_id != "" or summary.get("mode") != "boss":
+			done.call({ "error": "bad_request" })
+		else:
+			_report_raid(victory, summary, done)
+		return
 	if _battle_id == "":
 		GameLog.warn(TAG, "전투 시작을 서버에 알리지 못해 결과를 보낼 수 없음 (stage %s)" % stage_id)
-		done.call({ "error": Backend.ERR_OFFLINE })
+		done.call({ "error": Backend.ERR_OFFLINE, "pending": false })
 		return
 	var body := { "battle_id": _battle_id, "victory": victory, "survived_sec": float(summary.get("survived_sec", 0.0)),
 			"kills": int(summary.get("kills", 0)), "gold_earned": int(summary.get("gold_earned", 0)), "circle_ratio": float(summary.get("circle_ratio", 0.0)),
 			"request_id": _new_request_id() }
 	_battle_id = ""
 	_send(HTTPClient.METHOD_POST, "/v1/battle/report", body, func(r: Dictionary) -> void:
-		if str(r.get("error", "")) == Backend.ERR_OFFLINE:
+		var queued := str(r.get("error", "")) == Backend.ERR_OFFLINE
+		if queued:
 			_pending_reports.append(body)
 			_save_session()
 		_on_report(r)
-		done.call({ "error": str(r.get("error", "")), "stars": int(r.get("stars", 0)), "first_clear": bool(r.get("first_clear", false)),
-				"reward": int(r.get("reward", 0)), "next": str(r.get("next", "")) }))
+		done.call({ "error": str(r.get("error", "")), "pending": queued, "stars": int(r.get("stars", 0)), "first_clear": bool(r.get("first_clear", false)),
+				"reward": int(r.get("reward", 0)), "next": str(r.get("next", "")), "ad_offer": AdRewardRules.clean_offer(r.get("ad_offer")) }))
+
+
+## 광고 보상 받기 (POST /v1/battle/ad_bonus). 보내기 전에 세션에 적어 두고, 답이 오면(받음 · 거절) 지운다. 끊기면 남겨 sync 때 같은 request_id 로
+func claim_ad_bonus(offer_id: String, done: Callable) -> void:
+	var body := { "battle_id": offer_id, "request_id": _new_request_id() }
+	_pending_ads.append(body)
+	_save_session()
+	_send_ad_claim(body, done)
+
+
+func _send_ad_claim(body: Dictionary, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/battle/ad_bonus", body, func(r: Dictionary) -> void:
+		var error := str(r.get("error", ""))
+		if error != Backend.ERR_OFFLINE and error != "account_changed":
+			_pending_ads.erase(body)
+			_save_session()
+		done.call({ "error": error, "bonus": int(r.get("bonus", 0)), "mult": int(r.get("mult", 0)) }), 0, true, _player_id)
+
+
+func pending_ad_claims() -> int:
+	return _pending_ads.size()
 
 
 func pending_reports() -> int:
-	return _pending_reports.size()
+	return _pending_reports.size() + int(raid_pending())
 
 
 func _on_report(r: Dictionary) -> void:
@@ -114,6 +252,10 @@ func sync(done: Callable) -> void:
 	_send(HTTPClient.METHOD_GET, "/v1/state", {}, func(r: Dictionary) -> void:
 		if bool(r["ok"]):
 			_flush_reports()
+			_flush_ad_claims()
+			if raid_pending():
+				_flush_raid(func(result: Dictionary) -> void: done.call({ "error": str(result.get("error", "")) }))
+				return
 		done.call({ "error": str(r.get("error", "")) }))
 
 
@@ -128,6 +270,17 @@ func _flush_reports() -> void:
 			_on_report(r))
 
 
+## 밀린 광고 보상 요청을 같은 request_id 로 (서버가 두 번 주지 않는다). 전투 결과보다 늦게 도착하면 서버가 not_reported 로 거절 → 다음 sync 때 다시
+func _flush_ad_claims() -> void:
+	for body: Variant in _pending_ads.duplicate():
+		_send(HTTPClient.METHOD_POST, "/v1/battle/ad_bonus", body, func(r: Dictionary) -> void:
+			var error := str(r.get("error", ""))
+			if error == Backend.ERR_OFFLINE or error == "account_changed" or error == "not_reported":
+				return
+			_pending_ads.erase(body)
+			_save_session(), 0, true, _player_id)
+
+
 func delete_account(done: Callable) -> void:
 	_send(HTTPClient.METHOD_DELETE, "/v1/account", { "confirm": "DELETE" }, func(r: Dictionary) -> void:
 		if bool(r["ok"]):
@@ -135,14 +288,16 @@ func delete_account(done: Callable) -> void:
 			_player_id = ""
 			_battle_id = ""
 			_pending_reports.clear()
+			_pending_ads.clear()
+			_clear_raid()
 			_save_session()
 			Profile.wipe()
-		done.call({ "error": str(r.get("error", "")) }))
+		done.call({ "error": str(r.get("error", "")) }), 0, true, _player_id)
 
 
 func account_info(done: Callable) -> void:
 	_send(HTTPClient.METHOD_GET, "/v1/account", {}, func(r: Dictionary) -> void:
-		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }))
+		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }), 0, true, _player_id)
 
 
 ## 서버가 준 일회용 값 → 기기의 로그인 창 → 서버에 토큰.
@@ -250,6 +405,8 @@ func _adopt(r: Dictionary) -> void:
 	_player_id = str(r.get("player_id", ""))
 	_battle_id = ""
 	_pending_reports.clear()
+	_pending_ads.clear()
+	_clear_raid()
 	_save_session()
 	Profile.wipe()
 	_loadout_known = ""
@@ -359,6 +516,20 @@ func redeem_invite(code: String, done: Callable) -> void:
 		done.call({ "error": str(r.get("error", "")), "inviter": str(r.get("inviter", "")) }))
 
 
+func redeem_coupon(code: String, done: Callable) -> void:
+	var slot := _player_id + "|" + code
+	var request_id: String = _coupon_requests.get(slot, _new_request_id())
+	_coupon_requests[slot] = request_id
+	_send(HTTPClient.METHOD_POST, "/v1/coupon/redeem", { "code": code, "request_id": request_id }, func(r: Dictionary) -> void:
+		var error := str(r.get("error", ""))
+		if error != Backend.ERR_OFFLINE:
+			_coupon_requests.erase(slot)
+		var reward: Dictionary = r.get("reward") if r.get("reward") is Dictionary else {}
+		done.call({ "error": error, "code": str(r.get("code", code)), "mail_id": int(r.get("mail_id", 0)),
+				"reward": { "coins": int(reward.get("coins", 0)), "gems": int(reward.get("gems", 0)),
+					"tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")) } }))
+
+
 ## "2026-12-14T03:00:00.000Z" → 유닉스 초 (못 읽으면 0)
 static func unix_of(iso: String) -> int:
 	if iso.length() < 19:
@@ -366,18 +537,37 @@ static func unix_of(iso: String) -> int:
 	return int(Time.get_unix_time_from_datetime_string(iso.substr(0, 19)))
 
 
-func ranking(board: String, done: Callable) -> void:
-	_send(HTTPClient.METHOD_GET, "/v1/ranking?board=%s&limit=50" % board.uri_encode(), {}, func(r: Dictionary) -> void:
-		var top: Array[Dictionary] = []
-		for raw: Variant in r.get("top", []):
-			var row: Dictionary = raw
-			top.append({ "rank": int(row.get("rank", 0)), "nickname": str(row.get("nickname", "")), "score": float(row.get("score", 0.0)), "me": bool(row.get("me", false)) })
-		done.call({ "error": str(r.get("error", "")), "top": top, "me": r.get("me") if r.get("me") is Dictionary else null }))
+func ranking(board: String, period: String, done: Callable) -> void:
+	var path := "/v1/ranking?board=%s&period=%s&limit=%d" % [board.uri_encode(), period.uri_encode(), int(GameDB.bal("ranking.rows", 50))]
+	_send(HTTPClient.METHOD_GET, path, {}, func(r: Dictionary) -> void:
+		var me: Variant = null
+		if r.get("me") is Dictionary:
+			me = _rank_line(r["me"])
+		if me is Dictionary and bool((r["me"] as Dictionary).get("hidden", false)):
+			(me as Dictionary)["hidden"] = true
+		done.call({ "error": str(r.get("error", "")), "board": str(r.get("board", "")), "total": int(r.get("total", 0)), "ends_in": int(r.get("ends_in", 0)),
+				"top": _rank_lines(r.get("top", [])), "me": me, "around": _rank_lines(r.get("around", [])) }))
+
+
+## 서버 줄을 정해진 모양으로 (모르는 용사 id 는 빈칸 → 화면이 기본 얼굴)
+static func _rank_line(row: Dictionary) -> Dictionary:
+	var hero := str(row.get("class_id", ""))
+	return { "rank": int(row.get("rank", 0)), "nickname": str(row.get("nickname", "")), "score": float(row.get("score", 0.0)),
+			"tiebreak": float(row.get("tiebreak", 0.0)), "class_id": hero if GameDB.classes.has(hero) else "", "me": bool(row.get("me", false)) }
+
+
+static func _rank_lines(raw: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if raw is Array:
+		for row: Variant in raw:
+			if row is Dictionary:
+				out.append(_rank_line(row))
+	return out
 
 
 func set_nickname(name_text: String, done: Callable) -> void:
 	_send(HTTPClient.METHOD_PUT, "/v1/profile", { "nickname": name_text }, func(r: Dictionary) -> void:
-		done.call({ "error": str(r.get("error", "")) }))
+		done.call({ "error": str(r.get("error", "")) }), 0, true, _player_id)
 
 
 ## 바꾸는 요청: request_id 를 한 번 만들어 다시 보낼 때도 같은 것을 쓴다
@@ -391,23 +581,26 @@ func _new_request_id() -> String:
 	return Crypto.new().generate_random_bytes(16).hex_encode()
 
 
-func _send(method: int, path: String, body: Dictionary, done: Callable, attempt: int = 0, authed: bool = true) -> void:
+func _send(method: int, path: String, body: Dictionary, done: Callable, attempt: int = 0, authed: bool = true, request_owner := "") -> void:
+	if request_owner != "" and _player_id != request_owner:
+		done.call({ "ok": false, "error": "account_changed" })
+		return
 	if authed and _token == "":
-		_login_then(func() -> void: _send(method, path, body, done, attempt, authed), done)
+		_login_then(func() -> void: _send(method, path, body, done, attempt, authed, request_owner), done)
 		return
 	var req := HTTPRequest.new()
 	req.timeout = float(GameDB.bal("backend.timeout_sec", 10.0))
 	add_child(req)
 	req.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, raw: PackedByteArray) -> void:
 		req.queue_free()
-		_on_reply(result, code, raw, [method, path, body, done, attempt, authed]))
+		_on_reply(result, code, raw, [method, path, body, done, attempt, authed, request_owner]))
 	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
 	if authed:
 		headers.append("Authorization: Bearer " + _token)
 	var payload := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
 	if req.request(base_url + path, headers, method, payload) != OK:
 		req.queue_free()
-		_retry_or_fail([method, path, body, done, attempt, authed])
+		_retry_or_fail([method, path, body, done, attempt, authed, request_owner])
 
 
 ## 다시 보내 볼 실패인가: 끊김 · 서버 5xx. 501 = 서버에 아직 없는 기능 (스토어 결제 · 로그인 설정 전) 은 다시 보내도 같으니 아니다
@@ -416,17 +609,21 @@ static func transient(result: int, code: int) -> bool:
 
 
 func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void:
+	var done: Callable = job[3]
+	var request_owner := str(job[6])
+	if request_owner != "" and _player_id != request_owner:
+		done.call({ "ok": false, "error": "account_changed" })
+		return
 	if transient(result, code):
 		GameLog.warn(TAG, "%s 실패 (result %d, http %d) — 시도 %d" % [str(job[1]), result, code, int(job[4]) + 1])
 		_retry_or_fail(job)
 		return
 	var parsed: Variant = JSON.parse_string(raw.get_string_from_utf8())
 	var reply: Dictionary = parsed if parsed is Dictionary else {}
-	var done: Callable = job[3]
 	if code == 401 and bool(job[5]) and int(job[4]) == 0:
 		_token = ""
 		_save_session()
-		_send(int(job[0]), str(job[1]), job[2], done, 1, true)
+		_send(int(job[0]), str(job[1]), job[2], done, 1, true, request_owner)
 		return
 	if code >= 400:
 		done.call({ "ok": false, "error": str(reply.get("error", "server")) })
@@ -462,7 +659,7 @@ func _process(delta: float) -> void:
 	for wait: Array in due:
 		_retries.erase(wait)
 		var job: Array = wait[1]
-		_send(int(job[0]), str(job[1]), job[2], job[3], int(job[4]) + 1, bool(job[5]))
+		_send(int(job[0]), str(job[1]), job[2], job[3], int(job[4]) + 1, bool(job[5]), str(job[6]))
 
 
 ## 토큰이 없으면 게스트 로그인 (기기 id). 기다리던 요청들은 로그인이 끝나면 이어 간다
@@ -480,9 +677,10 @@ func _login_then(next: Callable, fail: Callable) -> void:
 			_token = str(r.get("token", ""))
 			var before := _player_id
 			_player_id = str(r.get("player_id", ""))
-			_save_session()
 			if before != "" and before != _player_id:
 				_lost_account(r)
+			else:
+				_save_session()
 		for pair: Array in waiting:
 			if _token != "":
 				(pair[0] as Callable).call()
@@ -495,6 +693,8 @@ func _lost_account(r: Dictionary) -> void:
 	GameLog.info(TAG, "이 기기의 계정이 바뀜 (다른 기기로 옮겨졌거나 지워짐) → 새 게스트")
 	_battle_id = ""
 	_pending_reports.clear()
+	_pending_ads.clear()
+	_clear_raid()
 	_save_session()
 	Profile.wipe()
 	_loadout_known = ""
@@ -532,5 +732,10 @@ func _push_loadout(delta: float) -> void:
 			_loadout_known = digest)
 
 
-func _save_session() -> void:
-	JsonIO.write(session_path, { "device_id": _device_id, "token": _token, "player_id": _player_id, "pending_reports": _pending_reports }, false)
+func _save_session() -> bool:
+	var data := { "device_id": _device_id, "token": _token, "player_id": _player_id, "pending_reports": _pending_reports, "pending_ads": _pending_ads,
+			"raid_owner": _player_id, "raid_start": _raid_start, "raid_report": _raid_report }
+	var tmp := session_path + ".tmp"
+	if JsonIO.write(tmp, data, false) != "" or not JsonIO.read(tmp)["data"] is Dictionary:
+		return false
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(session_path)) == OK

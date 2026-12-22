@@ -59,7 +59,8 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | ★ `POST /shop/buy` | `{ item_id, store, receipt? }` (store = test · google · apple) | `{ item_id }` |
 | ★ `POST /enhance` | `{ pool, item }` | `{ level }` |
 | `POST /battle/start` | `{ stage_id, mode? }` (mode = `endless` 면 무한 모드: 1-10 을 깨야, `locked`) | `{ battle_id }` |
-| ★ `POST /battle/report` | `{ battle_id, victory, survived_sec, kills, gold_earned, circle_ratio }` | `{ stars, first_clear, reward, next }` |
+| ★ `POST /battle/report` | `{ battle_id, victory, survived_sec, kills, gold_earned, circle_ratio }` | `{ stars, first_clear, reward, next, ad_offer? }` — `ad_offer = { id, base, mult }` 광고 보상 제안 (docs/ADS.md, 없으면 빠짐) |
+| ★ `POST /battle/ad_bonus` | `{ battle_id }` | `{ bonus, mult }` — 광고를 끝까지 본 뒤 그 판에 한 번 base × (mult − 1) 코인 (`claimed` · `limit` · `not_reported` · `not_found`). 하루 수 = `ad_reward.daily_limit` (서버 날짜) |
 | ★ `POST /story/chest` | `{ chapter_id, index }` | `{ coins }` |
 | ★ `POST /daily/claim` | `{ mission_id }` | `{ coins, gems, tickets }` — 오늘 진행이 goal 이상 (`not_done` · `already`). 진행은 서버가 행동을 받아들일 때 센다 (뽑기 · 강화 · 전투 결과 · 출석) |
 | ★ `POST /daily/chest` | `{ index }` | `{ coins, gems, tickets }` — 오늘 받은 미션 점수 합 ≥ `missions.chests[index].points` (`locked` · `already`) |
@@ -71,9 +72,16 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | ★ `POST /mail/claim_all` | — | `{ count, coins, gems, tickets, items }` |
 | `GET /invite` | — | `{ code, friends, list, redeemed, can_redeem, redeem_until, max_friends, invitee, inviter, milestones: [{ friends, …보상, sent }] }` |
 | ★ `POST /invite/redeem` | `{ code }` | `{ inviter }` — 두 사람에게 보상 우편, 초대한 사람의 누적 단계 우편 (`not_found` · `self` · `already` · `expired` · `device_used`) |
+| ★ `POST /coupon/redeem` | `{ code }` | `{ code, reward: { coins, gems, tickets, items }, mail_id }` — 보상은 우편 한 통 (아래 "쿠폰"). `format` · `not_found` · `already` · `closed` · `not_started` · `expired` · `sold_out` · `too_many_tries` |
+| `POST /admin/coupons` | (x-admin-key) `{ code?, count?, prefix?, coins, gems, tickets, items, starts_at, ends_at, max_uses?, note? }` | `{ coupons: [...] }` — code 를 주면 그 코드 하나, 비우면 `count` 개를 무작위로 (`PREFIX-XXXX-XXXX-XXXX`). 같은 코드 `exists` |
+| `GET /admin/coupons` | (x-admin-key) | `{ coupons: [{ code, …보상, starts_at, ends_at, max_uses, uses, accounts, active, status, note }] }` — status = `live` · `scheduled` · `ended` · `sold_out` · `off` |
+| `POST /admin/coupons/update` | (x-admin-key) `{ code, active?, starts_at?, ends_at?, max_uses?, note? }` | `{ coupon }` — 끄기 · 켜기 · 기간 · 수량 · 메모 (보상은 바꾸지 않는다) |
 | `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
-| `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` |
-| `GET /ranking?board=stars\|survival\|endless_best&limit=` | — | `{ top: [{ rank, nickname, score, me }], me: { rank, score } \| null }` |
+| `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` — 닉네임 금칙어(`balance.json nickname`)는 400 `nickname_banned` |
+| `GET /ranking?board=boss\|endless\|stars&period=week\|all&limit=` | — | `{ board, total, ends_in, top: [{ rank, nickname, score, tiebreak, class_id, me }], me: { …, hidden? } \| null, around, last_week }` — last_week = 이번 주 판에서 지난주 정산의 내 자리 { rank, total, tier, mailed } \| null, 보스 score = 경과 ms, 이번 주 = 서버 날짜 월요일 0시부터, 내가 limit 밖이면 around = 앞뒤 2명씩 (docs/RANKING.md). 옛 `board=endless_best` 도 받음 |
+| `GET /admin/ranking?board=&period=` | (x-admin-key) | `{ board, previous_best, rows: [{ …줄, player_id, hidden, suspicious, updated_at }] }` — 위 100명 (숨긴 사람 포함), suspicious = 지난주 1위보다 크게 앞섬 |
+| `POST /admin/ranking/hide` | (x-admin-key) `{ player_id, hidden }` | `{ player_id, hidden }` — 모든 순위에서 빼기 · 되돌리기 (기록은 남는다) |
+| `POST /admin/ranking/settle` | (x-admin-key) | `{ settled: [{ board, kind, week, total, rewarded }], recent: [...] }` — 밀린 주간 랭킹 보상 정산을 지금 (보통은 월요일 0시 뒤 첫 요청이 한다, 판마다 한 번 · docs/RANKING.md 6장) |
 | `DELETE /account` | `{ confirm: "DELETE" }` | `{ deleted }` — 플레이어와 지갑 · 보유 · 기록 · 장부 · 구매 기록 · 로그인 연결 · 인계 코드를 모두 지운다 (스토어 정책) |
 | `GET /account` | — | `{ account: { player_id, guest, providers, transfer_code, available, merge_ready_at } }` — 계정 잇기 (아래 "계정") |
 | `POST /account/nonce` | — | `{ nonce }` — 로그인 요청에 붙이는 일회용 값 (`account.nonce_minutes` 동안 한 번) |
@@ -99,13 +107,31 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 401 | `bad_login` · `login_expired` | 로그인 토큰이 틀렸거나(서명 · 발급자 · 받는 쪽 · nonce) 오래됨 |
 | 403 | `test_purchase_off` · `test_login_off` | 테스트 결제 · 가짜 로그인을 끈 서버 |
 | 404 | `not_found` | 모르는 상품 · 전투 · 인계 코드 · 연결 안 된 로그인 |
-| 409 | `short` · `sold_out` · `locked` · `max` · `dupes` · `already` · `not_done` · `closed` · `expired` · `self` · `device_used` · `receipt_used` · `already_reported` · `request_reused` | 규칙상 안 됨 (아무것도 안 바뀜) |
+| 400 | `format` | 쿠폰 코드 모양이 틀림 (영문 · 숫자 · 하이픈, 하이픈 빼고 `coupon.min_length` 글자 이상 · `coupon.max_length` 글자 이하) |
+| 409 | `short` · `sold_out` · `locked` · `max` · `dupes` · `already` · `not_done` · `closed` · `expired` · `not_started` · `self` · `device_used` · `receipt_used` · `already_reported` · `request_reused` · `claimed` · `limit` · `not_reported` | 규칙상 안 됨 (아무것도 안 바뀜) |
+| 409 | `exists` | 운영자: 같은 쿠폰 코드가 이미 있음 |
 | 409 | `provider_taken` · `ticket_expired` · `merge_locked` · `must_merge` · `not_guest` · `last_login` · `busy` | 계정 잇기 규칙상 안 됨 (아무것도 안 바뀜, 대기표는 남아 다른 것을 고를 수 있다) |
 | 422 | `implausible` | 전투 보고가 말이 안 됨 |
-| 429 | `rate_limited` · `too_many_tries` | IP 하나가 너무 몰아침 · 인계 코드를 너무 많이 틀림 |
+| 429 | `rate_limited` · `too_many_tries` | IP 하나가 너무 몰아침 · 인계 코드 · 쿠폰 코드를 너무 많이 틀림 |
 | 501 | `store_unavailable` · `login_unavailable` | 스토어 결제 확인 · 그 로그인(aud 설정)을 아직 안 붙임 — 게임은 다시 보내지 않는다 |
 | 503 | `login_unavailable` | Apple · Google 공개 키를 받지 못함 (잠깐 뒤 다시) |
 | 500 | `server` | 서버 문제 (게임은 같은 request_id 로 다시) |
+
+### 쿠폰
+
+- **어디에**: 쿠폰과 보상은 서버 DB(`coupons` · `coupon_redemptions`, 012)에만 있다. 게임 파일에는 코드가 없고, local 모드는 등록하지 않는다 (`offline` → "서버에 연결하면…").
+- **사전예약 `5MIN-HEROES`** (웹사이트에 공개한 코드): 마이그레이션 013 이 배포 때 만든다 — **보석 300 + 용사 소환권 1장** (사용자 결정 2026-12-20), 배포 때부터 **2027-12-31 23:59 (KST)** 까지, 수량 제한 없음. 운영자가 먼저 같은 코드를 만들어 두었으면 그대로 둔다.
+- **만들기**: 운영 대시보드 `/admin` 의 「쿠폰」 칸 (만들기 · 목록 · 끄기/켜기) 또는 `POST /v1/admin/coupons`. 예:
+  `curl -X POST https://api.5defense.com/v1/admin/coupons -H "x-admin-key: $ADMIN_KEY" -H "content-type: application/json" -d '{"code":"NEWYEAR-2027","gems":100,"tickets":"weapon:1","starts_at":"2027-01-01T00:00:00+09:00","ends_at":"2027-01-08T00:00:00+09:00","note":"새해"}'`
+  기간 · 수량 · 메모 · 켜기/끄기만 바꾸기: `POST /v1/admin/coupons/update` (예: `-d '{"code":"5MIN-HEROES","ends_at":"2027-06-30T23:59:59+09:00"}'`).
+  보상은 만든 뒤 바꾸지 않는다 (먼저 받은 사람과 달라지지 않게) — 틀렸으면 끄고 새 코드로. 보상 칸은 우편과 같다: 코인 · 보석 · 뽑기권 `pool:장수` · 물건 `pool:id`, 하나는 있어야 한다.
+- **코드 모양**: 사람이 옮겨 적으니 너그럽게 받는다 — 전각 → 반각 · 여러 줄표(– — − ー) → `-` · 띄어쓰기와 보이지 않는 글자 빼기 · 대문자. **하이픈은 비교에서 뺀다** (`5MIN-HEROES` = `5minheroes`). 같은 규칙이 게임 `coupon_panel.gd normalize()` 와 서버 `coupon.ts normalizeCoupon()` 에 있다 (테스트가 같은 예를 쓴다).
+- **등록 규칙** (이 순서로, 걸리면 아무것도 안 바뀜): 모양 `format` → 없음 `not_found` → 이 계정이 이미 `already` → 운영자가 끔 `closed` → 시작 전 `not_started` → 끝남 `expired` → 수량 끝 `sold_out`. 쿠폰 줄을 잠그고(FOR UPDATE) 세므로 마지막 몇 장을 동시에 받아도 `max_uses` 를 넘지 않는다.
+- **다시 보내기**: `mutate` 틀이라 같은 request_id 는 처음 응답 그대로. 게임은 끊겨 결과를 모르면 그 코드의 request_id 를 기억했다가 다시 누를 때 같은 id 로 보낸다 → 응답을 잃어도 "이미 사용" 대신 성공을 다시 받는다 (`http_backend.gd redeem_coupon`).
+- **코드 맞히기**: 없는 코드 · 모양 틀림만 계정마다 센다 — `coupon.fail_burst` 번 뒤부터 `coupon.fail_refill_sec` 초에 한 번 (`too_many_tries`). 맞는 코드 · 이미 쓴 코드는 세지 않는다. 무작위 코드는 12글자(60비트, 헷갈리는 0 O 1 I 없음).
+- **계정 합치기 · 삭제**: 합치면 등록 기록이 본 계정으로 오고, 두 계정이 같은 쿠폰을 썼으면 게스트 쪽 안 받은 쿠폰 우편은 옮기지 않는다. 계정을 지워도 `uses` 는 줄지 않는다 (선착순 자리가 다시 생기지 않게).
+- **기록**: 등록 · 실패마다 서버 기록에 `{ coupon, result }` 한 줄 (플레이어 id 는 남기지 않는다 — 누가 썼는지는 `coupon_redemptions`).
+- **스토어 정책**: 무료 (결제 · 광고 시청 조건 없음) · 정해진 보상 (무작위 상자 아님 — 뽑기권은 주지만 쿠폰 자체는 확률이 아니다) → Google Play 결제 · 도박 정책에 걸리지 않는다. **iOS**: App Store 심사 지침 3.1.1 은 앱 자체 코드로 콘텐츠를 여는 것을 막는다 → iOS 빌드는 `coupon.ios_in_game = false` 이면 쿠폰 탭을 숨긴다 (사용자 결정 전까지 false).
 
 ### 계정 (계정 잇기 · 합치기)
 
@@ -165,6 +191,7 @@ Apple 은 아직: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (non
 | 앞 스테이지를 건너뛰어 첫 클리어 보상 | 서버가 스테이지 열림을 확인 (`locked`). 개발 서버만 `DEV_UNLOCK=1` 로 풀기 (게임의 개발자 모드와 짝) |
 | 초대 보상 되풀이 (계정을 지웠다 다시 만들기) | 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지 |
 | 운영자 API 남용 | `ADMIN_KEY` 헤더가 맞아야, 열쇠가 없으면 API 자체가 없다. 운영자 우편 글은 언어마다 200자까지 |
+| 쿠폰 되풀이 · 맞히기 | 계정마다 한 번 (`coupon_redemptions` 기본 키), 수량은 쿠폰 줄을 잠그고 센다, 없는 코드를 몰아 넣으면 `too_many_tries` (`coupon.fail_*`). 게스트를 새로 만들어 공개 쿠폰을 또 받을 수는 있다 — 그 계정에만 들어가고 합치기는 쿠폰마다 한 번으로 줄인다 |
 | 표가 끝없이 커짐 | 한 시간마다 정리: 30일 지난 요청 기록 · 만료 세션 · 로그인 일회용 값 · 합치기 대기표 · 7일 넘게 보고 없는 전투 (`cleanup`) |
 | 남의 로그인 토큰을 가져와 붙이기 | 토큰은 Apple · Google 의 공개 키로 서버가 직접 확인 (RS256 만 · iss · aud · exp), nonce 는 서버가 이 사람에게 준 일회용 값이어야 받는다 (`identity.ts`) |
 | 인계 코드 맞혀 보기 | 16자 = 80비트, 틀리기는 사람마다 · IP 마다 `account.transfer_tries` (게스트를 새로 만들어 가며 맞혀 보지 못하게) |
@@ -172,7 +199,7 @@ Apple 은 아직: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (non
 
 ## 6. DB 표 (`server/migrations/`)
 
-`players` · `devices` · `sessions` · `identities` · `transfer_codes` · `login_nonces` · `account_tickets` · `account_merges`(008) · `wallets` · `attendance`(002) · `daily_progress` · `daily_claims` · `daily_chests`(003, 14일 지나면 정리) · `event_progress` · `event_claims` · `event_login`(004) · `mails` · `mail_broadcasts` · `invites` · `invite_devices` · `invite_milestones` · `players.invite_code`(005) · `inventory`(보유 · 강화 단계 · 쓴 중복) · `gacha_state`(천장 · 무료 날 · 뽑기권) · `story_stars` · `story_chests` · `stats` · `purchases` · `perks` · `ledger` · `requests` · `battles` · `rankings`.
+`players` · `devices` · `sessions` · `identities` · `transfer_codes` · `login_nonces` · `account_tickets` · `account_merges`(008) · `wallets` · `attendance`(002) · `daily_progress` · `daily_claims` · `daily_chests`(003, 14일 지나면 정리) · `event_progress` · `event_claims` · `event_login`(004) · `mails` · `mail_broadcasts` · `invites` · `invite_devices` · `invite_milestones` · `players.invite_code`(005) · `coupons` · `coupon_redemptions`(012, 사전예약 쿠폰 013) · `inventory`(보유 · 강화 단계 · 쓴 중복) · `gacha_state`(천장 · 무료 날 · 뽑기권) · `story_stars` · `story_chests` · `stats` · `purchases` · `perks` · `ledger` · `requests` · `battles`(광고 보상 제안 · 받은 날 014, 무한 모드 출전 용사 015) · `rankings`(015: 동점 값 · 용사 · 주간 판, docs/RANKING.md) · `players.rank_hidden`(015, 운영자가 순위에서 뺌).
 스키마를 바꿀 때는 **새 파일** `002_….sql` 을 더한다 (이미 돈 서버에 들어간 파일은 고치지 않는다). 서버가 켜질 때 안 한 것만 차례로 한다.
 
 ## 7. 로컬 개발 · 검사
@@ -250,6 +277,9 @@ Host 5min
 | `balance` `account.*_audiences` | 비어 있어도 됨 (인계 코드 · test 만) | Apple 번들 id · Google 클라이언트 id (2단계) |
 | 게임 개발자 모드 | `dev_run` 실행에서만 | 출시 빌드는 늘 꺼짐 (따로 할 일 없음) |
 | 백업 cron · 복원 연습 | — | 켜 두고 한 번 복원해 본다 |
+| 사전예약 쿠폰 `5MIN-HEROES` | 마이그레이션 013 이 만든다 (보석 300 + 용사 소환권 1장, ~2027-12-31) | 쿠폰 코드를 배포하면 저절로 생긴다 → `/admin` 「쿠폰」 목록에 `5MIN-HEROES` 가 "받는 중" 인지 한 번 본다. 기간을 바꾸려면 `coupons/update` |
+| `balance` `coupon.ios_in_game` | `false` | iOS 심사 전에 결정 (3.1.1) |
+| 광고 보상 (`ad_reward`, docs/ADS.md) | 디버그 빌드는 가짜 광고 | 실제 광고 SDK · 광고 단위 · 서버 확인(SSV) 을 붙이기 전에는 출시 빌드에 단추가 없다 (가짜 광고는 디버그에서만). 잭팟 확률 공개 여부(`show_odds`) 결정 |
 
 ## 10. 다음 단계
 

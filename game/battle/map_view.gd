@@ -18,6 +18,9 @@ const DECAL_GROUPS: Array[String] = ["road", "meadow", "forest"]
 const DECAL_FRAME_SLOTS := 4
 const WATER_SHADER := "res://game/battle/water.gdshader"
 const PROP_SHADER := "res://game/battle/prop_billboard.gdshader"
+## 숲 소품의 용사 투시: 아래 그리기 → 덮개 (본 그리기의 next_pass 사슬, prop_billboard.gdshaderinc 맨 위)
+const PROP_UNDER_SHADER := "res://game/battle/prop_billboard_under.gdshader"
+const PROP_VEIL_SHADER := "res://game/battle/prop_billboard_veil.gdshader"
 const GROUND_SHADER := "res://game/battle/ground.gdshader"
 const SPRITE_DIR := "res://art/sprites/"
 const FOREST_SET := 0
@@ -31,11 +34,8 @@ const TREES: Array[int] = [0, 1, 2, 3]
 const BUSH := 4
 const ROCKS: Array[int] = [5, 6]
 const STUMP := 7
-## props_forest 프레임별 발밑 그림자 폭 (월드, 나무 4 · 덤불 · 바위 2 · 그루터기) · 앞뒤 납작한 정도 · 진하기 · 땅에서 띄움 · 이동 범위 밖 어디까지
+## props_forest 프레임별 발밑 그림자 폭 (월드, 나무 4 · 덤불 · 바위 2 · 그루터기) · 땅에서 띄움 · 이동 범위 밖 어디까지
 const PROP_SHADOWS: Array[float] = [2.6, 2.6, 2.4, 2.6, 1.7, 2.0, 2.0, 1.3]
-const SHADOW_DEPTH := 0.55
-const SHADOW_STRENGTH := 0.38
-const SHADOW_LIFT := 0.04
 const SHADOW_REACH := 4.0
 const GRASS: Array[int] = [0, 1]
 const FLOWERS: Array[int] = [2, 3, 4, 5, 7]
@@ -44,7 +44,7 @@ const REEDS := 8
 const LILY := 9
 const PEBBLES := 10
 const MUSHROOMS := 11
-const DETAIL_DENSITY := 0.3
+const DETAIL_DENSITY := 0.119
 const SCATTER_SEED := 20261210
 const PROP_GAP := 1.15
 const GROUND_CELL := 0.5
@@ -60,6 +60,7 @@ const GROUND_COLOR := Color(0.36, 0.62, 0.32)
 const OUTER_COLOR := Color(0.13, 0.33, 0.16)
 const ROAD_COLOR := Color(0.72, 0.6, 0.42)
 
+var _ground: GroundMesh
 var _layout: MapLayout
 var _rng := RandomNumberGenerator.new()
 ## 세트마다 { textures: Array[Texture2D], pixel: float }
@@ -76,25 +77,43 @@ var _plaza := Vector3.ZERO
 var _portals: Dictionary = {}
 var _gate_clearings: Array[Rect2] = []
 ## 소품 발밑 그림자 자리 (MultiMesh 하나로 그린다)
-var _shadows: Array[Transform3D] = []
+var _shadows := preload("res://game/battle/prop_shadows.gd").new()
+
+
+func camera_offset(base: Vector3) -> Vector3:
+	return Vector3(0.0, float(GameDB.bal("camera.height", base.y)), float(GameDB.bal("camera.back", base.z)))
 
 
 func build(layout: MapLayout) -> void:
+	build_floor(layout)
+	build_scenery()
+
+
+func build_floor(layout: MapLayout, sampled: GroundMesh = null) -> void:
+	_ground = sampled
 	_layout = layout
 	_rng.seed = SCATTER_SEED + (0 if layout.map_id == "forest_edge" else layout.map_id.hash())
 	var extent := extent_of(layout)
 	_build_blocked_grid(extent + Vector2(4, 4))
 	var terrain := _terrain_material()
-	var big := extent + Vector2(SKIRT, SKIRT)
-	for r: Rect2 in [Rect2(-big.x, -big.y, big.x * 2.0, SKIRT), Rect2(-big.x, extent.y, big.x * 2.0, SKIRT),
-			Rect2(-big.x, -extent.y, SKIRT, extent.y * 2.0), Rect2(extent.x, -extent.y, SKIRT, extent.y * 2.0)]:
+	for r: Rect2 in GroundMesh.skirt(extent,SKIRT):
 		_add_ground(r, terrain if terrain != null else _flat_material(OUTER_COLOR), SKIRT_CELL)
 	_add_ground(Rect2(-extent, extent * 2.0), terrain if terrain != null else _flat_material(GROUND_COLOR), GROUND_CELL)
+	if _ground.deferred:
+		_ground.assemble()
+	else:
+		_ground.finish(self)
 	if terrain == null:
 		_add_fallback_roads()
-	_add_river()
-	_add_ponds()
-	_add_bridges()
+
+
+func build_scenery() -> void:
+	var brush := preload("res://game/battle/field_scenery.gd").new()
+	while not brush.advance(self):
+		pass
+
+
+func _add_portals(layout: MapLayout) -> void:
 	for id: String in layout.gates:
 		var gate := PORTAL.new()
 		add_child(gate)
@@ -103,18 +122,6 @@ func build(layout: MapLayout) -> void:
 	if not _portals.is_empty():
 		Events.gate_warning.connect(_warn_gates)
 		Events.gate_spawned.connect(_flash_gate)
-	for s: Array in PROP_SETS:
-		_sets.append(_load_prop_set(s[0], s[1]))
-	if _has_set(FOREST_SET):
-		_plant_props(extent)
-	if _has_set(DETAIL_SET):
-		_plant_details()
-	_build_prop_meshes()
-	_build_prop_shadows()
-	if not layout.terrain.get("landmarks", []).is_empty():
-		var marks := preload("res://game/battle/stage_landmarks.gd").new()
-		add_child(marks)
-		marks.build(layout)
 
 
 ## 바닥 재질 섞기 재료: 이 맵의 스플랫 + 지형 세트. 하나라도 빠지거나 깨졌으면 null (도형으로 대신).
@@ -160,6 +167,7 @@ func _terrain_material() -> ShaderMaterial:
 		mat.set_shader_parameter("splat_" + "ab"[k], tex)
 	var ext := _vec2((splat as Dictionary).get("extent"), extent_of(_layout))
 	mat.set_shader_parameter("has_splat", true)
+	mat.set_meta(&"snowbound", _layout.snowbound())
 	mat.set_shader_parameter("splat_rect", Vector4(-ext.x, -ext.y, ext.x * 2.0, ext.y * 2.0))
 	mat.set_shader_parameter("outside_layer", maxi(0, names.find(str(cfg.get("outside", "")))))
 	mat.set_shader_parameter("layer_tile", tiles)
@@ -257,6 +265,7 @@ func _flat_material(color: Color) -> ShaderMaterial:
 	mat.shader = load(GROUND_SHADER) as Shader
 	mat.set_shader_parameter("has_splat", false)
 	mat.set_shader_parameter("base_color", color)
+	mat.set_shader_parameter("noise_lattice", NoiseLattice.texture())
 	return mat
 
 
@@ -267,28 +276,11 @@ static func _texture(path: String) -> Texture2D:
 
 
 ## 바닥 한 조각: rect 를 cell 격자로 나누고 언덕 높이(MapLayout.ground_height_at — 다리 밑은 강바닥 그대로)만큼 올린 메시. 재질은 월드 좌표로 입히므로 UV 가 필요 없다.
+## 바닥 한 판을 모은다 (조각마다 필요한 셰이더 사본으로, GroundMesh — build 가 다 모은 뒤 finish 로 노드를 붙인다)
 func _add_ground(rect: Rect2, mat: ShaderMaterial, cell: float) -> void:
-	var nx := maxi(1, int(ceil(rect.size.x / cell)))
-	var nz := maxi(1, int(ceil(rect.size.y / cell)))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz: int in nz + 1:
-		for ix: int in nx + 1:
-			var p := rect.position + rect.size * Vector2(float(ix) / nx, float(iz) / nz)
-			st.add_vertex(Vector3(p.x, _layout.ground_height_at(p) - 0.05, p.y))
-	for iz: int in nz:
-		for ix: int in nx:
-			var a := iz * (nx + 1) + ix
-			var b := a + 1
-			var c := a + nx + 1
-			var d := c + 1
-			for k: int in [a, b, c, b, d, c]:
-				st.add_index(k)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = mat
-	add_child(mi)
+	if _ground == null:
+		_ground = GroundMesh.new(_layout)
+	_ground.add(rect, mat, cell)
 
 
 func _add_fallback_roads() -> void:
@@ -359,10 +351,14 @@ func _pond_shore(c: Vector4, angle: float) -> Vector2:
 	return Vector2(c.x, c.y) + Vector2.from_angle(angle) * c.z * bank
 
 
+## 먼 쪽 물이 앞쪽의 반투명 세계수, 포탈과 결계를 덮지 않게 한다.
 func _add_water_mesh(st: SurfaceTool, pond := false) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(WATER_SHADER) as Shader
+	mat.render_priority = -15
 	mat.set_shader_parameter("pond", pond)
+	mat.set_shader_parameter("glacial", _layout.snowbound())
+	mat.set_shader_parameter("noise_lattice", NoiseLattice.texture())
 	var tones: Array = _layout.lighting.get("water", [])
 	if tones.size() >= 2:
 		mat.set_shader_parameter("shallow_color", Color(Color(str(tones[0])), 0.56))
@@ -496,24 +492,29 @@ func _plant(p: Vector2, frame: int, size: float) -> bool:
 				frame = BUSH
 				size *= 0.75
 				break
-	_add_instance(FOREST_SET, frame, Vector3(p.x, _layout.height_at(p) - 0.05, p.y), size)
+	var tall := frame in TREES
+	var rise := _layout.ground_height_at(p)
+	if tall:
+		size *= 0.92 + 0.16 * sin(p.x * 2.3 + p.y * 4.17)
+	_add_instance(FOREST_SET, frame, Vector3(p.x, rise - 0.07 * size, p.y), size)
 	if inside_view(p):
-		_shadows.append(Transform3D(Basis.from_scale(Vector3.ONE * size * float(PROP_SHADOWS[frame])), Vector3(p.x, _layout.height_at(p) + SHADOW_LIFT, p.y)))
+		_shadows.add(_layout, p, rise, size * PROP_SHADOWS[frame], 1.0 if tall else 0.0)
 	return true
 
 
 func _add_instance(set_index: int, frame: int, pos: Vector3, size: float) -> void:
 	var flip := -1.0 if _rng.randf() < 0.5 else 1.0
+	var span := 1.0 + 0.115 * sin(pos.x * 7.23 + pos.z * 2.17)
 	var key := Vector2i(set_index, frame)
 	if not _instances.has(key):
 		_instances[key] = []
-	(_instances[key] as Array).append(Transform3D(Basis.from_scale(Vector3(size * flip, size, size)), pos))
+	(_instances[key] as Array).append(Transform3D(Basis.from_scale(Vector3(size * flip * span, size, size)), pos))
 
 
 ## 들판에 풀·꽃 (꽃은 노이즈로 군락을 이룸), 숲 바닥에 고사리·버섯, 길가에 자갈, 강가·연못가에 갈대, 연못에 연잎.
 func _plant_details() -> void:
 	_flower_noise.seed = _rng.seed
-	_flower_noise.frequency = 0.08
+	_flower_noise.frequency = 0.115
 	var bounds := _layout.move_bounds().grow(1.0)
 	var count := int(bounds.get_area() * DETAIL_DENSITY)
 	var forests := _layout.circles("forests")
@@ -521,16 +522,20 @@ func _plant_details() -> void:
 		var p := bounds.position + Vector2(_rng.randf(), _rng.randf()) * bounds.size
 		if _is_blocked(p):
 			continue
-		var frame := GRASS[_rng.randi_range(0, 1)]
-		if _in_any(p, forests):
-			frame = FERN if _rng.randf() < 0.5 else (MUSHROOMS if _rng.randf() < 0.3 else GRASS[1])
-		elif _flower_noise.get_noise_2dv(p) > 0.25 and _rng.randf() < 0.7:
-			frame = FLOWERS[_rng.randi_range(0, FLOWERS.size() - 1)]
-		_add_detail(p, frame, _rng.randf_range(0.8, 1.25))
-	var river := _layout.river_path()
-	_line_details(river, _layout.river_width() * 0.5 + 0.15, 0.9, REEDS, 0.55)
+		var wet := _flower_noise.get_noise_2dv(p)
+		if wet > -0.36:
+			_tuft(p, _in_any(p, forests), wet > 0.18)
+	for c: Vector4 in forests:
+		for j: int in ceili(c.z * 2.2):
+			var p := Vector2(c.x, c.y) + Vector2.from_angle(_rng.randf() * TAU) * (c.z + 0.24)
+			if not _is_blocked(p):
+				_tuft(p, true, false)
+	for i: int in 17:
+		var p := Vector2(_plaza.x, _plaza.y) + Vector2.from_angle(TAU * (i + 0.35) / 17.0) * _rng.randf_range(5.3, 6.5)
+		if not _is_blocked(p):
+			_tuft(p, false, i % 3 != 0)
 	for path: PackedVector2Array in _layout.road_polylines():
-		_line_details(path, _layout.road_width * 0.5 + 0.35, 3.0, PEBBLES, 0.12)
+		_line_details(path, _layout.road_width * _layout.main_scale * 0.5 + 0.54, 3.0, PEBBLES, 0.12)
 	for c: Vector4 in _layout.circles("ponds"):
 		var steps := int(TAU * c.z / 0.9)
 		for k: int in steps:
@@ -540,13 +545,65 @@ func _plant_details() -> void:
 				_add_detail(bank, REEDS, _rng.randf_range(1.05, 1.65))
 				if _rng.randf() < 0.44:
 					_add_detail(bank + Vector2.from_angle(a) * 0.51, FERN, _rng.randf_range(0.9, 1.45))
+		if _layout.snowbound():
+			continue
 		for k: int in int(c.z * c.z * 0.6):
 			var r := c.z * 0.75 * sqrt(_rng.randf())
 			var a := _rng.randf() * TAU
 			var lily := Vector2(c.x, c.y) + Vector2(cos(a), sin(a)) * r
-			_add_instance(DETAIL_SET, LILY, Vector3(lily.x, WATER_Y + 0.03, lily.y), _rng.randf_range(0.8, 1.2))
-	_line_details(river, _layout.river_width() * 0.5 + 0.68, 1.3, FERN, 0.48)
-	_line_details(river, _layout.river_width() * 0.5 + 0.85, 1.1, PEBBLES, 0.39)
+			var size := _rng.randf_range(0.60, 1.29)
+			_add_instance(DETAIL_SET, LILY, Vector3(lily.x, WATER_Y + 0.03, lily.y), size)
+			_shadows.add(_layout, lily, WATER_Y, 1.11 * size, -0.5)
+	_river_reeds(_layout.river_path())
+
+
+## 한쪽씩 물길을 따라가며 갈대 군락 사이에 여백을 남긴다. 물속의 낮은 포기부터 둑 위의 잎까지 이어 준다.
+func _river_reeds(pts: PackedVector2Array) -> void:
+	var half := _layout.river_width() * 0.5
+	var fords := _layout.circles("fords")
+	for s: float in [-1.0, 1.0]:
+		var along := _rng.randf_range(0.0, 1.2)
+		for i: int in pts.size() - 1:
+			var seg := pts[i + 1] - pts[i]
+			var run := seg.length()
+			var tangent := seg.normalized()
+			var outward := Vector2(-tangent.y, tangent.x) * s
+			while along < run:
+				var base := pts[i] + tangent * along + outward * half
+				along += _rng.randf_range(1.14, 2.93)
+				if _in_any(base, fords):
+					continue
+				var size := _rng.randf_range(1.0, 1.98)
+				var clump := base + outward * _rng.randf_range(0.42, 1.09)
+				var spread := tangent * (1.0 if _rng.randf() < 0.5 else -1.0)
+				if _rng.randf() < 0.74:
+					_add_detail(clump, REEDS, size)
+					_add_detail(clump + spread * 0.46 - outward * 0.21, REEDS, size * 0.58)
+				else:
+					_add_detail(base + outward * 1.05, PEBBLES, size * 1.44)
+				var crest := base + outward * _rng.randf_range(1.21, 1.64)
+				_add_detail(crest - spread * 0.26, FERN, _rng.randf_range(0.86, 1.62))
+				_add_detail(crest + spread * 0.34, GRASS[_rng.randi_range(0, 1)], size * 0.82)
+			along -= run
+
+
+## 군락의 큰 포기 한쪽으로 낮은 잎과 같은 꽃이 이어지게 한다. 숲 가장자리의 양치류와 버섯은 키가 더 낮다.
+func _tuft(p: Vector2, shade: bool, blooms: bool) -> void:
+	var frame := GRASS[_rng.randi_range(0, 1)]
+	if shade:
+		frame = MUSHROOMS if _rng.randf() < 0.24 else FERN
+	elif blooms:
+		frame = FLOWERS[_rng.randi_range(0, FLOWERS.size() - 1)]
+	var size := _rng.randf_range(0.96, 1.42) if blooms or shade else _rng.randf_range(0.75, 1.19)
+	_add_detail(p, frame, size)
+	var angle := _rng.randf() * TAU
+	for j: int in (3 if blooms else 2):
+		angle += _rng.randf_range(1.32, 2.43)
+		var q := p + Vector2.from_angle(angle) * size * _rng.randf_range(0.42, 0.87)
+		if _is_blocked(q):
+			continue
+		var next := frame if j == 0 and blooms and not shade else GRASS[_rng.randi_range(0, 1)]
+		_add_detail(q, next, size * _rng.randf_range(0.48, 0.85))
 
 
 ## 선을 따라 양옆(offset)에 spacing 간격으로 chance 확률로 심는다.
@@ -564,8 +621,10 @@ func _line_details(pts: PackedVector2Array, offset: float, spacing: float, frame
 					_add_detail(base + side * s * (offset + _rng.randf_range(0.0, 0.4)), frame, _rng.randf_range(0.85, 1.25))
 
 
+## 광장과 다리 주변은 비워 두고 길이 갈라지는 곳에서는 자갈끼리 간격을 확보한다.
 func _add_detail(p: Vector2, frame: int, size: float) -> void:
-	if _plaza.z > 0.0 and p.distance_to(Vector2(_plaza.x, _plaza.y)) < _plaza.z + 0.2:
+	var delta := p - Vector2(_plaza.x, _plaza.y)
+	if _plaza.z > 0.0 and (delta.length() < _plaza.z + 0.58 or (absf(delta.x) < 3.65 and delta.y < 0.0 and delta.y > -6.0)):
 		return
 	for bridge: Dictionary in _layout.bridges():
 		var offset: Vector2 = p - bridge["center"]
@@ -573,7 +632,17 @@ func _add_detail(p: Vector2, frame: int, size: float) -> void:
 		var along := offset.dot(dir)
 		if absf(offset.cross(dir)) < _layout.road_width * _layout.main_scale * 0.5 + 0.68 and along > -float(bridge["back"]) - 0.4 and along < float(bridge["front"]) + 0.4:
 			return
-	_add_instance(DETAIL_SET, frame, Vector3(p.x, _layout.height_at(p) - 0.04, p.y), size)
+	var rise := _layout.ground_height_at(p)
+	if rise < WATER_Y and frame != REEDS:
+		return
+	if frame == PEBBLES:
+		for rock: Transform3D in _instances.get(Vector2i(DETAIL_SET, PEBBLES), []):
+			if p.distance_squared_to(Vector2(rock.origin.x, rock.origin.z)) < 1.85 * 1.85:
+				return
+		size *= 0.74
+	_add_instance(DETAIL_SET, frame, Vector3(p.x, rise - 0.024 * size, p.y), size)
+	if size > 0.67 and rise > WATER_Y:
+		_shadows.add(_layout, p, rise, 0.76 * size, -0.5)
 
 
 static func _in_any(p: Vector2, circles: Array[Vector4]) -> bool:
@@ -581,31 +650,6 @@ static func _in_any(p: Vector2, circles: Array[Vector4]) -> bool:
 		if p.distance_squared_to(Vector2(c.x, c.y)) < c.z * c.z:
 			return true
 	return false
-
-
-## 나무 · 바위 · 덤불 발밑 그림자: 납작한 타원 한 종류를 MultiMesh 로 (그리기 호출 1번). 빌보드 소품이 땅에 붙어 보이게 한다.
-func _build_prop_shadows() -> void:
-	if _shadows.is_empty():
-		return
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1.0, SHADOW_DEPTH)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = Visuals.shadow_texture()
-	mat.albedo_color = Color(0, 0, 0, SHADOW_STRENGTH)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.render_priority = -1
-	plane.material = mat
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = plane
-	mm.instance_count = _shadows.size()
-	for i: int in _shadows.size():
-		mm.set_instance_transform(i, _shadows[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
 
 
 ## 카메라가 닿는 범위(이동 범위 + 여유) 안인가 — 맵 밖 테두리 숲까지 그림자를 깔지는 않는다
@@ -620,6 +664,9 @@ func _build_prop_meshes() -> void:
 		var tex: Texture2D = set_def["textures"][key.y]
 		var sways: Array = PROP_SETS[key.x][2]
 		var quad := QuadMesh.new()
+		if key.x == FOREST_SET and key.y in TREES:
+			quad.subdivide_width = 1
+			quad.subdivide_depth = 2
 		quad.size = Vector2(tex.get_width(), tex.get_height()) * float(set_def["pixel"])
 		quad.center_offset = Vector3(0, quad.size.y * 0.5, 0)
 		var mat := ShaderMaterial.new()
@@ -631,6 +678,21 @@ func _build_prop_meshes() -> void:
 		mat.set_shader_parameter("saturation", float(GameDB.bal("visual.prop_saturation", 1.0)))
 		mat.set_shader_parameter("leaf", _layout.tone("leaf", Color("81ba56")))
 		mat.set_shader_parameter("exposure", clampf(float(_layout.lighting.get("power", 1.0)), 0.48, 1.0))
+		mat.set_shader_parameter("pull", maxf(0.0, float(GameDB.bal("visual.billboard_pull", 0.0))))
+		mat.set_shader_parameter("can_reveal", key.x == FOREST_SET)
+		mat.set_shader_parameter("crown", key.x == FOREST_SET and key.y in TREES)
+		mat.set_shader_parameter("frost", _layout.snowbound())
+		mat.set_shader_parameter("lily", key.x == DETAIL_SET and key.y == LILY)
+		mat.set_shader_parameter("quad_size", maxf(quad.size.x, quad.size.y))
+		if key.x == FOREST_SET:
+			var under := mat.duplicate() as ShaderMaterial
+			under.shader = load(PROP_UNDER_SHADER) as Shader
+			under.render_priority = Visuals.HERO_UNDER_PRIORITY
+			var veil := mat.duplicate() as ShaderMaterial
+			veil.shader = load(PROP_VEIL_SHADER) as Shader
+			veil.render_priority = Visuals.HERO_VEIL_PRIORITY
+			under.next_pass = veil
+			mat.next_pass = under
 		quad.material = mat
 		var list: Array = _instances[key]
 		var mm := MultiMesh.new()
@@ -643,26 +705,6 @@ func _build_prop_meshes() -> void:
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
-		if key.x == FOREST_SET:
-			_add_prop_shadows(list, quad.size.x)
-
-
-## 나무·바위 발밑 그림자: 소품과 같은 위치에 납작한 그림자 판을 한 번에 (MultiMesh).
-func _add_prop_shadows(transforms: Array, width: float) -> void:
-	var shadow := Visuals.blob_shadow(width * 0.75, width * 0.4, 0.4)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = shadow.mesh
-	mm.instance_count = transforms.size()
-	for i: int in transforms.size():
-		var placed: Transform3D = transforms[i]
-		var s := absf(placed.basis.x.x)
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, 1.0, s)), placed.origin + Vector3(0.15 * s, 0.07, 0.1 * s)))
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
-	shadow.free()
 
 
 ## 소품을 심으면 안 되는 곳을 BLOCK_CELL 격자에 한 번 칠해 둔다: 길(관문 밖까지 연장), 강, 연못, 광장.
@@ -680,8 +722,16 @@ func _build_blocked_grid(half: Vector2) -> void:
 		_paint_line(PackedVector2Array([gate, gate + Vector2.DOWN * 1.5]), 3.1)
 		_gate_clearings.append(Rect2(gate - Vector2(3.55, 0.5), Vector2(7.1, 7.2)))
 	_paint_line(_layout.river_path(), _layout.river_width() * 0.5 + 0.4)
+	for c: Vector4 in _layout.circles("clearings"):
+		var center := Vector2(c.x, c.y)
+		_paint_line(PackedVector2Array([center, center]), c.z)
 	for at: Vector2 in MapLayout.points(_layout.terrain.get("landmarks", [])):
 		_paint_line(PackedVector2Array([at, at]), MapLayout.LANDMARK_CLEAR)
+	for area: Vector3 in MapLayout.PASS_TERRAIN.footprints(_layout.terrain):
+		var at := Vector2(area.x,area.y)
+		_paint_line(PackedVector2Array([at,at+Vector2.DOWN*1.18]),area.z+0.46)
+	for ridge: Array in _layout.terrain.get("winter",{}).get("ridges",[]):
+		_paint_line(PackedVector2Array([Vector2(ridge[0],ridge[1]),Vector2(ridge[2],ridge[3])]),float(ridge[4])*0.91)
 	for c: Vector4 in _layout.circles("ponds"):
 		_paint_line(PackedVector2Array([Vector2(c.x, c.y), Vector2(c.x, c.y)]), c.z + 0.5)
 	var plaza: Variant = _layout.terrain.get("plaza")

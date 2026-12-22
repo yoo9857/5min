@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0vqk88f2isi8"
-path="res://.godot/imported/glove.png-0b9e88889d89a590b7328262651010e4.ctex"
+path.bptc="res://.godot/imported/glove.png-0b9e88889d89a590b7328262651010e4.bptc.ctex"
+path.astc="res://.godot/imported/glove.png-0b9e88889d89a590b7328262651010e4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/priest/glove.png"
-dest_files=["res://.godot/imported/glove.png-0b9e88889d89a590b7328262651010e4.ctex"]
+dest_files=["res://.godot/imported/glove.png-0b9e88889d89a590b7328262651010e4.bptc.ctex", "res://.godot/imported/glove.png-0b9e88889d89a590b7328262651010e4.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

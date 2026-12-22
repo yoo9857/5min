@@ -28,6 +28,24 @@ def wait_health(url: str, seconds: float) -> bool:
 	return False
 
 
+ADMIN_KEY = "e2e-admin-key"
+
+
+def admin(url: str, path: str, payload: dict) -> dict:
+	req = urllib.request.Request(url + path, data=json.dumps(payload).encode(), method="POST",
+								 headers={"content-type": "application/json", "x-admin-key": ADMIN_KEY})
+	with urllib.request.urlopen(req, timeout=5) as r:
+		return json.loads(r.read())
+
+
+def make_coupons(url: str) -> None:
+	"""tests/server_e2e.gd 가 등록해 보는 쿠폰 (운영자 API 로, 진짜 운영과 같은 길). 5MIN-HEROES 는 마이그레이션 013 이 이미 만든다"""
+	now = datetime.datetime.now(datetime.timezone.utc)
+	at = lambda days: (now + datetime.timedelta(days=days)).isoformat()
+	admin(url, "/v1/admin/coupons", {"code": "E2E-LATER", "gems": 1, "starts_at": at(3), "ends_at": at(30)})
+	admin(url, "/v1/admin/coupons", {"code": "E2E-OLD", "gems": 1, "starts_at": at(-9), "ends_at": at(-1)})
+
+
 def main() -> int:
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
@@ -39,16 +57,22 @@ def main() -> int:
 	out.mkdir(parents=True, exist_ok=True)
 	port = free_port()
 	url = f"http://127.0.0.1:{port}"
-	env = dict(os.environ, PORT=str(port), HOST="127.0.0.1", PGLITE_DIR="memory", ALLOW_TEST_PURCHASE="1", ALLOW_TEST_LOGIN="1")
+	raid_port = free_port()
+	while raid_port == port:
+		raid_port = free_port()
+	raid_url = f"http://127.0.0.1:{raid_port}"
+	env = dict(os.environ, PORT=str(port), HOST="127.0.0.1", PGLITE_DIR="memory", DATABASE_URL="", DEV_UNLOCK="0",
+			   ALLOW_TEST_PURCHASE="1", ALLOW_TEST_LOGIN="1", RAID_E2E_PORT=str(raid_port), ADMIN_KEY=ADMIN_KEY)
 	log = open(out / "server.log", "w", encoding="utf-8")
-	server = subprocess.Popen(["node", "src/main.ts"], cwd=ROOT / "server", env=env, stdout=log, stderr=subprocess.STDOUT)
+	server = subprocess.Popen(["node", "--import", "./test/raid_e2e.ts", "src/main.ts"], cwd=ROOT / "server", env=env, stdout=log, stderr=subprocess.STDOUT)
 	try:
-		if not wait_health(url, 30):
+		if not wait_health(url, 30) or not wait_health(raid_url, 5):
 			print(f"서버가 뜨지 않았다 → {out / 'server.log'}")
 			return 1
 		print(f"서버 {url} (메모리 DB)")
+		make_coupons(url)
 		game = subprocess.run([args.godot, "--headless", "--path", str(ROOT), "res://tests/server_e2e.tscn"],
-							  env=dict(os.environ, BACKEND_URL=url), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+							  env=dict(os.environ, BACKEND_URL=url, RAID_E2E_URL=raid_url), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
 		lines = [l for l in (game.stdout + game.stderr).splitlines() if "PASS" in l or "FAIL" in l or "결과" in l or "SCRIPT ERROR" in l]
 		print("\n".join(lines))
 		(out / "game.log").write_text(game.stdout + game.stderr, encoding="utf-8")

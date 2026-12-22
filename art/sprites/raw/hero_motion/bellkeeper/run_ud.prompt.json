@@ -1,0 +1,12 @@
+{
+ "engine": "ChatGPT web, chat 'Bella 달리기 스프라이트 제작'",
+ "referenced_image_paths": [
+  "art/build/motion/bellkeeper_dirs/base_run_ud.png"
+ ],
+ "rows": [
+  "down (toward the camera), 4 cels",
+  "up (away), 4 cels"
+ ],
+ "steps": "base_run_ud.py -> ChatGPT (run_ud_raw.png) -> ud_tone.py (hair colour = run_lr, gold cuff of cel 1 carried to cels 3 and 4) -> preview_ud.cjs (hem registration, skirt gap painted, staff)",
+ "prompt": "Edit the priest's RUN sheet (top row toward the camera, bottom row away): keep every figure's position, size, pose, outline and shading exactly; only repaint WHO it is into Bella. Bow with gold bell on HER right: left side of the picture in the front view, right side in the back view, same place and size in all four cels. No face in the back view. Navy skirt is one closed shape with its full gold hem, just above the boots. Bare fists, no staff. Cool icy lavender hair, not pink. Exactly 8 figures, flat green."
+}

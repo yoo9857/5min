@@ -30,3 +30,11 @@ static func has(key: String) -> bool:
 static func data(table: String, id: String, field: String, fallback: String) -> String:
 	var key := "%s.%s.%s" % [table, id, field]
 	return str(TranslationServer.translate(key)) if has(key) else fallback
+
+
+## 전투 기록과 보상에는 원래 적 ID를 쓰고 지역 이름만 도감·전투에서 함께 바꾼다.
+static func foe(stage_id: String, id: String) -> String:
+	var name := data("monster", id, "name", str(GameDB.monsters.get(id, {}).get("name", id)))
+	if GameDB.stages.get(stage_id, {}).get("chapter", "") == "pass":
+		return data("pass_foe", GameDB.FROST.species(stage_id,id), "name", name)
+	return name

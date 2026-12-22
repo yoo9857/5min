@@ -7,13 +7,16 @@ const COLOR_DANGER := Color(1.0, 0.25, 0.25)
 const ART := preload("res://game/battle/field_art.gd")
 const CRYSTAL := Rect2(1209, 21, 146, 225)
 const STONE_SHADER := preload("res://game/battle/guardian_stone.gdshader")
+## 수호 나무를 두 번 그린다: 나무 전체(용사 아래) · 용사가 뒤에 있을 때 용사 둘레만 용사 위에 살짝 (guardian_stone.gdshaderinc)
+const STONE_VEIL_SHADER := preload("res://game/battle/guardian_stone_veil.gdshader")
 const WARD_SHADER := preload("res://game/battle/guardian_ward.gdshader")
 const PASSAGE_SHADER := preload("res://game/battle/homeward_light.gdshader")
-const STONE_SIZE := 4.38
-const TREE_LIFT := 0.38
+const GROVE := preload("res://game/battle/guardian_grove.gd")
+const STONE_SIZE := 4.84
+const TREE_LIFT := 0.39
 const HEART := Vector2(0.486, 0.56)
 const HEART_SPAN := Vector2(0.142, 0.205)
-const WARD_SIZE := 7.4
+const WARD_SIZE := 8.16
 const RINGS := 5
 
 var max_hp: float = 1000.0
@@ -24,7 +27,12 @@ var _destroyed := false
 var _mesh: MeshInstance3D
 var _seal: ShaderMaterial
 var _stone: ShaderMaterial
+var _stone_passes: Array[ShaderMaterial] = []
+var _grove: GROVE
+var _tree_foot := Vector4.ZERO
 var _ward: ShaderMaterial
+var _raid_core: ShaderMaterial
+var _clock := 0.0
 var _passage: MeshInstance3D
 var _charge := 0.0
 var _lit_rings := 0
@@ -42,6 +50,11 @@ static func heart_icon() -> AtlasTexture:
 
 
 func setup(p_max_hp: float, p_hit_radius: float, p_danger_ratio: float, layout: MapLayout = null) -> void:
+	prepare_seal(p_max_hp, p_hit_radius, p_danger_ratio, layout)
+	prepare_guardian(layout)
+
+
+func prepare_seal(p_max_hp: float, p_hit_radius: float, p_danger_ratio: float, layout: MapLayout) -> void:
 	max_hp = maxf(1.0, p_max_hp)
 	hp = max_hp
 	hit_radius = maxf(0.1, p_hit_radius)
@@ -53,28 +66,62 @@ func setup(p_max_hp: float, p_hit_radius: float, p_danger_ratio: float, layout: 
 	else:
 		_mesh = _build_seal(layout, tex)
 	add_child(_mesh)
+
+
+func prepare_guardian(layout: MapLayout) -> void:
+	var tex := ART.texture(ART.ARCANA)
 	if layout != null and tex != null:
 		var ground := layout.ground_height_at(Vector2.ZERO)
-		_stone = _layer("GuardianStone", STONE_SHADER, ground, STONE_SIZE, TREE_LIFT)
+		var crown := float(layout.lighting.get("guardian_scale", 1.0))
+		if layout.map_id == GameDB.bal("boss.map_id", ""):
+			var core := _billboard("GuardianStone", preload("res://game/battle/raid_heart.gdshader"), ground, STONE_SIZE * crown, TREE_LIFT)
+			core.mesh = preload("res://game/battle/raid_crown.gd").build(STONE_SIZE * crown, TREE_LIFT)
+			_raid_core = core.material_override as ShaderMaterial
+			_raid_core.set_shader_parameter("tree_size", STONE_SIZE * crown)
+			_raid_core.render_priority = -5
+			_raid_core.set_shader_parameter("tree", ART.texture(ART.VOLCANIC_GUARDIAN))
+			_seal.set_shader_parameter("raid", true)
+			Events.circle_hp_changed.emit(hp, max_hp)
+			return
+		var tree := _billboard("GuardianStone", STONE_SHADER, ground, STONE_SIZE * crown, TREE_LIFT)
+		var foot := tree.global_position
+		_tree_foot = Vector4(foot.x, foot.y, foot.z, crown)
+		_stone = tree.material_override as ShaderMaterial
 		_stone.render_priority = -5
-		_stone.set_shader_parameter("grove", tex)
-		_stone.set_shader_parameter("tree", ART.uv_rect(tex, ART.REGIONS[ART.ELDER]))
-		_stone.set_shader_parameter("crystal", ART.uv_rect(tex, CRYSTAL))
-		_stone.set_shader_parameter("heart", HEART)
-		_stone.set_shader_parameter("span", HEART_SPAN)
-		_stone.set_shader_parameter("sun", layout.tone("sun", Color.WHITE))
-		_stone.set_shader_parameter("shade", layout.tone("shade", Color("98b3cb")))
-		_stone.set_shader_parameter("power", float(layout.lighting.get("power", 1.0)))
-		_ward = _layer("DimensionalWard", WARD_SHADER, ground, WARD_SIZE, 0.188)
-		_ward.render_priority = -4
+		var veil := ShaderMaterial.new()
+		veil.shader = STONE_VEIL_SHADER
+		veil.render_priority = Visuals.HERO_VEIL_PRIORITY
+		_stone.next_pass = veil
+		_stone_passes = [_stone, veil]
+		_stone_param("grove", tex)
+		_stone_param("tree", ART.uv_rect(tex, ART.REGIONS[ART.ELDER]))
+		_stone_param("crystal", ART.uv_rect(tex, CRYSTAL))
+		_stone_param("heart", HEART)
+		_stone_param("span", HEART_SPAN)
+		_stone_param("sun", layout.tone("sun", Color.WHITE))
+		_stone_param("shade", layout.tone("shade", Color("98b3cb")))
+		_stone_param("power", float(layout.lighting.get("power", 1.0)))
+		_stone_param("winter", layout.snowbound())
+		_grove = GROVE.new()
+		_grove.plant(tree, layout, tex, crown)
+		var ward := _billboard("DimensionalWard", WARD_SHADER, ground, WARD_SIZE * crown, 0.208)
+		_ward = ward.material_override as ShaderMaterial
+		_ward.render_priority = -3
 		_passage = _billboard("HomewardLight", PASSAGE_SHADER, ground, 12.0, 0.50)
 		(_passage.material_override as ShaderMaterial).render_priority = -6
 		_passage.visible = false
 	Events.circle_hp_changed.emit(hp, max_hp)
 
 
-func _layer(label: String, shader: Shader, ground: float, size: float, lift: float) -> ShaderMaterial:
-	return _billboard(label, shader, ground, size, lift).material_override as ShaderMaterial
+## 전장 카메라는 평행 이동만 하므로 설치 시점에 밑동과 기단의 깊이를 비교한다.
+func canopy_in_front(at: Vector3, camera: Camera3D) -> Vector4:
+	if _tree_foot.w <= 0.0 or camera == null:
+		return Vector4.ZERO
+	var offset := at - Vector3(_tree_foot.x, _tree_foot.y, _tree_foot.z)
+	var reach := WARD_SIZE * _tree_foot.w
+	if offset.length_squared() > reach * reach or camera.global_basis.z.dot(offset) >= 0.0:
+		return Vector4.ZERO
+	return _tree_foot
 
 
 func _billboard(label: String, shader: Shader, ground: float, size: float, lift: float) -> MeshInstance3D:
@@ -94,6 +141,12 @@ func _billboard(label: String, shader: Shader, ground: float, size: float, lift:
 	return node
 
 
+## 수호 나무 두 재질(용사 아래 · 용사 위)에 같은 값을 넣는다
+func _stone_param(key: String, value: Variant) -> void:
+	for pass_mat: ShaderMaterial in _stone_passes:
+		pass_mat.set_shader_parameter(key, value)
+
+
 ## 1분마다 바깥부터 한 겹씩 켜진다. 피해와 회복은 이미 밝힌 고리를 바꾸지 않는다.
 func set_charge(progress: float) -> void:
 	if _destroyed or not is_finite(progress):
@@ -111,14 +164,15 @@ func set_charge(progress: float) -> void:
 	if _seal != null:
 		_seal.set_shader_parameter("charge", _charge)
 	if _stone != null:
-		_stone.set_shader_parameter("charge", _charge)
+		_stone_param("charge", _charge)
 
 
 ## 원점 바닥도 굴곡이 있다. 바닥의 정점·삼각형에 맞춰 빛이 땅속에 묻히지 않게 한다.
 func _build_seal(layout: MapLayout, tex: Texture2D) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var steps := ceili(hit_radius * 1.5 / MapLayout.HEIGHT_CELL) * 2
+	## 문양 크기와 별개로 수관의 그림자까지 바닥에 투영한다.
+	var steps := ceili(hit_radius * 2.15 / MapLayout.HEIGHT_CELL) * 2
 	for z: int in steps + 1:
 		for x: int in steps + 1:
 			var uv := Vector2(x, z) / float(steps)
@@ -137,6 +191,8 @@ func _build_seal(layout: MapLayout, tex: Texture2D) -> MeshInstance3D:
 	_seal.shader = preload("res://game/battle/return_sigil.gdshader")
 	_seal.set_shader_parameter("glyph", tex)
 	_seal.set_shader_parameter("region", ART.uv_rect(tex, ART.SEAL))
+	_seal.set_shader_parameter("canopy", ART.uv_rect(tex, ART.REGIONS[ART.ELDER]))
+	_seal.set_shader_parameter("outer_scale", steps * MapLayout.HEIGHT_CELL * 0.5 / (hit_radius * 1.64))
 	_seal.set_shader_parameter("magic", COLOR_SAFE)
 	result.material_override = _seal
 	result.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -181,6 +237,11 @@ func _process(delta: float) -> void:
 	_sync_visuals(delta)
 
 
+func shake_canopy(age: float) -> void:
+	if _raid_core != null:
+		_raid_core.set_shader_parameter("strike_age", age)
+
+
 func _sync_visuals(delta: float) -> void:
 	var ratio := hp / max_hp
 	var warning := Color("ffc354")
@@ -192,10 +253,15 @@ func _sync_visuals(delta: float) -> void:
 		color = Color("554949")
 	_impact = move_toward(_impact, 0.0, delta * 2.0)
 	_flare = move_toward(_flare, 0.0, delta * 0.85)
+	if _raid_core != null:
+		_clock += delta
+		_raid_core.set_shader_parameter("state", Vector3(_clock, ratio, _impact))
+		_raid_core.set_shader_parameter("magic", color)
 	if _stone != null:
-		_stone.set_shader_parameter("health", ratio)
-		_stone.set_shader_parameter("impact", _impact)
-		_stone.set_shader_parameter("magic", color)
+		_grove.update(ratio, _charge, _impact)
+		_stone_param("health", ratio)
+		_stone_param("impact", _impact)
+		_stone_param("magic", color)
 		_ward.set_shader_parameter("health", ratio)
 		_ward.set_shader_parameter("impact", _impact)
 		_ward.set_shader_parameter("magic", color)

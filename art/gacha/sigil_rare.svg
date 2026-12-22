@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="128" viewBox="0 0 60 32">
+<defs>
+<linearGradient id="metal" x2="0%" y2="100%">
+<stop offset="0" stop-color="#d1ffff"/>
+<stop offset="0.26" stop-color="#4ab8ff"/>
+<stop offset="0.5" stop-color="#1c408e"/>
+<stop offset="0.72" stop-color="#4ab8ff"/>
+<stop offset="0.78" stop-color="#d1ffff"/>
+<stop offset="1" stop-color="#1c408e"/>
+</linearGradient>
+<linearGradient id="crystal" x2="38%" y2="100%">
+<stop offset="0" stop-color="#dfffff"/>
+<stop offset="0.4" stop-color="#076ff1"/>
+<stop offset="0.75" stop-color="#112a9c"/>
+<stop offset="1" stop-color="#28e8ff"/>
+</linearGradient>
+</defs>
+<g transform="translate(30 16)" stroke-linejoin="round">
+<path d="M-29 1L-19 -2L-20 -6L-4 -5L0 -8L4 -5L20 -6L19 -2L29 1L15 5L0 9L-15 5Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.3"/>
+<g transform="scale(1 1)">
+<g transform="translate(8 -1) rotate(22)">
+<path d="M0 -10L8 -2L6 5L0 10L-6 5L-8 -2Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.4"/>
+<path d="M0 -7.6L6 -1L4 4L0 7.5L-4 4L-6 -1Z" fill="url(#crystal)" stroke="#1c408e" stroke-width="1"/>
+<path d="M0 -7.6L6 -1L1 -3L-2 0L-6 -1Z" fill="#dfffff"/>
+<path d="M1 -3L6 -1L4 4L1 1Z" fill="#076ff1"/>
+<path d="M-6 -1L-2 0L0 4L-4 4Z" fill="#112a9c"/>
+<path d="M-4 4L0 7.5L4 4L0 5Z" fill="#65ffff"/>
+<path d="M-2 0L1 -3L3 0L0 4Z" fill="#28e8ff"/>
+<path d="M-4 -1L-1 -5L1 -3L-2 0Z" fill="#ffffff"/>
+</g>
+</g>
+<g transform="scale(-1 1)">
+<g transform="translate(8 -1) rotate(22)">
+<path d="M0 -10L8 -2L6 5L0 10L-6 5L-8 -2Z" fill="url(#metal)" stroke="#080c20" stroke-width="1.4"/>
+<path d="M0 -7.6L6 -1L4 4L0 7.5L-4 4L-6 -1Z" fill="url(#crystal)" stroke="#1c408e" stroke-width="1"/>
+<path d="M0 -7.6L6 -1L1 -3L-2 0L-6 -1Z" fill="#dfffff"/>
+<path d="M1 -3L6 -1L4 4L1 1Z" fill="#076ff1"/>
+<path d="M-6 -1L-2 0L0 4L-4 4Z" fill="#112a9c"/>
+<path d="M-4 4L0 7.5L4 4L0 5Z" fill="#65ffff"/>
+<path d="M-2 0L1 -3L3 0L0 4Z" fill="#28e8ff"/>
+<path d="M-4 -1L-1 -5L1 -3L-2 0Z" fill="#ffffff"/>
+</g>
+</g>
+<path d="M0 -5L3 -1L0 5L-3 -1Z" fill="url(#metal)" stroke="#080c20" stroke-width="1"/>
+</g>
+</svg>

@@ -41,16 +41,23 @@ static func text(caption: String, px: int, tone := IVORY, alignment := HORIZONTA
 
 
 static func fit(label: Label, px: int, minimum: int = 16) -> void:
-	label.resized.connect(func() -> void:
-		var width := label.size.x
-		if width <= 0.0 or is_equal_approx(float(label.get_meta("fit_width", 0.0)), width):
-			return
-		label.set_meta("fit_width", width)
-		var face := label.get_theme_font("font")
-		var target := px
-		while target > minimum and face.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, target).x > width:
-			target = maxi(minimum, target - 2)
-		label.add_theme_font_size_override("font_size", target))
+	label.resized.connect(fit_now.bind(label, px, minimum))
+
+
+static func fit_now(label: Label, px: int, minimum: int = 16) -> void:
+	var width := label.size.x
+	if width <= 0.0:
+		return
+	if is_equal_approx(float(label.get_meta("fit_width", 0.0)), width) and label.get_meta("fit_text", "") == label.text and label.get_meta("fit_px", 0) == px:
+		return
+	label.set_meta("fit_px", px)
+	label.set_meta("fit_width", width)
+	label.set_meta("fit_text", label.text)
+	var face := label.get_theme_font("font")
+	var target := px
+	while target > minimum and face.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, target).x > width:
+		target = maxi(minimum, target - 2)
+	label.add_theme_font_size_override("font_size", target)
 
 
 static func card(height: float, tone: Color, featured: bool = false) -> Control:
@@ -146,9 +153,27 @@ static func list_in(host: Control, gap: int = 12) -> VBoxContainer:
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.scroll_deadzone = 10
 	place(host, scroll, 0, 0, 0, 0)
+	var track := Control.new()
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place(host, track, 6, 5, 15, -5, Rect2(1, 0, 0, 1))
+	var bar := scroll.get_v_scroll_bar()
+	track.draw.connect(_draw_track.bind(track, bar))
+	bar.changed.connect(track.queue_redraw)
+	bar.value_changed.connect(func(_pos: float) -> void: track.queue_redraw())
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", gap)
 	scroll.add_child(col)
 	return col
+
+
+static func _draw_track(track: Control, bar: VScrollBar) -> void:
+	if bar.page <= 0 or bar.max_value <= bar.page + 1:
+		return
+	var height := track.size.y
+	var y := height * bar.value / bar.max_value
+	var length := height * bar.page / bar.max_value
+	track.draw_line(Vector2(4, 0), Vector2(4, height), Color("070b1dcc"), 5)
+	track.draw_line(Vector2(4, y), Vector2(4, y + length), Color("e4b772cc"), 3)
+	track.draw_circle(Vector2(4, y + length), 3, GOLD)

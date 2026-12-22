@@ -848,5 +848,105 @@
 			171,
 			558
 		]
+	},
+	"bell_staff": {
+		"held": "held/bell_staff.png",
+		"glow": "held/bell_staff_glow.png",
+		"glow_pad": 40,
+		"size": [
+			306,
+			611
+		],
+		"grip": [
+			146.0,
+			339.1
+		],
+		"tip_y": 8,
+		"end_y": 610,
+		"axis_deg": -39.7,
+		"grip_from": "ratio",
+		"source_md5": "234b8f20533ba2e20a3f582f1df95070",
+		"grip_ratio": 0.45,
+		"width": 1.6,
+		"handle_w": 47.0,
+		"handle": [
+			253,
+			610
+		]
+	},
+	"archive_quill": {
+		"held": "held/archive_quill.png",
+		"glow": "held/archive_quill_glow.png",
+		"glow_pad": 40,
+		"size": [
+			253,
+			649
+		],
+		"grip": [
+			136.0,
+			482.0
+		],
+		"tip_y": 8,
+		"end_y": 648,
+		"axis_deg": -48.1,
+		"grip_from": "guard",
+		"source_md5": "e63cc7d8de27c75ffa354f4a768eba36",
+		"grip_ratio": 0.3,
+		"width": 1.44,
+		"handle_w": 61.0,
+		"handle": [
+			412,
+			648
+		]
+	},
+	"inkpot_wand": {
+		"held": "held/inkpot_wand.png",
+		"glow": "held/inkpot_wand_glow.png",
+		"glow_pad": 40,
+		"size": [
+			366,
+			681
+		],
+		"grip": [
+			183.0,
+			468.5
+		],
+		"tip_y": 8,
+		"end_y": 680,
+		"axis_deg": -46.5,
+		"grip_from": "guard",
+		"source_md5": "4fbaeb316fca380176f50459295a2591",
+		"grip_ratio": 0.3,
+		"width": 1.7,
+		"handle_w": 65.0,
+		"handle": [
+			366,
+			648
+		]
+	},
+	"inkcloud_brush": {
+		"held": "held/inkcloud_brush.png",
+		"glow": "held/inkcloud_brush_glow.png",
+		"glow_pad": 40,
+		"size": [
+			284,
+			655
+		],
+		"grip": [
+			142.0,
+			460.2
+		],
+		"tip_y": 8,
+		"end_y": 654,
+		"axis_deg": -45.2,
+		"grip_from": "ratio",
+		"source_md5": "cf7464f14c15ac5b41dede5255da7c8f",
+		"grip_ratio": 0.3,
+		"width": 1.26,
+		"handle_w": 56.0,
+		"handle": [
+			261,
+			654
+		]
 	}
 }

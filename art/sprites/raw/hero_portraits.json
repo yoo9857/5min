@@ -40,6 +40,10 @@
 		"pyromancer": {
 			"look": "a fiery pyromancer girl with flame-red hair, an orange and black robe with ember patterns and a confident smirk",
 			"weapon": "a dark wooden staff with a small glowing ember stone on top"
+		},
+		"bellkeeper": {
+			"look": "Bella the bell-keeper, a gentle grown-up young woman drawn chibi: long wavy icy-lavender hair fading to soft pink tips, violet eyes, a silver ribbon bow with a small gold bell, a white fur-trimmed mantle worn closed like a winter coat with gold trim and cuffs, a long navy skirt hem with gold filigree, small white boots (modest: no neckline, no slit)",
+			"weapon": "a golden crescent-moon staff with a silver bell hanging inside the crescent and sapphire gems"
 		}
 	}
 }

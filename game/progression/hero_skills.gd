@@ -21,6 +21,21 @@ static func of(owner: Dictionary, level: int) -> Array[Dictionary]:
 	return out
 
 
+## 용사와 무기가 같이 가진 스킬 = 공명 후보: { id: 둘 다 열렸는가 } (of() 결과 둘을 받는다).
+## 자동 스킬은 둘 다 열린 것만 하나로 합쳐 필살기 (SkillRunner.setup), 패시브는 하나로 합쳐 효과 폭 × resonance.passive + 공명 보너스
+## (passive_set) — 한쪽이 잠겨 있으면 false 로 남겨 화면이 "강화하면 공명"을 알린다
+## kinds = 셀 스킬 종류 (무기 카드의 필살기 겹고리는 ["auto"] 만)
+static func shared(a: Array[Dictionary], b: Array[Dictionary], kinds: Array[String] = ["auto", "passive"]) -> Dictionary:
+	var out := {}
+	for x: Dictionary in a:
+		if not (str(x["def"].get("kind", "")) in kinds):
+			continue
+		for y: Dictionary in b:
+			if y["id"] == x["id"]:
+				out[str(x["id"])] = bool(x["open"]) and bool(y["open"])
+	return out
+
+
 ## 강화 단계를 반영한 배율 (1 + per_level × 단계)
 static func scale(def: Dictionary, level: int) -> float:
 	return 1.0 + float(def.get("per_level", 0.0)) * level
@@ -36,6 +51,51 @@ static func passive_mods(def: Dictionary, level: int) -> Array[Dictionary]:
 		value = 1.0 + (value - 1.0) * k if m["op"] == "mul" else value * k
 		out.append({ "stat": m["stat"], "op": m["op"], "value": value })
 	return out
+
+
+## 용사 + 무기 스킬 목록(HeroLoadout.skills_of, 무기 쪽은 from = "weapon")의 패시브 보정 전부.
+## 같은 패시브가 용사와 무기에 다 있으면 두 번 붙지 않고 하나로: 높은 강화 단계의 효과 폭 × resonance.passive + 그 패시브의 공명 보너스(resonance 열)
+static func passive_set(skills: Array[Dictionary]) -> Array[Dictionary]:
+	var groups := {}
+	for s: Dictionary in skills:
+		if str((s["def"] as Dictionary).get("kind", "")) != "passive":
+			continue
+		var id := str(s["id"])
+		if not groups.has(id):
+			groups[id] = []
+		(groups[id] as Array).append(s)
+	var out: Array[Dictionary] = []
+	for id: String in groups:
+		var same: Array = groups[id]
+		var froms := {}
+		for s: Dictionary in same:
+			froms[str(s.get("from", "character"))] = true
+		if froms.size() < 2:
+			for s: Dictionary in same:
+				out.append_array(passive_mods(s["def"], int(s["level"])))
+			continue
+		var level := 0
+		for s: Dictionary in same:
+			level = maxi(level, int(s["level"]))
+		out.append_array(resonant_passive(GameDB.skills[id], level))
+	return out
+
+
+## 공명한 패시브 하나의 보정: 효과 폭 × resonance.passive (배율이면 (배율 − 1) 을, 더하기면 값을) + 공명 보너스
+static func resonant_passive(def: Dictionary, level: int) -> Array[Dictionary]:
+	var power := float(GameDB.bal("hero_skills.resonance.passive", 1.2))
+	var out: Array[Dictionary] = []
+	for m: Dictionary in passive_mods(def, level):
+		var value := float(m["value"])
+		value = 1.0 + (value - 1.0) * power if m["op"] == "mul" else value * power
+		out.append({ "stat": m["stat"], "op": m["op"], "value": value })
+	out.append_array(resonance_bonus(def))
+	return out
+
+
+## 패시브의 공명 보너스 (skills.csv resonance 열): [{ stat, op, value }]
+static func resonance_bonus(def: Dictionary) -> Array[Dictionary]:
+	return TowerCraft.parse_mods(str(def.get("resonance", "")), PackedStringArray(), HeroWeapons.STATS)
 
 
 ## 강화 단계마다 오르는 능력치 (balance enhance.stat_per_level[pool]): [{ stat, op: "mul", value }]

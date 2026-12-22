@@ -15,6 +15,7 @@
   ui       게임 UI 부품 한 개 (초록 배경, 정면, 글자 없음, 가운데) → gen_ui.py 가 오려서 9분할 테두리로
   icons    게임 UI 아이콘 시트 (초록 배경, 정면, 칸마다 하나) → slice_sprites.py 로 자름
   decals   바닥에 납작하게 찍을 무늬 시트 (초록 배경, 위에서 내려다봄) → slice_sprites.py 로 자름
+  boss     큰 보스 한 마리의 스프라이트 (초록 배경, 한 장에 한 자세 또는 몇 자세) — --ref 첫 장 = 화풍 기준, 둘째 장 = 자세 밑그림(3D 덩어리 렌더), 셋째 장 = 확정된 디자인
   edit     기준 이미지(--ref 첫 장)를 고쳐 그리기: 화풍·구도·크기 그대로, 지시한 것만 바꿈 (초록 배경). 예: 용사 그림에서 무기만 지우기
 기록: art/build/gen_log.jsonl (프롬프트·기준이미지·소요시간) — 같은 아트를 다시 만들 때 사용
 """
@@ -43,6 +44,11 @@ KINDS = {
                 "frames never touch or overlap. All frames same scale, same camera: three-quarter top-down view (game camera from above "
                 "at about 45 degrees), facing down-right. "),
     "key": "A complete key-art scene. ",
+    "boss": ("GAME BOSS SPRITE art on a perfectly flat uniform pure green (#00FF00) background: no shadows on the background, no "
+             "gradient, no floor, no ground shadow, no vignette. Each figure is one complete creature, fully inside the canvas with a wide "
+             "empty green margin on every side: no wing tip, horn or tail is cropped. If several figures are asked for they are separate "
+             "cels of the SAME creature at the same scale with a wide empty green gap between them; they never touch or overlap. "
+             "Camera for every cel: the game camera, looking down from above at about 45 degrees. "),
     "tile": ("A TILEABLE GROUND MATERIAL texture for a game terrain, seen from DIRECTLY ABOVE (orthographic top-down, no perspective, "
              "no horizon). One single surface type filling the whole square evenly: same density everywhere, no single feature bigger "
              "than about one tenth of the image, no paths, no lines, no stripes, no directional pattern, no vignette, no frame, even soft "
@@ -97,6 +103,19 @@ REF_STORYMAP = ("The FIRST attached image is the LAYOUT GUIDE (a rough diagram, 
                 "ART STYLE reference: match its camera angle, level of detail, rendering, colour richness and the way water, shores, paths "
                 "and miniature buildings are painted, as if the same artist made this map for the same game - but do NOT copy its "
                 "layout, its islands or any of its buildings; the content must be the new one described in the SUBJECT. ")
+BOSS_STYLE = ("Drawn by the SAME ARTIST as the stone golem and the orc in the style reference, in exactly their style: thick, even, dark "
+              "brown-black outline around every shape, chunky simplified forms built from a few big clear pieces, flat cel shading with "
+              "only two or three tones per colour and a little soft painterly texture, warm saturated but natural colours, small glowing "
+              "accents like the golem's runes. Same amount of detail as the golem - big readable shapes, NOT hundreds of tiny scales, no "
+              "fine realistic rendering, no heavy black shadows, no lava cracks all over. But this is the END BOSS, so its character is "
+              "fierce and dangerous like the angry orc: sharp angry eyes, bared fangs, big claws and horns, a powerful stance - not cute, "
+              "not a baby, not chubby, no friendly face. A flat 2D cartoon painting: NOT a 3D render, not low-poly, no plastic gloss.")
+REF_BOSS = ("The FIRST attached image is the ART STYLE reference (monsters and scenery of this exact game): match its outline weight, "
+            "cel shading, level of detail and colour richness as if the same artist painted the new creature; do not copy its content. "
+            "If a SECOND image is attached it is a rough 3D BLOCKOUT used only as a POSE AND VIEW GUIDE: keep its pose, viewing angle, "
+            "facing direction, limb and wing placement and overall proportions, but repaint everything from scratch as rich 2D art - do "
+            "not keep its flat polygons, its grey background or its stiff shapes. If a THIRD image is attached it is the APPROVED "
+            "DESIGN of the creature: keep exactly the same creature (colours, horns, face, scales, markings, proportions). ")
 REF_EDIT = ("The first attached image is the SOURCE to edit (any other attached image is only a style reference): match it exactly "
             "except for the requested change. ")
 REF_STYLE = ("The attached image is only a STYLE reference: match its hand-painted rendering, level of detail and scale of "
@@ -104,6 +123,7 @@ REF_STYLE = ("The attached image is only a STYLE reference: match its hand-paint
 REF = ("The attached image is the OFFICIAL reference: keep exactly the same characters' faces, hair, outfits, colours, proportions and "
        "the same rendering style. Do not redesign them.")
 RULES = "No text, no letters, no numbers, no labels, no logos, no watermark. Nothing gross or scary."
+RULES_BOSS = "No text, no letters, no numbers, no labels, no logos, no watermark. Fierce and threatening, but no blood and no gore."
 SIZES = {"square": "Square 1024x1024.", "landscape": "Landscape 1536x1024.", "portrait": "Portrait 1024x1536."}
 
 
@@ -126,8 +146,11 @@ def agy_images() -> dict:
     """agy 가 지금까지 만든 그림 파일 → 고친 시각"""
     if not AGY_BRAIN.exists():
         return {}
+    # 기준 이미지는 agy 가 .tempmediaStorage · .user_uploaded 에 복사해 둔다 — 그것을 새 그림으로 집으면 생성이 실패해도
+    # 기준 이미지가 결과로 저장되고 ok 로 끝난다 (2026-12-19, 한도 초과 때 두 번 그랬다)
+    skip = {".system_generated", ".tempmediaStorage", ".user_uploaded"}
     return {p: p.stat().st_mtime for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp") for p in AGY_BRAIN.rglob(ext)
-            if ".system_generated" not in p.parts}
+            if not skip.intersection(p.parts)}
 
 
 def run_agy(full: str, refs: list, out: Path, timeout: int, log) -> None:
@@ -204,6 +227,8 @@ def main():
         style, ref_text = WORLD_STYLE, ((REF if a.style == "char" else REF_WORLD) if refs else "")
     elif a.kind == "storymap":
         style, ref_text = WORLD_STYLE, (REF_STORYMAP if refs else "")
+    elif a.kind == "boss":
+        style, ref_text = BOSS_STYLE, (REF_BOSS if refs else "")
     elif a.kind in ("icons", "ui"):
         style, ref_text = UI_STYLE, (REF_UI if refs else "")
     else:
@@ -211,7 +236,7 @@ def main():
     if style is None:
         style = MAP_STYLE if ground else STYLE
         ref_text = (REF_MAP if a.kind == "map" else REF_STYLE) if ground else REF
-    brief = f"{KINDS[a.kind]}{style} {SIZES[a.aspect]} {ref_text if refs else ''} {RULES} SUBJECT: {a.prompt}"
+    brief = f"{KINDS[a.kind]}{style} {SIZES[a.aspect]} {ref_text if refs else ''} {RULES_BOSS if a.kind == 'boss' else RULES} SUBJECT: {a.prompt}"
     full = (f"Use your image generation tool to create ONE image and do nothing else: {brief} "
             f"Then copy the generated PNG to {rel} (use a shell copy command).")
     cmd = codex + ["exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", str(ROOT)]

@@ -1,7 +1,7 @@
 ﻿id,name,desc,kind,target,stat,op,value,max_stack
 # 보급 카드 (보급 일정: balance supply). kind: tower = 타워 강화, rune = 새 능력. target: 타워 id 또는 all(모든 타워). 이미 지은 타워와 앞으로 지을 타워 모두에 적용
-arrow_dmg,날카로운 화살촉,화살 타워 공격력 +25%,tower,arrow,damage,mul,1.25,5
-arrow_rate,연사 시위,화살 타워 공격 속도 +20%,tower,arrow,interval,mul,0.83,4
+arrow_dmg,날카로운 화살촉,화살 타워 공격력 +20%,tower,arrow,damage,mul,1.2,3
+arrow_rate,연사 시위,화살 타워 공격 속도 +12%,tower,arrow,interval,mul,0.89,3
 cannon_dmg,화약 증량,캐논 타워 공격력 +30%,tower,cannon,damage,mul,1.3,4
 cannon_blast,넓은 폭발,캐논 타워 폭발 범위 +0.5칸,tower,cannon,splash,add,0.5,3
 laser_ramp,과충전,레이저 타워 피해 증가 속도 +50%,tower,laser,ramp,mul,1.5,3

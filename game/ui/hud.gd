@@ -15,6 +15,8 @@ signal class_chosen(class_id: String)
 signal upgrade_chosen(card: Dictionary)
 signal restart_requested
 signal lobby_requested
+signal raid_ready_requested
+signal raid_quit_requested
 signal build_requested(tower_id: String)
 ## 설치 판에서 타워를 골랐다 (빈 문자열 = 고르기 취소). 전투가 사거리 미리 보기와 설명을 준다
 signal build_selected(tower_id: String)
@@ -46,6 +48,7 @@ var _play_layer: Control
 var _wireframe: HudWireframe
 var _ring_now := 1
 var _record_told := false
+var _raid := false
 
 
 func _init() -> void:
@@ -90,6 +93,7 @@ func _ready() -> void:
 	hero.place_skill_buttons()
 	build_bar.apply_build_state()
 	apply_safe_margins(SafeArea.margins(get_viewport()))
+	get_viewport().size_changed.connect(func() -> void: apply_safe_margins(SafeArea.margins(get_viewport())))
 
 	modal.build(root, _play_layer, hero)
 	_wireframe = HudWireframe.new()
@@ -108,13 +112,15 @@ func _ready() -> void:
 	modal.restart_requested.connect(restart_requested.emit)
 	modal.lobby_requested.connect(lobby_requested.emit)
 	modal.resume_requested.connect(resume_requested.emit)
+	result.raid_ready_requested.connect(raid_ready_requested.emit)
+	pause.raid_quit_requested.connect(raid_quit_requested.emit)
 
 	Events.time_changed.connect(_on_time)
 	Events.endless_changed.connect(_on_endless)
 	Events.ring_started.connect(_on_ring)
 	Events.gold_changed.connect(_on_gold)
-	Events.build_failed.connect(func(message: String) -> void: notices.show_banner(message))
-	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: notices.show_banner(build_bar.built_message(tower_id)))
+	Events.build_failed.connect(_build_notice)
+	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: _build_notice(build_bar.built_message(tower_id)))
 	Events.battle_ended.connect(_on_battle_ended)
 	Events.circle_hp_changed.connect(_on_circle_hp)
 	Events.player_hp_changed.connect(_on_player_hp)
@@ -122,6 +128,46 @@ func _ready() -> void:
 	Events.gate_warning.connect(_on_gate_warning)
 	Events.boss_spawned.connect(_on_boss_spawned)
 	Events.boss_hp_changed.connect(_on_boss_hp)
+
+
+## 전투가 HUD 를 트리에 붙인 직후, 첫 전투 신호를 보내기 전에 전환한다.
+func set_raid() -> void:
+	if _raid:
+		return
+	_raid = true
+	header.set_raid()
+	hero.set_raid()
+	notices.place_banner()
+
+
+## 설치 문구가 보스의 머리와 치켜든 앞발을 덮지 않도록 조작부에서 알린다.
+func _build_notice(message: String) -> void:
+	if _raid:
+		build_bar.raid_notice(message)
+	else:
+		notices.show_banner(message)
+
+
+func raid_cue(text: String, kind := "") -> void:
+	header.raid_cue(text, kind)
+
+
+func raid_clock(timeline: RaidTimeline) -> void:
+	header.raid_clock(timeline)
+
+
+func raid_receipt(receipt: Dictionary) -> void:
+	result.raid_receipt(receipt)
+
+
+## 결과 기록이 끝났다 (Battle._on_reported): 광고 보상 제안을 결과 창으로 (docs/ADS.md)
+func ad_offer(offer: Variant) -> void:
+	result.ad_offer(offer)
+
+
+## 결과 기록의 답 (Backend.report_battle): 광고 보상 제안 · 끊겨서 대기 · 거절을 결과 창 보상 묶음에
+func reported(r: Dictionary) -> void:
+	result.reported(r)
 
 
 ## 머리줄 · 조작부를 안전 영역 안으로 들인다 (위 · 아래 · 왼쪽 · 오른쪽 여백, 캔버스 좌표). 모달 덮개는 그대로 화면 전체
@@ -132,6 +178,19 @@ func apply_safe_margins(safe: Dictionary) -> void:
 	_safe_frame.offset_right = -float(safe.get("right", 0.0))
 	_safe_frame.offset_bottom = -float(safe.get("bottom", 0.0))
 	build_bar.apply_safe_margins(safe)
+	_fit_shape()
+
+
+## 가로 화면: 타워 판 · 가운데 막대 줄을 가운데 띠로 (레이드 머리줄은 자기 배치를 쓴다)
+func _fit_shape() -> void:
+	var wide := ScreenMode.landscape(self)
+	var half := float(GameDB.bal("ui.landscape_band", 0.3))
+	var rows: Array[Control] = [build_bar.tray, build_bar.rampart]
+	if not _raid:
+		rows.append_array(header.center_rows())
+	for row: Control in rows:
+		ScreenMode.band(row, wide, half)
+	hero.refit_skills()
 
 
 ## 매 프레임: 안내 띠 흐려짐 → 와이어프레임 → 마법진 깜빡임 → 관문 경고 → 머리 위 막대 → 기술 진행 → 보스 줄 숨김 → 카드 자동 선택.
@@ -139,12 +198,15 @@ func apply_safe_margins(safe: Dictionary) -> void:
 func _process(delta: float) -> void:
 	var step := 0.0 if get_tree().paused else delta
 	notices.fade(step)
+	if _raid:
+		build_bar.fade_notice(step)
 	if _wireframe.visible:
 		_wireframe.show_zones(layout_zones())
 	header.pulse(step)
 	notices.update_warnings(step)
-	hero.update_head_bar(modal.is_open())
+	hero.update_head_bar(modal.is_open(), build_bar.hint.position.y if _raid else 0.0)
 	hero.update_skill_runs(delta)
+	hero.update_auto_skills()
 	header.tick_boss(step)
 	upgrade.tick(delta)
 
@@ -169,6 +231,8 @@ func _on_ring(ring: int) -> void:
 
 
 func _on_wave_started(text: String) -> void:
+	if _raid:
+		return
 	notices.on_wave_started(text, endless, _ring_now)
 
 
@@ -187,12 +251,13 @@ func _on_player_hp(current: float, maximum: float) -> void:
 
 
 func _on_gate_warning(warnings: Array[Dictionary], lead_sec: float) -> void:
-	notices.on_gate_warning(warnings, lead_sec)
+	notices.on_gate_warning(warnings, lead_sec, _raid)
 
 
 ## 보스가 나오면 경고 띠 → 머리줄의 보스 이름 + 체력 막대 (미니맵 · 안내 띠가 그 아래로 내려간다)
 func _on_boss_spawned(monster_id: String) -> void:
-	notices.show_banner(T.t("wave.boss"), true)
+	if not _raid:
+		notices.show_banner(T.t("wave.boss"), true)
 	header.on_boss_spawned(monster_id)
 
 
@@ -202,6 +267,8 @@ func _on_boss_hp(current: float, maximum: float) -> void:
 
 func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
 	upgrade.cancel()
+	_safe_frame.hide()
+	build_bar.rampart.hide()
 	result.show(victory, reason, summary)
 
 
@@ -211,7 +278,8 @@ func rampart_face() -> Rect2:
 
 
 func set_skill(slot: int, title: String, icon: Texture2D = null) -> void:
-	hero.set_skill(slot, title, icon)
+	if not _raid:
+		hero.set_skill(slot, title, icon)
 
 
 func set_skill_cooldown(slot: int, remain: float, total: float) -> void:
@@ -220,7 +288,7 @@ func set_skill_cooldown(slot: int, remain: float, total: float) -> void:
 
 ## 기술을 쓴다 (화면 표시): cast_sec 동안 시전 → 발동(skill_fired) → cooldown_sec 쿨타임. 시전 · 쿨타임 중이거나 없는 칸이면 false
 func start_skill(slot: int, title: String, cast_sec: float, cooldown_sec: float) -> bool:
-	return hero.start_skill(slot, title, cast_sec, cooldown_sec)
+	return not _raid and hero.start_skill(slot, title, cast_sec, cooldown_sec)
 
 
 func is_casting() -> bool:
@@ -296,7 +364,7 @@ func show_upgrade(cards: Array, auto_pick_sec: float) -> void:
 
 
 func show_pause() -> void:
-	pause.show(header.time_label.text, header.circle_pct.text, endless, _ring_now)
+	pause.show(header.time_label.text, header.circle_pct.text, endless, _ring_now, _raid)
 
 
 func show_details(sections: Array[Dictionary]) -> void:
@@ -308,7 +376,8 @@ func show_fatal(msg: String) -> void:
 
 
 func show_stage_title(id: String) -> void:
-	notices.show_stage_title(id)
+	if not _raid:
+		notices.show_stage_title(id)
 
 
 func warning_area() -> Rect2:
@@ -358,6 +427,10 @@ func set_wireframe(mode: HudWireframe.Mode) -> void:
 
 
 func close_modal() -> void:
+	if not _safe_frame.visible:
+		_safe_frame.show()
+		if not _raid:
+			build_bar.rampart.show()
 	modal.close()
 
 

@@ -1,95 +1,77 @@
-## 일일 미션 창 (로비 지도 옆 [일일 미션]): 양피지 판 위에
-##   위 = 제목 · 초기화까지 남은 시간 → 미션 점수 막대 · 점수 상자 칸들 (balance missions.chests)
-##   아래 = 미션 줄들 (data/source/missions.csv): 그림 · 이름 · 진행 막대 · 보상 · 단추 [받기](끝냄) / [이동](하러 가기) / [완료](받음).
-## 받을 수 있는 줄이 위, 받은 줄은 맨 아래로. 받기는 Backend.claim_daily · claim_daily_chest (진행은 서버 · local 이 행동이 성공할 때 센다).
+## 일일 미션. 달성한 미션을 수령해야 점수가 올라가며 점수 상자가 열린다.
+## 미션 완료 · 진행 · 수령 순으로 정렬하고, 날짜나 서버 상태가 바뀌면 달라진 줄만 교체한다.
 class_name DailySheet
 extends ColorRect
 
 signal notice_requested(text: String)
-## 받았다 (로비가 지갑 · 빨간 점을 다시 그린다)
 signal claimed
-## [이동]: 그 미션을 하러 간다 (event = missions.csv event — 로비가 탭 · 창을 연다)
 signal go_requested(event: String)
 
-const PANEL_WIDTH := 660.0
-const LIST_HEIGHT := 520.0
-const POINTS_BAR_HEIGHT := 22.0
-const CHEST_HEIGHT := 92.0
-const DONE_TINT := Color(0.6, 0.6, 0.66)
-const POINTS_FILL := Color(1.0, 0.78, 0.3)
-const TRACK := Color(0.05, 0.05, 0.12, 0.7)
+const Opt := preload("res://game/ui/option_skin.gd")
+const SideSkin := preload("res://game/ui/side_skin.gd")
+const HONEY := Color("ffdf83")
+const MINT := Color("8cf3c9")
+const PENDING := Color("8adbff")
 
-## mission id → [받기 · 이동 · 완료] 단추 (테스트 · verify 가 본다)
 var buttons: Dictionary = {}
-## 점수 상자 단추
 var chest_buttons: Array[Button] = []
+var claim_all_button: Button
 var _list: VBoxContainer
 var _points: Label
-var _fill: ColorRect
-var _track: Control
+var _pending: Label
+var _track: ScoreTrack
 var _reset: Label
-var _waiting := false
+var _completed: Label
+var _next_chest: Label
+var _day := ""
 var _clock_t := 0.0
+var _rows: Dictionary = {}
+var _waiting := false
+var _all_claimed := false
+var _targets: Array = []
+var _request_day := ""
+var _collected := 0
+var _receipt: Dictionary = {}
+var _origin: Control
+var _opened := false
 
 
 func _ready() -> void:
-	color = Color(0, 0, 0, 0.62)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	var head := HBoxContainer.new()
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	head.add_theme_constant_override("separation", 10)
-	head.add_child(IconView.create("daily", 44, UiTheme.GOLD_DARK))
-	head.add_child(UiTheme.panel_label(T.t("daily.title"), UiTheme.HEADING_SIZE))
-	box.add_child(head)
-	_reset = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "dim")
-	box.add_child(_reset)
+	var box := Opt.mount(self, "daily", T.t("daily.title"))
 	box.add_child(_build_points())
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, LIST_HEIGHT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	_list = VBoxContainer.new()
-	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 8)
-	scroll.add_child(_list)
-	var close := UiTheme.button(T.t("settings.close"), 64)
-	close.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 2)
-	close.pressed.connect(func() -> void: visible = false)
-	box.add_child(close)
-	refresh()
+	_list = Opt.scroll(box, 860)
+	_list.add_theme_constant_override("separation", 2)
+	box.add_child(_build_footer())
+	resized.connect(_resize_rows)
+	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
+	set_process(is_visible_in_tree())
+	if visible:
+		refresh()
 
 
 func open() -> void:
-	visible = true
 	refresh()
+	visible = true
 
 
-## 미션 줄 상태: "ready"(받기) · "doing"(이동) · "claimed"(완료)
 static func mission_state(mission_id: String) -> String:
 	if Profile.daily_claimed(mission_id):
 		return "claimed"
 	return "ready" if Profile.daily_done(mission_id) else "doing"
 
 
-## 받을 수 있는 줄 → 하는 중 → 받은 줄, 같으면 표 순서
 static func ordered() -> Array[String]:
-	var rank := { "ready": 0, "doing": 1, "claimed": 2 }
-	var ids := GameDB.mission_ids()
-	var out: Array[String] = ids.duplicate()
-	out.sort_custom(func(a: String, b: String) -> bool:
-		var ra: int = rank[mission_state(a)]
-		var rb: int = rank[mission_state(b)]
-		return ra < rb if ra != rb else ids.find(a) < ids.find(b))
-	return out
+	var ready_ids: Array[String] = []
+	var active: Array[String] = []
+	var taken: Array[String] = []
+	for id: String in GameDB.mission_ids():
+		match mission_state(id):
+			"ready": ready_ids.append(id)
+			"doing": active.append(id)
+			"claimed": taken.append(id)
+	ready_ids.append_array(active)
+	ready_ids.append_array(taken)
+	return ready_ids
 
 
 static func max_points() -> int:
@@ -100,132 +82,494 @@ static func max_points() -> int:
 
 
 func refresh() -> void:
+	var points := Profile.daily_points()
 	var total := max_points()
-	_points.text = T.t("daily.points", [Profile.daily_points(), total])
-	_fill.anchor_right = clampf(float(Profile.daily_points()) / maxf(1.0, float(total)), 0.0, 1.0)
-	var chests: Array = GameDB.bal("missions.chests", [])
-	for i: int in chest_buttons.size():
-		var b := chest_buttons[i]
-		var opened := Profile.daily_chest_claimed(i)
-		var can_open := Profile.daily_chest_ready(i)
-		b.disabled = not can_open or _waiting
-		b.modulate = DONE_TINT if opened else Color.WHITE
-		var tag: Label = b.get_meta("tag")
-		tag.text = T.t("daily.done") if opened else T.t("daily.chest", [int((chests[i] as Dictionary).get("points", 0))])
-		tag.add_theme_color_override("font_color", UiTheme.GOLD if can_open else UiTheme.TEXT)
-		b.add_theme_stylebox_override("normal", UiTheme.skin_or("tab_cell_active" if can_open else "tab_cell", UiTheme.box(Color(0.12, 0.13, 0.3, 0.95), UiTheme.GOLD if can_open else UiTheme.PANEL_EDGE, 3, 4, 14)))
-		b.add_theme_stylebox_override("disabled", b.get_theme_stylebox("normal"))
-	for child: Node in _list.get_children():
-		child.queue_free()
-		_list.remove_child(child)
-	buttons.clear()
-	for id: String in ordered():
-		_list.add_child(_row(id))
+	var ids := ordered()
+	var done := 0
+	var pending := 0
+	for i: int in ids.size():
+		var id := ids[i]
+		var state := mission_state(id)
+		if state != "doing":
+			done += 1
+		if state == "ready":
+			pending += int(GameDB.missions[id].get("points", 0))
+		_update_row(i, id, state)
+	_resize_rows()
+	_completed.text = T.t("daily.completed", [done, ids.size()])
+	_all_claimed = done == ids.size() and not Profile.daily_claimable()
+	_points.text = T.t("daily.points", [points, total])
+	_pending.visible = pending > 0
+	_pending.text = T.t("daily.pending_points", [pending])
+	_fit_points()
+	_track.update_score(points, pending, total, is_visible_in_tree() and _day == Gacha.today())
+	_day = Gacha.today()
 	_tick_clock()
+	var chests: Array = GameDB.bal("missions.chests", [])
+	var available := 0
+	var projected := 0
+	var next := 0
+	for i: int in chest_buttons.size():
+		var reward: Dictionary = chests[i]
+		var state := "closed"
+		if Profile.daily_chest_claimed(i):
+			state = "open"
+		elif Profile.daily_chest_ready(i):
+			state = "ready"
+			available += 1
+		elif points + pending >= int(reward["points"]):
+			state = "preview"
+			projected += 1
+		else:
+			var missing := int(reward["points"]) - points
+			next = missing if next == 0 else mini(missing, next)
+		_style_chest(chest_buttons[i], reward, state)
+	if projected > 0:
+		_next_chest.text = T.t("daily.chests_included", [available + projected])
+	elif available > 0:
+		_next_chest.text = T.t("daily.chests_ready", [available])
+	elif next > 0:
+		_next_chest.text = T.t("daily.next_chest", [next])
+	else:
+		_next_chest.text = T.t("daily.chests_done")
+	_next_chest.visible = not chests.is_empty()
+	_update_buttons()
 
 
-## 끝낸 미션의 [받기]
+## 한 번 받기와 모두 받기는 같은 서버 요청을 쓴다. 상자 자격은 미션 지급을 확인한 뒤에 판단한다.
+func collecting() -> bool:
+	return _waiting
+
+
+func claim_all() -> void:
+	if _waiting or not Profile.daily_claimable():
+		return
+	var targets: Array = []
+	for id: String in GameDB.mission_ids():
+		if mission_state(id) == "ready":
+			targets.append(id)
+	for index: int in chest_buttons.size():
+		targets.append(index)
+	_start(targets, claim_all_button)
+
+
 func claim(mission_id: String) -> void:
-	if _waiting:
-		return
-	_waiting = true
-	Backend.claim_daily(mission_id, func(result: Dictionary) -> void:
-		_waiting = false
-		_finish(result, "daily.got"))
+	if not _waiting and mission_state(mission_id) == "ready":
+		_start([mission_id], buttons.get(mission_id))
 
 
-## 점수 상자 [열기]
 func claim_chest(index: int) -> void:
-	if _waiting:
-		return
+	if not _waiting and Profile.daily_chest_ready(index):
+		_start([index], chest_buttons[index])
+
+
+func _start(targets: Array, origin: Control) -> void:
+	_origin = origin
+	_opened = false
+	_targets = targets
+	_request_day = Gacha.today()
 	_waiting = true
-	Backend.claim_daily_chest(index, func(result: Dictionary) -> void:
-		_waiting = false
-		_finish(result, "daily.chest_got"))
+	_collected = 0
+	_receipt = { "coins": 0, "gems": 0, "tickets": {} }
+	_update_buttons()
+	_continue()
 
 
-func _finish(result: Dictionary, done_key: String) -> void:
+func _continue(last_key: String = "") -> void:
+	if _request_day != Gacha.today():
+		_finish(T.t("daily.new_day"), false)
+		return
+	while not _targets.is_empty():
+		var target: Variant = _targets.pop_front()
+		if target is String:
+			if mission_state(str(target)) == "ready":
+				Backend.claim_daily(str(target), _received.bind("daily.got"))
+				return
+		elif Profile.daily_chest_ready(int(target)):
+			_opened = true
+			_origin = chest_buttons[int(target)]
+			Backend.claim_daily_chest(int(target), _received.bind("daily.chest_got"))
+			return
+	var loot := RewardUi.text(_receipt)
+	_finish(T.t(last_key, [loot]) if _collected == 1 else T.t("daily.collected", [_collected]) + "\n" + loot)
+
+
+func _received(result: Dictionary, key: String) -> void:
 	if not bool(result["ok"]):
+		if _request_day != Gacha.today():
+			_finish(T.t("daily.new_day"), false)
+			return
 		Sfx.play("deny")
 		var error := str(result.get("error", ""))
 		var known := { Backend.ERR_NOT_DONE: "daily.not_done", Backend.ERR_LOCKED: "daily.chest_locked", Backend.ERR_ALREADY: "daily.already" }
-		notice_requested.emit(T.t(known[error]) if known.has(error) else NetText.error(error))
-		refresh()
+		var reason := T.t(known[error]) if known.has(error) else NetText.error(error)
+		_finish(T.t("daily.partial", [_collected]) + "\n" + reason if _collected > 0 else reason, false)
 		return
-	Sfx.play("supply")
-	notice_requested.emit(T.t(done_key, [RewardUi.text(result)]))
+	_collected += 1
+	for currency: String in ["coins", "gems"]:
+		_receipt[currency] += int(result.get(currency, 0))
+	var tickets: Dictionary = _receipt["tickets"]
+	for pool: Variant in result.get("tickets", {}):
+		tickets[pool] = int(tickets.get(pool, 0)) + int(result["tickets"][pool])
+	_continue(key)
+
+
+func _finish(message: String, success: bool = true) -> void:
+	_waiting = false
+	_targets.clear()
+	if success and _collected > 0:
+		SideSkin.celebrate(self, _origin if is_instance_valid(_origin) else claim_all_button, _receipt, _opened)
+	_origin = null
 	refresh()
-	claimed.emit()
+	notice_requested.emit(message)
+	if _collected > 0:
+		if success:
+			Sfx.play("supply")
+		claimed.emit()
 
 
-## 점수 막대 + 상자 칸들
+func _update_buttons() -> void:
+	for id: String in buttons:
+		(buttons[id] as Button).disabled = _waiting or Profile.daily_claimed(id)
+	for i: int in chest_buttons.size():
+		chest_buttons[i].disabled = _waiting or not Profile.daily_chest_ready(i)
+	claim_all_button.disabled = _waiting or not Profile.daily_claimable()
+	claim_all_button.text = T.t("daily.collecting") if _waiting else T.t("daily.claimed_all") if _all_claimed else T.t("daily.claim_all")
+
+
 func _build_points() -> Control:
+	var card := SideSkin.card("royal", 15)
+	card.ornament = _stars.bind(card)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	_points = UiTheme.panel_label("", UiTheme.FONT_SIZE - 2, "accent")
-	col.add_child(_points)
-	_track = Panel.new()
-	_track.custom_minimum_size = Vector2(0, POINTS_BAR_HEIGHT)
-	_track.add_theme_stylebox_override("panel", UiTheme.box(TRACK, UiTheme.GOLD_DARK, 2, 0, int(POINTS_BAR_HEIGHT * 0.5)))
+	col.add_theme_constant_override("separation", 8)
+	card.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	col.add_child(head)
+	_points = UiTheme.label("", 24, HONEY)
+	_points.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_points.add_theme_constant_override("outline_size", 4)
+	_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_points.size_flags_stretch_ratio = 1.25
+	_points.custom_minimum_size.y = 34
+	_points.clip_text = true
+	_points.resized.connect(_fit_points)
+	head.add_child(_points)
+	_pending = UiTheme.label("", 18, PENDING)
+	_pending.add_theme_constant_override("outline_size", 3)
+	head.add_child(_pending)
+	_reset = UiTheme.label("", 18, Color("ccd9ff"))
+	_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reset.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_reset.add_theme_constant_override("outline_size", 3)
+	head.add_child(_reset)
+	_track = ScoreTrack.new()
+	_track.custom_minimum_size.y = 22
 	col.add_child(_track)
-	_fill = ColorRect.new()
-	_fill.color = POINTS_FILL
-	_fill.anchor_bottom = 1.0
-	_fill.offset_left = 3
-	_fill.offset_top = 3
-	_fill.offset_bottom = -3
-	_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_track.add_child(_fill)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	col.add_child(row)
 	var chests: Array = GameDB.bal("missions.chests", [])
 	for i: int in chests.size():
 		var reward: Dictionary = chests[i]
-		var b := Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, CHEST_HEIGHT)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_track.marks.append(int(reward["points"]))
+		var b := _build_chest(reward)
 		b.pressed.connect(claim_chest.bind(i))
-		var inner := VBoxContainer.new()
-		inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		inner.alignment = BoxContainer.ALIGNMENT_CENTER
-		inner.add_theme_constant_override("separation", 0)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(inner)
-		var tag := UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.TEXT)
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(tag)
-		b.set_meta("tag", tag)
-		inner.add_child(RewardUi.reward_line(reward, 0, true))
 		row.add_child(b)
 		chest_buttons.append(b)
-	return col
+	row.visible = not chest_buttons.is_empty()
+	return card
 
 
-## 미션 한 줄 (RewardUi.mission_row)
-func _row(mission_id: String) -> Control:
-	var mission: Dictionary = GameDB.missions[mission_id]
+static func _stars(card: Control) -> void:
+	var span := card.size - Vector2(45, 55)
+	if span.x < 0 or span.y < 0:
+		return
+	for i: int in 26:
+		var pos := Vector2(21, 42) + Vector2(fposmod(i * 0.618, 1.0), fposmod(i * 0.753, 1.0)) * span
+		if i % 6 == 2:
+			card.draw_texture_rect(SideSkin.Trim.STAR, Rect2(pos - Vector2.ONE * 9, Vector2.ONE * 18), false, Color("ffebac9a"))
+		else:
+			card.draw_circle(pos, 1.3, Color("c1d5ff7a"), true, -1, true)
+
+
+func _fit_points() -> void:
+	if _points.size.x <= 0:
+		return
+	var font := _points.get_theme_font("font")
+	var px := 24
+	while px > 16 and font.get_string_size(_points.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _points.size.x:
+		px -= 1
+	if px != _points.get_theme_font_size("font_size"):
+		_points.add_theme_font_size_override("font_size", px)
+
+
+class ChestSlot extends Button:
+	const LIGHT := preload("res://art/gacha/spark_dot.png")
+	const STAR := preload("res://art/gacha/spark_star.png")
+	var frame: StyleBox
+	var shine: Color
+
+	func _init() -> void:
+		var bare := StyleBoxEmpty.new()
+		for key: String in ["normal", "disabled", "hover", "pressed", "hover_pressed", "focus"]:
+			add_theme_stylebox_override(key, bare)
+
+	func show_state(state: String) -> void:
+		match state:
+			"ready":
+				frame = UiTheme.skin("tab_cell_active")
+				shine = Color("ffef9985")
+			"open":
+				frame = UiTheme.box(Color("103841c2"), Color("55bea363"), 1, 0, 12)
+				shine = Color("1ae8b54a")
+			"preview":
+				frame = UiTheme.box(Color("0d365dc7"), Color("64cfffbb"), 2, 0, 12)
+				shine = Color("47c2ff78")
+			_:
+				frame = UiTheme.box(Color("0c163573"), Color("879bc333"), 1, 0, 12)
+				shine = Color("5c7acd50")
+		queue_redraw()
+
+	func _draw() -> void:
+		if frame == null or size.x < 48:
+			return
+		var active: bool = get_meta("state", "") == "ready"
+		var factor := 0.65 if active else 1.0
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * factor)
+		draw_style_box(frame, Rect2(Vector2.ZERO, size / factor))
+		draw_set_transform(Vector2.ZERO)
+		var interior := Rect2(6, 6, size.x - 12, size.y - 12)
+		draw_texture_rect(LIGHT, interior, false, shine)
+		if active:
+			draw_texture_rect(STAR, Rect2(size.x - 42, -6, 42, 42), false)
+			if get_draw_mode() == BaseButton.DRAW_PRESSED:
+				draw_texture_rect(LIGHT, interior, false, Color("9e4103b0"))
+			elif get_draw_mode() == BaseButton.DRAW_HOVER:
+				draw_texture_rect(LIGHT, interior, false)
+		elif get_meta("state", "") == "preview":
+			draw_texture_rect(LIGHT, Rect2(18, 2, size.x - 36, 11), false, Color("85e1ff"))
+
+
+func _build_chest(reward: Dictionary) -> Button:
+	var b := ChestSlot.new()
+	b.custom_minimum_size = Vector2(0, 112)
+	b.focus_mode = Control.FOCUS_NONE
+	b.set_meta(ClickFx.KEEP_SCALE, true)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var inner := VBoxContainer.new()
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_theme_constant_override("separation", 4)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(inner)
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_theme_constant_override("separation", 10)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(top)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(65, 65)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(icon)
+	b.set_meta("icon_art", icon)
+	var labels := VBoxContainer.new()
+	labels.alignment = BoxContainer.ALIGNMENT_CENTER
+	labels.add_theme_constant_override("separation", 0)
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(labels)
+	var tag := UiTheme.label(T.t("daily.chest", [int(reward["points"])]), 23, HONEY)
+	tag.add_theme_constant_override("outline_size", 3)
+	labels.add_child(tag)
+	b.set_meta("tag", tag)
+	var status := UiTheme.label("", 18)
+	status.add_theme_constant_override("outline_size", 2)
+	labels.add_child(status)
+	b.set_meta("status", status)
+	var loot := RewardUi.reward_line(reward, 0, true)
+	inner.add_child(loot)
+	b.set_meta("loot", loot)
+	return b
+
+
+func _style_chest(b: Button, reward: Dictionary, state: String) -> void:
+	if str(b.get_meta("state", "")) == state:
+		return
+	var opened := state == "open"
+	var can_open := state == "ready"
+	var projected := state == "preview"
+	var animate := b.has_meta("state") and is_visible_in_tree() and _day == _request_day
+	b.set_meta("state", state)
+	(b as ChestSlot).show_state(state)
+	var tag: Label = b.get_meta("tag")
+	tag.add_theme_color_override("font_color", MINT if opened else Color("512007") if can_open else PENDING if projected else Color("e7eeff"))
+	tag.add_theme_color_override("font_outline_color", Color("fff5bd") if can_open else Color("11132b"))
+	var loot: HBoxContainer = b.get_meta("loot")
+	for part: Control in loot.get_children():
+		if part is Label:
+			part.add_theme_color_override("font_color", Color("542507") if can_open else Color.WHITE)
+			part.add_theme_color_override("font_outline_color", Color("fff5bd") if can_open else Color("11132b"))
+	var status: Label = b.get_meta("status")
+	status.visible = opened or can_open
+	status.text = T.t("daily.done") if opened else T.t("daily.claim") if can_open else ""
+	status.add_theme_color_override("font_color", MINT if opened else Color("fff7d4"))
+	status.add_theme_stylebox_override("normal", UiTheme.box(Color("0d403b") if opened else Color("ac2912"), Color.TRANSPARENT, 0, 1, 11))
+	b.accessibility_name = " · ".join([tag.text, RewardUi.text(reward), status.text if status.visible else T.t("daily.chest_locked")])
+	b.tooltip_text = b.accessibility_name
+	var icon: TextureRect = b.get_meta("icon_art")
+	var art_key: String = StarTrack.CHEST_ART["closed" if projected else state]
+	icon.texture = StoryArt.tex(art_key)
+	if not opened and not can_open and icon.texture != null and icon.texture.get_size() == Vector2(256, 256):
+		var chest := AtlasTexture.new()
+		chest.atlas = icon.texture
+		chest.region = Rect2(0, 0, 244, 256)
+		icon.texture = chest
+	if animate and (can_open or opened):
+		icon.pivot_offset = icon.size * 0.5
+		icon.scale = Vector2.ONE * 0.78
+		icon.create_tween().tween_property(icon, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _build_footer() -> Control:
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	var summary := VBoxContainer.new()
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.alignment = BoxContainer.ALIGNMENT_CENTER
+	summary.add_theme_constant_override("separation", 2)
+	foot.add_child(summary)
+	_completed = Opt.ink("", 25)
+	_completed.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	summary.add_child(_completed)
+	_next_chest = Opt.ink("", 20, true)
+	_next_chest.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	summary.add_child(_next_chest)
+	claim_all_button = Opt.command(T.t("daily.claim_all"), 76, true)
+	claim_all_button.custom_minimum_size.x = 308
+	claim_all_button.pressed.connect(claim_all)
+	foot.add_child(claim_all_button)
+	return foot
+
+
+func _update_row(at: int, id: String, state: String) -> void:
+	var mission: Dictionary = GameDB.missions[id]
 	var action := str(mission["event"])
 	var goal := int(mission["goal"])
-	var row := RewardUi.mission_row(T.t("mission.%s.name" % mission_id, [goal]), action, Profile.daily_progress(action), goal, mission,
-			int(mission.get("points", 0)), mission_state(mission_id), claim.bind(mission_id), func() -> void:
-				visible = false
-				go_requested.emit(action))
-	buttons[mission_id] = row.get_meta("button")
-	return row
+	var amount := mini(Profile.daily_progress(action), goal)
+	var row: Control = _rows.get(id)
+	if row != null and (row.get_meta("state") != state or row.get_meta("amount") != amount):
+		_list.remove_child(row)
+		row.queue_free()
+		row = null
+	if row == null:
+		row = RewardUi.mission_row(RewardUi.mission_title(id, goal), action, amount, goal, mission,
+				int(mission.get("points", 0)), state, claim.bind(id), _go.bind(action))
+		row.set_meta("state", state)
+		row.set_meta("amount", amount)
+		_rows[id] = row
+		buttons[id] = row.get_meta("button")
+		_list.add_child(row)
+	if row.get_index() != at:
+		_list.move_child(row, at)
+
+
+func _go(action: String) -> void:
+	if not _waiting:
+		visible = false
+		go_requested.emit(action)
+
+
+func _resize_rows() -> void:
+	var height := 105.0 + clampf(floorf((size.y - 1280) / 14.0), 0.0, 14.0)
+	for row: Control in _rows.values():
+		row.custom_minimum_size.y = height
 
 
 func _process(delta: float) -> void:
-	if not visible:
-		return
 	_clock_t -= delta
 	if _clock_t <= 0.0:
 		_clock_t = 1.0
-		_tick_clock()
+		if _day != Gacha.today():
+			refresh()
+		else:
+			_tick_clock()
 
 
 func _tick_clock() -> void:
-	if _reset != null:
-		_reset.text = T.t("daily.reset", [GachaHome.clock_text(Gacha.seconds_to_next_day())])
+	_reset.text = T.t("daily.reset", [GachaHome.clock_text(Gacha.seconds_to_next_day())])
+
+
+## 받을 점수는 파란색으로 미리 보여 준다. 금색 채움과 상자 개방은 지급 확인 뒤에만 바뀐다.
+class ScoreTrack extends Control:
+	var marks: Array[int] = []
+	var _total := 1
+	var _score := -1
+	var _projected := 0
+	var _shown := 0.0
+	var _motion: Tween
+
+	func update_score(value: int, pending: int, total: int, animate: bool) -> void:
+		var projected := clampi(value + pending, 0, total)
+		if projected != _projected:
+			_projected = projected
+			queue_redraw()
+		if value == _score and total == _total:
+			return
+		_total = maxi(total, 1)
+		_score = clampi(value, 0, _total)
+		if _motion != null:
+			_motion.kill()
+		if animate and _score > _shown:
+			_motion = create_tween()
+			_motion.tween_method(_show_value, _shown, float(_score), 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			_show_value(float(_score))
+
+	func _show_value(value: float) -> void:
+		_shown = value
+		queue_redraw()
+
+	## 구간마다 실제 상자 문턱에 도달할 때 그 상자의 중앙 보석까지 채운다.
+	func _point(value: float) -> Vector2:
+		var x := 10.0
+		var before := 0
+		for i: int in marks.size():
+			var mark := marks[i]
+			var center := (size.x + 10.0) * (i + 0.5) / marks.size() - 5.0
+			if value <= mark:
+				var part := (value - before) / maxi(mark - before, 1)
+				return Vector2(lerpf(x, center, part), size.y * 0.5)
+			x = center
+			before = mark
+		return Vector2(lerpf(x, size.x - 10.0, (value - before) / maxi(_total - before, 1)), size.y * 0.5)
+
+	func _draw() -> void:
+		if size.x < 24:
+			return
+		var start := Vector2(10, size.y * 0.5)
+		var length := size.x - 20
+		var end := start + Vector2.RIGHT * length
+		draw_line(start, end, Color("566591"), 10, true)
+		draw_line(start, end, Color("0d142b"), 7, true)
+		if _projected > _shown:
+			var preview := _point(_projected)
+			draw_line(start, preview, PENDING.darkened(0.32), 7, true)
+			draw_line(start + Vector2.UP * 2, preview + Vector2.UP * 2, PENDING, 3, true)
+		if _shown > 0:
+			var tip := _point(_shown)
+			draw_line(start, tip, Color("f9ab31"), 7, true)
+			draw_line(start + Vector2.UP * 2, tip + Vector2.UP * 2, Color("ffe998"), 3, true)
+		for value: int in marks:
+			var middle := _point(value)
+			var lit := _shown >= value
+			_diamond(middle, 11, Color("0d1327"))
+			_diamond(middle, 9, Color("ffe18c") if lit else PENDING if _projected >= value else Color("839cc5"))
+			_diamond(middle, 5, Color("fa9f27") if lit else Color("273c5a"))
+
+	func _diamond(at: Vector2, radius: float, shade: Color) -> void:
+		var x := Vector2.RIGHT * radius
+		var y := Vector2.DOWN * radius
+		draw_colored_polygon(PackedVector2Array([at - x, at - y, at + x, at + y]), shade)

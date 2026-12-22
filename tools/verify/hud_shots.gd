@@ -19,6 +19,9 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count
 	Profile.open("user://verify_profile.json")
+	for lang: String in OS.get_cmdline_user_args():
+		if lang in GameDB.locales():
+			Profile.set_setting("language", lang)
 	var battle := (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
 	battle.enter({ "class_id": "swordsman" })
 	add_child(battle)

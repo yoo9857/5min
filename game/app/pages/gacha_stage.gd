@@ -8,12 +8,11 @@ signal featured_changed(item: String)
 const Light := preload("res://game/app/pages/summon_light.gd")
 const Portrait := preload("res://game/app/pages/summon_portrait.gd")
 const Signature := preload("res://game/app/pages/summon_signature.gd")
+const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const SANCTUM := "res://art/gacha/summon_bg.jpg"
 const NAV_ZONE := 0.18
 const BASE := Color(0.025, 0.027, 0.1)
-const FOOTER := 122.0
-const FLOOR_GAP := 68.0
-const HEAD := 123.0
+const FOOTER := 114.0
 const POOL_COLORS := { "character": Color(1.0, 0.8, 0.36), "weapon": Color(1.0, 0.52, 0.3), "part": Color(0.42, 0.86, 1.0) }
 const MOTIF_COLORS := { "snow": Color(0.92, 0.97, 1.0), "ember": Color(1.0, 0.62, 0.25), "storm": Color(0.75, 0.8, 1.0), "leaf": Color(1.0, 0.72, 0.3) }
 
@@ -34,6 +33,11 @@ var _front := Control.new()
 var _light: Light
 var _accent: Light
 var _bg: Texture2D
+var _painting: Texture2D
+var _previous_art: Texture2D
+var _previous_eyes: Vector2
+var _eyes := Vector2.ZERO
+var _span := Vector2.ZERO
 var _react_t := -1.0
 var _manual := false
 var _direction := 1
@@ -41,12 +45,13 @@ var _holding := false
 var _down := Vector2.ZERO
 var _tip := ""
 var _response := ""
-var _plate := UiTheme.box(Color(0.025, 0.028, 0.094, 0.87), Color(1.0, 0.86, 0.53, 0.67), 2, 0, 22)
+var _plate := UiTheme.box(Color("0a1025e0"), Color("ddbc7e99"), 1, 0, 18)
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_cfg = GameDB.bal("gacha.stage", {})
 	_bg = load(SANCTUM) as Texture2D if ResourceLoader.exists(SANCTUM) else null
 	_light = Light.new(self, GameDB.bal("gacha.reveal", {}))
@@ -75,8 +80,6 @@ func show_pool(id: String) -> void:
 	_since_pool = 0.0
 	_season = Gacha.season()
 	_textures.clear()
-	for row: Dictionary in _items:
-		_textures[row["item"]] = Gacha.item_texture(id, str(row["item"]))
 	_manual = false
 	_holding = false
 	_direction = 1
@@ -88,8 +91,15 @@ func _focus() -> void:
 	_since_swap = 0.0
 	_react_t = -1.0
 	_actor.hide()
+	_previous_art = _painting if _prev >= 0 else null
+	_previous_eyes = _eyes
+	_painting = null
 	if not _items.is_empty():
+		if not _textures.has(featured()):
+			_textures[featured()] = Gacha.item_texture(_pool, featured())
 		if _pool == "character":
+			_eyes = SummonSkin.eyes(featured())
+			_painting = SummonSkin.portrait(featured())
 			_actor.bind_hero(featured(), _textures[featured()], _index)
 			var key := "gacha.voice." + featured()
 			_response = T.t(key) if T.has(key) else Gacha.item_name(_pool, featured())
@@ -172,7 +182,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event.pressed:
 		_down = event.position
-		_holding = _down.y > 76.0 and _down.y < size.y - FOOTER
+		_holding = _down.y > 62.0 and _down.y < size.y - FOOTER
 	elif _holding:
 		_holding = false
 		var delta_x: float = event.position.x - _down.x
@@ -210,12 +220,23 @@ func _redraw() -> void:
 	_front.queue_redraw()
 
 
+func _head() -> float:
+	return clampf(size.y * 0.14, 70, 100)
+
+
 func _floor_at() -> Vector2:
-	return Vector2(size.x * 0.5, size.y - FOOTER - FLOOR_GAP)
+	var gap := clampf(size.y * 0.115, 48, 88)
+	var x := size.x * 0.36 if _painting != null else size.x * 0.5
+	return Vector2(x, size.y - FOOTER - gap)
 
 
 func _center() -> Vector2:
-	return Vector2(size.x * 0.5, (HEAD + _floor_at().y) * 0.5)
+	var foot := _floor_at()
+	return Vector2(foot.x, (_head() + foot.y) * 0.5)
+
+
+func preview_extent() -> Vector2:
+	return _span
 
 
 func _tint() -> Color:
@@ -225,43 +246,52 @@ func _tint() -> Color:
 
 
 func _draw() -> void:
-	if size.x < 2.0 or size.y < HEAD + FOOTER + FLOOR_GAP or _items.is_empty():
+	if size.x < 2.0 or size.y < FOOTER + 152.0 or _items.is_empty():
 		return
 	var foot := _floor_at()
 	var center := _center()
 	var color := _tint()
-	var mood := mood_color()
+	var mood := mood_color().lerp(pool_color(), 0.28 if _pool == "character" else 0.79)
 	var pulse := 0.5 + 0.5 * sin(_t * 1.85)
 	var zoom := 1.04 + 0.022 * pulse
 	draw_rect(Rect2(Vector2.ZERO, size), BASE)
 	if _bg != null:
 		var span := Vector2(_bg.get_size()) * maxf(size.x / _bg.get_width(), size.y / _bg.get_height()) * zoom
-		var at := Vector2((size.x - span.x) * 0.5, foot.y - span.y * 0.76)
-		draw_texture_rect(_bg, Rect2(at, span), false, Color(0.59, 0.56, 0.68))
-	_light.glow(center, size.x * 1.9, Color(mood, 0.24))
-	_light.rays(center, _t * _n("ray_spin") * 3.0, size.x, Color(color, 0.46))
-	_light.dust(_t, mood, 0.85)
-	_draw_motif()
+		var at := Vector2((size.x - span.x) * 0.5, clampf(foot.y - span.y * 0.76, size.y - span.y, 0))
+		var shade := Color("6e6a80") if _pool == "character" else Color("9c5545") if _pool == "weapon" else Color("40869f")
+		draw_texture_rect(_bg, Rect2(at, span), false, shade)
+	_light.glow(center, size.x * 1.34, Color(mood, 0.22))
+	_light.rays(center, _t * _n("ray_spin") * 3.0, size.x, Color(color, 0.26))
 	var turn := _t * 0.58 + 0.7 * smoothstep(0.0, 0.62, _since_pool)
-	var halo := minf(size.x * 0.385, (foot.y - HEAD) * 0.6)
+	var halo := minf(size.x * 0.385, (foot.y - _head()) * 0.6)
 	SummonCircle.draw(self, center, halo, -turn, Color(color, 0.33 + 0.09 * pulse), pulse)
-	SummonCircle.draw(self, foot, size.x * 0.416, turn, Color(color.lightened(0.38), 0.84 + 0.15 * pulse), pulse, 0.235)
+	var k := clampf(_since_swap / _n("swap_sec"), 0.0, 1.0) if _prev >= 0 else 1.0
+	if _painting != null:
+		var region := Rect2(size.x * 0.28, 0, size.x * 0.72, size.y - FOOTER + 3)
+		var focus := Vector2(0.59, 0.43)
+		var mix := smoothstep(0.0, 0.95, k)
+		if _previous_art != null and mix < 1.0:
+			SummonSkin.paint(self, _previous_art, region, _previous_eyes, focus, 1.04, 0.5, 1.0 - mix)
+		SummonSkin.paint(self, _painting, region, _eyes, focus, 1.02 + 0.02 * pulse, 0.51, mix)
+		SummonSkin.vignette(self, region, Color(BASE, 0), Color(BASE, 0.23), true)
+	_light.dust(_t, mood, 0.75)
+	_draw_motif()
+	var floor_radius := minf(foot.x * 0.9, size.x * 0.42)
+	SummonCircle.draw(self, foot, floor_radius, turn, Color(color.lightened(0.38), 0.79 + 0.15 * pulse), pulse, minf(0.23, size.y * 0.106 / floor_radius))
 	_light.glow(foot, size.x * 0.45, Color(color, 0.43))
-	_shade(0.0, HEAD, Color(BASE, 0.89), Color(BASE, 0.0))
-	_shade(size.y - FOOTER - 56, size.y - FOOTER, Color(BASE, 0.0), Color(BASE, 0.94))
-	_shade(size.y - FOOTER, size.y, Color(BASE, 0.94), BASE)
+	_shade(0.0, _head() * 1.55, Color(BASE, 0.94), Color(BASE, 0.0))
+	_shade(size.y - FOOTER - 72, size.y - FOOTER, Color(BASE, 0.0), Color(BASE, 0.94))
+	_shade(size.y - FOOTER, size.y, Color(Color("172441").lerp(color, 0.09), 0.99), Color("0a1025"))
 	_rule(size.y - FOOTER, color)
 	if is_reacting():
 		_light.orbit(center, halo, _react_t, color, false)
 		if _react_t < 0.38:
 			_light.burst(center, halo * 1.25, _react_t / 0.38, color)
-	var k := clampf(_since_swap / _n("swap_sec"), 0.0, 1.0) if _prev >= 0 else 1.0
-	if k < 0.48:
-		var out := smoothstep(0.0, 0.48, k)
+	if k < 0.78:
+		var out := smoothstep(0.0, 0.78, k)
 		_draw_item(_prev, 1.0 - out, -out * _direction)
-	else:
-		var enter := smoothstep(0.42, 1.0, k)
-		_draw_item(_index, enter, (1.0 - enter) * _direction)
+	var enter := smoothstep(0.09, 1.0, k)
+	_draw_item(_index, enter, (1.0 - enter) * _direction)
 	var flash := 1.0 - smoothstep(0.0, 0.46, minf(_since_swap, _since_pool))
 	if flash > 0.0 and not is_reacting():
 		_light.flare(foot, 480.0, Color(color, flash))
@@ -312,19 +342,21 @@ func _draw_item(index: int, alpha: float, slide: float) -> void:
 	var tex: Texture2D = _textures.get(_items[index]["item"])
 	var color := _tint()
 	var hero := _pool == "character"
-	var room := Vector2(size.x * (0.78 if hero else 0.64), _floor_at().y - HEAD - (22.0 if hero else 40.0))
+	var room := Vector2(size.x * (0.54 if hero else 0.62), _floor_at().y - _head() - (4.0 if hero else 14.0))
 	var sway := sin(_t * TAU / _n("bob_sec"))
 	var bounce := sin(maxf(0.0, _react_t) * 9.2) * exp(-maxf(0.0, _react_t) * 2.6)
-	var center := _center() + Vector2(slide * 134.0, 9.0 + (2.0 if hero else _n("bob_px")) * sway - 13.0 * bounce)
+	var center := _center() + Vector2(slide * 134.0, (2.0 if hero else _n("bob_px")) * sway - 13.0 * bounce)
 	if tex == null:
 		_light.gem(center, room.y * 0.23, Color(color, alpha))
 		return
 	var natural := Vector2(tex.get_size())
 	var span := natural * minf(room.x / natural.x, room.y / natural.y)
 	span *= 1.0 - 0.22 * absf(slide) + 0.055 * bounce
+	if index == _index:
+		_span = span
 	if hero:
 		var floor_y := _floor_at().y - 5.0
-		center.y = floor_y - span.y * 0.48 - 18.0 * bounce + absf(slide) * 38.0
+		center.y = floor_y - span.y * 0.48 - 12.0 * bounce + absf(slide) * 11.0
 		draw_set_transform(Vector2(center.x, floor_y), 0.0, Vector2(1.0, 0.16))
 		_light.glow(Vector2.ZERO, span.x * 0.67, Color(0.08, 0.03, 0.09, 0.82 * alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -344,21 +376,22 @@ func _draw_item(index: int, alpha: float, slide: float) -> void:
 
 
 func _draw_front() -> void:
-	if size.x < 2.0 or size.y < HEAD + FOOTER + FLOOR_GAP or _items.is_empty():
+	if size.x < 2.0 or size.y < FOOTER + 152.0 or _items.is_empty():
 		return
 	var tint := _tint()
 	var center := _center()
 	if _actor.visible:
 		Signature.draw(_front, _accent, featured(), _actor.glow_at(), _actor.scale.y, _t, _art_alpha)
 	if is_reacting():
-		_accent.orbit(center, minf(size.x * 0.385, (_floor_at().y - HEAD) * 0.6), _react_t, tint, true)
+		_accent.orbit(center, minf(size.x * 0.385, (_floor_at().y - _head()) * 0.6), _react_t, tint, true)
 		if _actor.visible:
 			_accent.flare(_actor.glow_at(), _actor.scale.y * 0.62, Color(tint, sin(clampf((_react_t - 0.53) * 7.0, 0.0, PI))))
 	if _items.size() > 1:
 		for side: int in [-1, 1]:
-			var c := center + Vector2(side * (size.x * 0.5 - 51.0), 0.0)
-			_front.draw_circle(c, 32.0, Color(BASE, 0.77), true, -1.0, true)
-			_front.draw_arc(c, 32.0, 0, TAU, 48, Color(UiTheme.GOLD, 0.65), 2.0, true)
+			var c := Vector2(size.x * 0.5 + side * (size.x * 0.5 - 41.0), center.y)
+			var outer := Rect2(c - Vector2(24, 33), Vector2(48, 66))
+			SummonSkin.Trim.band(_front, outer, 16, Color("ffedab"), Color("95552c"))
+			SummonSkin.Trim.band(_front, outer.grow(-2), 15, Color("29466c"), Color("0c142c"))
 			var tip := c + Vector2(side * (8.0 + 1.5 * sin(_t * 3.1)), 0)
 			var back := c - Vector2(side * 7.0, 0)
 			_front.draw_polyline(PackedVector2Array([back - Vector2(0, 16), tip, back + Vector2(0, 16)]), UiTheme.GOLD, 5.0, true)
@@ -368,13 +401,13 @@ func _draw_front() -> void:
 func _draw_bubble() -> void:
 	var line := _response if is_reacting() else _tip
 	var font := get_theme_font("font", "Label")
-	var px := 25 if is_reacting() else 21
+	var px := 22 if is_reacting() else 18
 	var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	while width > size.x - 68.0 and px > 14:
 		px -= 1
 		width = font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var center := Vector2(size.x * 0.5, HEAD - 14.0)
-	var bg := Rect2(center - Vector2(width * 0.5 + 25.0, 21), Vector2(width + 50.0, 42))
+	var center := Vector2(size.x * 0.5, size.y - FOOTER - 24)
+	var bg := Rect2(center - Vector2(width * 0.5 + 20.0, 17), Vector2(width + 40.0, 34))
 	_plate.draw(_front.get_canvas_item(), bg)
 	var ink := UiTheme.GOLD.lightened(0.48) if is_reacting() else UiTheme.TEXT
 	_front.draw_string(font, Vector2(0.0, center.y + px * 0.35), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, ink)

@@ -46,7 +46,7 @@ def render(tag: str, out: Path, engine: str) -> None:
                    XDG_DATA_HOME=str(profile), SKILL_SHOWCASE=tag)
         cmd = [engine, '--path', str(work), '--resolution', '720x1280', '--position', '18,18',
                '--fixed-fps', str(FPS), '--disable-vsync', '--write-movie', str(work / 'raw.avi'),
-               '--quit-after', '1300', 'res://tools/verify/skill_showcase.tscn']
+               '--quit-after', '1560', 'res://tools/verify/skill_showcase.tscn']
         with (out / 'run.log').open('wb') as log:
             result = subprocess.run(cmd, cwd=work, env=env, timeout=180, stdout=log, stderr=subprocess.STDOUT)
         log = (out / 'run.log').read_text(encoding='utf8', errors='replace')

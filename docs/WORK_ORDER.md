@@ -4,6 +4,8 @@
 이어서 작업하는 세션은 위에서부터 차례로 진행한다. 끝난 항목은 이 문서에서 지우고, 결과는 docs/PERFORMANCE.md §4 에 "전 → 후" 로 남긴다.
 배경 (원칙 · 도구 · 예산 · 측정 기록): docs/PERFORMANCE.md. HUD 조각 구조: docs/HUD_LAYOUT.md 「코드 나눔」.
 
+> 2026-12-22 추가: 가로 모드 · 스팀 · 능력치 체계 작업의 남은 일과 커밋 범위는 docs/LANDSCAPE_AND_STATS_2026-12.md 「3. 남은 일」.
+
 ## 0. 시작할 때 (10분)
 
 ```bash
@@ -100,8 +102,8 @@ bash tools/check_scripts.sh <godot>                           # 기대: 통과
 ### 2-5. 기준 폰 정하기와 아이폰 실측 (Mac 필요)
 
 - 자세한 내용은 PERFORMANCE.md §6.
-- 기준 폰을 정해 `perf_budget.json` 의 `device.reference` 에 적는다.
-- 지금은 perf_stress 를 기기에서 시작할 방법이 없다. 개발자 모드에서 시작하는 입구를 만든다. 예: 설정 창의 개발자 묶음에 "성능 측정" 버튼을 두고, 결과를 `user://` 에 저장한다.
+- (2026-12-17 끝남) 안드로이드 기준 폰 = 갤럭시 S20+ (`perf_budget.json` 의 `device.reference`). 폰에서 재는 법은 `tools/verify/android_perf.py` (frames · lab), 끊김 원인은 `SpikeLog`.
+  이어서 할 일은 [S20_OPTIMIZATION_2026-12.md](S20_OPTIMIZATION_2026-12.md) §6 「남은 일」.
 - `bash tools/ios_run.sh <godot>` 로 설치한다. 가장 중요한 것은 5분 동안 계속 돌렸을 때(`--sustained 300`)의 성능과 발열이다.
 
 ### 2-6. 필요해질 때만 (지금은 하지 않는다)

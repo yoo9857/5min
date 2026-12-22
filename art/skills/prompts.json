@@ -8,7 +8,8 @@
 		{ "name": "passive", "ids": ["sharp_edge", "thick_skin", "quick_hands", "long_reach", "swift_feet", "piercing"] },
 		{ "name": "warrior", "ids": ["multishot", "whirl", "earth_slam", "ring_shot", "shadow_step", "battle_cry"] },
 		{ "name": "arcane", "ids": ["fireball", "meteor", "frost_nova", "chill_touch", "lightning", "star_rain"] },
-		{ "name": "spirit", "ids": ["second_wind", "prayer", "bloodlust", "holy_light", "thorns", "void_burst"] }
+		{ "name": "spirit", "ids": ["second_wind", "prayer", "bloodlust", "holy_light", "thorns", "void_burst"] },
+		{ "name": "ink", "ids": ["ink_flick", "ink_brush"] }
 	],
 	"skills": {
 		"sharp_edge": "a gleaming steel sword blade held diagonally with a bright white star-shaped glint running along its razor-sharp edge; disc colour warm crimson red",
@@ -34,6 +35,8 @@
 		"bloodlust": "a fierce battle axe wrapped in a flame-like red rage aura; disc colour dark crimson",
 		"holy_light": "a radiant golden sun-cross bursting with bright white-gold light rays; disc colour soft sky gold",
 		"thorns": "thick twisting thorny vines erupting from the ground, sharp thorns pointing outward; disc colour dark forest green",
-		"void_burst": "a swirling dark purple void orb exploding outward with glowing violet energy shards; disc colour black purple"
+		"void_burst": "a swirling dark purple void orb exploding outward with glowing violet energy shards; disc colour black purple",
+		"ink_flick": "a big glossy jet-black ink blob flying diagonally up to the right, trailing a smooth tapering ink tail and a few round ink droplets, one crisp white highlight on the blob; black ink only, no glow; disc colour warm ivory parchment",
+		"ink_brush": "a bold black calligraphy brush stroke drawn as a broken ring on the ground, with thick black ink surging up from the ring like dark flames in uneven tongues and a few flying ink drops; black ink only, no glow; disc colour pale silver grey wash"
 	}
 }

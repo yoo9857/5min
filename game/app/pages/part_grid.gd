@@ -1,46 +1,57 @@
-## 부품 격자 (타워 탭 보관함): 부품이 수백 개여도 화면에 보이는 줄의 칸만 만들어 돌려 쓴다 (넘기면 칸의 내용만 바뀐다).
-## ScrollContainer 안에 넣어 쓴다. set_items(줄 사전 배열) 로 채우고, 칸을 누르면 picked(part_id).
-## 칸 하나: 세트 그림(tab_cell / 장착 중이면 tab_cell_active) + 부품 그림 + 등급 색 띠 + 표시(장착 · 조합 · 지금보다 오르나 내리나).
-## 줄 사전: { id, art(그림 id), rarity, equipped, combo, delta(초당 피해 변화), locked(아직 얻지 못함 → 그림을 어둡게) }
+## 부품 보관함. 보이는 두 열의 행만 재사용한다. 기본은 부품의 역할을, 비교를 켜면 초당 피해 변화를 보여 준다.
 class_name PartGrid
 extends Control
 
 signal picked(part_id: String)
 
-const COLUMNS := 5
+const COLUMNS := 2
+## 가로 화면에서 칸이 이 폭(px)보다 넓어지면 열을 늘린다 (한 줄이 지나치게 길어지지 않게)
+const WIDE_CELL := 620.0
 const GAP := 8.0
 ## 화면 밖으로 미리 만들어 두는 줄 수 (빠르게 넘겨도 빈 줄이 안 보이게)
 const SPARE_ROWS := 1
-const RARITY_COLORS := { "common": Color(0.72, 0.72, 0.76), "rare": Color(0.35, 0.62, 1.0), "epic": Color(0.78, 0.47, 1.0), "legend": Color(1.0, 0.78, 0.25) }
-const BAR := 7.0
-const ART_PAD := 0.14
-const BADGE_FONT := 15
-const UP := Color(0.36, 0.95, 0.42)
-const DOWN := Color(1.0, 0.42, 0.38)
-const COMBO := Color(1.0, 0.82, 0.32)
-const INK := Color(0.07, 0.06, 0.16)
-
+const Forge := preload("res://game/app/pages/tower_skin.gd")
 var scroll: ScrollContainer
 ## 그림 id → 텍스처 (부르는 쪽이 준다: TowerArt.texture)
 var art_of: Callable
 var combo_text := ""
 var equipped_text := ""
+var compare_damage := false
 var _items: Array[Dictionary] = []
 var _cells: Array[Button] = []
+var _active := 0
 var _first := -1
+var _restore := -1.
 var _art: Dictionary = {}
+var _glint := preload("res://game/app/pages/tower_inlay.gd").new()
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	resized.connect(_layout)
+	add_child(_glint)
+	_glint.z_index = 1
 
 
 func set_items(items: Array[Dictionary]) -> void:
+	_glint.stop()
+	_restore = -1.
 	_items = items
 	_first = -1
 	_layout()
+
+
+func highlight_equipped() -> void:
+	if not is_visible_in_tree():
+		return
+	for i: int in _active:
+		var cell := _cells[i]
+		var index := int(cell.get_meta("index",-1))
+		if cell.visible and index>=0 and index<_items.size() and _items[index].equipped:
+			var item := _items[index]
+			_glint.trace(cell.get_rect(),item.id,Forge.RANK[item.rarity])
+			return
 
 
 func item_count() -> int:
@@ -60,11 +71,58 @@ func live_cells() -> int:
 
 
 func cell_size() -> float:
-	return maxf(24.0, (size.x - GAP * (COLUMNS - 1)) / COLUMNS)
+	var view := scroll.size.y if scroll != null else size.y
+	var rows := maxi(1,roundi((view+GAP)/98.))
+	return clampf(floorf((view+GAP)/rows)-GAP,78.,102.)
+
+
+func set_comparison(enabled: bool) -> void:
+	compare_damage = enabled
+	_first = -1
+	_fill()
+
+
+func scroll_row() -> float:
+	return float(scroll.scroll_vertical)/(cell_size()+GAP)
+
+
+func restore_row(row: float) -> void:
+	_restore = row
+	_apply_position.call_deferred()
+
+
+func _apply_position() -> void:
+	if _restore < 0. or not is_visible_in_tree():
+		return
+	scroll.scroll_vertical = roundi(_restore*(cell_size()+GAP))
+	_restore = -1.
+	_fill()
+
+
+## 비교창에서 옆 부품으로 넘기면 목록도 따라간다. 이미 온전히 보이면 화면을 움직이지 않는다.
+func reveal(id: String) -> void:
+	if scroll==null or not is_visible_in_tree():
+		return
+	for i: int in _items.size():
+		if _items[i].id != id:
+			continue
+		var y := floorf(float(i)/_columns)*(cell_size()+GAP)
+		if y < scroll.scroll_vertical:
+			scroll.scroll_vertical = floori(y)
+		elif y+cell_size() > scroll.scroll_vertical+scroll.size.y:
+			scroll.scroll_vertical = ceili(y+cell_size()-scroll.size.y)
+		_fill()
+		return
+
+
+## 열 수: 세로 화면은 늘 COLUMNS, 가로 화면은 칸이 WIDE_CELL 보다 넓어지지 않게
+var _columns: int:
+	get:
+		return COLUMNS if not ScreenMode.landscape(self) else maxi(COLUMNS, ceili(size.x / WIDE_CELL))
 
 
 func row_count() -> int:
-	return ceili(float(_items.size()) / COLUMNS)
+	return ceili(float(_items.size()) / _columns)
 
 
 ## 넘김 위치가 바뀌었을 때 (ScrollContainer 의 세로 막대 value_changed 에 잇는다)
@@ -73,22 +131,29 @@ func on_scrolled(_value: float = 0.0) -> void:
 
 
 func _layout() -> void:
+	if size.x < 24. * _columns or (scroll != null and scroll.size.y <= 0.):
+		return
 	var step := cell_size() + GAP
 	custom_minimum_size.y = maxf(0.0, row_count() * step - GAP)
 	var view := scroll.size.y if scroll != null else size.y
-	var need := mini(_items.size(), (ceili(view / step) + 1 + SPARE_ROWS) * COLUMNS)
+	var need := mini(_items.size(), (ceili(view / step) + 1 + SPARE_ROWS) * _columns)
+	_active = need
 	while _cells.size() < need:
 		var cell := Button.new()
 		cell.focus_mode = Control.FOCUS_NONE
+		cell.set_meta("no_click_fx", true)
+		cell.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		cell.mouse_filter = Control.MOUSE_FILTER_PASS
 		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		cell.draw.connect(_draw_cell.bind(cell))
+		cell.button_down.connect(func() -> void: cell.set_meta("pressed_id",cell.get_meta("part_id","")))
 		cell.pressed.connect(_on_pressed.bind(cell))
 		add_child(cell)
 		_cells.append(cell)
-	while _cells.size() > need:
-		(_cells.pop_back() as Button).queue_free()
+	if _cells.size() > need:
+		for i: int in range(need, _cells.size()):
+			_cells[i].hide()
 	_first = -1
 	_fill()
 
@@ -97,28 +162,45 @@ func _layout() -> void:
 func _fill() -> void:
 	var step := cell_size() + GAP
 	var top := float(scroll.scroll_vertical) if scroll != null else 0.0
-	var first := clampi(int(floor(top / step)), 0, maxi(0, row_count() - 1)) * COLUMNS
-	first = mini(first, maxi(0, (row_count() * COLUMNS) - _cells.size()))
-	first -= first % COLUMNS
+	var first := clampi(int(floor(top / step)), 0, maxi(0, row_count() - 1)) * _columns
+	first = mini(first, maxi(0, (row_count() * _columns) - _active))
+	first -= first % _columns
 	if first == _first:
 		return
+	_glint.stop()
 	_first = first
-	var side := cell_size()
-	for i: int in _cells.size():
+	var span := size.x
+	if scroll!=null:
+		span = minf(span,scroll.size.x-scroll.get_v_scroll_bar().get_combined_minimum_size().x-6.)
+	var width := floorf((span-GAP*(_columns-1))/_columns)
+	for i: int in _active:
 		var cell := _cells[i]
 		var index := first + i
 		cell.visible = index < _items.size()
 		if not cell.visible:
 			continue
+		var item := _items[index]
+		cell.accessibility_name = TowerPage.rarity_name(item.rarity) + " " + str(item.name)
+		if item.equipped:
+			cell.accessibility_name += " " + equipped_text
+		elif item.locked:
+			cell.accessibility_name += " " + T.t("collection.unowned")
+		if item.combo:
+			cell.accessibility_name += " " + combo_text
+		if compare_damage and not item.locked and not item.equipped:
+			cell.accessibility_name += " " + T.t("tower.compare_dps") + " %+.1f" % item.delta
+		else:
+			cell.accessibility_name += " " + str(item.role)
 		cell.set_meta("index", index)
-		cell.position = Vector2((index % COLUMNS) * step, floor(float(index) / COLUMNS) * step)
-		cell.size = Vector2(side, side)
+		cell.set_meta("part_id",item.id)
+		cell.position = Vector2((index % _columns)*(width+GAP),floor(float(index)/_columns)*step)
+		cell.size = Vector2(width,cell_size())
 		cell.queue_redraw()
 
 
 func _on_pressed(cell: Button) -> void:
 	var index := int(cell.get_meta("index", -1))
-	if index >= 0 and index < _items.size():
+	if index >= 0 and index < _items.size() and cell.get_meta("pressed_id","") == _items[index].id:
 		Sfx.play("click")
 		picked.emit(str(_items[index]["id"]))
 
@@ -128,34 +210,7 @@ func _draw_cell(cell: Button) -> void:
 	if index < 0 or index >= _items.size():
 		return
 	var item: Dictionary = _items[index]
-	var box := Rect2(Vector2.ZERO, cell.size)
-	var on := bool(item.get("equipped", false))
-	var edge: Color = RARITY_COLORS.get(str(item.get("rarity", "common")), Color.WHITE)
-	var skin := UiTheme.skin_or("tab_cell_active" if on else "tab_cell", UiTheme.box(Color(0.1, 0.09, 0.2, 0.95), edge, 3, 0, 12))
-	cell.draw_style_box(skin, box)
-	var tex := _texture(str(item.get("art", item["id"])))
-	if tex != null:
-		var room := box.grow(-box.size.x * ART_PAD)
-		var scale_by := minf(room.size.x / tex.get_width(), room.size.y / tex.get_height())
-		var shown := Vector2(tex.get_size()) * scale_by
-		cell.draw_texture_rect(tex, Rect2(room.get_center() - shown * 0.5, shown), false, WeaponPage.LOCKED_TINT if bool(item.get("locked", false)) else Color.WHITE)
-	var strip := Rect2(box.size.x * 0.2, box.size.y - BAR - 9.0, box.size.x * 0.6, BAR)
-	cell.draw_rect(strip.grow(2.0), INK)
-	cell.draw_rect(strip, edge)
-	var font := cell.get_theme_default_font()
-	if bool(item.get("combo", false)):
-		_draw_badge(cell, font, combo_text, Vector2(8.0, 8.0), COMBO, false)
-	if on:
-		_draw_badge(cell, font, equipped_text, Vector2(box.size.x - 8.0, 8.0), UiTheme.GOLD, true)
-	else:
-		var delta := float(item.get("delta", 0.0))
-		if absf(delta) >= 0.05:
-			var tip := Vector2(box.size.x - 20.0, 22.0)
-			var dir := -1.0 if delta > 0.0 else 1.0
-			var shape := PackedVector2Array([tip + Vector2(0, 9 * dir), tip + Vector2(-9, -7 * dir), tip + Vector2(9, -7 * dir)])
-			cell.draw_colored_polygon(shape, UP if delta > 0.0 else DOWN)
-			shape.append(shape[0])
-			cell.draw_polyline(shape, INK, 2.0, true)
+	Forge.cell(cell,item,_texture(str(item.art)),equipped_text,compare_damage)
 
 
 ## 그림은 한 번 받아 붙들고 있는다 (그리는 동안만 받으면 바로 풀려 흰 네모로 나온다)
@@ -163,18 +218,3 @@ func _texture(art_id: String) -> Texture2D:
 	if not _art.has(art_id):
 		_art[art_id] = art_of.call(art_id) if art_of.is_valid() else null
 	return _art[art_id]
-
-
-## 작은 꼬리표 (글자 + 색 판). right 면 at 이 오른쪽 위 모서리
-func _draw_badge(cell: Button, font: Font, text: String, at: Vector2, fill: Color, right: bool) -> void:
-	if text == "":
-		return
-	var need := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, BADGE_FONT)
-	var plate := Rect2(at + Vector2(-need.x - 10.0 if right else 0.0, 0.0), Vector2(need.x + 10.0, BADGE_FONT + 6.0))
-	var back := StyleBoxFlat.new()
-	back.bg_color = fill
-	back.border_color = INK
-	back.set_border_width_all(2)
-	back.set_corner_radius_all(7)
-	cell.draw_style_box(back, plate)
-	cell.draw_string(font, plate.position + Vector2(5.0, BADGE_FONT + 0.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, BADGE_FONT, INK)

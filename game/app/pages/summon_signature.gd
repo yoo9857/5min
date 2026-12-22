@@ -6,7 +6,8 @@ const TINT := {
 	"swordsman": Color("fff0b3"), "knight": Color("bfdcff"), "lancer": Color("69ffec"),
 	"berserker": Color("ff592d"), "assassin": Color("b687ff"), "paladin": Color("ffcf53"),
 	"mage": Color("47fff1"), "warlock": Color("b949ff"), "frost_witch": Color("86dfff"),
-	"priest": Color("8efff5"), "druid": Color("beff56"), "pyromancer": Color("ff7319")
+	"priest": Color("8efff5"), "druid": Color("beff56"), "pyromancer": Color("ff7319"),
+	"bellkeeper": Color("ffd98a"), "archivist": Color("f4f1ea")
 }
 
 
@@ -35,6 +36,8 @@ static func draw(canvas: Control, light: Light, id: String, at: Vector2, span: f
 				light.flare(at + offset, span * (0.045 + 0.056 * depth), Color(color, alpha * (0.4 + 0.6 * depth)))
 		"warlock":
 			_vortex(canvas, light, at, span, clock, Color(tint, alpha))
+		"bellkeeper":
+			_chime(canvas, light, at, span, clock, Color(tint, alpha))
 		_:
 			_drift(canvas, light, id, at, span, clock, Color(tint, alpha))
 	light.flare(at, span * (0.1 + 0.07 * pulse), shine)
@@ -77,6 +80,17 @@ static func _vortex(canvas: Control, light: Light, at: Vector2, span: float, clo
 				light.glow(pos, span * 0.108, Color(0.12, 0.03, 0.22, tint.a * 0.82 * sin(PI * u)))
 		canvas.draw_polyline_colors(path, band, maxf(1.0, span * 0.003), true)
 		light.glow(path[11], span * 0.038, tint.lightened(0.55))
+
+
+## 종소리: 종에서 고리가 차례로 퍼지며 옅어진다. 고리마다 작은 눈빛 하나가 함께 돈다.
+static func _chime(canvas: Control, light: Light, at: Vector2, span: float, clock: float, tint: Color) -> void:
+	for i: int in 3:
+		var u := fposmod(clock * 0.62 + i / 3.0, 1.0)
+		var fade := tint.a * sin(PI * minf(1.0, u * 1.08)) * (1.0 - 0.55 * u)
+		var radius := span * lerpf(0.035, 0.2, 1.0 - (1.0 - u) * (1.0 - u))
+		canvas.draw_arc(at, radius, 0.0, TAU, 48, Color(tint.lightened(0.35), fade * 0.8), maxf(1.0, span * 0.0052 * (1.2 - u)), true)
+		var mote := at + Vector2.RIGHT.rotated(clock * 2.1 + i * TAU / 3.0) * radius
+		light.flare(mote, span * 0.05 * (1.1 - u), Color("eaf6ff", fade))
 
 
 static func _drift(canvas: Control, light: Light, id: String, at: Vector2, span: float, clock: float, tint: Color) -> void:

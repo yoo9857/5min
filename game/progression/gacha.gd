@@ -242,7 +242,7 @@ static func item_texture(pool: String, item: String) -> Texture2D:
 		"character":
 			return HeroLook.portrait(item)
 		"weapon":
-			return WeaponPage.art(item)
+			return WeaponArt.of(item)
 	return TowerArt.texture(TowerArt.art_id(item))
 
 

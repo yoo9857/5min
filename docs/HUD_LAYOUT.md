@@ -64,7 +64,7 @@
 | `game/ui/hud.gd` `Hud` | 조립(겹침 순서대로 노드 끼우기) · Events 를 듣고 조각에 넘기기 · 매 프레임 순서 · `layout_zones()` · 와이어프레임 · 안전 영역 | 신호 11개와 공개 함수 — 전투(battle.gd)는 이것만 부른다. 조각은 `hud.header` 처럼 읽을 수 있다 (테스트 · 검증 도구) |
 | `hud/hud_header.gd` `HudHeader` | 머리줄: 남은 시간 · 전투 정보 · 일시정지 버튼 · 골드 칩 · 마법진 체력 · 다음 적 예고(무한 모드는 고리) · 보스 체력 · 미니맵 | `format_gold` · `circle_tone` · `minimap_moved` 신호 |
 | `hud/hud_build_bar.gd` `HudBuildBar` | 일반·특별 타워 전환, 가격과 설치 가능 여부, 선택과 설치 요청, 한 줄 안내 | `build_requested` · `build_selected` 신호, `BUILD_BAR_HEIGHT` 같은 자리 값(기술 버튼 · 경고 영역이 쓴다) |
-| `hud/hud_hero_dock.gd` `HudHeroDock` | 조이스틱 · 머리 위 체력 막대 · 기술 버튼 · 시전 막대 · 쿨타임 | `skill_requested` · `skill_fired` 신호 |
+| `hud/hud_hero_dock.gd` `HudHeroDock` | 조이스틱 · 머리 위 체력 막대 · 스킬 부채꼴(모서리 큰 칸 + 사분원 작은 칸, 뒤 그림자, 자동 스킬 타이머 — 이 판의 `SkillRunner` 를 그룹 `skill_runners` 로 찾아 `timers()` 를 매 프레임 그린다) · 시전 막대 · 쿨타임 | `skill_requested` · `skill_fired` 신호 |
 | `hud/hud_notices.gd` `HudNotices` | 안내 띠(스테이지 · 웨이브 · 설치 · 보스 · 고리 · 신기록, 입장 부제) · 관문 경고 화살표 | `warning_area()` |
 | `hud/hud_modal.gd` `HudModal` | 창 틀(덮개 · 제목 띠 · 판) · 창 버튼 · 구분선 · 기록 칸 · 직업 선택 · 오류 창 | 창 결과 신호 5개 (Hud 가 같은 이름으로 넘긴다) |
 | `hud/hud_upgrade_sheet.gd` · `hud_pause_sheet.gd` · `hud_details_sheet.gd` · `hud_result_sheet.gd` | 창 내용: 보급 카드(자동 선택) · 일시정지(설정) · 전투 정보 표 · 결과(이야기 · 무한 모드) | — |
@@ -89,7 +89,7 @@
 | `key` | 위쪽 HUD 의 따로 뜬 버튼 (일시정지) | 96×96 | 30 · 30 |
 | `card` | 보급 카드 | 360×150 | 44 · 44 |
 | `pill` | 전장 위 작은 글자 판 (다음 적 예고 · 관문 이름 · 설치 안내) | 200×48 | 24 · 20 |
-| `ring` | 기술 버튼 (둥근 테, 9분할 없음) | 256×256 | 0 · 0 |
+| `ring` | 글자 기술 버튼 (둥근 테, 9분할 없음). 그림이 있는 자동 스킬 칸은 이 테 대신 스킬 메달 그림 + `game/ui/skill_slot.gdshader` | 256×256 | 0 · 0 |
 | `map_frame` | 미니맵 테두리 (안쪽이 뚫린 틀) | 192×192 | 30 · 30 |
 | `rampart` | `build_rail.gd`에서 가운데 돌벽을 잘라 버튼 뒤에 깔고 아래 안전 여백까지 받침을 그린다. | 720×192 | 0 · 0 |
 | `dialog` | 모달 창(일시정지 · 설정 · 결과 · 오류)의 판 | 240×240 | 64 · 64 |

@@ -4,6 +4,9 @@ extends Node3D
 
 const GROUND := preload("res://game/entities/tower_ground.gd")
 const BODY_SHADER := preload("res://game/entities/tower_body.gdshader")
+## 용사 투시: 아래 그리기 → 덮개 (몸통 본 그리기의 next_pass 사슬, tower_body.gdshaderinc 맨 위): _set_body 가 세 재질에 같은 값을 넣는다
+const UNDER_SHADER := preload("res://game/entities/tower_body_under.gdshader")
+const VEIL_SHADER := preload("res://game/entities/tower_body_veil.gdshader")
 const BLAST_SHADER := preload("res://game/entities/tower_blast.gdshader")
 const PULSE_SHADER := preload("res://game/entities/tower_pulse.gdshader")
 const BOOM_DIR := "res://art/sprites/fx_cannon_boom/"
@@ -38,6 +41,8 @@ var _top := 3.0
 var _pull := 0.9
 var _sprite: SpriteVisual
 var _body_mat: ShaderMaterial
+var _under_mat: ShaderMaterial
+var _veil_mat: ShaderMaterial
 var _facing := 1.0
 var _charge_t := 0.0
 var _body_dirty := true
@@ -76,7 +81,7 @@ static func _load_boom_frames() -> Array[Texture2D]:
 	return _boom_frames
 
 
-func setup(kind: String, sprite: SpriteVisual, tower_height: float, billboard_pull: float, layout: MapLayout = null) -> void:
+func setup(kind: String, sprite: SpriteVisual, tower_height: float, billboard_pull: float, layout: MapLayout = null, canopy := Vector4.ZERO) -> void:
 	_kind = kind if PROFILES.has(kind) else "cannon"
 	_prof = PROFILES[_kind]
 	_layout = layout
@@ -91,11 +96,23 @@ func setup(kind: String, sprite: SpriteVisual, tower_height: float, billboard_pu
 	var flash: Color = _prof["flash"]
 	_body_mat = ShaderMaterial.new()
 	_body_mat.shader = BODY_SHADER
-	_body_mat.set_shader_parameter("grade", sprite.grade)
-	_body_mat.set_shader_parameter("energy_color", energy)
-	_body_mat.set_shader_parameter("kind", _prof["index"])
-	_body_mat.set_shader_parameter("height", _top)
-	_body_mat.set_shader_parameter("sprite_tex", sprite.sprite_frames.get_frame_texture(&"idle", 0))
+	_under_mat = ShaderMaterial.new()
+	_under_mat.shader = UNDER_SHADER
+	var behind_tree := canopy.w > 0.0
+	_body_mat.render_priority = Visuals.REAR_TOWER_PRIORITY if behind_tree else 0
+	_under_mat.render_priority = Visuals.REAR_TOWER_PRIORITY if behind_tree else Visuals.HERO_UNDER_PRIORITY
+	_veil_mat = ShaderMaterial.new()
+	_veil_mat.shader = VEIL_SHADER
+	if behind_tree:
+		_veil_mat.set_shader_parameter("canopy", canopy)
+	_veil_mat.render_priority = Visuals.HERO_VEIL_PRIORITY - 1 if behind_tree else Visuals.HERO_VEIL_PRIORITY
+	_under_mat.next_pass = _veil_mat
+	_body_mat.next_pass = _under_mat
+	_set_body("grade", sprite.grade)
+	_set_body("energy_color", energy)
+	_set_body("kind", _prof["index"])
+	_set_body("height", _top)
+	_set_body("sprite_tex", sprite.sprite_frames.get_frame_texture(&"idle", 0))
 	sprite.material_override = _body_mat
 	if uses_custom_pulse():
 		_pulse_mi = _make_ground_ring(7, energy)
@@ -289,7 +306,7 @@ func _update_reveal(delta: float) -> void:
 	var visible_now := _reveal_time > 0.0
 	_reveal_alpha = move_toward(_reveal_alpha, 1.0 if visible_now else 0.0, delta * (20.0 if visible_now else 7.0))
 	_reveal_at = _reveal_at.lerp(_reveal_goal, 1.0 - exp(-delta * 26.0))
-	_body_mat.set_shader_parameter("reveal", Vector3(_reveal_at.x, _reveal_at.y, _reveal_alpha))
+	_set_body("reveal", Vector3(_reveal_at.x, _reveal_at.y, _reveal_alpha))
 
 
 func fire_pulse(radius: float) -> void:
@@ -386,14 +403,14 @@ func _update_body(delta: float) -> void:
 	elif _kind == "ice":
 		_lift_px = 7.0 * recoil - 3.0 * charge
 	elif _kind == "arrow":
-		_body_mat.set_shader_parameter("reload", 1.0 - smoothstep(0.51, 0.98, u))
-	_body_mat.set_shader_parameter("facing", _facing)
-	_body_mat.set_shader_parameter("charge", charge)
-	_body_mat.set_shader_parameter("recoil", recoil)
-	_body_mat.set_shader_parameter("flash", flash)
-	_body_mat.set_shader_parameter("glow", glow)
-	_body_mat.set_shader_parameter("clock_sec", _wave_t)
-	_body_mat.set_shader_parameter("lift_px", _lift_px)
+		_set_body("reload", 1.0 - smoothstep(0.51, 0.98, u))
+	_set_body("facing", _facing)
+	_set_body("charge", charge)
+	_set_body("recoil", recoil)
+	_set_body("flash", flash)
+	_set_body("glow", glow)
+	_set_body("clock_sec", _wave_t)
+	_set_body("lift_px", _lift_px)
 
 
 func _update_pulse(delta: float) -> void:
@@ -660,3 +677,10 @@ func _make_sparks(count: int, life: float, v_min: float, v_max: float, size: flo
 	p.color_ramp = ramp
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return p
+
+
+## 몸통 그림 값 하나를 본 그리기와 용사 투시 창(next_pass)에 같이 넣는다
+func _set_body(param: StringName, value: Variant) -> void:
+	_body_mat.set_shader_parameter(param, value)
+	_under_mat.set_shader_parameter(param, value)
+	_veil_mat.set_shader_parameter(param, value)

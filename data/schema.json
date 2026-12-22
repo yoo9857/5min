@@ -76,6 +76,11 @@
 					"required": false,
 					"default": ""
 				},
+				"resonance": {
+					"type": "string",
+					"required": false,
+					"default": ""
+				},
 				"desc": {
 					"type": "string",
 					"required": false,

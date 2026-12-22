@@ -15,13 +15,14 @@ const TRANSITIONS := {
 	State.CLASS_SELECT: [State.RUNNING, State.ENDED],
 	State.RUNNING: [State.CHOOSING_UPGRADE, State.PAUSED, State.ENDED],
 	State.CHOOSING_UPGRADE: [State.RUNNING, State.ENDED],
-	State.PAUSED: [State.RUNNING],
+	State.PAUSED: [State.RUNNING, State.ENDED],
 	State.ENDED: [],
 }
 
 ## 전투 정보 창의 표 머리줄 (tower_row · details 의 값 순서와 같다)
-const TOWER_COLUMNS: Array[String] = ["위력", "간격", "사거리", "치명", "특수"]
-const HERO_COLUMNS: Array[String] = ["체력", "공격력", "간격", "사거리", "이동", "관통"]
+## 전투 정보 표 머리 (글자 표 details.col.<키>)
+const TOWER_COLUMNS: Array[String] = ["power", "interval", "range", "crit", "special"]
+const HERO_COLUMNS: Array[String] = ["hp", "damage", "interval", "range", "move", "pierce"]
 ## 설치 판 설명에 쓰는 공격 방식 이름 (towers.csv attack)
 const ATTACK_LABELS := { "single": "tower.attack.single", "splash": "build.splash", "beam": "tower.attack.beam" }
 
@@ -31,6 +32,9 @@ var duration := 300.0
 var kills := 0
 ## "story"(이야기 · 5분) 또는 EndlessPlan.MODE(무한 모드 「긴 밤」 — 끝이 없고 고리마다 강해진다)
 var mode := "story"
+var raid: RaidDirector
+## 레이드에서 서버가 준 배속 상한 (Backend.start_raid 의 speed_cap). 보통 전투는 상한이 없다
+var speed_cap := INF
 ## 무한 모드: 지금 켜진 고리 (1 부터)
 var ring := 1
 
@@ -59,27 +63,32 @@ var _ghost: BuildGhost
 ## 이번 판 출전 덱의 히어로 타워 정의 (id → 조립된 def)
 var _hero_defs: Dictionary = {}
 var _layout: MapLayout
+var entry := preload("res://game/battle/field_entry.gd").new()
 var _cam: Camera3D
 var _fx: BattleFx
+## 덱 타워를 숨겨 지어 둔 받침대 (warm_tower_art, 리허설이 잠깐 빌려 간다)
+var _warm_towers: Node3D
 ## 카메라가 초점에서 떨어진 자리 (balance camera.height · back 으로 덮어쓴다)
 var _cam_offset := Vector3(0, 15, 13.5)
 var _cam_follow := 4.0
+## 용사 투시 (balance visual.hero_reveal · _update_hero_reveal)
+var _reveal_radius := 0.0
+var _reveal_lift := 0.0
+var _reveal_pull := 0.0
 
-const SKY_COLOR := Color(0.62, 0.78, 0.74)
-const AMBIENT_COLOR := Color(0.72, 0.82, 0.95)
-const AMBIENT_ENERGY := 0.55
-const SUN_COLOR := Color(1.0, 0.93, 0.8)
-const SUN_ENERGY := 1.15
 const CAMERA_FOV := 52.0
-const VIGNETTE_SHADER := "res://game/battle/vignette.gdshader"
 ## 무한 모드 마법진 빛의 최대 (1.0 이면 귀환문이 열린다)
 const ENDLESS_CHARGE_MAX := 0.999
 
 
 func enter(params: Dictionary) -> void:
 	_route_params = params
-	mode = EndlessPlan.MODE if str(params.get("mode", "")) == EndlessPlan.MODE else "story"
-	stage_id = "" if endless() else str(params.get("stage_id", ""))
+	mode = str(params.get("mode", "story"))
+	if mode == RaidDirector.MODE:
+		raid = RaidDirector.new(self)
+		add_child(raid)
+		process_physics_priority = -10
+	stage_id = str(params.get("stage_id", "")) if mode == "story" else ""
 	if not GameDB.stages.has(stage_id):
 		stage_id = ""
 
@@ -90,21 +99,39 @@ func endless() -> bool:
 
 ## 마법진을 만드는 순간 보내는 첫 체력 신호부터 HUD가 받는다.
 func _ready() -> void:
+	if not entry.staged:
+		while not entry.advance(self):
+			pass
+
+
+func _load_hud() -> bool:
 	duration = float(GameDB.bal("battle_duration_sec", 300.0))
 	Engine.time_scale = speed_scale()
 	_hud = Hud.new()
 	_hud.endless = endless()
 	add_child(_hud)
-	_build_stage()
+	_hud.lobby_requested.connect(_to_lobby)
+	if raid != null and not raid.prepare():
+		_fail_fast(T.t("boss.error.map"))
+		return false
+	return true
+
+
+func _connect_stage() -> void:
+	PerfLab.attach_if_asked(self)
+	SpikeLog.attach_if_debug(self)
 	_hud.class_chosen.connect(_start_battle)
 	_hud.upgrade_chosen.connect(_on_upgrade_chosen)
 	_hud.restart_requested.connect(_restart)
-	_hud.lobby_requested.connect(_to_lobby)
 	_hud.build_requested.connect(request_build)
 	_hud.build_selected.connect(_on_build_selected)
 	_hud.resume_requested.connect(resume)
 	_hud.pause_requested.connect(pause)
 	_hud.details_requested.connect(show_details)
+	if Profile.has_perk("speed_x2"):
+		_hud.header.add_speed_key()
+		_hud.header.speed_requested.connect(_toggle_speed)
+	apply_speed()
 	_hud.skill_requested.connect(_on_skill_requested)
 	if GameDB.classes.is_empty():
 		_fail_fast("직업 데이터가 없습니다. data/classes.json 을 확인하세요.")
@@ -118,8 +145,17 @@ func _ready() -> void:
 		_hud.show_class_select(GameDB.classes)
 
 
+## 레이드 시계 → 전투 개체들의 이동·명중 → RaidDirector의 종료 판정 순.
+func _physics_process(delta: float) -> void:
+	if raid != null and state == State.RUNNING:
+		raid.tick(delta)
+
+
 func _process(delta: float) -> void:
 	if state != State.RUNNING:
+		return
+	if raid != null:
+		raid.frame(delta)
 		return
 	elapsed += delta
 	if endless():
@@ -137,6 +173,7 @@ func _process(delta: float) -> void:
 		_offer_upgrade()
 	_update_build_preview()
 	_follow_camera(delta)
+	_update_hero_reveal()
 
 
 ## 무한 모드 한 프레임: 고리가 바뀌면 그다음 고리 시간표를 스포너에 미리 (관문 예고가 고리 시작 전에 뜨게).
@@ -152,82 +189,10 @@ func _tick_endless() -> void:
 	Events.endless_changed.emit(elapsed, ring, EndlessPlan.ring_left(elapsed))
 
 
-
-func _build_stage() -> void:
-	_world = Node3D.new()
-	_world.name = "World"
-	add_child(_world)
-
-	_layout = GameDB.layout_for_stage(stage_id)
-	_cam_follow = float(GameDB.bal("march.camera_follow", 4.0))
-	_cam_offset = Vector3(0.0, float(GameDB.bal("camera.height", _cam_offset.y)), float(GameDB.bal("camera.back", _cam_offset.z)))
-	_cam = Camera3D.new()
-	_cam.keep_aspect = Camera3D.KEEP_WIDTH
-	_cam.fov = CAMERA_FOV
-	_cam.position = _cam_offset
-	_world.add_child(_cam)
-	_cam.look_at(Vector3(0, 0.5, 0))
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 35, 0)
-	sun.light_color = _layout.tone("sun", SUN_COLOR)
-	sun.light_energy = float(_layout.lighting.get("power", SUN_ENERGY))
-	_world.add_child(sun)
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = _layout.tone("sky", SKY_COLOR)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = _layout.tone("shade", AMBIENT_COLOR)
-	env.ambient_light_energy = AMBIENT_ENERGY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 1.2
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = env.background_color
-	env.fog_depth_begin = float(GameDB.bal("camera.fog_begin", 26.0))
-	env.fog_depth_end = float(GameDB.bal("camera.fog_end", 75.0))
-	env.fog_density = 0.85
-	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_hdr_threshold = 1.1
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.06
-	var world_env := WorldEnvironment.new()
-	world_env.environment = env
-	_world.add_child(world_env)
-
-	var map_view := MapView.new()
-	_world.add_child(map_view)
-	map_view.build(_layout)
-	var air := preload("res://game/battle/field_air.gd").new()
-	_world.add_child(air)
-	air.setup(_layout)
-	_fx = BattleFx.new()
-	_world.add_child(_fx)
-	var shade_layer := CanvasLayer.new()
-	shade_layer.layer = -1
-	add_child(shade_layer)
-	var shade := ColorRect.new()
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shade_mat := ShaderMaterial.new()
-	shade_mat.shader = load(VIGNETTE_SHADER) as Shader
-	shade_mat.set_shader_parameter("strength", float(GameDB.bal("camera.vignette", 0.35)))
-	shade_mat.set_shader_parameter("light", sun.light_color)
-	shade_mat.set_shader_parameter("shaft", float(_layout.lighting.get("shaft", 0.0)))
-	shade_mat.set_shader_parameter("tone", env.background_color.darkened(0.85))
-	shade.material = shade_mat
-	shade_layer.add_child(shade)
-
-	_circle = MagicCircle.new()
-	_world.add_child(_circle)
-	_circle.setup(float(GameDB.bal("circle.max_hp", 1000.0)), float(GameDB.bal("circle.hit_radius", 1.6)),
-			float(GameDB.bal("circle.danger_ratio", 0.3)), _layout)
-
-
 ## 광장에서는 수호석과 용사를 함께 담고, 멀어지면 용사에게 초점을 돌린다.
 func _camera_goal(heroes: Vector2) -> Vector3:
+	if raid != null:
+		return raid.camera_goal(heroes)
 	var center := Vector2(_circle.global_position.x, _circle.global_position.z)
 	var outside := smoothstep(PLAZA_FOCUS_RADIUS, PLAZA_FOCUS_RADIUS * 2.0, heroes.distance_to(center))
 	var focus := center.lerp(heroes, lerpf(0.5, 1.0, outside))
@@ -251,14 +216,41 @@ func _start_battle(class_id: String) -> void:
 		return
 	_hud.close_modal()
 	_class_id = class_id
-	Backend.start_battle(stage_id, mode)
-	var max_monsters := int(GameDB.bal("max_monsters", 200))
+	if raid == null:
+		Backend.start_battle(stage_id, mode, class_id)
+	elif raid.timeline == null:
+		raid.request(class_id)
+		return
+	if entry != null and entry.admitted():
+		return
+	_load_pools()
+	_load_player()
+	_load_waves()
+	if raid != null:
+		raid.setup()
+	_setup_towers()
+	_activate()
 
-	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, 40)
-	for id: String in _wave_monster_ids():
-		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, 10)
-	warm_monster_art(_wave_monster_ids())
 
+func _load_pools() -> void:
+	var max_monsters := int(raid.cfg.max_monsters) if raid != null else int(GameDB.bal("max_monsters", 200))
+	var ids := _wave_monster_ids()
+	var opening := 24 if stage_id.begins_with("forest_") else 40
+	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, opening)
+	for id: String in ids:
+		var spec := GameDB.get_monster(id)
+		var batch := 10
+		if stage_id.begins_with("forest_"):
+			if spec.get("is_boss",false):
+				batch = 1
+			elif spec.get("is_elite",false):
+				batch = 3
+		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, batch)
+	warm_monster_art(ids)
+
+
+func _load_player() -> void:
+	var class_id := _class_id
 	var player := Player.new()
 	_world.add_child(player)
 	var spawn := Vector2(_circle.global_position.x, _circle.global_position.z) + PLAYER_SPAWN_OFFSET
@@ -267,44 +259,53 @@ func _start_battle(class_id: String) -> void:
 	player.setup(class_id, GameDB.get_class_def(class_id), _projectile_pool,
 			_layout.move_bounds(), float(GameDB.bal("player_invuln_sec", 0.4)), HeroLook.worn(class_id, ""), _layout)
 	_players.append(player)
-	var weapon_id := Profile.worn_weapon(class_id)
-	if GameDB.weapons.has(weapon_id):
-		HeroWeapons.apply(player, GameDB.weapons[weapon_id])
-	_skills = HeroLoadout.apply(player, class_id, weapon_id)
+	_skills = HeroLoadout.apply(player, class_id, Profile.worn_weapon(class_id))
 	add_child(_skills)
 
+
+func _load_waves() -> void:
+	var max_monsters := int(GameDB.bal("max_monsters", 200))
 	_spawner = WaveSpawner.new()
 	add_child(_spawner)
-	if endless():
+	if raid != null:
+		_skills.set_process(false)
+	elif endless():
 		_spawner.setup(EndlessPlan.entries(1), _monster_pools, _layout, max_monsters, 0.0, duration, GameDB.bal("march", {}))
 		_spawner.append(EndlessPlan.entries(2))
 	else:
-		_spawner.setup(GameDB.waves, _monster_pools, _layout, max_monsters,
+		_spawner.setup(_hud.header.use_stage(stage_id), _monster_pools, _layout, max_monsters,
 				float(GameDB.bal("hp_scale_per_5min", 1.0)), duration, GameDB.bal("march", {}))
 	if stage_id != "":
 		var stage: Dictionary = GameDB.stages[stage_id]
-		_spawner.set_stage(float(stage["hp_mul"]), float(stage["rate_mul"]))
+		_spawner.set_stage(float(stage["hp_mul"]), float(stage["rate_mul"]), GameDB.bal("story_pressure", {}))
 		_hud.show_stage_title(stage_id)
 
-	_supplies = SupplySchedule.new(EndlessPlan.supply_times() if endless() else GameDB.bal("supply.at_sec", []), bool(GameDB.bal("supply.on_boss_kill", true)))
+	_supplies = SupplySchedule.new(EndlessPlan.supply_times() if endless() else GameDB.bal("supply.at_sec", []), raid == null and bool(GameDB.bal("supply.on_boss_kill", true)))
 	_upgrades = UpgradeSystem.new(GameDB.upgrades)
 	_pause_on_upgrade = bool(GameDB.bal("supply.pause", true))
 
-	_setup_towers()
+
+func _activate() -> void:
+	RehearsalStage.prepare(self)
 
 	Events.monster_killed.connect(_on_monster_killed)
 	Events.player_downed.connect(_on_player_downed)
 	Events.circle_destroyed.connect(_on_circle_destroyed)
 
 	_change_state(State.RUNNING)
-	GameLog.info(TAG, "전투 시작: %s" % class_id)
+	GameLog.info(TAG, "전투 시작: %s" % _class_id)
 
 
 func _setup_towers() -> void:
-	_wallet = Wallet.new(int(GameDB.bal("economy.start_gold", 0)))
+	warm_tower_art(_prepare_deck())
+	_show_deck()
+
+
+func _prepare_deck() -> Array:
+	_wallet = Wallet.new(int(raid.cfg.start_gold) if raid != null else int(GameDB.bal("economy.start_gold", 0)))
 	var placement: Dictionary = GameDB.bal("placement", {})
 	_layout.configure_placement(placement)
-	_builder = TowerBuilder.new(_layout.placement_block, float(placement.get("min_gap", 2.2)))
+	_builder = TowerBuilder.new(raid.placement if raid != null else _layout.placement_block, float(placement.get("min_gap", 2.2)))
 	_ghost = BuildGhost.new()
 	_world.add_child(_ghost)
 	_ghost.setup(float(placement.get("footprint", 1.6)), _layout)
@@ -312,9 +313,14 @@ func _setup_towers() -> void:
 	_hero_defs = deck_heroes()
 	var deck: Array = deck_basic()
 	deck.append_array(_hero_defs.values())
-	warm_tower_art(deck)
+	return deck
+
+
+func _show_deck() -> void:
 	_hud.show_build_bar(deck_basic(), _hero_defs.values(), int(GameDB.bal("deck.hero_slots", 3)))
 	_hud.show_minimap(_layout, _cam_offset.z)
+	if raid != null:
+		_hud.header.minimap.raid = raid.timeline
 	Events.gold_changed.emit(_wallet.gold)
 
 
@@ -333,7 +339,7 @@ func request_build(tower_id: String) -> bool:
 	var tower := Tower.new()
 	_world.add_child(tower)
 	tower.position = Vector3(at.x, _layout.height_at(at), at.y)
-	tower.setup(def, _tower_stats(tower_id), _layout)
+	tower.setup(def, _tower_stats(tower_id), _layout, _circle.canopy_in_front(tower.global_position, _cam))
 	_towers.append(tower)
 	Events.tower_built.emit(tower_id, _towers.size() - 1)
 	return true
@@ -363,7 +369,7 @@ static func deck_heroes() -> Dictionary:
 	return out
 
 
-## 현재 묶음에서 살 수 있는 타워가 생기면 발밑 표시와 설치 불가 사유를 함께 보여 준다.
+## 레이드에서는 타워를 직접 고른 동안에만 설치 경고를 띄워 발판 안내와 구별한다.
 func _update_build_preview() -> void:
 	if _players.is_empty() or _builder == null:
 		return
@@ -371,7 +377,7 @@ func _update_build_preview() -> void:
 	var at := Vector2(hero.x, hero.z)
 	var result := _builder.can_place(at)
 	var ok := result == TowerBuilder.Result.OK
-	var preview := _hud.selected_tower() != "" or _hud.has_affordable_tower()
+	var preview := _hud.selected_tower() != "" or ((raid == null or ok) and _hud.has_affordable_tower())
 	_ghost.show_at(hero, ok, preview)
 	_hud.set_build_reason(_builder.message(result, at) if preview and not ok else "")
 	_hud.set_build_available(ok)
@@ -391,7 +397,11 @@ func _on_build_selected(tower_id: String) -> void:
 	_hud.set_build_info(build_info(def, stats))
 
 
-## "화살 타워 · 단일 6 · 사거리 5.0 · 한 번 더 누르면 설치"
+## 설치 전의 위력과 전투 정보 표는 같은 소수점 정밀도를 사용한다.
+static func _power_text(value: float) -> String:
+	return ("%.1f" % value).trim_suffix(".0")
+
+
 static func build_info(def: Dictionary, stats: Dictionary) -> String:
 	var table := "hero_tower" if def.get("kind", "") == "hero" else "tower"
 	var title := T.data(table, str(def.get("id", "")), "name", str(def.get("name", "")))
@@ -399,11 +409,11 @@ static func build_info(def: Dictionary, stats: Dictionary) -> String:
 	var power: String
 	match attack:
 		"heal":
-			power = T.t("build.power", [T.t("tower.attack.heal"), roundi(float(stats["heal"]))])
+			power = T.t("build.power", [T.t("tower.attack.heal"), _power_text(float(stats["heal"]))])
 		"slow":
 			power = T.t("tower.trait.slow", ["%d%%" % roundi(float(stats["slow_ratio"]) * 100.0)])
 		_:
-			power = T.t("build.power", [T.t(ATTACK_LABELS.get(attack, "build.attack")), roundi(float(stats["damage"]))])
+			power = T.t("build.power", [T.t(ATTACK_LABELS.get(attack, "build.attack")), _power_text(float(stats["damage"]))])
 	return T.t("build.info", [title, power, "%.1f" % float(stats["range"])])
 
 
@@ -418,35 +428,37 @@ func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) 
 ## 처음 나오는 순간의 멈칫 두 가지를 전투 시작으로 옮긴다: 몬스터 그림 읽기(종류마다 7~20ms — 보스가 처음 나오는 장면)와
 ## 몬스터 그림판이 처음 트리에 들어갈 때의 셰이더 준비(16ms). 그림은 읽어 캐시하고, 숨긴 그림판 하나를 넣었다 뺀다 (docs/PERFORMANCE.md).
 func warm_monster_art(ids: Array) -> void:
+	var art: Array[String] = []
 	for id: Variant in ids:
-		SpriteVisual.frames_of(str(id))
-	var probe := SpriteVisual.create(str(ids[0]), 1.0) if not ids.is_empty() else null
-	if probe != null:
-		probe.visible = false
-		_world.add_child(probe)
-		probe.queue_free()
-
+		art.append(GameDB.FROST.sprite(stage_id,str(id)))
+	SpriteVisual.keep_monster_art(art)
+	for key: String in art:
+		SpriteVisual.frames_of(key)
+	for alpha: float in [1.0, 0.5]:
+		var probe := SpriteVisual.create(GameDB.FROST.sprite(stage_id,str(ids[0])), 1.0) if not ids.is_empty() else null
+		if probe != null:
+			probe.set_alpha(alpha)
+			probe.visible = false
+			_world.add_child(probe)
+			probe.queue_free()
 
 
 ## 타워도 처음 지을 때 멈칫한다 (첫 화살 타워 74ms — 첫 설치 순간). 덱의 타워마다 숨긴 받침대에 멈춘 타워를 하나씩 지어 두고,
 ## 받침대는 전투 내내 남긴다: 같은 종류의 표준 재질은 셰이더 하나를 함께 쓰다가 마지막 재질이 사라지면 셰이더도 버리므로,
 ## 지어 보고 지우면 불꽃 파편 셰이더가 다시 버려져 첫 설치가 그대로 멈춘다 (12ms, docs/PERFORMANCE.md). 숨기고 멈춰 두어 그리기 · 계산 비용은 없다.
 func warm_tower_art(defs: Array) -> void:
-	var holder := Node3D.new()
-	holder.name = "WarmTowers"
-	holder.visible = false
-	holder.process_mode = Node.PROCESS_MODE_DISABLED
-	_world.add_child(holder)
+	if _warm_towers == null:
+		_warm_towers = Node3D.new()
+		_warm_towers.name = "WarmTowers"
+		_warm_towers.visible = false
+		_warm_towers.process_mode = Node.PROCESS_MODE_DISABLED
+		_world.add_child(_warm_towers)
 	for def: Dictionary in defs:
-		Tower.warm(def, _tower_stats(str(def["id"])), holder, _layout)
+		Tower.warm(def, _tower_stats(str(def["id"])), _warm_towers, _layout)
+
 
 func _wave_monster_ids() -> Array:
-	var ids := []
-	for e: Dictionary in (GameDB.endless_waves if endless() else GameDB.waves):
-		if not (e["monster"] in ids):
-			ids.append(e["monster"])
-	return ids
-
+	return raid.monster_ids() if raid != null else GameDB.wave_ids(stage_id,endless())
 
 
 func _on_monster_killed(id: String, _pos: Vector3, gold: int) -> void:
@@ -484,15 +496,17 @@ func _on_upgrade_chosen(card: Dictionary) -> void:
 
 
 func _on_player_downed(_player: Node) -> void:
+	if raid != null:
+		return
 	for p: Player in _players:
 		if not p.downed:
 			return
-	_end(false, "모든 용사가 쓰러졌다...")
+	_end(false, T.t("battle.all_down"))
 
 
 func _on_circle_destroyed() -> void:
-	_end(false, T.t("battle.stone_lost"))
-
+	if raid == null:
+		_end(false, T.t("battle.stone_lost"))
 
 
 func _end(victory: bool, reason: String) -> void:
@@ -508,6 +522,8 @@ func _end(victory: bool, reason: String) -> void:
 		"gold_earned": _wallet.earned if _wallet else 0,
 		"towers_built": _towers.size(),
 	}
+	if raid != null:
+		raid.summarize(summary)
 	if stage_id != "":
 		summary["stage"] = stage_id
 		var ratio := _circle.hp / maxf(1.0, _circle.max_hp) if _circle != null else 0.0
@@ -520,7 +536,7 @@ func _end(victory: bool, reason: String) -> void:
 		summary["new_record"] = elapsed > Profile.endless_best_sec()
 	GameLog.info(TAG, "전투 종료 victory=%s %s" % [victory, str(summary)])
 	Backend.report_battle(stage_id, victory, summary, _on_reported)
-	if victory and _circle != null and _circle.passage_open():
+	if raid == null and victory and _circle != null and _circle.passage_open():
 		_hud.visible = false
 		_fx.finish()
 		_ghost.hide()
@@ -551,23 +567,25 @@ func _change_state(next: State) -> bool:
 
 
 ## 마법진 남은 체력 비율 → 별 수 (1 = 깼다, story.star_circle 의 기준을 넘을 때마다 +1)
-## 결과 기록이 끝났다 (local 은 바로, http 는 서버 응답). 결과 화면은 stage_outcome 으로 이미 보였다 — 실패하면 기록만 못 한 것
+## 결과 기록이 끝났다 (local 은 바로, http 는 서버 응답). 결과 화면은 stage_outcome 으로 이미 보였다 — 기록 결과(광고 제안 · 대기 · 거절)는 보상 묶음에 알린다
 func _on_reported(result: Dictionary) -> void:
+	if raid != null:
+		_hud.raid_receipt(result)
+	else:
+		_hud.reported(result)
 	if not bool(result["ok"]):
 		GameLog.warn(TAG, "전투 결과를 기록하지 못함: %s" % str(result.get("error", "")))
 
 
 static func stars_for(circle_ratio: float) -> int:
-	var stars := 1
-	for need: Variant in GameDB.bal("story.star_circle", []):
-		if circle_ratio >= float(need):
-			stars += 1
-	return stars
+	return StageStars.of(circle_ratio)
 
 
 ## 같은 직업 · 같은 스테이지로 다시 (Router 가 일시정지를 풀고 장면을 새로 만든다)
 func _restart() -> void:
 	var params := { "stage_id": stage_id, "mode": mode }
+	if raid != null:
+		params["first_side"] = raid.first_side
 	if _class_id != "":
 		params["class_id"] = _class_id
 	Router.goto(Routes.BATTLE, params)
@@ -580,10 +598,50 @@ static func speed_scale() -> float:
 	return 1.0
 
 
+## VIP 전투 속도 단추: 1배 ↔ 2배. 고른 값은 설정(battle_speed_x2)에 남아 다음 전투 · 설정 창 · VIP 창이 같은 값을 본다.
+## 도중에 바꿔도 서버 검사는 통과한다: 서버는 "가장 빠른 배속으로도 이만큼은 걸렸어야 한다"는 아래 한도만 본다 (보스 기록은 게임 안 시간).
+func _toggle_speed() -> void:
+	Profile.set_setting("battle_speed_x2", not bool(Profile.setting("battle_speed_x2")))
+	apply_speed(true)
+
+
+## 배속을 엔진에 걸고 단추에 보인다. 레이드는 서버가 준 상한(speed_cap)을 넘지 않고, 상한이 1배면 단추를 숨긴다
+func apply_speed(pop := false) -> void:
+	Engine.time_scale = minf(speed_scale(), speed_cap)
+	if _hud == null or _hud.header.speed_button == null:
+		return
+	_hud.header.speed_button.visible = speed_cap > 1.0
+	_hud.header.set_speed(Engine.time_scale, pop)
+
+
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
-
-
+	RenderingServer.global_shader_parameter_set(&"hero_reveal", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set(&"boss_reveal", Vector4.ZERO)
+## 용사 투시 모양 (hero_reveal.gdshaderinc). 앞뒤 가림은 모두 깊이로 — 용사 · 몬스터 · 타워 · 나무가 같은 billboard_pull 로 당겨져 밑동 자리대로 가려진다.
+func _setup_hero_reveal() -> void:
+	var reveal: Dictionary = GameDB.bal("visual.hero_reveal", {})
+	_reveal_radius = maxf(0.0, float(reveal.get("radius", 0.0)))
+	_reveal_lift = float(reveal.get("lift", 0.0))
+	_reveal_pull = maxf(0.0, float(GameDB.bal("visual.billboard_pull", 0.0)))
+	RenderingServer.global_shader_parameter_set(&"hero_reveal_shape", Vector4(float(reveal.get("keep", 1.0)),
+			float(reveal.get("margin", 0.0)), float(reveal.get("aspect", 1.0)), float(reveal.get("soft", 0.0))))
+	RenderingServer.global_shader_parameter_set(&"hero_reveal", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set(&"boss_reveal", Vector4.ZERO)
+## 매 프레임: 용사 몸 가운데 + 반지름. 용사 그림은 카메라를 향한 판이라, 발을 당긴 자리에서 카메라의 위쪽으로 올린다
+## (월드 위쪽으로 올리면 카메라에 더 가까워져 용사 그림보다 앞 깊이가 된다). 용사가 안 보이면 끈다
+func _update_hero_reveal() -> void:
+	if raid != null:
+		raid.update_boss_reveal()
+	else:
+		RenderingServer.global_shader_parameter_set(&"boss_reveal", Vector4.ZERO)
+	if _cam == null or _players.is_empty() or _reveal_radius <= 0.0:
+		return
+	var hero: Player = _players[0]
+	var feet := hero.global_position
+	var center := feet + (_cam.global_position - feet).normalized() * _reveal_pull + _cam.global_transform.basis.y * _reveal_lift
+	RenderingServer.global_shader_parameter_set(&"hero_reveal",
+			Vector4(center.x, center.y, center.z, _reveal_radius if hero.is_visible_in_tree() else 0.0))
 func _to_lobby() -> void:
 	Router.goto(Routes.LOBBY, { "cleared": _cleared } if _cleared != "" else {})
 
@@ -604,6 +662,8 @@ func _on_skill_requested(slot: int) -> void:
 func pause() -> void:
 	if state != State.RUNNING:
 		return
+	if raid != null:
+		raid.cut_entrance()
 	_change_state(State.PAUSED)
 	get_tree().paused = true
 	_hud.show_pause()
@@ -621,7 +681,7 @@ func show_details() -> void:
 ## 전투 정보 창의 내용: 기록 한 줄 · 타워 표(지금 능력치, 카드로 오른 값 표시) · 용사 표 · 고른 보급 카드
 func details() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	out.append({ "chips": [["처치", str(kills)], ["번 골드", Hud.format_gold(_wallet.earned if _wallet else 0)], ["지은 타워", str(_towers.size())]] })
+	out.append({ "chips": [[T.t("details.kills"), str(kills)], [T.t("details.gold"), Hud.format_gold(_wallet.earned if _wallet else 0)], [T.t("details.towers"), str(_towers.size())]] })
 	var tower_rows: Array[Dictionary] = []
 	var deck: Array[Dictionary] = deck_basic()
 	for hero_def: Dictionary in _hero_defs.values():
@@ -629,22 +689,29 @@ func details() -> Array[Dictionary]:
 	for def: Dictionary in deck:
 		var id := str(def["id"])
 		var base := UpgradeSystem.compute(GameDB.towers.get(id, _hero_defs.get(id, {})), [], GameDB.bal("towers", {}))
-		tower_rows.append({ "icon": Hud.TOWER_ICON % id, "name": str(def.get("name", id)).trim_suffix(" 타워"), "values": tower_row(_tower_stats(id), base) })
-	out.append({ "title": "타워", "table": { "columns": TOWER_COLUMNS, "rows": tower_rows }, "note": "초록색 = 보급 카드로 오른 값" })
+		tower_rows.append({ "icon": Hud.TOWER_ICON % id, "name": T.data("tower", id, "short", T.data("tower", id, "name", T.data("hero_tower", id, "name", str(def.get("name", id))))), "values": tower_row(_tower_stats(id), base) })
+	out.append({ "title": T.t("details.tower_title"), "table": { "columns": _columns(TOWER_COLUMNS), "rows": tower_rows }, "note": T.t("details.tower_note") })
 	if not _players.is_empty():
 		var hero: Player = _players[0]
 		var st: Dictionary = hero.stats
 		var values: Array[Dictionary] = []
-		for text: String in ["%d/%d" % [ceili(hero.hp), roundi(float(st["max_hp"]))], str(roundi(float(st["damage"]))), "%.2f초" % float(st["attack_interval"]),
+		for text: String in ["%d/%d" % [ceili(hero.hp), roundi(float(st["max_hp"]))], str(roundi(float(st["damage"]))), T.t("details.sec", [String.num(hero.attack_interval(), 2)]),
 				"%.1f" % float(st["attack_range"]), "%.1f" % float(st["move_speed"]), str(roundi(float(st["pierce"])))]:
 			values.append({ "text": text })
-		out.append({ "title": "용사 · %s" % str(GameDB.get_class_def(hero.class_id).get("name", hero.class_id)), "table": { "columns": HERO_COLUMNS, "rows": [{ "values": values }] } })
+		out.append({ "title": T.t("details.hero_title", [T.data("class", hero.class_id, "name", str(GameDB.get_class_def(hero.class_id).get("name", hero.class_id)))]), "table": { "columns": _columns(HERO_COLUMNS), "rows": [{ "values": values }] } })
 	var card_lines: Array[Dictionary] = []
 	if _upgrades != null:
 		for t: Dictionary in _upgrades.taken():
 			var card: Dictionary = t["card"]
-			card_lines.append({ "badge": "×%d" % int(t["stack"]), "name": str(card.get("name", "")), "text": str(card.get("desc", "")) })
-	out.append({ "title": "고른 보급 카드", "lines": card_lines, "empty": "아직 고른 카드가 없어요" })
+			card_lines.append({ "badge": "×%d" % int(t["stack"]), "name": UpgradeSystem.card_name(card), "text": UpgradeSystem.card_desc(card) })
+	out.append({ "title": T.t("details.cards_title"), "lines": card_lines, "empty": T.t("details.cards_empty") })
+	return out
+
+
+static func _columns(keys: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for key: String in keys:
+		out.append(T.t("details.col." + key))
 	return out
 
 
@@ -652,26 +719,26 @@ func details() -> Array[Dictionary]:
 static func tower_row(stats: Dictionary, base: Dictionary) -> Array[Dictionary]:
 	var attack := str(stats.get("attack", "single"))
 	var fights := attack != "heal" and attack != "slow"
-	var power := { "text": str(roundi(float(stats["damage"]))), "up": float(stats["damage"]) > float(base["damage"]) }
+	var power := { "text": _power_text(float(stats["damage"])), "up": float(stats["damage"]) > float(base["damage"]) }
 	if attack == "heal":
-		power = { "text": "+%d" % roundi(float(stats["heal"])), "up": float(stats["heal"]) > float(base["heal"]) }
+		power = { "text": "+" + _power_text(float(stats["heal"])), "up": float(stats["heal"]) > float(base["heal"]) }
 	elif attack == "slow":
 		power = { "text": "%d%%" % roundi(float(stats["slow_ratio"]) * 100.0), "up": float(stats["slow_ratio"]) > float(base["slow_ratio"]) }
 	var crit := float(stats.get("crit_chance", 0.0))
 	var special: Array[String] = []
 	var special_up := false
 	if attack == "slow":
-		special.append("%.1f초" % float(stats["slow_sec"]))
+		special.append(T.t("details.sec", [String.num(float(stats["slow_sec"]), 1)]))
 		special_up = float(stats["slow_sec"]) > float(base["slow_sec"])
 	if float(stats.get("splash", 0.0)) > 0.0:
-		special.append("폭발 %.1f" % float(stats["splash"]))
+		special.append(T.t("details.splash", [String.num(float(stats["splash"]), 1)]))
 		special_up = special_up or float(stats["splash"]) > float(base.get("splash", 0.0))
 	if int(stats.get("extra_targets", 0)) > 0:
-		special.append("연쇄 +%d" % int(stats["extra_targets"]))
+		special.append(T.t("details.chain", [int(stats["extra_targets"])]))
 		special_up = true
 	return [
 		power,
-		{ "text": "%.2f초" % float(stats["interval"]), "up": float(stats["interval"]) < float(base["interval"]) },
+		{ "text": T.t("details.sec", ["%.2f" % float(stats["interval"])]), "up": float(stats["interval"]) < float(base["interval"]) },
 		{ "text": "%.1f" % float(stats["range"]), "up": float(stats["range"]) > float(base["range"]) },
 		{ "text": "%d%%" % roundi(crit * 100.0) if fights else Hud.DETAILS_NONE, "up": fights and crit > float(base.get("crit_chance", 0.0)) },
 		{ "text": _short_special(special), "up": special_up },

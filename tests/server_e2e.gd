@@ -9,7 +9,9 @@ const SESSION_PATH := "user://e2e_session.json"
 const FRIEND_SESSION := "user://e2e_friend_session.json"
 const MAIN_SESSION := "user://e2e_main_session.json"
 const NEW_PHONE := "user://e2e_new_phone_session.json"
+const RAID_SESSION := "user://e2e_raid_session.json"
 const WAIT_SEC := 15.0
+const CouponPanel := preload("res://game/app/coupon_panel.gd")
 ## 전체가 이 안에 끝나지 않으면 실패로 끝낸다 (어느 단계가 멈춰도 조용히 매달리지 않게)
 const WATCHDOG_SEC := 240.0
 
@@ -109,9 +111,12 @@ func _run() -> void:
 	var cheat := await ask("report_battle", ["forest_1", true, { "survived_sec": 300.0, "kills": 100, "gold_earned": 50, "circle_ratio": 1.0 }])
 	check(str(cheat["error"]) == "implausible" and Profile.stage_stars("forest_1") == 0, "시작 몇 초 만의 '승리' 보고는 서버가 거절")
 
-	var rank := await ask("ranking", ["survival"])
+	var rank := await ask("ranking", ["stars", "all"])
 	var mine := (rank.get("top", []) as Array).filter(func(r: Dictionary) -> bool: return bool(r["me"]))
-	check(bool(rank["ok"]) and mine.size() == 1 and rank["me"] is Dictionary, "랭킹: 내 줄이 있음")
+	check(bool(rank["ok"]) and str(rank["board"]) == "stars" and mine.is_empty() and rank["me"] == null, "랭킹: 진 판뿐이면 별 순위에 내 줄이 없음")
+	var weekly := await ask("ranking", ["endless", "week"])
+	check(bool(weekly["ok"]) and str(weekly["board"]).begins_with("endless:") and int(weekly["ends_in"]) > 0 and int(weekly["ends_in"]) <= 7 * 86400,
+			"랭킹: 무한 모드 이번 주 판 · 초기화까지 남은 초 (%s)" % str(weekly.get("board", "")))
 
 	var coins_before_att := Profile.currency("coins")
 	var att := await ask("claim_attendance", [])
@@ -139,6 +144,8 @@ func _run() -> void:
 	var closed := await ask("claim_event_mission", ["newyear_trial", "battles"])
 	check(str(closed["error"]) in [Backend.ERR_CLOSED, Backend.ERR_NOT_DONE], "이벤트: 기간 밖 · 덜 한 것은 서버가 거절 (%s)" % str(closed["error"]))
 
+	var rude := await ask("set_nickname", ["운 영 자"])
+	check(str(rude["error"]) == Backend.ERR_NICKNAME_BANNED, "닉네임: 금칙어는 서버가 거절 (nickname_banned)")
 	var named := await ask("set_nickname", ["끝까지용사"])
 	check(bool(named["ok"]), "닉네임 저장")
 
@@ -149,6 +156,8 @@ func _run() -> void:
 		await get_tree().process_frame
 		endless_wait += get_process_delta_time()
 	check(http._battle_id == "", "긴 밤: 1-10 을 깨기 전에는 서버가 무한 모드 시작을 막음")
+	var locked_raid := await ask("start_raid", ["swordsman"])
+	check(locked_raid.get("error") == Backend.ERR_LOCKED and not Backend.raid_pending(), "레이드: 미해금 계정 거절")
 
 	var box := await ask("mail_list", [])
 	var welcome_mail := (box.get("mails", []) as Array).filter(func(m: Dictionary) -> bool: return str(m["kind"]) == "welcome")
@@ -174,6 +183,22 @@ func _run() -> void:
 	var all_mail := await ask("claim_all_mail", [])
 	check(bool(all_mail["ok"]) and int(all_mail["count"]) >= 2 and Profile.mail_unclaimed() == 0, "우편함: 모두 받기 (%d통)" % int(all_mail.get("count", 0)))
 
+	# 쿠폰: 사전예약 5MIN-HEROES(마이그레이션 013, 보석 300 · 용사 소환권 1) + server_e2e.py 가 운영자 API 로 만든 E2E-LATER(시작 전) · E2E-OLD(끝남)
+	var gems_before_coupon := Profile.currency("gems")
+	var tickets_before_coupon := Profile.tickets("character")
+	var coupon := await ask("redeem_coupon", [CouponPanel.normalize(" 5min－heroes ")])
+	check(bool(coupon["ok"]) and str(coupon["code"]) == "5MIN-HEROES" and int((coupon["reward"] as Dictionary)["gems"]) == 300 and Profile.mail_unclaimed() == 1,
+			"쿠폰: 정리한 코드로 등록 → 보상 우편 한 통 (보상은 서버가 정함) %s" % str(coupon.get("error", "")))
+	var coupon_again := await ask("redeem_coupon", ["5MINHEROES"])
+	var coupon_later := await ask("redeem_coupon", ["E2E-LATER"])
+	var coupon_old := await ask("redeem_coupon", ["E2E-OLD"])
+	var coupon_none := await ask("redeem_coupon", ["NO-SUCH-CODE"])
+	check(str(coupon_again["error"]) == Backend.ERR_ALREADY and str(coupon_later["error"]) == "not_started" and str(coupon_old["error"]) == "expired"
+			and str(coupon_none["error"]) == "not_found", "쿠폰: 같은 계정 already (하이픈 없이 쳐도 같은 쿠폰) · 시작 전 · 끝남 · 없음")
+	var coupon_mail := await ask("claim_all_mail", [])
+	check(bool(coupon_mail["ok"]) and Profile.currency("gems") == gems_before_coupon + 300 and Profile.tickets("character") == tickets_before_coupon + 1 and Profile.mail_unclaimed() == 0,
+			"쿠폰: 우편에서 받으면 보석 · 뽑기권이 서버 값으로 (%d)" % Profile.currency("gems"))
+
 	GameDB.balance["backend"]["timeout_sec"] = 2.0
 	var plays_before := int(Profile.stat("plays"))
 	Backend.start_battle("forest_1")
@@ -197,7 +222,7 @@ func _run() -> void:
 	Backend.use_mode(Backend.MODE_HTTP, url, SESSION_PATH)
 	var http2: HttpBackend = Backend.impl()
 	check(http2.logged_in() and http2.device_id() == http.device_id(), "다시 켜도 같은 기기 · 토큰")
-	var state_check := await ask("ranking", ["stars"])
+	var state_check := await ask("ranking", ["stars", "all"])
 	check(bool(state_check["ok"]) and Profile.currency("coins") == coins_now, "다시 켠 뒤에도 같은 계정 (코인 %d)" % Profile.currency("coins"))
 
 	var gone := await ask("delete_account", [])
@@ -205,6 +230,7 @@ func _run() -> void:
 	var fresh := await ask("pull", ["character", 1])
 	check(bool(fresh["ok"]) and bool(fresh["free"]), "지운 뒤 같은 기기로 새 계정 (오늘 무료 뽑기 다시)")
 	await _accounts(url)
+	await _raid(OS.get_environment("RAID_E2E_URL"))
 
 	Backend.use_mode(Backend.MODE_HTTP, "http://127.0.0.1:9", SESSION_PATH)
 	var offline := await ask("pull", ["character", 1])
@@ -214,6 +240,93 @@ func _run() -> void:
 	SignIn.test_subject = ""
 	print("결과: 통과 %d / 실패 %d" % [_passes, _fails])
 	get_tree().quit(_fails)
+
+
+## 입장과 보고를 보낸 직후 앱을 껐다고 가정하고 응답 전 세션 파일로 재시작한다.
+func _raid(url: String) -> void:
+	if url == "":
+		check(false, "레이드: 전용 메모리 서버가 없음")
+		return
+	JsonIO.write(RAID_SESSION, { "device_id": "raid-e2e-device-local" })
+	Backend.use_mode(Backend.MODE_HTTP, url, RAID_SESSION)
+	await ask("sync", [])
+	var start := {}
+	Backend.start_raid("swordsman", func(r: Dictionary) -> void: start.merge(r))
+	var awaiting_start: Dictionary = JsonIO.read(RAID_SESSION)["data"]
+	var second_start := await ask("start_raid", ["swordsman"])
+	check(second_start.get("error") == Backend.ERR_BUSY and not awaiting_start.get("raid_start", {}).is_empty(), "레이드: 승인 전 저장과 중복 입장 차단")
+	while start.is_empty():
+		await get_tree().process_frame
+	check(start.get("ok", false) and start.get("first_side") == "left" and start.get("rules_version") == int(GameDB.bal("boss.rules_version", 0)),
+			"레이드: 판 승인과 첫 방향 %s" % str(start.get("error", "")))
+	if not start.get("ok", false):
+		return
+	JsonIO.write(RAID_SESSION, awaiting_start)
+	Backend.use_mode(Backend.MODE_HTTP, url, RAID_SESSION)
+	var replayed := await ask("start_raid", ["swordsman"])
+	check(replayed.get("replayed", false) and replayed.get("battle_id") == start["battle_id"], "레이드: 승인 유실 후 같은 판 복구")
+	var summary := { "mode": "boss", "raid_id": "bell_warden", "difficulty": "normal", "raid_battle_id": start["battle_id"],
+			"survived_sec": 80.0, "outcome": "victory", "circle_ratio": 0.875, "hero_ratio": 0.65, "phase": 3,
+			"boss_hp": 0, "echoes": 3, "attempts": 3, "kills": 15, "gold_earned": 0,
+			"rounds": [{ "pads_ms": [4400], "success": true, "broken": true },
+				{ "pads_ms": [36000], "success": true, "broken": true },
+				{ "pads_ms": [66000, 69500], "success": true, "broken": true }] }
+	var receipt := {}
+	Backend.report_battle("", true, summary, func(r: Dictionary) -> void: receipt.merge(r))
+	var pending: Dictionary = JsonIO.read(RAID_SESSION)["data"]
+	check(Backend.raid_pending() and pending.get("raid_report", {}).has("request_id") and Profile.currency("coins") == 0,
+			"레이드: 보고 전 본문 저장, 코인 선지급 없음")
+	while receipt.is_empty():
+		await get_tree().process_frame
+	check(receipt.get("reward") == 600 and receipt.get("new_record", false) and Profile.raid_best_ms() == 80000
+			and Profile.currency("coins") == 600 and not Backend.raid_pending(), "레이드: 첫 승리 + 일일 600, 80초 기록 %s" % str(receipt.get("error", "")))
+	JsonIO.write(RAID_SESSION, pending)
+	Backend.use_mode(Backend.MODE_HTTP, url, RAID_SESSION)
+	var restored := Backend.raid_pending()
+	await ask("sync", [])
+	var book: Dictionary = Profile.data["raid"]
+	var version := str(int(start["rules_version"]))
+	var record: Dictionary = book.get("records", {}).get(version, {})
+	var first_record := record.duplicate()
+	check(restored and not Backend.raid_pending() and Profile.currency("coins") == 600 and Profile.raid_reward() == 0
+			and record.get("plays") == 1 and record.get("best_ratio") == 0.875 and Profile.stat("plays") == 0 and Profile.stage_stars("forest_10") == 1,
+			"레이드: 재시작 후 중복 보고, 전용 기록·수호석 비율 보존과 일반 기록 분리")
+	var next := await ask("start_raid", ["swordsman"])
+	var http := Backend.impl() as HttpBackend
+	http.base_url = "http://127.0.0.1:9"
+	summary["raid_battle_id"] = next.get("battle_id", "")
+	var cut := await ask("report_battle", ["", true, summary])
+	check(next.get("first_side") == "right" and cut.get("error") == Backend.ERR_OFFLINE and Backend.raid_pending(),
+			"레이드: 새 판 첫 방향 전환, 끊긴 결과 대기")
+	Backend.use_mode(Backend.MODE_HTTP, url, RAID_SESSION)
+	await ask("sync", [])
+	record = Profile.data["raid"].get("records", {}).get(version, {})
+	check(not Backend.raid_pending() and record.get("plays") == 2 and Profile.currency("coins") == 600, "레이드: 미전송 복구 후 같은 날 재승리 추가 지급 없음")
+	Backend.use_mode(Backend.MODE_LOCAL)
+	Profile.data["raid"] = {}
+	Profile.data["wallet"]["coins"] = 0
+	var local := await ask("start_raid", ["swordsman"])
+	check(local.get("ok", false) and local.get("rules_version") == start.get("rules_version"), "레이드: 로컬과 HTTP 같은 규칙으로 입장")
+	summary["raid_battle_id"] = local.get("battle_id", "")
+	var result := await ask("report_battle", ["", true, summary])
+	var again := await ask("report_battle", ["", true, summary])
+	check(result.get("ok", false) and result.get("reward") == receipt.get("reward") and result.get("new_record") == receipt.get("new_record"),
+			"레이드: 로컬과 HTTP 보상·신기록 일치 %s" % str(result.get("error", "")))
+	check(again.get("ok", false) and again.get("replayed", false) and again.get("reward") == result.get("reward") and Profile.currency("coins") == 600,
+			"레이드: 로컬 중복 영수증 지급 1회")
+	var local_record := Profile.RaidRules.record(Profile.data["raid"])
+	# JSON을 거친 정수는 float이므로 사전의 원소 타입 대신 각 수치와 필드 구성을 확인한다.
+	var expected := { "plays": 1, "wins": 1, "kills": 15, "best_ms": 80000, "best_ratio": 0.875 }
+	var matches := local_record.size() == expected.size() and first_record.size() == expected.size()
+	for key: String in expected:
+		matches = matches and local_record.get(key) == expected[key] and first_record.get(key) == expected[key]
+	check(matches, "레이드: 첫 승리 기록 일치 (로컬 %s, HTTP %s)" % [local_record, first_record])
+	Backend.use_mode(Backend.MODE_LOCAL)
+	Profile.open(PROFILE_PATH)
+	var reloaded := await ask("report_battle", ["", true, summary])
+	check(reloaded.get("ok", false) and reloaded.get("replayed", false) and reloaded.get("reward") == result.get("reward")
+			and Profile.currency("coins") == 600 and Profile.raid_best_ms() == 80000 and Profile.raid_reward() == 0,
+			"레이드: 재시작 후 로컬 영수증과 최고 기록 유지, 중복 지급 없음")
 
 
 ## 가진 것 전부의 수 (합치기 전후 비교)

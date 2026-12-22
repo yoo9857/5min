@@ -1,0 +1,8 @@
+{
+	"_comment": "살아 움직이는 도감 카드 (tools/art/live_card.py 가 쓴다). art/collection/live/<id>.jpg 시트의 가로 칸 수 · 프레임 수 · 초당 장수",
+	"bellkeeper": {
+		"columns": 6,
+		"frames": 26,
+		"fps": 10.0
+	}
+}

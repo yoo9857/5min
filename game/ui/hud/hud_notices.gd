@@ -139,14 +139,14 @@ func on_wave_started(text: String, endless: bool, ring: int) -> void:
 	show_banner(text)
 
 
-func on_gate_warning(new_warnings: Array[Dictionary], lead_sec: float) -> void:
+func on_gate_warning(new_warnings: Array[Dictionary], lead_sec: float, arrows_only := false) -> void:
 	if new_warnings.is_empty():
 		return
 	var opening := _intro and new_warnings.size() == 1 and lead_sec <= 0.0 and banner_t > 0.0
 	var first := _gate_name(new_warnings[0])
 	if opening:
 		_intro_gate = first
-	else:
+	elif not arrows_only:
 		show_banner(T.t("wave.all") if new_warnings.size() > 1 else T.t("wave.from", [first]), true)
 		_gate_banner = true
 	for w: Dictionary in new_warnings:
@@ -165,7 +165,7 @@ func on_gate_warning(new_warnings: Array[Dictionary], lead_sec: float) -> void:
 
 
 func _gate_name(warning: Dictionary) -> String:
-	return T.data("gate", str(warning.get("id", "")), "name", str(warning["name"]))
+	return T.data("gate", str(warning.get("text_id", warning.get("id", ""))), "name", str(warning["name"]))
 
 
 ## 경고 화살표가 머물 수 있는 화면 영역: 위 HUD 와 아래 타워 버튼 자리를 뺀 안쪽

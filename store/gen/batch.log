@@ -1,0 +1,7 @@
+ok logo_en 127s
+ok logo_ja 80s
+ok logo_zh_hans 147s
+ok logo_zh_hant 84s
+FAIL icon_scene 71s y available for model gemini-nano-banana-3 on the server`). No image file was crea
+FAIL store/gen/icon_scene.png  (71 s)
+DONE

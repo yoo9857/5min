@@ -19,6 +19,8 @@ const ERR_ALREADY := "already"
 const ERR_NOT_DONE := "not_done"
 const ERR_LOCKED := "locked"
 const ERR_CLOSED := "closed"
+## 닉네임에 쓸 수 없는 말 (balance.json nickname, 서버가 정한다)
+const ERR_NICKNAME_BANNED := "nickname_banned"
 
 ## 요청이 하나라도 끝나지 않았으면 true (화면이 단추를 잠그고 "처리 중" 을 보인다)
 signal busy_changed(on: bool)
@@ -28,6 +30,8 @@ signal account_lost
 var _impl: Object
 var _mode := ""
 var _pending := 0
+var _raid_starting := false
+var _raid_reporting := 0
 ## local_delay_sec 로 늦춘 요청: [남은 초, op, args]
 var _delayed: Array[Array] = []
 var _last_sync_msec := -1000000
@@ -57,6 +61,9 @@ func use_mode(mode_id: String, url: String = "", session_path: String = "") -> v
 	if _impl is Node:
 		(_impl as Node).queue_free()
 	_delayed.clear()
+	_pending = 0
+	_raid_starting = false
+	_raid_reporting = 0
 	_mode = MODE_HTTP if mode_id == MODE_HTTP else MODE_LOCAL
 	if _mode == MODE_HTTP:
 		var http := HttpBackend.new()
@@ -102,14 +109,44 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 	_run("enhance", [pool, item], done)
 
 
-## 전투 시작을 알린다 (http: 서버가 시작 시각을 적어 두고 보고 때 확인). 기다리지 않는다
-func start_battle(stage_id: String, battle_mode: String = "story") -> void:
-	_impl.call("start_battle", stage_id, battle_mode)
+## 전투 시작을 알린다 (http: 서버가 시작 시각을 적어 두고 보고 때 확인). 기다리지 않는다.
+## class_id = 출전 용사 (무한 모드 랭킹 줄의 얼굴, 서버가 보유를 확인한다)
+func start_battle(stage_id: String, battle_mode: String = "story", class_id: String = "") -> void:
+	_impl.call("start_battle", stage_id, battle_mode, class_id)
 
 
-## 전투 결과 → { ok, error, stars, first_clear, reward, next }
+## 승인된 판 ID를 받은 뒤에만 시작한다. 같은 조건 재도전은 직전 첫 방향을 넘긴다.
+func start_raid(class_id: String, done: Callable, first_side: String = "") -> void:
+	if _raid_starting:
+		if done.is_valid():
+			done.call({ "ok": false, "error": ERR_BUSY, "battle_id": "" })
+		return
+	var source := _impl
+	_raid_starting = true
+	_run("start_raid", [class_id, first_side], func(result: Dictionary) -> void:
+		if source != _impl:
+			return
+		_raid_starting = false
+		if done.is_valid():
+			done.call(result))
+
+
+## 전투 결과 → { ok, error, pending, stars, first_clear, reward, next, ad_offer } (ad_offer = 광고 보상 제안, {} = 없음).
+## pending = 끊겨서 대기열에 남김 (다음 sync 때 보내 기록 · 보상). ok 도 pending 도 아니면 기록되지 않았다 — 이번 판 보상도 없다
 func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: Callable) -> void:
-	_run("report_battle", [stage_id, victory, summary], done)
+	var raid: bool = summary.get("mode") == "boss" or summary.has("raid_battle_id")
+	_run("report_battle", [stage_id, victory, summary.duplicate(true) if raid else summary], done, raid)
+
+
+## 결과 화면의 광고 보상 (docs/ADS.md): report_battle 결과의 ad_offer { id, base, mult } 를 광고를 끝까지 본 뒤 한 번 받는다
+## → { ok, error, bonus, mult }. claimed = 이미 받음 · 없는 제안, limit = 오늘 다 받음, offline = 연결되면 같은 요청으로 다시 (http)
+func claim_ad_bonus(offer_id: String, done: Callable) -> void:
+	_run("claim_ad_bonus", [offer_id], done)
+
+
+## 준비 화면에서 정산이 끝나기 전에 예상 보상을 확정된 것처럼 보여 주지 않는다.
+func raid_pending() -> bool:
+	return _raid_reporting > 0 or (is_online() and (_impl as HttpBackend).raid_pending())
 
 
 ## 챕터 별 상자 → { ok, error, coins }
@@ -168,9 +205,18 @@ func redeem_invite(code: String, done: Callable) -> void:
 	_run("redeem_invite", [code], done)
 
 
-## 랭킹 → { ok, error, top: [{ rank, nickname, score, me }], me: { rank, score } 또는 null }
-func ranking(board: String, done: Callable) -> void:
-	_run("ranking", [board], done)
+## 쿠폰 등록 → { ok, error, code, reward: { coins, gems, tickets, items }, mail_id }. 보상은 우편으로 온다 (docs/SERVER.md "쿠폰").
+## format · not_found · already · closed · not_started · expired · sold_out · too_many_tries · offline. 서버가 있어야 한다 (local = offline)
+func redeem_coupon(code: String, done: Callable) -> void:
+	_run("redeem_coupon", [code], done)
+
+
+## 랭킹 (docs/RANKING.md): board = boss · endless · stars, period = week · all (별은 all 만)
+## → { ok, error, board, total, ends_in (이번 주가 끝날 때까지 초, all = 0), top: [{ rank, nickname, score, tiebreak, class_id, me }],
+##     me: { rank, score, tiebreak, class_id, hidden } 또는 null, around: [내가 top 밖일 때 내 앞뒤 줄] }.
+## 점수: 보스 = 경과 ms (작을수록 앞), 무한 모드 = 버틴 초, 별 = 개수. tiebreak: 보스 = 수호석 잔량, 무한 모드 = 처치
+func ranking(board: String, period: String, done: Callable) -> void:
+	_run("ranking", [board, period], done)
 
 
 ## 닉네임을 정한다 → { ok, error }
@@ -236,11 +282,18 @@ func _notification(what: int) -> void:
 		sync()
 
 
-func _run(op: String, args: Array, done: Callable) -> void:
+func _run(op: String, args: Array, done: Callable, raid_report := false) -> void:
+	var source := _impl
+	if raid_report:
+		_raid_reporting += 1
 	_pending += 1
 	if _pending == 1:
 		busy_changed.emit(true)
 	var finish := func(result: Dictionary) -> void:
+		if source != _impl:
+			return
+		if raid_report:
+			_raid_reporting -= 1
 		_pending = maxi(0, _pending - 1)
 		if _pending == 0:
 			busy_changed.emit(false)

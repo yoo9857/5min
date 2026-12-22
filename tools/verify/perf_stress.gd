@@ -8,6 +8,7 @@
 ##   first_spawn(몬스터 종류가 처음 나올 때) · first_build(타워 종류를 처음 지을 때)
 ##   · first_use(타워 종류마다 첫 발포 · 첫 피해 숫자 · 첫 치명타 · 첫 처치 · 용사 첫 사격 · 첫 피격 · 첫 기술 · 보스 · 관문 경고 · 안내 띠)
 ##   · first_window(전투를 멈추고 여는 창: 보급 카드 · 일시정지 · 전투 정보 — 열 때마다 드는 again_ms 도 본다)
+##   · pan(카메라를 맵 가장자리 여덟 곳으로 옮길 때 새로 준비한 셰이더 수 — 처음 보는 구역의 바닥 사본 · 물 · 소품, RehearsalStage.survey)
 ##     → 처음 한 번 + 세 번 더 해서 extra_ms = 처음 − 가장 빠른 반복 (보통 프레임 비용과 PC 흔들림이 빠진다)
 ## 전투 2 — 계속 걸리는 부하: crowd(몬스터 수별, 죽지 않게) · mass_kill(한 프레임에 수십 마리 처치 = 필살기)
 ##   · storm(상한까지 계속 채우고 죽이며 타워 · 원형 사격 · 이펙트를 몰아서). 멈칫(20ms 넘는 프레임)마다 그 프레임의 처치 · 셰이더 준비 · 새 투사체 수를 남긴다.
@@ -57,6 +58,7 @@ func _run() -> void:
 	var firsts := await _first_use(deck["towers"])
 	result["first_use"] = firsts["battle"]
 	result["first_window"] = firsts["window"]
+	result["pan"] = await _pan()
 	await _close_battle()
 	await _open_battle(scen)
 	result["crowd"] = await _crowd(scen.get("crowd_levels", [100, 150, 220]) as Array)
@@ -104,7 +106,7 @@ func _texture_mb() -> float:
 
 func _open_battle(scen: Dictionary) -> void:
 	_battle = (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
-	_battle.enter({ "class_id": str(scen.get("class_id", "mage")) })
+	_battle.enter({ "class_id": _arg_text("--class", str(scen.get("class_id", "mage"))), "stage_id": _arg_text("--stage", "") })
 	add_child(_battle)
 	await get_tree().process_frame
 	_battle._spawner._entries.clear()
@@ -156,6 +158,8 @@ func _mass_kill(count: int, rounds: int) -> Dictionary:
 	var call_ms := 0.0
 	var next_ms := 0.0
 	for r: int in rounds:
+		# 쓰러진 몬스터는 사라지는 연출 동안(Monster.DEATH_SEC) 아직 풀에 잡혀 있다 → 다시 채울 수는 처치 전에 센다
+		var level := _battle._spawner.alive_count()
 		var victims: Array[Monster] = []
 		for node: Node in get_tree().get_nodes_in_group("monsters"):
 			if victims.size() < count:
@@ -167,7 +171,7 @@ func _mass_kill(count: int, rounds: int) -> Dictionary:
 		var f0 := Time.get_ticks_usec()
 		await get_tree().process_frame
 		next_ms = maxf(next_ms, (Time.get_ticks_usec() - f0) / 1000.0)
-		await _hold(0.3, _battle._spawner.alive_count() + count, IMMORTAL_HP)
+		await _hold(0.3, level, IMMORTAL_HP)
 	return { "count": count, "call_ms": snappedf(call_ms, 0.01), "next_frame_ms": snappedf(next_ms, 0.01) }
 
 
@@ -254,6 +258,24 @@ func _measure(sec: float, n: int, hp_mult: float, ring: int, every: float) -> Di
 			"max_ms": snappedf(sorted[-1], 0.01), "spikes": spikes, "draw_calls": roundi(draws / c),
 			"objects": roundi(objects / c), "projectiles": snappedf(projectiles / c, 0.1),
 			"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "pipeline_compiles": compiles, "spike_log": spike_log }
+
+
+## 카메라를 맵 가장자리 여덟 곳으로 옮기며 새로 준비한 셰이더 수 (2026-12-17 S20+ 첫 판 50초쯤 사건 없이 두 번 47 · 61ms 멈춤:
+## 자동 전투에서 카메라가 처음 보는 구역 — 리허설이 맵 전체를 한 번 비추게 해 0)
+func _pan() -> Dictionary:
+	var half := MapView.extent_of(_battle._layout)
+	var home := _battle._cam.position
+	_battle.set_process(false)
+	var before := _pipeline_compiles()
+	for p: Vector2 in [Vector2(-0.8, -0.8), Vector2(0.8, -0.8), Vector2(0.8, 0.8), Vector2(-0.8, 0.8),
+			Vector2(0.0, -0.9), Vector2(0.0, 0.9), Vector2(-0.9, 0.0), Vector2(0.9, 0.0)]:
+		_battle._cam.position = Vector3(p.x * half.x, 0.0, p.y * half.y) + _battle._cam_offset
+		for i: int in 3:
+			await RenderingServer.frame_post_draw
+	var added := _pipeline_compiles() - before
+	_battle._cam.position = home
+	_battle.set_process(true)
+	return { "pipelines": added }
 
 
 ## 지금까지 만든 그리기 파이프라인 수 (늘어난 만큼이 셰이더 준비 = 처음 보이는 그림 · 이펙트의 멈칫)
@@ -392,17 +414,20 @@ func _repeat(prepare: Callable, act: Callable, after: Callable = Callable()) -> 
 		await get_tree().process_frame
 		if prepare.is_valid():
 			prepare.call()
+		var compiles := _pipeline_compiles()
 		var t0 := Time.get_ticks_usec()
 		act.call()
 		var call_ms := (Time.get_ticks_usec() - t0) / 1000.0
 		var f0 := Time.get_ticks_usec()
 		await get_tree().process_frame
 		var frame_ms := (Time.get_ticks_usec() - f0) / 1000.0
+		await get_tree().process_frame
+		compiles = _pipeline_compiles() - compiles
 		if after.is_valid():
 			after.call()
 		totals.append(call_ms + frame_ms)
 		if k == 0:
-			first = { "call_ms": snappedf(call_ms, 0.01), "frame_ms": snappedf(frame_ms, 0.01) }
+			first = { "call_ms": snappedf(call_ms, 0.01), "frame_ms": snappedf(frame_ms, 0.01), "pipelines": compiles }
 	var best := totals.slice(1).min() as float
 	first["again_ms"] = snappedf(best, 0.01)
 	first["extra_ms"] = snappedf(maxf(0.0, totals[0] - best), 0.01)
@@ -418,7 +443,7 @@ func _memory() -> Dictionary:
 func _gate(result: Dictionary, gate: Dictionary) -> Array:
 	var crowd: Array = result["crowd"]
 	var flat := { "crowd": crowd.back() if not crowd.is_empty() else {}, "storm": result["storm"], "memory": result["memory_mb"],
-			"mass_kill": result["mass_kill"], "lobby": result["lobby"] }
+			"mass_kill": result["mass_kill"], "lobby": result["lobby"], "pan": result["pan"] }
 	for scenario: String in ["first_spawn", "first_build", "first_use", "first_window"]:
 		var worst := {}
 		for id: String in result[scenario]:
@@ -442,3 +467,11 @@ func _arg_float(flag: String) -> float:
 	var args := OS.get_cmdline_user_args()
 	var i := args.find(flag)
 	return float(args[i + 1]) if i >= 0 and i + 1 < args.size() else 0.0
+
+
+## 사용자 인자 "--이름=값" 의 값 (없으면 fallback)
+func _arg_text(flag: String, fallback: String) -> String:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with(flag + "="):
+			return a.get_slice("=", 1)
+	return fallback

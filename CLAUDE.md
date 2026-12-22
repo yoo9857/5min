@@ -36,7 +36,8 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 - iOS: 공식 템플릿의 시뮬레이터 엔진은 x86_64 뿐이라 Apple Silicon 의 iOS 시뮬레이터에서는 못 돌린다 → 실제 아이폰으로 본다.
 - 테스트 하나만 돌리는 기능은 없다. `tests/test_runner.gd` 한 파일의 `_ready()` 가 `test_*` 함수를 차례로 부른다 → 출력에서 그 테스트 이름으로 걸러 본다 (`... | grep -E "FAIL|결과|<이름>"`).
 - 화면 증거 (창이 필요하므로 `--headless` 없이): `<godot> --path . res://tools/verify/<도구>.tscn` → `evidence/<도구>_<시각>/` 에 PNG + `summary.json`.
-  도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 11개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인 · 계정(게스트 · 연결됨 · 고르기, 서버 모드의 설정 · 동의 창)) · `endless_run`(무한 모드 한 판을 빨리 감아) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `sound_mix`(전투 소리 녹음 → `python tools/audio/mix_report.py`, docs/SOUND.md) · `special_skill_shots`(스페셜 스킬 시안: 전투 기술 버튼 자리 · 기본 메달과 비교 · 빛 움직임 프레임) · `perf_stress`(성능 예산: 몬스터 수 · 동시 처치 · 폭풍, 종료 코드 = 예산 초과 수) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.
+  도구: `story_shots`(로비 · 언어 4개) · `sheet_shots`(로비 창 11개 × 언어 4개: 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인 · 계정(게스트 · 연결됨 · 고르기, 서버 모드의 설정 · 동의 창)) · `endless_run`(무한 모드 한 판을 빨리 감아) · `tower_shots`(타워 탭, 부품 400개) · `gacha_shots`(뽑기 탭 · 연출) · `hud_shots` · `combat_shots` · `map_shots` · `verify_run`(자동 조종 한 판) · `sound_mix`(전투 소리 녹음 → `python tools/audio/mix_report.py`, docs/SOUND.md) · `boss_shots`(잿불룡 등장 → 패턴 → 결과, `-- [폴더] [용사] [높이] [언어] [clear|miss|idle] [motion|wide]`, wide = 가로 화면, 연속 촬영은 `--fixed-fps 24`와 `motion` 사용) · `boss_ready_shots`(보스 준비 화면) · `dragon_shots`(잿불룡 2D 관절과 15개 자세를 정면 · 왼쪽 · 오른쪽 · 확대 화면에서 확인) · `special_skill_shots`(스페셜 스킬 시안: 전투 기술 버튼 자리 · 기본 메달과 비교 · 빛 움직임 프레임) · `perf_stress`(성능 예산: 몬스터 수 · 동시 처치 · 폭풍 · 처음 하는 행동 · 처음 보는 구역의 셰이더 준비, 종료 코드 = 예산 초과 수) · `gpu_breakdown`(그래픽 칩 시간을 무리 · 바닥 셰이더 부분마다 나눠 재기) · `ground_ab`(바닥 셰이더를 고친 뒤 모양 A/B) · `occlusion_sweep`(용사가 나무 · 타워 뒤를 지날 때: 나무가 안 바뀌는지 · 깜빡이지 않는지 · 용사가 사라지지 않는지 · 뒤 느낌, 종료 코드 = 어긋난 수 — 투시 셰이더를 고치면 돌린다) · `reward_shots`(결과 화면 보상 · 광고 2배 / 잭팟, 언어 4개 + 글자 넘침 검사) · `ranking_shots`(랭킹 창: 보스 · 무한 모드 · 이야기 × 이번 주 · 역대 · 내 주변, 언어 4개 + 글자 넘침 검사) · `python tools/verify/stage_sweep.py`(스테이지 난이도). 무엇을 찍는지는 docs/POLISH.md.
+- **폰 성능** (USB 디버깅 폰 + 디버그 빌드): `python tools/verify/android_perf.py frames 20 --battle`(실제 화면 프레임 · GPU 바쁨) · `lab 15 [--variants <셰이더 폴더>]`(PerfLab: 부분별 GPU ms · 바닥 셰이더 안들을 같은 판에서 비교). 화면을 덮는 셰이더는 PC 추론이 폰에 안 통한다 — 폰에서 한 가지씩 잰다 (docs/PERFORMANCE.md §1 · §2).
 - 글자 표: `python tools/texts.py status|check|sync|export|import`.
 - **개발자 모드**: `dev_run` 으로 켠 게임에서만 설정 창에 '개발자' 묶음이 생기고, 켜면 모든 챕터 · 스테이지가 열린다 (`Profile.dev_mode()`). 테스트 · verify 도구 · 출시 빌드에서는 늘 꺼져 있다.
 - 그림 생성 (사용자의 구독 한도를 쓴다 — 새 묶음을 뽑기 전에 묻는다): `tools/art/gen_image.py` 가 공통 입구이고 엔진은 `--engine codex|agy` 또는 `GEN_IMAGE_ENGINE`. 한 번에 하나씩만 돌린다.
@@ -76,8 +77,10 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 |---|---|
 | 코드 구조 · 예외 처리 원칙 | docs/ARCHITECTURE.md |
 | 성능 예산 · 측정 · 커질 때 무엇을 (몬스터 · 필살기 · 이펙트 · 텍스처) | docs/PERFORMANCE.md |
+| 갤럭시 S20+ 렉 · 프레임 최적화 기록 (2026-12-16~17: 원인 · 한 일 · 버그 · 남은 일) | docs/S20_OPTIMIZATION_2026-12.md |
 | **출시 준비 현황** (로그인 · 결제 · 쿠폰 · 영상 · 대시보드 · 남은 일 · 비밀 값 위치) | docs/LAUNCH.md |
 | 다음에 이어 할 일 (작업지시서: 결정 · 성능 · CI · 기기 측정) | docs/WORK_ORDER.md |
+| 가로 모드 · 스팀 · 능력치 합산 규칙 · 패시브 공명 (2026-12-21~22: 한 일 · 남은 일 · 커밋 범위) | docs/LANDSCAPE_AND_STATS_2026-12.md |
 | lint 규칙 전체 | docs/QUALITY.md |
 | 완성도 점수판 · 증거 도구 · 숫자로 조정하는 곳 | docs/POLISH.md |
 | 글자 표 · 언어 4개 · 번역 절차 | docs/TEXT_SYSTEM.md, docs/GLOBAL_OPS.md |
@@ -89,4 +92,7 @@ bash tools/ios_run.sh <godot>                                       # 연결된 
 | 게임 서버 · API · DB · Akamai 배포 | docs/SERVER.md |
 | 서버 운영 (구성 · 안전장치 · 백업 · 감시 · 장애 대응, `tools/server.sh`) | docs/SERVER_OPS.md |
 | 무한 모드 「긴 밤」 설계 (고리 · 주간 랭킹 · 보상) | docs/DESIGN_ENDLESS.md |
+| 랭킹 (보스 타임어택 · 무한 모드 · 별, 이번 주 / 역대 · 부정 기록 방지 · 닉네임 금칙어 · 운영자 숨기기) | docs/RANKING.md |
+| 결과 화면 보상 · 광고 보고 2배 / 잭팟 3배 (규칙 · 한 번만 · 가짜 광고 · 실제 SDK 붙이기) | docs/ADS.md |
+| 보스 모드 「메아리 골짜기」 · 잿불룡 (2D 원화와 관절 · 해와 달 발판 · 역린 · 정산 · 구현 현황) | docs/DESIGN_BOSS.md |
 | 세계관 · 줄거리 · 인물 · 마물 설정 (옵시디언 볼트, 시작은 `00 홈.md`) | docs/world/ |

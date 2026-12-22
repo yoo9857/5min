@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
 
-uniform sampler2D frame : filter_linear_mipmap, repeat_disable;
+uniform sampler2D frame : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 cell = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float center;
 uniform float strength;
+uniform vec4 edge_color : source_color = vec4(0.68,0.986,1.0,1.0);
 
 // Leave room for the rim even on the tightly cropped head sprites.
 void vertex() {
@@ -23,6 +24,10 @@ void fragment() {
 	vec2 x = dFdx(UV) * span;
 	vec2 y = dFdy(UV) * span;
 	float edge = max(max(opacity(UV + x), opacity(UV - x)), max(opacity(UV + y), opacity(UV - y)));
-	ALBEDO = vec3(0.42, 0.97, 1.0);
-	ALPHA = smoothstep(0.12, 0.87, edge) * strength;
+	// 전투 중 몸보다 먼저 그리는 윤곽만 가림을 통과한다. 실제 캐릭터의 깊이 순서는 유지한다.
+	vec2 inset = min(UV - cell.xy, cell.xy + cell.zw - UV);
+	vec4 body = texture(frame, UV);
+	float inside = smoothstep(.15, .90, body.a * step(0.,min(inset.x,inset.y)));
+	ALBEDO = mix(edge_color.rgb, body.rgb * 1.10 + edge_color.rgb * .055, inside);
+	ALPHA = max(smoothstep(.12, .87, edge),inside) * strength * (1.0 - .32 * inside);
 }

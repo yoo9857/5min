@@ -10,8 +10,8 @@
 			"source_md5": "3441b48186d9847220b16451ff46e122"
 		},
 		"classes": {
-			"rows": 12,
-			"source_md5": "7ea83c7fb9d5e905b272942d9c1ab43d"
+			"rows": 14,
+			"source_md5": "bfa82d2c69129449f157a0017559ecab"
 		},
 		"endless_waves": {
 			"rows": 11,
@@ -30,8 +30,8 @@
 			"source_md5": "8f040bd90c0589f9eab5e3697d9ad34f"
 		},
 		"gacha": {
-			"rows": 98,
-			"source_md5": "786bcfed1f2669ab2831be5777095678"
+			"rows": 102,
+			"source_md5": "5259416e52c4321287af0806c92eece3"
 		},
 		"gacha_seasons": {
 			"rows": 4,
@@ -39,15 +39,15 @@
 		},
 		"hero_towers": {
 			"rows": 1,
-			"source_md5": "f97b30a1c2f7ce95e51f9195e3e04cf3"
+			"source_md5": "6f5e7acd9d14eb5afc8aa9695bc5c691"
 		},
 		"missions": {
 			"rows": 7,
 			"source_md5": "ff226f0c0cad17bccb9175d54ef5d7de"
 		},
 		"monsters": {
-			"rows": 5,
-			"source_md5": "c8dbf38802c2dbf571bf0739acb76580"
+			"rows": 10,
+			"source_md5": "1080a21dacd5bef5d22b700618390114"
 		},
 		"part_sets": {
 			"rows": 13,
@@ -55,31 +55,31 @@
 		},
 		"shop": {
 			"rows": 18,
-			"source_md5": "ac6d909a126ce4a3b31d0cac85876d48"
+			"source_md5": "c26cbb6efaf2ea6a1431718406be1da7"
 		},
 		"skills": {
-			"rows": 24,
-			"source_md5": "3114d0b7d4315e72ddc77fa248cc59fc"
+			"rows": 26,
+			"source_md5": "9d27bef8d500ecbe29862400016739a3"
 		},
 		"stages": {
-			"rows": 10,
-			"source_md5": "1901a8d0efcae5209bb9d841be535273"
+			"rows": 20,
+			"source_md5": "8c0d7193a37ce26b7fc62e38ec27ab35"
 		},
 		"texts": {
-			"rows": 853,
-			"source_md5": "28315a1830737ecdb3ebeacd4a5fbeec"
+			"rows": 1298,
+			"source_md5": "2b4473e27186bcbe57faf30bfaf91c3a"
 		},
 		"tower_parts": {
 			"rows": 52,
-			"source_md5": "1d28062f9bd3b8aee5814805dbb674af"
+			"source_md5": "19ac3f0f80ce1d114b85342e783064f3"
 		},
 		"towers": {
 			"rows": 5,
-			"source_md5": "7d1947f1627f5134d37b95217ebb7824"
+			"source_md5": "53ee90bddfbaca2f57c8aaf43221c0dc"
 		},
 		"upgrades": {
 			"rows": 14,
-			"source_md5": "a993c6d8958d3bf665d74d27bb7531ed"
+			"source_md5": "16b4cf160b6697bda3a7e2a1c02c7a9d"
 		},
 		"waves": {
 			"rows": 9,
@@ -90,8 +90,8 @@
 			"source_md5": "163b99542abc841b64c064c62d9d711b"
 		},
 		"weapons": {
-			"rows": 34,
-			"source_md5": "beff7fc3449a2f1b25b1311eefa5e026"
+			"rows": 38,
+			"source_md5": "8ba478892fbd5e13fcef26bb6b262f3e"
 		}
 	}
 }

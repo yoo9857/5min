@@ -6,10 +6,16 @@ const ATTACKS := ["swordsman", "lancer", "berserker", "paladin", "assassin", "ma
 const SKILLS := ["whirl", "earth_slam", "fireball", "meteor", "ring_shot", "star_rain",
 		"frost_nova", "chill_touch", "holy_light", "lightning", "thorns", "shadow_step",
 		"void_burst", "second_wind", "prayer", "battle_cry", "bloodlust"]
+const CASTERS := {
+	"whirl":"swordsman", "earth_slam":"knight", "fireball":"mage", "meteor":"pyromancer",
+	"ring_shot":"lancer", "star_rain":"warlock", "frost_nova":"frost_witch", "chill_touch":"frost_witch",
+	"second_wind":"swordsman", "prayer":"priest", "battle_cry":"lancer", "bloodlust":"berserker",
+	"holy_light":"paladin", "lightning":"mage", "thorns":"druid", "shadow_step":"assassin", "void_burst":"warlock"
+}
 const ORIGIN := Vector2(0.0, 9.0)
 const FPS := 30
-const FRAMES := 48
-const LEAD := 7
+const FRAMES := 54
+const LEAD := 11
 
 var _battle: Battle
 var _hero: Player
@@ -22,6 +28,7 @@ var _icon: TextureRect
 var _events: Array[Dictionary] = []
 var _timeline: Array[Dictionary] = []
 var _count := 0
+var _counting := true
 
 
 func _ready() -> void:
@@ -42,13 +49,14 @@ func _ready() -> void:
 	_battle._hud.hide()
 	_battle._hud.set_process(false)
 	await _wait(2)
-	_battle._skills.set_process(false)
+	# 자동 발동은 막되(_runs 비움) 여러 번 나눠 때리는 스킬의 뒤따르는 타격은 SkillRunner 가 계속 처리한다
 	_battle._skills._runs.clear()
 	_battle._fx._rng.seed = 7
 	_battle._fx.skill_fx._rng.seed = 7
 	_battle._cam.global_position = _ground(ORIGIN) + _battle._cam_offset * 0.78
 	_roster["swordsman"] = _battle._players[0]
-	for id: String in ATTACKS:
+	var cast_by_class := OS.get_environment("SKILL_CASTERS") == "1"
+	for id: String in ATTACKS + (CASTERS.values() if cast_by_class else []):
 		if not _roster.has(id):
 			var hero := Player.new()
 			_battle._world.add_child(hero)
@@ -80,7 +88,7 @@ func _ready() -> void:
 			_hero.hide()
 			_hero.remove_from_group("players")
 			_hero.set_physics_process(false)
-		_hero = _roster[key if attack else "swordsman"]
+		_hero = _roster[key if attack else (CASTERS[key] if cast_by_class else "swordsman")]
 		Events.hero_spawned.emit(_hero.class_id)
 		_hero.show()
 		_hero.add_to_group("players")
@@ -96,10 +104,19 @@ func _ready() -> void:
 		if span > 635.0:
 			_details.add_theme_font_size_override("font_size",floori(28.0*635.0/span))
 		_icon.texture = (load("res://art/weapons/%s.png" % gear) as Texture2D) if attack else SkillArt.icon(key)
-		_timeline.append({"id":key, "title":name_kr, "start":Engine.get_process_frames(), "kind":"attack" if attack else "skill"})
-		await _wait(LEAD)
-		if attack:
+		_timeline.append({"id":key, "caster":_hero.class_id, "title":name_kr, "start":Engine.get_process_frames(), "kind":"attack" if attack else "skill"})
+		if not attack:
 			_hero._attack_cd = 0.0
+			await _wait(LEAD-9)
+			_battle._skills.prepare(key, 9.0/FPS)
+			await _wait(9)
+		else:
+			await _wait(LEAD)
+		if attack:
+			# 한 장면에 공격이 두 번 들어간다 → 콤보의 둘째 타(반대쪽 베기)와 마무리 일격을 보인다
+			_hero._attack_cd = 0.0
+			_hero._combo = 1
+			_hero._combo_idle = 0.0
 			_hero.set_physics_process(true)
 		else:
 			if key in ["second_wind","prayer"]:
@@ -111,6 +128,7 @@ func _ready() -> void:
 		if attack:
 			_hero.set_physics_process(false)
 		await _wait(13)
+	await _kill_scene(items.size())
 	var info := {"fps":FPS, "frames":FRAMES, "timeline":_timeline, "events":_events, "played":Sfx.played,
 			"errors_logged":GameLog.error_count, "count":_count, "size":str(get_window().size)}
 	JsonIO.write(path+"summary.json",info,false)
@@ -120,7 +138,41 @@ func _ready() -> void:
 	get_tree().quit(0 if _count == SKILLS.size() and GameLog.error_count == 0 else 1)
 
 
+## 마지막 장면: 체력이 1 남은 적들을 마무리 일격과 회전 베기로 쓰러뜨린다 (튕겨 나가며 사라짐 · 처치 팝). 스킬 수에는 세지 않는다
+func _kill_scene(index: int) -> void:
+	_hero.hide()
+	_hero.remove_from_group("players")
+	_hero.set_physics_process(false)
+	_hero = _roster["swordsman"]
+	Events.hero_spawned.emit(_hero.class_id)
+	_hero.show()
+	_hero.add_to_group("players")
+	_battle._players[0] = _hero
+	_battle._skills.player = _hero
+	_title.text = "처치 연출"
+	_sub.text = "마무리 일격   +   회전 베기"
+	_details.text = "쓰러지는 적이 튕겨 나가며 사라진다"
+	_details.add_theme_font_size_override("font_size", 28)
+	_icon.texture = SkillArt.icon("whirl")
+	_progress.size.x = 504.0
+	for node: Node in get_tree().get_nodes_in_group("monsters"):
+		(node as Monster).hp = 1.0
+	_timeline.append({"id":"kill", "caster":_hero.class_id, "title":"처치 연출", "start":Engine.get_process_frames(), "kind":"attack", "scene":index})
+	await _wait(LEAD)
+	_hero._attack_cd = 0.0
+	_hero._combo = _hero.combo_steps() - 1
+	_hero._combo_idle = 0.0
+	_hero.set_physics_process(true)
+	await _wait(12)
+	_hero.set_physics_process(false)
+	_counting = false
+	_battle._skills.fire({"def":GameDB.skills["whirl"], "level":1, "id":"whirl"})
+	await _wait(FRAMES - LEAD - 12)
+
+
 func _record(id: String) -> void:
+	if not _counting:
+		return
 	if id.begins_with("skill_"):
 		_count += 1
 	_events.append({"frame":Engine.get_process_frames(), "id":id})

@@ -9,11 +9,12 @@ extends Control
 
 signal picked(id: String)
 
+const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const SKY_TOP := Color(0.05, 0.05, 0.14)
 const SKY_LOW := Color(0.1, 0.09, 0.24)
 const ART_AT := Vector2(0.73, 0.5)
 const ART_SHARE := Vector2(0.44, 0.78)
-const TEXT_LEFT := 56.0
+const TEXT_LEFT := 47.0
 const TEXT_SHARE := 0.43
 const TITLE_SIZES: Array[int] = [52, 48, 44, 40, 36, 32, 28, 24]
 const SUB_SIZES: Array[int] = [24, 22, 20, 18, 16, 14]
@@ -49,6 +50,8 @@ var _idle_t := 0.0
 var _t := 0.0
 var _dragging := false
 var _drag_from := 0.0
+var _drag_y := 0.0
+var _cta := Rect2()
 var _drag_pos := 0.0
 var _dragged := 0.0
 var _go_text := ""
@@ -136,22 +139,31 @@ func _gui_input(event: InputEvent) -> void:
 			_dragging = true
 			_move_t = -1.0
 			_drag_from = button.position.x
+			_drag_y = button.position.y
 			_drag_pos = _pos
 			_dragged = 0.0
 		elif _dragging:
-			_release(button.position.x)
+			_release(button.position)
 	elif event is InputEventMouseMotion and _dragging:
 		var dx := (event as InputEventMouseMotion).position.x - _drag_from
-		_dragged = maxf(_dragged, absf(dx))
+		_dragged = maxf(_dragged, maxf(absf(dx), absf(event.position.y - _drag_y)))
 		_pos = _drag_pos - dx / maxf(1.0, size.x)
 
 
-func _release(x: float) -> void:
+func cta_rect() -> Rect2:
+	return _cta
+
+
+func _release(point: Vector2) -> void:
+	var x := point.x
 	_dragging = false
 	_idle_t = 0.0
-	if _dragged <= TAP_SLOP:
-		_pos = _drag_pos
-		tap()
+	if _dragged <= TAP_SLOP and Rect2(Vector2.ZERO, size).has_point(point):
+		_pos = roundf(_drag_pos)
+		if x < 40 or x > size.x - 40:
+			go(-1 if x < 40 else 1)
+		else:
+			tap()
 		return
 	var moved := (_drag_from - x) / maxf(1.0, size.x)
 	_from = _pos
@@ -183,7 +195,7 @@ func _draw() -> void:
 ## 배너가 움직인 거리만큼 금빛 표시가 다음 점으로 옮겨 간다. 마지막과 처음 사이도 같은 길이.
 func _draw_pager(count: int) -> void:
 	var width := (count - 1) * DOT_GAP + ACTIVE_SPAN
-	var at := Vector2((size.x - width) * 0.5, size.y - 18.0)
+	var at := Vector2((size.x - width) * 0.5 + 38, size.y - 19.0)
 	_track.draw(get_canvas_item(), Rect2(at - Vector2(15, 11), Vector2(width + 30, 22)))
 	for i: int in count:
 		var distance := absf(fposmod(i - _pos + count * 0.5, count) - count * 0.5)
@@ -202,7 +214,9 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 	var tint := Color(slide.get("color", Color.WHITE))
 	var whole := Rect2(Vector2(shift, 0), size)
 	var banner: Texture2D = slide.get("art")
-	if banner != null:
+	if slide.get("portrait") != null:
+		_draw_season(slide, whole, tint)
+	elif banner != null:
 		_draw_banner(banner, whole, tint)
 	else:
 		_draw_plain(slide, shift, tint)
@@ -210,7 +224,7 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 	var width := size.x * TEXT_SHARE
 	var x := shift + TEXT_LEFT
 	var compact := size.y < 240.0
-	var top := size.y * (0.045 if compact else 0.09)
+	var top := size.y * (0.04 if compact else 0.085)
 	var kicker := str(slide.get("kicker", ""))
 	var kicker_w := font.get_string_size(kicker, HORIZONTAL_ALIGNMENT_LEFT, -1, KICKER_SIZE).x + 22.0
 	var tag := Rect2(Vector2(x, top), Vector2(kicker_w, KICKER_SIZE + 14.0))
@@ -230,24 +244,43 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 		UiTheme.box(Color("046164"), ShopSkin.MINT, 2, 0, 12).draw(get_canvas_item(), badge)
 		draw_string(font, badge.position + Vector2(0, KICKER_SIZE + 4.0), _free_text, HORIZONTAL_ALIGNMENT_CENTER, free_w, KICKER_SIZE, Color.WHITE)
 	var title := str(slide.get("title", ""))
-	var title_size := mini(40 if compact else 52, _fit(font, title, width, TITLE_SIZES))
-	var title_at := Vector2(x, size.y * 0.355 + title_size * 0.32)
+	var title_size := mini(32 if size.y < 186 else 40 if compact else 52, _fit(font, title, width, TITLE_SIZES))
+	var title_at := Vector2(x, size.y * 0.34 + title_size * 0.32)
 	draw_string_outline(font, title_at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, 9, UiTheme.INK)
 	draw_string(font, title_at + Vector2(0, 2), title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, UiTheme.GOLD_DARK)
 	draw_string(font, title_at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, UiTheme.GOLD.lightened(0.23))
 	var sub := str(slide.get("sub", ""))
 	var sub_size := mini(20 if compact else 24, _fit(font, sub, width, SUB_SIZES))
-	var sub_at := Vector2(x, size.y * 0.53 + sub_size * 0.32)
+	var sub_at := Vector2(x, size.y * 0.52 + sub_size * 0.32)
 	draw_string_outline(font, sub_at, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, 6, UiTheme.INK)
 	draw_string(font, sub_at, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, UiTheme.TEXT)
-	var px := 20 if compact else GO_SIZE
-	var go_w := font.get_string_size(_go_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 74.0
-	var down := _dragging and _dragged <= TAP_SLOP
-	var bounds := Rect2(x, size.y * 0.64, go_w, 52.0 if compact else 59.0)
+	var px := 22 if compact else GO_SIZE
+	var go_w := clampf(font.get_string_size(_go_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 90.0, 194.0, 234.0)
+	var go_h := float(Trim.LINK_HEIGHT)
+	var bounds := Rect2(x - 2, minf(size.y * 0.63, size.y - go_h - 9), go_w, go_h)
+	if absf(shift) < 0.5:
+		_cta = bounds
+	var down := _dragging and _dragged <= TAP_SLOP and _drag_from > 40 and _drag_from < size.x - 40
 	var face := Trim.plate(self, bounds, Trim.Style.GOLD, down, false)
 	var mid := face.get_center().y
-	draw_string(font, Vector2(x, mid + px * 0.34), _go_text, HORIZONTAL_ALIGNMENT_CENTER, go_w - 18.0, px, Color("4d210c"))
-	Trim.arrow(self, Vector2(face.end.x - 13.0 + 1.8 * sin(_t * 3.5), mid), Trim.LIGHT)
+	var letter := Vector2(face.position.x, mid + (font.get_ascent(px) - font.get_descent(px)) * 0.5).round()
+	draw_string(font, letter + Vector2.DOWN, _go_text, HORIZONTAL_ALIGNMENT_CENTER, face.size.x - 16, px, Trim.LIGHT)
+	draw_string(font, letter, _go_text, HORIZONTAL_ALIGNMENT_CENTER, face.size.x - 16, px, Color("49220c"))
+	Trim.arrow(self, Vector2(face.end.x - 15, mid), Trim.LIGHT, 0.82)
+
+
+func _draw_season(slide: Dictionary, whole: Rect2, tint: Color) -> void:
+	var mid := whole.position + size * Vector2(0.36, 0.52)
+	SummonSkin.vignette(self, whole, Color("131631"), Color("271638").lerp(tint, 0.22), true)
+	var radius := minf(size.y * 0.88, size.x * 0.34)
+	draw_set_transform(mid, _t * 0.09)
+	draw_texture_rect(ShopArt.RING, Rect2(-Vector2.ONE * radius, Vector2.ONE * radius * 2), false, Color(tint, 0.34))
+	draw_set_transform(Vector2.ZERO)
+	var region := Rect2(whole.position + Vector2(size.x * 0.36, 0), size * Vector2(0.64, 1))
+	SummonSkin.paint(self, slide["portrait"], region, SummonSkin.eyes(slide["hero"]), Vector2(0.59, 0.44), 1.06 + 0.022 * sin(_t), 0.38)
+	SummonSkin.vignette(self, Rect2(whole.position, size * Vector2(0.64, 1)), Color("0c1028d0"), Color("0c102800"), true)
+	SummonSkin.vignette(self, Rect2(whole.position + Vector2(0, size.y * 0.71), size * Vector2(1, 0.29)), Color("0c102800"), Color("0c10289f"))
+	_draw_lights(slide["season_key"], whole.position, size, tint)
 
 
 ## 원화 위아래를 유지한 채 오른쪽에 붙인다. 넓은 화면에서는 왼쪽 밤하늘만 늘린다.

@@ -11,15 +11,17 @@ const INK := Color("291935")
 
 var _key := ""
 var _filter := false
+var _sort := false
 var _on := false
 var _label: Label
 var _burst: Tween
 var _phase := 1.0
 
 
-func setup(key: String) -> void:
+func setup(key: String, sort_menu := false) -> void:
 	_key = key
-	_filter = key in ["collection.all", "collection.owned"]
+	_sort = sort_menu
+	_filter = _sort or key in ["collection.all", "collection.owned"]
 	focus_mode = Control.FOCUS_NONE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for state: String in ["normal", "pressed", "hover", "focus"]:
@@ -27,8 +29,18 @@ func setup(key: String) -> void:
 	accessibility_name = T.t(key)
 	_label = ShopSkin.text(T.t(key), 22, LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
 	_label.add_theme_constant_override("outline_size", 3)
-	ShopSkin.place(self, _label, 38 if _filter else 49, 1, -10, -2)
+	ShopSkin.place(self, _label, 9 if _sort else 38 if _filter else 49, 1, -36 if _sort else -10, -2)
 	ShopSkin.fit(_label, 22, 17)
+
+
+func sort_caption(key: String) -> void:
+	_label.text = T.t(key)
+	accessibility_name = _label.text
+	var font := _label.get_theme_font("font")
+	var px := 22
+	while px > 17 and font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _label.size.x:
+		px -= 1
+	_label.add_theme_font_size_override("font_size", px)
 
 
 func highlight(on: bool, animate: bool) -> void:
@@ -78,7 +90,9 @@ func _draw() -> void:
 	else:
 		draw_line(Vector2(15, 5), Vector2(size.x - 15, 5), Color("ffffff44"), 1.2)
 	var icon_at := Vector2(25 if _filter else 30, mid.y)
-	if _filter:
+	if _sort:
+		_triangle(Vector2(size.x - 23, mid.y - 3), 7.0, Color("753812") if light else LIGHT)
+	elif _filter:
 		_filter_icon(icon_at, Color("753812") if light else Color("bfcbdf"))
 	else:
 		var radius := (23.0 if _on else 20.0) + 3.0 * sin(_phase * PI)

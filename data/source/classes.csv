@@ -7,8 +7,10 @@ berserker,광전사,210,5.3,#ff6a4a,18,0.8,3.8,13,1,3,sharp_edge,whirl,bloodlust
 lancer,창기사,160,5.6,#5fd1c0,12,0.55,5.2,16,1,2,long_reach,shadow_step,battle_cry
 paladin,성기사,230,4.6,#ffd76a,15,0.75,3.6,12,1,2,thick_skin,holy_light,prayer
 assassin,암살자,120,6.4,#9d7bff,10,0.38,3.4,18,1,1,quick_hands,shadow_step,bloodlust
-priest,사제,130,5.0,#9ff0ff,11,0.55,7.0,11,1,0,long_reach,holy_light,prayer
+priest,사제,140,5.0,#9ff0ff,13,0.55,7.0,11,1,1,long_reach,holy_light,prayer
 warlock,흑마법사,105,4.9,#b45cff,16,0.7,7.5,10,1,1,piercing,void_burst,star_rain
 frost_witch,빙결술사,110,5.0,#8fe3ff,12,0.62,7.6,11,2,0,multishot,chill_touch,frost_nova
 druid,드루이드,150,5.2,#7ed36b,11,0.58,6.6,11,1,1,thick_skin,thorns,prayer
 pyromancer,화염술사,100,5.1,#ff8a3d,17,0.72,7.2,12,1,0,sharp_edge,fireball,meteor
+bellkeeper,종술사,120,5.0,#f2d27a,15,0.65,6.8,10,1,2,long_reach,frost_nova,battle_cry
+archivist,기록관,105,5.0,#8f6bff,14,0.6,7.6,11,1,1,piercing,ink_flick,ink_brush

@@ -1,0 +1,71 @@
+{
+  "tool": "image_gen",
+  "rig": {
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/raw/frost/march.png"
+    ],
+    "transparent_background": true,
+    "prompt": "This same black armored bell golem is approved. Need separate animation rig PARTS only. Please draw an isolated game sprite parts sheet with EXACTLY FOUR pieces on transparent background. Use top row reference same RIGHT side profile three-quarter orientation, identical thick dark outline, black blue armor, gold trim, snow cuffs. Precise 2 by 2 grid on square canvas. NO dividers or shadows. Center each of four pieces in its own quadrant, ample margin. \nUpper left quadrant: ONLY the intact TORSO with same gold horned helmet looking right, bright narrow blue eyes, snow collar, gold bell with cyan diamond, hips and belt. No arms, no legs. Upper body cut off cleanly at hips, complete bell hanging in front. No limbs whatsoever.\nUpper right: ONLY ONE full detached black armored arm from snow-capped ice shoulder to large clenched fist hanging down, side profile, gold engraved wristband. No body.\nBottom left: ONLY ONE detached short stocky black armored leg with rounded hip, knee, white fur and gold-edged heavy boot planted flat pointing RIGHT. No torso, no arm. Side profile.\nBottom right: ONLY ONE matching short stocky black armored leg knee lifted with toe tipped up facing RIGHT. One leg only. Designed to be assembled as skeletal 2D puppet. All parts complete, nothing cut at borders."
+  },
+  "opposite": {
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/raw/frost/march.png"
+    ],
+    "transparent_background": true,
+    "prompt": "Make a correction to the side walk cycle of the armored horned stone titan from the FIRST ROW ONLY. One landscape transparent sheet, THREE columns TWO rows. EXACTLY SIX complete isolated characters. Facing RIGHT in identical side profile with golden bell and helmet, same horns, ice pauldrons, white fur and dark fists. No text, floor or shadows. Each centered in equal square cells. Important: in ALL SIX the NEAR leg, large bright boot with gold trim, must be on the LEFT half of the image, BEHIND body. The far DARK leg should stride in FRONT to the RIGHT. The near fist thrust FORWARD to the RIGHT to counterbalance. Generate ONLY the missing half of the stride, reverse of first row reference. \nUpper row: three variations of near leg stretched BACK toward LEFT and far leg striding to right, toes up. \nLower row: three variations of the near leg stretched BACK to left, then bent at knee lifted behind with toe DOWN and far boot planted to right. Preserve character proportions and clean dark outlines on all sides. No front views. All look to right."
+  },
+  "cross": {
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/frost/belfry/frame_00.png"
+    ],
+    "transparent_background": true,
+    "prompt": "Two full-body sprites side by side on a transparent horizontal canvas, both in SIDE VIEW facing to the RIGHT. Draw this same boss from the side, walking. CRUCIAL pose: the big bright NEAREST LEG IS TRAILING BEHIND, its big planted foot in the lower LEFT corner. The leg reaching forward to the right is entirely dark and in SHADOW, partially hidden BEHIND the large near thigh. The foreground fist in front of the gold bell reaches forward to right. Right arm and LEFT leg leading, athlete's exaggerated cross stride. One shows the dark leading boot with toes up, the next with it flat on ground. Keep gold-black horned knight and cyan eyes, ice, snow trim, massive boots, bright gold bell. Chibi 2D RPG sprites. No ground or shadow effects, no text."
+  },
+  "stride": {
+    "prompt": "Create ONE production walking sprite sheet. 3 columns, 2 rows. 6 large poses only. Landscape 3:2 transparent canvas. Use the red and ivory spiky winter wild boar from first row in reference. ALL 6 are exact RIGHT-facing side profile quadrupeds, from the same side, identical constant size head and torso and tusks and mane. Each full sprite centered in a separate equal square cell with padding. No grid lines, shadows, effects, letters or numbers. This is a WALK, change the legs! Make near legs bright light cream with dark hooves, and FAR legs charcoal. In top row left: cream front leg reaching far FORWARD toward snout, back cream leg stretched backward. Top middle: cream front foot just below shoulder, cream rear foot just behind hips. Top right: cream front leg BEHIND shoulder toward belly, cream rear leg forward. BOTTOM ROW IMPORTANT: ALL THREE must have near cream FRONT LEG extending BACKWARDS pointing to LEFT towards rear legs, and the distant DARK foreleg reaching FORWARD to the right in front! Bottom left: cream front hoof pulled far BACK under belly, cream rear foot swung FORWARD under belly, almost touching it; dark legs spread widely apart. Bottom middle: cream front knee bent raised to chest, dark front foot straight on ground. Bottom right: bent cream front leg reaching out knee high, dark front leg remaining back. Make every pose distinct. Strict 3 columns 2 rows of 6 full side boar sprites, facing right.",
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/frost/boar/moves.png"
+    ],
+    "transparent_background": true
+  },
+  "march": {
+    "prompt": "Generate a wide landscape 2:1 sprite sheet of this exact gold bell horned armored blue-black giant for walking only. EXACTLY SIX columns x THREE rows of equal cells. 18 full body sprites. Transparent empty background no shadows or grid. Same size each, ample even margins. Preserve identical gold bell, crimson shoulder banner, icy armor, horned helmet, bulky stone fists. All are footsteps. Opposite foot in frames 1 and 4 is critical! Exaggerate difference of two legs. No attacks.\nROW ONE: six frames STRICT side view looking RIGHT, character's nose and boots facing right. Brightly lit NEAR leg leading reaching to right, planted, moving back, far dark leg leading to right while near leg trails back to LEFT, near knee up, near leg swinging through to right. Swing arms in opposition to legs.\nROW TWO: six frames FRONT walking towards us. 1. raised boot on left of image, 2. stomp with foot on left, 3. passing, 4. raised boot on RIGHT of image, 5. stomp with foot on RIGHT of image, 6. passing. See golden bell on chest. Keep red banner on screen right.\nROW THREE: six frames BACK facing away. Backplate and red banner, no bell. 1. left sole towards us, 2. left toes down, 3. feet passing, 4. RIGHT sole towards us, 5. RIGHT toes down, 6. passing. NO front view in this row.\nEnsure SIX across each of 3 rows, no cropping, all centered in their own cell, consistent scale.",
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/raw/frost/warden.png"
+    ],
+    "transparent_background": true
+  },
+  "vertical": {
+    "prompt": "Make a transparent 3:2 sprite atlas, landscape, precisely 6 columns x 4 rows. 24 characters, every sprite centered in its own square cell, generous clear separation. No text shadows effects or lines. Follow the original chibi sprites' design and scale faithfully. SIX walking poses in each row, alternate LEFT forward foot in column ONE, RIGHT forward foot in column FOUR, passing stances between. No side views! \nROW 1: reference 1 lavender antlered rabbit facing TOWARDS CAMERA, six distinct hopping poses crouch, takeoff, front legs up, reach forward, land, compress. Berry anklet. \nROW 2: same rabbit viewed from BACK, see bunny tail only and rear of ears, springing AWAY FROM camera, six successive poses. \nROW 3: reference 2 wild red spiky maned BOAR with white tusks seen DIRECTLY FROM FRONT, trotting, left front hoof high, contact, pass, RIGHT front hoof high, contact, pass.\nROW 4: the red spiky boar from BACK walking AWAY, see rear and tail. Left sole raised, toes down, pass, RIGHT sole raised, toes down, pass. Keep all faces centered and head sizes identical across every row. EXACTLY six sprites per row.",
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/frost/hare/moves.png",
+      "C:/5min/art/sprites/frost/boar/moves.png"
+    ],
+    "transparent_background": true
+  },
+  "flight": {
+    "prompt": "Make a transparent 3:2 sprite atlas, landscape, precisely 6 columns x 4 rows. 24 characters, every sprite centered in its own square cell, clear separation. No text shadows effects or lines. Follow original chibi sprites' designs closely. SIX different walking poses per row.\nROW 1: reference 1 red hood kobold holding blowgun with both hands running in profile to RIGHT. Six successive poses. First three: NEAR brown boot forward, contact, passing. Last three: near brown boot extended BACK behind body towards left, back heel lifting, knee up. Opposite leg must advance! Constant head size.\nROW 2: same kobold with blowgun viewed DIRECTLY FROM FRONT, left sole raised towards viewer, left boot down, passing, RIGHT sole raised, right boot down, passing. Both ears and eyes visible.\nROW 3: reference 2 golden brown owl facing TOWARDS CAMERA, six distinct wing angles with both wings synchronized. Wings vertical upward, 45 degrees up, horizontal, 45 degrees down, vertical down, partly folded back. Talons tucked.\nROW 4: same owl from BEHIND flying AWAY, see back of head and tail. Both wings vertical upward, 45 degrees up, horizontal, 45 degrees down, vertical down, partly folded back. Maintain same body size and head alignment. EXACTLY six sprites per row, clean dark outlines, no cropped tips or overlap.",
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/frost/kobold/moves.png",
+      "C:/5min/art/sprites/frost/owl/moves.png"
+    ],
+    "transparent_background": true
+  },
+  "steps": {
+    "prompt": "Create a precise landscape 3:2 transparent sprite atlas of 24 isolated full sprites arranged EXACTLY 6 columns and 4 evenly spaced rows. Each reference supplies ONE character identity. Use 6 equally sized square cells across, 4 down, centered in each, with clear transparent gaps on all sides for slicing. No lines, no labels, no shadows, no trails. Match the polished chibi game art and colors, bold smooth dark outlines, crisp highlights. Each row is SIX successive keyframes of one seamless movement cycle. Keep head size and proportions extremely consistent in every frame. \nTop row: reference 1 lavender cream antler snow rabbit, berry anklet. All SIX face RIGHT in profile hopping. Squat, push off, long extended airborne stride, tuck hind legs, reach down landing on front paws, gather in. Ears stream backward in air.\nSecond row: reference 2 red pointed hood kobold seen ONLY FROM THE BACK moving directly AWAY from camera in every frame. No face. Stitched red hood tail, gray ears, cream fur hem on brown coat, leather boots. March with clearly ALTERNATING feet. First three LEFT sole visible lifted behind, left boot passing, both contact. Next three RIGHT sole visible lifted behind, right boot passing, both contact.\nThird row: reference 3 brown gold owl facing RIGHT profile in all six. Same eye and head position. Both blue and cream feather wings flap TOGETHER at same angle. Six successive angles, both wings high vertically up, 45 degrees up, out horizontal, 35 degrees down, entirely swept DOWN below body, partly folded on upstroke. Keep head fixed, talons tucked.\nFourth row: reference 4 red cream maned wild boar tusks, black legs, facing RIGHT profile in all six. Six-frame grounded quadruped trot, clearly alternate the NEAR front leg forward, vertical, backward, then FAR front leg forward, vertical, backward. Opposite hind leg advances. No charging. Keep face and mane stable. Exactly six animals per row. All bodies fully contained.",
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/frost/hare/moves.png",
+      "C:/5min/art/sprites/frost/kobold/moves.png",
+      "C:/5min/art/sprites/frost/owl/moves.png",
+      "C:/5min/art/sprites/frost/boar/moves.png"
+    ],
+    "transparent_background": true
+  },
+  "warden": {
+    "prompt": "Draw a 4-column by 3-row transparent game animation sprite atlas, landscape 4:3, exactly TWELVE fully isolated sprites centered in equal square cells with comfortable 8% clear margins on every side. Each row shows the same boss. Upgrade this reference into a majestic, imposing, broad and menacing ancient frost bell titan, elite FINAL BOSS of the mountain pass. Match reference chibi painted RPG clean chunky dark linework. Massive squared blue-black granite fists with engraved gold trim, armored icicle pauldrons, white snow caps, two sweeping golden rune etched dark horns framing a small fierce helmet with glowing ice-blue slit eyes under heavy brows, crimson tattered banner on one shoulder. Keep distinctive LARGE hanging gold temple bell with cyan diamond clearly visible in centre of chest. Sturdy legs. Very clear iconic silhouette. No aura, ground shadow, text or environment. Maintain absolutely consistent design and scale.\nRow 1: all in RIGHT facing three-quarter SIDE PROFILE. Four different poses: near foot forward with near arm back, standing guard feet planted, far foot forward with near arm forward, then punch sideways right with fist fully extended.\nRow 2: all FRONT VIEW looking directly at viewer. Left foot forward right fist forward, neutral intimidating idle, right foot forward left fist forward, then ferocious smashing fist DOWN toward viewer.\nRow 3: all REAR VIEW walking away, see only back with dark armored gold rune backplate, red cape, NO bell or eyes visible. Left sole lifted behind, planted idle, right sole lifted behind, arm raised in a slam aimed away. Even grid no boundaries, 4 across in each row. No sprites touching.",
+    "referenced_image_paths": [
+      "C:/5min/art/sprites/frost/belfry/moves.png"
+    ],
+    "transparent_background": true
+  }
+}

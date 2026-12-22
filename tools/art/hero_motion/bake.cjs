@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createCanvas,loadImage} = require('../../../art/build/motion/node_modules/@napi-rs/canvas');
 const {pack:directions} = require('./directions.cjs');
+const drawn = require('./drawn.cjs');
 const {buildBase}=require('./base.cjs');
 const registrations = {...require('./melee.json'),...require('./casters.json')};
 const standard = require('../../../art/sprites/portraits/standard.json');
@@ -137,10 +138,11 @@ async function bake(id, source_md5){
     held:{portrait_weapon:'res://art/sprites/'+base+'/weapon.png',grip:weapon.local(spec.grip),
       tip:weapon.local(spec.tip),size:weapon.size,front:!!spec.underlap},frames:{}};
   rig.frames[0]={main:spec.grip,deg:0,head:{variant:'neutral',main:spec.neck,deg:0,scale:1}};
-  const page=await directions(id,meta,rig,spec);
+  const paintedArms=drawn.isDrawn(id);
+  const page=await (paintedArms?drawn.pack:directions)(id,meta,rig,spec);
   fs.mkdirSync(output,{recursive:true});
   const bias=Math.atan2(spec.tip[0]-spec.grip[0],spec.grip[1]-spec.tip[1])*180/Math.PI;
-  rig.arm=await require('./attack.cjs').bakeLinks(id,output,bias);
+  if(!paintedArms)rig.arm=await require('./attack.cjs').bakeLinks(id,output,bias);
   for(const [name,bytes] of Object.entries({'frame_00.png':body.png,'head_neutral.png':head.png,
       'weapon.png':weapon.png,'directions.png':page.toBuffer('image/png'),
       'rig.json':JSON.stringify(rig,null,2)+'\n',[id+'.json']:JSON.stringify(meta,null,2)+'\n'})){

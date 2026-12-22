@@ -13,7 +13,7 @@ const PALE := Color("ccc0a7")
 const FLAG := Color("c62e35")
 const FIRE := Color("ff7110")
 
-enum Finish { STONE, WOOD, PLANK, ROPE, METAL, CLOTH, FLAME }
+enum Finish { STONE, WOOD, PLANK, ROPE, METAL, CLOTH, FLAME, ICE, MARKET, BELFRY, CREST, SNOW, JEWEL, LANTERN }
 
 static var _material: ShaderMaterial
 static var _shade: StandardMaterial3D
@@ -131,6 +131,8 @@ func bridge(back: float, front: float, deck: float) -> MeshInstance3D:
 	var mid := (front - back) * 0.5
 	var width := _layout.road_width * _layout.main_scale + 0.52
 	_footprint(Vector2(0.19, mid + 0.22), Vector2(width * 1.65, length * 1.43))
+	if _layout.snowbound():
+		return _frost_bridge(width, back, length, deck)
 	var boards := maxi(4, roundi(length / 0.44))
 	var step := length / boards
 	for i: int in boards:
@@ -153,6 +155,84 @@ func bridge(back: float, front: float, deck: float) -> MeshInstance3D:
 			if n < intervals:
 				_cord(Vector3(x, deck + 0.61, z), gap)
 	return _finish()
+
+
+## 상판의 양 끝과 윗면을 보행 격자에 맞추고, 한 장의 UV 안에 교량별 포장과 문양을 넣는다.
+func _frost_bridge(width: float, back: float, length: float, deck: float) -> MeshInstance3D:
+	var style := Finish.ICE
+	var rail := Color("305373")
+	var floor_color := Color("51a9c1")
+	match _layout.map_id:
+		"pass_7":
+			style = Finish.MARKET
+			rail = Color("6e3540")
+			floor_color = Color("bf7850")
+		"pass_8":
+			style = Finish.BELFRY
+			rail = Color("514965")
+			floor_color = Color("9a99ac")
+		"pass_10":
+			style = Finish.CREST
+			rail = Color("222e54")
+			floor_color = Color("395084")
+	var front := length - back
+	var mid := 0.5 * length - back
+	var w := 0.5 * width
+	_join(_rim(Vector3(0, deck-0.63, mid), w, length*0.5, 0.0),
+			_rim(Vector3(0, deck, mid), w, length*0.5, 0.0), rail, Finish.STONE)
+	_face(Vector3(-w, deck, -back), Vector3(-w, deck, front),
+			Vector3(w, deck, front), Vector3(w, deck, -back), floor_color, style)
+	var bays := 3 if style == Finish.MARKET else 2
+	var span := (length - 0.6) / bays
+	for side: float in [-1.0, 1.0]:
+		var x := side * (w - 0.16)
+		_block(Vector3(x, deck-0.46, mid), Vector3(0.42, 0.65, length), rail, Finish.STONE, false)
+		_block(Vector3(x, deck+0.15, mid), Vector3(0.46, 0.07, length), Color("bf8744"), Finish.METAL, false)
+		for i: int in bays + 1:
+			var z := -back + 0.30 + i * span
+			_pass_pier(Vector3(x, deck, z), style, rail, i == 0 or i == bays)
+			if i == bays:
+				continue
+			if style == Finish.MARKET:
+				_cord(Vector3(x, deck + 0.52, z), span)
+			for j: int in 3:
+				var seat := Vector3(x, deck+0.22, z + (j+0.5) * span/3.0)
+				var block_size := span/3.0 - 0.025
+				var h := (0.22 if style == Finish.BELFRY else 0.11) + 0.029 * cos(z*1.36 + j + x)
+				_block(seat, Vector3(0.39, h, block_size), rail.lightened(0.10), Finish.STONE, false)
+				_block(seat+Vector3.UP*h, Vector3(0.42, 0.083, block_size+0.014), Color("c0dfef"), Finish.SNOW)
+	return _finish()
+
+
+## 여덟 면의 돌받침과 금동 받침대. 발광부는 같은 메시로 묶고 불빛은 상판에서만 계산한다.
+func _pass_pier(at: Vector3, style: int, rail: Color, end: bool) -> void:
+	var base := minf(_floor(at.x, at.z) - 0.19, at.y - 0.56)
+	var foot := Vector3(at.x, base, at.z)
+	var radius := 0.32 if end else 0.27
+	var high := 0.70 if end else 0.54
+	var lip := at + Vector3.UP * high
+	var bronze := Color("d99a41")
+	_join(_rim(foot, radius+0.062, radius+0.062, 0.17),
+			_rim(lip, radius*0.82, radius*0.82, 0.11), rail, Finish.STONE)
+	_block(at+Vector3.UP*0.25, Vector3(0.61, 0.11, 0.61), bronze, Finish.METAL)
+	_block(lip-Vector3.UP*0.09, Vector3(radius*2.15, 0.11, radius*2.15), bronze, Finish.METAL)
+	var seat := lip + Vector3.UP * 0.02
+	if style == Finish.MARKET:
+		var centre := seat + Vector3.UP * 0.22
+		var belly := _rim(centre, 0.25, 0.25, 0.14)
+		_join(_rim(seat, 0.16, 0.16, 0.09), belly, Color("ff8c24"), Finish.LANTERN)
+		_join(belly, _rim(centre+Vector3.UP*0.19, 0.18, 0.18, 0.10), Color("ffae38"), Finish.LANTERN)
+		_block(seat+Vector3.UP*0.41, Vector3(0.62, 0.073, 0.62), rail, Finish.METAL)
+		_block(seat+Vector3.UP*0.483, Vector3(0.57, 0.092, 0.57), Color("dae8ff"), Finish.SNOW)
+	elif style == Finish.BELFRY:
+		_join(_rim(seat, 0.22, 0.22, 0.13), _rim(seat+Vector3.UP*0.28, 0.075, 0.075, 0.04), bronze, Finish.METAL)
+		_block(seat+Vector3.UP*0.28, Vector3(0.23, 0.12, 0.23), Color("ffe0a4"), Finish.LANTERN)
+	else:
+		var jewel := Color("43c8ef") if style == Finish.ICE else Color("6271e8")
+		var band := _rim(seat+Vector3.UP*0.14, 0.21, 0.21, 0.12)
+		var point := seat + Vector3.UP * (0.56 if end else 0.40)
+		_join(_rim(seat, 0.13, 0.13, 0.07), band, jewel.darkened(0.32), Finish.JEWEL)
+		_join(band, _rim(point, 0.01, 0.01, 0.006), jewel, Finish.JEWEL)
 
 
 ## 난간 밧줄은 기둥에 감긴 지점에서 다음 기둥까지 포물선으로 늘어진다.

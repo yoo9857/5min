@@ -6,6 +6,8 @@ uniform vec4 region;
 uniform vec4 sun : source_color;
 uniform vec4 shade : source_color;
 uniform float portal_height;
+uniform bool scorched = false;
+uniform bool frozen = false;
 uniform float power = 1.0;
 uniform vec2 rise;
 uniform vec2 activity;
@@ -44,6 +46,13 @@ void fragment() {
 	float red = smoothstep(0.012, 0.12, arch.r - max(arch.g, arch.b));
 	vec3 light = mix(shade.rgb, sun.rgb, 1.0 - clamp(uv.y, 0.0, 1.0));
 	vec3 paint = arch.rgb * mix(vec3(1.0), light, 0.54) * clamp(power, 0.49, 1.06);
+	if (scorched) {
+		float moss = smoothstep(0.01, 0.095, arch.g - max(arch.r*0.81, arch.b));
+		paint = mix(paint, arch.g * vec3(0.51,0.086,0.041), moss);
+	} else if (frozen) {
+		float frost = smoothstep(0.007,0.095,arch.g-max(arch.r*0.81,arch.b));
+		paint = mix(paint*vec3(0.82,0.97,1.18),vec3(0.03,0.08,0.16)+arch.g*vec3(0.85,1.11,1.4),frost);
+	}
 	// The masonry never rotates. Energy changes the light, not the phase of the spiral.
 	float spin = clock + 1.4 * r + 0.08 * sin(3.0 * a + 1.8 * t + r * 12.0);
 	vec2 whorl = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * q;

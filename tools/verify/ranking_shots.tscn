@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/verify/ranking_shots.gd" id="1"]
+
+[node name="RankingShots" type="Node"]
+script = ExtResource("1")

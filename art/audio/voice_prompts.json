@@ -120,6 +120,20 @@
 			"seed": 112,
 			"voice": "A voice actress in her early twenties with a bright, bold, fiery voice, playing a confident, competitive fire mage who hates to lose.",
 			"text": "[confident fiery battle shout] Haaah!\n\n[bold shout] Hyaah!\n\n[angry pained grunt] Ugh!\n\n[frustrated pained yelp] Agh!\n\n[tired groan, falling] Nnngh."
+		},
+		"bellkeeper": {
+			"name": "벨라",
+			"sex": "girl",
+			"seed": 224,
+			"voice": "A voice actress in her mid twenties with a calm, low-soft, warm and slightly husky voice, playing a grown-up, easy-going bell-keeper who turns serious only when she rings her bell.",
+			"text": "[calm casting shout] Haa!\n\n[warm strong effort] Haaah!\n\n[soft pained gasp] Ah!\n\n[low pained grunt] Nngh!\n\n[long tired sigh, falling] Haaah."
+		},
+		"archivist": {
+			"name": "로웬",
+			"sex": "girl",
+			"seed": 317,
+			"voice": "A voice actress in her mid twenties with a clear, bright, articulate and confident voice, playing a quick-witted, cheerful archivist who writes spells in the air with a quill; crisp and lively, never shrill.",
+			"text": "[crisp casting shout] Hah!\n\n[bright strong effort] Hyaah!\n\n[soft pained gasp] Ah!\n\n[short pained grunt] Ngh!\n\n[soft tired sigh, falling] Haah."
 		}
 	}
 }

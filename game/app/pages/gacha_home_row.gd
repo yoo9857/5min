@@ -1,15 +1,14 @@
 ## 용사 픽업은 도감 원화를 크게, 단조와 발굴은 전용 배너에 실제 픽업을 메달로 겹친다.
 extends Control
 
-const Art := preload("res://game/app/pages/collection_art.gd")
+const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const GLOW := preload("res://art/gacha/spark_dot.png")
 const STAR := preload("res://art/gacha/spark_star.png")
 const GOLD := Color("ffcd70")
 const LIGHT := Color("fff5c7")
 const INK := Color("090f20")
 const Action := preload("res://game/app/pages/summon_action.gd")
-const PRICE_HEIGHT := 62
-const PAIR_PRICE_HEIGHT := 49
+const Trim := preload("res://game/app/pages/summon_trim.gd")
 
 var pool := ""
 var _hero := false
@@ -17,7 +16,8 @@ var _featured := ""
 var _tone := Color.WHITE
 var _painting: Texture2D
 var _pickup: Texture2D
-var _eyes := Vector2.ZERO
+var _portraits: Array[Texture2D] = []
+var _eyes: Array[Vector2] = []
 var _action: Action
 var _button: Button
 var _up: Label
@@ -38,7 +38,7 @@ func setup(button: Button, id: String) -> void:
 	title.add_theme_color_override("font_outline_color", Color("0a0d1fde"))
 	ShopSkin.fit(title, title_px)
 	if _hero:
-		ShopSkin.place(self, title, 28, 4, 374, 56, Rect2())
+		ShopSkin.place(self, title, 28, 2, 314, 52, Rect2())
 	else:
 		ShopSkin.place(self, title, 17, 10, -84, 54, Rect2(0, 0, 1, 0))
 	var info := VBoxContainer.new()
@@ -46,9 +46,9 @@ func setup(button: Button, id: String) -> void:
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.add_theme_constant_override("separation", 1)
 	if _hero:
-		ShopSkin.place(self, info, 30, 51, 353, -PRICE_HEIGHT - 15, Rect2(0, 0, 0, 1))
+		ShopSkin.place(self, info, 30, 46, 309, -Trim.LINK_HEIGHT - 15, Rect2(0, 0, 0, 1))
 	else:
-		ShopSkin.place(self, info, 19, -PAIR_PRICE_HEIGHT - 80, -19, -PAIR_PRICE_HEIGHT - 15, Rect2(0, 1, 1, 0))
+		ShopSkin.place(self, info, 19, -Trim.LINK_HEIGHT - 78, -19, -Trim.LINK_HEIGHT - 15, Rect2(0, 1, 1, 0))
 	_up = ShopSkin.text("", 20)
 	_up.resized.connect(_fit_pickup)
 	info.add_child(_up)
@@ -63,16 +63,14 @@ func setup(button: Button, id: String) -> void:
 	_track.add_theme_stylebox_override("fill", UiTheme.box(_tone, Color.TRANSPARENT, 0, 0, 3))
 	info.add_child(_track)
 	_action = Action.new(button, Action.Role.CARD if _hero else Action.Role.PAIR)
-	if _hero:
-		ShopSkin.place(self, _action, 24, -PRICE_HEIGHT - 13, 344, -13, Rect2(0, 1, 0, 0))
-	else:
-		ShopSkin.place(self, _action, 16, -PAIR_PRICE_HEIGHT - 12, -16, -12, Rect2(0, 1, 1, 0))
+	var x := 21 if _hero else 18
+	ShopSkin.place(self, _action, x, -Trim.LINK_HEIGHT - 12, x + Trim.LINK_WIDTH, -12, Rect2(0, 1, 0, 0))
 
 
 func _fit_pickup() -> void:
 	if _up.size.x > 0 and not _up.text.is_empty():
 		var font := _up.get_theme_font("font")
-		var px := 23 if _hero else 20
+		var px := 23 if _hero and size.y >= 195 else 20
 		while px > 14 and font.get_string_size(_up.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _up.size.x:
 			px -= 1
 		if _up.get_theme_font_size("font_size") != px:
@@ -91,20 +89,28 @@ func display(banner: Texture2D, item: String, boosted: bool, highlight: Color) -
 	var left := Gacha.pity_left(pool)
 	_pity.visible = limit > 0
 	_pity.text = T.t("gacha.pity", [TowerPage.rarity_name(Gacha.top_rarity(pool)), left]) if limit > 0 else ""
+	ShopSkin.fit_now(_pity, 19)
 	_track.max_value = maxi(1, limit)
 	_track.value = limit - left
-	_track.visible = limit > 0 and _track.value > 0
+	_track.visible = limit > 0 and _track.value > 0 and not _hero
 	_action.display(pool, 1)
 	queue_redraw()
 
 
 func _set_art(banner: Texture2D, item: String) -> void:
-	_eyes = Vector2.ZERO
-	if pool == "character" and item != "":
-		var path := Art.ROOT + "cards/" + item + ".jpg"
-		if ResourceLoader.exists(path):
-			banner = load(path) as Texture2D
-			_eyes = Art.EYES.get(item, Vector2(204, 160))
+	_eyes.clear()
+	_portraits.clear()
+	if _hero:
+		for row: Dictionary in Gacha.rates(pool):
+			var id := str(row["item"])
+			if id == item:
+				continue
+			var picture := SummonSkin.portrait(id)
+			if picture != null:
+				_portraits.append(picture)
+				_eyes.append(SummonSkin.eyes(id))
+			if _portraits.size() == 3:
+				break
 	_painting = banner
 	_pickup = Gacha.item_texture(pool, item) if item != "" else null
 
@@ -115,17 +121,14 @@ func _draw() -> void:
 	var hover := _button.get_draw_mode() == BaseButton.DRAW_HOVER
 	var pressed := _button.get_draw_mode() == BaseButton.DRAW_PRESSED
 	var rim := LIGHT if hover or pressed else GOLD.lerp(_tone, 0.35)
-	var rect := Rect2(Vector2(0, 1), size - Vector2(0, 3))
-	_plate(rect, 15, INK, INK)
-	_plate(rect.grow(-1.5), 14, rim, rim.darkened(0.59))
-	_plate(rect.grow(-4.0), 12, INK, INK)
-	var fill := rect.grow(-5.5)
+	SummonSkin.border(self)
+	var fill := Rect2(Vector2.ZERO, size).grow(-6)
 	var dusk := Color("121532").lerp(_tone, 0.06)
 	_plate(fill, 10, dusk, INK)
 	_draw_art(fill, dusk)
 	if hover:
 		_plate(fill, 10, Color("fff8bc20"), Color.TRANSPARENT)
-	var spot := Vector2(size.x - 54, size.y - 55) if _hero else Vector2(size.x - 41, 40)
+	var spot := Vector2(size.x - 44, size.y - 45) if _hero else Vector2(size.x - 41, 40)
 	_medallion(spot, rim)
 	if pressed:
 		_plate(fill, 10, Color("000d2740"), Color("000d2760"))
@@ -143,17 +146,45 @@ func _plate(r: Rect2, cut: float, top: Color, low: Color) -> void:
 	draw_polygon(_corners(r, cut), PackedColorArray([top, top, top, low, low, low, low, top]))
 
 
-## 용사 원화는 눈 위치에, 장비와 재료의 전용 배너는 피사체가 있는 오른쪽에 맞춘다.
+## 시즌 주인공 외에도 실제 소환 가능한 세 명을 눈높이에 맞춰 진열한다.
+func _lineup(r: Rect2) -> void:
+	var w := r.size.x
+	var h := r.size.y
+	for i: int in 3:
+		var a := r.position + Vector2(w * (0.47 + 0.176 * i), 0)
+		var b := a + Vector2(w * 0.176, 0)
+		var d := a + Vector2(-w * 0.078, h)
+		var c := b + Vector2(-w * 0.078, h)
+		if i == 2:
+			b.x = r.end.x - 1
+			c.x = b.x
+		var points := PackedVector2Array([a, b, c, d])
+		if i == 2:
+			points = PackedVector2Array([a, b - Vector2(10, 0), b + Vector2(0, 10), c - Vector2(0, 10), c - Vector2(10, 0), d])
+		var tex := _portraits[i]
+		var unit := maxf(w / 1060.0, h / 410.0)
+		var target := a.lerp(d, 0.41) + Vector2(w * 0.093, 0)
+		var uv := PackedVector2Array()
+		for point: Vector2 in points:
+			uv.append((_eyes[i] + (point - target) / (Vector2(408, 612) * unit)).clamp(Vector2.ZERO, Vector2.ONE))
+		draw_polygon(points, PackedColorArray([Color.WHITE]), uv, tex)
+		draw_line(a, d, INK, 5, true)
+		draw_line(a, d, GOLD, 1.8, true)
+		draw_texture_rect(STAR, Rect2(a.lerp(d, 0.17 + i * 0.24) - Vector2(18, 12), Vector2(36, 24)), false, LIGHT)
+	SummonSkin.vignette(self, Rect2(r.position + Vector2(w * 0.39, 0), Vector2(w * 0.14, h)), INK, Color(INK, 0), true)
+	_plate(Rect2(r.position + Vector2(0, h * 0.57), Vector2(w, h * 0.43)), 10, Color(INK, 0), Color(INK, 0.69))
+	draw_texture_rect(GLOW, Rect2(3, 0, 363, 170), false, Color(_tone, 0.13))
+
+
 func _draw_art(r: Rect2, dusk: Color) -> void:
+	if _hero and _portraits.size() == 3:
+		_lineup(r)
+		return
 	if _painting == null:
 		return
 	var full := _painting.get_size()
 	var target := r
 	var center := Vector2(0.70, 0.5)
-	if _eyes != Vector2.ZERO:
-		target.position.x += r.size.x * 0.35
-		target.size.x = r.size.x * 0.65
-		center = _eyes / Vector2(408, 612)
 	var span := target.size * minf(full.x / target.size.x, full.y / target.size.y)
 	var start := (center * full - span * Vector2(0.50, 0.45)).clamp(Vector2.ZERO, full - span)
 	var points := _corners(target, 10)
@@ -178,7 +209,7 @@ func _draw_art(r: Rect2, dusk: Color) -> void:
 func _medallion(at: Vector2, rim: Color) -> void:
 	if _pickup == null:
 		return
-	var radius := 37.0 if _hero else 24.0
+	var radius := 31.0 if _hero else 24.0
 	draw_circle(at, radius + 3, INK, true, -1, true)
 	draw_circle(at, radius + 1, rim, true, -1, true)
 	draw_circle(at, radius - 2, Color("14223f"), true, -1, true)

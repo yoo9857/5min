@@ -7,6 +7,7 @@ extends RefCounted
 const TAG := "Map"
 const GATE_ALL := "all"
 const GATE_RANDOM := "random"
+const PASS_TERRAIN := preload("res://game/battle/pass_terrain.gd")
 
 var map_id := ""
 var map_name := ""
@@ -14,6 +15,8 @@ var half_size := Vector2(11, 19)
 var camera_range := Rect2(-8, -8, 16, 16)
 var road_width := 2.4
 var road_smooth := 1
+## 0은 전체 지도를 표시할 때. 이미 출발한 적의 경로는 출발 당시의 것을 유지한다.
+var road_phase := 0
 ## 그리는 길 폭 배율 (맵 json road_scale): 큰길(관문 → 마법진 최단 길) · 샛길. 바닥 그림과 몬스터가 걷는 줄이 같은 값을 쓴다
 var main_scale := 1.1
 var side_scale := 0.72
@@ -51,7 +54,7 @@ const WATER_LEVEL := -0.38
 
 
 ## 문제 있는 관문은 빼고 오류를 남긴다. 관문이 하나도 없으면 is_valid() == false.
-static func from_dict(d: Dictionary, p_map_id := "") -> MapLayout:
+static func from_dict(d: Dictionary, p_map_id := "", defer_height := false) -> MapLayout:
 	var m := MapLayout.new()
 	m.map_id = p_map_id
 	var raw_terrain: Variant = d.get("terrain", {})
@@ -76,14 +79,24 @@ static func from_dict(d: Dictionary, p_map_id := "") -> MapLayout:
 	m._roll.seed = 7
 	m._roll.frequency = ROLL_FREQUENCY
 	m._river_pts = m.river_path()
-	var ext: Variant = m.terrain.get("extent")
-	var extent := _vec2(ext, m.half_size + Vector2(3, 3)) + Vector2(RIDGE_WIDTH, RIDGE_WIDTH)
-	m._build_height_grid(extent)
+	if not defer_height:
+		m.bake_height()
 	return m
+
+
+func bake_height() -> void:
+	if _height_grid.is_empty():
+		var ext: Variant = terrain.get("extent")
+		var extent := _vec2(ext, half_size + Vector2(3, 3)) + Vector2(RIDGE_WIDTH, RIDGE_WIDTH)
+		_build_height_grid(extent)
 
 
 func tone(key: String, fallback: Color) -> Color:
 	return Color.from_string(str(lighting.get(key, "")), fallback)
+
+
+func snowbound() -> bool:
+	return lighting.get("motes", "") == "snow"
 
 
 func _load_network(d: Dictionary) -> void:
@@ -108,7 +121,8 @@ func _load_network(d: Dictionary) -> void:
 		for i: int in pts.size() - 1:
 			length += pts[i].distance_to(pts[i + 1])
 		var index := edges.size()
-		edges.append({ "from": r["from"], "to": r["to"], "points": pts, "length": length, "main": false })
+		edges.append({ "from": r["from"], "to": r["to"], "points": pts, "length": length, "main": false,
+				"phases": PackedInt32Array(r.get("phases", [])) })
 		for pair: Array in [[r["from"], r["to"], false], [r["to"], r["from"], true]]:
 			if not _adj.has(pair[0]):
 				_adj[pair[0]] = []
@@ -173,6 +187,10 @@ func walk_half(edge: Dictionary) -> float:
 	return road_width * (main_scale if bool(edge.get("main", false)) else side_scale) * 0.5 * WALK_INSET
 
 
+func road_open(edge: Dictionary) -> bool:
+	return road_phase == 0 or edge.phases.is_empty() or road_phase in edge.phases
+
+
 func _walk(gate_id: String, rng: RandomNumberGenerator) -> Dictionary:
 	var out := PackedVector2Array()
 	var halves := PackedFloat32Array()
@@ -187,7 +205,7 @@ func _walk(gate_id: String, rng: RandomNumberGenerator) -> Dictionary:
 		var options: Array[Dictionary] = []
 		var weights: Array[float] = []
 		for link: Dictionary in _adj.get(cur, []):
-			if _dist.has(link["to"]) and float(_dist[link["to"]]) < float(_dist[cur]) - 0.01:
+			if road_open(edges[link.edge]) and _dist.has(link["to"]) and float(_dist[link["to"]]) < float(_dist[cur]) - 0.01:
 				options.append(link)
 				var remaining := float(link["length"]) + float(_dist[link["to"]])
 				weights.append(1.0 / (remaining * remaining))
@@ -337,6 +355,11 @@ func _bank_distance(center: Vector2, dir: Vector2) -> float:
 	return dist + HEIGHT_CELL * 0.5
 
 
+## 전투는 한 층의 XZ 평면에서 벌어진다. 다리·물가·비탈의 표시 높이는 사거리에서 제외한다.
+static func ground_distance_squared(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length_squared()
+
+
 ## 땅 높이 (미리 계산한 격자에서 쌍선형 보간). 유닛·소품·바닥 메시가 모두 이 값을 쓴다.
 func height_at(p: Vector2) -> float:
 	if _height_grid.is_empty():
@@ -412,8 +435,30 @@ func _build_height_grid(extent: Vector2) -> void:
 		for x: int in _height_size.x:
 			var k := z * _height_size.x + x
 			_height_grid[k] = _raw_height(_height_origin + Vector2(x, z) * HEIGHT_CELL, river_dist[k])
+	if terrain.has("winter"):
+		PASS_TERRAIN.carve(terrain.winter.ridges, _height_grid, _height_origin, _height_size, HEIGHT_CELL)
+	_bake_terraces()
 	_bed_grid = _height_grid.duplicate()
 	_bridge_cache = _measure_bridges()
+	_bake_bridges()
+
+
+## 평탄부는 지면과 보행에 공통으로 굽는다. 비탈 바깥은 기존 물길과 둑 높이를 유지한다.
+func _bake_terraces() -> void:
+	for row: Array in terrain.get("terraces", []):
+		var center := Vector2(row[0], row[1])
+		var radius := float(row[2])
+		var rim := radius + float(row[4])
+		var lo := ((center - _height_origin - Vector2.ONE * rim) / HEIGHT_CELL).floor()
+		var hi := ((center - _height_origin + Vector2.ONE * rim) / HEIGHT_CELL).ceil()
+		for z: int in range(maxi(0, int(lo.y)), mini(_height_size.y, int(hi.y) + 1)):
+			for x: int in range(maxi(0, int(lo.x)), mini(_height_size.x, int(hi.x) + 1)):
+				var k := z * _height_size.x + x
+				var d := center.distance_to(_height_origin + Vector2(x, z) * HEIGHT_CELL)
+				_height_grid[k] = lerpf(float(row[3]), _height_grid[k], smoothstep(radius, rim, d))
+
+
+func _bake_bridges() -> void:
 	for b: Dictionary in _bridge_cache:
 		var center: Vector2 = b["center"]
 		var dir: Vector2 = b["dir"]
@@ -496,7 +541,7 @@ static func _vec2(v: Variant, fallback: Vector2) -> Vector2:
 ## ── 타워 자유 배치 ──
 ## 막힌 곳을 PLACE_CELL 격자에 한 번 칠해 두고(configure_placement) placement_block 으로 즉시 조회한다.
 ## 막힘 = 맵 바깥 · 길(관문 밖 연장 포함) · 강 · 연못 · 여울 · 광장 · 동굴 · 숲. 여유 폭은 balance placement.
-enum Block { OK, OUTSIDE, ROAD, WATER, PLAZA, FOREST }
+enum Block { OK, OUTSIDE, ROAD, WATER, PLAZA, FOREST, BELL, LIMIT }
 const PLACE_CELL := 0.5
 const LANDMARK_CLEAR := 1.75
 var _place: PackedByteArray = PackedByteArray()
@@ -527,6 +572,10 @@ func configure_placement(cfg: Dictionary) -> void:
 		_paint_dot(Vector2(c.x, c.y), c.z, Block.FOREST)
 	for at: Vector2 in points(terrain.get("landmarks", [])):
 		_paint_dot(at, LANDMARK_CLEAR, Block.FOREST)
+	for area: Vector3 in PASS_TERRAIN.footprints(terrain):
+		_paint_dot(Vector2(area.x,area.y),area.z,Block.FOREST)
+	for ridge: Array in terrain.get("winter",{}).get("ridges",[]):
+		_paint(PackedVector2Array([Vector2(ridge[0],ridge[1]),Vector2(ridge[2],ridge[3])]),float(ridge[4])*0.91,Block.FOREST)
 	for key: String in ["plaza", "cave"]:
 		var raw: Variant = terrain.get(key)
 		if raw is Array and (raw as Array).size() >= 3:

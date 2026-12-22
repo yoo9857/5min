@@ -1,40 +1,60 @@
-## 로비 [무기] 탭: 위 = 고른 무기 상세(큰 무기 그림 · 이름 +강화 단계 · 등급 · 지금 출전 용사에게 끼웠을 때의 능력치 변화 · 스킬 · [강화] · [장착]/[해제]),
-## 아래 = 무기 목록(격자, 세로 스크롤). 카드를 누르면 상세만 바뀌고, [장착]을 눌러야 지금 출전 용사(Profile.selected_class)에게 장착된다.
-## 무기는 능력치만 준다: 어느 용사에게나 끼울 수 있고, 용사 그림은 늘 자기 기본 무기를 든 모습 그대로 (HeroLook.worn).
-## 기본 무기(starter, weapons.csv class = 그 용사)는 아무것도 안 꼈을 때의 무기 — [해제]하면 이걸로 돌아간다. source 를 정하면 GameDB.weapons 대신 그 목록(테스트).
+## 출전 용사의 무기 도감. 카드는 미리보기만 변경하고 장착과 강화는 별도 동작으로 확정한다.
 class_name WeaponPage
 extends Control
 
 signal weapon_equipped(class_id: String, weapon_id: String)
+signal summon_requested
 signal notice_requested(text: String)
 
-const ART_DIR := "res://art/weapons/%s.png"
-const SIDE := 24.0
-const DETAIL_HEIGHT := 470.0
-const ART_BOX := Vector2(250, 420)
-const GRID_COLUMNS := 4
-const CARD_SIZE := 150.0
-const TARGET_ICON := 54.0
-const UP := Color(0.25, 0.62, 0.2)
-const DOWN := Color(0.75, 0.2, 0.15)
-## 아직 얻지 못한 무기 · 용사의 그림 (어둡게)
+const WeaponCard := preload("res://game/app/pages/weapon_card.gd")
+const Detail := preload("res://game/app/pages/weapon_detail.gd")
+const Artwork := preload("res://game/app/pages/collection_art.gd")
+const Crest := preload("res://game/app/pages/collection_crest.gd")
+const Choice := preload("res://game/app/pages/collection_choice.gd")
+const EnhanceFx := preload("res://game/app/pages/collection_enhance_fx.gd")
+const LobbyButton := preload("res://game/ui/lobby_button.gd")
+const WEAPON := preload("res://art/ui/icons/weapon.png")
+const ART_DIR := WeaponArt.DIR
+## 타워 부품 격자의 미보유 실루엣에도 사용한다.
 const LOCKED_TINT := Color(0.16, 0.16, 0.22, 0.85)
+const SORTS := ["weapon.by_owned", "weapon.by_rarity", "weapon.by_level", "weapon.by_attack", "weapon.by_name"]
+const TOP := Rect2(0, 0, 1, 0)
+const LEFT := Rect2(0, 0, 0, 1)
 
 var source: Dictionary = {}
 var weapon_buttons: Dictionary = {}
-var equip_button: Button
-## 상세 판의 큰 무기 그림 (테스트가 본다)
+var equip_button: LobbyButton
 var art_view: WeaponArtView
-var _viewing := ""
-var _tags: Dictionary = {}
-var _name: Label
-var _rarity: Label
-var _target_icon: TextureRect
-var _target: Label
 var loadout: LoadoutBox
-var _changes: Label
-var _list_title: Label
-var _grid: GridContainer
+var _viewing := ""
+var _hero := ""
+var _worn := ""
+var _owned := false
+var _sort_key := "weapon.by_owned"
+var _enhance_fx := EnhanceFx.new()
+var _before_attack := ""
+var _before_hero := ""
+var _detail := Control.new()
+var _column := VBoxContainer.new()
+var _head := Control.new()
+var _info := Detail.new()
+var _target: Label
+var _target_icon: TextureRect
+var _equipped_art: TextureRect
+var _return := Button.new()
+var _worn_name: Label
+var _crest := Crest.new()
+var _grade: Label
+var _scroll := ScrollContainer.new()
+var _grid := GridContainer.new()
+var _base_columns := 5
+var _filters: Array[Choice] = []
+var _sort := Choice.new()
+var _menu := Control.new()
+var _options := VBoxContainer.new()
+var _count: Label
+var _progress := ProgressBar.new()
+var _summon := LobbyButton.new()
 
 
 func _ready() -> void:
@@ -42,56 +62,436 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if source.is_empty():
 		source = GameDB.weapons
-	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = SIDE
-	col.offset_right = -SIDE
-	col.offset_top = 12
-	col.offset_bottom = -8
-	col.add_theme_constant_override("separation", 14)
-	add_child(col)
-	col.add_child(_build_detail())
-	_list_title = UiTheme.label(T.t("weapon.list", [source.size()]), UiTheme.FONT_SIZE, UiTheme.GOLD)
-	col.add_child(_list_title)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
-	_grid = GridContainer.new()
-	_grid.columns = GRID_COLUMNS
+	ShopSkin.place(self, ShopSkin.panel(Color("0b1223cc"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
+	ShopSkin.place(self, _column, 16, 12, -16, -11)
+	_column.add_child(_detail)
+	_build_detail()
+	_build_roster(_column)
+	_build_actions(_column)
+	_build_menu()
+	resized.connect(_resize)
+	_resize()
+	visibility_changed.connect(_visibility)
+	Profile.server_state_applied.connect(func() -> void:
+		if is_visible_in_tree():
+			refresh())
+	refresh()
+
+
+func _resize() -> void:
+	var compact := size.y < 800
+	_column.offset_top = 8 if compact else 12
+	_column.offset_bottom = -6 if compact else -11
+	_column.add_theme_constant_override("separation", 6 if compact else 8)
+	_detail.custom_minimum_size.y = clampf(size.y - 366, 352, 383) if compact else clampf(roundf(size.y * 0.45), 386, 509)
+	_info.compact_layout(compact)
+	_head.custom_minimum_size.y = 56 if compact else 62
+	for action: Button in [loadout.enhance_button, equip_button, _summon]:
+		action.custom_minimum_size.y = 74 if compact else 90
+	_close_menu()
+
+
+func _visibility() -> void:
+	_close_menu()
+	_enhance_fx.stop()
+	if is_visible_in_tree():
+		refresh()
+
+
+func _build_detail() -> void:
+	var paper := Panel.new()
+	paper.add_theme_stylebox_override("panel", UiTheme.skin_or("panel", UiTheme.box(Color("ffe19c"), ShopSkin.GOLD, 3)))
+	ShopSkin.place(_detail, paper, 0, 0, 0, 0)
+	var stage := Control.new()
+	stage.clip_contents = true
+	ShopSkin.place(_detail, stage, 12, 12, 12, -12, Rect2(0, 0, 0.47, 1))
+	var scene := _image(preload("res://art/gacha/summon_bg.jpg"))
+	ShopSkin.place(stage, scene, 0, 0, 0, 0)
+	art_view = WeaponArtView.new()
+	ShopSkin.place(stage, art_view, 0, 0, 0, 0)
+	Artwork.blend_into_paper(_detail, stage, 38)
+	_crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShopSkin.place(stage, _crest, 16, 0, 100, 92, Rect2())
+	_grade = ShopSkin.text("", 19, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	_grade.add_theme_constant_override("outline_size", 4)
+	ShopSkin.place(_crest, _grade, 5, 43, -5, 71, TOP)
+	_build_target(stage)
+	_enhance_fx.bottom_inset = 104
+	ShopSkin.place(stage, _enhance_fx, 0, 0, 0, 0)
+	ShopSkin.place(_detail, _info, 17, 21, -31, -19, Rect2(0.47, 0, 0.53, 1))
+	var frame := NinePatchRect.new()
+	frame.texture = StoryArt.tex("frame_map")
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var corner := int(StoryArt.meta("frame_map").get("corner", 198))
+	for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		frame.set_patch_margin(side, corner)
+	frame.scale = Vector2.ONE * 0.25
+	ShopSkin.place(_detail, frame, 0, 0, 0, 0, Rect2(0, 0, 4, 4))
+
+
+func _image(tex: Texture2D) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = tex
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return image
+
+
+func _build_target(stage: Control) -> void:
+	_return.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed"]:
+		_return.add_theme_stylebox_override(state, UiTheme.box(Color("0a112bea") if state == "normal" else Color("243357"), ShopSkin.GOLD, 1, 0, 12))
+	_return.pressed.connect(_show_worn)
+	ShopSkin.place(stage, _return, 18, -80, -30, -14, Rect2(0, 1, 1, 0))
+	var mask := ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 27, 0)
+	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	ShopSkin.place(_return, mask, 7, 7, 59, 59, Rect2())
+	_target_icon = _image(null)
+	_target_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	ShopSkin.place(mask, _target_icon, 0, 0, 0, 0)
+	var ring := _image(preload("res://art/collection/trim/portrait_ring.svg"))
+	ring.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	ShopSkin.place(_return, ring, 1, 1, 65, 65, Rect2())
+	_target = ShopSkin.text("", 18, ShopSkin.GOLD)
+	ShopSkin.place(_return, _target, 69, 6, -57, 30, TOP)
+	_worn_name = ShopSkin.text("", 21, ShopSkin.IVORY)
+	ShopSkin.place(_return, _worn_name, 69, 28, -57, 58, TOP)
+	_equipped_art = _image(null)
+	_equipped_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ShopSkin.place(_return, _equipped_art, -54, 8, -7, -8, Rect2(1, 0, 0, 1))
+	_return.resized.connect(_fit_target)
+
+
+func _fit_target() -> void:
+	_info._fit(_target, 18)
+	_info._fit(_worn_name, 21)
+
+
+func _build_roster(col: VBoxContainer) -> void:
+	var head := _head
+	head.custom_minimum_size.y = 62
+	col.add_child(head)
+	ShopSkin.place(head, _image(preload("res://art/ui/kit_battle/ribbon.png")), 0, 1, 307, 0, LEFT)
+	ShopSkin.place(head, _image(WEAPON), 3, -7, 73, 63, Rect2())
+	var heading := ShopSkin.text(T.t("weapon.roster"), 25, Color("fff2c7"), HORIZONTAL_ALIGNMENT_CENTER)
+	heading.add_theme_constant_override("outline_size", 4)
+	heading.add_theme_color_override("font_outline_color", Color("611524"))
+	ShopSkin.place(head, heading, 71, 0, 186, -2, LEFT)
+	ShopSkin.fit(heading, 25, 19)
+	_count = ShopSkin.text("", 20, ShopSkin.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	ShopSkin.place(head, _count, 187, 6, 270, 39, Rect2())
+	_progress.show_percentage = false
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_progress.add_theme_stylebox_override("background", UiTheme.box(Color("321423"), Color("6d211c"), 1, 0, 4))
+	_progress.add_theme_stylebox_override("fill", UiTheme.box(Color("ffc64f"), Color("ffe8a0"), 1, 0, 4))
+	ShopSkin.place(head, _progress, 188, 39, 269, 46, Rect2())
+	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 5)
+	ShopSkin.place(head, filters, 314, 2, 0, -1)
+	for key: String in ["collection.all", "collection.owned"]:
+		var filter := Choice.new()
+		filter.setup(key)
+		filter.pressed.connect(_set_filter.bind(key == "collection.owned"))
+		filters.add_child(filter)
+		_filters.append(filter)
+	_sort.setup(_sort_key, true)
+	_sort.size_flags_stretch_ratio = 1.21
+	_sort.pressed.connect(_open_menu)
+	filters.add_child(_sort)
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.scroll_deadzone = 8
+	col.add_child(_scroll)
+	_grid.columns = _base_columns
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 10)
-	_grid.add_theme_constant_override("v_separation", 10)
-	scroll.add_child(_grid)
-	for id: String in _sorted_ids():
-		_grid.add_child(_card(id, source[id]))
-	visibility_changed.connect(refresh)
-	if not source.is_empty():
-		view(_sorted_ids()[0])
+	_grid.add_theme_constant_override("h_separation", 8)
+	_grid.add_theme_constant_override("v_separation", 8)
+	_scroll.add_child(_grid)
+	for id: String in source:
+		var card := WeaponCard.new()
+		card.setup(weapon_name(id), art(id), _color(id))
+		card.pressed.connect(view.bind(id))
+		weapon_buttons[id] = card
+		_grid.add_child(card)
+		if card.minimum_caption_width() > 116.0:
+			_base_columns = 4
+			_grid.columns = 4
+	_scroll.resized.connect(_fit_grid)
 
 
-## 목록 순서: 높은 등급 → 이름
-func _sorted_ids() -> Array:
+func _fit_grid() -> void:
+	var rows := maxi(2, roundi((_scroll.size.y + 8) / 130.0))
+	var h := clampf(floorf((_scroll.size.y + 8) / rows) - 8, 94, 139)
+	_grid.columns = ScreenMode.grid_columns(_scroll, h, _base_columns, 1.5, 10)
+	for card: WeaponCard in weapon_buttons.values():
+		card.custom_minimum_size.y = h
+
+
+func _build_actions(col: VBoxContainer) -> void:
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	col.add_child(actions)
+	loadout = LoadoutBox.new()
+	loadout.collection_mode = true
+	loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	loadout.enhance_started.connect(func(id: String) -> void:
+		_enhance_fx.stop()
+		_before_hero = _hero
+		_before_attack = String.num(HeroLoadout.stats(_hero, id)["damage"], 1))
+	loadout.enhanced.connect(_on_enhanced)
+	loadout.materials_short.connect(_on_shortage)
+	loadout.notice_requested.connect(func(text: String) -> void: notice_requested.emit(text))
+	actions.add_child(loadout)
+	equip_button = LobbyButton.new()
+	for button: LobbyButton in [equip_button, _summon]:
+		button.custom_minimum_size.y = 90
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		actions.add_child(button)
+	equip_button.pressed.connect(_on_equip_pressed)
+	_summon.display(LobbyButton.Face.SUMMON, T.t("weapon.summon"), preload("res://art/collection/trim/skills.svg"))
+	_summon.pressed.connect(func() -> void: summon_requested.emit())
+
+
+func _build_menu() -> void:
+	ShopSkin.place(self, _menu, 0, 0, 0, 0)
+	var outside := Button.new()
+	outside.flat = true
+	outside.focus_mode = Control.FOCUS_NONE
+	outside.pressed.connect(_close_menu)
+	for state: String in ["normal", "hover", "pressed"]:
+		outside.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	ShopSkin.place(_menu, outside, 0, 0, 0, 0)
+	ShopSkin.place(outside, ShopSkin.panel(Color("05081d78"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
+	_menu.add_child(_options)
+	_options.add_theme_constant_override("separation", 2)
+	for key: String in SORTS:
+		var item := LobbyButton.new()
+		item.custom_minimum_size = Vector2(224, 64)
+		item.pressed.connect(_sort_by.bind(key))
+		_options.add_child(item)
+	_close_menu()
+
+
+func _open_menu() -> void:
+	for i: int in SORTS.size():
+		var item: LobbyButton = _options.get_child(i)
+		item.display(LobbyButton.Face.DEPLOY if SORTS[i] == _sort_key else LobbyButton.Face.LOCKED, T.t(SORTS[i]))
+	var at := _sort.global_position - global_position
+	_options.size = _options.get_combined_minimum_size()
+	_options.position.x = at.x + _sort.size.x - _options.size.x
+	_options.position.y = at.y - _options.size.y - 4 if at.y + _sort.size.y + _options.size.y > size.y else at.y + _sort.size.y + 4
+	_menu.show()
+	set_process_input(true)
+
+
+func _close_menu() -> void:
+	_menu.hide()
+	set_process_input(false)
+
+
+func _input(event: InputEvent) -> void:
+	if _menu.visible and event.is_action_pressed("ui_cancel"):
+		_close_menu()
+		get_viewport().set_input_as_handled()
+
+
+func _sort_by(key: String) -> void:
+	_close_menu()
+	_sort_key = key
+	_sort.sort_caption(key)
+	_order()
+	_scroll.scroll_vertical = 0
+	_reveal.call_deferred()
+
+
+func _set_filter(only_owned: bool) -> void:
+	_owned = only_owned
+	if _owned and not Profile.has("weapon", _viewing):
+		view(_worn)
+	_sync_cards(true)
+	_reveal.call_deferred()
+
+
+func _order() -> void:
 	var ids := source.keys()
+	var priority := {}
+	var names := {}
+	for id: String in ids:
+		var level := Enhance.level("weapon", id)
+		var grade := Gacha.rank(str(source[id].get("rarity", "common")))
+		names[id] = weapon_name(id)
+		match _sort_key:
+			"weapon.by_attack":
+				priority[id] = float(_info.combat_stats(_hero, id)["damage"])
+			"weapon.by_name":
+				priority[id] = 0
+			"weapon.by_level":
+				priority[id] = level * 10 + grade
+			"weapon.by_rarity":
+				priority[id] = grade * 100 + level
+			_:
+				priority[id] = grade * 100 + level + (10000 if Profile.has("weapon", id) else 0)
+		var card: WeaponCard = weapon_buttons[id]
+		card.show_damage(String.num(priority[id], 1) if _sort_key == "weapon.by_attack" else "")
 	ids.sort_custom(func(a: String, b: String) -> bool:
-		var ra := Gacha.rank(str((source[a] as Dictionary).get("rarity", "common")))
-		var rb := Gacha.rank(str((source[b] as Dictionary).get("rarity", "common")))
-		return ra > rb if ra != rb else weapon_name(a) < weapon_name(b))
-	return ids
+		if _sort_key == "weapon.by_owned" and (a == _worn or b == _worn):
+			return a == _worn and b != _worn
+		return priority[a] > priority[b] if priority[a] != priority[b] else names[a] < names[b])
+	for i: int in ids.size():
+		var card: WeaponCard = weapon_buttons[ids[i]]
+		if card.get_index() != i:
+			_grid.move_child(card, i)
+
+
+func _color(id: String) -> Color:
+	return TowerPage.RARITY_COLORS.get(str(source[id].get("rarity", "common")), Color.WHITE)
+
+
+func _sync_card(id: String) -> void:
+	var card: WeaponCard = weapon_buttons[id]
+	var owned := Profile.has("weapon", id)
+	card.visible = not _owned or owned
+	card.set_resonance(resonance_of(_hero, id))
+	card.update_state(id == _viewing, id == _worn, owned, Enhance.level("weapon", id))
+
+
+func _sync_cards(animate := false) -> void:
+	var count := 0
+	for id: String in source:
+		_sync_card(id)
+		if Profile.has("weapon", id):
+			count += 1
+	_count.text = T.t("story.progress", [count, source.size()])
+	_progress.max_value = source.size()
+	_progress.value = count
+	_filters[0].highlight(not _owned, animate)
+	_filters[1].highlight(_owned, animate)
+
+
+func _show_worn() -> void:
+	view(_worn)
+	_reveal.call_deferred()
+
+
+func _reveal() -> void:
+	if weapon_buttons.has(_viewing) and is_visible_in_tree():
+		_scroll.ensure_control_visible(weapon_buttons[_viewing])
 
 
 func view(id: String) -> void:
 	if not source.has(id):
 		return
+	var previous := _viewing
+	if previous != id:
+		_enhance_fx.stop()
 	_viewing = id
-	var w: Dictionary = source[id]
+	if _owned and not Profile.has("weapon", id):
+		_set_filter(false)
+	if weapon_buttons.has(previous):
+		_sync_card(previous)
+	_sync_card(id)
+	_show_detail()
+
+
+func _show_detail() -> void:
+	if not source.has(_viewing):
+		return
+	var w: Dictionary = source[_viewing]
 	var rarity := str(w.get("rarity", "common"))
-	art_view.show_weapon(art(id), TowerPage.RARITY_COLORS.get(rarity, Color.WHITE))
-	_name.text = weapon_name(id)
-	_rarity.text = " %s " % TowerPage.rarity_name(rarity)
-	_rarity.add_theme_stylebox_override("normal", UiTheme.box(TowerPage.RARITY_COLORS.get(rarity, Color.WHITE), UiTheme.INK, 2, 4, 8))
-	loadout.show_item("weapon", id)
+	var card: WeaponCard = weapon_buttons[_viewing]
+	art_view.show_weapon(card.artwork(), _color(_viewing))
+	_crest.display(rarity)
+	_grade.text = TowerPage.rarity_name(rarity)
+	_info._fit(_grade, 19)
+	_info.display(_hero, _worn, _viewing, _enhanced_name(_viewing), _worn_name.text, w)
+	loadout.show_item("weapon", _viewing)
+	var mine := Profile.has("weapon", _viewing)
+	var wearing := _worn == _viewing
+	var starter := _viewing == GameDB.starter_weapon(_hero)
+	equip_button.disabled = not mine or (wearing and starter)
+	equip_button.visible = mine
+	_summon.visible = not mine
+	if not mine:
+		equip_button.display(LobbyButton.Face.LOCKED, T.t("gacha.locked"))
+	elif wearing:
+		equip_button.display(LobbyButton.Face.ACTIVE, T.t("weapon.default" if starter else "weapon.unequip"),
+				preload("res://art/collection/trim/active.svg") if starter else null)
+	else:
+		equip_button.display(LobbyButton.Face.DEPLOY, T.t("weapon.equip"), WEAPON)
+
+
+func _enhanced_name(id: String) -> String:
+	var level := Enhance.level("weapon", id)
+	return weapon_name(id) + ("  " + T.t("enhance.level", [level]) if level > 0 else "")
+
+
+func refresh() -> void:
+	if equip_button == null:
+		return
+	var cls := target()
+	var changed := cls != _hero or not source.has(_viewing)
+	_hero = cls
+	_worn = Profile.worn_weapon(cls)
+	_info.clear_stats()
+	if changed:
+		_enhance_fx.stop()
+		_target_icon.texture = Artwork.avatar(cls)
+		_viewing = _worn if source.has(_worn) else str(source.keys().front()) if not source.is_empty() else ""
+		_scroll.scroll_vertical = 0
+	_target.text = T.t("weapon.target", [Gacha.item_name("character", cls)])
+	_worn_name.text = _enhanced_name(_worn)
+	_equipped_art.texture = art(_worn)
+	_return.accessibility_name = T.t("weapon.worn") + " " + _worn_name.text
+	_fit_target()
+	_order()
+	_sync_cards()
+	_show_detail()
+	if changed:
+		_reveal.call_deferred()
+
+
+func _on_equip_pressed() -> void:
+	if equip_button.disabled or target() != _hero:
+		refresh()
+		return
+	var next := "" if _worn == _viewing else _viewing
+	if Profile.equip_weapon(_hero, next):
+		refresh()
+		_reveal.call_deferred()
+		equip_button.flash()
+		if next != "":
+			art_view.play_equip()
+		weapon_equipped.emit(_hero, next)
+
+
+func _on_enhanced(_pool: String, item: String, level: int) -> void:
 	refresh()
+	if not is_visible_in_tree():
+		return
+	if item != _viewing or _hero != _before_hero:
+		notice_requested.emit(weapon_name(item) + "  " + T.t("enhance.done", [level]))
+		return
+	art_view.play_equip()
+	(loadout.enhance_button as LobbyButton).flash()
+	_reveal.call_deferred()
+	var skill_name := ""
+	for skill: Dictionary in HeroSkills.of(source[item], level):
+		if int(skill["unlock"]) == level:
+			skill_name = HeroSkills.skill_name(str(skill["id"]))
+			break
+	var attack := String.num(HeroLoadout.stats(_hero, item)["damage"], 1)
+	_enhance_fx.success(level, "", _before_attack + " → " + attack, skill_name)
+
+
+func _on_shortage(item: String, reason: String) -> void:
+	if item != _viewing or not is_visible_in_tree():
+		return
+	if reason == Enhance.ERR_COINS:
+		var coins := Enhance.cost("weapon", item) - Profile.currency("coins")
+		_enhance_fx.shortage(T.t("collection.more_coins", [coins]) if coins > 0 else T.t("enhance.short_coins"))
+	else:
+		var copies := Enhance.dupes_needed("weapon", item) - Enhance.dupes_have("weapon", item)
+		_enhance_fx.shortage(T.t("weapon.more_copies", [copies]) if copies > 0 else T.t("enhance.short_dupes"))
 
 
 func viewing() -> String:
@@ -100,6 +500,17 @@ func viewing() -> String:
 
 func card_count() -> int:
 	return _grid.get_child_count()
+
+
+## 그 용사가 이 무기를 끼우면 공명 필살기가 되나 (같은 자동 스킬): 지금 / 강화하면 / 없음 (카드의 금빛 겹고리)
+static func resonance_of(cls: String, weapon: String) -> WeaponCard.Resonance:
+	if not GameDB.classes.has(cls) or not GameDB.weapons.has(weapon):
+		return WeaponCard.Resonance.NONE
+	var mates := HeroSkills.shared(HeroSkills.of(GameDB.weapons[weapon], Profile.enhance_level("weapon", weapon)),
+			HeroSkills.of(GameDB.classes[cls], Profile.enhance_level("character", cls)), ["auto"])
+	if mates.is_empty():
+		return WeaponCard.Resonance.NONE
+	return WeaponCard.Resonance.NOW if mates.values().has(true) else WeaponCard.Resonance.LATER
 
 
 ## 장착 대상: 지금 출전 용사
@@ -123,159 +534,4 @@ static func change_text(class_id: String, weapon: Dictionary) -> String:
 
 
 static func art(id: String) -> Texture2D:
-	var path := ART_DIR % id
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
-
-
-func _build_detail() -> Control:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0, DETAIL_HEIGHT)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	panel.add_child(row)
-	art_view = WeaponArtView.new()
-	art_view.custom_minimum_size = ART_BOX
-	row.add_child(art_view)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 6)
-	row.add_child(info)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	info.add_child(head)
-	_name = UiTheme.panel_label("", UiTheme.HEADING_SIZE)
-	_name.clip_text = true
-	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	head.add_child(_name)
-	_rarity = UiTheme.label("", UiTheme.SMALL_SIZE - 2, UiTheme.INK)
-	_rarity.add_theme_constant_override("outline_size", 0)
-	_rarity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(_rarity)
-	var who := HBoxContainer.new()
-	who.add_theme_constant_override("separation", 8)
-	info.add_child(who)
-	_target_icon = TextureRect.new()
-	_target_icon.custom_minimum_size = Vector2(TARGET_ICON, TARGET_ICON)
-	_target_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_target_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	who.add_child(_target_icon)
-	_target = UiTheme.panel_label("", UiTheme.SMALL_SIZE + 2, "accent")
-	_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	who.add_child(_target)
-	_changes = UiTheme.panel_label("", UiTheme.SMALL_SIZE + 2)
-	_changes.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_changes.add_theme_color_override("font_color", UP if UiTheme.has_paper_panel() else Color(0.45, 1.0, 0.5))
-	_changes.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info.add_child(_changes)
-	loadout = LoadoutBox.new()
-	loadout.enhanced.connect(func(_pool: String, _item: String, _level: int) -> void: refresh())
-	loadout.notice_requested.connect(func(text: String) -> void: notice_requested.emit(text))
-	info.add_child(loadout)
-	equip_button = UiTheme.button(T.t("weapon.equip"), 70)
-	UiTheme.primary(equip_button)
-	equip_button.pressed.connect(_on_equip_pressed)
-	info.add_child(equip_button)
-	return panel
-
-
-func _on_equip_pressed() -> void:
-	var cls := target()
-	var wearing := Profile.worn_weapon(cls) == _viewing
-	if wearing and _viewing == GameDB.starter_weapon(cls):
-		return
-	var next := "" if wearing else _viewing
-	if Profile.equip_weapon(cls, next):
-		_pop(equip_button)
-		if not wearing:
-			art_view.play_equip()
-		weapon_equipped.emit(cls, next)
-	refresh()
-
-
-func _card(id: String, w: Dictionary) -> Button:
-	var rarity := str(w.get("rarity", "common"))
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(CARD_SIZE, CARD_SIZE)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(view.bind(id))
-	b.set_meta("rarity", rarity)
-	var pic := TextureRect.new()
-	pic.texture = art(id)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pic.offset_left = 10
-	pic.offset_right = -10
-	pic.offset_top = 8
-	pic.offset_bottom = -30
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(pic)
-	b.set_meta("pic", pic)
-	var label := UiTheme.label(weapon_name(id), UiTheme.SMALL_SIZE - 2)
-	label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	label.offset_top = -34
-	label.offset_bottom = -12
-	label.clip_text = true
-	b.add_child(label)
-	b.set_meta("caption", label)
-	var strip := Panel.new()
-	strip.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	strip.anchor_left = 0.22
-	strip.anchor_right = 0.78
-	strip.offset_top = -12
-	strip.offset_bottom = -6
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.add_theme_stylebox_override("panel", UiTheme.box(TowerPage.RARITY_COLORS.get(rarity, Color.WHITE), UiTheme.INK, 2, 0, 3))
-	b.add_child(strip)
-	var tag := UiTheme.label(" %s " % T.t("weapon.tag"), UiTheme.SMALL_SIZE - 4, UiTheme.INK)
-	tag.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.GOLD, UiTheme.GOLD_DARK, 2, 2, 8))
-	tag.add_theme_constant_override("outline_size", 0)
-	tag.position = Vector2(6, 6)
-	tag.visible = false
-	b.add_child(tag)
-	_tags[id] = tag
-	weapon_buttons[id] = b
-	return b
-
-
-## 장착 대상 · 장착 표시 · 능력치 변화 · 단추를 지금 상태로 (출전 용사가 바뀌면 로비가 부른다)
-func refresh() -> void:
-	if equip_button == null:
-		return
-	var cls := target()
-	var worn := Profile.worn_weapon(cls)
-	for id: String in weapon_buttons:
-		var b: Button = weapon_buttons[id]
-		var on := worn == id
-		var edge: Color = UiTheme.GOLD if on else TowerPage.RARITY_COLORS.get(str(b.get_meta("rarity")), Color.WHITE)
-		var fill := Color(0.2, 0.18, 0.22) if id == _viewing else Color(0.12, 0.11, 0.14)
-		var look := UiTheme.skin_or("tab_cell_active" if id == _viewing else "tab_cell", UiTheme.box(fill, edge, 5 if id == _viewing or on else 3, 0, 12))
-		for state: String in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(state, look)
-		var caption: Label = b.get_meta("caption")
-		caption.add_theme_color_override("font_color", UiTheme.INK if id == _viewing else UiTheme.TEXT)
-		caption.add_theme_constant_override("outline_size", 0 if id == _viewing else 6)
-		(_tags[id] as Label).visible = on
-		(b.get_meta("pic") as TextureRect).modulate = Color.WHITE if Profile.has("weapon", id) else LOCKED_TINT
-	_target_icon.texture = HeroLook.portrait(cls)
-	_target.text = T.t("weapon.target", [Gacha.item_name("character", cls)])
-	if not source.has(_viewing):
-		return
-	var lv := Enhance.level("weapon", _viewing)
-	_name.text = weapon_name(_viewing) + (" " + T.t("enhance.level", [lv]) if lv > 0 else "")
-	var change := change_text(cls, source[_viewing])
-	_changes.text = change if change != "" else T.t("weapon.no_change")
-	var mine := Profile.has("weapon", _viewing)
-	var wearing := worn == _viewing
-	var starter := _viewing == GameDB.starter_weapon(cls)
-	equip_button.text = T.t("gacha.locked") if not mine else (T.t("weapon.default") if starter else T.t("weapon.unequip")) if wearing else T.t("weapon.equip")
-	equip_button.disabled = not mine or (wearing and starter)
-
-
-func _pop(node: Control) -> void:
-	node.pivot_offset = node.size * 0.5
-	node.scale = Vector2(1.12, 1.12)
-	node.create_tween().tween_property(node, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	return WeaponArt.of(id)

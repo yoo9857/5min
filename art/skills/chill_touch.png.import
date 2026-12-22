@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/chill_touch.png-0db76612ef63c6bb7d609c6a1229c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

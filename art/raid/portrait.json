@@ -1,0 +1,18 @@
+{
+	"_comment": "tools/art/dragon_portrait.py 가 만든다. cell = 온몸 한 칸(px), feet · hearts = 발과 역린의 자리(칸의 0~1, 칸마다)",
+	"cell": 512,
+	"feet": [
+		0.5,
+		0.78
+	],
+	"hearts": [
+		[
+			0.4987,
+			0.6458
+		],
+		[
+			0.4961,
+			0.6208
+		]
+	]
+}

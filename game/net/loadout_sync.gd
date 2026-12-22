@@ -24,7 +24,7 @@ static func unpack(data: Dictionary, loadout: Dictionary) -> void:
 	for key: String in KEYS:
 		var value: Variant = loadout.get(key)
 		if value != null and typeof(value) == typeof(data.get(key)):
-			data[key] = Profile._whole(value) if value is Dictionary or value is Array else value
+			data[key] = whole(value) if value is Dictionary or value is Array else value
 	if loadout.get(STAGE) is String and data.get("story") is Dictionary:
 		(data["story"] as Dictionary)[STAGE] = str(loadout[STAGE])
 
@@ -32,3 +32,18 @@ static func unpack(data: Dictionary, loadout: Dictionary) -> void:
 ## 비교용 한 줄 (사전 순서와 상관없이 같은 값이면 같은 글)
 static func digest(loadout: Dictionary) -> String:
 	return JSON.stringify(loadout, "", true)
+
+
+## JSON에서 읽은 장착·수량 자료의 숫자 변환. 시간·비율이 있는 기록에는 쓰지 않는다.
+static func whole(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for key: Variant in value:
+			out[key] = whole((value as Dictionary)[key])
+		return out
+	if value is Array:
+		var list := []
+		for item: Variant in value:
+			list.append(whole(item))
+		return list
+	return int(value) if value is float else value

@@ -1,0 +1,8 @@
+{
+ "referenced_image_paths": [
+  "art/build/motion/bellkeeper_dirs/base_idle.png",
+  "art/sprites/raw/portrait_bellkeeper.png"
+ ],
+ "transparent_background": false,
+ "prompt": "Create an image: edit attached image 1, a finished IDLE sprite sheet of another hero from my game - eight standing idle figures, one per facing direction. Top row left to right: front, front-right three-quarter, right profile, back-right three-quarter. Bottom row left to right: back, back-left three-quarter, left profile, front-left three-quarter. Keep image 1 EXACTLY: every figure's position, size, facing, standing pose and foot placement, the same thick dark-brown hand-inked outline, the same deep warm painterly cel shading and contrast, the same chibi proportions and head size, and the same flat pure green background. Only repaint WHO each figure is into Bella from image 2 (her approved chibi model): long thick wavy icy-lavender hair fading to soft pink at the tips, a silver ribbon bow with a small gold bell on one side of her head (the same side in every view), violet eyes, a white fur-trimmed winter coat worn closed with gold trim and gold cuffs, a long navy skirt with a gold filigree hem reaching her ankles, small white boots. Bare closed fists in every figure: no staff, no bell in hand, no handheld items. Back views show the back of her head and hair with the bow, no face. A relaxed, natural idle: weight a little on one leg, hair resting softly. Where image 2 is lighter or more pastel than image 1, follow image 1's warmth, outline darkness and shading depth so she matches the other heroes of the game. Exactly 8 full figures, ample gaps between them, no shadows, no text, no borders."
+}

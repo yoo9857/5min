@@ -1,6 +1,8 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+#include "res://game/app/pages/summon_sample.gdshaderinc"
+
 uniform vec2 extent;
 uniform vec2 neck;
 uniform vec2 hair;
@@ -57,7 +59,7 @@ vec3 lid(vec3 skin, vec3 ink, vec2 p, vec4 eye) {
 }
 
 void fragment() {
-	vec4 art = texture(TEXTURE, UV);
+	vec4 art = card_sample(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
 	if (blink > 0.01) {
 		vec3 skin_l = texture(TEXTURE, (eye_l.xy + vec2(0.0, eye_l.w * 1.25)) / extent).rgb;
 		vec3 skin_r = texture(TEXTURE, (eye_r.xy + vec2(0.0, eye_r.w * 1.25)) / extent).rgb;

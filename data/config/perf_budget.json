@@ -6,6 +6,8 @@
 		"first_spawn.call_ms": 5,
 		"first_build.call_ms": 5,
 		"first_use.extra_ms": 6,
+		"first_use.pipelines": 0,
+		"pan.pipelines": 0,
 		"first_window.extra_ms": 30,
 		"first_window.again_ms": 40,
 		"mass_kill.call_ms": 25,
@@ -17,5 +19,5 @@
 		"memory.texture": 175,
 		"lobby.texture_mb": 220
 	},
-	"device": { "_comment": "기준 폰에서 지킬 값 (아직 기준 폰 미정 — 정하면 모델명을 적는다)", "reference": "", "frame_ms_smooth": 16.6, "frame_ms_saver": 33.3, "texture_mb": 300 }
+	"device": { "_comment": "기준 폰에서 지킬 값. 재는 법: python tools/verify/android_perf.py frames|lab (docs/PERFORMANCE.md §2). 2026-12-16 전투 45fps (3D 0.75배)", "reference": "SM-G986N (Galaxy S20+, Snapdragon 865 · Adreno 650)", "frame_ms_smooth": 16.6, "frame_ms_saver": 33.3, "texture_mb": 300 }
 }

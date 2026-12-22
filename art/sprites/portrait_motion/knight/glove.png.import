@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5w6o6kdcp7bs"
-path="res://.godot/imported/glove.png-769da984750312638f6fc2171ce2edae.ctex"
+path.bptc="res://.godot/imported/glove.png-769da984750312638f6fc2171ce2edae.bptc.ctex"
+path.astc="res://.godot/imported/glove.png-769da984750312638f6fc2171ce2edae.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/sprites/portrait_motion/knight/glove.png"
-dest_files=["res://.godot/imported/glove.png-769da984750312638f6fc2171ce2edae.ctex"]
+dest_files=["res://.godot/imported/glove.png-769da984750312638f6fc2171ce2edae.bptc.ctex", "res://.godot/imported/glove.png-769da984750312638f6fc2171ce2edae.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

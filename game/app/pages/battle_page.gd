@@ -1,24 +1,25 @@
 ## 로비 [전투] 탭 = 이야기 화면: 챕터 머리(좌우로 넘김) · 챕터 지도(스테이지 마디 · 용사 말 · 별 보상 상자) · 고른 스테이지의 시나리오 · 출전!
 ## 진행(별 · 열린 스테이지 · 받은 상자)은 Profile, 내용은 chapters.csv · stages.csv. 출전은 신호로 로비에 맡긴다 (장면 전환은 로비 → Router).
 ## 스테이지를 깨고 돌아오면 celebrate() 로 지도 위 연출(도장 → 별 → 길 → 다음 마디 열림)을 보여 준다.
-## 그림: art/story/<챕터 art>.jpg|png (없으면 로비 배경), 마디는 StageMap 참고. 용사 바꾸기는 [캐릭터] 탭 (여기는 지도 위 용사 말만).
+## 그림: art/story/<챕터 art>.jpg|png (없으면 로비 배경), 마디는 StageMap 참고. [캐릭터]에서 선택한 용사를 지도와 용사 이야기에 함께 표시한다.
 class_name BattlePage
 extends Control
 
 signal start_requested
 signal notice_requested(text: String)
-## 왼쪽 바로 가기 [랭킹]
+## 오른쪽 바로 가기 [랭킹]
 signal ranking_requested
 ## 왼쪽 바로 가기 [출석 체크]
 signal attendance_requested
-## 오른쪽 바로 가기 [일일 미션]
+## 왼쪽 바로 가기 [일일 미션]
 signal daily_requested
 ## 왼쪽 바로 가기 [이벤트]
 signal event_requested
-## 왼쪽 바로 가기 [친구 초대] · 오른쪽 [우편함] · [무한 모드]
+## 왼쪽 [우편함] · 오른쪽 [친구 초대] · [무한 모드]
 signal invite_requested
 signal mail_requested
 signal endless_requested
+signal boss_requested
 
 const FALLBACK_ART := "res://art/ui/lobby_bg.jpg"
 const START_HEIGHT := 108.0
@@ -32,38 +33,38 @@ const ARROW_SIZE := Vector2(84, 84)
 ## 지도 테두리 그림: 화면에서의 테두리 두께(px) · 지도가 테두리 안쪽으로 들어가는 비율(테두리 두께 배수)
 const FRAME_SHOWN := 22.0
 const FRAME_INSET := 0.6
-const THREAT_SIZE := 104.0
+const Brief := preload("res://game/app/pages/stage_brief.gd")
 ## 시나리오 카드 높이(고정) · 글자 크기 후보(큰 것부터, 칸에 들어가는 가장 큰 것을 쓴다)
 const CARD_HEIGHT := 276.0
 const NAME_SIZES: Array[int] = [32, 28, 24, 21]
+const SHORT_NAME_SIZES: Array[int] = [26, 24, 22, 20, 18]
 const NOTE_SIZES: Array[int] = [UiTheme.SMALL_SIZE, 19, 18, 17, 16, 15, 14, 13]
 const TEXT_SIZES: Array[int] = [22, 20, 18, 16, 15, 14]
+const COMPACT_SIZES: Array[int] = [18, 17, 16, 15, 14, 13]
 const TITLE_SIZES: Array[int] = [44, 38, 32, 27, 23]
 const SUBTITLE_SIZES: Array[int] = [24, 21, 18]
 const TITLE_HEIGHT := 50.0
 const SUBTITLE_HEIGHT := 30.0
 const HEAD_GAP := 12.0
-## 줄거리 단추: 가장 짧은 너비 · 글자 양옆 여백 (언어마다 글자 길이가 다르다)
-const STORY_BUTTON_WIDTH := 118.0
-const STORY_BUTTON_PAD := 34.0
 const PIPS := 5
-const PIP_SIZE := 18.0
 ## 위협 칸 수를 정하는 체력 배수 범위 (이 값에서 다 찬다)
 const PIP_FULL_HP := 2.0
 const SPRITE_DIR := "res://art/sprites/"
-## 지도 양옆의 바로 가기 (왼쪽 4 · 오른쪽 3)
+## 지도 양옆의 바로 가기 (양쪽 4칸)
 const ShortcutButton := preload("res://game/app/pages/story_shortcut.gd")
-const SIDE_LEFT: Array[String] = ["attendance", "invite", "event", "ranking"]
-const SIDE_RIGHT: Array[String] = ["daily", "endless", "mail"]
+const SIDE_LEFT: Array[String] = ["attendance", "daily", "event", "mail"]
+const SIDE_RIGHT: Array[String] = ["invite", "ranking", "endless", "boss"]
 const SIDE_GAP := 14
 
 var start_button: Button
 var chapter_id := ""
 var stage_id := ""
 var stage_map: StageMap
+var _next_chapter := ""
+var _chapter_hp := Vector2(1.0, PIP_FULL_HP)
 ## 지도 양옆 바로 가기 단추 (id → Button)
 var side_buttons: Dictionary = {}
-var _card_skin: StyleBox
+var _hero_id := ""
 var _hero_name := ""
 var _tag: Label
 var _title: Label
@@ -78,15 +79,14 @@ var _stage_note: Label
 var _stage_stars: StarRow
 var _threat: TextureRect
 var _threat_name: Label
-var _pips: Array[Panel] = []
+var _hero_button: Button
 var _story_button: Button
-var _story_open := false
+var _section := Brief.Page.STAGE
 var _text_box: Control
-var _card: Control
+var _card: Brief
 ## 글자 크기를 맞추는 중 (크기를 바꾸면 다시 크기 변경 신호가 와서 끝없이 도는 것을 막는다)
 var _fitting := false
 var _head_box: Control
-var _foe: Control
 
 
 func _ready() -> void:
@@ -118,23 +118,21 @@ func _ready() -> void:
 	UiTheme.primary(start_button)
 	start_button.pressed.connect(func() -> void: start_requested.emit())
 	col.add_child(start_button)
-	_card_skin = _card.get_theme_stylebox("panel").duplicate()
-	_card.add_theme_stylebox_override("panel", _card_skin)
 	resized.connect(_fit_page.bind(col))
 	_fit_page(col)
 	refresh()
 
 
-## 짧은 화면에서는 시나리오 본문 높이를 유지하면서 양피지 위아래 여백부터 접는다.
+## 짧은 화면에서는 여백과 위협 그림을 줄여 지도 양옆 단추의 터치 영역을 확보한다.
 func _fit_page(col: VBoxContainer) -> void:
 	var t := clampf((size.y - 838) / 200.0, 0.0, 1.0)
-	var inset := roundf(20 * (1.0 - t))
-	var margin := col.get_theme_stylebox("panel", "PanelContainer").get_margin(SIDE_TOP)
-	_card_skin.content_margin_top = maxf(0, margin - inset)
-	_card_skin.content_margin_bottom = _card_skin.content_margin_top
+	var compact := clampf((838 - size.y) / 120.0, 0.0, 1.0)
+	var inset := roundf(20 * (1.0 - t) + 26 * compact)
 	_card.custom_minimum_size.y = CARD_HEIGHT - inset * 2
-	start_button.custom_minimum_size.y = roundf(lerpf(88, START_HEIGHT, t))
-	col.add_theme_constant_override("separation", roundi(lerpf(6, GAP, t)))
+	start_button.add_theme_font_size_override("font_size", roundi(lerpf(32, UiTheme.HEADING_SIZE + 6, t) - 3 * compact))
+	start_button.custom_minimum_size.y = roundf(lerpf(88, START_HEIGHT, t) - 10 * compact)
+	col.offset_bottom = -10 + roundf(6 * compact)
+	col.add_theme_constant_override("separation", roundi(lerpf(6, GAP, t) - 2 * compact))
 
 
 ## 저장된 진행에 맞춰 다시 그린다: 출전할 스테이지와 그 챕터를 보여 준다
@@ -151,27 +149,45 @@ func celebrate(cleared_id: String) -> bool:
 	if stage.is_empty():
 		return false
 	show_chapter(str(stage["chapter"]))
-	return stage_map.celebrate(cleared_id)
+	if not stage_map.celebrate(cleared_id):
+		return false
+	## 새 챕터에 도착하더라도 마지막 깃발에 도장이 찍히는 동안은 원래 지도를 유지한다.
+	var next := GameDB.next_stage(cleared_id)
+	if next != "" and next == Profile.current_stage() and (GameDB.stages[next] as Dictionary)["chapter"] != chapter_id:
+		_next_chapter = str(GameDB.stages[next]["chapter"])
+		start_button.disabled = true
+	return true
+
+
+func _after_clear() -> void:
+	if _next_chapter != "":
+		show_chapter(_next_chapter)
+	else:
+		_track.refresh()
 
 
 ## 그 챕터를 펼친다 (닫힌 챕터는 예고만: 어두운 지도 · 안내 · 줄거리)
 func show_chapter(id: String) -> void:
 	if not GameDB.chapters.has(id):
 		return
+	_next_chapter = ""
 	chapter_id = id
 	var chapter: Dictionary = GameDB.chapters[id]
 	var ids := GameDB.chapter_ids()
 	var at := ids.find(id)
 	var open := Profile.chapter_open(id)
 	var stages := GameDB.stage_ids(id)
+	if not stages.is_empty():
+		_chapter_hp = Vector2(float(GameDB.stages[stages[0]]["hp_mul"]), float(GameDB.stages[stages.back()]["hp_mul"]))
 	_tag.text = " CHAPTER %d " % int(chapter["order"])
 	_title.text = T.data("chapter", id, "name", str(chapter["name"]))
 	_subtitle.text = T.data("chapter", id, "title", str(chapter["title"]))
 	_fit_card_text()
 	_prev.disabled = at <= 0
 	_next.disabled = at < 0 or at >= ids.size() - 1
-	stage_map.show_chapter(stages, _chapter_art(str(chapter.get("art", ""))), open,
-			T.t("story.chapter_soon" if stages.is_empty() else "story.chapter_locked"), StoryArt.trails(str(chapter.get("art", ""))))
+	var art := str(chapter.get("art", ""))
+	stage_map.show_chapter(stages, _chapter_art(art), open,
+			T.t("story.chapter_soon" if stages.is_empty() else "story.chapter_locked"), StoryArt.trails(art), art == "ch_pass")
 	_track.show_chapter(id)
 	var own := Profile.current_stage()
 	if open and str((GameDB.stages.get(own, {}) as Dictionary).get("chapter", "")) == id:
@@ -180,29 +196,48 @@ func show_chapter(id: String) -> void:
 		_show_stage(_last_open(stages))
 	else:
 		_show_stage("")
+		if not stages.is_empty() and at > 0:
+			var previous := GameDB.stage_ids(ids[at - 1])
+			if not previous.is_empty():
+				start_button.text = T.t("story.unlock_after", [GameDB.stage_code(previous.back())])
 
 
 ## 스테이지를 고른다 (열린 것만). 고르면 시나리오가 바뀌고 다음 출전이 그 스테이지가 된다
 func select_stage(id: String) -> void:
-	if not Profile.stage_open(id):
+	if not Profile.select_stage(id):
 		return
-	Profile.select_stage(id)
+	var chapter := str(GameDB.stages[id]["chapter"])
+	if chapter != chapter_id:
+		show_chapter(chapter)
+		return
 	_show_stage(id)
+
+
+## 챕터 화살표로 둘러보기만 할 때는 저장하지 않는다. 출전할 때 버튼이 가리키는 스테이지를 확정한다.
+func prepare_stage() -> String:
+	if start_button.disabled or stage_id == "" or not Profile.stage_open(stage_id):
+		return ""
+	if Profile.current_stage() != stage_id and not Profile.select_stage(stage_id):
+		return ""
+	return stage_id
 
 
 func hero_text() -> String:
 	return _hero_name
 
 
-## 지도 위 용사 말을 바꾼다 (로비가 선택이 바뀔 때마다 부른다)
+## 지도 위 용사와 읽고 있는 소개를 동기화한다.
 func show_hero(class_id: String) -> void:
 	_hero_name = str((GameDB.classes.get(class_id, {}) as Dictionary).get("name", "-"))
+	_hero_id = class_id
 	stage_map.show_hero(class_id)
+	if _section == Brief.Page.HERO:
+		_fill_card()
 
 
 func _show_stage(id: String) -> void:
 	stage_id = id
-	_story_open = id == ""
+	_section = Brief.Page.PLOT if id == "" else Brief.Page.STAGE
 	stage_map.set_selected(id)
 	var known := GameDB.stages.has(id)
 	start_button.disabled = not known
@@ -210,35 +245,47 @@ func _show_stage(id: String) -> void:
 	_fill_card()
 
 
-## 시나리오 카드 내용: 스테이지 시나리오, 또는 (줄거리 단추 · 닫힌 챕터) 챕터 줄거리
+## 탭은 선택한 스테이지와 무관하다. 잠긴 장에서는 예고만 읽을 수 있다.
 func _fill_card() -> void:
 	var stage: Dictionary = GameDB.stages.get(stage_id, {})
 	var chapter: Dictionary = GameDB.chapters.get(chapter_id, {})
 	var known := not stage.is_empty()
-	var story := _story_open or not known
-	_story_button.visible = known
-	_foe.visible = known and not story
-	_story_button.text = T.t("story.stage" if story else "story.plot")
-	var button_text := _story_button.get_theme_font("font").get_string_size(_story_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.SMALL_SIZE).x
-	_story_button.custom_minimum_size.x = maxf(STORY_BUTTON_WIDTH, button_text + STORY_BUTTON_PAD * 2.0)
-	_stage_code.text = T.t("story.chapter_tag", [int(chapter.get("order", 0))]) if story else (" %s " % GameDB.stage_code(stage_id))
-	_stage_name.text = T.data("chapter", chapter_id, "title", str(chapter.get("title", ""))) if story else T.data("stage", stage_id, "name", str(stage["name"]))
-	_stage_text.text = T.data("chapter", chapter_id, "synopsis", str(chapter.get("synopsis", ""))) if story \
-			else T.data("stage", stage_id, "synopsis", str(stage["synopsis"]))
-	var stars := Profile.stage_stars(stage_id) if known else 0
-	_stage_stars.visible = known and not story
-	_stage_stars.set_stars(stars)
-	if story:
-		_stage_note.text = T.t("story.stars_total", [Profile.total_stars(chapter_id), GameDB.stage_ids(chapter_id).size() * 3]) if known else ""
-	else:
-		_stage_note.text = T.t("story.retry_stars") if stars in [1, 2] else (T.t("story.perfect") if stars == 3 else T.t("story.first_reward", [int(stage["reward"])]))
-	var monster_id := str(stage.get("threat", ""))
-	var monster: Dictionary = GameDB.monsters.get(monster_id, {})
-	_threat_name.text = T.data("monster", monster_id, "name", str(monster.get("name", T.t("story.unknown_foe"))))
-	_threat.texture = _monster_art(monster_id)
-	var filled := threat_pips(float(stage.get("hp_mul", 0.0))) if known else 0
-	for i: int in _pips.size():
-		_pips[i].add_theme_stylebox_override("panel", UiTheme.box(UiTheme.DANGER if i < filled else Color(0, 0, 0, 0.18), UiTheme.PAPER_DIM, 2, 0, 5))
+	var art := _chapter_art(str(chapter.get("art", "")))
+	var focus := Vector2(float(stage.get("x", 0.5)), float(stage.get("y", 0.5)))
+	var medal: Texture2D
+	var filled := 0
+	var earned := Profile.stage_stars(stage_id) if known else 0
+	_stage_stars.set_stars(earned)
+	match _section:
+		Brief.Page.HERO:
+			var id := _hero_id if GameDB.classes.has(_hero_id) else Profile.selected_class()
+			_stage_code.text = T.data("class", id, "name", _hero_name)
+			_stage_name.text = T.t("class." + id + ".hero")
+			_card.synopsis = T.t("class." + id + ".bio")
+			_stage_note.text = "“%s”" % T.t("gacha.voice." + id)
+			art = Brief.Paint.portrait(id)
+			focus = _card.portrait_focus(id)
+		Brief.Page.PLOT:
+			_stage_code.text = T.t("story.chapter_tag", [int(chapter.get("order", 0))]).strip_edges()
+			_stage_name.text = T.data("chapter", chapter_id, "title", str(chapter.get("title", "")))
+			_card.synopsis = T.data("chapter", chapter_id, "synopsis", str(chapter.get("synopsis", "")))
+			_stage_note.text = T.t("story.stars_total", [Profile.total_stars(chapter_id), GameDB.stage_ids(chapter_id).size() * 3]) if known else ""
+			medal = StoryArt.tex("star_on")
+		Brief.Page.STAGE:
+			_stage_code.text = GameDB.stage_code(stage_id)
+			_stage_name.text = T.data("stage", stage_id, "name", str(stage["name"]))
+			_card.synopsis = T.data("stage", stage_id, "synopsis", str(stage["synopsis"]))
+			if earned == 0:
+				_stage_note.text = T.t("story.first_reward", [int(stage["reward"])])
+				medal = Brief.COIN
+			else:
+				_stage_note.text = T.t("story.perfect" if earned == 3 else "story.retry_stars")
+				medal = StoryArt.tex("star_on")
+			var monster_id := GameDB.FROST.featured_role(stage_id, str(stage.get("threat", "")))
+			_threat_name.text = T.foe(stage_id, monster_id) if monster_id != "" else T.t("story.unknown_foe")
+			_threat.texture = _monster_art(GameDB.FROST.sprite(stage_id, monster_id))
+			filled = threat_pips(float(stage.get("hp_mul", 0.0)), _chapter_hp.x, _chapter_hp.y)
+	_card.display(_section, known, art, focus, filled, PIPS, medal)
 	_fit_card_text()
 
 
@@ -247,10 +294,13 @@ func _fit_card_text() -> void:
 	if _fitting or _text_box == null or _head_box == null or _title == null or _subtitle == null or _stage_name == null or _stage_text == null:
 		return
 	_fitting = true
-	fit_font(_threat_name, NOTE_SIZES, Vector2(THREAT_SIZE, 0))
+	fit_font(_threat_name, NOTE_SIZES, Vector2(_threat_name.size.x, 0))
+	fit_font(_stage_code, NOTE_SIZES, Vector2(_stage_code.size.x - 13, 0))
 	fit_font(_stage_note, NOTE_SIZES, Vector2(_stage_note.size.x, 0))
-	fit_font(_stage_name, NAME_SIZES, Vector2(_stage_name.size.x, 0.0))
-	fit_font(_stage_text, TEXT_SIZES, _text_box.size)
+	fit_font(_stage_name, SHORT_NAME_SIZES if _card.size.y < 218 else NAME_SIZES, Vector2(_stage_name.size.x, 0.0))
+	_stage_text.text = _card.synopsis
+	fit_font(_stage_text, COMPACT_SIZES if _card.size.y < 218 else TEXT_SIZES, _text_box.size)
+	_card.balance_lines()
 	fit_font(_title, TITLE_SIZES, Vector2(_title_room(), 0.0))
 	fit_font(_subtitle, SUBTITLE_SIZES, Vector2(_subtitle.size.x, 0.0))
 	_fitting = false
@@ -282,9 +332,10 @@ static func text_need(label: Label, lines: bool) -> float:
 	return count * label.get_line_height() + maxi(0, count - 1) * label.get_theme_constant("line_spacing")
 
 
-## 체력 배수 → 위협 칸 수 (1 ~ PIPS)
-static func threat_pips(hp_mul: float) -> int:
-	return clampi(ceili(PIPS * (hp_mul - 1.0) / (PIP_FULL_HP - 1.0)), 1, PIPS) if hp_mul > 0.0 else 0
+## 같은 장의 첫 전투부터 보스까지 위협 칸을 나눈다. 다음 장의 첫 전투부터 모두 만점이 되는 것을 막는다.
+static func threat_pips(hp_mul: float, first: float = 1.0, last: float = PIP_FULL_HP) -> int:
+	var span := maxf(0.001, last - first)
+	return clampi(ceili(PIPS * (hp_mul - first) / span), 1, PIPS) if hp_mul > 0.0 else 0
 
 
 func _last_open(stages: Array[String]) -> String:
@@ -395,7 +446,7 @@ func _map_frame() -> Control:
 	stage_map.scroll = scroll
 	stage_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_map.stage_picked.connect(select_stage)
-	stage_map.celebrate_finished.connect(func() -> void: _track.refresh())
+	stage_map.celebrate_finished.connect(_after_clear)
 	scroll.add_child(stage_map)
 	var art := StoryArt.tex("frame_map")
 	var info := StoryArt.meta("frame_map")
@@ -429,87 +480,28 @@ func _map_frame() -> Control:
 	return holder
 
 
-## 시나리오 카드 (고른 스테이지): 번호 · 이름 · 별 / 이야기 / 얼굴 몬스터 · 위협 칸 · 보상(또는 기록)
 func _stage_card() -> Control:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(0, CARD_HEIGHT)
-	card.size_flags_vertical = Control.SIZE_SHRINK_END
-	_card = card
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	card.add_child(row)
-	var foe := VBoxContainer.new()
-	foe.add_theme_constant_override("separation", 2)
-	row.add_child(foe)
-	_foe = foe
-	_threat = TextureRect.new()
-	_threat.custom_minimum_size = Vector2(THREAT_SIZE, THREAT_SIZE)
-	_threat.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_threat.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_threat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foe.add_child(_threat)
-	_threat_name = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "accent")
-	_threat_name.clip_text = true
-	foe.add_child(_threat_name)
-	var pips := HBoxContainer.new()
-	pips.alignment = BoxContainer.ALIGNMENT_CENTER
-	pips.add_theme_constant_override("separation", 4)
-	foe.add_child(pips)
-	for i: int in PIPS:
-		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
-		pips.add_child(pip)
-		_pips.append(pip)
+	_card = Brief.new()
+	_card.custom_minimum_size = Vector2(0, CARD_HEIGHT)
+	_stage_code = _card.code
+	_stage_name = _card.title
+	_text_box = _card.text_box
+	_stage_text = _card.body
+	_stage_note = _card.note
+	_stage_stars = _card.stars
+	_threat = _card.foe
+	_threat_name = _card.foe_name
+	_story_button = _card.tabs[Brief.Page.PLOT]
+	_hero_button = _card.tabs[Brief.Page.HERO]
+	_card.selected.connect(_change_section)
+	_card.resized.connect(_fit_card_text)
+	return _card
 
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 6)
-	row.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	box.add_child(head)
-	_stage_code = UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.INK)
-	_stage_code.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT, UiTheme.ACCENT, 0, 4, 8))
-	_stage_code.add_theme_constant_override("outline_size", 0)
-	head.add_child(_stage_code)
-	_stage_name = UiTheme.panel_label("", NAME_SIZES[0])
-	_stage_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_stage_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stage_name.clip_text = true
-	_stage_name.resized.connect(_fit_card_text)
-	head.add_child(_stage_name)
-	_text_box = Control.new()
-	_text_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_text_box.clip_contents = true
-	_text_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text_box.resized.connect(_fit_card_text)
-	box.add_child(_text_box)
-	_stage_text = UiTheme.panel_label("", TEXT_SIZES[0])
-	_stage_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_stage_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_stage_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_stage_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_text_box.add_child(_stage_text)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 10)
-	box.add_child(foot)
-	_stage_stars = StarRow.new(0, 26.0)
-	foot.add_child(_stage_stars)
-	_stage_note = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "accent")
-	_stage_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_stage_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stage_note.clip_text = true
-	_stage_note.resized.connect(_fit_card_text)
-	foot.add_child(_stage_note)
-	_story_button = UiTheme.button(T.t("story.plot"), 46)
-	_story_button.custom_minimum_size = Vector2(118, 46)
-	_story_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-	_story_button.pressed.connect(func() -> void:
-		_story_open = not _story_open
-		Sfx.play("click")
-		_fill_card())
-	foot.add_child(_story_button)
-	return card
+
+func _change_section(index: int) -> void:
+	_section = index as Brief.Page
+	Sfx.play("click")
+	_fill_card()
 
 
 ## 지도에 남은 높이를 좌우 같은 간격으로 나눈다. 바로 가기가 지도나 출전 단추를 밀지 않는다.
@@ -534,6 +526,8 @@ func _side_column(ids: Array[String]) -> Control:
 			b.pressed.connect(func() -> void: mail_requested.emit())
 		elif id == "endless":
 			b.pressed.connect(func() -> void: endless_requested.emit())
+		elif id == "boss":
+			b.pressed.connect(func() -> void: boss_requested.emit())
 		else:
 			b.pressed.connect(func() -> void: notice_requested.emit(T.t("side.soon", [T.t("side.%s" % id)])))
 		column.add_child(b)
@@ -546,12 +540,32 @@ func _place_shortcuts(column: Control) -> void:
 	for i: int in column.get_child_count():
 		var b := column.get_child(i) as Button
 		b.size = Vector2(column.size.x, step)
-		b.position = Vector2(0, i * step)
+		b.position = Vector2(0, floorf((column.size.y - column.get_child_count() * step) * 0.5) + i * step)
 
 
-func set_side_dot(id: String, on: bool) -> void:
-	if side_buttons.has(id):
-		(side_buttons[id] as ShortcutButton).has_reward = on
+func refresh_badges() -> void:
+	var daily := 0
+	for id: String in GameDB.mission_ids():
+		if Profile.daily_done(id) and not Profile.daily_claimed(id):
+			daily += 1
+	for i: int in (GameDB.bal("missions.chests", []) as Array).size():
+		if Profile.daily_chest_ready(i):
+			daily += 1
+	var events := 0
+	for id: String in Profile.events_open():
+		if Profile.event_login_ready(id):
+			events += 1
+		for row: Dictionary in GameDB.event_missions.get(id, []):
+			var mission_id := str(row["id"])
+			if Profile.event_mission_done(id, mission_id) and not Profile.event_mission_claimed(id, mission_id):
+				events += 1
+	var can_claim := Profile.attendance_ready()
+	(side_buttons["attendance"] as ShortcutButton).update_badge(1 if can_claim else 0, "" if can_claim else "done")
+	(side_buttons["daily"] as ShortcutButton).update_badge(daily)
+	(side_buttons["event"] as ShortcutButton).update_badge(events)
+	(side_buttons["mail"] as ShortcutButton).update_badge(Profile.mail_unclaimed())
+	(side_buttons["endless"] as ShortcutButton).update_badge(0, "" if EndlessPlan.unlocked() else "locked")
+	(side_buttons["boss"] as ShortcutButton).update_badge(0, "" if ShortcutButton.boss_unlocked() else "locked")
 
 
 func side_dot(id: String) -> bool:

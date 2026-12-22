@@ -12,7 +12,7 @@ signal load_requested
 ## 동의하고 그 로그인으로 시작하겠다 (로비가 계정 창의 연결을 창 없이 돌린다)
 signal login_requested(provider: String)
 
-const PANEL_WIDTH := 600.0
+const Opt := preload("res://game/ui/option_skin.gd")
 const LINK_HEIGHT := 60.0
 const AGREE_HEIGHT := 84.0
 
@@ -23,39 +23,36 @@ var login_buttons := {}
 
 
 func _ready() -> void:
-	color = Color(0, 0, 0, 0.7)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	center.add_child(panel)
+	var outer := Opt.mount(self, "consent", T.t("legal.consent_title"))
+	var body := Opt.scroll(outer, 890)
+	var panel := Opt.Plate.new(24)
+	body.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 21)
 	panel.add_child(box)
-	box.add_child(UiTheme.panel_label(T.t("legal.consent_title"), UiTheme.HEADING_SIZE))
-	box.add_child(_paragraph(T.t("legal.consent_body"), "text"))
-	box.add_child(Legal.links(["terms", "privacy"], LINK_HEIGHT))
-	box.add_child(_paragraph(T.t("legal.consent_child"), "dim"))
+	box.add_child(_paragraph(T.t("legal.consent_body"), 27, Opt.IVORY))
+	var links := HBoxContainer.new()
+	links.add_theme_constant_override("separation", 12)
+	box.add_child(links)
+	for page: String in ["terms", "privacy"]:
+		var button := Opt.action(T.t("legal." + page), 72)
+		button.pressed.connect(Legal.open.bind(page))
+		links.add_child(button)
+	box.add_child(_paragraph(T.t("legal.consent_child"), 23, Opt.ICE))
 	for provider: String in start_logins():
-		var login := UiTheme.button(T.t("legal.start." + provider), AGREE_HEIGHT)
-		UiTheme.primary(login)
-		login.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE + 2)
+		var login := Opt.action(T.t("legal.start." + provider), AGREE_HEIGHT, true)
 		login.pressed.connect(agree_and_login.bind(provider))
 		login_buttons[provider] = login
-		box.add_child(login)
-	agree_button = UiTheme.button(T.t("legal.agree" if login_buttons.is_empty() else "legal.start_guest"), AGREE_HEIGHT if login_buttons.is_empty() else LINK_HEIGHT)
-	if login_buttons.is_empty():
-		UiTheme.primary(agree_button)
-	agree_button.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE + 2 if login_buttons.is_empty() else UiTheme.SMALL_SIZE + 2)
+		body.add_child(login)
+	var guest_only := login_buttons.is_empty()
+	agree_button = Opt.action(T.t("legal.agree" if guest_only else "legal.start_guest"),
+		AGREE_HEIGHT if guest_only else LINK_HEIGHT, guest_only, Opt.Mark.PLAY if guest_only else -1)
 	agree_button.pressed.connect(agree)
-	box.add_child(agree_button)
-	load_button = UiTheme.button(T.t("legal.load_account"), LINK_HEIGHT)
-	load_button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE + 1)
+	outer.add_child(agree_button)
+	load_button = Opt.action(T.t("legal.load_account"), LINK_HEIGHT)
 	load_button.pressed.connect(agree_and_load)
 	load_button.visible = Backend.is_online()
-	box.add_child(load_button)
+	outer.add_child(load_button)
 
 
 func agree() -> void:
@@ -92,8 +89,9 @@ func agree_and_load() -> void:
 	load_requested.emit()
 
 
-func _paragraph(text: String, tone: String) -> Label:
-	var label := UiTheme.panel_label(text, UiTheme.SMALL_SIZE + 2, tone)
+func _paragraph(text: String, px: int, ink: Color) -> Label:
+	var label := UiTheme.label(text, px, ink)
+	label.add_theme_constant_override("outline_size", 0)
+	label.add_theme_constant_override("line_spacing", 5)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = PANEL_WIDTH - 60.0
 	return label

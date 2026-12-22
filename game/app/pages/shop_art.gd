@@ -11,6 +11,7 @@ const RING := preload("res://art/gacha/circle_outer.png")
 const FLARE := preload("res://art/gacha/spark_star.png")
 const LIGHT := preload("res://art/gacha/spark_dot.png")
 const RAYS := preload("res://art/gacha/rays_wide.png")
+const Metal := preload("res://game/ui/side_trim.gd")
 const MEDAL := preload("res://art/shop/vip.svg")
 const Artwork := preload("res://game/app/pages/collection_art.gd")
 const SEAL := {
@@ -90,8 +91,11 @@ func _draw() -> void:
 			_stamp(MEDAL, mid, minf(w, h * 1.17))
 			_glint(mid + Vector2(-0.34, -0.22) * span, span * 0.33)
 			_glint(mid + Vector2(0.25, -0.26) * span, span * 0.25)
-		"gems", "coins":
-			_pile(mid, minf(span, w / 1.8), GEM if _subject == "gems" else COIN)
+		"gems":
+			var extent := minf(span, w / (1.8 if _tier in [2, 5] else 1.36))
+			_pile(Vector2(mid.x, h - extent * 0.5), extent, GEM)
+		"coins":
+			_mint(mid, minf(span, w / 1.86))
 		"daily":
 			_stamp(LOCKED, mid, span * 0.94, -0.12)
 			_stamp(STAR, mid + Vector2(0.31, 0.19) * span, span * 0.46, 0.16)
@@ -177,22 +181,64 @@ func _all_in_one(mid: Vector2, side: float) -> void:
 
 
 ## 큰 묶음일수록 한 알 → 한 줌 → 닫힌 상자 → 열린 상자로 구분한다.
+func _mint(mid: Vector2, side: float) -> void:
+	draw_set_transform(mid + Vector2.DOWN * side * 0.32, 0, Vector2(1, 0.21))
+	draw_circle(Vector2.ZERO, side * 0.76, Color("05071999"), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
+	if _tier > 0:
+		_stack(mid + Vector2(0.26, 0.13) * side, side * 0.78, 5 if _tier == 1 else 9)
+		_stack(mid + Vector2(-0.37, 0.19) * side, side * 0.67, 3 if _tier == 1 else 6)
+	if _tier == 2:
+		_stack(mid + Vector2(0.5, 0.32) * side, side * 0.67, 4)
+		_glint(mid + Vector2(0.45, -0.34) * side, side * 0.51)
+	var at := mid + (Vector2(-0.12, 0.09) if _tier > 0 else Vector2.ZERO) * side
+	_stamp(COIN, at, side * (0.69 if _tier > 0 else 0.81), -0.19)
+	_glint(at + Vector2(-0.2, -0.23) * side, side * 0.42)
+
+
+func _stack(at: Vector2, w: float, count: int) -> void:
+	for i: int in count:
+		draw_set_transform(at - Vector2(0, i * w * 0.073), 0, Vector2(1, 0.34))
+		draw_circle(Vector2.ZERO, w * 0.51, INK, true, -1, true)
+		draw_circle(Vector2.ZERO, w * 0.48, Color("ba570f"), true, -1, true)
+		draw_arc(Vector2.ZERO, w * 0.43, 0.21, 2.93, 22, GOLD, w * 0.064, true)
+		draw_arc(Vector2.ZERO, w * 0.43, 1.73, 2.03, 7, IVORY, w * 0.071, true)
+	draw_texture_rect(COIN, Rect2(-Vector2.ONE * w * 0.5, Vector2.ONE * w), false)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _pile(mid: Vector2, side: float, token: Texture2D) -> void:
 	if _tier >= 3:
 		_treasury(mid, side, token, _tier >= 5)
 		return
-	for layer: int in range(_tier, 0, -1):
-		for sign_x: int in [-1, 1]:
-			var at := mid + Vector2(sign_x * 0.32, 0.1) * layer * side
-			_stamp(token, at, side * (0.71 - 0.14 * layer), sign_x * 0.27)
-	var center := mid if _tier == 0 else mid - Vector2(0, 0.1) * side
-	_stamp(token, center, side * (0.75 if _tier == 0 else 0.65), -0.08)
-	_glint(center + Vector2(-0.19, -0.22) * side, side * 0.34)
+	draw_set_transform(mid + Vector2.DOWN * side * 0.32, 0, Vector2(1, 0.16))
+	draw_circle(Vector2.ZERO, side * 0.48, Color("170a24a0"), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
+	if _tier > 0:
+		for x: int in [-1, 1]:
+			var at := mid + Vector2(x * 0.34, -0.01) * side
+			_stamp(token, at + Vector2.DOWN * 4, side * 0.59, x * 0.3, Color("4c1628bb"))
+			_stamp(token, at, side * 0.57, x * 0.3, Color("f3baba"))
+			if _tier == 2:
+				_stamp(token, mid + Vector2(x * 0.62, 0.2) * side, side * 0.45, x * 0.54)
+	var center := mid - Vector2.DOWN * side * (0.08 if _tier == 2 else 0.0)
+	_stamp(token, center + Vector2.DOWN * 3, side * 0.81, -0.08, Color("471121c9"))
+	_stamp(token, center, side * 0.8, -0.08)
+	_glint(center + Vector2(-0.19, -0.24) * side, side * 0.55)
+	if _tier == 2:
+		for x: int in [-1, 1]:
+			_stamp(token, mid + Vector2(x * 0.28, 0.24) * side, side * 0.39, x * 0.48)
+		_glint(mid + Vector2(0.43, 0.22) * side, side * 0.39)
 
 
 func _treasury(mid: Vector2, side: float, token: Texture2D, full: bool) -> void:
-	var closed := _subject in ["coins", "gems"] and _tier == 3
+	var closed := _subject == "gems" and _tier == 3
+	if not closed:
+		_stamp(LIGHT, mid - Vector2.DOWN * side * 0.15, side * 1.35, 0.0, Color("ffb129a1"))
 	_stamp(LOCKED if closed else CHEST, mid - Vector2(0, 0.03) * side, side * (0.94 if full else 0.84))
+	if not closed:
+		_stamp(token, mid + Vector2(-0.02, -0.08) * side, side * 0.29, -0.1)
+		_glint(mid + Vector2(0.06, -0.19) * side, side * 0.31)
 	if full:
 		_stamp(token, mid + Vector2(-0.61, 0.23) * side, side * 0.37, -0.25)
 		_stamp(token, mid + Vector2(0.57, 0.23) * side, side * 0.38, 0.23)
@@ -207,18 +253,28 @@ func _ticket(mid: Vector2, width: float, seal: Texture2D) -> void:
 	for layer: int in 2:
 		var angle := (-0.17 if layer == 0 else 0.12) if _subject == "weapon" else (0.12 if layer == 0 else -0.16) + tilt
 		draw_set_transform(mid + Vector2(0, -0.055 if layer == 0 else 0.065) * width, angle, Vector2.ONE * width / 140.0)
-		var rect := Rect2(-70, -34, 140, 68)
-		var color := _tone.darkened(0.56 if layer == 0 else 0.13)
-		UiTheme.box(color, Color("704323"), 3, 0, 8).draw(get_canvas_item(), rect)
-		UiTheme.box(Color.TRANSPARENT, GOLD, 3, 0, 6).draw(get_canvas_item(), rect.grow(-3))
-		UiTheme.box(color.darkened(0.35), Color("fff0ad"), 1, 0, 4).draw(get_canvas_item(), rect.grow(-8))
-		for x: int in [-43, 43]:
-			draw_dashed_line(Vector2(x, -26), Vector2(x, 26), GOLD, 2, 4)
-			draw_circle(Vector2(signi(x) * 70, 0), 7, ShopSkin.INK, true, -1.0, true)
-			draw_texture_rect(STAR, Rect2(signi(x) * 51 - 6, -6, 12, 12), false, IVORY)
-		draw_circle(Vector2.ZERO, 29, GOLD, true, -1, true)
-		draw_circle(Vector2.ZERO, 27, INK, true, -1, true)
-		draw_texture_rect(LIGHT, Rect2(-29, -29, 58, 58), false, _tone)
-		draw_texture_rect(seal, Rect2(-24, -24, 48, 48), false)
+		var r := Rect2(-70, -33, 140, 66)
+		var color := _tone.darkened(0.61 if layer == 0 else 0.07)
+		Metal.band(self, r.grow(2), 9, Color("432634"), INK)
+		Metal.band(self, r, 8, IVORY, BRONZE)
+		Metal.band(self, r.grow(-2), 7, BRONZE, GOLD)
+		Metal.band(self, r.grow(-4), 6, color.lightened(0.36), color.darkened(0.63))
+		Metal.band(self, r.grow(-7), 5, Color("ffedb2"), BRONZE)
+		Metal.band(self, r.grow(-8), 4, color.darkened(0.48), color)
+		draw_texture_rect(RAYS, Rect2(-54, -26, 108, 52), false, Color(IVORY, 0.55))
+		for sign_x: int in [-1, 1]:
+			var x := sign_x * 46
+			draw_dashed_line(Vector2(x, -25), Vector2(x, 25), IVORY, 1, 3)
+			draw_texture_rect(STAR, Rect2(sign_x * 54 - 6, -6, 12, 12), false, IVORY)
+			for y: int in [-1, 1]:
+				Metal.stone(self, Vector2(sign_x * 54, y * 15), Vector2(2.8, 4.0), GOLD)
+				var wing := PackedVector2Array([Vector2(sign_x * 40, y * 18), Vector2(sign_x * 36, y * 9), Vector2(sign_x * 24, y * 2), Vector2(sign_x * 22, y * 17)])
+				draw_polygon(wing, PackedColorArray([IVORY, GOLD, BRONZE, GOLD]))
+		draw_circle(Vector2.ZERO, 28, INK, true, -1, true)
+		draw_circle(Vector2.ZERO, 26.5, GOLD, true, -1, true)
+		draw_circle(Vector2.ZERO, 24, INK, true, -1, true)
+		draw_texture_rect(LIGHT, Rect2(-24, -24, 48, 48), false, color)
+		draw_texture_rect(seal, Rect2(-21, -21, 42, 42), false)
+		draw_arc(Vector2.ZERO, 25, -2.7, -1.2, 22, IVORY, 2.0, true)
 	draw_set_transform(Vector2.ZERO)
 	_glint(mid + Vector2(0.38, -0.22) * width, width * 0.23)

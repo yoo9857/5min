@@ -35,6 +35,8 @@ var _pulse := 0.0
 var _live := Control.new()
 var _top := Control.new()
 var _pulse_layer := Control.new()
+var raid: RaidTimeline
+var _shown_phase := 0
 
 
 ## cam_back: 카메라가 보는 지점보다 얼마나 남쪽(+z)에 있는지 (화면 테두리 위치 계산용)
@@ -42,6 +44,8 @@ func setup(layout: MapLayout, cam_back: float) -> void:
 	_layout = layout
 	_cam_back = cam_back
 	_half = MapView.extent_of(layout)
+	if layout.road_phase > 0:
+		_half = layout.half_size + Vector2(3.5, 5.0)
 	_frame = UiTheme.battle_skin("map_frame", null)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for layer: Control in [_live, _top, _pulse_layer]:
@@ -76,6 +80,9 @@ func _redraw_all() -> void:
 
 
 func _process(delta: float) -> void:
+	if _layout != null and _layout.road_phase != _shown_phase:
+		_shown_phase = _layout.road_phase
+		queue_redraw()
 	if not _marked.is_empty() and not get_tree().paused:
 		_pulse = fmod(_pulse + delta * 1.35, 1.0)
 		_pulse_layer.queue_redraw()
@@ -98,22 +105,69 @@ func _draw() -> void:
 	if _layout == null:
 		return
 	var k := _scale()
-	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	var hollow := _layout.road_phase > 0
+	var snow := _layout.snowbound()
+	var paper := Color("4b7296f9") if snow else BG
+	var stream := Color("7ae4fb") if snow else WATER
+	draw_rect(Rect2(Vector2.ZERO, size), Color("241b2bf9") if hollow else paper)
 	for c: Vector4 in _layout.circles("hills"):
-		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, HILL)
+		if hollow:
+			continue
+		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, Color("a8c9e1be") if snow else HILL)
 	for c: Vector4 in _layout.circles("forests"):
-		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, FOREST)
-	_polyline(_layout.river_path(), WATER, maxf(2.0, _layout.river_width() * k))
-	for c: Vector4 in _layout.circles("ponds"):
-		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, WATER)
-	for path: PackedVector2Array in _layout.road_polylines():
-		_polyline(path, ROAD, maxf(1.5, _layout.road_width * k * 0.8))
+		if hollow:
+			continue
+		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, Color("224965be") if snow else FOREST)
+	if hollow:
+		_caldera(k)
+	else:
+		_polyline(_layout.river_path(), stream, maxf(2.0, _layout.river_width() * k))
+		for c: Vector4 in _layout.circles("ponds"):
+			draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, stream)
+	for edge: Dictionary in _layout.edges:
+		var tone := ROAD if _layout.road_open(edge) else Color("44536a")
+		var width := maxf(1.5, _layout.road_width * k * (0.52 if hollow else 0.8))
+		if hollow:
+			_polyline(edge.points, Color("1c111f"), width+2.0)
+		elif snow:
+			_polyline(edge.points, Color("16314f"), width+1.9)
+			tone = Color("ffe2a1") if edge.main else Color("dce3f6")
+		_polyline(edge.points, tone, width)
+	if snow:
+		for b: Dictionary in _layout.bridges():
+			var at := _to_px(b.center)
+			var half := Vector2(b.dir) * 3.2
+			draw_line(at-half,at+half,Color("412a28"),5.3,true)
+			draw_line(at-half,at+half,Color("f6a443"),3.2,true)
 	var center := _to_px(_layout.nodes[_layout.core_node])
 	var radius := clampf(3.6 * k, 4.0, 9.0)
 	draw_circle(center, radius, FRAME, true, -1, true)
 	draw_circle(center, radius - 1.0, Color("f8c55c"), true, -1, true)
 	draw_colored_polygon(PackedVector2Array([center + Vector2.UP * radius, center + Vector2.RIGHT * radius * 0.66,
 			center + Vector2.DOWN * radius, center + Vector2.LEFT * radius * 0.66]), PLAZA)
+
+
+## 전투 중에는 단계나 지도 크기가 바뀔 때만 화산 분지와 활성 경로를 다시 그린다.
+func _caldera(k: float) -> void:
+	var width := _layout.river_width()*k
+	var river := _layout.river_path()
+	var rock := Color("4d3040")
+	var crust := Color("932c20")
+	var molten := Color("ee7732")
+	_polyline(river, rock, width*1.36)
+	_polyline(river, crust, width)
+	_polyline(river, molten, width*0.42)
+	for c: Vector4 in _layout.circles("ponds"):
+		var pos := _to_px(Vector2(c.x, c.y))
+		draw_circle(pos,c.z*k*1.13,rock,true,-1,true)
+		draw_circle(pos,c.z*k,crust,true,-1,true)
+		draw_circle(pos,c.z*k*0.77,molten,false,maxf(1.0,k*0.39),true)
+	var hub := _to_px(Vector2(0.0,-1.72))
+	draw_circle(hub,7.89*k,Color("373040"),true,-1,true)
+	for r: float in [5.52,7.89]:
+		draw_circle(hub,r*k,Color("936342"),false,maxf(1.0,k*0.15),true)
+	for id: String in _layout.gates:
+		draw_circle(_to_px(_layout.gate_position(id)), maxf(6.0,k*0.85),FRAME,true,-1,true)
 
 
 ## 움직이는 것: 지은 타워 · 관문 · 몬스터 · 용사 · 지금 보이는 화면
@@ -127,10 +181,30 @@ func _draw_live() -> void:
 		_live.draw_circle(_to_px(_layout.gate_position(id)), 4.0, GATE)
 	for m: Node3D in get_tree().get_nodes_in_group("monsters"):
 		_live.draw_rect(Rect2(_to_px(Vector2(m.global_position.x, m.global_position.z)) - Vector2(1.5, 1.5), Vector2(3, 3)), MONSTER)
+	if raid != null:
+		for i: int in 2:
+			var p := _to_px(raid.pads[i])
+			var big := size.x > 200
+			var tone := Color("86f4ff") if i == 0 else Color("ffdd76")
+			if i in raid.locked and raid.time < float(raid.cfg.echo_sec):
+				tone = GATE
+			elif raid.target() != i:
+				tone = tone.darkened(0.35)
+			_live.draw_circle(p, 11 if big else 4, FRAME)
+			_live.draw_circle(p, 9 if big else 3, tone)
+			if big and raid.phase == 3 and raid.time < float(raid.cfg.lock_sec):
+				_live.draw_string(ThemeDB.fallback_font, p + Vector2(-10, 6), "1" if i == raid.first else "2", HORIZONTAL_ALIGNMENT_CENTER, 20, 16, FRAME)
 	for p: Node3D in get_tree().get_nodes_in_group("players"):
+		if raid != null:
+			_live.draw_circle(_to_px(Vector2(p.global_position.x, p.global_position.z)), 5.5, FRAME)
 		_live.draw_circle(_to_px(Vector2(p.global_position.x, p.global_position.z)), 4.0, PLAYER)
 	var cam := get_viewport().get_camera_3d()
-	if cam != null:
+	if raid != null:
+		var boss := _to_px(Vector2(raid.cfg.boss_at[0], raid.cfg.boss_at[1]))
+		var r := 8.0 if size.x > 200 else 4.5
+		var diamond := PackedVector2Array([boss + Vector2.UP * r, boss + Vector2.RIGHT * r, boss + Vector2.DOWN * r, boss + Vector2.LEFT * r])
+		_live.draw_colored_polygon(diamond, Color("ffd973") if raid.open() else GATE)
+	elif cam != null:
 		var focus := Vector2(cam.global_position.x, cam.global_position.z - _cam_back)
 		_live.draw_rect(Rect2(_to_px(focus - VIEW_HALF), VIEW_HALF * 2.0 * k), Color.WHITE, false, 1.5)
 
@@ -170,5 +244,5 @@ func _polyline(pts: PackedVector2Array, color: Color, width: float) -> void:
 		return
 	var px := PackedVector2Array()
 	for p: Vector2 in pts:
-		px.append(_to_px(p))
+		px.append(_to_px(p.clamp(-_half, _half)))
 	draw_polyline(px, color, width, true)

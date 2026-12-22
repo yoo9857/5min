@@ -32,6 +32,8 @@ var _build_costs: Dictionary = {}
 var _build_available := false
 var _build_reason := ""
 var _build_info := ""
+var _notice := ""
+var _notice_left := 0.0
 var _selected := ""
 var _deck_special := false
 var _gold := 0
@@ -221,13 +223,31 @@ func apply_build_state() -> void:
 	_refresh_build_hint()
 
 
+func raid_notice(text: String) -> void:
+	_notice = text
+	_notice_left = 1.35
+	hint.modulate.a = 1.0
+	_refresh_build_hint()
+
+
+func fade_notice(step: float) -> void:
+	if _notice_left <= 0.0:
+		return
+	_notice_left = maxf(0.0, _notice_left - step)
+	hint.modulate.a = smoothstep(0.0, 0.27, _notice_left)
+	if _notice_left == 0.0:
+		_notice = ""
+		hint.modulate.a = 1.0
+		_refresh_build_hint()
+
+
 func _refresh_build_hint() -> void:
 	if hint == null:
 		return
 	var blocked := not _build_available and _build_reason != ""
-	hint.text = _build_reason if blocked else _build_info
+	hint.text = _notice if not _notice.is_empty() else (_build_reason if blocked else _build_info)
 	hint.visible = hint.text != ""
-	hint.add_theme_color_override("font_color", HudKit.NOTICE_COLOR if blocked else UiTheme.TEXT)
+	hint.add_theme_color_override("font_color", HudKit.NOTICE_COLOR if blocked and _notice.is_empty() else UiTheme.TEXT)
 	var available := tray.size.x - 2.0 * (HudKit.MARGIN + HudKit.PILL_PAD)
 	var points := BUILD_HINT_FONT
 	hint.add_theme_font_size_override("font_size", points)

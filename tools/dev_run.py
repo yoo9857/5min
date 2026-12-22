@@ -21,7 +21,7 @@ FLAG = ROOT / ".godot/dev_reload.json"
 ALIVE = ROOT / ".godot/dev_alive"
 WATCH = ["core", "game", "scenes", "data/source", "data/config", "art"]
 SKIP_DIRS = {"raw", "build", "__pycache__", ".godot"}
-EXTS = {".gd", ".gdshader", ".tscn", ".tres", ".json", ".csv", ".png", ".jpg", ".jpeg", ".webp", ".ttf", ".otf", ".svg", ".wav", ".ogg"}
+EXTS = {".gd", ".gdshader", ".gdshaderinc", ".tscn", ".tres", ".json", ".csv", ".png", ".jpg", ".jpeg", ".webp", ".ttf", ".otf", ".svg", ".wav", ".ogg"}
 ART_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".ttf", ".otf", ".svg", ".wav", ".ogg"}
 POLL_SEC = 0.5
 SETTLE_SEC = 0.4
@@ -88,7 +88,9 @@ def handle(changed, godot, autoloads, new_scripts=()):
     if any(p.suffix.lower() in ART_EXTS for p in paths) or maps or new_scripts:
         run([godot, "--headless", "--path", ".", "--import"], "가져오기")
     # 새로 생긴 스크립트(class_name)는 떠 있는 게임이 이름을 모른다 → 가져오기로 등록한 뒤 게임을 다시 띄운다 (안 그러면 그 이름을 쓰는 화면이 빈 화면으로 뜬다)
-    restart = any(r in autoloads for r in res) or any(p.name == "project.godot" for p in paths) or bool(new_scripts)
+    # 셰이더 공통 파일(.gdshaderinc)은 다시 읽어도 그것을 include 한 셰이더가 다시 컴파일되지 않는다 → 게임을 다시 띄운다
+    restart = (any(r in autoloads for r in res) or any(p.name == "project.godot" for p in paths) or bool(new_scripts)
+            or any(p.suffix == ".gdshaderinc" for p in paths))
     FLAG.write_text(json.dumps({"stamp": time.time(), "paths": sorted(set(res)), "restart": restart}, ensure_ascii=False), encoding="utf-8")
     print("  → 게임 " + ("재시작" if restart else "화면 다시 들어감"))
 

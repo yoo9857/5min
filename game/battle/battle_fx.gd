@@ -4,6 +4,9 @@ class_name BattleFx
 extends Node3D
 
 const GOLD_TEXT_COLOR := Color("ffdc55")
+## 공명 필살기 (용사와 무기가 같은 스킬): 머리 위 이름이 「공명 · 스킬」로 크게, 그 자리에 금빛 섬광과 마법진 빛이 한 번 더
+const RESONANCE_COLOR := Color("ffd75a")
+const RESONANCE_FONT := 1.2
 const HIT_TEXT_COLOR := Color("fff7df")
 const CRIT_TEXT_COLOR := Color("ff983c")
 const HURT_COLOR := Color("ff6057")
@@ -11,10 +14,17 @@ const OUTLINE_COLOR := Color("291722")
 const BURST_FALLBACK_COLOR := Color(0.9, 0.9, 0.85)
 const HURT_SEC := 0.28
 const MAX_BARS := 14
-const LABEL_OFFSETS := [Vector2.ZERO, Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2(1, -1), Vector2(-1, -1), Vector2(0, -2)]
+const TEXT_ROWS := [0, -1, 1, -2, 2, -3, 3]
 
 const SKILL_FX := preload("res://game/battle/skill_fx.gd")
+const CAMERA_KICK := preload("res://game/battle/camera_kick.gd")
+const SKILL_PLASMA := preload("res://game/battle/skill_plasma.gd")
 var skill_fx := SKILL_FX.new()
+## 기술 · 기본 공격의 불길 · 연기 · 불티 (잿불룡의 불과 같은 방식)
+var plasma := SKILL_PLASMA.new()
+## 타격 순간의 화면 흔들림 (balance fx.shake)
+var kick := CAMERA_KICK.new()
+var raid_dragon: RaidDragon
 var _overlay := Node2D.new()
 var _texts: Array[Label] = []
 var _text_runs: Array[Dictionary] = []
@@ -23,11 +33,13 @@ var _bursts: Array[CPUParticles3D] = []
 var _next_burst := 0
 var _cfg: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
-var _last_hp := 0.0
-var _last_max := 0.0
 var _hurt := 0.0
+var _incoming := Vector2.RIGHT
 var _hero_gap := 0.3
 var _showing_marks := false
+var _punch_cooldown := 0.0
+var _heavy_this_frame := false
+var _impacts_this_frame := 0
 ## 이번 프레임에 띄운 피해 숫자 수 (한 프레임에 너무 많이 뜨지 않게)
 var _shown_this_frame := 0
 ## 이번 프레임에 띄운 치명타 숫자 수. 치명타는 보통 숫자 한도와 따로 세어 밀리지 않지만, 범위 스킬이 수십 마리에 치명타를 내면
@@ -37,12 +49,16 @@ var _crits_this_frame := 0
 var _kills_this_frame := 0
 var _spill_gold := 0
 var _spill_at := Vector3.ZERO
+var staged := false
 
 
 func _ready() -> void:
 	_cfg = GameDB.bal("fx", {})
 	_hero_gap = float(GameDB.bal("ui.head_bar_gap", _hero_gap))
-	skill_fx.setup(self)
+	if not staged:
+		skill_fx.setup(self)
+		plasma.setup(self)
+	kick.setup(_cfg.get("shake", {}))
 	add_child(_overlay)
 	_overlay.draw.connect(_draw_marks)
 	var font := UiTheme.font_for(TranslationServer.get_locale())
@@ -61,10 +77,16 @@ func _ready() -> void:
 		add_child(burst)
 		_bursts.append(burst)
 	Events.monster_hit.connect(_on_monster_hit)
+	Events.monster_impact.connect(_on_monster_impact)
 	Events.monster_killed.connect(_on_monster_killed)
+	Events.hero_skill_charging.connect(_on_skill_charging)
 	Events.hero_skill_fired.connect(_on_skill_fired)
+	Events.hero_skill_pulsed.connect(_on_skill_pulsed)
+	Events.hero_blow_landed.connect(_on_blow)
+	Events.hero_finisher_fired.connect(_on_finisher_fired)
+	Events.hero_volley_fired.connect(_on_volley)
 	Events.monster_attacked.connect(_on_foe_swing)
-	Events.player_hp_changed.connect(_on_player_hp)
+	Events.player_hurt.connect(_on_player_hurt)
 
 
 func _make_burst() -> CPUParticles3D:
@@ -108,12 +130,17 @@ func _process(delta: float) -> void:
 		_show_gold(_spill_gold, _spill_at)
 		_spill_gold = 0
 	_hurt = maxf(0.0, _hurt - delta)
+	_punch_cooldown = maxf(0.0, _punch_cooldown - delta)
+	_heavy_this_frame = false
+	_impacts_this_frame = 0
 	var marks := _hurt > 0.0 or get_tree().has_group(Monster.WOUNDED_GROUP)
 	if marks or _showing_marks:
 		_overlay.queue_redraw()
 	_showing_marks = marks
 	var cam := get_viewport().get_camera_3d()
-	var protected: Array[Rect2] = [_player_bounds(cam), _stone_bounds(cam)]
+	kick.tick(delta, cam)
+	plasma.tick(delta, cam, get_tree().get_first_node_in_group("players") as Player)
+	var protected := _protected_bounds(cam)
 	for i: int in _texts.size():
 		var run: Dictionary = _text_runs[i]
 		if run.is_empty():
@@ -141,6 +168,8 @@ func _place_text(i: int, cam: Camera3D, k: float, protected: Array[Rect2]) -> vo
 	label.scale = Vector2.ONE * lerpf(float(run["pop"]), 1.0, smoothstep(0.0, 0.25, k))
 	var bounds := Rect2(center - label.pivot_offset * label.scale, label.size * label.scale).grow(3.0)
 	run["bounds"] = bounds
+	var remaining := float(run["rise"]) * (1.0 - k) * (1.0 - k)
+	run["track"] = bounds.grow(4.0).grow_side(SIDE_TOP, remaining)
 	var overlap := 0.0
 	for zone: Rect2 in protected:
 		overlap = maxf(overlap, zone.intersection(bounds).get_area())
@@ -150,6 +179,8 @@ func _place_text(i: int, cam: Camera3D, k: float, protected: Array[Rect2]) -> vo
 
 func finish() -> void:
 	skill_fx.clear()
+	plasma.clear()
+	kick.release(get_viewport().get_camera_3d())
 	_overlay.hide()
 
 
@@ -166,9 +197,23 @@ func _on_foe_swing(id: String, from: Vector3, target: Vector3) -> void:
 	skill_fx.contact(id, from, target)
 
 
+func _on_monster_impact(at: Vector3, push: Vector3, hue: Color, crit: bool, force: float) -> void:
+	if hue.a <= 0.0:
+		hue = CRIT_TEXT_COLOR if crit else Color("ffce74")
+	var inked := hue.is_equal_approx(SKILL_FX.STYLE.INK_LIGHT)
+	if crit and not inked:
+		skill_fx.critical(at, hue)
+	if _impacts_this_frame >= 4:
+		return
+	_impacts_this_frame += 1
+	if inked:
+		plasma.ink_hit(at, push)
+		return
+	var weight := clampf(force, 0.3, 1.6)
+	skill_fx.shock(at, hue, _axis(push), 0.44 + 0.5 * weight, 0.15 + 0.07 * weight, true)
+
+
 func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
-	if crit:
-		skill_fx.critical(at)
 	if not bool(Profile.setting("damage_numbers")):
 		return
 	if crit:
@@ -180,8 +225,9 @@ func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
 	_shown_this_frame += 1
 	var spread := float(_cfg.get("text_spread", 0.35))
 	var from := at + Vector3(_rng.randf_range(-spread, spread), float(_cfg.get("text_height", 1.4)) * 1.42, 0.0)
+	var boss := is_instance_valid(raid_dragon) and at.is_equal_approx(raid_dragon.global_position)
 	_show_text(str(maxi(1, roundi(amount))) + ("!" if crit else ""), from, CRIT_TEXT_COLOR if crit else HIT_TEXT_COLOR,
-			int(_cfg.get("crit_font", 64)) if crit else int(_cfg.get("hit_font", 40)), float(_cfg.get("crit_pop", 1.8)) if crit else float(_cfg.get("hit_pop", 1.3)))
+			int(_cfg.get("crit_font", 64)) if crit else int(_cfg.get("hit_font", 40)), float(_cfg.get("crit_pop", 1.8)) if crit else float(_cfg.get("hit_pop", 1.3)), boss)
 
 
 ## 한 프레임에 kill_per_frame 마리까지만 파편 · 골드 글자. 필살기로 수십 마리가 한꺼번에 쓰러지면 글자 배치가 프레임을 멈춘다
@@ -194,13 +240,40 @@ func _on_monster_killed(monster_id: String, at: Vector3, gold: int) -> void:
 		return
 	var burst := _bursts[_next_burst % _bursts.size()] if not _bursts.is_empty() else null
 	_next_burst += 1
+	var def: Dictionary = GameDB.monsters.get(monster_id, {})
+	var tone := Visuals.parse_color(def.get("color"), BURST_FALLBACK_COLOR).lightened(0.2)
 	if burst != null:
 		burst.global_position = at + Vector3.UP * 0.5
 		burst.scale = Vector3.ONE
-		burst.color = Visuals.parse_color(GameDB.monsters.get(monster_id, {}).get("color"), BURST_FALLBACK_COLOR).lightened(0.2)
+		burst.color = tone
 		burst.restart()
+	plasma.puff(at, tone, 0.55 + float(def.get("radius", 0.5)) * 1.1)
 	if gold > 0:
 		_show_gold(gold, at)
+
+
+## 리허설 (전투 시작, RehearsalStage): 치명타 · 처치 · 기술 그림을 at 에 한 번씩 — 셰이더 준비와 큰 글자 모양 그리기를 미리 끝낸다.
+## 게임 값(골드 · 처치 수 · 미션)은 이벤트가 아니라 여기 그림 함수만 불러 건드리지 않고, 글자는 띄운 즉시 걷는다
+func rehearse(at: Vector3, monster_id: String, skill_id: String) -> void:
+	_on_monster_impact(at, Vector3.RIGHT, CRIT_TEXT_COLOR, true, 1.0)
+	_on_monster_hit(at, 7.0, true)
+	_on_monster_hit(at, 7.0, false)
+	_on_monster_killed(monster_id, at, 1)
+	if skill_id != "":
+		_on_skill_charging(skill_id, 0.1)
+		_on_skill_fired(skill_id, at, 2.0)
+		_on_skill_pulsed(skill_id, at, 2.0, true)
+	_on_blow(at, Vector3.RIGHT, HIT_TEXT_COLOR, 2.0)
+	_punch_cooldown = 0.0
+	_heavy_this_frame = false
+	_impacts_this_frame = 0
+	kick.release(get_viewport().get_camera_3d())
+	for i: int in _texts.size():
+		_texts[i].visible = false
+		_text_runs[i] = {}
+	_shown_this_frame = 0
+	_crits_this_frame = 0
+	_kills_this_frame = 0
 
 
 func _show_gold(gold: int, at: Vector3) -> void:
@@ -215,12 +288,115 @@ func spilled_gold() -> int:
 ## 타격 판정이 끝난 위치와 반경을 그대로 받아 표시한다.
 func _on_skill_fired(skill_id: String, at: Vector3, radius: float) -> void:
 	var hero := get_tree().get_first_node_in_group("players") as Player
-	var hue := skill_fx.cast(skill_id, at, radius, hero)
-	_show_text(HeroSkills.skill_name(skill_id), at + Vector3.UP * float(_cfg.get("text_height", 1.4)) * 1.3, hue,
-			int(_cfg.get("skill_font", 50)), float(_cfg.get("hit_pop", 1.3)))
+	var lead := SkillRunner.lead(skill_id)
+	var hue := skill_fx.cast(skill_id, at, radius, hero, lead)
+	var resonant := SkillRunner.resonant_in(get_tree(), skill_id)
+	var title := T.t("skill.resonance_name", [HeroSkills.skill_name(skill_id)]) if resonant else HeroSkills.skill_name(skill_id)
+	_show_text(title, at + Vector3.UP * float(_cfg.get("text_height", 1.4)) * 1.3, RESONANCE_COLOR if resonant else hue,
+			int(float(_cfg.get("skill_font", 50)) * (RESONANCE_FONT if resonant else 1.0)), float(_cfg.get("hit_pop", 1.3)))
+	if resonant:
+		skill_fx.flash(at, RESONANCE_COLOR, maxf(radius, 1.0) * 1.2)
+		plasma.halo(at, maxf(radius, 1.0), RESONANCE_COLOR, 0.9 + lead, null)
+	if not SKILL_FX.CAST.has(skill_id):
+		return
+	var spec: Array = SKILL_FX.CAST[skill_id]
+	var tip := hero.cast_origin() if hero != null and hero.is_inside_tree() else at + Vector3.UP
+	var reach := radius if radius > 0.0 else float(spec[3])
+	plasma.cast(int(spec[0]), at, reach, spec[1], hero, tip, lead)
+	if not SKILL_FX.STYLE.INKED.has(int(spec[0])):
+		plasma.halo(at, reach, spec[1], float(spec[2]) * 0.9 + lead, null)
+	if lead <= 0.0:
+		_impact(skill_id, at, radius, SkillRunner.main_pulse(skill_id) == 0, false)
 
 
-func _show_text(text: String, from: Vector3, color: Color, font: int, pop: float) -> void:
+## 여러 번 나눠 때리는 스킬의 둘째 타격부터: 지면 충격파를 한 번 더 보내고 결정타면 크게 흔든다
+func _on_skill_pulsed(skill_id: String, at: Vector3, radius: float, main: bool) -> void:
+	if not SKILL_FX.CAST.has(skill_id):
+		return
+	var spec: Array = SKILL_FX.CAST[skill_id]
+	plasma.pulse(int(spec[0]), at, radius if radius > 0.0 else float(spec[3]), spec[1], main)
+	_impact(skill_id, at, radius, main, true)
+
+
+## 스킬 타격 하나의 화면 반응. 무게(hero_skills.weight)만큼 흔들고 그 자리의 마법진이 한 번 밝게 탄다. 결정타는 섬광을 더한다.
+## 바닥에 퍼져 나가는 고리는 그리지 않는다.
+func _impact(skill_id: String, at: Vector3, radius: float, main: bool, echo: bool) -> void:
+	var weight := SkillRunner.weight(skill_id)
+	var hue := SKILL_FX.STYLE.color_of(skill_id)
+	var reach := radius if radius > 0.0 else float(SKILL_FX.CAST[skill_id][3])
+	kick.add(weight if main else weight * float((_cfg.get("shake", {}) as Dictionary).get("pulse", 0.5)))
+	if main or echo:
+		skill_fx.flare(at)
+	if main:
+		if SKILL_FX.STYLE.INKED.has(int(SKILL_FX.CAST[skill_id][0])):
+			plasma.light_cuts(at + _screen_up() * 0.7, 1.2 + reach * 0.35 * weight)
+		else:
+			skill_fx.flash(at + _screen_up() * 0.7, hue, 0.9 + reach * 0.55 * weight)
+
+
+## 시전 준비: 용사 발밑에 마법진이 써지고 둘레에서 빛줄기가 솟는다. 표적에 떨어지는 기술(strike)은 작은 시전 마법진만
+func _on_skill_charging(skill_id: String, lead: float) -> void:
+	var hero := get_tree().get_first_node_in_group("players") as Player
+	if hero == null or not SKILL_FX.CAST.has(skill_id):
+		return
+	var spec: Array = SKILL_FX.CAST[skill_id]
+	var def: Dictionary = GameDB.skills.get(skill_id, {})
+	var radius := float(def.get("radius", 0.0))
+	var size := 1.85 if str(def.get("effect", "")) == "strike" else (radius if radius > 0.0 else float(spec[3]))
+	if SkillRunner.resonant_in(get_tree(), skill_id):
+		size *= float(GameDB.bal("hero_skills.resonance.reach", 1.0))
+	skill_fx.charge(skill_id, hero, size, lead)
+	plasma.halo(hero.global_position, size, spec[1], lead + 0.3, hero)
+
+
+## 둘레 사격: 흩어져 나가는 탄마다 불꽃 꼬리가 따라간다
+func _on_volley(skill_id: String, origin: Vector3, count: int, gap: float, speed: float, reach: float) -> void:
+	plasma.volley(origin, count, gap, speed, reach, SKILL_FX.STYLE.color_of(skill_id) if SKILL_FX.CAST.has(skill_id) else HIT_TEXT_COLOR)
+
+
+## 마무리 일격이 나가는 순간: 무기 끝에서 표적까지 기운의 칼날 (근접) 또는 꼬리를 끄는 불덩이 (지팡이 · 완드)
+func _on_finisher_fired(from: Vector3, to: Vector3, sec: float, hue: Color, melee: bool) -> void:
+	plasma.finisher(from, to, sec, hue, melee)
+
+
+## 용사의 탄이 닿은 자리마다 불혀와 불티. 마무리 일격(power > 1)이면 날아간 방향으로 화면이 살짝 밀린다
+func _on_blow(at: Vector3, direction: Vector3, hue: Color, power: float, tip := Vector3.INF) -> void:
+	plasma.hit(at, direction, hue, power, tip)
+	var heavy := power > 1.0
+	var axis := _axis(direction)
+	skill_fx.shock(at, hue, axis, 1.45 if heavy else 0.96, 0.30 if heavy else 0.21)
+	if heavy:
+		skill_fx.flash(at, hue, 1.12)
+		if _heavy_this_frame:
+			return
+		_heavy_this_frame = true
+	elif _punch_cooldown > 0.0:
+		return
+	_punch_cooldown = 0.075
+	var shake: Dictionary = _cfg.get("shake", {})
+	kick.add(float(shake.get("finisher", 0.0)) if heavy else 0.14, axis)
+
+
+func reflect(at: Vector3, hue: Color, axis: Vector2) -> void:
+	skill_fx.flash(at, hue, 1.86)
+	skill_fx.shock(at, hue, axis, 2.28, 0.35)
+	kick.add(0.57, axis)
+
+
+func _axis(direction: Vector3) -> Vector2:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector2(direction.x, -direction.z)
+	return Vector2(direction.dot(cam.global_basis.x), direction.dot(cam.global_basis.y))
+
+
+## 화면 위쪽 (월드). 카메라를 향한 효과를 그림의 가슴 높이에 놓는다
+func _screen_up() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	return cam.global_basis.y if cam != null else Vector3.UP
+
+
+func _show_text(text: String, from: Vector3, color: Color, font: int, pop: float, boss := false) -> void:
 	if _texts.is_empty():
 		return
 	var i := _next_text % _texts.size()
@@ -240,16 +416,38 @@ func _show_text(text: String, from: Vector3, color: Color, font: int, pop: float
 	label.reset_size()
 	label.pivot_offset = label.size * 0.5
 	var rise := float(_cfg.get("text_rise", 1.1)) * unit
-	var protected: Array[Rect2] = [_player_bounds(cam), _stone_bounds(cam)]
+	var protected := _protected_bounds(cam)
 	var span := label.size * maxf(1.0, pop)
 	var path: Array[Rect2] = []
 	for zone: Rect2 in protected:
 		if zone.has_area():
 			path.append(zone.grow_side(SIDE_BOTTOM, rise))
-	var offset := _open_slot(anchor, span, i, path)
+	var offset := Vector2.ZERO
+	if boss and cam != null and is_instance_valid(raid_dragon):
+		var feet := cam.unproject_position(raid_dragon.global_position)
+		path.append(Rect2(feet - Vector2(3.2, 8.0) * unit, Vector2(6.4, 8.0) * unit))
+	if is_instance_valid(raid_dragon) or get_viewport().get_visible_rect().grow(32.0).has_point(anchor):
+		for j: int in _text_runs.size():
+			if j != i and _texts[j].visible and _text_runs[j].has("track"):
+				var track: Rect2 = _text_runs[j].track
+				path.append(track.grow_side(SIDE_BOTTOM, rise))
+		offset = _text_slot(anchor, span, rise, path, boss)
 	_text_runs[i] = { "t": 0.0, "life": float(_cfg.get("text_sec", 0.7)), "from": from,
-			"offset": offset, "rise": rise, "pop": pop }
+			"offset": offset, "rise": rise, "pop": pop, "boss": boss }
 	_place_text(i, cam, 0.0, protected)
+
+
+func _protected_bounds(cam: Camera3D) -> Array[Rect2]:
+	var zones: Array[Rect2] = [_player_bounds(cam), _stone_bounds(cam)]
+	if is_instance_valid(raid_dragon) and cam != null and raid_dragon.is_visible_in_tree() and not cam.is_position_behind(raid_dragon.global_position):
+		var face := raid_dragon.head_point()
+		var head := cam.unproject_position(face)
+		var jaw := cam.unproject_position(raid_dragon.mouth_point())
+		var chest := cam.unproject_position(raid_dragon.heart_point())
+		var unit := cam.unproject_position(face + cam.global_basis.x).distance_to(head)
+		var margin := Vector2(1.72, 1.35) * unit
+		zones.append(Rect2(head - margin, margin * 2.0).expand(jaw + Vector2.DOWN * unit).expand(chest + Vector2.DOWN * unit))
+	return zones
 
 
 func _player_bounds(cam: Camera3D) -> Rect2:
@@ -287,52 +485,74 @@ func _clear_path(box: Rect2, direction: Vector2, protected: Array[Rect2]) -> Rec
 				continue
 			if direction.x > 0.0:
 				box.position.x = zone.end.x
-			elif direction.x < 0.0:
-				box.position.x = zone.position.x - box.size.x
 			else:
-				box.position.y = zone.position.y - box.size.y
+				box.position.x = zone.position.x - box.size.x
 		if box.position == start:
 			break
 	return box
 
 
-## 뜨는 순간 한 번만 빈자리를 정한다. 위로 떠오르는 동안 옆자리로 튀지 않는다.
-func _open_slot(anchor: Vector2, span: Vector2, skip: int, protected: Array[Rect2]) -> Vector2:
-	var area := get_viewport().get_visible_rect()
-	var bounds := Rect2(anchor - span * 0.5, span).grow(4.0)
-	if not area.grow(32.0).has_point(anchor):
-		return Vector2.ZERO
-	var best := Vector2.ZERO
+## 같은 프레임의 공격도 숫자가 사라질 때까지 지나갈 영역을 예약한다.
+func _text_slot(anchor: Vector2, span: Vector2, rise: float, path: Array[Rect2], boss: bool) -> Vector2:
+	var area := get_viewport().get_visible_rect().grow(-6.0)
+	var box := Rect2(anchor - span * 0.5, span).grow(7.0)
 	var least := INF
-	for direction: Vector2 in LABEL_OFFSETS:
-		var offset := direction * bounds.size.max(Vector2(41, 32))
-		var box := _clear_path(Rect2(bounds.position + offset, bounds.size), direction, protected)
-		offset = box.position - bounds.position
-		var cost := box.get_area() - area.intersection(box).get_area() + offset.length_squared() * 0.04
-		for j: int in _text_runs.size():
-			if j == skip or _text_runs[j].is_empty() or not _texts[j].visible:
-				continue
-			var other: Rect2 = _text_runs[j]["bounds"]
-			cost += box.intersection(other).get_area()
-		if cost < least:
-			best = offset
-			least = cost
-		if cost <= 0.0:
+	var best := Vector2.ZERO
+	for row: int in TEXT_ROWS:
+		var origin := box.position + Vector2.DOWN * row * (box.size.y + rise * 0.70)
+		if boss and (row > 0 or (row < 0 and origin.y - rise < 190.0)):
+			continue
+		for dir: Vector2 in [Vector2.LEFT, Vector2.RIGHT]:
+			var slot := _clear_path(Rect2(origin, box.size), dir, path)
+			var offset := slot.position - box.position
+			var travel := slot.grow_side(SIDE_TOP, rise)
+			var overflow := travel.get_area() - area.intersection(travel).get_area()
+			var cost := offset.length_squared() + 500.0 * overflow
+			if cost < least:
+				best = offset
+				least = cost
+				if cost <= 0.01:
+					return best
+		if absf(origin.y - box.position.y) > best.length() and least < 100000.0:
 			break
 	return best
 
 
-func _on_player_hp(current: float, maximum: float) -> void:
-	var loss := _last_hp - current if is_equal_approx(_last_max, maximum) else 0.0
-	_last_hp = current
-	_last_max = maximum
-	if loss <= 0.0:
-		return
+func _on_player_hurt(hero: Player, loss: float, push: Vector3) -> void:
 	_hurt = HURT_SEC
-	var hero := get_tree().get_first_node_in_group("players") as Player
-	if hero != null and bool(Profile.setting("damage_numbers")):
-		var at := hero.head_bar_point(0.0) + Vector3.RIGHT * 1.36
+	var axis := _axis(push)
+	_incoming = Vector2(-axis.x, axis.y).normalized() if axis.length_squared() > 0.001 else Vector2.RIGHT
+	kick.add(float((_cfg.get("shake", {}) as Dictionary).get("hurt", 0.0)), axis)
+	var chest := hero.global_position + _screen_up() * 0.95
+	skill_fx.flash(chest, HURT_COLOR, 0.88)
+	skill_fx.shock(chest, HURT_COLOR, axis, 1.24, 0.24)
+	if bool(Profile.setting("damage_numbers")):
+		var left := _incoming.x > 0.0
+		if is_instance_valid(raid_dragon):
+			left = hero.global_position.x > raid_dragon.global_position.x
+		var at := hero.head_bar_point(0.0) + Vector3.RIGHT * (-1.36 if left else 1.36)
 		_show_text("-%d" % maxi(1, roundi(loss)), at, HURT_COLOR, int(_cfg.get("hit_font", 40)), float(_cfg.get("hit_pop", 1.3)))
+
+
+## 공격이 들어온 쪽에서 번지는 파편. 얼굴과 머리 위 체력 막대를 비운다.
+func _hurt_shards(center: Vector2, length_px: float) -> void:
+	var t := 1.0 - _hurt / HURT_SEC
+	var light := 1.0 - smoothstep(0.15, 0.98, t)
+	if light < 0.08:
+		return
+	var out := t * (2.0 - t)
+	for i: int in 7:
+		var angle := (i - 3) * 0.37 + 0.11 * sin(i * 2.47)
+		var dir := _incoming.rotated(angle)
+		var seed := fposmod(float(i) * 0.618 + 0.33, 1.0)
+		var radius := length_px * (0.24 + (0.32 + seed * 0.28) * out)
+		var tip := center + dir * radius + Vector2.DOWN * length_px * (0.08 + 0.15 * t * t)
+		var extent := (0.07 + 0.16 * seed) * length_px * light
+		var base := tip - dir * extent
+		var mid := tip.lerp(base, 0.62)
+		var side := dir.orthogonal() * (0.012 + 0.02 * seed) * length_px * light
+		_overlay.draw_colored_polygon(PackedVector2Array([base, mid - side, tip, mid + side]), Color(HURT_COLOR, light))
+		_overlay.draw_line(mid, tip, Color(HIT_TEXT_COLOR, light), 1.6, true)
 
 
 ## 한꺼번에 맞아도 한 화면에 그릴 수 있는 막대만 표시한다. 용사와 수호석의 보석은 비워 둔다.
@@ -348,12 +568,7 @@ func _draw_marks() -> void:
 		used.append(_player_bounds(cam))
 		if _hurt > 0.0:
 			var feet := cam.unproject_position(hero.global_position)
-			var center := feet.lerp(head, 0.45)
-			var t := 1.0 - _hurt / HURT_SEC
-			var radius := head.distance_to(feet) * (0.44 + 0.19 * t)
-			for angle: float in [0.0, PI]:
-				_overlay.draw_arc(center, radius, angle - 0.88, angle + 0.88, 13, Color(HURT_COLOR, 1.0 - t), 6.0 * (1.0 - t) + 1.0, true)
-				_overlay.draw_arc(center, radius - 3.0, angle - 0.64, angle + 0.64, 10, Color(HIT_TEXT_COLOR, 1.0 - t), 2.0, true)
+			_hurt_shards(feet.lerp(head, 0.40), head.distance_to(feet))
 	var viewport := get_viewport().get_visible_rect()
 	for monster: Monster in get_tree().get_nodes_in_group(Monster.WOUNDED_GROUP):
 		if used.size() >= MAX_BARS:

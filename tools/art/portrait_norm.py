@@ -40,7 +40,9 @@ def cutout(path: Path) -> Image.Image:
 		from gen_ui import despill_edge
 		im = despill_edge(chroma_key(im))
 	box = im.getbbox()
-	return im.crop(box) if box else im
+	out = im.crop(box) if box else im
+	out.info["box"] = box or (0, 0, im.width, im.height)
+	return out
 
 
 def measure(im: Image.Image) -> dict | None:
@@ -117,6 +119,11 @@ def placement(cid: str, std: dict) -> tuple | None:
 		return None
 	im = cutout(src)
 	m = measure(im)
+	# 눈이 밝아(호박색 눈동자) 머리카락을 눈으로 잡는 그림: standard.json "eyes" 에 원본 픽셀의 두 눈 가운데 [x, y]
+	fix = std.get("eyes", {}).get(cid)
+	if fix is not None and m is not None:
+		box = im.info["box"]
+		m["face_x"], m["face_y"] = float(fix[0]) - box[0], float(fix[1]) - box[1]
 	if m is None:
 		return None
 	cw, _ = std["canvas"]

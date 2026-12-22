@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/holy_wand.png-4e93fb6ba74c039bd6b670398ce52c5
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

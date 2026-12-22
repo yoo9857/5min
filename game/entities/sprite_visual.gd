@@ -30,7 +30,7 @@ static func create(id: String, world_height: float) -> SpriteVisual:
 	v.offset = Vector2(0, float(data["frame_h"]) * 0.5)
 	v.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	v.shaded = false
-	v.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	v.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	v.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	v.grade = world_grade()
 	v.pull = maxf(0.0, float(GameDB.bal("visual.billboard_pull", 0.0)))
@@ -56,14 +56,26 @@ func set_tint(c: Color) -> void:
 	modulate = Color(c.r * grade.r, c.g * grade.g, c.b * grade.b, modulate.a)
 
 
+## 평소에는 알파 컷(DISCARD)으로 그려 깊이를 쓴다 → 뒤에 선 용사 · 몬스터를 제대로 가린다. Mobile 렌더러에서는 OPAQUE_PREPASS 가
+## 깊이를 쓰지 않아 우선순위가 높은 용사가 앞의 몬스터 위에 그려졌다 (2026-12-17). 흐려지는 동안(나타남 · 사라짐)만 반투명으로 섞는다
 func set_alpha(a: float) -> void:
 	modulate.a = a
+	var mode := SpriteBase3D.ALPHA_CUT_DISCARD if a >= 0.999 else SpriteBase3D.ALPHA_CUT_DISABLED
+	if alpha_cut != mode:
+		alpha_cut = mode
 
 
 ## 그림이 바뀌었을 때 (개발용 자동 갱신) 다음 생성부터 새로 읽게
 static func clear_cache() -> void:
 	_cache.clear()
 	_recent_bodies.clear()
+
+
+## 전장을 옮길 때 이전 마물 시트를 전역 캐시에 쌓지 않는다. 사용 중인 노드의 참조는 유지한다.
+static func keep_monster_art(active: Array[String]) -> void:
+	for id: String in _cache.keys():
+		if (id.begins_with("frost/") or GameDB.monsters.has(id)) and not id in active:
+			_cache.erase(id)
 
 
 ## 손 위치만 다른 연속 자세는 같은 칸을 공유한다. 다른 칸은 한 텍스처의 독립된 영역이다.
@@ -175,6 +187,15 @@ func anim_length(anim: StringName) -> float:
 	for i: int in sprite_frames.get_frame_count(anim):
 		total += sprite_frames.get_frame_duration(anim, i)
 	return total / maxf(0.01, sprite_frames.get_animation_speed(anim))
+
+
+func reset_pose(anim: StringName) -> void:
+	_once_t = 0.0
+	speed_scale = 1.0
+	_base_anim = anim
+	flip_h = false
+	stop()
+	play(anim)
 
 
 func play_once(anim: StringName, sec: float) -> void:

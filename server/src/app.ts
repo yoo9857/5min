@@ -3,13 +3,18 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { registerAccount } from "./account.ts";
+import { offerAdBonus, registerAdReward } from "./ad_reward.ts";
 import { registerAdmin } from "./admin.ts";
+import { registerCoupon } from "./coupon.ts";
 import { registerWebLogin, type WebLoginOptions } from "./web_login.ts";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { bal, itemExists, nextStage, openEvents, shopItems, shopPerks, shopTickets, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
 import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
+import { raidOperation, startRaid, reportRaid } from "./raid.ts";
+import { nicknameBanned, recordEndless, registerRanking, submitScore } from "./ranking.ts";
+import { registerRankingRewards } from "./ranking_rewards.ts";
 import * as enhance from "./rules/enhance.ts";
 import * as gacha from "./rules/gacha.ts";
 import {
@@ -124,6 +129,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		const who = await auth(req);
 		const b = body(req);
 		const requestId = text(b, "request_id", ID_PATTERN);
+		const raid = op === "boss.start" || (op === "battle.report" && b.mode === "boss");
+		if (raid) op = raidOperation(op, b);
 		const out = await db.tx(async (q) => {
 			const fresh = await q.query(
 				"INSERT INTO requests (player_id, request_id, op) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING request_id",
@@ -135,6 +142,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 					[who.playerId, requestId],
 				);
 				if (prior.rows[0]?.op !== op || prior.rows[0].response === null) throw new ApiError(409, "request_reused");
+				// 판 영수증은 그대로, 지갑과 오늘 수령 상태는 재시도 시점 기준으로 돌려준다.
+				if (raid) {
+					await lockPlayer(q, who.playerId);
+					return { ...prior.rows[0].response, state: await loadState(q, who.playerId, serverDay(data, now()), now()), replayed: true };
+				}
 				return { ...prior.rows[0].response, replayed: true };
 			}
 			await lockPlayer(q, who.playerId);
@@ -173,6 +185,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	});
 	registerWebLogin(app, { db, data, now, auth }, opts.webLogin ?? { clientSecret: "", publicUrl: "" });
 	registerAdmin(app, { db, data, now, adminKey: opts.adminKey ?? "", sameSecret });
+	registerCoupon(app, { db, data, now, adminKey: opts.adminKey ?? "", sameSecret, mutate });
+	registerAdReward(app, { data, now, serverDay: (at) => serverDay(data, at), mutate });
+	registerRanking(app, { db, data, now, adminKey: opts.adminKey ?? "", sameSecret, auth });
+	registerRankingRewards(app, { db, data, now, adminKey: opts.adminKey ?? "", sameSecret });
 
 	// 게스트 로그인: 기기 id 로 계정을 찾거나 만들고 새 토큰을 준다
 	app.post("/v1/auth/device", async (req, reply) => {
@@ -415,19 +431,30 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	);
 
 	// 전투 시작: 서버 시각을 적어 둔다 (보고 때 "실제로 그만큼 시간이 지났나" 를 본다)
-	app.post("/v1/battle/start", async (req) => {
-		const who = await auth(req);
+	app.post("/v1/battle/start", async (req, reply) => {
 		const b = body(req);
-		const mode = b.mode === "endless" ? "endless" : "story";
+		if (b.mode === "boss") {
+			return mutate(req, reply, "boss.start", async (q, who, input) => {
+				const started = now();
+				return startRaid(q, data, who.playerId, input, started, serverDay(data, started), owns);
+			});
+		}
+		const who = await auth(req);
+		const mode = b.mode === undefined ? "story" : b.mode;
+		if (mode !== "story" && mode !== "endless") throw new ApiError(400, "bad_request", "mode");
 		const stageId = mode === "endless" ? "" : typeof b.stage_id === "string" ? b.stage_id : "";
 		if (stageId !== "" && data.stages[stageId] === undefined) throw new ApiError(400, "bad_request", "stage_id");
 		if (!(await stageOpen(db, who.playerId, stageId))) throw new ApiError(409, "locked");
 		if (mode === "endless" && !(await endlessOpen(db, who.playerId))) throw new ApiError(409, "locked");
-		const { rows } = await db.query<{ id: string }>("INSERT INTO battles (player_id, stage_id, mode, started_at) VALUES ($1, $2, $3, $4) RETURNING id", [
+		// 랭킹 줄에 보일 용사: 무한 모드만, 가진 용사일 때만 (아니면 빈칸 — 판은 그대로 시작)
+		const hero = mode === "endless" && typeof b.class_id === "string" && Object.hasOwn(data.classes, b.class_id) ? b.class_id : "";
+		const classId = hero !== "" && owns((await inventoryRow(db, who.playerId, "character", hero)).count, "character", hero) ? hero : "";
+		const { rows } = await db.query<{ id: string }>("INSERT INTO battles (player_id, stage_id, mode, started_at, class_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [
 			who.playerId,
 			stageId,
 			mode,
 			now(),
+			classId,
 		]);
 		return { battle_id: rows[0].id };
 	});
@@ -435,8 +462,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	// 전투 결과: 말이 되는지 보고 별 · 첫 클리어 보상 · 번 코인 · 기록 · 랭킹을 적는다
 	app.post("/v1/battle/report", (req, reply) =>
 		mutate(req, reply, "battle.report", async (q, who, b) => {
-			const battleId = text(b, "battle_id", /^[0-9a-f-]{36}$/);
-			const kind = (await q.query<{ mode: string }>("SELECT mode FROM battles WHERE id = $1 AND player_id = $2", [battleId, who.playerId])).rows[0]?.mode ?? "story";
+			const battleId = text(b, "battle_id", /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+			const kind = (await q.query<{ mode: string }>("SELECT mode FROM battles WHERE id = $1 AND player_id = $2", [battleId, who.playerId])).rows[0]?.mode;
+			if (!kind) throw new ApiError(404, "not_found");
+			if (b.mode !== undefined && b.mode !== kind) throw new ApiError(400, "bad_request", "mode");
+			if (kind === "boss") return reportRaid(q, who.playerId, battleId, b, now());
 			const endlessRun = kind === "endless";
 			const duration = Number(bal(data, "battle_duration_sec", 300));
 			const survived = num(b, "survived_sec", 0, endlessRun ? ENDLESS_MAX_SEC : duration + 1);
@@ -445,8 +475,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			const ratio = num(b, "circle_ratio", 0, 1);
 			const victory = b.victory === true;
 			const battle = (
-				await q.query<{ stage_id: string; started_at: Date; reported_at: Date | null }>(
-					"SELECT stage_id, started_at, reported_at FROM battles WHERE id = $1 AND player_id = $2 FOR UPDATE",
+				await q.query<{ stage_id: string; started_at: Date; reported_at: Date | null; class_id: string }>(
+					"SELECT stage_id, started_at, reported_at, class_id FROM battles WHERE id = $1 AND player_id = $2 FOR UPDATE",
 					[battleId, who.playerId],
 				)
 			).rows[0];
@@ -498,15 +528,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				);
 				out.ring = reached;
 				out.new_record = survived > Number(before?.best_sec ?? 0);
-				await q.query(
-					`INSERT INTO rankings (board, player_id, score, updated_at) VALUES ('endless_best', $1, $2, $3)
-					 ON CONFLICT (board, player_id) DO UPDATE SET score = $2, updated_at = $3 WHERE rankings.score < $2`,
-					[who.playerId, survived, now()],
-				);
+				await recordEndless(q, data, who.playerId, battle, survived, kills, now());
 			}
 			await addCurrency(q, who.playerId, gold, 0, "battle", battleId);
 			await updateRankings(q, who.playerId);
 			const today = serverDay(data, now());
+			const adOffer = await offerAdBonus(q, data, who.playerId, battleId, gold + Number(out.reward), today, random());
+			if (adOffer !== null) out.ad_offer = adOffer;
 			for (const [event, amount] of [
 				["battle", 1],
 				["win", victory ? 1 : 0],
@@ -694,6 +722,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		if (b.nickname !== undefined) {
 			const name = typeof b.nickname === "string" ? b.nickname.trim() : "";
 			if ([...name].length > max || /[\u0000-\u001f\u007f]/.test(name)) throw new ApiError(400, "bad_request", "nickname");
+			// 랭킹 · 친구 초대에서 다른 사람에게 보이는 이름이다 (balance.json nickname)
+			if (nicknameBanned(data, name)) throw new ApiError(400, "nickname_banned");
 			await db.query("UPDATE players SET nickname = $2 WHERE id = $1", [who.playerId, name]);
 		}
 		if (b.loadout !== undefined) {
@@ -724,34 +754,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return { deleted: true };
 	});
 
-	// 랭킹: 위에서 limit 명 + 내 순위
-	app.get("/v1/ranking", async (req) => {
-		const who = await auth(req);
-		const query = req.query as Row;
-		const board = String(query.board ?? "");
-		if (!RANK_BOARDS.includes(board)) throw new ApiError(400, "bad_request", "board");
-		const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
-		const top = await db.query<{ player_id: string; nickname: string; score: number }>(
-			`SELECT r.player_id, p.nickname, r.score FROM rankings r JOIN players p ON p.id = r.player_id
-			 WHERE r.board = $1 ORDER BY r.score DESC, r.updated_at ASC LIMIT $2`,
-			[board, limit],
-		);
-		const mine = (await db.query<{ score: number; updated_at: Date }>("SELECT score, updated_at FROM rankings WHERE board = $1 AND player_id = $2", [board, who.playerId]))
-			.rows[0];
-		let me: Row | null = null;
-		if (mine !== undefined) {
-			const ahead = await db.query<{ n: number }>(
-				"SELECT count(*)::int AS n FROM rankings WHERE board = $1 AND (score > $2 OR (score = $2 AND updated_at < $3))",
-				[board, mine.score, mine.updated_at],
-			);
-			me = { rank: Number(ahead.rows[0].n) + 1, score: Number(mine.score) };
-		}
-		return {
-			board,
-			top: top.rows.map((r, i) => ({ rank: i + 1, nickname: r.nickname, score: Number(r.score), me: r.player_id === who.playerId })),
-			me,
-		};
-	});
+	// 랭킹 읽기 · 운영자 숨기기는 ranking.ts (registerRanking)
 
 	/** 열린 스테이지: 이야기의 첫 스테이지거나 바로 앞을 깼을 때 (Profile.stage_open 과 같다). "" = 이야기 밖 판 */
 	async function stageOpen(q: Queryable, playerId: string, stageId: string): Promise<boolean> {
@@ -769,26 +772,14 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return stage === "" || (await q.query("SELECT 1 FROM story_stars WHERE player_id = $1 AND stage_id = $2", [playerId, stage])).rows.length > 0;
 	}
 
+	/** 이야기 별 판: 합친 별이 늘었을 때만 (점수만, 같은 별이면 먼저 모은 사람이 앞) */
 	async function updateRankings(q: Queryable, playerId: string): Promise<void> {
-		const stars = (await q.query<{ n: number }>("SELECT COALESCE(sum(stars), 0)::int AS n FROM story_stars WHERE player_id = $1", [playerId])).rows[0].n;
-		const best = (await q.query<{ best_sec: number }>("SELECT best_sec FROM stats WHERE player_id = $1", [playerId])).rows[0]?.best_sec ?? 0;
-		for (const [board, score] of [
-			["stars", Number(stars)],
-			["survival", Number(best)],
-		] as const) {
-			if (score <= 0) continue;
-			await q.query(
-				`INSERT INTO rankings (board, player_id, score, updated_at) VALUES ($1, $2, $3, $4)
-				 ON CONFLICT (board, player_id) DO UPDATE SET score = $3, updated_at = $4 WHERE rankings.score < $3`,
-				[board, playerId, score, now()],
-			);
-		}
+		const stars = Number((await q.query<{ n: number }>("SELECT COALESCE(sum(stars), 0)::int AS n FROM story_stars WHERE player_id = $1", [playerId])).rows[0].n);
+		if (stars > 0) await submitScore(q, "stars", playerId, stars, 0, "", now());
 	}
 
 	return app;
 }
-
-export const RANK_BOARDS = ["stars", "survival", "endless_best"];
 
 /** 무한 모드 한 판의 최대 (8시간 — 그보다 긴 보고는 받지 않는다) */
 const ENDLESS_MAX_SEC = 8 * 3600;

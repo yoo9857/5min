@@ -1,4 +1,4 @@
-## 용사 초상화 안에서만 재생하는 강화 결과. 입력과 소개, 능력치 비교를 가리지 않는다.
+## 용사 초상화나 무기 전시대 안에서만 재생하는 강화 결과.
 extends Control
 
 const Glyph := preload("res://game/app/pages/collection_glyph.gd")
@@ -8,6 +8,7 @@ const GOLD := Color("ffdc79")
 const TOP := Rect2(0, 0, 1, 0)
 const HOLD := 1.85
 
+var bottom_inset := 68.0
 var _frame: StyleBox
 var _panel: Control
 var _title: Label
@@ -24,7 +25,7 @@ func _ready() -> void:
 	_frame = UiTheme.skin_or("chip", UiTheme.box(Color("111939"), GOLD, 2, 0, 16))
 	_panel = Control.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(self, _panel, 8, -168, -20, -68, Rect2(0, 1, 1, 0))
+	ShopSkin.place(self, _panel, 8, -bottom_inset - 100, -20, -bottom_inset, Rect2(0, 1, 1, 0))
 	_title = _line(29, GOLD, 9, 51)
 	_gains = HBoxContainer.new()
 	_gains.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -57,8 +58,11 @@ func _line(px: int, tone: Color, top: float, bottom: float) -> Label:
 	return label
 
 
+## 무기 강화는 공격력만 오른다. 체력 아이콘·수치와 간격을 함께 숨긴다.
 func success(level: int, health: String, attack: String, skill: String) -> void:
 	_success = true
+	for i: int in 3:
+		(_gains.get_child(i) as Control).visible = not health.is_empty()
 	_title.text = T.t("enhance.done", [level])
 	_title.add_theme_color_override("font_color", GOLD)
 	_values[0].text = T.t("collection.health") + " " + health

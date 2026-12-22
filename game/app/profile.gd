@@ -4,12 +4,13 @@
 extends Node
 
 const TAG := "Profile"
+const RaidRules := preload("res://game/net/raid_rules.gd")
 const PATH := "user://profile.json"
 const VERSION := 1
 ## 닉네임 최대 글자 수
 const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "smooth_fps": true, "damage_numbers": true, "battle_speed_x2": true, "dev_mode": true, "terms_agreed": "" },
+	"settings": { "volume": 0.8, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "" },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
 	"wallet": { "coins": 0, "gems": 0 },
@@ -21,12 +22,14 @@ const DEFAULTS := {
 	"mail": { "items": [], "next_id": 1, "welcomed": false },
 	"mail_unclaimed": 0,
 	"endless": { "best_sec": 0.0, "best_ring": 0, "plays": 0 },
+	"raid": {},
 	"heroes": {},
 	"hero_deck": [],
 	"weapons": {},
 	"story": { "stars": {}, "stage": "" },
 	"paid": [],
 	"presets": {},
+	"tower_discoveries": {},
 	"gacha": { "owned": {}, "pity": {}, "free": {}, "tickets": {} },
 	"enhance": { "levels": {}, "spent": {} },
 }
@@ -34,11 +37,9 @@ const DEFAULTS := {
 const CURRENCIES: Array[String] = ["coins", "gems"]
 ## 진동 길이 (ms) — 용사가 맞았을 때
 const HIT_VIBRATE_MS := 40
-## 화면 주사율 제한: 부드럽게 / 배터리 아끼기
-const FPS_SMOOTH := 60
-const FPS_SAVER := 30
 ## 히어로 타워마다 저장해 두는 조립 세트 수
-const PRESETS := 3
+const TowerRecord := preload("res://game/app/tower_record.gd")
+const PRESETS := TowerRecord.PRESETS
 
 signal currency_changed(key: String, amount: int)
 ## 서버가 보낸 상태로 지갑 · 보유 · 진행이 바뀌었다 (Backend http 모드) — 화면이 다시 그린다
@@ -61,6 +62,7 @@ func _ready() -> void:
 func open(path: String) -> void:
 	store = SaveStore.new(path, VERSION, DEFAULTS, {})
 	data = store.load_data()
+	FrameRate.carry_old(data["settings"])
 	recovered_notice = ""
 	if store.last_error != "":
 		GameLog.warn(TAG, "세이브 문제 → %s 에서 시작: %s" % [store.last_source, store.last_error])
@@ -223,9 +225,13 @@ func nickname() -> String:
 	return name_text if name_text != "" else T.t("profile.default_name")
 
 
-func set_nickname(name_text: String) -> void:
+func set_nickname(name_text: String) -> bool:
+	var previous := str(data.get("nickname", ""))
 	data["nickname"] = name_text.strip_edges().left(NICKNAME_MAX)
-	save_now()
+	if save_now():
+		return true
+	data["nickname"] = previous
+	return false
 
 
 func selected_class() -> String:
@@ -395,54 +401,44 @@ func hero_parts(hero_id: String) -> Dictionary:
 	return out
 
 
-## 조립 세트: 히어로 타워마다 조립을 PRESETS 벌 저장해 두고 바꿔 쓴다. 늘 "지금 고른 세트"를 고치는 것 — 부품을 끼우면 그 세트에 들어간다
 func preset_index(hero_id: String) -> int:
-	return clampi(int((_presets(hero_id)).get("active", 0)), 0, PRESETS - 1)
+	return TowerRecord.preset_index(data,hero_id)
 
 
-## 다른 세트로 바꾼다: 지금 조립을 지금 세트에 적어 두고, 고른 세트의 조립을 끼운다 (비어 있던 세트는 지금 조립으로 시작). 바뀌었으면 true
 func select_preset(hero_id: String, index: int) -> bool:
-	if not GameDB.hero_towers.has(hero_id) or index < 0 or index >= PRESETS or index == preset_index(hero_id):
+	if not TowerRecord.select_preset(data,hero_id,index,hero_parts):
 		return false
-	var book := _presets(hero_id)
-	var sets: Array = book["sets"]
-	sets[preset_index(hero_id)] = hero_parts(hero_id)
-	var saved: Variant = sets[index]
-	if saved is Dictionary and not (saved as Dictionary).is_empty():
-		(data["heroes"] as Dictionary)[hero_id] = (saved as Dictionary).duplicate()
-	book["active"] = index
-	sets[index] = hero_parts(hero_id)
 	save_now()
 	return true
 
 
-func _presets(hero_id: String) -> Dictionary:
-	if not (data.get("presets") is Dictionary):
-		data["presets"] = {}
-	var all: Dictionary = data["presets"]
-	if not (all.get(hero_id) is Dictionary):
-		all[hero_id] = { "active": 0, "sets": [] }
-	var book: Dictionary = all[hero_id]
-	if not (book.get("sets") is Array):
-		book["sets"] = []
-	while (book["sets"] as Array).size() < PRESETS:
-		(book["sets"] as Array).append({})
-	return book
-
-
-## 부위가 맞는 부품만 끼운다. 바뀌었으면 저장하고 true.
 func equip_part(hero_id: String, slot: String, part_id: String) -> bool:
-	var part: Dictionary = GameDB.tower_parts.get(part_id, {})
-	if not GameDB.hero_towers.has(hero_id) or str(part.get("slot", "")) != slot or not has("part", part_id):
-		GameLog.warn(TAG, "장착 거부: %s 의 %s 칸에 '%s'" % [hero_id, slot, part_id])
+	if not TowerCraft.SLOTS.has(slot):
 		return false
 	var parts := hero_parts(hero_id)
-	if parts[slot] == part_id:
-		return false
 	parts[slot] = part_id
-	(data["heroes"] as Dictionary)[hero_id] = parts
+	return equip_tower(hero_id,parts)
+
+
+func equip_tower(hero_id: String, parts: Dictionary) -> bool:
+	if parts == hero_parts(hero_id) or not TowerRecord.equip(data,hero_id,parts,has):
+		return false
 	save_now()
 	return true
+
+
+func equip_recipe(hero_id: String, recipe_id: String) -> bool:
+	var parts := TowerRecord.recall(data,hero_parts(hero_id),recipe_id)
+	return not parts.is_empty() and equip_tower(hero_id,parts)
+
+
+func recipe_known(id: String) -> bool:
+	return TowerRecord.recipe_known(data,id)
+
+
+func import_tower_discoveries(hero_id: String) -> void:
+	if TowerRecord.import_saved(data,hero_id,hero_parts(hero_id)):
+		save_now()
 
 
 ## 출전 덱의 히어로 타워 (없는 것은 빼고 deck.hero_slots 개까지). 비어 있으면 가진 히어로 타워를 앞에서부터.
@@ -534,7 +530,7 @@ func _mark_paid(what: String) -> bool:
 
 func _apply_settings() -> void:
 	TranslationServer.set_locale(language())
-	Engine.max_fps = FPS_SMOOTH if bool(setting("smooth_fps")) else FPS_SAVER
+	Engine.max_fps = FrameRate.cap(str(setting("fps")))
 	var bus := AudioServer.get_bus_index("Master")
 	var vol := clampf(float(setting("volume")), 0.0, 1.0)
 	AudioServer.set_bus_volume_db(bus, linear_to_db(vol) if vol > 0.0 else -80.0)
@@ -792,6 +788,15 @@ func events_claimable() -> bool:
 	return events_open().any(func(id: String) -> bool: return event_claimable(id))
 
 
+## 현재 레이드 규칙 버전에서 승리한 최단 시간. 첫 승리 전은 0.
+func raid_best_ms() -> int:
+	return int(RaidRules.record(data.get("raid", {})).get("best_ms", 0))
+
+
+func raid_reward() -> int:
+	return RaidRules.reward(data.get("raid", {}), RaidRules.today(), GameDB.bal("boss", {}))
+
+
 ## 무한 모드 기록: 가장 오래 버틴 초 · 가장 높은 고리 · 판 수 (이야기의 "가장 오래 버틴 시간"과 따로)
 func endless_best_sec() -> float:
 	return float(_endless().get("best_sec", 0.0))
@@ -961,20 +966,22 @@ func apply_server_state(state: Dictionary) -> void:
 	var server_gacha: Dictionary = state.get("gacha", {}) if state.get("gacha") is Dictionary else {}
 	for key: String in ["owned", "pity", "free", "tickets"]:
 		if server_gacha.get(key) is Dictionary:
-			book[key] = _whole(server_gacha[key]) if key != "free" else (server_gacha[key] as Dictionary).duplicate(true)
+			book[key] = LoadoutSync.whole(server_gacha[key]) if key != "free" else (server_gacha[key] as Dictionary).duplicate(true)
 	if state.get("enhance") is Dictionary:
 		var server_enhance: Dictionary = state["enhance"]
-		data["enhance"] = { "levels": _whole(server_enhance.get("levels", {})), "spent": _whole(server_enhance.get("spent", {})) }
+		data["enhance"] = { "levels": LoadoutSync.whole(server_enhance.get("levels", {})), "spent": LoadoutSync.whole(server_enhance.get("spent", {})) }
 	if state.get("story") is Dictionary:
 		var story := _story()
 		var server_story: Dictionary = state["story"]
-		story["stars"] = _whole(server_story.get("stars", {}))
-		story["chests"] = _whole(server_story.get("chests", {}))
+		story["stars"] = LoadoutSync.whole(server_story.get("stars", {}))
+		story["chests"] = LoadoutSync.whole(server_story.get("chests", {}))
 	if state.get("shop") is Dictionary:
 		var server_shop: Dictionary = state["shop"]
-		data["shop"] = { "bought": _whole(server_shop.get("bought", {})), "perks": (server_shop.get("perks", []) as Array).duplicate() }
+		data["shop"] = { "bought": LoadoutSync.whole(server_shop.get("bought", {})), "perks": (server_shop.get("perks", []) as Array).duplicate() }
 	if state.get("stats") is Dictionary:
 		data["stats"] = (state["stats"] as Dictionary).duplicate(true)
+	if state.get("raid") is Dictionary:
+		data["raid"] = (state["raid"] as Dictionary).duplicate(true)
 	if state.get("endless") is Dictionary:
 		var server_endless: Dictionary = state["endless"]
 		data["endless"] = { "best_sec": float(server_endless.get("best_sec", 0.0)), "best_ring": int(server_endless.get("best_ring", 0)), "plays": int(server_endless.get("plays", 0)) }
@@ -985,38 +992,21 @@ func apply_server_state(state: Dictionary) -> void:
 		for eid: Variant in state["events"]:
 			var server_event: Dictionary = (state["events"] as Dictionary)[eid]
 			var login: Dictionary = server_event.get("login", {}) if server_event.get("login") is Dictionary else {}
-			all[str(eid)] = { "progress": _whole(server_event.get("progress", {})), "claimed": (server_event.get("claimed", []) as Array).map(func(v: Variant) -> String: return str(v)),
+			all[str(eid)] = { "progress": LoadoutSync.whole(server_event.get("progress", {})), "claimed": (server_event.get("claimed", []) as Array).map(func(v: Variant) -> String: return str(v)),
 					"login": { "count": int(login.get("count", 0)), "last_day": str(login.get("last_day", "")) } }
 		data["events"] = all
 	if state.get("daily") is Dictionary:
 		var server_daily: Dictionary = state["daily"]
-		data["daily"] = { "day": str(server_daily.get("day", "")), "progress": _whole(server_daily.get("progress", {})),
-				"claimed": (server_daily.get("claimed", []) as Array).map(func(v: Variant) -> String: return str(v)), "chests": _whole(server_daily.get("chests", [])) }
+		data["daily"] = { "day": str(server_daily.get("day", "")), "progress": LoadoutSync.whole(server_daily.get("progress", {})),
+				"claimed": (server_daily.get("claimed", []) as Array).map(func(v: Variant) -> String: return str(v)), "chests": LoadoutSync.whole(server_daily.get("chests", [])) }
 	if state.get("attendance") is Dictionary:
 		var server_att: Dictionary = state["attendance"]
 		data["attendance"] = { "count": int(server_att.get("count", 0)), "last_day": str(server_att.get("last_day", "")) }
-	if str(state.get("nickname", "")) != "":
+	if state.get("nickname") is String:
 		data["nickname"] = str(state["nickname"])
 	Gacha.server_day = str(state.get("day", ""))
 	save_now()
 	for key: String in CURRENCIES:
 		currency_changed.emit(key, currency(key))
 	server_state_applied.emit()
-
-
-## JSON 숫자는 실수로 온다 → 정수로 (안쪽 사전 · 배열까지). 보유 수 · 단계 · 별 · 상자 번호는 모두 정수
-static func _whole(value: Variant) -> Variant:
-	if value is Dictionary:
-		var out := {}
-		for key: Variant in value:
-			out[key] = _whole((value as Dictionary)[key])
-		return out
-	if value is Array:
-		var list := []
-		for item: Variant in value:
-			list.append(_whole(item))
-		return list
-	if value is float:
-		return int(value)
-	return value
 

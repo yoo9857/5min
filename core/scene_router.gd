@@ -15,6 +15,7 @@ signal progress_changed(ratio: float)
 const OVERLAY_LAYER := 100
 const OVERLAY_COLOR := Color(0.04, 0.03, 0.1)
 const PROGRESS_SHOW_DELAY := 0.15
+const LoadingView := preload("res://core/loading_view.gd")
 
 var busy := false
 var current_path := ""
@@ -37,6 +38,10 @@ var _bar: ProgressBar
 var _tip: Label
 var _status: Label
 var _rng := RandomNumberGenerator.new()
+var _view: LoadingView
+var _screen_min := 0.0
+var _held: Node
+var _resume_mode := Node.PROCESS_MODE_INHERIT
 
 
 func _ready() -> void:
@@ -77,6 +82,17 @@ func _ready() -> void:
 
 
 ## 게임이 부팅 때 한 번 정한다: 실패하면 돌아갈 곳, 페이드·최소 로딩 시간, 팁, 화면 테마
+## PC: F11 · Alt+Enter = 전체 화면 ↔ 창 (어느 장면에서나)
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or not OS.has_feature("pc"):
+		return
+	if key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed):
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		get_viewport().set_input_as_handled()
+
+
 func configure(p_fallback: String, p_fade_sec: float, p_min_loading_sec: float, p_tips: PackedStringArray, theme: Theme = null) -> void:
 	fallback_path = p_fallback
 	fade_sec = maxf(0.0, p_fade_sec)
@@ -84,6 +100,17 @@ func configure(p_fallback: String, p_fade_sec: float, p_min_loading_sec: float, 
 	tips = p_tips
 	if theme != null:
 		_overlay.theme = theme
+
+
+func install_loading(view: LoadingView) -> void:
+	if is_instance_valid(_view):
+		_view.hide()
+		_view.queue_free()
+	_view = view
+	_view.hide()
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.add_child(_view)
+	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## 장면 전환. 끝까지 기다리려면 await. 전환 중이면 false, 대상이 실패해 대체 화면으로 갔어도 false.
@@ -101,21 +128,45 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 	transition_started.emit(path)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_status.visible = false
-	await _fade_to(1.0)
+	_screen_min = min_loading_sec
+	if is_instance_valid(_view):
+		_view.load_ratio = 0.0
+		_view.mounted = false
+		_screen_min = maxf(_screen_min, _view.begin(current_path, path, params))
+		_view.show()
+	if current_path.is_empty() and is_instance_valid(_view):
+		_overlay.modulate.a = 1.0
+		await get_tree().process_frame
+	else:
+		await _fade_to(1.0)
 	get_tree().paused = false
 	var ok := await _load_and_swap(path, params)
 	if not ok:
 		var recovered := false
 		if fallback_path != "" and fallback_path != path:
+			if is_instance_valid(_view):
+				_view.load_ratio = 0.0
+				_view.begin(path, fallback_path, {})
 			recovered = await _load_and_swap(fallback_path, {})
 		if not recovered:
+			if is_instance_valid(_view):
+				_view.finish()
 			_show_status("화면을 불러오지 못했어요.\n앱을 다시 시작해 주세요.\n(%s)" % last_error)
 			busy = false
 			_target = ""
 			_pending = []
 			return false
 	_loading_box.visible = false
+	if is_instance_valid(_view):
+		await get_tree().process_frame
+		_view.mounted = true
+		await get_tree().process_frame
 	await _fade_to(0.0)
+	if is_instance_valid(_held):
+		_held.process_mode = _resume_mode
+	_held = null
+	if is_instance_valid(_view):
+		_view.finish()
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	busy = false
 	_target = ""
@@ -152,10 +203,30 @@ func _load_and_swap(path: String, params: Dictionary) -> bool:
 		return _fail(path, "장면 생성 실패")
 	if scene.has_method("enter"):
 		scene.call("enter", params)
-	var wait := min_loading_sec - (Time.get_ticks_msec() - started) / 1000.0
+	if is_instance_valid(_view):
+		var prepare := _view.prepare(scene)
+		if prepare.is_valid():
+			var job := WorkerThreadPool.add_task(prepare)
+			while not WorkerThreadPool.is_task_completed(job):
+				await get_tree().process_frame
+			WorkerThreadPool.wait_for_task_completion(job)
+	var lead := _view.mount_lead if is_instance_valid(_view) else 0.0
+	var wait := _screen_min - lead - (Time.get_ticks_msec() - started) / 1000.0
 	if wait > 0.0:
 		await get_tree().create_timer(wait, true, false, true).timeout
 	_swap(scene)
+	if is_instance_valid(_view) and _view.suspend_target:
+		_held = scene
+		_resume_mode = scene.process_mode
+		scene.process_mode = Node.PROCESS_MODE_DISABLED
+		while true:
+			await get_tree().process_frame
+			if _view.mount_step(scene):
+				break
+		if lead > 0.0:
+			var rest := _screen_min - (Time.get_ticks_msec() - started) / 1000.0
+			if rest > 0.0:
+				await get_tree().create_timer(rest,true,false,true).timeout
 	current_path = path
 	current_params = params.duplicate(true)
 	return true
@@ -179,7 +250,7 @@ func _load(path: String) -> PackedScene:
 			last_error = "로드 실패 (상태 %d): %s" % [status, path]
 			return null
 		waited += get_process_delta_time()
-		if waited >= PROGRESS_SHOW_DELAY and not _loading_box.visible:
+		if not is_instance_valid(_view) and waited >= PROGRESS_SHOW_DELAY and not _loading_box.visible:
 			_show_loading()
 		_set_progress(float(progress[0]) if not progress.is_empty() else 0.0)
 		await get_tree().process_frame
@@ -225,6 +296,8 @@ func _show_status(text: String) -> void:
 
 func _set_progress(ratio: float) -> void:
 	_bar.value = clampf(ratio, 0.0, 1.0) * 100.0
+	if is_instance_valid(_view):
+		_view.load_ratio = maxf(_view.load_ratio, clampf(ratio, 0.0, 1.0))
 	progress_changed.emit(ratio)
 
 

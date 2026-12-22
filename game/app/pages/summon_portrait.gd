@@ -18,6 +18,7 @@ var id := ""
 
 func _init() -> void:
 	visible = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if _poses.is_empty():
 		_poses = JsonIO.read(POSES).get("data", {})
 	if _surface == null:
@@ -76,7 +77,7 @@ func pose(center: Vector2, span: Vector2, t: float, tint: Color, entrance: float
 	if action_t >= 0.0:
 		var cast := smoothstep(0.43, 0.71, action_t) - smoothstep(0.77, 1.3, action_t)
 		var follow := sin(clampf((action_t - 0.59) * 5.5, 0.0, PI))
-		if id in ["mage", "frost_witch", "warlock", "druid", "priest", "pyromancer"]:
+		if id in ["mage", "frost_witch", "warlock", "druid", "priest", "pyromancer", "bellkeeper", "archivist"]:
 			_lift += 1.55 * cast
 			nod -= 0.065 * cast
 			wind += 1.05 * follow

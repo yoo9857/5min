@@ -76,7 +76,7 @@ func refresh() -> void:
 	var level := Enhance.level(_pool, _item)
 	if collection_mode:
 		enhance_button.disabled = _waiting or not Profile.has(_pool, _item) or level >= Enhance.max_level()
-		_price.display(enhance_button, _item, level)
+		_price.display(enhance_button, _item, level, _pool)
 		return
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)

@@ -1,0 +1,12 @@
+{
+ "engine": "ChatGPT web, chat 'Bella 달리기 스프라이트 제작'",
+ "referenced_image_paths": [
+  "art/build/motion/bellkeeper_dirs/base_run_dgf.png"
+ ],
+ "rows": [
+  "down_right, 4 cels",
+  "down_left, 4 cels"
+ ],
+ "steps": "base_run_dg.py -> ChatGPT (run_dgf_raw.png) -> dgf_clean.py (hair colour, bow back to plain silver, belt recoloured as coat cloth) -> preview_dg.cjs",
+ "prompt": "Edit the priest's diagonal RUN sheet: keep every figure's position, size, pose, outline and shading exactly; only repaint WHO it is into Bella. Gold cuffs on every sleeve in all cels; navy skirt is one long closed shape that covers the knees with its full gold hem; bare fists, no staff; cool icy lavender hair; exactly 8 figures on flat green. Bow: down_right = whole bow on the left part of her head; down_left = only its outer half from behind the left edge."
+}

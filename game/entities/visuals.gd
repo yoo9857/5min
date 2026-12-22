@@ -2,6 +2,14 @@
 class_name Visuals
 extends RefCounted
 
+## 용사 투시 창(나무 · 바위 · 타워의 반투명 두 번째 그리기, hero_reveal.gdshaderinc)의 그리기 순서: 용사 겹(HeroRig 16~30)보다 뒤
+const HERO_VEIL_PRIORITY := 40
+## 숲 소품 아래 그리기(prop_billboard_under.gdshader: 창 안의 소품을 용사보다 먼저)의 그리기 순서: 용사 겹(빛 3 ~ 앞 26)보다 앞
+const HERO_UNDER_PRIORITY := 2
+## 수호수 뒤에 세운 타워의 그림자·본체는 가장 먼 잎보다 먼저 그린다.
+const GROVE_BACK_PRIORITY := -7
+const REAR_TOWER_PRIORITY := GROVE_BACK_PRIORITY - 1
+
 
 static func make_mesh(mesh: Mesh, color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -60,7 +68,7 @@ static func box(size: Vector3, color: Color) -> MeshInstance3D:
 
 
 ## 발밑 부드러운 그림자: 가운데가 진하고 가장자리로 사라지는 납작한 타원. 땅에서 살짝 띄운다.
-static func blob_shadow(width: float, depth: float, strength := 0.45) -> MeshInstance3D:
+static func blob_shadow(width: float, depth: float, strength := 0.45, priority := -1) -> MeshInstance3D:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(width, depth)
 	var mat := StandardMaterial3D.new()
@@ -69,7 +77,7 @@ static func blob_shadow(width: float, depth: float, strength := 0.45) -> MeshIns
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.no_depth_test = false
-	mat.render_priority = -1
+	mat.render_priority = priority
 	plane.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane

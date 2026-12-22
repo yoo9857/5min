@@ -112,6 +112,17 @@ tr.pick { background: #12232a !important; }
 
 .sums { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: flex-end; }
 .sums span, .legend span { white-space: nowrap; }
+.coupon-form { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; }
+.coupon-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.coupon-form input { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); min-width: 0; }
+.coupon-form .wide { grid-column: span 2; }
+.coupon-form .row { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.coupon-msg { color: var(--muted); } .coupon-msg.err { color: var(--bad); } .coupon-msg.ok { color: var(--good); }
+#coupon-made { width: 100%; min-height: 90px; margin-top: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 13px/1.6 ui-monospace, monospace; padding: 8px 10px; }
+#coupon-made[hidden] { display: none; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+.pill.live { color: var(--good); border-color: #14532d; } .pill.off, .pill.ended, .pill.sold_out { color: var(--bad); border-color: #4c0519; }
+@media (max-width: 1100px) { .coupon-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2 { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
 	.app { grid-template-columns: 1fr; }
@@ -150,6 +161,8 @@ tr.pick { background: #12232a !important; }
 		<a href="#countries"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>국가</a>
 		<a href="#retention"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></svg>다시 온 비율</a>
 		<a href="#recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>최근 결제</a>
+		<a href="#coupons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM13 7v12"/></svg>쿠폰</a>
+		<a href="#ranking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>랭킹</a>
 		<div class="foot" id="gen"></div>
 	</aside>
 	<div class="main">
@@ -199,6 +212,36 @@ tr.pick { background: #12232a !important; }
 				<div class="card-h"><div><h2>최근 결제</h2><p>가장 최근 20건</p></div></div>
 				<div class="card-b scroll"><table id="recent-table"><thead><tr><th>시각</th><th>상품</th><th class="r">금액</th><th>스토어</th><th>나라</th><th>플레이어</th></tr></thead><tbody></tbody></table></div>
 			</section>
+			<section class="card" id="coupons">
+				<div class="card-h"><div><h2>쿠폰</h2><p>게임 설정 → 쿠폰에서 넣는 코드 · 계정마다 한 번 · 보상은 우편으로 (보상은 만든 뒤 바꿀 수 없어요 — 끄고 새로 만드세요)</p></div></div>
+				<div class="card-b">
+					<form class="coupon-form" id="coupon-form">
+						<label class="wide">코드 (비우면 무작위)<input name="code" placeholder="5MIN-HEROES" maxlength="24" autocomplete="off"></label>
+						<label>무작위 개수<input name="count" type="number" min="1" max="500" value="1"></label>
+						<label>무작위 앞글자<input name="prefix" placeholder="GIFT" maxlength="8" autocomplete="off"></label>
+						<label>코인<input name="coins" type="number" min="0" value="0"></label>
+						<label>보석<input name="gems" type="number" min="0" value="0"></label>
+						<label>뽑기권 (예: character:1)<input name="tickets" placeholder="character:1;weapon:1" autocomplete="off"></label>
+						<label>물건 (예: weapon:frost_staff)<input name="items" autocomplete="off"></label>
+						<label>시작 (이 컴퓨터 시각)<input name="starts_at" type="datetime-local" required></label>
+						<label>끝<input name="ends_at" type="datetime-local" required></label>
+						<label>수량 제한 (비우면 없음)<input name="max_uses" type="number" min="1"></label>
+						<label>메모 (플레이어에게 안 보임)<input name="note" maxlength="200" autocomplete="off"></label>
+						<div class="row"><button class="btn primary" type="submit">쿠폰 만들기</button><span class="coupon-msg" id="coupon-msg" role="status"></span></div>
+					</form>
+					<textarea id="coupon-made" readonly hidden aria-label="만든 코드"></textarea>
+				</div>
+				<div class="card-b scroll"><table id="coupon-table"><thead><tr><th>코드</th><th>상태</th><th>보상</th><th>기간</th><th class="r">등록</th><th>메모</th><th></th></tr></thead><tbody></tbody></table></div>
+			</section>
+			<section class="card" id="ranking">
+				<div class="card-h"><div><h2>랭킹</h2><p>위 100명 (숨긴 사람 포함) · <b>이상</b> = 이번 주 기록이 지난주 1위보다 크게 앞섬 (자동으로 빼지 않아요) · 숨기면 순위에서만 빠지고 기록은 남아요</p></div>
+					<div class="tools">
+						<select id="rank-board" aria-label="판"><option value="boss">보스 타임어택</option><option value="endless">무한 모드</option><option value="stars">이야기 별</option></select>
+						<select id="rank-period" aria-label="기간"><option value="week">이번 주</option><option value="all">역대</option></select>
+						<span class="coupon-msg" id="rank-msg" role="status"></span>
+					</div></div>
+				<div class="card-b scroll"><table id="rank-table"><thead><tr><th class="r">순위</th><th>닉네임</th><th class="r">기록</th><th>용사</th><th>세운 때</th><th>상태</th><th>플레이어</th><th></th></tr></thead><tbody></tbody></table></div>
+			</section>
 		</main>
 	</div>
 </div>
@@ -235,6 +278,8 @@ tr.pick { background: #12232a !important; }
 			state.data = await res.json();
 			$("#gate").hidden = true; $("#app").hidden = false;
 			render();
+			loadCoupons();
+			loadRanking();
 			return true;
 		} catch (err) {
 			$("#gate-err").textContent = `불러오지 못했어요: ${err.message}`;
@@ -386,6 +431,86 @@ tr.pick { background: #12232a !important; }
 			<line class="cross" y1="${f.T}" y2="${f.H - f.B}" stroke="#52525b" stroke-dasharray="3 3" style="opacity:0"/></svg>`;
 		hover(el, f, rows, (r) => `<b>${r.day}</b><div><span><i style="--c:${s.color}"></i>${s.label}</span><span class="num">${fmt(r[s.key])}</span></div><div style="color:var(--muted)">${extra(r)}</div>`);
 	}
+	// ── 쿠폰 (server/src/coupon.ts)
+	const COUPON_STATUS = { live: "받는 중", scheduled: "시작 전", ended: "끝남", sold_out: "다 나감", off: "꺼짐" };
+	const ERRORS = { exists: "같은 코드가 이미 있어요 (하이픈 · 대소문자만 달라도 같은 코드)", bad_request: "입력을 확인해 주세요", unauthorized: "열쇠가 맞지 않아요" };
+	const local = (iso) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
+	const reward = (c) => [c.coins ? `코인 ${int(c.coins)}` : "", c.gems ? `보석 ${int(c.gems)}` : "", c.tickets ? `뽑기권 ${c.tickets}` : "", c.items ? `물건 ${c.items}` : ""].filter(Boolean).join(" · ");
+	const couponApi = async (path, body) => {
+		const res = await fetch(path, { method: body ? "POST" : "GET", headers: { "x-admin-key": key(), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+		const out = await res.json().catch(() => ({}));
+		if (!res.ok) throw new Error(ERRORS[out.error] ?? out.error ?? `서버 ${res.status}`);
+		return out;
+	};
+	async function loadCoupons() {
+		try {
+			const { coupons } = await couponApi("/v1/admin/coupons");
+			$("#coupon-table tbody").innerHTML = coupons.length === 0 ? `<tr><td colspan="7" style="color:var(--dim)">아직 쿠폰이 없어요</td></tr>` : coupons.map((c) => `<tr>
+				<td class="num"><b>${esc(c.code)}</b></td><td><span class="pill ${esc(c.status)}">${esc(COUPON_STATUS[c.status] ?? c.status)}</span></td>
+				<td>${esc(reward(c))}</td><td class="num">${esc(local(c.starts_at))} ~ ${esc(local(c.ends_at))}</td>
+				<td class="r num">${int(c.uses)}${c.max_uses === null ? "" : ` / ${int(c.max_uses)}`}</td><td>${esc(c.note)}</td>
+				<td><button class="btn" data-code="${esc(c.code)}" data-active="${c.active ? "0" : "1"}">${c.active ? "끄기" : "켜기"}</button></td></tr>`).join("");
+		} catch (err) {
+			$("#coupon-msg").textContent = `쿠폰 목록을 불러오지 못했어요: ${err.message}`; $("#coupon-msg").className = "coupon-msg err";
+		}
+	}
+	$("#coupon-table").addEventListener("click", async (e) => {
+		const b = e.target.closest("button[data-code]"); if (!b) return;
+		if (b.dataset.active === "0" && !confirm(`${b.dataset.code} 쿠폰을 끌까요? 바로 아무도 못 쓰게 돼요.`)) return;
+		try { await couponApi("/v1/admin/coupons/update", { code: b.dataset.code, active: b.dataset.active === "1" }); loadCoupons(); }
+		catch (err) { $("#coupon-msg").textContent = err.message; $("#coupon-msg").className = "coupon-msg err"; }
+	});
+	(() => {
+		const f = $("#coupon-form");
+		const pad = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+		f.starts_at.value = pad(new Date());
+		f.ends_at.value = pad(new Date(Date.now() + 30 * 86400000));
+		f.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			const v = (n) => f[n].value.trim();
+			const body = { starts_at: new Date(v("starts_at")).toISOString(), ends_at: new Date(v("ends_at")).toISOString(), coins: Number(v("coins") || 0), gems: Number(v("gems") || 0) };
+			for (const n of ["tickets", "items", "note"]) if (v(n)) body[n] = v(n);
+			if (v("max_uses")) body.max_uses = Number(v("max_uses"));
+			if (v("code")) body.code = v("code"); else { body.count = Number(v("count") || 1); if (v("prefix")) body.prefix = v("prefix"); }
+			try {
+				const { coupons } = await couponApi("/v1/admin/coupons", body);
+				$("#coupon-msg").textContent = `${coupons.length}개 만들었어요`; $("#coupon-msg").className = "coupon-msg ok";
+				$("#coupon-made").value = coupons.map((c) => c.code).join("\n"); $("#coupon-made").hidden = false;
+				f.code.value = ""; loadCoupons();
+			} catch (err) { $("#coupon-msg").textContent = `만들지 못했어요: ${err.message}`; $("#coupon-msg").className = "coupon-msg err"; }
+		});
+	})();
+
+	// ── 랭킹 (server/src/ranking.ts)
+	const clockMs = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}`; };
+	const clockSec = (sec) => { const s = Math.floor(sec); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return (h > 0 ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(s % 60).padStart(2, "0")}`; };
+	async function loadRanking() {
+		const board = $("#rank-board").value, period = $("#rank-period").value;
+		try {
+			const out = await couponApi(`/v1/admin/ranking?board=${board}&period=${period}`);
+			const show = (r) => board === "boss" ? `${clockMs(r.score)} · 수호석 ${Math.round(r.tiebreak * 100)}%` : board === "endless" ? `${clockSec(r.score)} · 처치 ${int(r.tiebreak)}` : `별 ${int(r.score)}`;
+			const prev = out.previous_best === null ? "" : ` · 지난주 1위 ${board === "boss" ? clockMs(out.previous_best) : clockSec(out.previous_best)}`;
+			$("#rank-msg").textContent = `${out.board}${prev}`; $("#rank-msg").className = "coupon-msg";
+			$("#rank-table tbody").innerHTML = out.rows.length === 0 ? `<tr><td colspan="8" style="color:var(--dim)">아직 기록이 없어요</td></tr>` : out.rows.map((r) => `<tr>
+				<td class="r num">${int(r.rank)}</td><td>${esc(r.nickname)}</td><td class="r num">${esc(show(r))}</td><td>${esc(r.class_id)}</td>
+				<td class="num">${esc(local(r.updated_at))}</td>
+				<td>${r.hidden ? `<span class="pill off">숨김</span>` : ""}${r.suspicious ? ` <span class="pill test">이상</span>` : ""}</td>
+				<td class="num" style="color:var(--dim)">${esc(r.player_id.slice(0, 8))}</td>
+				<td><button class="btn" data-player="${esc(r.player_id)}" data-hide="${r.hidden ? "0" : "1"}">${r.hidden ? "되돌리기" : "숨기기"}</button></td></tr>`).join("");
+		} catch (err) {
+			$("#rank-msg").textContent = `랭킹을 불러오지 못했어요: ${err.message}`; $("#rank-msg").className = "coupon-msg err";
+		}
+	}
+	$("#rank-board").addEventListener("change", loadRanking);
+	$("#rank-period").addEventListener("change", loadRanking);
+	$("#rank-table").addEventListener("click", async (e) => {
+		const b = e.target.closest("button[data-player]"); if (!b) return;
+		const hide = b.dataset.hide === "1";
+		if (hide && !confirm("이 플레이어를 모든 순위에서 뺄까요? (기록은 남고, 되돌릴 수 있어요)")) return;
+		try { await couponApi("/v1/admin/ranking/hide", { player_id: b.dataset.player, hidden: hide }); loadRanking(); }
+		catch (err) { $("#rank-msg").textContent = err.message; $("#rank-msg").className = "coupon-msg err"; }
+	});
+
 	let resizeTimer;
 	addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state.data && render(), 150); });
 

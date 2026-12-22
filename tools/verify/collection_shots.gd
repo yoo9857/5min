@@ -7,7 +7,7 @@ const SEED := 5213
 const LANGS := ["ko", "en", "ja", "zh"]
 const HEIGHTS := { "compact": 1080, "standard": 1280, "tall": 1560 }
 const HEROES := ["swordsman", "mage", "knight", "berserker", "lancer", "paladin",
-		"assassin", "priest", "warlock", "frost_witch", "druid", "pyromancer"]
+		"assassin", "priest", "warlock", "frost_witch", "druid", "pyromancer", "bellkeeper"]
 var _folder := ""
 var _shots: Array[String] = []
 var _issues: Array[String] = []
@@ -87,7 +87,7 @@ func _open_lobby(code: String, locked := "", enhanced := "") -> void:
 	await _frames(8)
 	_expect(TranslationServer.get_locale().begins_with(code), "언어 적용 " + code)
 	_expect(_lobby.current_tab() == "character" and _page.is_visible_in_tree(), "캐릭터 탭 표시")
-	_expect(_page.class_buttons.size() == HEROES.size(), "목록 12명")
+	_expect(_page.class_buttons.size() == HEROES.size(), "목록 %d명" % HEROES.size())
 	var columns := {}
 	for id: String in HEROES:
 		var card: BaseButton = _page.class_buttons.get(id)

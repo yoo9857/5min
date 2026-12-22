@@ -1,0 +1,287 @@
+{
+	"cell": [
+		864,
+		480
+	],
+	"anchor": [
+		432,
+		478
+	],
+	"grid": [
+		2,
+		4
+	],
+	"sheets": 2,
+	"clips": {
+		"dive": {
+			"first": 0,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-159.6
+			],
+			"chest": [
+				0.0,
+				-101.6
+			],
+			"head": [
+				0.0,
+				-209.6
+			]
+		},
+		"brake": {
+			"first": 1,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-156.6
+			],
+			"chest": [
+				0.0,
+				-98.6
+			],
+			"head": [
+				0.0,
+				-206.6
+			]
+		},
+		"mid": {
+			"first": 2,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-171.1
+			],
+			"chest": [
+				0.0,
+				-113.1
+			],
+			"head": [
+				0.0,
+				-221.1
+			]
+		},
+		"down": {
+			"first": 3,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-169.9
+			],
+			"chest": [
+				0.0,
+				-111.9
+			],
+			"head": [
+				0.0,
+				-219.9
+			]
+		},
+		"impact": {
+			"first": 4,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-41.9
+			],
+			"chest": [
+				0.0,
+				16.1
+			],
+			"head": [
+				0.0,
+				-91.9
+			]
+		},
+		"fold_half": {
+			"first": 5,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-44.8
+			],
+			"chest": [
+				0.0,
+				13.2
+			],
+			"head": [
+				0.0,
+				-94.8
+			]
+		},
+		"fold_shut": {
+			"first": 6,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-44.6
+			],
+			"chest": [
+				0.0,
+				13.4
+			],
+			"head": [
+				0.0,
+				-94.6
+			]
+		},
+		"half": {
+			"first": 7,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-131.3
+			],
+			"chest": [
+				0.0,
+				-73.3
+			],
+			"head": [
+				0.0,
+				-181.3
+			]
+		},
+		"rise": {
+			"first": 8,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-175.7
+			],
+			"chest": [
+				0.0,
+				-117.7
+			],
+			"head": [
+				0.0,
+				-225.7
+			]
+		},
+		"slam": {
+			"first": 9,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.0,
+				-136.9
+			],
+			"chest": [
+				0.0,
+				-78.9
+			],
+			"head": [
+				0.0,
+				-186.9
+			]
+		},
+		"ready": {
+			"first": 10,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				0.5,
+				-159.0
+			],
+			"chest": [
+				0.5,
+				-102.0
+			],
+			"head": [
+				0.5,
+				-189.0
+			]
+		},
+		"r_inhale": {
+			"first": 11,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				40,
+				-254
+			],
+			"chest": [
+				6,
+				-133
+			],
+			"head": [
+				18,
+				-257
+			]
+		},
+		"r_start": {
+			"first": 12,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				-2,
+				-118
+			],
+			"chest": [
+				-2,
+				-84
+			],
+			"head": [
+				-2,
+				-176
+			]
+		},
+		"r_peak": {
+			"first": 13,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				-27,
+				-174
+			],
+			"chest": [
+				0,
+				-112
+			],
+			"head": [
+				-6,
+				-223
+			]
+		},
+		"r_end": {
+			"first": 14,
+			"count": 1,
+			"fps": 0.0,
+			"loop": "hold",
+			"mouth": [
+				-2,
+				-155
+			],
+			"chest": [
+				-2,
+				-100
+			],
+			"head": [
+				-2,
+				-198
+			]
+		}
+	}
+}

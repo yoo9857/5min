@@ -1,0 +1,147 @@
+{
+	"anims": {
+		"attack": {
+			"fps": 9,
+			"frames": [
+				3,
+				2,
+				1
+			],
+			"loop": false
+		},
+		"attack_down": {
+			"durations": [
+				1.32,
+				0.78,
+				0.9
+			],
+			"fps": 10,
+			"frames": [
+				7,
+				6,
+				5
+			],
+			"hit": 0,
+			"loop": false
+		},
+		"attack_side": {
+			"durations": [
+				1.32,
+				0.78,
+				0.9
+			],
+			"fps": 10,
+			"frames": [
+				3,
+				2,
+				1
+			],
+			"hit": 0,
+			"loop": false
+		},
+		"attack_up": {
+			"durations": [
+				1.32,
+				0.78,
+				0.9
+			],
+			"fps": 10,
+			"frames": [
+				11,
+				10,
+				9
+			],
+			"hit": 0,
+			"loop": false
+		},
+		"idle": {
+			"fps": 8,
+			"frames": [
+				1
+			],
+			"loop": true
+		},
+		"idle_down": {
+			"fps": 8,
+			"frames": [
+				5
+			],
+			"loop": true
+		},
+		"idle_side": {
+			"fps": 8,
+			"frames": [
+				1
+			],
+			"loop": true
+		},
+		"idle_up": {
+			"fps": 8,
+			"frames": [
+				9
+			],
+			"loop": true
+		},
+		"walk_down": {
+			"fps": 10,
+			"frames": [
+				4,
+				5,
+				6,
+				5
+			],
+			"loop": true
+		},
+		"walk_side": {
+			"fps": 10,
+			"frames": [
+				0,
+				1,
+				2,
+				1
+			],
+			"loop": true
+		},
+		"walk_up": {
+			"fps": 10,
+			"frames": [
+				8,
+				9,
+				10,
+				9
+			],
+			"loop": true
+		}
+	},
+	"atlas": {
+		"cell": [
+			244,
+			232
+		],
+		"cells": {
+			"0": 0,
+			"1": 1,
+			"10": 10,
+			"11": 11,
+			"2": 2,
+			"3": 3,
+			"4": 4,
+			"5": 5,
+			"6": 6,
+			"7": 7,
+			"8": 8,
+			"9": 9
+		},
+		"columns": 4,
+		"file": "moves.png"
+	},
+	"frame_count": 12,
+	"frame_h": 232,
+	"frame_w": 244,
+	"name": "yeti",
+	"pad": [
+		0,
+		42
+	],
+	"pivot": "bottom_center"
+}
