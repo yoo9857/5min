@@ -277,12 +277,31 @@ func _fire_pending() -> void:
 		base_dir = _pending_target.global_position - global_position
 	var spreads := _pending_shots.duplicate()
 	_pending_shots.clear()
+	var others := _other_targets(_pending_target, reach, spreads.size() - 1)
+	var volley := {}
 	Events.hero_attacked.emit(weapon_type, global_position)
 	_pending_target = null
 	if is_finisher(_pending_step):
 		_announce_finisher(base_dir)
-	for spread: float in spreads:
-		_fire(base_dir.rotated(Vector3.UP, spread), true, "", _pending_step)
+	for i: int in spreads.size():
+		var dir := base_dir.rotated(Vector3.UP, spreads[i])
+		if i > 0 and i <= others.size():
+			dir = others[i - 1].global_position - global_position
+		_fire(dir, true, "", _pending_step, volley)
+
+
+## 둘째 탄부터 겨눌 적: 첫 표적을 뺀 사거리 안의 적을 가까운 순으로 count 명까지 (모자라면 남는 탄은 부채꼴로 나간다)
+func _other_targets(first: Monster, reach: float, count: int) -> Array[Monster]:
+	var out: Array[Monster] = []
+	if count <= 0:
+		return out
+	for node: Node in get_tree().get_nodes_in_group("monsters"):
+		var m := node as Monster
+		if m != null and m != first and m.is_alive() and MapLayout.ground_distance_squared(global_position, m.global_position) <= reach * reach:
+			out.append(m)
+	out.sort_custom(func(a: Monster, b: Monster) -> bool:
+		return MapLayout.ground_distance_squared(global_position, a.global_position) < MapLayout.ground_distance_squared(global_position, b.global_position))
+	return out.slice(0, count)
 
 
 ## 마무리 일격: 몸이 무기 빛으로 번쩍이며 내지르고, 무기 끝에서 표적까지 뻗는 연출을 알린다 (그림만, 판정은 탄이 한다)
@@ -312,7 +331,8 @@ func is_finisher(step: int) -> bool:
 
 
 ## step = 콤보의 몇 번째 타 (그림만 다르다: 홀수 타는 반대쪽으로 베고, 마지막 타는 크게)
-func _fire(dir: Vector3, at_hit := false, skill_id := "", step := 0) -> void:
+## volley = 같은 발사의 탄들이 함께 쓰는 맞힌 적 목록 (한 발사에 한 적은 한 번만 맞는다)
+func _fire(dir: Vector3, at_hit := false, skill_id := "", step := 0, volley := {}) -> void:
 	if _projectile_pool == null:
 		return
 	var p := _projectile_pool.acquire() as Projectile
@@ -336,6 +356,7 @@ func _fire(dir: Vector3, at_hit := false, skill_id := "", step := 0) -> void:
 	p.launch(global_position, dir, stats["projectile_speed"], stats["damage"],
 			stats["attack_range"] * SHOT_RANGE_SCALE, int(stats["pierce"]), offset, color, shape, _attack_fx, form, power)
 	p.crit_chance = float(stats["crit_chance"])
+	p.share_hits(volley)
 
 
 ## 리허설 (전투 시작, RehearsalStage): 용사 탄 그림을 at 에서 한 발 — 피해 0 이라 맞아도 아무 일 없다 (처음 쏠 때의 셰이더 준비를 미리)
@@ -347,13 +368,14 @@ func rehearse_shot(at: Vector3) -> void:
 
 ## 둘레로 고르게 count 발 (스킬 volley)
 func fire_ring(count: int, skill_id := "") -> void:
+	var volley := {}
 	for i: int in maxi(1, count):
-		fire_shot(TAU * i / maxi(1, count), skill_id)
+		fire_shot(TAU * i / maxi(1, count), skill_id, volley)
 
 
 ## 둘레 사격의 한 발 (각도는 라디안, 앞 = 0). SkillRunner 가 한 발씩 돌려 쏠 때 쓴다
-func fire_shot(angle: float, skill_id := "") -> void:
-	_fire(Vector3.FORWARD.rotated(Vector3.UP, angle), false, skill_id)
+func fire_shot(angle: float, skill_id := "", volley := {}) -> void:
+	_fire(Vector3.FORWARD.rotated(Vector3.UP, angle), false, skill_id, 0, volley)
 
 
 func _nearest_monster(max_range: float) -> Monster:

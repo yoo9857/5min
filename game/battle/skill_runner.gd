@@ -270,16 +270,17 @@ func _volley(id: String, count: int) -> void:
 	if gap <= 0.0 or count <= 1:
 		player.fire_ring(count, id)
 		return
-	player.fire_shot(0.0, id)
+	var volley := {}
+	player.fire_shot(0.0, id, volley)
 	for i: int in range(1, count):
-		_pulses.append({ "id": id, "left": gap * i, "shot": TAU * i / count })
+		_pulses.append({ "id": id, "left": gap * i, "shot": TAU * i / count, "volley": volley })
 
 
 ## 타격 하나: 결정타는 치명타 숫자와 무게만큼 큰 넉백, 나머지는 가볍게.
 func _land(pulse: Dictionary) -> void:
 	var id := str(pulse["id"])
 	if pulse.has("shot"):
-		player.fire_shot(float(pulse["shot"]), id)
+		player.fire_shot(float(pulse["shot"]), id, pulse["volley"])
 		return
 	var at: Vector3 = pulse["at"]
 	var radius := float(pulse["radius"])

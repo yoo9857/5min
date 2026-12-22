@@ -1118,7 +1118,7 @@ func test_balance_sanity() -> void:
 	var hp_per_sec := incoming / window
 	for id: String in GameDB.classes:
 		var atk: Dictionary = GameDB.classes[id]["attack"]
-		var dps := float(atk["damage"]) * float(atk["projectile_count"]) / float(atk["interval"])
+		var dps := float(atk["damage"]) / float(atk["interval"])
 		check(dps >= hp_per_sec * ratio, "밸런스: %s 기본 DPS %.1f ≥ 초반 %d초 유입 체력 %.1f/s × %.1f"
 				% [id, dps, int(window), hp_per_sec, ratio])
 
@@ -3903,6 +3903,43 @@ func test_weapon_try_on() -> void:
 	await get_tree().process_frame
 
 
+## 한 번에 쏜 탄 여러 발은 한 적을 한 번만 맞힌다 (붙어 있어도 3발 = 3배 피해가 아니다). 남는 탄은 다른 적을 겨눈다
+func _check_volley_hits(pool: ObjectPool) -> void:
+	var hero := Player.new()
+	add_child(hero)
+	hero.setup("mage", GameDB.get_class_def("mage"), pool, Rect2(-50, -50, 100, 100), 0.4)
+	hero.stats["projectile_count"] = 3.0
+	hero.stats["pierce"] = 0.0
+	hero.stats["crit_chance"] = 0.0
+	hero.global_position = Vector3.ZERO
+	var damage := float(hero.stats["damage"])
+	var fly := func() -> void:
+		for tick: int in 40:
+			for p: Projectile in pool._active.values():
+				p._physics_process(1.0 / 30.0)
+		pool.release_all()
+	var shoot := func() -> void:
+		hero._attack_cd = 0.0
+		hero._auto_attack(0.0)
+		hero._fire_pending()
+		fly.call()
+	var a := _dummy_monster(Vector3(1, 0, 0))
+	shoot.call()
+	check(is_equal_approx(a.max_hp - a.hp, damage), "여러 발: 바로 앞의 한 적에게 3발을 쏴도 피해는 한 발만큼 (%.0f / %.0f)" % [a.max_hp - a.hp, damage])
+	shoot.call()
+	check(is_equal_approx(a.max_hp - a.hp, damage * 2.0), "여러 발: 다음 공격은 같은 적을 다시 맞힌다")
+	hero.fire_ring(12)
+	fly.call()
+	check(is_equal_approx(a.max_hp - a.hp, damage * 3.0), "둘레 사격: 12발이 겹쳐도 한 적은 한 번만 맞는다")
+	a.hp = a.max_hp
+	var foes: Array[Monster] = [a, _dummy_monster(Vector3(-3, 0, 0)), _dummy_monster(Vector3(0, 0, 4))]
+	shoot.call()
+	check(foes.all(func(m: Monster) -> bool: return is_equal_approx(m.max_hp - m.hp, damage)), "여러 발: 흩어진 세 적에게 한 발씩 나눠 맞힌다")
+	for m: Monster in foes:
+		m.free()
+	hero.free()
+
+
 ## 전투: 여러 장 공격은 타격 프레임에 쏘고(그 전엔 대기), 공속이 빨라지면 애니메이션도 빨라져 공격 간격 안에 끝난다
 func test_ground_hits() -> void:
 	var pool := ObjectPool.new()
@@ -3975,6 +4012,7 @@ func test_ground_hits() -> void:
 			check(swings[0] == ceili(20.0 / 0.38), "용사: 2배속에서 소수 공격 간격을 누적해 20초간 공격 횟수 보존")
 		hero.free()
 	foe.free()
+	_check_volley_hits(pool)
 	var far := _dummy_monster(Vector3(5, 0, 0))
 	var mid := _dummy_monster(Vector3(3, 0, 0))
 	var near := _dummy_monster(Vector3(1, 0, 0))
@@ -4062,6 +4100,32 @@ func test_attack_timing() -> void:
 		await get_tree().process_frame
 
 
+## 시즌 픽업: 화면에 적는 배수(boost)만큼 정확히 오르고, 등급별 확률 합은 시즌이 없을 때와 같다. 캐릭터 하나가 확률을 독차지하지 않는다
+func _check_pickup_share() -> void:
+	var today := Gacha.date_override
+	for season: Dictionary in GameDB.gacha_seasons:
+		for pool: String in Gacha.POOLS:
+			Gacha.date_override = "2030-06-01"
+			var tiers := Gacha.rarity_rates(pool)
+			var before := {}
+			for row: Dictionary in Gacha.rates(pool):
+				before[row["item"]] = row["percent"]
+			Gacha.date_override = str(season["start"])
+			var ok := true
+			var up := 0.0
+			var most := 0.0
+			for row: Dictionary in Gacha.rates(pool):
+				most = maxf(most, float(row["percent"]))
+				if row["pickup"]:
+					up = float(row["percent"]) / float(before[row["item"]])
+			var now := Gacha.rarity_rates(pool)
+			for rarity: String in tiers:
+				ok = ok and absf(float(tiers[rarity]) - float(now[rarity])) < 0.001
+			check(ok and absf(up - float(season["boost"])) < 0.001 and (pool != "character" or most < 30.0),
+					"뽑기 픽업 %s · %s: 확률이 정확히 %.1f배, 등급별 합은 그대로, 가장 높은 확률 %.1f%%" % [season["id"], pool, up, most])
+	Gacha.date_override = today
+
+
 ## 뽑기 규칙: 확률표가 실제 물건 · 등급과 맞고 합이 100%, 천장 안에 최고 등급이 반드시 나오고, 값 · 무료 · 보유 기록이 맞다
 func test_gacha_rules() -> void:
 	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
@@ -4084,6 +4148,7 @@ func test_gacha_rules() -> void:
 	var first_epic: Dictionary = Gacha.rates("character").filter(func(row: Dictionary) -> bool: return str(row["rarity"]) == "epic")[0]
 	check(boosted > plain * 1.8 and bool(first_epic["pickup"]) and str(first_epic["item"]) == "mage",
 			"뽑기 픽업: 시즌 픽업의 확률이 오름 (마법사 %.1f%% → %.1f%%), 같은 등급의 맨 위에" % [plain, boosted])
+	_check_pickup_share()
 	var seasons_ok := GameDB.gacha_seasons.size() >= 2
 	for i: int in GameDB.gacha_seasons.size() - 1:
 		seasons_ok = seasons_ok and str(GameDB.gacha_seasons[i]["end"]) < str(GameDB.gacha_seasons[i + 1]["start"])

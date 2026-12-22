@@ -31,11 +31,11 @@
 		},
 		"gacha": {
 			"rows": 102,
-			"source_md5": "5259416e52c4321287af0806c92eece3"
+			"source_md5": "71f1b955f003c8787108b16c295f8492"
 		},
 		"gacha_seasons": {
 			"rows": 4,
-			"source_md5": "337e4e8c4ea72e5ee22013cb4bd8d6be"
+			"source_md5": "e965e925973b88a6041043b9687a2a36"
 		},
 		"hero_towers": {
 			"rows": 1,
@@ -75,7 +75,7 @@
 		},
 		"towers": {
 			"rows": 5,
-			"source_md5": "53ee90bddfbaca2f57c8aaf43221c0dc"
+			"source_md5": "b94a70da0f3d989cd241247523c44c43"
 		},
 		"upgrades": {
 			"rows": 14,

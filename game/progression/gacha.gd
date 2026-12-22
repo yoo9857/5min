@@ -1,7 +1,8 @@
 ## 뽑기 규칙 (로비 [뽑기] 탭): 묶음(pool) = character 캐릭터 · weapon 무기 · part 타워 재료.
 ## 확률은 data/source/gacha.csv 의 weight (그 묶음 안의 몫), 비용 · 천장은 balance.json gacha.pools.
 ## 천장(pity): 그 묶음의 가장 높은 등급이 pity − 1 번 연속 안 나왔으면 다음 한 번은 그 등급에서만 뽑는다 (나오면 0 으로).
-## 시즌 (data/source/gacha_seasons.csv): 오늘 날짜가 start ~ end 안인 시즌이 열려 있다. 시즌마다 종류별 픽업(pick_*) 하나의 몫이 boost 배가 되고
+## 시즌 (data/source/gacha_seasons.csv): 오늘 날짜가 start ~ end 안인 시즌이 열려 있다. 시즌마다 종류별 픽업(pick_*) 하나의 확률이 정확히 boost 배가 되고,
+## 오른 만큼 같은 등급의 다른 물건에서 덜어 낸다 → 등급별 확률 합은 시즌과 상관없이 같다
 ## (rows() 가 곱해서 준다 → 확률표 · 뽑기 · 천장이 모두 그 값을 쓴다), 테마 색 · 분위기(motif)가 화면을 바꾼다. 시즌이 없는 날은 표 그대로.
 ## 화면은 pull() 만 부른다: 값 치르기(또는 하루 한 번 무료) → 뽑기 → Profile 에 보유 · 천장 기록. 결과 한 칸 = { item, rarity, new, count }.
 class_name Gacha
@@ -27,16 +28,32 @@ static func config(pool: String) -> Dictionary:
 	return GameDB.bal("gacha.pools", {}).get(pool, {})
 
 
-## 그 묶음의 줄들 (지금 시즌의 픽업은 몫이 boost 배, pickup = true)
+## 그 묶음의 줄들 (지금 시즌의 픽업은 몫이 boost 배, pickup = true. 같은 등급의 나머지는 그만큼 고르게 준다)
 static func rows(pool: String) -> Array:
 	var pick := pickup(pool)
 	var boost := float(season().get("boost", 1.0))
 	var out: Array = []
+	var picked := {}
 	for row: Dictionary in GameDB.gacha:
 		if str(row.get("pool", "")) != pool:
 			continue
 		var on := pick != "" and str(row["item"]) == pick
-		out.append({ "pool": pool, "item": row["item"], "rarity": row["rarity"], "weight": float(row["weight"]) * (boost if on else 1.0), "pickup": on })
+		out.append({ "pool": pool, "item": row["item"], "rarity": row["rarity"], "weight": float(row["weight"]), "pickup": on })
+		if on:
+			picked = out[-1]
+	if picked.is_empty():
+		return out
+	var tier := 0.0
+	for row: Dictionary in out:
+		if row["rarity"] == picked["rarity"]:
+			tier += float(row["weight"])
+	var base := float(picked["weight"])
+	var raised := minf(base * boost, tier)
+	if tier <= base:
+		return out
+	for row: Dictionary in out:
+		if row["rarity"] == picked["rarity"]:
+			row["weight"] = raised if row["pickup"] else float(row["weight"]) * (tier - raised) / (tier - base)
 	return out
 
 

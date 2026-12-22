@@ -1,5 +1,5 @@
 // 뽑기 규칙: game/progression/gacha.gd 를 그대로 옮긴 것 (서버가 결과를 정한다).
-// 확률 = gacha.csv weight, 시즌 픽업은 몫 × boost, 천장(pity) = 가장 높은 등급이 pity − 1 번 연속 안 나왔으면 다음 한 번은 그 등급에서만.
+// 확률 = gacha.csv weight, 시즌 픽업은 확률 × boost (오른 만큼 같은 등급의 나머지에서 덜어 등급별 합은 그대로), 천장(pity) = 가장 높은 등급이 pity − 1 번 연속 안 나왔으면 다음 한 번은 그 등급에서만.
 import { bal, type GameData, type Row } from "../gamedata.ts";
 
 export const POOLS = ["character", "weapon", "part"] as const;
@@ -36,12 +36,17 @@ export function rows(data: GameData, pool: string, day: string): GachaRow[] {
 	const season = seasonAt(data, day);
 	const pick = String(season[`pick_${pool}`] ?? "");
 	const boost = Number(season.boost ?? 1);
-	return data.gacha
+	const list = data.gacha
 		.filter((r) => String(r.pool) === pool)
-		.map((r) => {
-			const on = pick !== "" && String(r.item) === pick;
-			return { item: String(r.item), rarity: String(r.rarity), weight: Number(r.weight) * (on ? boost : 1), pickup: on };
-		});
+		.map((r) => ({ item: String(r.item), rarity: String(r.rarity), weight: Number(r.weight), pickup: pick !== "" && String(r.item) === pick }));
+	const picked = list.find((r) => r.pickup);
+	if (!picked) return list;
+	const base = picked.weight;
+	const tier = list.reduce((sum, r) => sum + (r.rarity === picked.rarity ? r.weight : 0), 0);
+	const raised = Math.min(base * boost, tier);
+	if (tier <= base) return list;
+	for (const r of list) if (r.rarity === picked.rarity) r.weight = r.pickup ? raised : (r.weight * (tier - raised)) / (tier - base);
+	return list;
 }
 
 export function rank(rarity: string): number {

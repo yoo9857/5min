@@ -323,7 +323,10 @@ describe("게임과 같은 규칙", () => {
 			const pick = season.find((r) => r.pickup);
 			assert.ok(pick, `${pool}: 서리 축제 픽업`);
 			const base = plain.find((r) => r.item === pick.item);
-			assert.equal(pick.weight, (base?.weight ?? 0) * 3);
+			const boost = Number(gacha.seasonAt(h.data, "2026-12-14").boost);
+			assert.ok(Math.abs(pick.weight - (base?.weight ?? 0) * boost) < 1e-9);
+			const tier = (list: gacha.GachaRow[], rarity: string) => list.reduce((sum, r) => sum + (r.rarity === rarity ? r.weight : 0), 0);
+			for (const rarity of gacha.RARITY_RANK) assert.ok(Math.abs(tier(plain, rarity) - tier(season, rarity)) < 1e-9, `${pool} ${rarity}: 등급별 합은 시즌과 상관없이 같다`);
 			const pools = h.data.balance.gacha as { pools: Record<string, { one: number; ten: number }> };
 			assert.equal(gacha.cost(h.data, pool, 1), pools.pools[pool].one);
 			assert.equal(gacha.cost(h.data, pool, 10), pools.pools[pool].ten);

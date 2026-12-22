@@ -21,6 +21,7 @@ var _dir := Vector3.FORWARD
 var _rise := 0.0
 var _aim_span := 0.0
 var _life := 0.0
+## 이미 맞힌 적. 한 번에 여러 발을 쏘면 그 탄들이 같은 목록을 함께 쓴다 (share_hits) → 한 적은 한 번만 맞는다
 var _hit_ids: Dictionary = {}
 var _contacts: Array[Monster] = []
 var _entry: Array[float] = []
@@ -62,7 +63,7 @@ func launch(from: Vector3, direction: Vector3, p_speed: float, p_damage: float, 
 	crit_chance = 0.0
 	pierce = maxi(0, p_pierce)
 	_life = maxf(0.0, p_range) / speed
-	_hit_ids.clear()
+	_hit_ids = {}
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	_center = cam.global_basis.y * CHEST_HEIGHT if cam != null else Vector3.UP * BALL_Y
 	_offset = visual_offset + Vector3.UP * BALL_Y - _center if not visual_offset.is_zero_approx() else Vector3.ZERO
@@ -81,8 +82,13 @@ func launch(from: Vector3, direction: Vector3, p_speed: float, p_damage: float, 
 	_orient(Vector3.ZERO)
 
 
+## 같은 발사의 탄끼리 맞힌 적 목록을 함께 쓴다 (launch 뒤에 부른다). 이미 맞은 적은 관통 수를 쓰지 않고 지나간다
+func share_hits(volley: Dictionary) -> void:
+	_hit_ids = volley
+
+
 func on_despawn() -> void:
-	_hit_ids.clear()
+	_hit_ids = {}
 	_contacts.clear()
 	_entry.clear()
 	_impacts = null
