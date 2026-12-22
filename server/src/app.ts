@@ -7,7 +7,7 @@ import { registerAdmin } from "./admin.ts";
 import { registerWebLogin, type WebLoginOptions } from "./web_login.ts";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
-import { bal, itemExists, nextStage, openEvents, shopItems, shopPerks, shopTickets, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
+import { bal, itemExists, nextStage, openEvents, shopItems, shopPerks, shopTickets, stageCode, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
 import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
 import * as enhance from "./rules/enhance.ts";
@@ -51,6 +51,7 @@ export interface AppOptions {
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
+const TERMS_PATTERN = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const LOADOUT_MAX_BYTES = 16384;
 
 interface Authed {
@@ -479,6 +480,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 					out.reward = Number(data.stages[stageId]?.reward ?? 0);
 					out.next = nextStage(data, stageId);
 					await addCurrency(q, who.playerId, Number(out.reward), 0, "first_clear", stageId);
+					// 축하 선물 우편 (balance story.clear_gifts): 처음 깬 모두에게 한 번. 스토어 리뷰와 엮지 않는다 (Play 정책)
+					const gift = bal<Record<string, Row>>(data, "story.clear_gifts", {})[stageId];
+					if (gift !== undefined) {
+						const args = [stageCode(data, stageId)];
+						await sendMail(q, data, who.playerId, { kind: "clear", title: { key: "mail.clear.title", args }, body: { key: "mail.clear.body", args }, ...rewardOf(gift) }, now());
+					}
 				}
 			}
 			await q.query(
@@ -704,6 +711,17 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			await db.query("UPDATE players SET loadout = $2 WHERE id = $1", [who.playerId, json]);
 		}
 		return { state: await loadState(db, who.playerId, serverDay(data, now()), now()) };
+	});
+
+	// 약관 동의를 남긴다 (버전마다 처음 받은 시각). 서버가 아는 버전보다 새것은 받지 않는다 — 없는 버전에 동의했다고 남지 않게
+	app.put("/v1/consent", async (req) => {
+		const who = await auth(req);
+		const version = text(body(req), "terms_version", TERMS_PATTERN);
+		const day = new Date(`${version}T00:00:00Z`);
+		const real = !Number.isNaN(day.getTime()) && day.toISOString().startsWith(version);
+		if (!real || version > String(bal(data, "legal.terms_version", ""))) throw new ApiError(400, "bad_request", "terms_version");
+		await db.query("INSERT INTO consents (player_id, terms_version, agreed_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [who.playerId, version, now()]);
+		return { terms: version };
 	});
 
 	// 계정 삭제 (스토어 정책: 앱 안에서 지울 수 있어야 한다). 지갑 · 보유 · 기록을 모두 지운다.
