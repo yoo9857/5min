@@ -28,7 +28,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 고른 스테이지 · 장착 · 설정 (기기에만) | 뽑기 결과 (서버 난수 · 천장 · 하루 무료 · 뽑기권) |
 | 결과 화면 미리 계산 (`Profile.stage_outcome`) | 상점 지급 · 영수증 확인 · 중복 지급 막기 |
 | | 강화 (코인 · 중복) |
-| | 전투 결과 검사 → 별 · 첫 클리어 보상 · 번 코인 · 기록 |
+| | 전투 결과 검사 → 별 · 첫 클리어 보상 (+ 축하 선물 우편, balance `story.clear_gifts`) · 번 코인 · 기록 |
 | | 별 상자 · 랭킹 · 닉네임 |
 
 **같은 규칙, 같은 표**: 서버는 게임과 같은 `data/generated/*.json` 과 `data/config/balance.json` 을 읽는다 (`server/src/gamedata.ts`). 확률 · 가격 · 보상을 고치는 곳은 여전히 `data/source/*.csv` 하나.
@@ -77,6 +77,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `GET /admin/coupons` | (x-admin-key) | `{ coupons: [{ code, …보상, starts_at, ends_at, max_uses, uses, accounts, active, status, note }] }` — status = `live` · `scheduled` · `ended` · `sold_out` · `off` |
 | `POST /admin/coupons/update` | (x-admin-key) `{ code, active?, starts_at?, ends_at?, max_uses?, note? }` | `{ coupon }` — 끄기 · 켜기 · 기간 · 수량 · 메모 (보상은 바꾸지 않는다) |
 | `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
+| `PUT /consent` | `{ terms_version }` | `{ terms }` — 약관 동의 기록 (`consents`: 버전마다 처음 받은 시각). 상태의 `terms` 가 이 기기에서 동의한 버전보다 옛것이면 게임이 한 번 보낸다. 서버의 `legal.terms_version` 보다 새 버전은 400 |
 | `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` — 닉네임 금칙어(`balance.json nickname`)는 400 `nickname_banned` |
 | `GET /ranking?board=boss\|endless\|stars&period=week\|all&limit=` | — | `{ board, total, ends_in, top: [{ rank, nickname, score, tiebreak, class_id, me }], me: { …, hidden? } \| null, around, last_week }` — last_week = 이번 주 판에서 지난주 정산의 내 자리 { rank, total, tier, mailed } \| null, 보스 score = 경과 ms, 이번 주 = 서버 날짜 월요일 0시부터, 내가 limit 밖이면 around = 앞뒤 2명씩 (docs/RANKING.md). 옛 `board=endless_best` 도 받음 |
 | `GET /admin/ranking?board=&period=` | (x-admin-key) | `{ board, previous_best, rows: [{ …줄, player_id, hidden, suspicious, updated_at }] }` — 위 100명 (숨긴 사람 포함), suspicious = 지난주 1위보다 크게 앞섬 |
@@ -162,7 +163,8 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 지갑 · 뽑기권 · 통계 · 무한 모드 판 수 · 보유 수 | 더함 (장부도 본 계정으로 옮기고 `merge` 표시 한 줄) |
 | 강화 단계 · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수 | 높은 쪽 (강화는 낮은 쪽에 쓴 중복을 돌려받는다 · 별 랭킹은 합친 별로 다시) |
 | 별 상자 · 상점 혜택 · 구매 기록 · 초대 관계 · 기기 | 합침 (구매 기록의 5년 보관도 이어진다) |
-| 안 받은 우편 | 옮김 — 환영 선물 · 본 계정이 이미 가진 전체 우편은 빼고 |
+| 안 받은 우편 | 옮김 — 환영 선물 · 본 계정이 이미 가진 전체 우편 · 두 계정이 모두 받은 같은 첫 클리어 선물은 빼고 |
+| 약관 동의 기록 | 버전마다 먼저 동의한 시각 |
 | 출석 · 일일 미션 · 이벤트 · 하루 무료 뽑기 · 닉네임 · 장착 · 초대 코드 | 본 계정 것 (닉네임 · 장착이 비어 있으면 게스트 것) |
 
 합친 기록은 `account_merges` (요약 포함). 계정 삭제 · 연결 해제(`last_login` 이면 `force` 로 게스트가 된다) · Apple 알림(`consent-revoked` · `account-delete`)이면 연결이 사라진다.

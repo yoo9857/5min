@@ -34,6 +34,8 @@ func _ready() -> void:
 	await test_events()
 	await test_mail_invite()
 	test_tester_gift()
+	await test_consent_gate()
+	await test_clear_gift_review()
 	await preload("res://tests/coupon_checks.gd").new().run(check, self)
 	await preload("res://tests/ad_reward_checks.gd").new().run(check, self)
 	await preload("res://tests/ranking_checks.gd").new().run(check, self)
@@ -5059,6 +5061,17 @@ func test_attendance() -> void:
 	await get_tree().process_frame
 	check(auto.consent.visible and not auto.attendance_open(), "약관: 실제 실행에서 아직 동의 전이면 동의 창이 먼저, 출석 창은 미룸")
 	auto.consent.agree_button.pressed.emit()
+	check(auto.consent.visible and not Legal.agreed() and auto.consent.agree_button.disabled, "약관: 필수 줄을 고르기 전에는 시작 단추가 잠기고 동의가 남지 않음")
+	(auto.consent.ticks["terms"] as Button).button_pressed = true
+	(auto.consent.ticks["terms"] as Button).pressed.emit()
+	check(auto.consent.agree_button.disabled and not auto.consent.all_tick.button_pressed, "약관: 하나만 고르면 아직 잠김")
+	(auto.consent.ticks["privacy"] as Button).button_pressed = true
+	(auto.consent.ticks["privacy"] as Button).pressed.emit()
+	check(not auto.consent.agree_button.disabled and auto.consent.all_tick.button_pressed, "약관: 둘 다 고르면 [모두 동의하기]도 켜지고 시작할 수 있음")
+	auto.consent.tick_all(false)
+	check(auto.consent.agree_button.disabled, "약관: [모두 동의하기]를 끄면 다시 잠김")
+	auto.consent.tick_all(true)
+	auto.consent.agree_button.pressed.emit()
 	var opened := auto.attendance_open()
 	auto.queue_free()
 	await get_tree().process_frame
@@ -5290,6 +5303,121 @@ func test_tester_gift() -> void:
 		check(Profile.currency("gems") == before + gift, "테스터 선물: 받으면 붉은 보석 %d → %d" % [before, Profile.currency("gems")])
 	TesterGift.enabled = was_tester
 	Profile.data = saved
+	Profile.save_now()
+
+
+## 서버 모드: 약관에 동의하기 전에는 아무 요청도 나가지 않고(계정을 만들지 않고), 동의한 뒤에 로그인한다. 서버가 모르는 동의는 한 번 보낸다
+func test_consent_gate() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	var session := "user://test_consent_session.json"
+	var sent := func() -> int:
+		return Backend.impl().get_children().filter(func(n: Node) -> bool: return n is HTTPRequest).size()
+	DevReload.enabled = true
+	Profile.set_setting("terms_agreed", "")
+	Backend.use_mode(Backend.MODE_HTTP, "http://127.0.0.1:9", session)
+	var box := {}
+	Backend.sync(func(r: Dictionary) -> void: box["r"] = r)
+	check(str((box.get("r", {}) as Dictionary).get("error", "")) == Backend.ERR_OFFLINE and int(sent.call()) == 0 and not Backend.busy(),
+			"약관 http: 동의 전에는 서버에 아무것도 보내지 않음 (계정을 만들지 않음)")
+	DevReload.enabled = false
+	check(not Legal.pending(), "약관 http: 동의 창이 뜨지 않는 실행(테스트 · 증거 도구)은 막지 않음")
+	DevReload.enabled = true
+	Legal.agree()
+	Backend.sync()
+	check(int(sent.call()) == 1, "약관 http: 동의하면 게스트 로그인을 보냄")
+	Backend.use_mode(Backend.MODE_HTTP, "http://127.0.0.1:9", session)
+	var http: HttpBackend = Backend.impl()
+	http._player_id = "p1"
+	http._token = "t1"
+	http._push_consent({ "terms": Legal.version() })
+	http._push_consent({})
+	check(int(sent.call()) == 0, "약관 http: 서버가 이미 알거나 옛 서버면 동의를 보내지 않음")
+	http._push_consent({ "terms": "" })
+	http._push_consent({ "terms": "2000-01-01" })
+	check(int(sent.call()) == 1, "약관 http: 서버가 모르는 동의는 한 번만 보냄")
+	http._player_id = "p2"
+	http._push_consent({ "terms": "" })
+	check(int(sent.call()) == 2, "약관 http: 다른 계정으로 바뀌면 그 계정에도 남김")
+	Backend.use_mode(Backend.MODE_LOCAL)
+	await get_tree().process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(session))
+	DevReload.enabled = false
+	Profile.data = saved
+	Profile._apply_settings()
+	Profile.save_now()
+
+
+## 네이티브 리뷰 플러그인(FiveReview) 흉내: 청한 수를 세고 신호만 낸다
+class FakeReview extends Object:
+	signal review_done(ok: bool)
+	var asked := 0
+
+	func request() -> void:
+		asked += 1
+
+
+## 첫 클리어 축하 선물(balance story.clear_gifts)은 깬 사람 모두에게 한 번, 스토어 리뷰 창(ReviewPrompt)은 그 기기에 있을 때만 따로 — 서로 조건이 아니다 (Play 정책)
+func test_clear_gift_review() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	Profile.data["mail"] = { "items": [], "next_id": 1, "welcomed": true }
+	Profile.data["story"] = { "stars": {}, "stage": "" }
+	Profile.data["paid"] = []
+	Profile.data["wallet"] = { "coins": 0, "gems": 0 }
+	Profile.data["gacha"]["tickets"] = {}
+	Profile.set_setting(ReviewPrompt.ASKED, false)
+	var box := {}
+	var win := func(id: String) -> void:
+		Backend.report_battle(id, true, { "circle_ratio": 1.0, "survived_sec": 300.0 }, func(r: Dictionary) -> void: box["r"] = r)
+	var gifts := func() -> Array:
+		return Profile.local_mails().filter(func(m: Dictionary) -> bool: return str(m["kind"]) == "clear")
+	win.call("forest_1")
+	check((gifts.call() as Array).is_empty(), "첫 클리어 선물: 1-1 에는 없음")
+	win.call("forest_2")
+	var got: Array = gifts.call()
+	check(bool((box["r"] as Dictionary)["first_clear"]) and got.size() == 1 and MailSheet.render((got[0] as Dictionary)["title"]) == T.t("mail.clear.title", ["1-2"]),
+			"첫 클리어 선물: 1-2 를 처음 깨면 우편 한 통")
+	win.call("forest_2")
+	Profile.reset_story()
+	win.call("forest_1")
+	win.call("forest_2")
+	check((gifts.call() as Array).size() == 1, "첫 클리어 선물: 다시 깨도 · 이야기를 처음부터 해도 한 번만")
+	var before := [Profile.currency("coins"), Profile.currency("gems"), Profile.tickets("character")]
+	Backend.claim_mail(int((got[0] as Dictionary)["id"]), func(r: Dictionary) -> void: box["r"] = r)
+	check([Profile.currency("coins"), Profile.currency("gems"), Profile.tickets("character")] == [int(before[0]) + 1000, int(before[1]) + 500, int(before[2]) + 1],
+			"첫 클리어 선물: 코인 1000 · 붉은 보석 500 · 용사 소환권 1장")
+	check(not ReviewPrompt.due("forest_2"), "리뷰 창: 플러그인이 없는 기기(PC · iOS)에는 없음 (선물은 간다)")
+	var fake := FakeReview.new()
+	Engine.register_singleton(ReviewPrompt.NATIVE, fake)
+	check(ReviewPrompt.due("forest_2") and not ReviewPrompt.due(""), "리뷰 창: 1-2 를 깬 뒤 이기고 돌아왔을 때만")
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	lobby.enter({ "cleared": "forest_2", "notice": "x" })
+	add_child(lobby)
+	await get_tree().process_frame
+	var prompts := lobby.get_children().filter(func(n: Node) -> bool: return n is ReviewPrompt)
+	check(prompts.size() == 1, "리뷰 창: 차례가 되면 로비에 붙음")
+	var prompt: ReviewPrompt = prompts[0]
+	prompt._process(9.0)
+	check(fake.asked == 0, "리뷰 창: 지도 연출 · 알림 중에는 기다림")
+	lobby._battle_page.stage_map.finish_celebration()
+	lobby._notice_t = 0.0
+	lobby.open_mail()
+	prompt._process(9.0)
+	check(fake.asked == 0, "리뷰 창: 우편함이 열려 있으면 기다림")
+	lobby._mail.hide()
+	prompt._process(9.0)
+	await get_tree().process_frame
+	check(fake.asked == 1 and not is_instance_valid(prompt), "리뷰 창: 다 끝나면 한 번 청하고 사라짐")
+	fake.review_done.emit(false)
+	check(ReviewPrompt.due("forest_2"), "리뷰 창: 오류였으면 다음에 다시")
+	ReviewPrompt.request()
+	fake.review_done.emit(true)
+	check(fake.asked == 2 and not ReviewPrompt.due("forest_2"), "리뷰 창: 끝났으면 다시 묻지 않음")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Engine.unregister_singleton(ReviewPrompt.NATIVE)
+	fake.free()
+	Profile.data = saved
+	Profile._apply_settings()
 	Profile.save_now()
 
 
@@ -5542,6 +5670,7 @@ func test_legal() -> void:
 	await get_tree().process_frame
 	check(lobby.consent != null and not lobby.consent.visible, "약관: 테스트 실행에서는 동의 창이 저절로 뜨지 않음 (저절로 뜨는 창 규칙)")
 	lobby.consent.visible = true
+	lobby.consent.tick_all(true)
 	lobby.consent.agree_button.pressed.emit()
 	check(not lobby.consent.visible and Legal.agreed() and not lobby._attendance.visible, "약관: [동의하고 시작하기] → 창이 닫히고 동의가 남음")
 	var labels: Array[String] = []

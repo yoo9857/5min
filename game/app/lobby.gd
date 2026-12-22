@@ -393,13 +393,13 @@ func _maybe_auto_attendance() -> void:
 
 ## 지금 약관 버전에 아직 동의하지 않았으면 처음 동의 창 (저절로 뜨는 창과 같은 조건)
 func _maybe_consent() -> void:
-	if auto_popups() and not Legal.agreed():
+	if Legal.pending():
 		consent.visible = true
 
 
 ## 저절로 뜨는 창을 띄울까: 출시 빌드 · 폰에서 도는 빌드 (디버그여도 출시판과 같게) · dev_run 으로 켠 개발 실행
 static func auto_popups() -> bool:
-	return not OS.is_debug_build() or OS.has_feature("mobile") or DevReload.enabled
+	return Legal.live()
 
 
 func _on_backend_busy(on: bool) -> void:

@@ -413,9 +413,11 @@ func load_code() -> void:
 	Backend.use_transfer_code(code, _on_outcome.bind("transfer"))
 
 
-## 연결 · 불러오기 · 고르기의 결과
+## 연결 · 불러오기 · 고르기의 결과. 동의 창에서 바로 로그인한 새 기기는 서버 상태를 받은 적이 없어, 연결됐거나 안 됐으면 여기서 받는다 (바뀐 계정은 로비가 새로 열리며)
 func _on_outcome(result: Dictionary, provider: String) -> void:
 	_set_waiting(false)
+	if not bool(result["ok"]) or str(result.get("result", "")) == "linked":
+		Backend.sync()
 	if not bool(result["ok"]):
 		Sfx.play("deny")
 		notice_requested.emit(error_text(str(result.get("error", ""))))

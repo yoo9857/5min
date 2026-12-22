@@ -48,6 +48,8 @@ var _class_id := ""
 ## 이야기 스테이지 (로비가 stage_id 로 넘긴다, "" = 자유 전투)
 var stage_id := ""
 var _cleared := ""
+## 이번에 처음 깨서 축하 선물 우편이 왔다 (기록이 끝난 뒤에만 — 오프라인으로 밀리면 아직 안 왔다)
+var _gifted := false
 ## Router 가 트리에 넣기 전에 넘겨준 값 ({ class_id }). 없으면(편집기에서 바로 실행) 직업 선택 창을 띄운다.
 var _route_params: Dictionary = {}
 var _upgrades: UpgradeSystem
@@ -573,6 +575,7 @@ func _on_reported(result: Dictionary) -> void:
 		_hud.raid_receipt(result)
 	else:
 		_hud.reported(result)
+		_gifted = bool(result["ok"]) and bool(result.get("first_clear", false)) and not ClearGift.of(stage_id).is_empty()
 	if not bool(result["ok"]):
 		GameLog.warn(TAG, "전투 결과를 기록하지 못함: %s" % str(result.get("error", "")))
 
@@ -643,7 +646,10 @@ func _update_hero_reveal() -> void:
 	RenderingServer.global_shader_parameter_set(&"hero_reveal",
 			Vector4(center.x, center.y, center.z, _reveal_radius if hero.is_visible_in_tree() else 0.0))
 func _to_lobby() -> void:
-	Router.goto(Routes.LOBBY, { "cleared": _cleared } if _cleared != "" else {})
+	var params := { "cleared": _cleared } if _cleared != "" else {}
+	if _gifted:
+		params["notice"] = T.t("mail.clear.notice", [GameDB.stage_code(stage_id)])
+	Router.goto(Routes.LOBBY, params)
 
 
 func _fail_fast(msg: String) -> void:

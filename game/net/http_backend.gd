@@ -37,6 +37,8 @@ var _web_login := {}
 var _loadout_known := ""
 var _loadout_sending := false
 var _loadout_wait := 0.0
+## 이번 실행에서 서버에 남긴 약관 동의 "플레이어|버전" (서버가 거절해도 되풀이하지 않게)
+var _consent_sent := ""
 ## 결과를 모르고 끝난 쿠폰 등록 (끊김): "플레이어|코드" → request_id. 다시 누르면 같은 id 로 보내 서버가 처음 결과를 그대로 준다 (already 대신 성공)
 var _coupon_requests := {}
 
@@ -662,8 +664,12 @@ func _process(delta: float) -> void:
 		_send(int(job[0]), str(job[1]), job[2], job[3], int(job[4]) + 1, bool(job[5]), str(job[6]))
 
 
-## 토큰이 없으면 게스트 로그인 (기기 id). 기다리던 요청들은 로그인이 끝나면 이어 간다
+## 토큰이 없으면 게스트 로그인 (기기 id). 기다리던 요청들은 로그인이 끝나면 이어 간다.
+## 약관에 동의하기 전에는 계정을 만들지 않는다 (기기 id · 나라를 보내지 않고 offline) — 동의하면 ConsentSheet 가 다시 부른다
 func _login_then(next: Callable, fail: Callable) -> void:
+	if Legal.pending():
+		fail.call({ "ok": false, "error": Backend.ERR_OFFLINE })
+		return
 	_after_login.append([next, fail])
 	if _logging_in:
 		return
@@ -713,6 +719,18 @@ func _apply_state(state: Dictionary) -> void:
 		if not unsent:
 			_loadout_known = LoadoutSync.digest(server)
 	Profile.apply_server_state(state)
+	_push_consent(state)
+
+
+## 이 기기에서 동의한 약관 버전을 서버가 아직 모르면 남긴다: 처음 동의 · 끊긴 채 동의 · 다른 계정으로 바뀜이 모두 여기서 맞춰진다
+func _push_consent(state: Dictionary) -> void:
+	var key := _player_id + "|" + Legal.version()
+	if _token == "" or not state.has("terms") or str(state["terms"]) >= Legal.version() or not Legal.agreed() or _consent_sent == key:
+		return
+	_consent_sent = key
+	_send(HTTPClient.METHOD_PUT, "/v1/consent", { "terms_version": Legal.version() }, func(r: Dictionary) -> void:
+		if str(r.get("error", "")) == Backend.ERR_OFFLINE:
+			_consent_sent = "", 0, true, _player_id)
 
 
 ## 장착이 바뀌었으면 서버로 (backend.loadout_save_sec 마다 한 번까지, 보내는 중이면 다음 번에)

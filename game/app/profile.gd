@@ -10,7 +10,7 @@ const VERSION := 1
 ## 닉네임 최대 글자 수
 const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "" },
+	"settings": { "volume": 0.8, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "", "review_asked": false },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
 	"wallet": { "coins": 0, "gems": 0 },

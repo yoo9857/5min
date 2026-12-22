@@ -141,6 +141,8 @@ func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: C
 			done.call(out)
 			return
 		out.merge(Profile.record_stage(stage_id, victory, StageStars.of(float(summary.get("circle_ratio", 0.0)))), true)
+		if bool(out["first_clear"]):
+			ClearGift.send(stage_id)
 	Profile.record_battle(victory, summary)
 	Profile.daily_bump("battle", 1)
 	Profile.daily_bump("win", 1 if victory else 0)

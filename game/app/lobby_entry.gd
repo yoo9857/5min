@@ -30,6 +30,7 @@ func advance(host: Lobby) -> bool:
 			host._mount_session()
 		4:
 			host._enter_home()
+			ReviewPrompt.attach(host, str(host._params.get("cleared", "")))
 			return true
 		_:
 			return true

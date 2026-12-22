@@ -18,6 +18,8 @@ export interface PlayerState {
 	stats: { plays: number; wins: number; best_sec: number; total_kills: number; total_gold: number };
 	nickname: string;
 	loadout: Record<string, unknown>;
+	/** 이 계정이 동의한 가장 새 약관 버전 ("" = 기록 없음) */
+	terms: string;
 	day: string;
 	mail_unclaimed: number;
 	endless: { best_sec: number; best_ring: number; plays: number };
@@ -109,6 +111,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		stats: { plays: 0, wins: 0, best_sec: 0, total_kills: 0, total_gold: 0 },
 		nickname: "",
 		loadout: {},
+		terms: "",
 		day,
 		mail_unclaimed: 0,
 		endless: { best_sec: 0, best_ring: 0, plays: 0 },
@@ -190,6 +193,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		state.nickname = player.nickname;
 		state.loadout = player.loadout ?? {};
 	}
+	state.terms = (await q.query<{ v: string | null }>("SELECT max(terms_version)::text AS v FROM consents WHERE player_id = $1", [playerId])).rows[0].v ?? "";
 	return state;
 }
 

@@ -900,6 +900,9 @@ mail.welcome.title,환영 선물,Welcome gift,ようこそギフト,欢迎礼物
 mail.welcome.body,5분만 버텨!에 온 것을 환영해요. 작은 선물을 받아 주세요!,Welcome to Hold Out 5 Minutes! Here's a little gift.,「5分だけ耐えろ！」へようこそ。小さな贈り物をどうぞ！,欢迎来到《坚持5分钟！》，请收下这份小礼物！,환영 우편 내용
 mail.tester.title,테스터 지원 선물,Tester gift,テスター支援ギフト,测试员礼物,PC 테스터 빌드에만 오는 우편 제목
 mail.tester.body,프리베타 테스트에 참여해 주셔서 고마워요! 붉은 보석으로 뽑기와 상점을 마음껏 시험해 주세요.,Thanks for testing the pre-beta! Use these gems to try out summons and the shop.,プレベータのテストにご協力ありがとうございます！ジェムで召喚やショップを自由に試してください。,感谢参与预览版测试！请用这些宝石尽情体验召唤和商店。,PC 테스터 빌드에만 오는 우편 본문
+mail.clear.title,%s 돌파 축하 선물,Stage %s clear gift,%s突破お祝いギフト,%s通关祝贺礼物,%s = 스테이지 번호 (1-2) · 처음 깬 사람 모두에게 오는 우편 제목
+mail.clear.body,%s 스테이지를 지켜 냈군요! 앞으로의 여정에 보탬이 될 선물이에요.,You held out through stage %s! Here's a gift for the road ahead.,ステージ%sを守り抜きましたね！この先の旅に役立つ贈り物です。,你守住了%s关卡！这份礼物送给接下来的旅程。,%s = 스테이지 번호 (1-2)
+mail.clear.notice,%s 돌파 선물이 우편함에 도착했어요!,Your stage %s clear gift is in the mailbox!,%s突破ギフトがメールボックスに届きました！,%s通关礼物已送达邮箱！,%s = 스테이지 번호 · 처음 깨고 로비로 돌아왔을 때 알림
 mail.invitee.title,초대 코드 보상,Invite code reward,招待コード報酬,邀请码奖励,초대 코드를 등록한 사람의 우편 제목
 mail.invitee.body,%s 님의 초대로 함께하게 되었어요. 환영 선물이에요!,You joined through %s's invite. Here's your welcome gift!,%sさんの招待で参加しました。ウェルカムギフトです！,通过%s的邀请加入，这是欢迎礼物！,%s = 초대한 사람 닉네임
 mail.inviter.title,친구가 들어왔어요!,A friend joined!,友達が参加しました！,好友加入了！,초대한 사람의 우편 제목
@@ -1013,7 +1016,11 @@ legal.support,고객 지원,Support,サポート,客服支持,링크 단추
 legal.business,%s · 사업자등록번호 %s,%s · Business reg. %s,%s・事業者登録番号 %s,%s · 营业执照号 %s,설정 창 맨 아래 사업자 표시 첫 줄. %s = 상호 · 사업자등록번호 (balance legal)
 legal.mail_order,통신판매업 신고 %s,Mail-order reg. %s,通信販売業 %s,通信销售业 %s,사업자 표시 둘째 줄. %s = 통신판매업 신고번호
 legal.consent_title,시작하기 전에,Before you start,はじめる前に,开始之前,처음 동의 창 제목
-legal.consent_body,게임을 시작하려면 이용약관과 개인정보 처리방침을 읽고 동의해 주세요.,"To play, please read and agree to the Terms of Service and Privacy Policy.",ゲームを始めるには、利用規約とプライバシーポリシーを読んで同意してください。,开始游戏前，请阅读并同意服务条款和隐私政策。,처음 동의 창 본문
+legal.consent_body,게임을 시작하려면 아래 내용을 확인하고 동의해 주세요.,"To play, please review and agree to the items below.",ゲームを始めるには、下の内容を確認して同意してください。,开始游戏前，请确认并同意以下内容。,처음 동의 창 본문
+legal.agree_all,모두 동의하기,Agree to all,すべて同意する,全部同意,처음 동의 창의 체크 줄: 아래 필수 줄을 한 번에 고른다
+legal.tick.terms,[필수] 이용약관에 동의해요,[Required] I agree to the Terms of Service,[必須] 利用規約に同意します,[必选] 我同意服务条款,처음 동의 창의 필수 체크 줄 (옆에 보기 단추 · 두 줄까지)
+legal.tick.privacy,[필수] 개인정보 처리방침을 확인했어요,[Required] I have read the Privacy Policy,[必須] プライバシーポリシーを確認しました,[必选] 我已阅读隐私政策,처음 동의 창의 필수 체크 줄 — 동의가 아니라 확인 (두 줄까지)
+legal.view,보기,View,見る,查看,처음 동의 창 체크 줄 옆의 작은 단추: 웹사이트의 그 문서를 연다
 legal.consent_child,만 14세 미만이라면 보호자와 함께 읽고 보호자의 동의를 받아 주세요.,"If you are under 14 (under 13 in the US), please read these with a parent or guardian and get their permission.",14歳未満の方は、保護者の方と一緒に読み、同意をもらってください。,未满14岁的用户，请与监护人一起阅读并取得其同意。,처음 동의 창 아래 안내 (아동)
 legal.agree,동의하고 시작하기,Agree and start,同意してはじめる,同意并开始,처음 동의 창 단추
 settings.legal,약관 · 정책,Terms & policies,規約・ポリシー,条款与政策,설정 창 묶음 제목

@@ -130,7 +130,8 @@
 	"fx_combo": { "wipe_sec": 0.16, "slam_sec": 0.24, "hold_sec": 1.25, "fade_sec": 0.4, "burst_sec": 0.7, "shake_sec": 0.3, "shake_px": 9, "flash_sec": 0.18,
 		"band_at": 0.47, "band_height": 176, "title_font": 30, "name_font": 78, "ray_reach": 520, "ray_spin": 0.9, "ring_reach": 300,
 		"sparks": 46, "spark_speed": 620, "spark_lift": 160, "spark_gravity": 900, "spark_size": 13 },
-	"story": { "star_circle": [0.5, 0.9],
+	"story": { "_comment": "clear_gifts: 스테이지를 처음 깨면 우편으로 가는 축하 선물 (한 번, 모든 기기 · 모두에게 — 리뷰와 엮지 않는다: Play 정책). coins · gems · tickets pool:장수 · items pool:id", "star_circle": [0.5, 0.9],
+		"clear_gifts": { "forest_2": { "coins": 1000, "gems": 500, "tickets": "character:1", "items": "" } },
 		"chests": [ { "stars": 10, "coins": 400 }, { "stars": 20, "coins": 900 }, { "stars": 30, "coins": 2000 } ],
 		"map": { "flag": 112, "boss_flag": 136, "star": 16, "foot": 24, "foot_gap": 32, "foot_side": 6, "hero": 92, "label_font": 20, "art_dim": 0.05 },
 		"stamp_sec": 0.5, "star_sec": 0.3, "walk_sec": 1.2, "unlock_sec": 0.7, "hold_sec": 0.6 },
@@ -228,6 +229,11 @@
 		"keep_claimed_days": 7,
 		"max_list": 100,
 		"welcome": { "coins": 5000, "gems": 100, "tickets": "character:1", "items": "" }
+	},
+	"review": {
+		"_comment": "스토어 리뷰 창 (Android = Google Play 인앱 리뷰, ReviewPrompt). after_stage 를 깬 뒤 이기고 로비에 돌아오면 한 번 (비우면 끔), delay_sec: 지도 연출 · 알림 · 열린 창이 모두 끝난 뒤 쉬는 시간. 리뷰의 대가로 보상을 주거나 미리 질문하는 것은 Play 정책 위반이다",
+		"after_stage": "forest_2",
+		"delay_sec": 0.8
 	},
 	"invite": {
 		"_comment": "친구 초대 (docs/SERVER.md). share_url: [코드 복사] 글 끝에 붙는 게임 받기 주소 (스토어 주소가 생기면 넣는다, 비우면 코드만). 초대받은 사람이 가입 redeem_days 일 안에 코드를 한 번 등록 → invitee 보상(본인) · inviter 보상(초대한 사람, max_friends 명까지)이 우편으로. milestones: 초대한 친구 수가 friends 에 닿으면 그 보상이 우편으로 (한 번씩)",

@@ -105,6 +105,8 @@ func _account_shots(code: String) -> void:
 	await _wait(0.4)
 	lobby.consent.visible = true
 	await _shot(code, "consent_online")
+	lobby.consent.tick_all(true)
+	await _shot(code, "consent_ticked")
 	lobby.consent.visible = false
 	lobby._settings.visible = true
 	await _shot(code, "settings_online")

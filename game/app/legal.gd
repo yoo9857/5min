@@ -27,6 +27,16 @@ static func agreed() -> bool:
 	return str(Profile.setting("terms_agreed")) == version()
 
 
+## 실제로 노는 실행인가: 출시 빌드 · 폰에서 도는 빌드 (디버그여도 출시판과 같게) · dev_run. 테스트 · 증거 도구에서는 동의 창이 저절로 뜨지 않는다
+static func live() -> bool:
+	return not OS.is_debug_build() or OS.has_feature("mobile") or DevReload.enabled
+
+
+## 동의를 기다리는 중 — 이동안 서버에 새 계정을 만들지 않는다 (HttpBackend._login_then)
+static func pending() -> bool:
+	return live() and not agreed()
+
+
 static func agree() -> void:
 	Profile.set_setting("terms_agreed", version())
 

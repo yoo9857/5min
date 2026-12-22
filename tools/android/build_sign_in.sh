@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 네이티브 로그인 플러그인(native/android/sign_in) 빌드 → addons/five_sign_in/bin/five_sign_in.aar (docs/SERVER.md "계정")
+# 네이티브 플러그인(native/android/sign_in: 로그인 FiveSignIn · 스토어 리뷰 창 FiveReview) 빌드 → addons/five_sign_in/bin/five_sign_in.aar (docs/SERVER.md "계정")
 # gradle 은 PATH 의 것, 없으면 ~/.gradle/wrapper 에 받아 둔 것. JDK 는 JAVA_HOME (Android Studio 의 jbr 면 된다)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

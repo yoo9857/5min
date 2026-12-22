@@ -75,6 +75,14 @@ func _run() -> void:
 	var got := str((free["items"] as Array)[0]["item"]) if bool(free["ok"]) else ""
 	check(got != "" and Profile.owned("character", got) >= 1 and Gacha.server_day != "", "서버 상태가 Profile 에 들어옴 (보유 · 서버 날짜 %s)" % Gacha.server_day)
 
+	Legal.agree()
+	await ask("sync", [])
+	var noted := http._consent_sent
+	await get_tree().create_timer(0.5).timeout
+	http._consent_sent = ""
+	await ask("sync", [])
+	check(noted != "" and http._consent_sent == "", "약관 동의가 서버에 남아 다음 상태부터는 다시 보내지 않음")
+
 	var short := await ask("pull", ["character", 1])
 	check(not bool(short["ok"]) and str(short["error"]) == Backend.ERR_SHORT and Profile.currency("gems") == 0, "보석 0 → short, 아무것도 안 바뀜")
 

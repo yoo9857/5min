@@ -83,6 +83,12 @@ export function bal<T>(data: GameData, path: string, fallback: T): T {
 }
 
 /** 이야기 순서의 스테이지 id (챕터 order → 스테이지 order) — GameDB.stage_ids 와 같다 */
+/** 화면에 보이는 스테이지 번호 ("1-2") — 게임의 GameDB.stage_code 와 같다 */
+export function stageCode(data: GameData, stageId: string): string {
+	const stage = data.stages[stageId];
+	return `${Number(data.chapters[String(stage.chapter)]?.order ?? 0)}-${Number(stage.order)}`;
+}
+
 export function stageIds(data: GameData, chapterId = ""): string[] {
 	const chapters = Object.values(data.chapters)
 		.sort((a, b) => Number(a.order) - Number(b.order))

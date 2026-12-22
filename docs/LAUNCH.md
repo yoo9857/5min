@@ -29,8 +29,13 @@
 ### 2-1. Google 로그인
 - **Android**: 게임 위에 계정 고르기 창 (Credential Manager). 플러그인 `native/android/sign_in` → `bash tools/android/build_sign_in.sh` → `addons/five_sign_in/bin/five_sign_in.aar`. 순서: 전에 쓴 계정은 창 없이 → 계정 목록 → 계정 추가.
 - **PC · iOS(플러그인 전)**: 웹 로그인 — 서버가 주소를 주고 브라우저로 Google → 서버 `/v1/account/google/callback` → 게임이 물어 가져감 (`server/src/web_login.ts`). Android 창이 안 되는 기기도 이쪽으로 넘어간다.
-- **시작 화면**: 처음 동의 창 = [Google로 시작] · [게스트로 시작] · [이전 계정 불러오기]. 같은 Google 계정이면 다시 깔아도 그 계정으로 돌아온다 (확인함).
+- **시작 화면**: 처음 동의 창 = 필수 체크 두 줄(이용약관 동의 · 개인정보 처리방침 확인, [모두 동의하기]) → [Google로 시작] · [게스트로 시작] · [이전 계정 불러오기]. 동의하기 전에는 서버에 계정을 만들지 않고, 동의한 버전 · 시각은 서버에도 남는다 (2026-12-22, `Legal.pending` · `PUT /v1/consent`). 같은 Google 계정이면 다시 깔아도 그 계정으로 돌아온다 (확인함).
 - Google 콘솔: 웹 클라이언트(id 는 `balance.json account.google_*`, 비밀은 서버 `.env`) · Android 클라이언트(패키지 `kr.signpost.fivemin` + **디버그 키 SHA-1** 만 등록됨). OAuth 동의 화면은 **테스트 모드** (등록한 테스트 사용자만 로그인).
+
+### 2-1b. 스토어 리뷰 창 · 1-2 첫 클리어 선물 (2026-12-22)
+- **리뷰 창 (Android)**: 1-2 를 깬 뒤 이기고 로비로 돌아오면 Google Play 인앱 리뷰 창을 한 번 (`ReviewPrompt`, balance `review.*`, 플러그인 `FiveReview` = `native/android/sign_in` 의 같은 AAR). Play 로 설치한 앱에서만 실제로 뜬다 → 확인은 내부 테스트 트랙으로 (디버그 APK 를 직접 깔면 안 뜬다).
+- **선물 (모든 기기)**: 1-2 를 처음 깨면 우편으로 코인 1000 · 붉은 보석 500 · 용사 소환권 1장 (`ClearGift`, 서버 `/v1/battle/report`, balance `story.clear_gifts`). 이미 1-2 를 깬 계정에는 가지 않는다.
+- **둘을 엮지 않는다**: Play 정책은 평점 · 리뷰의 대가로 보상을 주는 것을 (좋은 리뷰만이 아니라 모두) 막고, 구글은 리뷰를 썼는지 앱에 알려 주지도 않는다. "리뷰 쓰면 보상" 문구 · 미리 묻는 질문 · 리뷰 창을 여는 단추를 넣지 않는다 ([정책](https://support.google.com/googleplay/android-developer/answer/9898684) · [인앱 리뷰 지침](https://developer.android.com/guide/playcore/in-app-review)).
 
 ### 2-2. 계정 데이터
 - 돈 · 보석 · 뽑기권 · 가진 것 · 강화 · 별 · 상점 · 출석 · 미션 · 이벤트 · 우편 · 기록 · 무한 모드 · 닉네임 · 초대 코드 = 원래부터 서버가 진짜 값.

@@ -202,6 +202,8 @@ export async function mergeInto(q: Queryable, fromId: string, intoId: string, no
 		 SELECT board, $2, kind, week, rank, total, tier, mail_id, created_at FROM ranking_rewards WHERE player_id = $1 ON CONFLICT DO NOTHING`,
 		args,
 	);
+	// 첫 클리어 축하 선물: 두 계정이 같은 스테이지 선물을 받았으면 게스트의 우편은 옮기지 않는다 (스테이지마다 한 번)
+	await q.query("DELETE FROM mails g USING mails i WHERE g.player_id = $1 AND i.player_id = $2 AND g.kind = 'clear' AND i.kind = 'clear' AND g.title = i.title", args);
 	// 우편: 아직 안 받은 것만 (환영 선물은 본 계정이 이미 받았다 · 같은 전체 우편은 한 번만)
 	await q.query(
 		`UPDATE mails SET player_id = $2
@@ -217,6 +219,12 @@ export async function mergeInto(q: Queryable, fromId: string, intoId: string, no
 	);
 	await q.query("UPDATE invites SET inviter_id = $2 WHERE inviter_id = $1 AND invitee_id <> $2", args);
 	await q.query("INSERT INTO invite_milestones (player_id, friends, sent_at) SELECT $2, friends, sent_at FROM invite_milestones WHERE player_id = $1 ON CONFLICT DO NOTHING", args);
+	// 약관 동의: 버전마다 먼저 동의한 시각
+	await q.query(
+		`INSERT INTO consents (player_id, terms_version, agreed_at) SELECT $2, terms_version, agreed_at FROM consents WHERE player_id = $1
+		 ON CONFLICT (player_id, terms_version) DO UPDATE SET agreed_at = LEAST(consents.agreed_at, EXCLUDED.agreed_at)`,
+		args,
+	);
 	// 닉네임 · 장착: 본 계정 것, 비어 있으면 게스트 것
 	await q.query(
 		`UPDATE players i SET nickname = CASE WHEN i.nickname = '' THEN f.nickname ELSE i.nickname END,
