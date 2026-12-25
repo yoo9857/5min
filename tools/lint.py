@@ -1293,7 +1293,11 @@ def lint_secrets():
             report(path, 1, "secret", "열쇠 파일이다 → .gitignore 에 넣고 저장소 밖(~/.5min)에 둔다")
         if path.suffix.lower() in {".png", ".jpg", ".ogg", ".wav", ".mp3", ".ttf", ".otf", ".woff2", ".webp", ".glb", ".import", ".uid", ".pdf"} or not path.is_file():
             continue
-        text = path.read_bytes()
+        with path.open("rb") as f:
+            text = f.read(8192)
+            if b"\0" in text:
+                continue
+            text += f.read()
         for found in (hit for secret in SECRETS for hit in secret.finditer(text)):
             report(path, text.count(b"\n", 0, found.start()) + 1, "secret", "열쇠나 비밀번호로 보이는 값이 있다 → 저장소 밖에 두고, 이미 올렸으면 새로 발급한다")
 

@@ -203,7 +203,7 @@ func _row(named: bool, icon_path: String, title: String) -> HBoxContainer:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.custom_minimum_size = Vector2(_name_width, 0)
 	l.clip_text = true
-	BattlePage.fit_font(l, [DETAILS_FONT, DETAILS_FONT - 3, DETAILS_FONT - 6, DETAILS_FONT - 9] as Array[int], Vector2(_name_width, 0.0))
+	BattlePage.fit_font(l, [DETAILS_FONT, DETAILS_FONT - 3, DETAILS_FONT - 6, DETAILS_FONT - 9] as Array[int], Vector2(_name_width - l.get_theme_constant("outline_size"), 0.0))
 	l.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
 	row.add_child(l)
 	return row

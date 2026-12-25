@@ -19,6 +19,8 @@ func test_router() -> void:
 	check(not bad and failed.size() == 1 and Router.current_path == Routes.LOBBY and stage.get_child(stage.get_child_count() - 1) is Lobby,
 			"전환: 없는 장면이면 실패 알림 + 대체 화면(로비)으로")
 	Router.transition_failed.disconnect(on_fail)
+	var kept: Array[Resource] = [load(Routes.LOBBY), load(Routes.BOOT)]
+	Router.fade_sec = 0.02
 	get_tree().paused = true
 	Router.goto(Routes.LOBBY)
 	var second: bool = await Router.goto(Routes.LOBBY)
@@ -34,12 +36,12 @@ func test_router() -> void:
 	Router.goto(Routes.LOBBY + "_never")
 	Router.goto(Routes.BATTLE)
 	check(Router.has_pending(), "전환: 전환 중 다른 목적지는 예약")
-	for i: int in 300:
+	var until := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < until and (arrived.size() < 2 or Router.busy):
 		await get_tree().process_frame
-		if arrived.size() >= 2 and not Router.busy:
-			break
 	check(arrived == [Routes.LOBBY, Routes.BATTLE], "전환: 예약은 마지막 것만, 지금 전환이 끝난 뒤 이어서 %s" % str(arrived))
 	Router.transition_finished.disconnect(on_done)
+	kept.clear()
 	Router.stage = null
 	Router.configure(Routes.LOBBY, old_fade, old_min, PackedStringArray())
 	stage.queue_free()
