@@ -67,7 +67,7 @@
 		},
 		"part_sets": {
 			"rows": 13,
-			"source_md5": "7ba2092cbd0831a54c5148b9de3dd8a5"
+			"source_md5": "c6c793723e6cc08fd4b49bfd6ee89148"
 		},
 		"shop": {
 			"rows": 17,
@@ -87,11 +87,11 @@
 		},
 		"texts": {
 			"rows": 1667,
-			"source_md5": "3078933e6584470293284496ba9463fb"
+			"source_md5": "7adbfce86bbef5897a57eb9daac81d02"
 		},
 		"tower_parts": {
 			"rows": 52,
-			"source_md5": "8293e0828521efa23b716a2c008c3d6c"
+			"source_md5": "bcf51155a610fa2167c10b85a65d7e51"
 		},
 		"towers": {
 			"rows": 5,
