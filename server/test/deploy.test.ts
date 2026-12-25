@@ -1,7 +1,7 @@
 // 배포 스크립트 (deploy/deploy.sh) 를 가짜 docker · 진짜 git 으로: 어디서 실패해도 손님을 받는 서버가 하나는 켜져 있고, 되돌리기는 늘 잘 돌던 배포로 간다.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -29,6 +29,7 @@ class Host {
 		writeFileSync(join(this.app, ".gitignore"), "server/deploy/.env\n");
 		writeFileSync(join(this.app, "server/deploy/.env"), "DOMAIN=api.test\nALERT_WEBHOOK=https://hook.test/x\n");
 		writeFileSync(join(this.app, "server/deploy/backup.sh"), "#!/usr/bin/env bash\necho 백업 >> \"$FAKE/events\"\n");
+		chmodSync(join(this.app, "server/deploy/backup.sh"), 0o755); // 리눅스는 실행 권한이 없으면 부르지 못한다 (윈도우는 가리지 않는다)
 		for (const f of ["data/generated/a.json", "data/config/balance.json", "project.godot", "server/Dockerfile", "server/deploy/caddy/Caddyfile"]) writeFileSync(join(this.app, f), "x");
 		this.git("init", "-q", "-b", "main");
 		this.git("config", "core.autocrlf", "false");

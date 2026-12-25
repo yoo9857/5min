@@ -31,7 +31,8 @@ jobs:
         run: |
           npm test > test.log 2>&1 && { tail -9 test.log; exit 0; }
           cat test.log
-          grep -E "^ *not ok" test.log | head -10 | sed 's/^ */::error::/'
+          grep -E "^ *not ok" test.log | head -6 | sed 's/^ */::error::/'
+          grep -m1 -A40 -E "^ *not ok" test.log | awk '{printf "%s%%0A", $0}' | sed 's/^/::error::/'
           exit 1
 
       - name: 배포 구성 (이미지 · compose · Caddyfile 이 진짜 도커에서 읽히나)
