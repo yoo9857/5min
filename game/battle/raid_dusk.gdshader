@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 
 // 카메라를 따라가지 않는 일식과 화산재 구름. 깊이 검사를 통과한 하늘만 칠한다.
 uniform sampler2D lattice : filter_linear, repeat_enable;
@@ -46,4 +47,5 @@ void fragment() {
 	sky += vec3(1.27,0.31,0.028) * (corona * (1.0 - disk * 0.91) + flare) * (1.0 + 1.6 * omen);
 	sky += vec3(2.25,1.32,0.38) * (1.0 - smoothstep(0.004,0.029,r));
 	ALBEDO = sky;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

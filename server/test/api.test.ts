@@ -26,7 +26,7 @@ describe("로그인", () => {
 		const a = await h.call("POST", "/v1/auth/device", "", { device_id: "device-aaaaaaaaaaaaaaaa" });
 		assert.equal(a.status, 200);
 		assert.equal(a.body.created, true);
-		assert.deepEqual(a.body.state.wallet, { coins: 0, gems: 0 });
+		assert.deepEqual(a.body.state.wallet, { coins: 0, gems: 0, claws: 0, scales: 0 });
 		const b = await h.call("POST", "/v1/auth/device", "", { device_id: "device-aaaaaaaaaaaaaaaa" });
 		assert.equal(b.body.player_id, a.body.player_id);
 		assert.equal(b.body.created, false);
@@ -137,7 +137,7 @@ describe("상점", () => {
 		assert.equal(again.body.error, "sold_out");
 	});
 
-	test("올인원: 보석 · 코인 · 용사 · 무기 · 부품 + 혜택", async () => {
+	test("올인원: 보석 · 코인 · 용사 · 무기 · 부품 (VIP 혜택은 없다)", async () => {
 		const { token } = await h.login();
 		const res = await buy(token, "all_in_one");
 		const s = res.body.state;
@@ -159,7 +159,7 @@ describe("상점", () => {
 		const short = await buy(token, "coins_120k");
 		assert.equal(short.body.error, "short");
 		const state = await h.call("GET", "/v1/state", token);
-		assert.deepEqual(state.body.state.wallet, { coins: 175000, gems: 0 });
+		assert.deepEqual(state.body.state.wallet, { coins: 175000, gems: 0, claws: 0, scales: 0 });
 		assert.equal(state.body.state.shop.bought.coins_120k, 1);
 	});
 

@@ -48,6 +48,11 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 	done.call({ "error": why, "level": Enhance.level(pool, item) })
 
 
+func raise_aura(pool: String, item: String, done: Callable) -> void:
+	var why := Aura.run(pool, item)
+	done.call({ "error": why, "step": Aura.step(pool, item) })
+
+
 func start_battle(_stage_id: String, _mode: String, _class_id: String = "") -> void:
 	pass
 
@@ -113,16 +118,18 @@ func _report_raid(victory: bool, summary: Dictionary) -> Dictionary:
 	receipts[id] = receipt.duplicate()
 	receipts[id]["until"] = now + 86400
 	Profile.data["raid"] = book
-	var amount := int(receipt["reward"])
-	var coins := Profile.currency("coins")
-	Profile.data["wallet"]["coins"] = coins + amount
+	var gains := { "coins": int(receipt["reward"]), "gems": int(receipt["gems"]), "claws": int(receipt["claws"]), "scales": int(receipt["scales"]) }
+	var purse: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	for key: String in gains:
+		Profile.data["wallet"][key] = Profile.currency(key) + int(gains[key])
 	if not Profile.save_now():
 		Profile.data["raid"] = before
-		Profile.data["wallet"]["coins"] = coins
+		Profile.data["wallet"] = purse
 		return { "error": "save_failed" }
 	_raid = {}
-	if amount > 0:
-		Profile.currency_changed.emit("coins", coins + amount)
+	for key: String in gains:
+		if int(gains[key]) > 0:
+			Profile.currency_changed.emit(key, Profile.currency(key))
 	return receipt
 
 
@@ -163,6 +170,8 @@ func _ad_book() -> Dictionary:
 
 ## 이번 판의 광고 보상 제안을 만든다 (이전 판의 받지 않은 제안은 사라진다). {} = 제안 없음
 func _offer_ad(base: int) -> Dictionary:
+	if Edition.steam:
+		return {}
 	var book := _ad_book().duplicate(true)
 	var mult := AdRewardRules.offer_mult(base, int(book["used"]), int(book["jackpots"]), _rng.randf())
 	book["offer"] = { "id": Crypto.new().generate_random_bytes(16).hex_encode(), "base": base, "mult": mult } if mult > 0 else {}
@@ -219,6 +228,7 @@ func set_nickname(name_text: String, done: Callable) -> void:
 func sync(done: Callable) -> void:
 	Profile.ensure_welcome_mail()
 	TesterGift.ensure(Profile.data["mail"])
+	EarlyGift.ensure(Profile.data["mail"])
 	done.call({ "error": "" })
 
 
@@ -313,15 +323,23 @@ func claim_event_login(event_id: String, done: Callable) -> void:
 func mail_list(done: Callable) -> void:
 	Profile.ensure_welcome_mail()
 	TesterGift.ensure(Profile.data["mail"])
+	EarlyGift.ensure(Profile.data["mail"])
 	done.call({ "error": "", "mails": Profile.local_mails() })
 
 
 func claim_mail(mail_id: int, done: Callable) -> void:
-	done.call(Profile.claim_local_mail(mail_id))
+	done.call(_dressed(Profile.claim_local_mail(mail_id)))
 
 
 func claim_all_mail(done: Callable) -> void:
-	done.call(Profile.claim_all_local_mail())
+	done.call(_dressed(Profile.claim_all_local_mail()))
+
+
+## 우편으로 날개를 받았으면 지도 위 용사에게 바로 단다
+func _dressed(got: Dictionary) -> Dictionary:
+	if str(got.get("items", "")).contains(HeroWings.POOL + ":"):
+		Events.wings_changed.emit(HeroWings.worn())
+	return got
 
 
 ## 친구 초대는 다른 사람의 코드가 있어야 해서 서버가 꼭 필요하다

@@ -12,6 +12,11 @@ const PRICE_SIZE := 25
 const PRICE_LOW := Color("ff837a")
 const PRICE_OK := Color("ffe287")
 const TEXT := Color("fff4da")
+const MEDAL_PX := 27.0
+## 다음 적에게 잘 통하는가의 화살표: 배수가 이보다 벌어질 때만
+const EDGE_STEP := 0.12
+const EDGE_GOOD := Color("7dff8e")
+const EDGE_BAD := Color("ff7c70")
 ## 원화에서 투명한 윗부분을 제외한 높이. 타워의 발은 명판에 맞춘다.
 const TOP := { "arrow": 12, "cannon": 109, "laser": 4, "ice": 35, "heal": 88 }
 
@@ -23,6 +28,9 @@ var _rim: ShaderMaterial
 var _art: Control
 var _caption := ""
 var _coin: TextureRect
+var _medal: ElementMedal
+var _arrow: Control
+var _edge := 1.0
 var _selected := false
 var _lit := false
 var _rise: Tween
@@ -82,6 +90,40 @@ func tower(def: Dictionary) -> void:
 	title = _label(_caption, TITLE_SIZE)
 	price = _label(str(int(def["cost"])), PRICE_SIZE)
 	_coin = _picture(preload("res://art/ui/icons/coin.png"))
+	_medal = ElementMedal.new(str(def.get("element", "")), MEDAL_PX)
+	_face.add_child(_medal)
+	_arrow = Control.new()
+	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrow.size = Vector2(22.0, 20.0)
+	_arrow.draw.connect(_draw_arrow)
+	_face.add_child(_arrow)
+
+
+## 다음 적에게 잘 통하면 초록 위 화살표, 안 통하면 빨강 아래 화살표 (HudBuildBar.versus)
+func versus(edge: float) -> void:
+	if _arrow != null and not is_equal_approx(edge, _edge):
+		_edge = edge
+		_arrow.queue_redraw()
+
+
+func has_arrow() -> bool:
+	return absf(_edge - 1.0) >= EDGE_STEP
+
+
+func _draw_arrow() -> void:
+	if has_arrow():
+		draw_edge(_arrow, _arrow.size * 0.5, _edge > 1.0)
+
+
+## 초록 위 · 빨강 아래 화살표 (안내 그림 LessonScene 도 같은 것을 그린다)
+static func draw_edge(canvas: CanvasItem, mid: Vector2, good: bool, zoom := 1.0) -> void:
+	var points := PackedVector2Array()
+	for p: Vector2 in [Vector2(0, -9), Vector2(10, 1), Vector2(4, 1), Vector2(4, 9), Vector2(-4, 9), Vector2(-4, 1), Vector2(-10, 1)]:
+		points.append(mid + (p if good else -p) * zoom)
+	var rim := points.duplicate()
+	rim.append(points[0])
+	canvas.draw_colored_polygon(points, EDGE_GOOD if good else EDGE_BAD)
+	canvas.draw_polyline(rim, Color("1a1020"), 2.4 * zoom, true)
 
 
 func _prepare_assembly(assembly: TowerAssembly, parts: Dictionary) -> void:
@@ -174,6 +216,9 @@ func _layout() -> void:
 		queue_redraw()
 		return
 	_fit_title()
+	if _medal != null:
+		_medal.position = Vector2(4.0, 5.0)
+		_arrow.position = Vector2(size.x - _arrow.size.x - 5.0, 7.0)
 	if price != null:
 		var width := ceilf(HudKit.text_width(price)) + price.get_theme_constant("outline_size")
 		var left := roundf((size.x - 25.0 - width) * 0.5)

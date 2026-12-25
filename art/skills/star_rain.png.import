@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw6xd6dnkkl0o"
-path="res://.godot/imported/star_rain.png-78e669bf8bb5fff3bf4b5dd3c47cb91f.ctex"
+path.bptc="res://.godot/imported/star_rain.png-78e669bf8bb5fff3bf4b5dd3c47cb91f.bptc.ctex"
+path.astc="res://.godot/imported/star_rain.png-78e669bf8bb5fff3bf4b5dd3c47cb91f.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/star_rain.png"
-dest_files=["res://.godot/imported/star_rain.png-78e669bf8bb5fff3bf4b5dd3c47cb91f.ctex"]
+dest_files=["res://.godot/imported/star_rain.png-78e669bf8bb5fff3bf4b5dd3c47cb91f.bptc.ctex", "res://.godot/imported/star_rain.png-78e669bf8bb5fff3bf4b5dd3c47cb91f.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lmx2t6gxnno4"
-path="res://.godot/imported/archivist.jpg-c2ad1439786229eea35e2b6163706207.ctex"
+path.bptc="res://.godot/imported/archivist.jpg-c2ad1439786229eea35e2b6163706207.bptc.ctex"
+path.astc="res://.godot/imported/archivist.jpg-c2ad1439786229eea35e2b6163706207.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/cards/archivist.jpg"
-dest_files=["res://.godot/imported/archivist.jpg-c2ad1439786229eea35e2b6163706207.ctex"]
+dest_files=["res://.godot/imported/archivist.jpg-c2ad1439786229eea35e2b6163706207.bptc.ctex", "res://.godot/imported/archivist.jpg-c2ad1439786229eea35e2b6163706207.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

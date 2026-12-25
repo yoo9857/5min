@@ -91,11 +91,12 @@ func sweep_target(lead := 0.0) -> Vector3:
 func sync() -> void:
 	hp = cycle.hp
 	_alive = cycle.open()
-	if _alive != is_in_group("monsters"):
+	if _alive != is_in_group(Foes.GROUP):
 		if _alive:
-			add_to_group("monsters")
+			add_to_group(Foes.GROUP)
+			Foes.changed()
 		else:
-			remove_from_group("monsters")
+			_leave_field()
 	_shadow.visible = dragon.visible
 	if not staged:
 		_act()
@@ -252,17 +253,17 @@ func impact_point() -> Vector3:
 
 
 func take_damage(amount: float, source: Node = null, crit := false,
-		hue := Color.TRANSPARENT, center := Vector3.INF, impact := 1.0) -> void:
+		hue := Color.TRANSPARENT, center := Vector3.INF, impact := 1.0, _nature := &"", _edge := 1.0) -> void:
 	var dealt := cycle.hit(amount)
 	if dealt <= 0.0:
 		return
 	hp = cycle.hp
-	Events.monster_hit.emit(global_position, dealt, crit)
+	Events.monster_hit.emit(global_position, dealt, crit, 1.0)
 	_react_to_hit(source, crit, hue, center, impact)
 	if source is Projectile:
 		dragon.recoil_from_hit(source._dir, source.power)
 	elif source is Player:
-		dragon.recoil_from_hit(global_position - source.global_position, impact)
+		dragon.recoil_from_hit(global_position - source.global_position, maxf(0.6, impact))
 	_flash = HIT_FLASH_SEC
 	if cycle.broken:
 		_flinch = FLINCH_SEC

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# 밖에서 본 서버: Caddy 처럼 받는 중인 첫 자리로 보낸다 (옛 Caddy 설정이면 예전 컨테이너로). 웹훅으로 보낸 말은 적어 둔다
+case "$*" in
+	*hook.test*) while [ $# -gt 0 ]; do [ "$1" = -d ] && echo "$2" >> "$FAKE/told"; shift; done; exit 0;;
+esac
+to=$("$(dirname "$0")/route"); [ -n "$to" ] || exit 22
+if [ "$to" != "$GOOD" ]; then case " $FAIL " in *" outside "*) exit 22;; esac; fi
+echo "{\"ready\":true,\"able\":true,\"release\":\"$(cat "$FAKE/run/$to")\",\"data\":\"x\"}"

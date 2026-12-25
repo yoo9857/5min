@@ -5,10 +5,15 @@ extends Control
 
 signal equipped_changed(hero_id: String)
 signal summon_requested
+## 속성표를 연다 (그 타워의 속성부터)
+signal elements_requested(element: String)
 
 const Forge := preload("res://game/app/pages/tower_skin.gd")
 const Action := preload("res://game/ui/lobby_button.gd")
 const Compare := preload("res://game/app/pages/tower_compare.gd")
+const WidePage := preload("res://game/app/wide_page.gd")
+const Layout := preload("res://game/app/pages/tower_layout.gd")
+const Leaf := preload("res://game/app/pages/tower_leaf.gd")
 const SIDE := 16.
 const AUTO_PASSES := 4
 const PLATE_PAD_Y := 14.
@@ -17,11 +22,8 @@ const TAG_FONT := 18
 const CHIP_FONT := 19
 const CAPTION_COLOR := Color("bed4ef")
 const TAG_PLAIN := Color("c5d8ef")
+const T_ON := "tower.badge.on"
 const TAG_BONUS := Color("8fecc5")
-const ELEMENT_COLORS := {
-	"fire": Color("ffac76"), "frost": Color("a6eaff"), "storm": Color("cbb1ff"),
-	"tide": Color("67efe2"), "grove": Color("a1e876"), "shade": Color("d9a0f4"), "sun": Color("ffda6c"),
-}
 const STAT_ROLL_SEC := 0.34
 const SHEET_Z := 20
 const RARITY_COLORS := { "common": Color(0.7, 0.7, 0.72), "rare": Color(0.35, 0.6, 1.0), "epic": Color(0.75, 0.45, 1.0), "legend": Color(1.0, 0.78, 0.25) }
@@ -30,16 +32,15 @@ const RARITIES: Array[String] = ["legend", "epic", "rare", "common"]
 const RARITY_KEYS := { "common": "tower.rarity.common", "rare": "tower.rarity.rare", "epic": "tower.rarity.epic", "legend": "tower.rarity.legend" }
 const SLOT_KEYS := { "base": "tower.slot.base", "body": "tower.slot.body", "weapon": "tower.slot.weapon", "rune": "tower.slot.rune" }
 const ATTACK_KEYS := { "single": "tower.attack.single", "splash": "tower.attack.splash", "beam": "tower.attack.beam", "heal": "tower.attack.heal", "slow": "tower.attack.slow" }
-const ELEMENT_KEYS := {
-	"fire": "tower.element.fire", "frost": "tower.element.frost", "storm": "tower.element.storm",
-	"tide": "tower.element.tide", "grove": "tower.element.grove", "shade": "tower.element.shade", "sun": "tower.element.sun",
-}
 const SORTS: Array[String] = ["recommend", "rarity", "name"]
 const SORT_KEYS := { "recommend": "tower.sort.recommend", "rarity": "tower.sort.rarity", "name": "tower.sort.name" }
 ## 능력치 줄: [키, 이름 키, 소수 자리, 큰 값이 좋은가]
 const STAT_ROWS := [["dps", "tower.stat.dps", 1, true], ["damage", "tower.stat.damage", 1, true], ["rate", "tower.stat.rate", 2, true], ["range", "tower.stat.range", 1, true]]
 
 var hero_id := ""
+## 가로 배치 = 타워 책 (tower_leaf: 왼쪽 장 도면 · 오른쪽 장 부품)
+var wide := false
+var leaf: Leaf
 var _slot := "weapon"
 var _sort := "recommend"
 var _rarity := ""
@@ -53,7 +54,7 @@ var _stage := Control.new()
 var _dial := preload("res://game/app/pages/tower_dial.gd").new()
 var _tools := HBoxContainer.new()
 var _slot_strip := Control.new()
-var _slots := HBoxContainer.new()
+var _slots := BoxContainer.new()
 var _filter_close := Button.new()
 var _filters := HBoxContainer.new()
 var _toolbar := HBoxContainer.new()
@@ -114,6 +115,8 @@ func _ready() -> void:
 		_column.add_child(UiTheme.label(T.t("tower.none"), UiTheme.HEADING_SIZE))
 		return
 	preload("res://game/app/pages/tower_workbench.gd").build(self)
+	_bench.draw.connect(Forge.stage.bind(_bench))
+	_info.minimum_size_changed.connect(Layout.fit_bench.bind(self))
 	_auto.pressed.connect(_recommend)
 	_reset.pressed.connect(_clear_filters)
 	_filter_close.pressed.connect(func() -> void:
@@ -130,26 +133,28 @@ func _ready() -> void:
 	resized.connect(_resize)
 	visibility_changed.connect(_visibility)
 	Profile.server_state_applied.connect(_server_changed)
-	_resize()
+	WidePage.follow(self,_fit_screen)
 	_visibility()
 
 
+func _fit_screen() -> void:
+	if not is_inside_tree():
+		return
+	var on := WidePage.suits(self)
+	if on != wide:
+		wide = on
+		Layout.arrange(self,on)
+	WidePage.place(self,on)
+	_resize()
+
+
 func _resize() -> void:
-	var compact := size.y < 840.
-	_column.add_theme_constant_override("separation", 6 if compact else 9)
-	_fit_bench()
-	_tools.custom_minimum_size.y = 48 if compact else 54
-	_slot_strip.custom_minimum_size.y = 77 if compact else 89
-	_toolbar.custom_minimum_size.y = 47 if compact else 51
-	_book.compact(compact)
-	_info.add_theme_constant_override("separation", 4 if compact else 9)
-	_headline.add_theme_font_size_override("font_size", 27 if compact else 32)
+	Layout.fit(self)
 	_sort_panel.hide()
 
 
-func _fit_bench() -> void:
-	var content := _info.get_combined_minimum_size().y + 28.
-	_bench.custom_minimum_size.y = maxf(content,clampf(roundf(size.y*0.279),232.,375.))
+func tight() -> bool:
+	return size.y < 840. and not wide
 
 
 func _visibility() -> void:
@@ -165,6 +170,9 @@ func _visibility() -> void:
 	close_sheet()
 	if active:
 		_server_changed()
+		if wide:
+			leaf._hoist.reveal()
+			leaf._hoist.warm(_slot)
 
 
 func _server_changed() -> void:
@@ -183,7 +191,7 @@ func _server_changed() -> void:
 	_refresh_grid()
 	_book.refresh()
 	if is_sheet_open():
-		open_sheet(_sheet.picked)
+		open_sheet(picked_part())
 
 
 func _set_mode(recipes: bool) -> void:
@@ -195,6 +203,7 @@ func _set_mode(recipes: bool) -> void:
 	Forge.mark(_manual,not recipes)
 	_tools.queue_redraw()
 	_guide.queue_redraw()
+	_reprint()
 
 
 func show_recipes(reset := false) -> void:
@@ -287,13 +296,21 @@ func recall(id: String) -> bool:
 	return true
 
 
-## 조립 세트를 바꾼다 (Profile.select_preset). 조립 미리보기 · 능력치 · 보관함을 그 세트로 다시 그린다
+## 다른 특별 타워(1 · 2 · 3)를 조립한다. 처음 고르는 타워는 지금 조립으로 시작한다. 미리보기 · 능력치 · 보관함을 그 타워로 다시 그린다
 func select_preset(index: int) -> bool:
-	if _assembly.is_busy() or not Profile.select_preset(hero_id, index):
+	var ids := GameDB.hero_towers.keys()
+	if _assembly.is_busy() or index < 0 or index >= ids.size() or ids[index] == hero_id:
 		return false
+	Profile.start_tower(ids[index], hero_id)
+	hero_id = ids[index]
+	_headline.text = T.data("hero_tower", hero_id, "name", str(GameDB.hero_towers[hero_id]["name"]))
 	_history.clear()
 	_reload()
 	return true
+
+
+func preset_index() -> int:
+	return GameDB.hero_towers.keys().find(hero_id)
 
 
 ## 추천 장착: 가진 부품으로 초당 피해가 가장 높게 (부위를 돌아가며 가장 좋은 것으로 바꾸기를 더 나아지지 않을 때까지). 바뀐 부위 수를 돌려준다
@@ -337,7 +354,8 @@ func _reload() -> void:
 	_combo_fx.stop()
 	_stop_feedback()
 	_assembly.show_parts(Profile.hero_parts(hero_id),true)
-	_refresh_stats(true)
+	if not _assembly.is_busy():
+		_refresh_stats(true)
 	_refresh_slots()
 	_refresh_tabs()
 	_refresh_grid()
@@ -348,11 +366,11 @@ func _reload() -> void:
 
 
 func _refresh_presets() -> void:
-	_preset_button.text = T.t("tower.preset",[Profile.preset_index(hero_id)+1])
+	_preset_button.text = T.t("tower.preset",[preset_index()+1])
 	_preset_button.accessibility_name = T.t("tower.book_manage") + " " + _preset_button.text
 	Forge.fit_button(_preset_button,CHIP_FONT)
 	for i: int in _presets.size():
-		Forge.mark(_presets[i], i == Profile.preset_index(hero_id))
+		Forge.mark(_presets[i], i == preset_index())
 
 
 func current_stats() -> Dictionary:
@@ -392,7 +410,7 @@ func _show_owned(only: bool) -> void:
 
 ## 필터와 부위 선택은 같은 칸에서 전환한다. 보관함 높이와 스크롤은 건드리지 않는다.
 func _set_filters_open(open: bool) -> void:
-	if _filters.visible == open:
+	if wide or _filters.visible == open:
 		return
 	_slots.visible = not open
 	_filters.visible = open
@@ -427,9 +445,10 @@ func _candidates(slot: String) -> Array[Dictionary]:
 			continue
 		var def := _def_with(_with_part(equipped, slot, id))
 		var combo := slot in ["body","weapon"] and Profile.recipe_known(def.set_id)
-		var delta := float(_stats(def).dps) - float(now.dps)
+		var stats := _stats(def)
+		var delta := float(stats.dps) - float(now.dps)
 		rows.append({"id":id, "art":TowerArt.art_id(id), "rarity":str(part.get("rarity","common")),
-				"equipped":equipped[slot]==id, "combo":combo, "recipe":def.set_id if combo else "", "delta":delta,
+				"equipped":equipped[slot]==id, "combo":combo, "recipe":def.set_id if combo else "", "delta":delta, "stats":stats,
 				"name":part_name(id), "role":Forge.role(part)})
 	_catalog[slot] = rows
 	return rows
@@ -518,22 +537,27 @@ func open_sheet(part_id: String) -> void:
 	_sort_panel.hide()
 	_set_filters_open(false)
 	_combo_fx.stop()
-	_sheet.present(part_id)
+	if wide:
+		leaf.choose(part_id)
+	else:
+		_sheet.present(part_id)
 
 
 func close_sheet() -> void:
 	_sheet.dismiss()
+	if wide:
+		leaf.dismiss()
 
 
 func is_sheet_open() -> bool:
-	return _sheet.visible and _sheet.is_inside_tree()
+	return not (leaf.picked + leaf.recipe).is_empty() if wide else _sheet.visible and _sheet.is_inside_tree()
 
 
 func go_back() -> bool:
 	if _combo_fx != null and _combo_fx.is_playing():
 		_combo_fx.stop()
 		return true
-	if _sort_panel.visible:
+	if _sort_panel.visible or (wide and leaf.fold()):
 		_sort_panel.hide()
 		return true
 	if _book.overlay.visible:
@@ -542,7 +566,7 @@ func go_back() -> bool:
 	if is_sheet_open():
 		close_sheet()
 		return true
-	if _filters.visible:
+	if _filters.visible and not wide:
 		_toggle_filters()
 		return true
 	if _book.visible:
@@ -552,11 +576,19 @@ func go_back() -> bool:
 
 
 func picked_part() -> String:
-	return _sheet.picked
+	return leaf.picked if wide else _sheet.picked
+
+
+## 타워 책에도 다시 적는다 (가로 화면)
+func _reprint() -> void:
+	if wide:
+		leaf.queue()
 
 
 func _on_landed(slot_done: String) -> void:
-	_guide.show()
+	_guide.visible = not wide
+	if wide:
+		leaf.fitted()
 	_refresh_stats(true)
 	_book.refresh()
 	if _slot==slot_done:
@@ -570,14 +602,16 @@ func _refresh_grid(reset := false) -> void:
 	if reset or _last_slot != _slot:
 		_grid.scroll.scroll_vertical = 0
 	_last_slot = _slot
-	_grid.set_items(items)
 	var total := _candidates(_slot).size()
+	_grid.expected = total
+	_grid.set_items(items)
 	_count.text = str(total) if items.size()==total else "%d/%d" % [items.size(),total]
 	var font := _storage.get_theme_font("font")
 	var space := 232. - _count.get_combined_minimum_size().x
 	_storage.custom_minimum_size.x = minf(space,font.get_string_size(_storage.text,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+3.)
 	ShopSkin.fit_now(_storage,24,15)
 	_empty_area.visible = items.is_empty()
+	_reprint()
 
 
 func _refresh_tabs() -> void:
@@ -612,6 +646,7 @@ func _refresh_tabs() -> void:
 	if _rarity != "" and not available.has(_rarity):
 		_rarity = ""
 	_refresh_chips()
+	_reprint()
 
 
 func _refresh_chips() -> void:
@@ -644,34 +679,15 @@ func _tap_tower(event: InputEvent) -> void:
 			select_slot(slot)
 
 
-func _draw_guide() -> void:
-	if _book.visible or _assembly.is_busy() or _stage.size.x < 160.:
-		return
-	var bounds := _assembly.slot_bounds(_slot)
-	var target := bounds.get_center()
-	var y := clampf(target.y,24.,_stage.size.y-30.)
-	var x := maxf(70.,bounds.position.x-9.)
-	var start := Vector2(60.,y)
-	var end := Vector2(x,y)
-	_guide.draw_line(start,end,Forge.INK,4.,true)
-	_guide.draw_line(start,end,Forge.GOLD,1.5,true)
-	_guide.draw_circle(end,4.5,Forge.GOLD,true,-1.,true)
-	var title := T.t(SLOT_KEYS[_slot])
-	var width := _guide.get_theme_default_font().get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-	var rect := Rect2(2,y-17.,clampf(width+18.,62.,minf(86.,x-9.)),34.)
-	Forge.Trim.band(_guide,rect,8.,Forge.GOLD,Forge.METAL)
-	Forge.Trim.band(_guide,rect.grow(-1.5),7.,Color("253e64"),Forge.INK)
-	Forge.stamp(_guide,title,rect.grow(-6.),17,Forge.LIGHT)
-
-
 func _recommend() -> void:
 	if _assembly.is_busy():
 		return
-	Sfx.play("click")
 	_sort_panel.hide()
 	var count := auto_equip()
 	_stop_feedback()
 	_feedback.text = T.t("tower.fitted",[count]) if count > 0 else T.t("tower.best")
+	if wide:
+		leaf.draft.tell(_feedback.text)
 	_headline.hide()
 	_feedback.show()
 	ShopSkin.fit_now(_feedback,20,15)
@@ -702,7 +718,7 @@ func _open_presets() -> void:
 	_sort_choices.hide()
 	_preset_choices.show()
 	_preset_choices.size = _preset_choices.get_combined_minimum_size()
-	var below := _preset_button.get_global_rect().end - global_position
+	var below := WidePage.spot(self,_preset_button).end
 	_preset_choices.position = below + Vector2(-_preset_choices.size.x,4.)
 	_sort_panel.show()
 
@@ -714,7 +730,7 @@ func _open_sort() -> void:
 	_preset_choices.hide()
 	for i: int in _menu_buttons.size():
 		Forge.mark(_menu_buttons[i],SORTS[i]==_sort)
-	var below := _sort_button.get_global_rect().end - global_position
+	var below := WidePage.spot(self,_sort_button).end
 	_sort_choices.size = _sort_choices.get_combined_minimum_size()
 	_sort_choices.position = Vector2(below.x-_sort_choices.size.x,minf(below.y+3,size.y-_sort_choices.size.y-8))
 	_sort_panel.show()
@@ -749,12 +765,12 @@ func _refresh_stats(animate: bool) -> void:
 		else:
 			label.text = fmt % after
 	_stat_values = now
-	_dial.attune(ELEMENT_COLORS.get(def.get("element",""),Forge.GOLD),not animate)
+	var element := str(def.get("element",""))
+	_dial.attune(Affinity.color(element) if element != "" else Forge.GOLD,not animate)
 	Forge.wipe(_traits_box)
 	_traits_box.add_child(Forge.tag(T.t(str(ATTACK_KEYS.get(str(def.get("attack","")),ATTACK_KEYS["single"]))),TAG_PLAIN))
-	if ELEMENT_KEYS.has(str(def.get("element",""))):
-		var element := str(def.element)
-		_traits_box.add_child(Forge.tag(T.t(ELEMENT_KEYS[element]),ELEMENT_COLORS[element]))
+	if element != "":
+		_traits_box.add_child(Forge.element_tag(element,elements_requested.emit.bind(element)))
 	Forge.traits(_traits_box,now.traits,{},true)
 	var combo := combo_name(def)
 	_set_badge.visible = combo != ""
@@ -769,6 +785,7 @@ func _refresh_stats(animate: bool) -> void:
 	_last_combo = recipe
 	_new_discovery = ""
 	_update_undo()
+	_reprint()
 
 
 func _update_undo() -> void:
@@ -777,5 +794,7 @@ func _update_undo() -> void:
 
 
 func _show_set_banner(combo: String, recipe: String, parts: Dictionary) -> void:
-	var stage := _assembly.get_global_rect()
-	_combo_fx.play(T.t("tower.book_first" if recipe == _new_discovery else "tower.combo_title"),combo,stage.get_center()-global_position,parts,recipe)
+	if wide:
+		leaf.draft.celebrate(recipe, recipe == _new_discovery)
+		return
+	_combo_fx.play(T.t("tower.book_first" if recipe == _new_discovery else "tower.combo_title"),combo,WidePage.spot(_combo_fx,_assembly).get_center(),parts,recipe)

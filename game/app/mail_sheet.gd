@@ -6,10 +6,12 @@ extends ColorRect
 signal notice_requested(text: String)
 ## 받았다 (로비가 지갑 · 빨간 점을 다시 그린다)
 signal claimed
+## 받은 것 가운데 날개가 있다 (로비가 날개 창의 공개 연출을 연다)
+signal wings_gained
 
 const Opt := preload("res://game/ui/option_skin.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
-const KIND_ICONS := { "welcome": "event", "tester": "event", "clear": "event", "invite": "invite", "ranking": "ranking" }
+const KIND_ICONS := { "welcome": "event", "tester": "event", "clear": "event", "early": "wings", "invite": "invite", "ranking": "ranking" }
 const DAY := 86400
 const PAGE_SIZE := 5
 
@@ -173,6 +175,8 @@ func _finish(result: Dictionary, done_key: String, mail_id := 0) -> void:
 		SideSkin.celebrate(self, buttons.get(mail_id, claim_all_button), receipt, int(result.get("count", 1)) > 1)
 		notice_requested.emit(T.t(done_key, [got]) if got != "" else T.t("mail.accepted"))
 		claimed.emit()
+		if str(receipt.get("items", "")).contains(HeroWings.POOL + ":"):
+			wings_gained.emit()
 	reload(true)
 
 
@@ -190,9 +194,15 @@ static func render(text_data: Variant) -> String:
 	return str(d.values()[0]) if not d.is_empty() else ""
 
 
+## 이보다 멀면 사라지지 않는 우편이다 (특전)
+const KEEP_DAYS := 3650
+
+
 ## 남은 일수는 올림한다. 마지막 24시간에는 시각 대신 만료까지 남은 시간을 표시한다.
 static func days_left_text(expires_unix: int) -> String:
 	var left := maxi(0, expires_unix - int(Time.get_unix_time_from_system()))
+	if left > KEEP_DAYS * DAY:
+		return T.t("mail.keep")
 	return T.t("mail.days_left", [ceili(float(left) / DAY)]) if left > DAY else GachaHome.clock_text(left)
 
 

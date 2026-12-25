@@ -10,6 +10,11 @@ extends Control
 signal picked(id: String)
 
 const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
+const Art := preload("res://game/app/pages/collection_art.gd")
+const Card := preload("res://game/app/pages/summon_card.gd")
+const LateArt := preload("res://game/ui/late_art.gd")
+## 이보다 높으면(가로 화면) 그림을 칸 전체에 깔고 글은 아래에 모은다
+const TALL := 420.0
 const SKY_TOP := Color(0.05, 0.05, 0.14)
 const SKY_LOW := Color(0.1, 0.09, 0.24)
 const ART_AT := Vector2(0.73, 0.5)
@@ -57,6 +62,8 @@ var _dragged := 0.0
 var _go_text := ""
 var _free_text := ""
 var _cfg: Dictionary = {}
+## 큰 배너에서 쓰는 용사 원본 (용사 → 그림). 화면을 떠나면 놓는다
+var _big: Dictionary[String, Texture2D] = {}
 var _rays: Texture2D
 var _dot: Texture2D
 var _star: Texture2D
@@ -72,6 +79,23 @@ func _ready() -> void:
 	_star = load(STAR_ART) as Texture2D if ResourceLoader.exists(STAR_ART) else null
 	_go_text = T.t("gacha.go")
 	_free_text = T.t("gacha.pull.free")
+	visibility_changed.connect(_release_big)
+
+
+func _release_big() -> void:
+	if not is_visible_in_tree():
+		for hero: String in _big:
+			LateArt.drop(Art.ROOT + hero + ".png")
+		_big.clear()
+
+
+func _load_big() -> void:
+	for slide: Dictionary in _slides:
+		var hero := str(slide.get("hero", ""))
+		if hero == "" or slide.get("portrait") == null or _big.get(hero) != null:
+			continue
+		var path := Art.ROOT + hero + ".png"
+		_big[hero] = LateArt.take(path) if ResourceLoader.exists(path) else slide["portrait"]
 
 
 func _n(key: String) -> float:
@@ -115,6 +139,8 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree() or _slides.is_empty():
 		return
 	_t += delta
+	if size.y >= TALL:
+		_load_big()
 	if _dragging:
 		queue_redraw()
 		return
@@ -196,6 +222,8 @@ func _draw() -> void:
 func _draw_pager(count: int) -> void:
 	var width := (count - 1) * DOT_GAP + ACTIVE_SPAN
 	var at := Vector2((size.x - width) * 0.5 + 38, size.y - 19.0)
+	if size.y >= TALL:
+		at = Vector2(size.x - width - 46, size.y - 53.0)
 	_track.draw(get_canvas_item(), Rect2(at - Vector2(15, 11), Vector2(width + 30, 22)))
 	for i: int in count:
 		var distance := absf(fposmod(i - _pos + count * 0.5, count) - count * 0.5)
@@ -221,10 +249,11 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 	else:
 		_draw_plain(slide, shift, tint)
 	var font := get_theme_font("font", "Label")
-	var width := size.x * TEXT_SHARE
-	var x := shift + TEXT_LEFT
+	var tall := size.y >= TALL
+	var width := size.x - TEXT_LEFT * 2.0 if tall else size.x * TEXT_SHARE
+	var x := shift + (34.0 if tall else TEXT_LEFT)
 	var compact := size.y < 240.0
-	var top := size.y * (0.04 if compact else 0.085)
+	var top := 26.0 if tall else size.y * (0.04 if compact else 0.085)
 	var kicker := str(slide.get("kicker", ""))
 	var kicker_w := font.get_string_size(kicker, HORIZONTAL_ALIGNMENT_LEFT, -1, KICKER_SIZE).x + 22.0
 	var tag := Rect2(Vector2(x, top), Vector2(kicker_w, KICKER_SIZE + 14.0))
@@ -244,20 +273,20 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 		UiTheme.box(Color("046164"), ShopSkin.MINT, 2, 0, 12).draw(get_canvas_item(), badge)
 		draw_string(font, badge.position + Vector2(0, KICKER_SIZE + 4.0), _free_text, HORIZONTAL_ALIGNMENT_CENTER, free_w, KICKER_SIZE, Color.WHITE)
 	var title := str(slide.get("title", ""))
-	var title_size := mini(32 if size.y < 186 else 40 if compact else 52, _fit(font, title, width, TITLE_SIZES))
-	var title_at := Vector2(x, size.y * 0.34 + title_size * 0.32)
+	var title_size := mini(32 if size.y < 186 else 40 if compact else 52, Card.fit_size(font, title, width, TITLE_SIZES))
+	var title_at := Vector2(x, size.y - 148.0 if tall else size.y * 0.34 + title_size * 0.32)
 	draw_string_outline(font, title_at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, 9, UiTheme.INK)
 	draw_string(font, title_at + Vector2(0, 2), title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, UiTheme.GOLD_DARK)
 	draw_string(font, title_at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, UiTheme.GOLD.lightened(0.23))
 	var sub := str(slide.get("sub", ""))
-	var sub_size := mini(20 if compact else 24, _fit(font, sub, width, SUB_SIZES))
-	var sub_at := Vector2(x, size.y * 0.52 + sub_size * 0.32)
+	var sub_size := mini(20 if compact else 24, Card.fit_size(font, sub, width, SUB_SIZES))
+	var sub_at := Vector2(x, size.y - 106.0 if tall else size.y * 0.52 + sub_size * 0.32)
 	draw_string_outline(font, sub_at, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, 6, UiTheme.INK)
 	draw_string(font, sub_at, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, UiTheme.TEXT)
 	var px := 22 if compact else GO_SIZE
 	var go_w := clampf(font.get_string_size(_go_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 90.0, 194.0, 234.0)
 	var go_h := float(Trim.LINK_HEIGHT)
-	var bounds := Rect2(x - 2, minf(size.y * 0.63, size.y - go_h - 9), go_w, go_h)
+	var bounds := Rect2(x - 2, size.y - go_h - 25 if tall else minf(size.y * 0.63, size.y - go_h - 9), go_w, go_h)
 	if absf(shift) < 0.5:
 		_cta = bounds
 	var down := _dragging and _dragged <= TAP_SLOP and _drag_from > 40 and _drag_from < size.x - 40
@@ -269,7 +298,27 @@ func _draw_slide(slide: Dictionary, shift: float) -> void:
 	Trim.arrow(self, Vector2(face.end.x - 15, mid), Trim.LIGHT, 0.82)
 
 
+## 가로 화면의 큰 배너: 용사 원본을 칸 전체에
+func _draw_season_tall(slide: Dictionary, whole: Rect2, tint: Color) -> void:
+	var hero := str(slide["hero"])
+	var art: Texture2D = _big.get(hero)
+	SummonSkin.paint(self, art if art != null else slide["portrait"], whole, SummonSkin.eyes(hero), Vector2(0.53, 0.35),
+			1.03 + 0.015 * sin(_t * 0.8), 0.01)
+	_draw_lights(slide["season_key"], whole.position, size, tint)
+	_foot(whole)
+
+
+func _foot(whole: Rect2) -> void:
+	var ink := Color("0c1028")
+	SummonSkin.vignette(self, Rect2(whole.position, Vector2(size.x, 96)), Color(ink, 0.55), Color(ink, 0))
+	SummonSkin.vignette(self, Rect2(whole.position + Vector2(0, size.y - 330), Vector2(size.x, 170)), Color(ink, 0), Color(ink, 0.86))
+	SummonSkin.vignette(self, Rect2(whole.position + Vector2(0, size.y - 160), Vector2(size.x, 160)), Color(ink, 0.86), Color(ink, 0.97))
+
+
 func _draw_season(slide: Dictionary, whole: Rect2, tint: Color) -> void:
+	if size.y >= TALL:
+		_draw_season_tall(slide, whole, tint)
+		return
 	var mid := whole.position + size * Vector2(0.36, 0.52)
 	SummonSkin.vignette(self, whole, Color("131631"), Color("271638").lerp(tint, 0.22), true)
 	var radius := minf(size.y * 0.88, size.x * 0.34)
@@ -290,7 +339,8 @@ func _draw_banner(banner: Texture2D, whole: Rect2, tint: Color) -> void:
 	var dst := Rect2(Vector2(whole.end.x - width, 0), Vector2(width, size.y))
 	var zoom := 1.012 + 0.012 * sin(_t * 0.85)
 	var src := Rect2(Vector2.ZERO, dst.size * (full.y / size.y / zoom))
-	src.position = (full - src.size) * Vector2(1.0, 0.5)
+	var tall := size.y >= TALL
+	src.position = (full - src.size) * Vector2(0.86 if tall and width >= size.x else 1.0, 0.5)
 	var shade := SKY_TOP.lerp(tint, 0.035)
 	draw_rect(whole, shade)
 	draw_texture_rect_region(banner, dst, src)
@@ -298,6 +348,9 @@ func _draw_banner(banner: Texture2D, whole: Rect2, tint: Color) -> void:
 	var span := full * (dst.size.y / src.size.y)
 	var origin := dst.position - src.position * (dst.size.y / src.size.y)
 	_draw_lights(key, origin, span, tint)
+	if tall:
+		_foot(whole)
+		return
 	var boundary := dst.position.x + width * 0.21
 	var clear := boundary + width * 0.37
 	var middle := Color(shade, 0.75)
@@ -316,6 +369,9 @@ func _draw_lights(key: String, origin: Vector2, span: Vector2, tint: Color) -> v
 	var leaves := key == "season_harvest"
 	var hue := UiTheme.GOLD if key == "free" else tint
 	var points: Array = HIGHLIGHTS.get(key, [])
+	var figure := size.y >= TALL and (key == "pool_character" or key.begins_with("season_"))
+	if figure:
+		points = []
 	for i: int in points.size():
 		var at := origin + Vector2(points[i]) * span
 		var pulse := 0.5 + 0.5 * sin(_t * 2.4 + 2.1 * i)
@@ -332,7 +388,9 @@ func _draw_lights(key: String, origin: Vector2, span: Vector2, tint: Color) -> v
 		x += (0.5 - phase) * 0.15 if rain else wave * (0.055 if leaves else 0.025)
 		var uv := Vector2(x, phase if snow or rain or leaves else 1.0 - phase)
 		var alpha := sin(phase * PI) * (0.55 + 0.4 * depth) * smoothstep(0.24, 0.46, x)
-		if key == "pool_character":
+		if figure:
+			alpha *= smoothstep(0.22, 0.36, (uv - Vector2(0.53, 0.36)).length())
+		elif key == "pool_character":
 			alpha *= smoothstep(0.37, 0.55, uv.y)
 		elif key.begins_with("season_"):
 			var face := Vector2(0.62, 0.63) if rain else Vector2(0.74, 0.45)
@@ -393,10 +451,3 @@ func _draw_chevrons() -> void:
 		var shape := PackedVector2Array([back + Vector2(0, -13.0), tip, back + Vector2(0, 13.0)])
 		draw_polyline(shape, Color(UiTheme.INK, 0.8), 9.0, true)
 		draw_polyline(shape, Color(1, 0.92, 0.67, 0.94), 4.0, true)
-
-
-static func _fit(font: Font, text: String, room: float, sizes: Array[int]) -> int:
-	for s: int in sizes:
-		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x <= room:
-			return s
-	return sizes[sizes.size() - 1]

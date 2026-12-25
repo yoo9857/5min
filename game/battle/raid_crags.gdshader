@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 uniform sampler2D crag : filter_linear, repeat_disable;
 uniform sampler2D pair : filter_linear, repeat_disable;
 uniform vec3 state;
@@ -43,4 +44,5 @@ void fragment() {
 	stone += mix(vec3(0.009,0.026,0.053),vec3(0.108,0.031,0.012),outer) * smoothstep(0.68,0.87,tone);
 	float far = smoothstep(16.0,22.0,length(pos.xz));
 	ALBEDO = mix(stone, stone * 0.41 + mix(vec3(0.016,0.012,0.035),vec3(0.068,0.022,0.041),outer), far);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

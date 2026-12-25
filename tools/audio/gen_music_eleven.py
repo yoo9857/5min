@@ -36,6 +36,8 @@ SEARCH_SEC = 0.3
 HOP = 441
 ## 반복 끝 뒤에서 첫 주제 A 로 바꿔 굽는 길이 (마디) · 닮음을 재는 길이 (마디)
 BLEND_BARS = 1
+LEVEL_BARS = 2
+LEVEL_MAX_DB = 8.0
 MATCH_BARS = 2
 ## 빠르기 재기: 소리 시작 세기 창 (표본) · 이 마디 수 떨어진 자기상관 · 이름상 빠르기에서 ± 비율
 ONSET_HOP = 220
@@ -213,6 +215,21 @@ def find_loop(x: np.ndarray, t: dict) -> tuple[int, int, float, float]:
     return start, start + int(round(int(loop["bars"]) * bar * fx.RATE)), best[0], bar
 
 
+def even_out(x: np.ndarray, bar: float, amount: float) -> np.ndarray:
+    """구간마다 커졌다 작아졌다 하는 곡을 고르게: 두 마디 폭으로 잰 크기를 곡 전체 크기 쪽으로 amount (0~1) 만큼 당긴다.
+    창이 두 마디라 북 한 번 한 번의 세기는 그대로 남는다 (지시문 `level`)."""
+    span = int(round(LEVEL_BARS * bar * fx.RATE))
+    hop = fx.RATE // 20
+    power = (x ** 2).mean(axis=1)
+    total = np.concatenate([[0.0], np.cumsum(power)])
+    mids = np.arange(0, len(x), hop)
+    lo, hi = np.maximum(0, mids - span // 2), np.minimum(len(x), mids + span // 2)
+    level = 10 * np.log10((total[hi] - total[lo]) / np.maximum(1, hi - lo) + 1e-9)
+    body = 10 * np.log10(power.mean() + 1e-9)
+    gain = np.clip((body - level) * amount, -LEVEL_MAX_DB, LEVEL_MAX_DB)
+    return x * (10 ** (np.interp(np.arange(len(x)), mids, gain) / 20))[:, None]
+
+
 def bake(x: np.ndarray, start: int, end: int, blend: int) -> np.ndarray:
     """파일 = 처음 ~ 반복 끝 + blend. 반복 끝 뒤 blend 동안 (둘째 주제 A) 를 (첫 주제 A) 로 같은 힘으로 바꾼다
     → 파일 끝 다음에 start + blend 가 오면 원래 이어지던 소리"""
@@ -239,6 +256,8 @@ def process(names: list) -> int:
         x = fx.decode(takes[int(t.get("pick", 1)) - 1])
         start, end, score, bar = find_loop(x, t)
         blend = int(round(BLEND_BARS * bar * fx.RATE))
+        if float(t.get("level", 0.0)) > 0.0:
+            x = even_out(x, bar, float(t["level"]))
         y = bake(x, start, end, blend)
         y = y * 10 ** ((FILE_LUFS - fx.loudness(y)) / 20)
         y, cut = fx.limit(y)

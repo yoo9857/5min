@@ -59,7 +59,7 @@ func _draw() -> void:
 	var dock_labels: Array[String] = []
 	for z: Dictionary in _zones:
 		var rect: Rect2 = z["rect"]
-		rect.position -= global_position
+		rect = get_global_transform().affine_inverse() * rect
 		var color: Color = GROUP_COLORS.get(str(z["group"]), Color.WHITE)
 		if str(z["group"]) == "area":
 			_dashed(rect, Color(color, 0.7))

@@ -61,18 +61,38 @@ async function openPglite(dir: string): Promise<Db> {
 /** migrations/*.sql 을 이름 순서대로, 아직 안 한 것만 (schema_migrations 에 기록) */
 export async function migrate(db: Db, dir: string): Promise<string[]> {
 	await db.query("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await migrateOnce(db, dir);
+		} catch (err) {
+			// 55P03 = 표 잠금을 기다리다 그만둠: 옛 서버가 긴 일을 하는 중이다. 손님을 줄 세우지 않게 물러났다가 다시 한다
+			if ((err as { code?: string }).code !== "55P03" || attempt >= LOCK_TRIES) throw err;
+			await new Promise((done) => setTimeout(done, 2000));
+		}
+	}
+}
+
+/** 배포할 때는 옛 서버가 손님을 받는 동안 돈다. 두 서버가 함께 켜져도 파일마다 하나씩만 하게 advisory 잠금을 잡고, 잡은 뒤 했는지 다시 본다 */
+const LOCK_KEY = 5_000_019;
+const LOCK_TRIES = 10;
+
+async function migrateOnce(db: Db, dir: string): Promise<string[]> {
 	const done = new Set((await db.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((r) => r.name));
 	const applied: string[] = [];
 	for (const name of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
 		if (done.has(name)) continue;
 		const sql = readFileSync(join(dir, name), "utf-8");
-		await db.tx(async (q) => {
+		const ran = await db.tx(async (q) => {
 			// 요청용 시간 제한(10초)은 마이그레이션에 걸지 않는다 — 큰 표의 인덱스 · 바꾸기는 오래 걸릴 수 있다
 			await q.query("SET LOCAL statement_timeout = 0");
+			await q.query("SELECT pg_advisory_xact_lock($1)", [LOCK_KEY]);
+			if ((await q.query("SELECT 1 FROM schema_migrations WHERE name = $1", [name])).rows.length > 0) return false;
+			await q.query("SET LOCAL lock_timeout = '5s'");
 			for (const statement of splitSql(sql)) await q.query(statement);
 			await q.query("INSERT INTO schema_migrations (name) VALUES ($1)", [name]);
+			return true;
 		});
-		applied.push(name);
+		if (ran) applied.push(name);
 	}
 	return applied;
 }

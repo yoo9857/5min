@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i6cdp6xfotly"
-path="res://.godot/imported/forge_combo.svg-a72fe1e5b89a21f747284faaf7c8f502.ctex"
+path.bptc="res://.godot/imported/forge_combo.svg-a72fe1e5b89a21f747284faaf7c8f502.bptc.ctex"
+path.astc="res://.godot/imported/forge_combo.svg-a72fe1e5b89a21f747284faaf7c8f502.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/trim/forge_combo.svg"
-dest_files=["res://.godot/imported/forge_combo.svg-a72fe1e5b89a21f747284faaf7c8f502.ctex"]
+dest_files=["res://.godot/imported/forge_combo.svg-a72fe1e5b89a21f747284faaf7c8f502.bptc.ctex", "res://.godot/imported/forge_combo.svg-a72fe1e5b89a21f747284faaf7c8f502.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

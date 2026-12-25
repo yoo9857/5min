@@ -19,7 +19,6 @@ func _ready() -> void:
 	_errors_before = GameLog.error_count
 	Profile.open("user://verify_tower.json")
 	Profile.data["heroes"] = {}
-	Profile.data["presets"] = {}
 	Profile.save_now()
 	var lobby := await _lobby()
 	await _shot("real")

@@ -13,13 +13,18 @@ const DAILY_HEIGHT := 76
 const DAILY_OVERLAP := 10
 const HERO_HEIGHT := 210
 const PAIR_HEIGHT := 246
+const PAIR_RATIO := 1.16
+const ROW_LEAST := 150.0
 const DAY_SEC := 86400
 const FREE_ART := "res://art/ui/icons/gacha.png"
 const FREE_COLOR := Color(1.0, 0.45, 0.5)
 const PoolRow := preload("res://game/app/pages/gacha_home_row.gd")
 const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const Action := preload("res://game/app/pages/summon_action.gd")
+const Split := preload("res://game/app/pages/wide_split.gd")
 
+## 가로 화면: 왼쪽 = 큰 배너와 무료 보상, 오른쪽 = 세 묶음을 위에서 아래로
+var wide := false
 var carousel: GachaCarousel
 var free_button: Button
 var rows: Dictionary = {}
@@ -34,6 +39,8 @@ var _clock := 1.0
 var _season_tail: Label
 var _heading: HBoxContainer
 var _next: Label
+var _pair := BoxContainer.new()
+var _split: Split
 
 
 func _ready() -> void:
@@ -64,26 +71,53 @@ func _ready() -> void:
 	_heading.add_child(_season_tail)
 	_column.add_child(_heading)
 	_column.add_child(_build_row("character"))
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", 12)
-	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pair.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pair.size_flags_stretch_ratio = 1.16
-	_column.add_child(pair)
+	_pair.add_theme_constant_override("separation", 12)
+	_pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pair.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pair.size_flags_stretch_ratio = PAIR_RATIO
+	_column.add_child(_pair)
 	for id: String in Gacha.POOLS:
 		if id != "character":
-			pair.add_child(_build_row(id))
+			_pair.add_child(_build_row(id))
 	_next = ShopSkin.text("", 19, ShopSkin.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_column.add_child(_next)
+	_split = Split.new(_column, [_feature] as Array[Control])
 	resized.connect(_fit_home)
 	_fit_home()
 	refresh()
+
+
+func arrange(on: bool) -> void:
+	wide = on
+	_pair.vertical = on
+	_pair.size_flags_stretch_ratio = 2.06 if on else PAIR_RATIO
+	_feature.size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+	for part: PoolRow in _row_parts.values():
+		part.roomy = on
+	_fit_home()
+
+
+func _fit_wide(ribbon: int) -> void:
+	_split.arrange(true, 0.5, 460.0, 820.0)
+	_heading.visible = true
+	_frame.custom_minimum_size.y = 0
+	_feature.custom_minimum_size.y = 0
+	ShopSkin.pin(_frame, 0, 0, 0, -ribbon)
+	_column.add_theme_constant_override("separation", 12)
+	_next.custom_minimum_size.y = 26
+	for pool: String in rows:
+		(rows[pool] as Button).custom_minimum_size.y = ROW_LEAST
 
 
 ## 짧은 화면에서도 세 단추가 먼저 보이도록 배너와 원화 여백부터 줄인다.
 ## 최소 높이보다 작아질 때는 기존 스크롤을 쓴다.
 func _fit_home() -> void:
 	var ribbon := DAILY_HEIGHT - DAILY_OVERLAP if bool(GameDB.bal("gacha.free_daily", false)) else 0
+	if wide:
+		_fit_wide(ribbon)
+		return
+	_split.arrange(false, 0.0, 0.0, 0.0)
+	ShopSkin.pin(_frame, 0, 0, 0, CAROUSEL_HEIGHT, Rect2(0, 0, 1, 0))
 	var t := clampf((size.y - ribbon - 678.0) / 192.0, 0.0, 1.0)
 	var height := roundi(lerpf(207, CAROUSEL_HEIGHT, t))
 	var tight := size.y < ribbon + 655
@@ -233,12 +267,26 @@ func _build_event() -> Control:
 	var desc := ShopSkin.text(T.t("gacha.event.free.desc"), 19, ShopSkin.IVORY)
 	ShopSkin.fit(desc, 19)
 	ShopSkin.place(card, desc, 95, 37, -202, 66, Rect2(0, 0, 1, 0))
+	card.resized.connect(_fit_event.bind(card, title, desc))
 	free_button = Button.new()
 	_daily_face = Action.new(free_button, Action.Role.DAILY)
 	ShopSkin.place(free_button, _daily_face, 0, 0, 0, 0)
 	free_button.pressed.connect(_go_free)
 	ShopSkin.place(card, free_button, -190, -28, -16, 28, Rect2(1, 0.5, 0, 0))
 	return card
+
+
+## 좁은 띠(가로 화면)에서는 남은 시간이 잘리지 않게 둘째 줄로 내리고 설명을 뺀다
+func _fit_event(card: Control, title: Label, desc: Label) -> void:
+	var narrow := card.size.x < 640
+	desc.visible = not narrow
+	_event_reset.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if narrow else HORIZONTAL_ALIGNMENT_RIGHT
+	if narrow:
+		ShopSkin.pin(title, 95, 8, -202, 40, Rect2(0, 0, 1, 0))
+		ShopSkin.pin(_event_reset, 95, 37, -202, 66, Rect2(0, 0, 1, 0))
+	else:
+		ShopSkin.pin(title, 95, 8, 270, 40, Rect2())
+		ShopSkin.pin(_event_reset, 272, 8, -202, 40, Rect2(0, 0, 1, 0))
 
 
 func _draw_ribbon(card: Control) -> void:

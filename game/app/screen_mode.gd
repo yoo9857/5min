@@ -4,6 +4,10 @@
 class_name ScreenMode
 extends RefCounted
 
+## 다음에 켤 때 엔진이 창을 만들면서 바로 읽는 파일 (project.godot 의 config/project_settings_override). 게임 코드는 데이터를 다 읽은 뒤에야
+## 돌아서, 이 파일이 없으면 그동안(PC 약 6초) 기본 방향의 창에 시작 그림이 떠 있다가 돌아간다
+const START := "user://screen.cfg"
+const Picture := preload("res://game/app/start_picture.gd")
 static var _applied := -1
 
 
@@ -29,9 +33,8 @@ static func apply(want_landscape: bool) -> void:
 		return
 	_applied = mode
 	if OS.has_feature("mobile"):
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE if want_landscape else DisplayServer.SCREEN_PORTRAIT)
-		return
-	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+		DisplayServer.screen_set_orientation(_turned(want_landscape))
+		_remember(phone_file(want_landscape))
 		return
 	var key := "screen.pc_landscape" if want_landscape else "screen.pc_portrait"
 	var fallback: Array = [1280, 720] if want_landscape else [450, 800]
@@ -40,29 +43,64 @@ static func apply(want_landscape: bool) -> void:
 	var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
 	var fit := minf(1.0, minf(usable.size.x * 0.9 / want.x, usable.size.y * 0.9 / want.y))
 	want = Vector2i(roundi(want.x * fit), roundi(want.y * fit))
+	_remember(start_file(want))
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+		return
+	var now := Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
+	if now.size == want and usable.encloses(now):
+		return
 	DisplayServer.window_set_size(want)
 	DisplayServer.window_set_position(usable.position + (usable.size - want) / 2)
+
+
+## 화면이 설정한 방향으로 돌아왔나. 폰은 돌아가는 데 잠깐 걸려, 그 전에 첫 화면을 그리면 세로로 보였다가 가로로 바뀐다. PC 창은 바로 바뀐다
+static func settled(node: Node) -> bool:
+	return not OS.has_feature("mobile") or landscape(node) == (_applied == 1)
+
+
+static func _turned(want_landscape: bool) -> DisplayServer.ScreenOrientation:
+	return DisplayServer.SCREEN_SENSOR_LANDSCAPE if want_landscape else DisplayServer.SCREEN_PORTRAIT
+
+
+## 폰의 시작 파일: 켜는 순간부터 그 방향으로 열리고 그림도 그 모양이다
+static func phone_file(want_landscape: bool) -> ConfigFile:
+	var file := ConfigFile.new()
+	file.set_value("display", "window/handheld/orientation", _turned(want_landscape))
+	file.set_value("application", "boot_splash/image.mobile", Picture.WIDE if want_landscape else Picture.TALL)
+	return file
+
+
+## PC 의 시작 파일: 창 크기와 그 모양에 맞는 시작 그림. 내보낸 빌드의 기본값(.template)도 함께 덮는다. 편집기 실행의 그림은 start_picture.gd 가 띄운다
+static func start_file(window: Vector2i) -> ConfigFile:
+	var file := ConfigFile.new()
+	for build: String in ["", ".template"]:
+		file.set_value("display", "window/size/window_width_override" + build, window.x)
+		file.set_value("display", "window/size/window_height_override" + build, window.y)
+	file.set_value("application", "boot_splash/image.template", Picture.path_for(window))
+	return file
+
+
+## 임시 저장으로 도는 테스트 · 촬영 도구는 남기지 않는다 (다음에 켜는 진짜 게임의 창이 바뀐다)
+static func _remember(file: ConfigFile) -> void:
+	if Profile.store.path != Profile.PATH:
+		return
+	if FileAccess.get_file_as_string(START) != file.encode_to_text():
+		file.save(START)
 
 
 ## 전투 카메라: 세로 = 화면 너비에 시야를 맞춤 (원래 방식), 가로 = 높이에 맞춤 (안 그러면 위아래가 잘려 땅이 거의 안 보이고 용사가 너무 커진다).
 ## 가로는 화면이 넓어 시야각을 그대로 두면 가장자리가 늘어져 보인다(원근 왜곡) → 시야각을 좁히고(망원) 그만큼 멀리서 본다.
 ## 반환 = 카메라 거리 배율 (보이는 넓이 = camera.landscape_frame 도 시야각일 때와 같게). 세로는 1
-static func fit_camera(cam: Camera3D, portrait_fov: float) -> float:
+static func fit_camera(cam: Camera3D, portrait_fov: float, raid := false) -> float:
 	if not landscape(cam):
 		cam.keep_aspect = Camera3D.KEEP_WIDTH
 		cam.fov = portrait_fov
 		return 1.0
 	var lens := float(GameDB.bal("camera.landscape_fov", 30.0))
-	var frame := float(GameDB.bal("camera.landscape_frame", 46.0))
+	var frame := float(GameDB.bal("camera.landscape_raid_frame" if raid else "camera.landscape_frame", 60.0))
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	cam.fov = lens
 	return tan(deg_to_rad(frame) * 0.5) / tan(deg_to_rad(lens) * 0.5)
-
-
-## 가로 화면에서 가로로 꽉 차던 줄(타워 판 · 체력 막대)을 가운데 띠(화면 너비의 half × 2)로 모은다. 여백(offset)은 그대로 둔다
-static func band(ctrl: Control, wide: bool, half: float) -> void:
-	ctrl.anchor_left = 0.5 - half if wide else 0.0
-	ctrl.anchor_right = 0.5 + half if wide else 1.0
 
 
 ## 카드 격자 열 수 (node = 격자를 담은 스크롤): 세로 화면은 기본 열(base) 그대로, 가로 화면에서 카드가 가로 aspect : 세로 1 쯤이 되도록 열을 늘린다

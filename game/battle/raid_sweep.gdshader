@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // 용의 숨이 쓸고 갈 마당 반쪽. 등고선을 따라 안전한 쪽으로 화살이 흐르고, 판정 뒤 불길이 부채꼴로 번진다.
 // 경계는 판정과 같은 world x = ±gap 을 쓴다 (RaidTimeline sweep_gap).
@@ -121,4 +122,5 @@ void fragment() {
 	vec4 result = half_sweep();
 	ALBEDO = result.rgb;
 	ALPHA = result.a;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

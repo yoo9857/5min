@@ -2,6 +2,7 @@
 extends "res://core/loading_view.gd"
 
 const Trim := preload("res://game/ui/side_trim.gd")
+const Background := preload("res://core/background.gd")
 ## 카드 원화 · 전장 쪽 스크립트는 이름이나 preload 로 부르지 않고 쓸 때 읽는다: 이 화면은 실행 직후 첫 장면이라, 이름으로 부르면
 ## 로비 · 전투의 그림 · 셰이더 수백 개가 별자리 하늘보다 먼저 읽혀 실행 직후 멈춘 그림만 보인다 (docs/PERFORMANCE.md). 장면은 Router 가 뒤에서 읽는다
 const PAINT := "res://game/app/pages/summon_skin.gd"
@@ -15,6 +16,10 @@ const REVEAL := 1.08
 ## 장면을 뒤에서 읽는 동안 진행 표시가 한 칸에 멈춰 보이지 않게, 실제 진행이 없어도 천천히 차오르는 몫 (이 초마다 남은 거리의 63%, 상한 CREEP_TOP)
 const CREEP_SEC := 6.0
 const CREEP_TOP := 0.6
+## 전장 조립: 앞 화면이 가볍게 지나갔으면(셰이더 준비가 없으면) 짧은 단계는 이 시간 안에서 한 화면에 이어서 한다.
+## 단계마다 화면 한 장씩 기다리면 할 일이 없어도 스무 장 넘게(약 0.4초) 흘러간다
+const MOUNT_USEC := 6000
+const CALM_USEC := 35000
 const OPEN := 1.91
 const FOCAL := {
 	"priest":Vector3(65,460,64), "warlock":Vector3(193,387,64),
@@ -27,6 +32,13 @@ const GOLD := Color("ffcf70")
 const CREAM := Color("fff4cb")
 const ROOT := "res://art/app/launch/"
 const FIELD := "res://art/raid/guide_field.png"
+## 가로 화면: 이보다 옆으로 길면 가로 전용 구도. 타이틀은 왼쪽이 빈 지도인 가로 키아트, 출전은 갈 곳의 지도 위에 큰 용사 원화
+const WIDE := 1.25
+const PANORAMA := ROOT + "heroes_wide.webp"
+const PARCHMENT := Color("f3d3b2")
+const COCOA := Color("5b3019")
+const SCENERY := "res://art/story/ch_%s.jpg"
+const Panorama := preload("res://game/app/arrival_wide.gd")
 
 var home := true
 var first := false
@@ -38,6 +50,7 @@ var message := ""
 var _age := 0.0
 var _lit := 0.0
 var _assembled := 0.0
+var _mounted_at := 0
 var _accent := SKY
 var _night := INK
 var _art: Texture2D
@@ -48,6 +61,9 @@ var _safe := {}
 var _focus := Vector2(0.5,0.25)
 var _poster := ""
 var _pending: Array[String] = []
+## 로비가 뜬 뒤 뒤에서 읽어 둔 전투 장면. 로비는 전투 코드를 부르지 않으므로 여기서 미리 읽지 않으면 첫 전투가 그만큼 늦게 열린다
+var _field_scene: PackedScene
+var _field_asked := false
 var _snow := false
 var _paper := ColorRect.new()
 ## 가로 화면: 가운데 세로 그림 양옆을 같은 그림을 아주 작게 줄였다 키운 흐린 판으로 채운다 (빈 남색 띠 대신)
@@ -69,6 +85,11 @@ var _unit := 1.0
 var _span := Vector2.ZERO
 var _foot := 0.0
 var _shade_dirty := true
+var _wide := false
+var _panorama := Panorama.new()
+## 뒤에서 읽는 배경 지도, 큰 그림이 들어온 때 (서서히 나타나게)
+var _scenery := ""
+var _fresh := -1.0
 
 
 func _ready() -> void:
@@ -118,11 +139,11 @@ func begin(origin: String, destination: String, params: Dictionary) -> float:
 	_font = UiTheme.font_for(lang)
 	if _font == null:
 		_font = get_theme_default_font()
+	_wide = size.x >= size.y * WIDE
 	if home:
 		message = T.t("launch.home") if first else (T.t("launch.return") if origin == Routes.BATTLE else T.t("launch.lobby"))
-		_art = load(ROOT + "heroes.webp")
-		_wind.rig("party")
-		_cache.lobby(Profile.selected_class())
+		_home_art()
+		_cache.lobby(Profile.selected_class(), ScreenMode.landscape(self))
 		var logo := "res://art/app/logo_ko.png" if lang == "ko" else ROOT + "title_" + lang + ".webp"
 		_title = load(logo if ResourceLoader.exists(logo) else ROOT + "title_en.webp")
 	else:
@@ -130,12 +151,26 @@ func begin(origin: String, destination: String, params: Dictionary) -> float:
 	_shade_dirty = true
 	var family := (0 if first else 1) if home else (4 if _dragon != null else (2 if _snow else 3))
 	_lights.aim(family,_accent if _focal.z == 0 else _element)
-	_paper.color = _night
 	_wind.tick(0.0)
 	_layout()
 	set_process(true)
 	queue_redraw()
 	return 2.55 if first else (0.0 if home else 1.05)
+
+
+## 가로 키아트는 커서 뒤에서 읽는다 (그동안 별자리 하늘이나 양피지색 바탕)
+func _home_art() -> void:
+	_wind.clear()
+	_drop(_poster)
+	_poster = ""
+	if _wide and ResourceLoader.exists(PANORAMA):
+		_art = null
+		_wind.rig("panorama")
+		_poster = PANORAMA if Background.read(PANORAMA,"Texture2D") == OK else ""
+	if _poster.is_empty():
+		_art = load(ROOT + "heroes.webp")
+		_wind.rig("party")
+	_lights.span_wide(_wide and not _poster.is_empty())
 
 
 func prepare(scene: Node) -> Callable:
@@ -155,7 +190,17 @@ func mount_step(scene: Node) -> bool:
 	var entry: Object = scene.get("entry")
 	if entry == null:
 		return true
+	var began := Time.get_ticks_usec()
+	var calm := not home and began - _mounted_at < CALM_USEC
+	var before := float(entry.call("completion"))
 	var complete := bool(entry.call("advance", scene))
+	while calm and not complete and Time.get_ticks_usec() - began < MOUNT_USEC:
+		var reached := float(entry.call("completion"))
+		if reached <= before:
+			break
+		before = reached
+		complete = bool(entry.call("advance", scene))
+	_mounted_at = Time.get_ticks_usec()
 	if scene.scene_file_path == Routes.BATTLE and scene.get("raid") != null:
 		message = T.t("boss.error.wait" if bool(entry.call("awaiting_receipt")) else "launch.go")
 	_assembled = float(entry.call("completion"))
@@ -175,7 +220,7 @@ func _mission(params: Dictionary) -> void:
 		_field.texture = _art
 		_field.show()
 		_dragon = RaidDragonView.picture(false)
-		_cache.raid(hero)
+		_cache.when_ready(_cache.raid.bind(hero))
 		caption = T.t("side.boss")
 		heading = T.t("boss.map")
 		subtitle = T.t("boss.name")
@@ -201,34 +246,52 @@ func _mission(params: Dictionary) -> void:
 	_focus = paint.call("eyes", hero)
 	_art = paint.call("portrait", hero)
 	_wind.rig(hero)
-	_cache.terrain(stage,hero)
+	_cache.when_ready(_cache.night.bind(hero) if mode == EndlessPlan.MODE else _cache.terrain.bind(stage,hero))
 	_focal = FOCAL.get(hero,Vector3.ZERO)
 	_element = Color("ffaf60") if hero == "pyromancer" else _accent
 	_wind.illuminate(_focal,_element,.83 if _focal.z>0. else 0.)
 	_poster = str((load(CARDS) as Script).get_script_constant_map().get("ROOT", "")) + hero + ".png"
-	if not ResourceLoader.exists(_poster) or ResourceLoader.load_threaded_request(_poster,"Texture2D") != OK:
+	if not ResourceLoader.exists(_poster) or Background.read(_poster,"Texture2D") != OK:
 		_poster = ""
+	_scenery = SCENERY % chapter
+	if not _wide or not ResourceLoader.exists(_scenery) or Background.read(_scenery,"Texture2D") != OK:
+		_scenery = ""
 
 
 func _poll() -> void:
+	if not _scenery.is_empty() and ResourceLoader.load_threaded_get_status(_scenery) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_panorama.scene = ResourceLoader.load_threaded_get(_scenery) as Texture2D
+		_scenery = ""
 	if _poster.is_empty():
 		return
 	var state := ResourceLoader.load_threaded_get_status(_poster)
-	if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	var due := home and first and _age > REVEAL - 0.1
+	if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not due:
 		return
-	if state == ResourceLoader.THREAD_LOAD_LOADED:
+	if state != ResourceLoader.THREAD_LOAD_FAILED:
 		var art := ResourceLoader.load_threaded_get(_poster) as Texture2D
 		if art != null:
 			_art = art
+			_fresh = _age
 			_shade_dirty = true
 	_poster = ""
 
 
+func _drop(path: String) -> void:
+	if not path.is_empty():
+		_pending.append(path)
+
+
 func _release() -> void:
 	_cache.release(_pending)
-	if not _poster.is_empty():
-		_pending.append(_poster)
-		_poster = ""
+	_drop(_poster)
+	_drop(_scenery)
+	_poster = ""
+	_scenery = ""
+	_fresh = -1.0
+	_panorama.scene = null
+	_backdrop.texture = null
+	_backdrop.hide()
 	_collect()
 	_wind.clear()
 	_lights.hide()
@@ -261,15 +324,27 @@ func _collect() -> void:
 func finish() -> void:
 	hide()
 	_release()
-	set_process(not _pending.is_empty())
+	if home and not _field_asked:
+		_field_asked = Background.read(Routes.BATTLE,"PackedScene") == OK
+	set_process(not _idle())
 	queue_redraw()
+
+
+func _idle() -> bool:
+	return _pending.is_empty() and (_field_scene != null or not _field_asked)
+
+
+func _collect_field() -> void:
+	if _field_asked and _field_scene == null and ResourceLoader.load_threaded_get_status(Routes.BATTLE) == ResourceLoader.THREAD_LOAD_LOADED:
+		_field_scene = ResourceLoader.load_threaded_get(Routes.BATTLE) as PackedScene
 
 
 func _process(delta: float) -> void:
 	if not _pending.is_empty():
 		_collect()
+	_collect_field()
 	if not visible:
-		set_process(not _pending.is_empty())
+		set_process(not _idle())
 		return
 	_poll()
 	if not mounted and (not first or _age >= REVEAL):
@@ -293,6 +368,18 @@ func _layout() -> void:
 		return
 	_unit = minf(size.x/720.0, size.y/1180.0)
 	_span = size/_unit
+	if _wide != (size.x >= size.y * WIDE):
+		_wide = not _wide
+		_shade_dirty = true
+		if home:
+			_home_art()
+	_paper.color = _night
+	if _wide and (_art != null or _poster == PANORAMA):
+		_layout_wide()
+		return
+	_wind.melt(-1.0,-0.5)
+	_backdrop.scale = Vector2.ONE
+	_backdrop.self_modulate = BACKDROP_TINT
 	_backdrop.visible = size.x > size.y and _art != null and _dragon == null
 	if _backdrop.visible:
 		_backdrop.texture = _blur(_art)
@@ -344,10 +431,69 @@ func _layout() -> void:
 		_veil.queue_redraw()
 
 
+func _layout_wide() -> void:
+	_foot = _span.y - maxf(66, float(_safe.bottom)/_unit + 34)
+	_panorama.fit(_span, float(_safe.left)/_unit, float(_safe.right)/_unit, home)
+	if first and _age < OPEN:
+		_sky.sky(size,_age,1.0-smoothstep(REVEAL,OPEN,_age))
+		if _age < REVEAL:
+			return
+	else:
+		_sky.hide()
+	var t := _age-REVEAL if first else _age
+	var light_at := Vector2(-1,0)
+	var badge := _panorama.badge
+	if home:
+		_backdrop.hide()
+		if not _panorama.stacked:
+			_paper.color = PARCHMENT
+		_rect = _panorama.picture(Vector2(1.919,1))
+		var fade := 1.0 if first or _fresh < 0.05 else smoothstep(0.0,0.24,_age-_fresh)
+		if _art != null:
+			_wind.place(_art,_rect,_unit,Color(Color.WHITE,fade))
+		var sweep := clampf((t-.10)/.49,0.,1.)
+		var beam := smoothstep(.02,.24,t)*(1.-smoothstep(.57,.78,t)) if first else 0.0
+		_wind.illuminate(Vector3(1040.,690.,150.).lerp(Vector3(1330.,830.,190.),sweep),SKY.lerp(CREAM,sweep),beam)
+		var arrival := smoothstep(.37,.814,t) if first else 1.0
+		var hit := maxf(t-1.06,0.)
+		var impact := sin(hit*15.0)*exp(-hit*9.4) if first else 0.0
+		var width := _panorama.logo_width(_title.get_size())
+		_figures.show_title(_title,(badge+Vector2(0,40*(1.-arrival)-impact*8))*_unit,
+				width*_unit*(.805+.195*arrival+.083*impact),t if first else t+1.03,arrival)
+	else:
+		_backdrop.visible = _dragon == null
+		if _dragon != null:
+			_field.size = size
+			light_at = _panorama.lair
+			_figures.show_dragon(_dragon,light_at*_unit,_panorama.wingspan*_unit,_age)
+			_spell.orbit(light_at*_unit,_panorama.wingspan*.47*_unit,_age,Color("ff7536"),1.0)
+		elif _art != null:
+			_backdrop.texture = _panorama.scene if _panorama.scene != null else _blur(_art)
+			_backdrop.self_modulate = (Color("7d6fc4") if mode == EndlessPlan.MODE else Color("a9b6cc")) if _panorama.scene != null else BACKDROP_TINT
+			_backdrop.pivot_offset = size*.5
+			_backdrop.scale = Vector2.ONE*(1.04+minf(_age,8.0)*.008)
+			_rect = _panorama.figure(_art.get_size(),_focus)
+			_wind.melt(0.0,0.34)
+			_wind.place(_art,_rect,_unit,Color("c3c6f2") if mode == EndlessPlan.MODE else Color.WHITE)
+			if _focal.z > 0:
+				var k := _rect.size.x/408.0
+				light_at = _rect.position + Vector2(_focal.x,_focal.y)*k
+				_spell.orbit(light_at*_unit,_focal.z*k*_unit,_age,_element,0.80)
+				_spell.visible = light_at.y < _span.y*.93
+	_lights.light(t,_span,_unit,_rect,light_at,badge)
+	if _shade_dirty:
+		_shade_dirty = false
+		_veil.show()
+		_veil.queue_redraw()
+
+
 func _shade() -> void:
 	if _font == null:
 		return
 	_veil.draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_unit)
+	if _wide and (_art != null or _poster == PANORAMA):
+		_panorama.shade(_veil,_night,home,_dragon != null,_rect)
+		return
 	var clear := Color(_night,0)
 	if home:
 		var top := minf(_foot - 498,_rect.end.y-411)
@@ -368,6 +514,9 @@ func _shade() -> void:
 func _draw() -> void:
 	if _font == null or size.x < 10 or size.y < 10 or (first and _age < REVEAL):
 		return
+	if _wide and (_art != null or _poster == PANORAMA):
+		_draw_wide()
+		return
 	var x := _span.x*0.5
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_unit)
 	if home:
@@ -377,6 +526,51 @@ func _draw() -> void:
 	Seal.gauge(self,Vector2(x,_foot-52),_lit,_age,_accent)
 	_text(message, Vector2(x, _foot - 9), 23, Color("d8eaff"), 610)
 	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_wide() -> void:
+	var plan := _panorama
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_unit)
+	if home:
+		if _art != null:
+			for p: Vector2 in Panorama.GLINTS:
+				_spark(_rect.position + _rect.size*p, 40+24*sin(_age*4+p.y*16),CREAM)
+	else:
+		_banner(plan.crest,plan.gauge.x + Panorama.GAUGE_HALF*plan.gauge_scale - plan.crest.x)
+	draw_set_transform(plan.gauge*_unit,0,Vector2.ONE*_unit*plan.gauge_scale)
+	Seal.gauge(self,Vector2.ZERO,_lit,_age,_accent)
+	draw_set_transform(Vector2.ZERO)
+	if home:
+		var bright := not plan.stacked
+		_line(message,plan.gauge+Vector2(0,54),34,COCOA if bright else Color("d8eaff"),plan.column,HORIZONTAL_ALIGNMENT_CENTER,bright)
+		return
+	_line(caption,plan.words+Vector2(0,-104),42,_accent,plan.column)
+	_line(heading,plan.words,112,CREAM,plan.column)
+	_line(subtitle,plan.words+Vector2(0,98),38,Color("fee1a2"),plan.column)
+	_line(message,Vector2(plan.words.x,plan.gauge.y+66),34,Color("d8eaff"),plan.column)
+
+
+## 글 위의 수호검과 오른쪽으로 뻗는 빛줄기 (왼쪽 정렬이라 한쪽으로만)
+func _banner(p: Vector2, reach: float) -> void:
+	var mark := Vector2(154,108)
+	var t := fposmod(_age*0.7,1.0)
+	var half := (reach-90.0)*.5
+	Seal.ray(self,p+Vector2(90+half,0),Vector2(half,0),Color("ffde92d0"))
+	Seal.gleam(self,p+Vector2(100+half*1.8*t,0),13,Color(CREAM,sin(t*PI)))
+	draw_texture_rect(Seal.BLADE,Rect2(p-mark*0.5,mark),false)
+	Seal.gleam(self,p+Vector2(0,5),19+4*sin(_age*6),Color(SKY,0.8))
+
+
+## 가로 화면의 글: 확대한 좌표가 아니라 실제 크기로 새겨 또렷하게. at = 왼쪽(또는 가운데) 끝의 세로 중심, 칸보다 길면 줄인다
+func _line(word: String, at: Vector2, px: int, tint: Color, width: float, align := HORIZONTAL_ALIGNMENT_LEFT, light := false) -> void:
+	var side := maxi(10,roundi(px*_unit))
+	var room := width*_unit
+	var measured := _font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,side).x
+	if measured > room:
+		side = maxi(10,floori(side*room/measured))
+	var origin := at*_unit + Vector2(-room*.5 if align == HORIZONTAL_ALIGNMENT_CENTER else 0.0,(_font.get_ascent(side)-_font.get_descent(side))*.5)
+	draw_string_outline(_font,origin.round(),word,align,room,side,maxi(4,roundi(side*.17)),Color("fff1dacc") if light else Color("07081ccc"))
+	draw_string(_font,origin.round(),word,align,room,side,tint)
 
 
 func _opening(span: Vector2) -> void:

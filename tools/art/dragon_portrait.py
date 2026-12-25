@@ -11,6 +11,8 @@ import json, os, sys
 import numpy as np
 import cv2
 
+from pack_sheets import dragon_cel
+
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC = os.path.join(ROOT, "art", "sprites", "raid_dragon")
@@ -33,14 +35,10 @@ FACES = [("ready", 0, True, None), ("stagger", 0, False, ((6, 4), 150)), ("coil"
 def load():
     meta = json.load(open(os.path.join(SRC, "acts.json"), encoding="utf-8"))
     sheets = [cv2.imread(os.path.join(SRC, f"acts_{i}.png"), cv2.IMREAD_UNCHANGED) for i in range(meta["sheets"])]
-    cw, ch = meta["cell"]
-    per = meta["grid"][0] * meta["grid"][1]
 
     def cel(name, frame=0):
         i = int(meta["clips"][name]["first"]) + frame
-        k = i % per
-        x, y = (k % meta["grid"][0]) * cw, (k // meta["grid"][0]) * ch
-        im = sheets[i // per][y:y + ch, x:x + cw].astype(np.float32)
+        im = dragon_cel(meta, sheets, i).astype(np.float32)
         im[..., :3] *= im[..., 3:4] / 255.0          # 미리 곱한 알파로 줄인다 (가장자리에 검은 테가 끼지 않게)
         return im
     return meta, cel

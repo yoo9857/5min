@@ -1,6 +1,8 @@
 ## 숲의 마지막 전투부터 얼어붙은 고개를 넘어갈 때 저장·출전·보상을 함께 확인한다.
 extends RefCounted
 
+static var BALANCE_RULES: Dictionary = JsonIO.read("res://tests/balance_targets.json")["data"]["rules"]
+
 
 func run(check: Callable, root: Node) -> void:
 	var ids := GameDB.stage_ids("pass")
@@ -20,9 +22,10 @@ func run(check: Callable, root: Node) -> void:
 		for i: int in range(1,schedule.size()):
 			ordered = ordered and schedule[i-1].start <= schedule[i].start
 		var golems := schedule.filter(func(row: Dictionary) -> bool: return row.monster == "golem_boss")
-		check.call(ordered and golems.size() == 1 and golems[0].once and golems[0].start < golems[0].end
-				and golems[0].start == GameDB.bal("pass_golem_sec." + id, 0) and header.stage_id == id
-				and header.story_waves == schedule and GameDB.waves == base, "2장 %s: 서리 골렘 1회·다음 적 예고와 관문 시간표 일치" % id)
+		check.call(ordered and golems.size() == _boss_due(id) and golems.all(func(row: Dictionary) -> bool: return row.once and row.start < row.end)
+				and header.stage_id == id
+				and header.story_waves == schedule and GameDB.waves == base, "2장 %s: 서리 골렘 %d회·다음 적 예고와 관문 시간표 일치" % [id, _boss_due(id)])
+	_boss_arrives(check, GameDB.stage_ids("forest") + ids)
 	var saved := Profile.data.duplicate(true)
 	var stars := {}
 	for id: String in GameDB.stage_ids("forest"):
@@ -83,20 +86,15 @@ func _forest(check: Callable, header: HudHeader, base: Array) -> void:
 	for stage: String in GameDB.stage_ids("forest"):
 		var waves := header.use_stage(stage)
 		var ids := GameDB.wave_ids(stage)
-		var valid: bool = waves.size()==base.size() and GameDB.stages[stage].threat in ids
+		var valid: bool = GameDB.stages[stage].threat in ids and waves[0].start == 0.0
 		var bosses := 0
-		for k: int in waves.size():
-			var wave: Dictionary = waves[k]
-			var spec := GameDB.get_monster(wave.monster)
-			var old := GameDB.get_monster(base[k].monster)
-			bosses += int(spec.get("is_boss",false))
-			valid = valid and wave.monster in ids and spec.gold==old.gold and spec.target==old.target
-			valid = valid and spec.get("is_boss",false)==old.get("is_boss",false) and spec.get("is_elite",false)==old.get("is_elite",false)
-			valid = valid and wave.start==base[k].start and wave.count==base[k].count and wave.interval==base[k].interval
+		for wave: Dictionary in waves:
+			bosses += int(GameDB.get_monster(wave.monster).get("is_boss", false))
+			valid = valid and wave.monster in ids and wave.stage == stage
 			actors[wave.monster] = true
-		check.call(valid and bosses==1 and GameDB.waves==base and header.story_waves==waves,
-				"1장 %s 마물 교대 후 전투·예고·대표종 일치, 시간·처치 보상·보스 한 자리 유지" % stage)
-	check.call(actors.size()==10 and GameDB.wave_ids("forest_1")==GameDB.wave_ids(""),"1장 숲의 열 종과 입문 전장 구성")
+		check.call(valid and bosses==_boss_due(stage) and GameDB.waves==base and header.story_waves==waves,
+				"1장 %s: 자기 시간표의 전투·예고·대표종 일치, 보스 한 자리" % stage)
+	check.call(actors.size()==10 and GameDB.wave_ids("forest_1").size() < GameDB.wave_ids("forest_10").size(),"1장: 숲의 열 종이 모두 나오고 첫 전장은 마지막보다 종이 적다")
 	var pages := {}
 	for id: String in actors:
 		var frames: SpriteFrames = SpriteVisual.frames_of(id).frames
@@ -107,7 +105,39 @@ func _forest(check: Callable, header: HudHeader, base: Array) -> void:
 				var tex := frames.get_frame_texture("walk_"+dir,i) as AtlasTexture
 				if tex!=null and tex.atlas!=null:
 					cells[tex.region] = true
-					pages[tex.atlas.resource_path] = true
+					pages[tex.atlas.resource_path.get_base_dir()] = true
 			ok = ok and cells.size()==6 and frames.has_animation("load_"+dir) and frames.has_animation("attack_"+dir)
 		check.call(ok,"숲 마물 %s 보행 여섯 자세와 준비·타격" % id)
 	check.call(pages.size()==actors.size(),"숲 마물 간 시트 공유 없음")
+
+
+## 보스는 first_boss 번째 스테이지부터 한 판에 하나 (docs/BALANCE.md 「보스 배치」)
+func _boss_due(id: String) -> int:
+	return int(int(GameDB.stages[id].order) >= int(BALANCE_RULES.first_boss))
+
+
+## 이야기 보스는 5분이 끝나기 전에 수호석까지 온다. 처음 만나는 보스는 더 일찍 와서 맞붙을 틈을 준다 (2026-12-23 까지 1장 보스는 4:00 에 나서 80 ~ 157칸을 걷다가 판이 끝났다).
+## 길이 ÷ 걷는 빠르기로 어림한다. 실제 첫 타격 시각은 tools/verify/boss_march.tscn
+func _boss_arrives(check: Callable, ids: Array[String]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var late: Array[String] = []
+	for id: String in ids:
+		var layout := GameDB.layout_for_stage(id, true)
+		var bosses := GameDB.stage_waves(id).filter(func(row: Dictionary) -> bool: return GameDB.monsters[row.monster].get("is_boss", false))
+		if bosses.size() != _boss_due(id):
+			late.append("%s 보스 %d" % [id, bosses.size()])
+		if bosses.is_empty():
+			continue
+		var row: Dictionary = bosses[0]
+		for trial: int in 12:
+			var path := layout.march(str(row.gate), rng, rng.randf_range(-0.9, 0.9), bool(row.get("main_road", false)))
+			var length := 0.0
+			for i: int in range(1, path.size()):
+				length += path[i].distance_to(path[i - 1])
+			var hit := float(row.start) + length / float(GameDB.monsters[row.monster].move_speed)
+			var early := int(GameDB.stages[id].order) == int(BALANCE_RULES.first_boss)
+			if hit < (235.0 if early else 262.0) or hit > (265.0 if early else 292.0):
+				late.append("%s %.0f초" % [id, hit])
+				break
+	check.call(late.is_empty(), "이야기 보스 %d판: 5분이 끝나기 전에 수호석에 닿음 %s" % [ids.size(), late])

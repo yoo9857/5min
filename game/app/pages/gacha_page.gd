@@ -24,11 +24,26 @@ const DOT := 16.0
 const SHEET_SIDE := 26.0
 const SHEET_ROW := 46.0
 const PERCENT_WIDTH := 110.0
+const Gilt := preload("res://game/ui/gilt_frame.gd")
+const Plate := preload("res://game/ui/gilt_plate.gd")
+## 확률 표의 금테: 내용에서 테까지 (좌우, 위 · 아래) · 제목 명판의 가운데와 글 폭
+const SHEET_RIM := Vector2(22, 12)
+const SHEET_FOOT := 24.0
+const SHEET_TITLE_AT := 38.0
+const SHEET_TITLE := Vector2(316, 78)
 const Action := preload("res://game/app/pages/summon_action.gd")
 const NUDGE_PX := 10.0
+## 가로 화면의 오른쪽 단: 뒤로 + 세 묶음 탭 + 뽑기 단추
+const PANEL_WIDTH := 336.0
+const BACK_HEIGHT := 78.0
 ## 재화 이름(Profile) → 아이콘 이름(IconView)
 const CURRENCY_ICONS := { "coins": "coin", "gems": "gem" }
 
+var wide := false
+var _inset := float(SIDE)
+var _panel := VBoxContainer.new()
+var _pulls: BoxContainer
+var _paper: PanelContainer
 var home: GachaHome
 var back_button: Button
 var stage: GachaStage
@@ -55,13 +70,13 @@ var _tag_host: HBoxContainer
 var _owned: Label
 var _pity: Label
 var _gauge: Control
-var _strip: HBoxContainer
+var _strip: BoxContainer
 var _step: Label
 var _feature_tags: HBoxContainer
 var _one_face: Action
 var _ten_face: Action
 var _sheet: Control
-var _detail: Control
+var _detail: BoxContainer
 var _sheet_title: Label
 var _sheet_rows: VBoxContainer
 var _rates_list: ScrollContainer
@@ -72,26 +87,23 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.randomize()
-	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = SIDE
-	col.offset_right = -SIDE
-	col.offset_top = 2
-	col.offset_bottom = -2
+	var col := BoxContainer.new()
+	col.vertical = true
 	col.add_theme_constant_override("separation", 9)
 	add_child(col)
 	_detail = col
 	home = GachaHome.new()
 	add_child(home)
-	home.offset_left = SIDE
-	home.offset_right = -SIDE
-	home.offset_top = 0
-	home.offset_bottom = 0
 	home.pool_picked.connect(open_pool)
 	_strip = _build_banners()
 	col.add_child(_strip)
 	col.add_child(_build_frame())
-	col.add_child(_build_pull_row())
+	_pulls = _build_pull_row()
+	col.add_child(_pulls)
+	_panel.custom_minimum_size.x = PANEL_WIDTH
+	_panel.add_theme_constant_override("separation", 14)
+	_panel.hide()
+	col.add_child(_panel)
 	_sheet = _build_sheet()
 	add_child(_sheet)
 	reveal = GachaReveal.new()
@@ -104,20 +116,48 @@ func _ready() -> void:
 	home.day_changed.connect(_refresh)
 	visibility_changed.connect(_on_shown)
 	resized.connect(_fit_detail)
-	_fit_detail()
+	arrange(false)
 	select_pool(Gacha.POOLS[0])
 	show_home(false)
 
 
+## 가로: 무대는 왼쪽에 크게, 고르고 뽑는 것은 오른쪽 단에 모은다
+func arrange(on: bool) -> void:
+	wide = on
+	_inset = 0.0 if on else float(SIDE)
+	ShopSkin.pin(home, _inset, 0, -_inset, 0)
+	ShopSkin.pin(_detail, _inset, 2, -_inset, -2)
+	home.arrange(on)
+	_panel.visible = on
+	_detail.vertical = not on
+	_detail.add_theme_constant_override("separation", 14 if on else 9)
+	_strip.vertical = on
+	_strip.size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+	_pulls.vertical = on
+	_strip.reparent(_panel if on else _detail, false)
+	_pulls.reparent(_panel if on else _detail, false)
+	if not on:
+		_detail.move_child(_strip, 0)
+		_detail.move_child(_panel, -1)
+	back_button.custom_minimum_size = Vector2(0, BACK_HEIGHT) if on else Vector2(BACK_WIDTH, 0)
+	for cell: Button in banner_buttons.values():
+		cell.size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+	if on:
+		ShopSkin.pin(_paper, -390, SHEET_SIDE, 390, -SHEET_SIDE, Rect2(0.5, 0, 0, 1))
+	else:
+		ShopSkin.pin(_paper, SHEET_SIDE, SHEET_SIDE, -SHEET_SIDE, -SHEET_SIDE)
+	_fit_detail()
+
+
 func _fit_detail() -> void:
-	var tight := size.y < 760
-	_strip.custom_minimum_size.y = 76 if tight else 94
+	var tight := size.y < 760 and not wide
+	_strip.custom_minimum_size.y = 0 if wide else 76 if tight else 94
 	one_button.custom_minimum_size.y = 104.0 if tight else PULL_HEIGHT
 	ten_button.custom_minimum_size.y = one_button.custom_minimum_size.y
 	var widths: Array[int] = [32, 28, 24]
 	if not tight:
 		widths = TITLE_FONTS
-	BattlePage.fit_font(_title, widths, Vector2(size.x - SIDE * 2.0 - RATES_WIDTH - 65, 0))
+	BattlePage.fit_font(_title, widths, Vector2(size.x - _inset * 2.0 - RATES_WIDTH - 65 - (PANEL_WIDTH if wide else 0.0), 0))
 	ShopSkin.fit_now(_sub, 18 if tight else 21)
 
 
@@ -156,7 +196,7 @@ func _switch(to: Control, from: Control, side: float, animate: bool) -> void:
 	from.visible = false
 	to.visible = true
 	to.modulate.a = 1.0
-	to.position.x = SIDE
+	to.position.x = _inset
 	if not animate or not is_visible_in_tree():
 		return
 	var rest := to.position.x
@@ -252,8 +292,8 @@ func _on_again() -> void:
 	pull(_last_count)
 
 
-func _build_banners() -> HBoxContainer:
-	var row := HBoxContainer.new()
+func _build_banners() -> BoxContainer:
+	var row := BoxContainer.new()
 	row.add_theme_constant_override("separation", 9)
 	row.add_child(_build_back())
 	for id: String in Gacha.POOLS:
@@ -310,6 +350,7 @@ func _dot() -> Panel:
 func _build_frame() -> Control:
 	var frame := PanelContainer.new()
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var look := StyleBoxEmpty.new()
 	frame.draw.connect(SummonSkin.border.bind(frame))
 	look.set_content_margin_all(FRAME_PAD)
@@ -390,8 +431,8 @@ func _draw_progress() -> void:
 	SummonSkin.progress(_gauge, limit - Gacha.pity_left(_pool), limit, stage.pool_color())
 
 
-func _build_pull_row() -> Control:
-	var row := HBoxContainer.new()
+func _build_pull_row() -> BoxContainer:
+	var row := BoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	one_button = UiTheme.button("", PULL_HEIGHT)
 	one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -528,7 +569,7 @@ func _nudge(face: Action) -> void:
 		tw.tween_property(face, "position:x", NUDGE_PX * step, 0.05)
 
 
-## 확률 표 (양피지 판 = 정보): 등급마다 합계 줄, 그 아래 물건마다 이름 · 가진 수 · 확률. 아래에 천장 · 무료 규칙
+## 확률 표 (로비 창과 같은 금테): 등급마다 합계 줄, 그 아래 물건마다 이름 · 가진 수 · 확률. 아래에 천장 · 무료 규칙
 func _build_sheet() -> Control:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -541,16 +582,20 @@ func _build_sheet() -> Control:
 			close_rates())
 	root.add_child(dim)
 	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = SHEET_SIDE
-	panel.offset_right = -SHEET_SIDE
-	panel.offset_top = SHEET_SIDE
-	panel.offset_bottom = -SHEET_SIDE
+	_paper = panel
 	root.add_child(panel)
+	var inset := StyleBoxEmpty.new()
+	inset.set_content_margin_all(32)
+	inset.content_margin_top = 20
+	panel.add_theme_stylebox_override("panel", inset)
+	panel.add_child(Gilt.new(Color("82edff"), false, SHEET_RIM, SHEET_FOOT, SHEET_TITLE_AT))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
-	_sheet_title = UiTheme.panel_label("", UiTheme.HEADING_SIZE)
+	_sheet_title = UiTheme.label("", 36, Gilt.IVORY)
+	_sheet_title.custom_minimum_size = SHEET_TITLE
+	_sheet_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_sheet_title.clip_text = true
 	col.add_child(_sheet_title)
 	_rates_list = ScrollContainer.new()
 	_rates_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -564,14 +609,13 @@ func _build_sheet() -> Control:
 	_sheet_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_sheet_rows.add_theme_constant_override("separation", 4)
 	margin.add_child(_sheet_rows)
-	_sheet_rule = UiTheme.panel_label("", UiTheme.SMALL_SIZE, "dim")
+	_sheet_rule = UiTheme.label("", UiTheme.SMALL_SIZE, UiTheme.TEXT_DIM)
 	_sheet_rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_sheet_rule)
-	var close := Button.new()
-	SummonSkin.clear_button(close)
-	close.custom_minimum_size.y = 72
-	close.accessibility_name = T.t("gacha.close")
-	close.draw.connect(SummonSkin.small_button.bind(close, false, true))
+	var close := Plate.key(T.t("gacha.close"), true, "", 82)
+	close.accessibility_name = close.text
+	var keys: Array[Button] = [close]
+	close.resized.connect(Plate.even.bind(keys, 30, 24, 18))
 	close.pressed.connect(close_rates)
 	col.add_child(close)
 	return root
@@ -586,6 +630,7 @@ func _fill_sheet() -> void:
 		_sheet_rows.remove_child(old)
 		old.queue_free()
 	_sheet_title.text = T.t("gacha.rates.title", [T.t("gacha.pool." + _pool)])
+	ShopSkin.fit_now(_sheet_title, 36)
 	var by_rarity := Gacha.rarity_rates(_pool)
 	var last := ""
 	for row: Dictionary in Gacha.rates(_pool):
@@ -618,20 +663,20 @@ func _sheet_line(tag: Label, title: String, note: String, percent: float, tone: 
 	if tag != null:
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(tag)
-	var name_label := UiTheme.panel_label(title, UiTheme.FONT_SIZE - 2)
+	var name_label := UiTheme.label(title, UiTheme.FONT_SIZE - 2, UiTheme.TEXT)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.clip_text = false
 	line.add_child(name_label)
 	if note != "":
-		line.add_child(UiTheme.panel_label(note, UiTheme.SMALL_SIZE, "dim"))
-	var value := UiTheme.panel_label("%.2f%%" % percent, UiTheme.FONT_SIZE - 2, tone)
+		line.add_child(UiTheme.label(note, UiTheme.SMALL_SIZE, UiTheme.TEXT_DIM))
+	var value := UiTheme.label("%.2f%%" % percent, UiTheme.FONT_SIZE - 2, UiTheme.GOLD if tone == "accent" else UiTheme.TEXT)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.custom_minimum_size = Vector2(PERCENT_WIDTH, 0)
 	line.add_child(value)
 	if tone == "accent":
 		line.draw.connect(func() -> void:
-			SummonSkin.Trim.band(line, Rect2(Vector2.ZERO, line.size), 8, Color("9c4d1128"), Color("cd74172c"))
-			line.draw_line(Vector2(7, line.size.y - 1), line.size - Vector2(7, 1), Color("93531b80"), 1.5))
+			Plate.fade(line, Rect2(0, 0, line.size.x, line.size.y - 2), Color(Plate.NIGHT, 0.6))
+			Plate.fade(line, Rect2(0, line.size.y - 2, line.size.x, 1.5), Color(Plate.GOLD, 0.55)))
 	return line

@@ -1,16 +1,28 @@
-## 원화 위의 등급 표식. 어두운 띠와 금실, 등급별로 다른 보석의 세공을 함께 그린다.
+## 등급 표식. 등급마다 색과 보석의 세공(각의 수)이 다르다. 두 모습이 있다:
+## BANNER = 세로 화면의 원화 위에 거는 깃발, SEAL = 펼친 책에서 이름 앞에 크게 찍은 봉인.
 extends Control
+
+enum Look { BANNER, SEAL }
 
 const SPARK := preload("res://art/gacha/spark_star.png")
 const LIGHT := preload("res://art/gacha/spark_dot.png")
+const Album := preload("res://game/app/pages/collection_album.gd")
+## 등급 색 (깃발). 봉인은 그림 (tools/art/gen_album.py), 봉인의 순서 = Album.TONES 의 순서
 const RANK := {
-	"common": [Color("8795aa"), 4], "rare": [Color("168eff"), 4],
-	"epic": [Color("b048fe"), 6], "legend": [Color("ff9c18"), 8],
+	"common": Color("8795aa"), "rare": Color("168eff"), "epic": Color("b048fe"), "legend": Color("ffb31f"),
 }
 const GOLD := Color("f3b74d")
 const PALE := Color("fff6bb")
 const DARK := Color("532513")
 var rarity := "rare"
+var look := Look.BANNER:
+	set(value):
+		look = value
+		queue_redraw()
+
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func display(id: String) -> void:
@@ -20,8 +32,10 @@ func display(id: String) -> void:
 
 
 func _draw() -> void:
-	var tone: Color = RANK[rarity][0]
-	var sides: int = RANK[rarity][1]
+	var tone: Color = RANK[rarity]
+	if look == Look.SEAL:
+		Album.seal(self, Rect2(Vector2.ZERO, size), rarity)
+		return
 	var x := size.x * 0.5
 	var y := size.y
 	for inset: float in [0, 1.6, 4.0, 7.0]:
@@ -45,18 +59,10 @@ func _draw() -> void:
 			draw_polygon(PackedVector2Array([start, edge, edge + Vector2(-4, 7), start + Vector2(0, 6)]),
 					PackedColorArray([GOLD, PALE, GOLD, DARK]))
 		draw_set_transform(Vector2.ZERO)
-	_gem(center, sides, 20, DARK)
-	_gem(center, sides, 18.5, GOLD)
-	_gem(center, sides, 15, Color("35162b"))
-	_gem(center, sides, 13.5, tone)
-	draw_texture_rect(SPARK, Rect2(center - Vector2(18, 23), Vector2(25, 25)), false, Color.WHITE)
+	_jewel(center, 24)
 	draw_texture_rect(SPARK, Rect2(x - 9, y - 23, 18, 18), false, PALE)
 
 
-func _gem(center: Vector2, count: int, radius: float, tone: Color) -> void:
-	for i: int in count:
-		var a := Vector2.UP.rotated(TAU * i / count) * radius
-		var b := Vector2.UP.rotated(TAU * (i + 1) / count) * radius
-		var face := tone.lightened(0.6) if i == count - 1 or i == 0 else tone.darkened(0.5)
-		draw_polygon(PackedVector2Array([center, center + a, center + b]),
-				PackedColorArray([tone.lightened(0.25), face, tone.darkened(0.35)]))
+## 깃발의 봉인 (radius = 반지름)
+func _jewel(center: Vector2, radius: float) -> void:
+	Album.seal(self, Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0), rarity)

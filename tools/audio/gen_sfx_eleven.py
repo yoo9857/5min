@@ -8,7 +8,8 @@
 키: 환경 변수 ELEVENLABS_API_KEY (sound_generation 권한). 한 번에 하나씩 요청한다.
 받는 형식: 무손실 wav_48000 을 먼저 청하고, 요금제가 막으면 mp3_44100_128 로 (한 번 막히면 그 실행 동안 계속 mp3).
 다듬기 (처음 소리까지 바로 · 폰 스피커 · 게임 음계 · 예전과 같은 크기):
-  1) 70Hz 아래를 자른다 (폰 스피커가 못 내는 웅웅거림)  2) 앞의 정적을 잘라 첫 소리가 바로 나게, 꼬리는 max_sec 안에서 페이드
+  1) 70Hz 아래를 자른다 (폰 스피커가 못 내는 웅웅거림)  1.5) far_hz 가 있으면 그 위를 완만히 깎아 멀리서 온 소리로
+  2) 앞의 정적을 잘라 첫 소리가 바로 나게, 꼬리는 max_sec 안에서 페이드
   3) tonal 이면 기본음을 재서 key 의 가장 가까운 음으로 (max_shift 반음 이내만, rubberband)
   3.5) phone_bass 가 있으면 저음 몸통의 배음을 섞는다 (폰 스피커에서 무게)
   4) 크기: 예전 합성음과 같은 음량(LUFS, 짧은 소리용 블록)으로 맞춰 sfx.json 의 volume_db 균형을 그대로 쓴다 (새 소리는 지시문의 lufs).
@@ -87,7 +88,8 @@ def game_sounds() -> dict:
 
 
 def prompt_of(s: dict, name: str) -> str:
-    return s["sounds"][name]["prompt"].replace("{chime}", s["chime"]) + " " + s["style"]
+    d = s["sounds"][name]
+    return d["prompt"].replace("{chime}", s.get("chime", "")) + " " + d.get("style", s["style"])
 
 
 def takes_of(name: str) -> list[Path]:
@@ -200,6 +202,12 @@ def highpass(x: np.ndarray) -> np.ndarray:
     return sosfiltfilt(sos, x, axis=0)
 
 
+def muffle(x: np.ndarray, hz: float) -> np.ndarray:
+    """멀리서 온 소리: 공기가 높은 소리부터 먹는다"""
+    from scipy.signal import butter, sosfiltfilt
+    return sosfiltfilt(butter(1, hz, btype="lowpass", fs=RATE, output="sos"), x, axis=0)
+
+
 def trim(x: np.ndarray, max_sec: float, lead_ms: float = 0.0) -> tuple[np.ndarray, dict]:
     env = np.abs(x).max(axis=1)
     peak = float(env.max()) if env.size else 0.0
@@ -303,6 +311,8 @@ def polish(path: Path, d: dict, s: dict, target_lufs: float) -> tuple[np.ndarray
     x = decode(path)
     info = {"raw_clip": int((np.abs(x) >= 0.999).sum())}
     x = highpass(x)
+    if d.get("far_hz"):
+        x = muffle(x, float(d["far_hz"]))
     x, t = trim(x, float(d["max_sec"]), float(d.get("lead_ms", 0.0)))
     info.update(t)
     if d.get("tonal"):

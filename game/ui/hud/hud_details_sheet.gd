@@ -1,36 +1,45 @@
 ## 전투 정보 창 (HudModal 안). 맨 위 요약 한 줄 + 열을 맞춘 표(용사 · 타워 능력치, 카드로 오른 값은 초록) + 고른 카드 줄. 닫으면 resume_requested.
 ## 표 열 폭은 그 열에서 가장 긴 글자에 비례해 나누고, 칸보다 긴 글자는 글자 크기를 줄인다 (잘리지 않게).
+## 가로 화면은 왼쪽 = 타워 표 전체(스크롤 없음), 오른쪽 = 요약 · 용사 · 고른 카드 · 닫기.
 class_name HudDetailsSheet
 extends RefCounted
 
-const Opt := preload("res://game/ui/option_skin.gd")
-const DETAILS_HEIGHT := 600.0
+const Plate := preload("res://game/ui/gilt_plate.gd")
+const CHIP_ICONS: Array[String] = ["kills", "gold", "tower"]
+const DETAILS_HEIGHT := 780.0
+const DETAILS_REST := 380.0
 const DETAILS_ICON := 40.0
 const DETAILS_NAME_WIDTH := 118.0
 const DETAILS_CELL_PAD := 10.0
 const DETAILS_ROW_HEIGHT := 46.0
 const DETAILS_FONT := 22
 const DETAILS_HEAD_FONT := 18
-const DETAILS_CHIP_FONT := 26
 ## 전투 정보 표: 보급 카드로 오른 값의 색 · 줄 바탕(번갈아) · 값이 없는 칸
 const DETAILS_UP_COLOR := Color(0.5, 1.0, 0.55)
 const DETAILS_ROW_FILLS: Array[Color] = [Color("203858c4"), Color("0b162ac4")]
 const DETAILS_NONE := "–"
+const WIDE_LEFT := 650.0
+const WIDE_RIGHT := 506.0
+const WIDE_NAME_WIDTH := 164.0
 
+## 내용만큼 길어지고, 화면에 다 들어가지 않을 때만 안에서 민다
 class DetailsList extends ScrollContainer:
 	var overlay: Control
+	var box: Control
 
 	func _ready() -> void:
 		overlay.resized.connect(_fit)
+		box.minimum_size_changed.connect(_fit)
 		_fit()
 
 	func _fit() -> void:
-		custom_minimum_size.y = clampf(overlay.size.y - 380.0, 110.0, DETAILS_HEIGHT)
+		custom_minimum_size.y = clampf(minf(box.get_combined_minimum_size().y, overlay.size.y - DETAILS_REST), 110.0, DETAILS_HEIGHT)
 
 
 ## 전투 정보 창의 내용 묶음 (열려 있는 동안, 위아래로 민다)
 var scroll_box: VBoxContainer
 var _modal: HudModal
+var _name_width := DETAILS_NAME_WIDTH
 
 
 func _init(modal: HudModal) -> void:
@@ -42,60 +51,89 @@ func _init(modal: HudModal) -> void:
 ## / { title, lines: [{ badge, name, text }] , empty } 고른 카드 줄. 표와 줄은 길면 창 안에서 위아래로 민다. 닫으면 resume_requested
 func show(sections: Array[Dictionary]) -> void:
 	_modal.open_pause(T.t("details.title"))
+	_name_width = WIDE_NAME_WIDTH if _modal.is_wide() else DETAILS_NAME_WIDTH
+	if _modal.is_wide():
+		_show_wide(sections)
+		return
 	for section: Dictionary in sections:
 		if section.has("chips"):
 			_modal.content.add_child(_chips(section["chips"]))
 	var scroll := DetailsList.new()
 	scroll.overlay = _modal.overlay
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_modal.content.add_child(scroll)
 	var box := VBoxContainer.new()
+	scroll.box = box
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
 	scroll.add_child(box)
+	_modal.content.add_child(scroll)
 	scroll_box = box
 	for section: Dictionary in sections:
+		if not section.has("chips"):
+			_add_section(box, section)
+	_modal.content.add_child(_close())
+
+
+## 가로 화면: 이름이 있는 표(타워)는 왼쪽에 통째로, 나머지는 오른쪽에 쌓고 고른 카드 줄만 남는 높이 안에서 민다
+func _show_wide(sections: Array[Dictionary]) -> void:
+	var sides := _modal.sides(WIDE_LEFT, WIDE_RIGHT)
+	for section: Dictionary in sections:
 		if section.has("chips"):
-			continue
-		box.add_child(HudModal.divider(str(section.get("title", ""))))
-		if section.has("table"):
-			_add_table(box, section["table"])
-		var lines: Array = section.get("lines", [])
-		for i: int in lines.size():
-			box.add_child(_line(lines[i], i))
-		if section.has("note"):
-			var note := HudKit.label(str(section["note"]), DETAILS_HEAD_FONT)
-			note.add_theme_color_override("font_color", DETAILS_UP_COLOR)
-			box.add_child(note)
-		if not section.has("table") and lines.is_empty():
-			var none := HudKit.label(str(section.get("empty", "")), DETAILS_FONT)
-			none.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-			box.add_child(none)
-	var close := Opt.action(T.t("details.close"), 82, true, Opt.Mark.PLAY)
-	close.pressed.connect(Sfx.play.bind("click"))
+			sides[1].add_child(_chips(section["chips"]))
+		elif section.has("table"):
+			var rows: Array = section["table"].get("rows", [])
+			var named := rows.any(func(r: Dictionary) -> bool: return str(r.get("name", "")) != "")
+			_add_section(sides[0] if named else sides[1], section)
+		else:
+			sides[1].add_child(Plate.heading(str(section.get("title", ""))))
+			var scroll := ScrollContainer.new()
+			scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+			scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			scroll.custom_minimum_size.y = DETAILS_ROW_HEIGHT * 2.0 + 8.0
+			sides[1].add_child(scroll)
+			scroll_box = VBoxContainer.new()
+			scroll_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			scroll_box.add_theme_constant_override("separation", 8)
+			scroll.add_child(scroll_box)
+			_add_lines(scroll_box, section)
+	sides[1].add_child(_close())
+
+
+func _add_section(box: VBoxContainer, section: Dictionary) -> void:
+	box.add_child(Plate.heading(str(section.get("title", ""))))
+	if section.has("table"):
+		_add_table(box, section["table"])
+	_add_lines(box, section)
+
+
+func _add_lines(box: VBoxContainer, section: Dictionary) -> void:
+	var lines: Array = section.get("lines", [])
+	for i: int in lines.size():
+		box.add_child(_line(lines[i], i))
+	if section.has("note"):
+		var note := HudKit.label(str(section["note"]), DETAILS_HEAD_FONT)
+		note.add_theme_color_override("font_color", DETAILS_UP_COLOR)
+		box.add_child(note)
+	if not section.has("table") and lines.is_empty():
+		var none := HudKit.label(str(section.get("empty", "")), DETAILS_FONT)
+		none.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		box.add_child(none)
+
+
+func _close() -> Button:
+	var close := Plate.key(T.t("details.close"), true, "play", 92)
+	var keys: Array[Button] = [close]
+	close.resized.connect(Plate.even.bind(keys, 32, 26, 20))
 	close.pressed.connect(func() -> void: _modal.resume_requested.emit())
-	_modal.content.add_child(close)
+	return close
 
 
-## 맨 위 요약 한 줄: 이름(작게) + 값(크게, 금색) 칸을 나란히
-static func _chips(chips: Array) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	for chip: Array in chips:
-		var cell := Opt.Plate.new(10)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var pair := HBoxContainer.new()
-		pair.alignment = BoxContainer.ALIGNMENT_CENTER
-		pair.add_theme_constant_override("separation", 10)
-		cell.add_child(pair)
-		var caption := HudKit.label(str(chip[0]), DETAILS_HEAD_FONT)
-		caption.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
-		pair.add_child(caption)
-		var value := HudKit.label(str(chip[1]), DETAILS_CHIP_FONT)
-		value.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
-		pair.add_child(value)
-		row.add_child(cell)
-	return row
+## 맨 위 요약 한 줄: 쓰러뜨린 수 · 번 골드 · 지은 타워 칸
+func _chips(chips: Array) -> Control:
+	var cells: Array[Dictionary] = []
+	for i: int in chips.size():
+		cells.append({ "icon": CHIP_ICONS[i % CHIP_ICONS.size()], "title": str(chips[i][0]), "value": str(chips[i][1]) })
+	return Plate.tiles(WIDE_RIGHT if _modal.is_wide() else _modal.content.custom_minimum_size.x, cells)
 
 
 ## 열을 맞춘 표: 머리줄(열 이름, 흐리게) + 줄마다 그림 · 이름 · 값. 열 폭은 그 열에서 가장 긴 글자에 비례해 나눠, 위아래로 훑어 비교할 수 있고 긴 값도 잘리지 않는다
@@ -148,7 +186,7 @@ func _fit_cells(strip: HBoxContainer, first: int) -> void:
 
 
 ## 표의 한 줄 뼈대: (이름 열이 있으면) 그림 자리 + 이름. 값 칸은 부르는 쪽이 붙인다
-static func _row(named: bool, icon_path: String, title: String) -> HBoxContainer:
+func _row(named: bool, icon_path: String, title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	if not named:
@@ -163,8 +201,9 @@ static func _row(named: bool, icon_path: String, title: String) -> HBoxContainer
 	row.add_child(art)
 	var l := HudKit.label(title, DETAILS_FONT)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	l.custom_minimum_size = Vector2(DETAILS_NAME_WIDTH, 0)
+	l.custom_minimum_size = Vector2(_name_width, 0)
 	l.clip_text = true
+	BattlePage.fit_font(l, [DETAILS_FONT, DETAILS_FONT - 3, DETAILS_FONT - 6, DETAILS_FONT - 9] as Array[int], Vector2(_name_width, 0.0))
 	l.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
 	row.add_child(l)
 	return row

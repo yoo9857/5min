@@ -1,4 +1,4 @@
-## 로비 보상 창에 쓰는 금속 테두리와 안쪽 음영.
+## 로비 창 안의 카드 · 빛 · 그림자 · 띠를 그리는 가벼운 도구 (창 틀과 단추 판은 gilt_frame.gd · gilt_plate.gd).
 extends RefCounted
 
 const NIGHT := Color("100e22")
@@ -6,17 +6,7 @@ const CREAM := Color("fff4b7")
 const GOLD := Color("edac46")
 const GLOW := preload("res://art/gacha/spark_dot.png")
 const STAR := preload("res://art/gacha/spark_star.png")
-const PAPER := preload("res://art/ui/kit/panel.png")
-const LEATHER := preload("res://art/ui/kit/tab_cell.png")
 const CARD := preload("res://art/ui/kit_battle/card.png")
-const PILL := preload("res://art/ui/kit/chip.png")
-const SELECTED := preload("res://art/ui/kit/chip_active.png")
-const CLAIM := preload("res://art/ui/kit/button.png")
-const CLAIM_DOWN := preload("res://art/ui/kit/button_pressed.png")
-const SMALL := preload("res://art/ui/kit_battle/btn_primary.png")
-const MOVE := preload("res://art/ui/kit_battle/btn.png")
-const LOOT := preload("res://art/ui/shortcuts/event.png")
-const SUMMON := preload("res://art/ui/icons/gacha.png")
 const PALETTE := {
 	"navy": Color("253f76"), "royal": Color("463179"), "gold": Color("853913"), "green": Color("105649"),
 }
@@ -71,49 +61,6 @@ static func _shadow(c: Control, r: Rect2, radius: int, blur: int, opacity: float
 	box.shadow_offset = Vector2(0, blur * 0.5)
 	box.shadow_size = blur
 	c.draw_style_box(box, r)
-
-
-static func frame(c: Control, receipt: bool, caption: Label) -> void:
-	var r := Rect2(Vector2.ZERO, c.size)
-	var w := c.size.x
-	var mid := w * 0.5
-	if r.size.y < 116 or w < 160:
-		return
-	_shadow(c, r.grow(-5), 22, 18, 0.72)
-	_skin(c, PAPER, r, Vector2(53, 53), 1.1)
-	band(c, r.grow(-16), 23, Color("fff8e1c9"), Color("fff0d377"))
-	_halo(c, mid, c.size.y - 57, w - 35, 106, Color("ffe08b9a"))
-	## 푸른 가죽 머리판을 원목 프레임의 안쪽 홈에 끼운다.
-	var cap := PackedVector2Array([Vector2(33, 16), Vector2(w - 33, 16), Vector2(w - 21, 21), Vector2(w - 16, 33),
-			Vector2(w - 16, 101), Vector2(16, 101), Vector2(16, 33), Vector2(21, 21)])
-	var uv := PackedVector2Array()
-	for pt: Vector2 in cap:
-		uv.append(Vector2(0.14 + pt.x / w * 0.72, 0.12 + (pt.y - 16) * 0.008))
-	var upper := Color("a7c6ff")
-	var lower := Color("554e9b")
-	c.draw_polygon(cap, PackedColorArray([upper, upper, upper, upper, lower, lower, upper, upper]), uv, LEATHER)
-	_halo(c, mid, 48, w - 30, 83, Color("3775df83"))
-	c.draw_texture_rect_region(PAPER, Rect2(16, 98, w - 32, 10), Rect2(48, 176, 96, 13))
-	_halo(c, mid, 101, 396, 14, Color("fff0a6ac"))
-	var half := maxf(116, 28 + caption.get_minimum_size().x * 0.5)
-	for side: int in [-1, 1]:
-		_halo(c, mid + side * (mid - 72), 58, 109, 80, Color("ffba5e66"))
-		if receipt or half > 182:
-			continue
-		var x := mid + side * half
-		var y := 57.0
-		var a := Vector2(x, y)
-		var b := Vector2(mid + 202 * side, y)
-		var h := Vector2(side * 11, 0)
-		var v := Vector2(0, 3)
-		c.draw_polyline(PackedVector2Array([a, b - h - v, b, b - h + v, a]), Color("f6b347"), 1.0, true)
-		c.draw_line(a, b, CREAM, 1.0, true)
-		stone(c, b, Vector2(8, 10), GOLD)
-		stone(c, b, Vector2(5, 7), Color("25dfff"))
-		c.draw_texture_rect(STAR, Rect2(b - Vector2(14, 14), Vector2(28, 28)), false, Color("fff1b6ad"))
-		c.draw_texture_rect(STAR, Rect2(mid + side * (mid - 14) - 18, -6, 32, 32), false, CREAM)
-	stone(c, Vector2(mid, 103), Vector2(16, 12), GOLD)
-	stone(c, Vector2(mid, 103), Vector2(10, 8), Color("2ddfff"))
 
 
 static func panel(c: Control, kind: String) -> void:
@@ -177,147 +124,33 @@ static func _entry(c: Control, r: Rect2, kind: String) -> void:
 		_halo(c, 9, r.size.y * 0.5, 16, r.size.y - 28, Color("ffd867a6"))
 
 
-static func secondary(c: Button, reward: bool, taken: bool) -> void:
-	if c.size.x < 30 or c.size.y < 32:
+## 단추의 글: 금 단추는 갈색 글에 밝은 그림자, 나머지는 상아색 글에 어두운 테두리
+static func lettering(c: Control, font: Font, at: Vector2, line: String, px: int, on_gold: bool, off := false) -> void:
+	var dim := 0.8 if off else 1.0
+	if on_gold:
+		c.draw_string(font, at + Vector2(0, 2), line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("fff0a8a0"))
+		c.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Color("4a1d05"), dim))
 		return
-	var down := c.get_draw_mode() == BaseButton.DRAW_PRESSED
-	var hover := c.get_draw_mode() == BaseButton.DRAW_HOVER
-	var rect := Rect2(2, 4, c.size.x - 4, c.size.y - 10)
-	var ink := Color("fff2cf") if reward else Color("c6edff")
-	if not c.disabled:
-		var edge := Color("ffd784") if reward else Color("589ac5")
-		var fill := Color("ffdd94") if reward else Color("244673")
-		if hover:
-			fill = fill.lightened(0.14)
-		if down:
-			fill = fill.darkened(0.16)
-			rect.position.y += 4
-		else:
-			var foot := Color("995329") if reward else Color("0b162f")
-			c.draw_style_box(UiTheme.box(foot, foot, 0, 0, 14), Rect2(rect.position + Vector2(0, 4), rect.size))
-		c.draw_style_box(UiTheme.box(fill, edge, 1, 0, 14), rect)
-		var lit := Color(1, 1.06, 1.45, 0.5) if reward else Color(1, 1.3, 1.6, 0.75)
-		var shade := Color(0.91, 0.7, 0.46, 0.52) if reward else Color(0.18, 0.55, 0.9, 0.64)
-		_surface(c, rect.grow(-1.5), 12, SMALL if reward else MOVE, shade if down else lit, shade)
-		if not down:
-			_halo(c, rect.get_center().x, rect.position.y + 6, rect.size.x - 21, 12, Color("ffffff62"))
-			c.draw_line(rect.position + Vector2(14, 2), rect.position + Vector2(rect.size.x - 14, 2), Color("fffbe7a6"), 1.4, true)
-		if reward:
-			ink = Color("512608")
-	else:
-		ink = Color("91ebc1") if taken else Color("9caabd")
-	var font := c.get_theme_font("font")
-	var px := mini(c.get_theme_font_size("font_size"), 23)
-	var badge := taken and font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 44 < c.size.x
-	var offset := 13.0 if badge else 0.0
-	while px > 13 and font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > rect.size.x - 12 - 2 * offset:
-		px -= 1
-	var center := rect.get_center()
-	var baseline := Vector2(offset, roundf(center.y + (font.get_ascent(px) - font.get_descent(px)) * 0.5))
-	if badge:
-		var at := center - Vector2(font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5 + 5, 0)
-		c.draw_circle(at, 11.0, Color("41c39a"), true, -1, true)
-		c.draw_polyline(PackedVector2Array([at + Vector2(-6, 0), at + Vector2(-1, 5), at + Vector2(6, -5)]), NIGHT, 3.0, true)
-	c.draw_string(font, baseline, c.text, HORIZONTAL_ALIGNMENT_CENTER, c.size.x, px, ink)
+	c.draw_string_outline(font, at + Vector2(0, 2), line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color("03071cc0"))
+	c.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(Color("fff6dd"), dim))
 
 
-## 보석 모양의 닫기 단추. 광택은 테두리 안쪽에서만 이동한다.
-static func _disc(c: Control, at: Vector2, radius: float, top: Color, bottom: Color) -> void:
+## 양 끝이 둥근 띠 (스위치 · 소리 막대의 길)
+static func pill(c: Control, r: Rect2, top: Color, bottom: Color) -> void:
+	if r.size.x < 2 or r.size.y < 2:
+		return
+	var radius := minf(r.size.x, r.size.y) * 0.5
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
-	for i: int in 48:
-		var dir := Vector2.from_angle(TAU * i / 48.0)
-		points.append(at + dir * radius)
-		colors.append(top.lerp(bottom, dir.y * 0.5 + 0.5))
+	for i: int in 26:
+		var right := i < 13
+		var at := Vector2(r.end.x - radius if right else r.position.x + radius, r.position.y + radius)
+		points.append(at + Vector2.from_angle(-PI * 0.5 + PI * (i if right else i - 1) / 12.0) * radius)
+		colors.append(top.lerp(bottom, (points[i].y - r.position.y) / r.size.y))
 	c.draw_polygon(points, colors)
 	points.append(points[0])
-	c.draw_polyline(points, Color(top.lerp(bottom, 0.5), 0.5), 1.1, true)
-
-
-static func _close(c: Button, down: bool, over: bool) -> void:
-	var at := c.size * 0.5 + Vector2(0, 3 if down else 0)
-	c.draw_circle(c.size * 0.5 + Vector2(0, 3), 30, Color("170d1d"), true, -1, true)
-	_disc(c, at, 29, Color("fffbd9"), Color("b6651a"))
-	_disc(c, at, 27, Color("df831b"), Color("ffe99b"))
-	if c.disabled:
-		_disc(c, at, 24, Color("545275"), Color("28283d"))
-	else:
-		_disc(c, at, 24, Color("630e17"), Color("94131f"))
-		_disc(c, at, 22, Color("a52427") if down else (Color("ff9565") if over else Color("fc6440")), Color("971424"))
-		_halo(c, at.x, at.y + 15, 33, 10, Color("ff852484"))
-	if not down and not c.disabled:
-		c.draw_arc(at, 20, PI + 0.55, TAU - 0.55, 24, Color("ffd8a786"), 2.0, true)
-	for depth: int in [2, 0]:
-		for side: int in [-1, 1]:
-			var v := Vector2(8.5, 8.5 * side)
-			var color := Color("6a1117") if depth else Color("fffae1")
-			var p := at + Vector2(0, depth)
-			c.draw_line(p - v, p + v, color, 6, true)
-			for pt: Vector2 in [p - v, p + v]:
-				c.draw_circle(pt, 3.0, color, true, -1, true)
-
-
-static func button(c: Button, primary: bool, close: bool, tab: bool, gleam: float) -> void:
-	if c.size.x < 30 or c.size.y < 32:
-		return
-	var down := c.get_draw_mode() == BaseButton.DRAW_PRESSED
-	var over := c.get_draw_mode() == BaseButton.DRAW_HOVER
-	if close:
-		_close(c, down, over)
-		return
-	var bright := primary and not c.disabled
-	var hero := primary and not tab and c.size.x >= 256 and c.size.y >= 74
-	var drop := 4.0 if down else 0.0
-	var rect := Rect2(0, drop, c.size.x, c.size.y - drop)
-	var at := rect.get_center() + Vector2(0, 0 if down else -2)
-	var tint := Color("b9a5a0") if down else (Color(1.12, 1.12, 1.12) if over else Color.WHITE)
-	if not c.disabled:
-		_shadow(c, Rect2(4, 4, c.size.x - 8, c.size.y - 6), 18, 3 if down else 6, 0.52)
-	if c.disabled:
-		_skin(c, MOVE, rect.grow(-2), Vector2(42, 39), 0.64, Color("918e9c"))
-	elif tab:
-		_skin(c, SELECTED if bright else PILL, rect, Vector2(36, 24), 1.0, tint)
-	elif hero:
-		_skin(c, CLAIM_DOWN if down else CLAIM, rect, Vector2(54, 44), rect.size.y / 112.0, Color.WHITE if down else tint)
-	elif bright:
-		_skin(c, SMALL, rect, Vector2(35, 37), rect.size.y / 96.0, tint)
-	else:
-		_skin(c, MOVE, rect, Vector2(42, 38), rect.size.y / 96.0, tint)
-		_halo(c, at.x, at.y - 3, rect.size.x - 20, rect.size.y - 16, Color("2989ff92") if not down else Color("112a4385"))
-	if bright and not down:
-		_halo(c, at.x, at.y - rect.size.y * 0.25, rect.size.x - 21, 17, Color("fffad678"))
-		if hero:
-			if gleam < 1.0:
-				var light := sin(gleam * PI)
-				var x := lerpf(39.0, rect.size.x - 39.0, gleam)
-				_halo(c, x, at.y, minf(176, c.size.x * 0.32), rect.size.y * 0.66, Color(CREAM, 0.4 * light))
-				_halo(c, x, at.y - rect.size.y * 0.32, 106, 15, Color(Color.WHITE, 0.86 * light))
-			c.draw_texture_rect(STAR, Rect2(rect.end.x - 82, -9, 48, 36), false, CREAM)
-	_caption(c, at, bright, hero and bright, down)
-
-
-static func _caption(c: Button, at: Vector2, bright: bool, hero: bool, down: bool) -> void:
-	var font := c.get_theme_font("font")
-	var px := c.get_theme_font_size("font_size")
-	var icon := roundf(c.size.y * 0.54) if hero else 0.0
-	var padding := 76.0 if hero else 32.0
-	var room := c.size.x - padding
-	if font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + icon > room:
-		icon = 0.0
-	while px > 12 and font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-		px -= 1
-	var length := font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var x := roundf(at.x - (length + icon) * 0.5)
-	if icon > 0:
-		var art := SUMMON if c.text == T.t("event.go_gacha") else LOOT
-		var area := Rect2(x - 6, at.y - icon * 0.5, icon, icon)
-		_halo(c, x + icon * 0.5 - 6, at.y, icon * 1.6, icon * 1.35, Color("fff8bcba"))
-		c.draw_texture_rect(art, area, false, Color("dec2aa") if down else Color.WHITE)
-	var origin := Vector2(x + icon, roundf(at.y + (font.get_ascent(px) - font.get_descent(px)) * 0.5))
-	var edge := Color("ffec9c") if bright else Color("0a1326")
-	var text := Color("431800") if bright else (Color("c6ccd8") if c.disabled else Color("fffdf3"))
-	c.draw_string_outline(font, origin, c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3 if bright else 4, edge)
-	c.draw_string(font, origin, c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, text)
+	colors.append(colors[0])
+	c.draw_polyline_colors(points, colors, 1.0, true)
 
 
 ## 사각형에 두 색을 잇는 그라데이션 (위 → 아래, horizontal 이면 왼쪽 → 오른쪽). 첫 실행 로딩 화면도 쓰는 가벼운 그리기라 여기에 둔다

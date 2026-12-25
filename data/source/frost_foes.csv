@@ -1,0 +1,12 @@
+﻿id,role,hp,speed,damage,interval,element,hide
+# 2장 설원 마물의 수치 = 역할(role)의 monsters.csv 값 × 배수. interval = 공격 간격 (작을수록 자주). 처치 골드 · 사거리는 역할 그대로 (docs/BALANCE.md)
+slime,slime,1,1,1,1,frost,soft
+crab,slime,1.2,0.9,1.1,1,tide,shell
+hare,goblin,0.8,1.18,0.8,0.85,star,soft
+kobold,goblin,1.25,0.95,1.15,1.05,fire,soft
+owl,bat,0.9,1.1,1,1,sound,air
+wisp,bat,1.15,0.85,1.2,1.1,mist,air
+boar,orc_elite,0.9,1.3,1.1,1,fire,soft
+turtle,orc_elite,1.45,0.78,1,1.1,tide,shell
+yeti,orc_elite,1.2,1,1.35,1.15,frost,soft
+belfry,golem_boss,1,1,1,1,time,stone

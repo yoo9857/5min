@@ -1,6 +1,7 @@
 ## 도감 능력치 아이콘. 13칸의 픽셀을 정수 배율로 그려 26px에서도 테두리를 선명하게 유지한다.
 extends Control
 
+const Album := preload("res://game/app/pages/collection_album.gd")
 const PALETTE := {
 	"X": Color("302137"), "w": Color("fffbeb"),
 	"R": Color("ff4657"), "r": Color("ce183f"), "u": Color("8a1246"),
@@ -9,6 +10,13 @@ const PALETTE := {
 	"E": Color("19c893"), "e": Color("076058"),
 	"V": Color("e89bff"), "v": Color("9d46ec"), "P": Color("572397"),
 }
+## 책 위에서는 같은 붓으로 칠한 채색 그림 (책의 능력치는 색보다 숫자가 먼저 보여야 한다)
+var inked := false:
+	set(value):
+		inked = value
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if value else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+		queue_redraw()
+
 const GLYPHS := {
 	"projectile_speed": [
 		".............",
@@ -155,6 +163,10 @@ func _ready() -> void:
 
 
 func _draw() -> void:
+	if inked and Album.EMBLEMS.has(key):
+		var side := minf(size.x, size.y) + 5.0
+		Album.emblem(self, key, Rect2((size - Vector2.ONE * side) * 0.5, Vector2.ONE * side))
+		return
 	if not GLYPHS.has(key):
 		return
 	var rows: Array = GLYPHS[key]

@@ -10,8 +10,11 @@ const FRAME_DIR := "res://art/ui/icons/tap_spin/"
 const META := "spin.json"
 const RING := Color(1.0, 0.86, 0.4)
 const KEEP_SCALE := "click_fx_keep_scale"
+const SOUND := "click_fx_sound"
 
 var host: Node
+## 누르면 소리도 낸다 (로비). 전투의 단추는 제 소리를 스스로 낸다
+var voiced := false
 var _frames: Array[Texture2D] = []
 var _fps := 24.0
 var _bursts: Array[Dictionary] = []
@@ -20,11 +23,17 @@ var _tweens: Dictionary = {}
 
 
 ## host = 이 아래의 단추들에 붙는다 (보통 화면 루트)
-static func attach(to: Control) -> ClickFx:
+static func attach(to: Control, with_sound := false) -> ClickFx:
 	var fx := ClickFx.new()
+	fx.voiced = with_sound
 	fx.host = to
 	to.add_child(fx)
 	return fx
+
+
+## 이 단추를 누르면 나는 소리 (효과음 목록의 이름, "" = 조용히: 누른 결과가 제 소리를 낸다). 적지 않으면 "click"
+static func sounds(button: BaseButton, sound: String) -> void:
+	button.set_meta(SOUND, sound)
 
 
 func _ready() -> void:
@@ -87,6 +96,15 @@ func _hook(node: Node) -> void:
 	button.set_meta("click_fx", true)
 	button.button_down.connect(_on_down.bind(button))
 	button.button_up.connect(_on_up.bind(button))
+	if voiced:
+		button.pressed.connect(_speak.bind(button))
+
+
+## 뗄 때 난다: 목록을 끌어 미는 동안에는 단추가 눌린 것이 아니므로 조용하다
+func _speak(button: BaseButton) -> void:
+	var sound := str(button.get_meta(SOUND, "click"))
+	if sound != "":
+		Sfx.play(sound)
 
 
 ## 누름: 가운데를 축으로 살짝 작아지고, 누른 자리에서 이펙트가 터진다
@@ -96,7 +114,7 @@ func _on_down(button: BaseButton) -> void:
 	if not button.has_meta(KEEP_SCALE):
 		button.pivot_offset = button.size * 0.5
 		_tween(button).tween_property(button, "scale", Vector2.ONE * _n("press_scale"), _n("press_sec")).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	burst(get_local_mouse_position() if _inside(button) else button.get_global_rect().get_center() - global_position)
+	burst(get_local_mouse_position() if _inside(button) else get_global_transform().affine_inverse() * button.get_global_rect().get_center())
 
 
 ## 뗌: 조금 크게 튀었다가 제자리로

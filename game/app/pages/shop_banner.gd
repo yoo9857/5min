@@ -15,6 +15,7 @@ class KeyVisual:
 	extends Control
 
 	const Art := preload("res://game/app/pages/collection_art.gd")
+	const LateArt := preload("res://game/ui/late_art.gd")
 	const INK := Color("080e24")
 	const SUN := Color("ffce6a")
 	const PEARL := Color("fffae0")
@@ -27,6 +28,9 @@ class KeyVisual:
 
 	var offer := ""
 	var _faces: Array[Texture2D] = []
+	## 가로 화면의 큰 배너에서만 쓰는 원본 (축소본과 같은 순서). 탭을 떠나면 놓는다
+	var _paths: Array[String] = []
+	var _full: Array[Texture2D] = []
 	var _eyes: Array[Vector2] = []
 	var _blade: Texture2D
 	var _rune: Texture2D
@@ -46,7 +50,36 @@ class KeyVisual:
 		_shine.pivot_offset = _shine.size * 0.5
 		add_child(_shine)
 		visibility_changed.connect(_catch_light)
+		visibility_changed.connect(_sharpen)
+		resized.connect(_sharpen)
 		_catch_light()
+		_sharpen()
+
+
+	func _tall() -> bool:
+		return size.y > size.x * 0.8 and size.y > 480.0
+
+
+	func _sharpen() -> void:
+		var on := _tall() and is_visible_in_tree()
+		if on and _star == null:
+			_load_art()
+		if on and _full.is_empty():
+			_full.resize(_faces.size())
+		elif not on:
+			_full.clear()
+			for path: String in _paths:
+				LateArt.drop(path)
+		set_process(on and _full.has(null))
+
+
+	func _process(_delta: float) -> void:
+		for i: int in _full.size():
+			if _full[i] == null:
+				_full[i] = LateArt.take(_paths[i]) if ResourceLoader.exists(_paths[i]) else _faces[i]
+				if _full[i] != null:
+					queue_redraw()
+		set_process(_full.has(null))
 
 
 	func _catch_light() -> void:
@@ -65,7 +98,9 @@ class KeyVisual:
 		var point := Vector2(0.87, 0.155)
 		if offer == "hero_bundle":
 			point.y = 0.05 + 0.59 * phase
-			point.x = lerpf(TOP[2], FOOT[2], point.y)
+			point.x = lerpf(0.54, 0.46, point.y) if _tall() else lerpf(TOP[2], FOOT[2], point.y)
+		elif _tall():
+			point = Vector2(0.88, 0.09)
 		_shine.position = size * point - _shine.pivot_offset
 		_shine.scale = Vector2.ONE * sin(PI * phase)
 		_shine.rotation = phase * 0.44 - 0.22
@@ -83,6 +118,7 @@ class KeyVisual:
 					var path := Art.ROOT + "cards/" + id + ".jpg"
 					if ResourceLoader.exists(path):
 						_faces.append(load(path) as Texture2D)
+						_paths.append(Art.ROOT + id + ".png")
 						_eyes.append(Art.EYES.get(id, Vector2(204, 160)))
 				"weapon":
 					_blade = Gacha.item_texture("weapon", id)
@@ -97,7 +133,12 @@ class KeyVisual:
 			_load_art()
 		draw_rect(Rect2(Vector2.ZERO, size), INK)
 		if offer == "hero_bundle":
-			_company()
+			if _tall():
+				_company_tall()
+			else:
+				_company()
+		elif _tall():
+			_paladin_tall()
 		else:
 			_paladin()
 		_frame()
@@ -122,7 +163,18 @@ class KeyVisual:
 		var uv := PackedVector2Array()
 		for point: Vector2 in points:
 			uv.append((_eyes[index] + (point - target) / zoom) / CARD)
-		draw_polygon(points, PackedColorArray([Color.WHITE]), uv, _faces[index])
+		var sharp: Texture2D = _full[index] if index < _full.size() else null
+		draw_polygon(points, PackedColorArray([Color.WHITE]), uv, sharp if sharp != null else _faces[index])
+
+
+	## 눈을 target 에 두고 칸을 빈틈없이 덮는 가장 작은 배율
+	func _cover(index: int, cell: Rect2, target: Vector2) -> float:
+		if index >= _eyes.size():
+			return 1.0
+		var eye := _eyes[index]
+		var near := (target - cell.position) / eye
+		var far := (cell.end - target) / (CARD - eye)
+		return maxf(maxf(near.x, near.y), maxf(far.x, far.y)) * 1.01
 
 
 	func _gradient(rect: Rect2, a: Color, b: Color, across: bool = false) -> void:
@@ -170,6 +222,56 @@ class KeyVisual:
 		_stamp(_glow, Vector2(w * 0.2, h - 52), Vector2(355, 164), Color("2c68c04a"))
 
 
+	## 네 용사를 두 줄로: 가운데에서 만나는 비스듬한 금선 둘로 나눈다. 아래는 이름 · 구성 · 단추 자리
+	func _company_tall() -> void:
+		var w := size.x
+		var h := size.y
+		var floor_y := h - 108.0
+		var top := Vector2(w * 0.54, 0)
+		var foot := Vector2(w * 0.46, floor_y)
+		var left := Vector2(0, floor_y * 0.515)
+		var right := Vector2(w, floor_y * 0.475)
+		var mid: Vector2 = Geometry2D.segment_intersects_segment(top, foot, left, right)
+		var cells: Array[PackedVector2Array] = [
+			PackedVector2Array([Vector2.ZERO, top, mid, left]),
+			PackedVector2Array([top, Vector2(w, 0), right, mid]),
+			PackedVector2Array([left, mid, foot, Vector2(0, floor_y)]),
+			PackedVector2Array([mid, right, Vector2(w, floor_y), foot]),
+		]
+		for i: int in cells.size():
+			var points := cells[i]
+			var bounds := Rect2(points[0], Vector2.ZERO)
+			for p: Vector2 in points:
+				bounds = bounds.expand(p)
+			var target := bounds.position + bounds.size * Vector2(0.5, 0.45 if i < 2 else 0.4)
+			_paint(i, points, target, _cover(i, bounds, target))
+		for line: PackedVector2Array in [PackedVector2Array([top, foot]), PackedVector2Array([left, right])]:
+			draw_line(line[0], line[1], Color(INK, 0.5), 13, true)
+			draw_line(line[0], line[1], Color("321b37"), 7, true)
+			draw_line(line[0], line[1], SUN, 3.2, true)
+			draw_line(line[0] + Vector2.ONE, line[1] + Vector2.ONE, PEARL, 1.2, true)
+		_flare(mid, 76)
+		_gradient(Rect2(0, 0, w, 76), Color(INK, 0.5), Color(INK, 0))
+		_gradient(Rect2(0, h - 300, w, 130), Color(INK, 0), Color(INK, 0.9))
+		_gradient(Rect2(0, h - 170, w, 170), Color(INK, 0.9), INK)
+		_stamp(_glow, Vector2(w * 0.3, h - 100), Vector2(w * 0.9, 230), Color("2c68c04a"))
+
+
+	## 원화를 칸 전체에 크게 걸고, 장비는 구성 글 오른쪽에 둔다
+	func _paladin_tall() -> void:
+		var w := size.x
+		var h := size.y
+		var area := Rect2(Vector2.ZERO, size)
+		var eye := Vector2(w * 0.56, h * 0.29)
+		_paint(0, PackedVector2Array([Vector2.ZERO, Vector2(w, 0), size, Vector2(0, h)]), eye, _cover(0, area, eye))
+		_stamp(_glow, Vector2(w * 0.95, 25), Vector2(330, 320), Color("fff0ac6c"))
+		_gradient(Rect2(0, 0, w, 90), Color(INK, 0.42), Color(INK, 0))
+		_gradient(Rect2(0, h * 0.42, w, h * 0.58 - 260), Color(INK, 0), Color(INK, 0.88))
+		_gradient(Rect2(0, h - 260, w, 260), Color(INK, 0.88), INK)
+		_flare(Vector2(w * 0.88, h * 0.09), 75)
+		_equipment()
+
+
 	func _paladin() -> void:
 		var w := size.x
 		var h := size.y
@@ -194,6 +296,9 @@ class KeyVisual:
 	func _equipment() -> void:
 		var k := minf(size.x / 676.0, size.y / 418.0)
 		var at := size - Vector2(154, 92) * k
+		if _tall():
+			k = 0.94
+			at = size - Vector2(132, 178)
 		_stamp(_rays, at, Vector2(346, 255) * k, Color("ffb754ad"))
 		_stamp(_glow, at, Vector2(319, 184) * k, Color("e5782ebb"))
 		if _blade != null:

@@ -13,6 +13,13 @@ const PALE := Color("ccc0a7")
 const FLAG := Color("c62e35")
 const FIRE := Color("ff7110")
 
+## 다리 어귀에 내려앉는 흙빛 (길과 같은 빛) · 진입 널의 수
+const SOIL := Vector3(0.40, 0.27, 0.15)
+const WAR_SOIL := Vector3(0.115, 0.062, 0.050)
+const APPROACH := 4
+## 돌받침이 물가에서 길 쪽으로 낮아지는 높이
+const STEPS: Array[float] = [0.17, 0.25, 0.14, 0.02]
+
 enum Finish { STONE, WOOD, PLANK, ROPE, METAL, CLOTH, FLAME, ICE, MARKET, BELFRY, CREST, SNOW, JEWEL, LANTERN }
 
 static var _material: ShaderMaterial
@@ -22,6 +29,8 @@ var _basis: Transform3D
 var _solid := SurfaceTool.new()
 var _shadow := SurfaceTool.new()
 var _solid_count := 0
+## 지금 놓는 조각의 묻힌 몫 (셰이더 UV2.y): + = 흙에 덮여 군데군데 사라진다, - = 흙먼지가 앉는다
+var _sunk := 0.0
 var _shadow_count := 0
 
 
@@ -84,7 +93,7 @@ func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, kind: i
 	_solid_count += 4
 	_solid.set_normal((b - a).cross(d - a).normalized())
 	_solid.set_color(color.srgb_to_linear())
-	_solid.set_uv2(Vector2(kind, 0))
+	_solid.set_uv2(Vector2(kind, _sunk))
 	_solid.set_uv(Vector2(u0, 0))
 	_solid.add_vertex(a)
 	_solid.set_uv(Vector2(u0, 1))
@@ -133,12 +142,26 @@ func bridge(back: float, front: float, deck: float) -> MeshInstance3D:
 	_footprint(Vector2(0.19, mid + 0.22), Vector2(width * 1.65, length * 1.43))
 	if _layout.snowbound():
 		return _frost_bridge(width, back, length, deck)
+	var war := _layout.terrain.has("war")
+	_material.set_shader_parameter("worn", 1.0 if war else 0.0)
+	_material.set_shader_parameter("soil", WAR_SOIL if war else SOIL)
 	var boards := maxi(4, roundi(length / 0.44))
 	var step := length / boards
 	for i: int in boards:
 		var z := -back + step * (i + 0.5)
 		var tint := Color("d78c49").lerp(Color("914622"), 0.41 + 0.30 * sin(i * 2.31))
-		_block(Vector3(0.038 * cos(i * 3.72), deck - 0.16, z), Vector3(width + 0.13 * sin(i * 7.7), 0.16, step - 0.022), tint, Finish.PLANK, false)
+		var at := Vector3(0.038 * cos(i * 3.72), deck - 0.16, z)
+		var span := Vector3(width + 0.13 * sin(i * 7.7), 0.16, step - 0.022)
+		_sunk = -clampf(1.0 - (minf(z + back, front - z) - 0.1) / 1.5, 0.0, 1.0)
+		if war and i in [5, boards - 6]:
+			## 싸움에 부러진 널: 한쪽만 남아 물이 비친다
+			var side := 1.0 if i == 5 else -1.0
+			_block(at + Vector3.RIGHT * side * span.x * 0.31, Vector3(span.x * 0.38, 0.16, span.z), tint, Finish.PLANK, false)
+			continue
+		_block(at, span, tint, Finish.PLANK, false)
+	_sunk = 0.0
+	for way: float in [-1.0, 1.0]:
+		_approach(way, front if way > 0.0 else -back, width, deck)
 	var intervals := maxi(2, ceili(length / 3.8))
 	for sign_x: float in [-1.0, 1.0]:
 		var x := sign_x * (width * 0.5 - 0.15)
@@ -155,6 +178,47 @@ func bridge(back: float, front: float, deck: float) -> MeshInstance3D:
 			if n < intervals:
 				_cord(Vector3(x, deck + 0.61, z), gap)
 	return _finish()
+
+
+## 다리와 길의 이음매: 강둑을 물고 있는 돌받침, 상판의 머리목, 흙에 묻혀 가며 길이 되는 진입 널.
+## 흙은 다리에서 먼 쪽부터 차오른다 (_sunk 에 2 를 더하면 먼 쪽이 -z 라는 뜻, field_structures.gdshader).
+## 진입 널은 땅의 굴곡을 따라 눕는다 (걷는 높이는 땅 그대로라 발이 묻히지 않는다).
+func _approach(way: float, end: float, width: float, deck: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		for k: int in 4:
+			var at := Vector2(side * (width * 0.5 + 0.10 + 0.17 * sin(k * 2.4 + end)), end + way * (0.52 * k - 0.62))
+			var ground := _floor(at.x, at.y)
+			var top: float = maxf(ground, deck - 0.12) + STEPS[k]
+			var low := minf(ground, MapLayout.WATER_LEVEL) - 0.35 if k < 2 else ground - 0.3
+			_block(Vector3(at.x, low, at.y), Vector3(0.66 - 0.06 * k + 0.09 * sin(k * 5.1 + side), top - low, 0.55), STONE.darkened(0.16 + 0.10 * absf(sin(k * 3.7 + end))), Finish.STONE)
+	_block(Vector3(0.0, deck - 0.34, end + way * 0.05), Vector3(width + 0.16, 0.372, 0.21), DARK, Finish.WOOD)
+	var z := end + way * 0.17
+	for i: int in APPROACH:
+		var share := (i + 1.0) / APPROACH
+		var long := 0.35 + 0.05 * sin(i * 4.3 + end)
+		var half := width * (0.50 - 0.035 * share) + 0.07 * sin(i * 5.9 + end)
+		_sunk = 0.06 + 0.42 * share * share + (0.0 if way > 0.0 else 2.0)
+		_laid_board(Vector2(0.11 * sin(i * 3.1 + end), z + way * long * 0.5), Vector2(half, long * 0.5), deck, 1.0 - share, 0.055 * sin(i * 7.7 + end), Color("b87440").lerp(Color("7d4226"), 0.5 + 0.4 * sin(i * 2.9)))
+		z += way * (long + 0.02 + 0.03 * share)
+	_sunk = 0.0
+
+
+## 땅에 눕힌 널 한 장. hold = 아직 상판 높이에 매인 몫 (1 → 0), twist = 비뚤게 놓인 정도
+func _laid_board(at: Vector2, half: Vector2, deck: float, hold: float, twist: float, tint: Color) -> void:
+	const PARTS := 6
+	var rims: Array[PackedVector3Array] = []
+	for i: int in PARTS + 1:
+		var x := lerpf(-half.x, half.x, float(i) / PARTS)
+		var row := PackedVector3Array()
+		for edge: float in [-1.0, 1.0]:
+			var spot := Vector2(at.x + x, at.y + edge * half.y + x * twist)
+			var ground := _floor(spot.x, spot.y) + 0.045
+			row.append(Vector3(spot.x, maxf(ground, lerpf(ground, deck, hold * hold)), spot.y))
+		rims.append(row)
+	for i: int in PARTS:
+		_face(rims[i][0], rims[i][1], rims[i + 1][1], rims[i + 1][0], tint, Finish.PLANK, float(i) / PARTS, float(i + 1) / PARTS)
+		var drop := Vector3.DOWN * 0.13
+		_face(rims[i][1], rims[i][1] + drop, rims[i + 1][1] + drop, rims[i + 1][1], tint.darkened(0.45), Finish.WOOD)
 
 
 ## 상판의 양 끝과 윗면을 보행 격자에 맞추고, 한 장의 UV 안에 교량별 포장과 문양을 넣는다.
@@ -184,6 +248,8 @@ func _frost_bridge(width: float, back: float, length: float, deck: float) -> Mes
 			Vector3(w, deck, front), Vector3(w, deck, -back), floor_color, style)
 	var bays := 3 if style == Finish.MARKET else 2
 	var span := (length - 0.6) / bays
+	for way: float in [-1.0, 1.0]:
+		_frost_step(way, front if way > 0.0 else -back, width, deck, rail)
 	for side: float in [-1.0, 1.0]:
 		var x := side * (w - 0.16)
 		_block(Vector3(x, deck-0.46, mid), Vector3(0.42, 0.65, length), rail, Finish.STONE, false)
@@ -202,6 +268,24 @@ func _frost_bridge(width: float, back: float, length: float, deck: float) -> Mes
 				_block(seat, Vector3(0.39, h, block_size), rail.lightened(0.10), Finish.STONE, false)
 				_block(seat+Vector3.UP*h, Vector3(0.42, 0.083, block_size+0.014), Color("c0dfef"), Finish.SNOW)
 	return _finish()
+
+
+## 얼음 다리의 어귀: 상판 끝에 눈이 소복이 앉은 문턱, 그 앞에 길로 내려서는 디딤돌 두 줄. 디딤돌은 걷는 높이(땅)에서 겨우 드러난다
+func _frost_step(way: float, end: float, width: float, deck: float, rail: Color) -> void:
+	const STONES := 4
+	_block(Vector3(0.0, deck - 0.30, end + way * 0.09), Vector3(width * 0.97, 0.305, 0.24), rail.lightened(0.16), Finish.STONE, false)
+	for i: int in STONES + 1:
+		var share := (i + 0.5) / (STONES + 1.0) - 0.5
+		_block(Vector3(share * width * 0.94, deck - 0.05, end + way * (0.10 + 0.03 * sin(i * 3.1))), Vector3(width * 0.20, 0.066 + 0.016 * sin(i * 5.3 + end), 0.25), Color("dcecf6"), Finish.SNOW)
+	for row: int in 2:
+		for i: int in STONES:
+			var wide := width / STONES
+			var at := Vector2((i + 0.5) * wide - width * 0.5 + 0.10 * sin(i * 4.7 + row * 2.0 + end), end + way * (0.49 + 0.50 * row + 0.05 * sin(i * 2.9 + row)))
+			var ground := _floor(at.x, at.y)
+			var tone := rail.lerp(Color("9cc4da"), 0.52 + 0.16 * sin(i * 3.3 + row * 5.0))
+			_block(Vector3(at.x, ground - 0.24, at.y), Vector3(wide * (0.88 - 0.10 * row), 0.295 - 0.018 * row, 0.43 - 0.05 * row), tone, Finish.STONE)
+			if (i + row) % 2 == 0:
+				_block(Vector3(at.x + 0.08, ground + 0.035, at.y - way * 0.09), Vector3(wide * 0.52, 0.045, 0.22), Color("e6f2fa"), Finish.SNOW)
 
 
 ## 여덟 면의 돌받침과 금동 받침대. 발광부는 같은 메시로 묶고 불빛은 상판에서만 계산한다.

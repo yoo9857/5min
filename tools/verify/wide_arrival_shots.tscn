@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/verify/wide_arrival_shots.gd" id="1"]
+
+[node name="WideArrivalShots" type="Node"]
+script = ExtResource("1")

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform sampler2D glyph : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 tone : source_color;
@@ -40,7 +41,7 @@ void fragment() {
 	float a = atan(p.y, p.x + 0.00001);
 	float beat = 0.5 + 0.5 * sin(clock * 5.0);
 	float dial = fract((a + PI * 0.5) / TAU);
-	vec3 light = tone.rgb;
+	vec3 light = LINEAR4(tone).rgb;
 	float spoke = abs(fract(a * 8.0 / TAU + 0.5) - 0.5);
 	float rim = ring(d, 0.95, 0.017) + ring(d, 0.6, 0.004) * 0.65;
 	float rays = 1.0 - smoothstep(0.95, 1.12, spoke * 5.7 + abs(d - 0.43) * 8.0);
@@ -53,7 +54,7 @@ void fragment() {
 		icon += rays;
 	}
 	// 종판 가장자리의 금속 띠와 여덟 개의 보석. 공명하면 띠 바깥으로 잔광이 번진다.
-	float etch = texture(glyph, runes).a * smoothstep(0.55, 0.68, d);
+	float etch = LINEAR4(texture(glyph, runes)).a * smoothstep(0.55, 0.68, d);
 	float facet = 1.0 - smoothstep(0.91, 1.08, spoke * 7.0 + abs(d - 1.0) * 7.5);
 	float glint = 0.5 + 0.5 * cos(a * 3.0 + 1.1);
 	vec3 bronze = mix(vec3(0.16,0.046,0.017), vec3(1.0,0.63,0.20), glint);
@@ -120,4 +121,5 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = min(opacity, 1.0);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 uniform sampler2D basalt : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D plaza : source_color, filter_linear_mipmap, repeat_disable;
 uniform float deck_y;
@@ -19,9 +20,9 @@ void vertex() {
 
 void fragment() {
 	vec2 p = at.xz - at.y*vec2(0.19,0.53);
-	vec3 slab = texture(basalt,p*0.28,-0.48).rgb;
+	vec3 slab = LINEAR4(texture(basalt,p*0.28,-0.48)).rgb;
 	float chips = smoothstep(0.026,0.197,dot(slab,vec3(0.26,0.56,0.18)));
-	vec3 worn = texture(plaza,p*vec2(0.21,0.097)+0.5,-0.27).rgb;
+	vec3 worn = LINEAR4(texture(plaza,p*vec2(0.21,0.097)+0.5,-0.27)).rgb;
 	float grain = smoothstep(0.15,0.58,worn.r);
 	float height = at.y-deck_y;
 	float side = abs(at.x);
@@ -74,4 +75,5 @@ void fragment() {
 		color += amber*smoothstep(0.35,0.81,height)*(0.18+0.25*pulse);
 	}
 	ALBEDO = color;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

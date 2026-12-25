@@ -8,6 +8,8 @@ const ROOT := "res://evidence/chapter1/motion/"
 const DURATION := 300
 var _folder: String
 var _guards := false
+var _chase := false
+var _evade_at := -1
 var _battle: Battle
 var _units: Array[Monster] = []
 var _clock: int
@@ -23,9 +25,13 @@ func _ready() -> void:
 
 func _run() -> void:
 	_folder = ROOT+("before_field/" if "before" in OS.get_cmdline_user_args() else "after_field/")
-	_guards = "guards" in OS.get_cmdline_user_args()
+	_chase = "chase" in OS.get_cmdline_user_args()
+	_guards = _chase or "guards" in OS.get_cmdline_user_args()
 	if _guards:
-		_folder = ROOT+"rear/"+("before/" if "before" in OS.get_cmdline_user_args() else "after/")
+		var series := "impact/" if "impact" in OS.get_cmdline_user_args() else "rear/"
+		_folder = ROOT+series+("before/" if "before" in OS.get_cmdline_user_args() else "after/")
+	if _chase:
+		_folder = ROOT+"restart/field/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_folder))
 	Profile.unlock_all = true
 	Profile.open("user://forest_duels.json")
@@ -33,7 +39,7 @@ func _run() -> void:
 	Events.monster_attacked.connect(_record_hit)
 	var errors := GameLog.error_count
 	if _guards:
-		for scene: int in 3:
+		for scene: int in (2 if _chase else 3):
 			await _duel(scene,true)
 	else:
 		for chapter: int in 2:
@@ -50,9 +56,13 @@ func _record_hit(id: String,_pos: Vector3,_target: Vector3) -> void:
 	if not _hits.has(id):
 		_hits[id] = []
 	_hits[id].append(_clock)
+	if _chase and _evade_at<0:
+		_evade_at = _clock+8
 
 
 func _drive() -> Vector2:
+	if _chase and _evade_at>=0 and _clock>=_evade_at and _clock<_evade_at+41:
+		return Vector2(0.52,-0.85)
 	if _heavy:
 		return Vector2.ZERO
 	if _clock>=108 and _clock<142:
@@ -80,6 +90,11 @@ func _add(id: String,at: Vector2,bend: Vector2,phase: float) -> void:
 		var here := _world(p)
 		path.append(Vector2(here.x,here.z))
 	monster.spawn(id,GameDB.get_monster(id),_world(at),1.0 if _heavy else 4.0,path,0.0,_battle._layout)
+	if _chase:
+		# 연출 검사에서만 플레이어를 고정 표적으로 둔다. 공격 시계와 이동은 그대로 둔다.
+		monster._path_i = path.size()
+		monster._target = _battle._players[0]
+		monster._retarget_cd = 10.
 	monster._motion._gait = phase
 	_units.append(monster)
 
@@ -87,6 +102,7 @@ func _add(id: String,at: Vector2,bend: Vector2,phase: float) -> void:
 func _duel(group: int,heavy: bool) -> void:
 	_heavy = heavy
 	_clock = 0
+	_evade_at = -1
 	seed(7744+group)
 	_battle = (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
 	_battle.enter({"class_id":"swordsman","stage_id":"forest_8" if group and not _guards else "forest_1"})
@@ -104,7 +120,7 @@ func _duel(group: int,heavy: bool) -> void:
 	var ids: Array = SETS[0 if _guards else group]
 	_units.clear()
 	if _guards and group<2:
-		_add(ids[3+group],Vector2(-0.5,7.6),Vector2(-0.5,3.95),0.17)
+		_add(ids[3+group],Vector2(-0.5,7.0 if _chase else 7.6),Vector2(-0.5,3.95),0.17)
 	elif heavy:
 		_add(ids[3],Vector2(-4.65,5.4),Vector2(-3.55,2.18),0.39)
 		_add(ids[4],Vector2(4.35,4.8),Vector2(4.25,2.50),0.12)

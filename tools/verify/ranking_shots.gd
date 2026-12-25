@@ -132,7 +132,7 @@ func _run() -> void:
 			_expect(face!=null and face.atlas==atlas and face.get_width()>=180,"portrait "+id)
 		for k: int in 3:
 			var plate := _sheet._board.get_child(k).get_child(1) as TextureRect
-			_expect(plate!=null and (plate.material as ShaderMaterial).get_shader_parameter("rank_index")==float(k),"medal %d"%k)
+			_expect(plate!=null and (plate.material as ShaderMaterial).get_shader_parameter("phase")==float(k),"medal %d"%k)
 		_tap(_sheet._jump)
 		await _shot("jump")
 		_expect(_sheet._jump.to_top and _sheet._scroll.get_global_rect().encloses(_sheet._target.get_global_rect()),"57 is visible")

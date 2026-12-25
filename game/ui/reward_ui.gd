@@ -30,7 +30,7 @@ static func parts(reward: Dictionary) -> Array[Array]:
 	for pool: Variant in tickets:
 		out.append([str(TICKET_ICONS.get(str(pool), "gacha")), UiTheme.GOLD, "x%d" % int(tickets[pool]), _ticket(str(pool), int(tickets[pool]))])
 	for pair: Array in _items(reward):
-		out.append([str(TICKET_ICONS.get(str(pair[0]), "gacha")), UiTheme.ACCENT, Gacha.item_name(str(pair[0]), str(pair[1]))])
+		out.append([str(TICKET_ICONS.get(str(pair[0]), HeroWings.POOL if str(pair[0]) == HeroWings.POOL else "gacha")), UiTheme.ACCENT, Gacha.item_name(str(pair[0]), str(pair[1]))])
 	return out
 
 
@@ -83,6 +83,11 @@ static func mission_title(id: String, goal: int) -> String:
 static func mission_row(title: String, action: String, have: int, goal: int, reward: Dictionary, points: int, state: String,
 		on_claim: Callable, on_go: Callable) -> PanelContainer:
 	return Row.create(title, action, have, goal, reward, points, state, on_claim, on_go)
+
+
+## 줄이 몇 개뿐일 때 (mission_row.gd)
+static func enlarge(row: Control) -> void:
+	Row.enlarge(row)
 
 
 ## 날짜 칸들: 4칸씩 줄, 큰 보상(big)은 두 칸 너비. 만든 칸은 cells 에 차례로

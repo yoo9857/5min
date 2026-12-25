@@ -180,7 +180,7 @@ func _scenario(lang: String) -> void:
 	await _settle()
 	await _capture("overlap")
 	_check_text(shop._dialog, "overlap")
-	_expect(shop._difference.visible, "perk overlap")
+	_expect(not shop._difference.visible, "all in one carries no VIP perk")
 	_expect(Profile.currency("gems") == 16 and Profile.currency("coins") == 6400 and Profile.data.shop.bought.is_empty(), "no transaction")
 	_lobby.queue_free()
 	await _frames(2)

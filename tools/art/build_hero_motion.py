@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from rig_sources import ROOT, MOTION_HEROES, sources_md5, stride_md5
@@ -21,6 +22,8 @@ def build(heroes):
     if not node and os.name == "nt":
         node = str(Path(os.environ["ProgramFiles"]) / "nodejs/node.exe")
     subprocess.run([node or "node", str(tool)], input=json.dumps(jobs).encode(), cwd=ROOT, check=True)
+    folders = [ROOT / "art/sprites" / (f"portrait_motion/{h}" if h in MOTION_HEROES else f"{h}_body") for h in heroes]
+    subprocess.run([sys.executable, str(ROOT / "tools/art/pack_sheets.py"), *map(str, folders)], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5ieirbbe1odr"
-path="res://.godot/imported/phoenix_staff.png-a92b37e524ea4d6eb0cdc317ef33efe0.ctex"
+path.bptc="res://.godot/imported/phoenix_staff.png-a92b37e524ea4d6eb0cdc317ef33efe0.bptc.ctex"
+path.astc="res://.godot/imported/phoenix_staff.png-a92b37e524ea4d6eb0cdc317ef33efe0.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/phoenix_staff.png"
-dest_files=["res://.godot/imported/phoenix_staff.png-a92b37e524ea4d6eb0cdc317ef33efe0.ctex"]
+dest_files=["res://.godot/imported/phoenix_staff.png-a92b37e524ea4d6eb0cdc317ef33efe0.bptc.ctex", "res://.godot/imported/phoenix_staff.png-a92b37e524ea4d6eb0cdc317ef33efe0.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

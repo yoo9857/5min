@@ -2,6 +2,8 @@
 extends RefCounted
 
 var staged := false
+var news: NewsSheet
+var guide: LobbyGuide
 var _cursor := 0
 
 
@@ -30,11 +32,19 @@ func advance(host: Lobby) -> bool:
 			host._mount_session()
 		4:
 			host._enter_home()
+			news = NewsSheet.attach(host)
+			GateSheet.attach(host)
 			ReviewPrompt.attach(host, str(host._params.get("cleared", "")))
+			guide = LobbyGuide.attach(host)
 			return true
 		_:
 			return true
 	return false
+
+
+## 「새 소식」 · 「수련원 공책」 창이 열려 있었으면 닫는다 (뒤로 가기)
+func close_news() -> bool:
+	return (guide != null and guide.close_book()) or (news != null and news.close())
 
 
 func pages(host: Lobby) -> void:
@@ -45,6 +55,11 @@ func pages(host: Lobby) -> void:
 	host._character_page = CharacterPage.new()
 	host._character_page.class_selected.connect(host._select_class)
 	host._character_page.summon_requested.connect(summon.bind("character"))
+	host._character_page.wings_requested.connect(host.open_wings)
+	var aura := func(cls: String, weapon: String) -> void:
+		host._aura = host._raise_sheet(host._aura, AuraSheet)
+		(host._aura as AuraSheet).present(cls, weapon)
+	host._character_page.aura_requested.connect(aura)
 	host._battle_page = BattlePage.new()
 	host._battle_page.start_requested.connect(host._on_start)
 	host._battle_page.ranking_requested.connect(func() -> void: host._ranking.open())
@@ -55,14 +70,24 @@ func pages(host: Lobby) -> void:
 	host._battle_page.mail_requested.connect(host.open_mail)
 	host._battle_page.endless_requested.connect(host.start_endless)
 	host._battle_page.boss_requested.connect(func() -> void: host._boss.open())
+	host._battle_page.elements_requested.connect(host.open_elements)
 	host._tower_page = TowerPage.new()
 	host._tower_page.summon_requested.connect(summon.bind("part"))
+	host._tower_page.elements_requested.connect(host.open_elements)
 	host._weapon_page = WeaponPage.new()
 	host._weapon_page.weapon_equipped.connect(host._on_weapon_equipped)
+	host._weapon_page.aura_requested.connect(aura)
 	host._weapon_page.summon_requested.connect(summon.bind("weapon"))
 	host._shop_page = ShopPage.new()
 	for notice: Signal in [host._character_page.notice_requested, host._battle_page.notice_requested, host._weapon_page.notice_requested, host._shop_page.notice_requested]:
 		notice.connect(host.show_notice)
+	host._shop_page.earn_requested.connect(func(id: String) -> void:
+		if id == "attendance":
+			host.open_attendance()
+		elif id == "daily":
+			host.open_daily()
+		else:
+			host.open_events(id))
 	host._shop_page.purchased.connect(func(_id: String) -> void:
 		host._refresh_wallet()
 		host._refresh_vip())

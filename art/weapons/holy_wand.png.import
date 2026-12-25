@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0b2g4sp2inpi"
-path="res://.godot/imported/holy_wand.png-25ccdee3e5537955b82dfd156b91e33e.ctex"
+path.bptc="res://.godot/imported/holy_wand.png-25ccdee3e5537955b82dfd156b91e33e.bptc.ctex"
+path.astc="res://.godot/imported/holy_wand.png-25ccdee3e5537955b82dfd156b91e33e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/holy_wand.png"
-dest_files=["res://.godot/imported/holy_wand.png-25ccdee3e5537955b82dfd156b91e33e.ctex"]
+dest_files=["res://.godot/imported/holy_wand.png-25ccdee3e5537955b82dfd156b91e33e.bptc.ctex", "res://.godot/imported/holy_wand.png-25ccdee3e5537955b82dfd156b91e33e.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

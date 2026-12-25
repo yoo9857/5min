@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dadavntkfkkm2"
-path="res://.godot/imported/impact_sigil.svg-f7d362d137c2dff38dc1d687c1de8b60.ctex"
+path.bptc="res://.godot/imported/impact_sigil.svg-f7d362d137c2dff38dc1d687c1de8b60.bptc.ctex"
+path.astc="res://.godot/imported/impact_sigil.svg-f7d362d137c2dff38dc1d687c1de8b60.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/raid/impact_sigil.svg"
-dest_files=["res://.godot/imported/impact_sigil.svg-f7d362d137c2dff38dc1d687c1de8b60.ctex"]
+dest_files=["res://.godot/imported/impact_sigil.svg-f7d362d137c2dff38dc1d687c1de8b60.bptc.ctex", "res://.godot/imported/impact_sigil.svg-f7d362d137c2dff38dc1d687c1de8b60.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

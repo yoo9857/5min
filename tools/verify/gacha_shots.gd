@@ -15,7 +15,7 @@ func _ready() -> void:
 	_errors_before = GameLog.error_count
 	Profile.open("user://verify_gacha.json")
 	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
-	Profile.data["wallet"] = { "coins": 6400, "gems": 1500 }
+	Profile.data["wallet"] = { "coins": 12400, "gems": 1500 }
 	Profile.set_setting("language", "ko")
 	Gacha.date_override = "2026-12-15"
 	var lobby := await _lobby()
@@ -44,8 +44,8 @@ func _ready() -> void:
 	var reveal := page.reveal
 	reveal.open()
 	await _opening(reveal, "one_charge", "one_burst")
-	var before := reveal._seals[0] * 0.4 if reveal._seals[0] > 0.0 else reveal._n("flip_sec") * 0.3
-	await _at(reveal, reveal._reveal_at[0] - before)
+	var before := reveal.plan.seals[0] * 0.4 if reveal.plan.seals[0] > 0.0 else reveal._n("flip_sec") * 0.3
+	await _at(reveal, reveal.plan.reveal_at[0] - before)
 	await _snap("one_flip")
 	await _finished(reveal, "one_done")
 	page.reveal.ok_button.pressed.emit()
@@ -74,17 +74,19 @@ func _ready() -> void:
 	_sample(reveal, "part", show)
 	reveal.open()
 	await _opening(reveal, "ten_charge", "ten_flash")
-	await _at(reveal, reveal._deal_start() + reveal._n("deal_sec") * 0.65)
+	await _at(reveal, reveal.plan.deal_at + reveal._n("deal_sec") * 0.65)
 	await _snap("ten_deal")
-	await _at(reveal, reveal._reveal_at[0] + reveal._n("flip_gap") * 0.5)
+	await _at(reveal, reveal.plan.reveal_at[0] + reveal._n("flip_gap") * 0.5)
 	await _snap("ten_flip_a")
+	await _at(reveal, reveal.plan.reveal_at[5] + reveal._n("flip_gap") * 0.5)
+	await _snap("ten_flip_b")
+	await _at(reveal, reveal.plan.gather_at + reveal._n("gather_sec") * 0.8)
+	await _snap("ten_gather")
 	await _seal(reveal, 2, "ten_seal")
 	await _cut(reveal, 2, "ten_cutin_in", 0.13)
 	await _cut(reveal, 2, "ten_cutin")
-	await _at(reveal, reveal._reveal_at[2] + reveal._cuts[2] - reveal._n("return_sec") * 0.5)
+	await _at(reveal, reveal.plan.reveal_at[2] + reveal.plan.cuts[2] - reveal._n("return_sec") * 0.5)
 	await _snap("ten_cutin_out")
-	await _at(reveal, reveal._reveal_at[5] + reveal._n("flip_gap") * 0.5)
-	await _snap("ten_flip_b")
 	await _finished(reveal, "ten_done")
 	page.reveal.close()
 	_sample(reveal, "part", show)
@@ -194,20 +196,20 @@ func _at(reveal: GachaReveal, target: float) -> void:
 
 
 func _opening(reveal: GachaReveal, charge: String, burst: String) -> void:
-	await _at(reveal, reveal._n("charge_sec") * 0.73)
+	await _at(reveal, reveal.plan.strikes[1] + 0.12)
 	await _snap(charge)
-	await _at(reveal, reveal._n("charge_sec") + reveal._n("burst_sec") * 0.2)
+	await _at(reveal, reveal.plan.burst_at + reveal._n("burst_sec") * 0.2)
 	await _snap(burst)
 
 
 func _seal(reveal: GachaReveal, i: int, label: String) -> void:
-	await _at(reveal, reveal._reveal_at[i] - reveal._seals[i] * 0.38)
-	_expect(reveal.seal_index() == i and reveal.flipped_count() == i, label + " 공개 전에 해당 카드만 봉인")
+	await _at(reveal, reveal.plan.reveal_at[i] - reveal.plan.seals[i] * 0.2)
+	_expect(reveal.seal_index() == i and reveal.flipped_count() == reveal._place[i], label + " 공개 전에 해당 카드만 봉인")
 	await _snap(label)
 
 
 func _cut(reveal: GachaReveal, i: int, label: String, fraction: float = 0.59) -> void:
-	await _at(reveal, reveal._reveal_at[i] + reveal._cuts[i] * fraction)
+	await _at(reveal, reveal.plan.reveal_at[i] + reveal.plan.teases[i] + (reveal.plan.cuts[i] - reveal.plan.teases[i]) * fraction)
 	_expect(reveal.cutin_index() == i and reveal.seal_index() == -1, label + " 공개한 카드의 컷인")
 	await _snap(label)
 

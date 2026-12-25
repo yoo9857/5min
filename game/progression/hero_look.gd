@@ -61,6 +61,9 @@ static func rig(class_id: String) -> Dictionary:
 		var data := SpriteVisual.frames_of(body_id(class_id))
 		(out["frames"] as Dictionary).merge(data.get("stride_poses", {}), true)
 		out["arm"] = data.get("arm", {})
+		if bool(data.get("drawn_arms", false)):
+			out["drawn_arms"] = true
+			out["fingers"] = data["fingers"]
 	_rigs[class_id] = out
 	return out
 

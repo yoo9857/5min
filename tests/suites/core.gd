@@ -1,0 +1,199 @@
+## 공용 계층: 데이터 읽기 · 세이브 · 프로필 · CSV · 풀
+extends "res://tests/suite.gd"
+
+
+const PROP_RUNS := 300
+
+
+func test_data_loaded() -> void:
+	check(GameDB.load_errors.is_empty(), "데이터 파일 오류 없음 %s" % str(GameDB.load_errors))
+	check(GameDB.classes.has("swordsman") and GameDB.classes.has("mage"), "검사·마법사 존재")
+	check(GameDB.waves.size() > 0, "웨이브 존재")
+	for e: Dictionary in GameDB.waves:
+		check(GameDB.monsters.has(e["monster"]), "웨이브 몬스터 '%s' 정의됨" % e["monster"])
+
+
+func test_bad_json_is_handled() -> void:
+	var before := GameDB.load_errors.size()
+	check(GameDB.parse_json_text("{ broken", "test") == null, "깨진 JSON → null")
+	check(GameDB.load_errors.size() == before + 1, "깨진 JSON → 오류 기록")
+	GameDB.load_errors.resize(before)
+
+
+func test_bal_fallback() -> void:
+	check(GameDB.bal("no.such.key", 42) == 42, "없는 밸런스 키 → 기본값")
+	check(GameDB.bal("battle_duration_sec", 0) == 300, "밸런스 정수 읽기")
+
+
+func test_csv_validation() -> void:
+	var table := { "output": "map", "key": "id", "columns": {
+		"id": { "type": "string" }, "name": { "type": "string" },
+		"hp": { "type": "int", "min": 1 }, "kind": { "type": "enum", "values": ["a", "b"] },
+		"ref": { "type": "ref", "table": "m" } } }
+	var conv := CsvTable.new()
+	var out: Dictionary = conv.build("res://tests/fixtures/bad.csv", table, { "m": ["m1"] })
+	check(out.has("ok") and out["ok"]["hp"] == 10, "CSV 정상 행 변환·타입")
+	check(out.size() == 2, "CSV 오류 행 제외 (ok, dup 첫 행만 남음)")
+	var joined := "\n".join(conv.errors)
+	check("중복" in joined, "CSV 키 중복 감지")
+	check("-3" in joined, "CSV 최소값 위반 감지")
+	check("zzz" in joined, "CSV enum 위반 감지")
+	check("없음" in joined, "CSV 참조 무결성 감지")
+	check("'name' 값이 비어" in joined, "CSV 필수값 누락 감지")
+	var missing := CsvTable.new()
+	missing.build("res://tests/fixtures/none.csv", table, {})
+	check(missing.errors.size() == 1, "CSV 파일 없음 → 오류 1건")
+
+
+func prop_csv_never_crashes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var table := { "output": "list", "columns": {
+		"a": { "type": "int", "min": 0 }, "b": { "type": "enum", "values": ["x", "y"] },
+		"c": { "type": "bool", "required": false, "default": false } } }
+	var path := "user://fuzz.csv"
+	var alphabet := "ab,c\"\n#xy01-.가 "
+	var ok := true
+	for i in 200:
+		var text := "a,b,c\n"
+		for k in rng.randi_range(0, 200):
+			text += alphabet[rng.randi_range(0, alphabet.length() - 1)]
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		var conv := CsvTable.new()
+		var rows: Array = conv.build(path, table, {})
+		for r: Dictionary in rows:
+			if not (r.get("a") is int) or r["a"] < 0 or not (r.get("b") in ["x", "y"]) or not (r.get("c") is bool):
+				ok = false
+	check(ok, "속성: CSV — 무작위 깨진 입력 200개에도 멈추지 않고, 통과한 행은 항상 규칙을 만족")
+
+
+func test_object_pool() -> void:
+	var pool := ObjectPool.new()
+	add_child(pool)
+	pool.setup("t", func() -> Node: return Node3D.new(), 2, 1)
+	var a := pool.acquire()
+	var b := pool.acquire()
+	check(a != null and b != null, "풀에서 2개 꺼냄")
+	check(pool.acquire() == null, "최대치 초과 → null")
+	check(pool.release(a), "반납 성공")
+	check(not pool.release(a), "중복 반납 거부")
+	check(pool.acquire() == a, "반납한 노드 재사용")
+	b.queue_free()
+	await get_tree().process_frame
+	pool.release_all()
+	check(pool.active_count() == 0, "release_all 후 활성 0")
+	var bad := ObjectPool.new()
+	add_child(bad)
+	bad.setup("bad", func() -> int: return 123, 1)
+	check(bad.acquire() == null, "factory 가 Node 아님 → null")
+	pool.queue_free()
+	bad.queue_free()
+
+
+func prop_object_pool_invariants() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	var pool := ObjectPool.new()
+	add_child(pool)
+	pool.setup("prop", func() -> Node: return Node3D.new(), 20, 5)
+	var held: Array[Node] = []
+	var ok := true
+	for i in PROP_RUNS:
+		match rng.randi_range(0, 3):
+			0, 1:
+				var n := pool.acquire()
+				if n != null:
+					if n in held:
+						ok = false
+					held.append(n)
+			2:
+				if not held.is_empty():
+					pool.release(held.pop_at(rng.randi_range(0, held.size() - 1)))
+			3:
+				if not held.is_empty():
+					pool.release(held[rng.randi_range(0, held.size() - 1)])
+					held = held.filter(func(x: Node) -> bool: return pool._active.has(x.get_instance_id()))
+		if pool.active_count() != held.size() or pool.active_count() + pool.free_count() > 20:
+			ok = false
+	check(ok, "속성: 풀 — 같은 노드 중복 대여 없음, 활성+대기 ≤ 최대, 장부 일치 (%d회 무작위)" % PROP_RUNS)
+	pool.queue_free()
+	await get_tree().process_frame
+
+
+func test_save_store() -> void:
+	_clear_save(TEST_SAVE)
+	var defaults := { "a": 1, "nested": { "b": "x", "c": true }, "list": [1, 2] }
+	var st := SaveStore.new(TEST_SAVE, 2, defaults)
+	var first := st.load_data()
+	check(st.last_source == SaveStore.SOURCE_DEFAULT and st.last_error == "" and first == defaults, "세이브: 첫 실행은 기본값, 문제 아님")
+	first["a"] = 5
+	check(st.save_data(first) and FileAccess.file_exists(TEST_SAVE), "세이브: 저장")
+	first["a"] = 7
+	st.save_data(first)
+	check(FileAccess.file_exists(TEST_SAVE + SaveStore.BACKUP_SUFFIX) and not FileAccess.file_exists(TEST_SAVE + SaveStore.TEMP_SUFFIX),
+			"세이브: 저장하면 이전 파일은 백업으로, 임시 파일은 남지 않음")
+	var again := st.load_data()
+	check(st.last_source == SaveStore.SOURCE_MAIN and int(again["a"]) == 7, "세이브: 다시 읽으면 마지막 값")
+	var f := FileAccess.open(TEST_SAVE, FileAccess.WRITE)
+	f.store_string("{ broken")
+	f.close()
+	var from_bak := st.load_data()
+	check(st.last_source == SaveStore.SOURCE_BACKUP and int(from_bak["a"]) == 5 and st.last_error != "", "세이브: 본 파일이 깨지면 백업에서 복구")
+	var text := FileAccess.get_file_as_string(TEST_SAVE + SaveStore.BACKUP_SUFFIX).replace("\"a\": 5", "\"a\": 999")
+	f = FileAccess.open(TEST_SAVE + SaveStore.BACKUP_SUFFIX, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	var fresh := st.load_data()
+	check(st.last_source == SaveStore.SOURCE_DEFAULT and int(fresh["a"]) == 1, "세이브: 체크섬이 안 맞으면(손상·수정) 버리고 기본값")
+	_clear_save(TEST_SAVE)
+	SaveStore.new(TEST_SAVE, 1, {}).save_data({ "old_name": 3 })
+	var migrated := SaveStore.new(TEST_SAVE, 2, defaults, { 1: func(d: Dictionary) -> Dictionary: return { "a": d["old_name"] } }).load_data()
+	check(int(migrated["a"]) == 3 and migrated["nested"]["b"] == "x", "세이브: 옛 버전은 마이그레이션 + 새 항목은 기본값으로 채움")
+	var newer := SaveStore.new(TEST_SAVE, 1, defaults)
+	SaveStore.new(TEST_SAVE, 9, {}).save_data({ "a": 42 })
+	_clear_save(TEST_SAVE + SaveStore.BACKUP_SUFFIX)
+	newer.load_data()
+	check(newer.last_source != SaveStore.SOURCE_MAIN and newer.last_error.contains("새 버전"), "세이브: 더 새 버전 파일은 읽지 않음 (덮어쓰기 사고 방지)")
+	var merged := SaveStore.merge_defaults({ "a": "text", "nested": 5, "extra": 1 }, defaults)
+	check(merged["a"] == 1 and merged["nested"] == defaults["nested"] and merged["extra"] == 1, "세이브: 타입이 틀린 값은 기본값, 모르는 키는 보존")
+	_clear_save(TEST_SAVE)
+
+
+func test_profile() -> void:
+	var cls: String = GameDB.classes.keys()[0]
+	Profile.select_class(cls)
+	Profile.select_class("no_such_class")
+	check(Profile.selected_class() == cls, "프로필: 없는 직업 선택은 무시")
+	Profile.record_battle(false, { "survived_sec": 95.0, "kills": 10, "gold_earned": 30 })
+	Profile.record_battle(true, { "survived_sec": 300.0, "kills": 50, "gold_earned": 80 })
+	Profile.set_setting("volume", 0.3)
+	Profile.open(TEST_PROFILE)
+	check(Profile.stat("plays") == 2 and Profile.stat("wins") == 1 and Profile.stat("best_sec") == 300.0 and Profile.stat("total_kills") == 60,
+			"프로필: 기록이 파일에 저장되고 다시 열어도 유지")
+	check(is_equal_approx(float(Profile.setting("volume")), 0.3) and Profile.selected_class() == cls, "프로필: 설정·직업도 유지")
+	var f := FileAccess.open(TEST_PROFILE, FileAccess.WRITE)
+	f.store_string("garbage")
+	f.close()
+	Profile.open(TEST_PROFILE)
+	check(Profile.recovered_notice != "" and Profile.stat("plays") >= 1, "프로필: 세이브가 깨지면 백업으로 복구하고 안내 문구")
+	_clear_save(TEST_PROFILE)
+	Profile.open(TEST_PROFILE)
+	Profile.set_setting("language", TEST_LANGUAGE)
+
+
+func test_boot_checks() -> void:
+	check(Boot.fatal_problems().is_empty(), "부팅: 필수 데이터·장면 문제 없음 %s" % str(Boot.fatal_problems()))
+	for path: String in Routes.ALL:
+		check(ResourceLoader.exists(path), "부팅: 장면 파일 있음 %s" % path)
+
+
+## 이야기 순서는 읽을 때 한 번만 줄 세운다 (지도가 한 프레임에 18번 묻는다). 돌려받은 쪽이 고치면 모두가 잘못 보므로 못 고치는 목록이다
+func test_story_order_is_shared() -> void:
+	var all := GameDB.stage_ids()
+	var joined: Array[String] = []
+	for chapter: String in GameDB.chapter_ids():
+		joined.append_array(GameDB.stage_ids(chapter))
+	check(all.is_read_only() and GameDB.chapter_ids().is_read_only() and is_same(all, GameDB.stage_ids()) and all == joined,
+			"이야기 순서: 한 번 만든 목록을 다시 쓰고, 챕터를 이어 붙인 것과 같다")

@@ -3,6 +3,7 @@ extends Node3D
 
 const FIELD_ART := preload("res://game/battle/field_art.gd")
 const STRUCTURE := preload("res://game/battle/field_structures.gd")
+const PATCH := preload("res://game/battle/ground_patch.gd")
 const CLEAR_SEC := 4.5
 
 var _arch: ShaderMaterial
@@ -33,28 +34,11 @@ func build(layout: MapLayout, id: String) -> void:
 
 ## 문의 그림자와 반사광은 실제 길과 같은 격자·삼각형으로 깐다.
 func _gate_floor(layout: MapLayout, pos: Vector2, inward: Vector2, width: float) -> ShaderMaterial:
-	var steps := ceili(width / MapLayout.HEIGHT_CELL) * 2
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for z: int in steps + 1:
-		for x: int in steps + 1:
-			var offset := (Vector2(x, z) - Vector2.ONE * steps * 0.5) * MapLayout.HEIGHT_CELL
-			var p := pos + offset
-			st.set_uv(offset / width)
-			st.add_vertex(Vector3(p.x, layout.ground_height_at(p) - 0.018, p.y))
-			if x < steps and z < steps:
-				var k := z * (steps + 1) + x
-				for index: int in [k, k+1, k+steps+1, k+1, k+steps+2, k+steps+1]:
-					st.add_index(index)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://game/battle/portal_floor.gdshader")
 	mat.render_priority = -10
 	mat.set_shader_parameter("inward", inward)
-	var floor_light := MeshInstance3D.new()
-	floor_light.mesh = st.commit()
-	floor_light.material_override = mat
-	floor_light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(floor_light)
+	add_child(PATCH.square(layout, pos, width, mat))
 	return mat
 
 

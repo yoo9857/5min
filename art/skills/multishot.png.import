@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjohs2w8uy2d"
-path="res://.godot/imported/multishot.png-61951dd40a94a59a1f433cc82553ee15.ctex"
+path.bptc="res://.godot/imported/multishot.png-61951dd40a94a59a1f433cc82553ee15.bptc.ctex"
+path.astc="res://.godot/imported/multishot.png-61951dd40a94a59a1f433cc82553ee15.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/multishot.png"
-dest_files=["res://.godot/imported/multishot.png-61951dd40a94a59a1f433cc82553ee15.ctex"]
+dest_files=["res://.godot/imported/multishot.png-61951dd40a94a59a1f433cc82553ee15.bptc.ctex", "res://.godot/imported/multishot.png-61951dd40a94a59a1f433cc82553ee15.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

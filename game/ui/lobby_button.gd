@@ -1,8 +1,9 @@
 ## 로비 상단과 용사 도감의 공통 금속 테두리. 눌러도 입력 영역은 고정한다.
 extends Button
 
-enum Face { PROFILE, COIN, GEM, SETTINGS, ENHANCE, DEPLOY, ACTIVE, LOCKED, SUMMON }
+enum Face { PROFILE, COIN, GEM, SETTINGS, ENHANCE, DEPLOY, ACTIVE, LOCKED, SUMMON, COMMUNITY }
 
+const Album := preload("res://game/app/pages/collection_album.gd")
 const GLOW := preload("res://art/gacha/spark_dot.png")
 const STAR := preload("res://art/gacha/spark_star.png")
 const EDGE := Color("130e20")
@@ -16,6 +17,37 @@ const PALETTE := {
 	Face.SUMMON: [Color("ffdb65"), Color("df7714")],
 }
 
+## 책 위(가로 도감)의 글자색. 붉은 물감은 하나뿐 — 고르는 단추
+const PRINT := {
+	Face.ENHANCE: Color("fff3d6"), Face.DEPLOY: Color("fff3d6"), Face.SUMMON: Color("fff3d6"),
+	Face.ACTIVE: Color("4a2c17"), Face.LOCKED: Color("8b6238"),
+}
+
+## 책 위에서 글 앞에 새기는 금니 문양 (deploy_mark: 용사 = 출전 깃발, 무기 = 장착)
+const MARKS := { Face.DEPLOY: "deploy", Face.ACTIVE: "chosen", Face.SUMMON: "summon" }
+var deploy_mark := "deploy":
+	set(value):
+		deploy_mark = value
+		_mark()
+## 남색 단추의 문양 (비우면 없음)
+var side_mark := "":
+	set(value):
+		side_mark = value
+		_mark()
+var _own_symbol: Texture2D
+var paper := false:
+	set(value):
+		paper = value
+		material = null
+		if value:
+			var shine := ShaderMaterial.new()
+			shine.shader = Album.GILT_INK
+			material = shine
+		_mark()
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if value else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+		_tint_caption()
+		_layout()
+		queue_redraw()
 var vip_badge: Control
 var _face := Face.PROFILE
 var _caption: Label
@@ -39,7 +71,7 @@ func _init() -> void:
 
 
 func display(face: Face, caption := "", symbol: Texture2D = null) -> void:
-	if _face == face and text == caption and (_symbol == null or _symbol.texture == symbol):
+	if _face == face and text == caption and (_symbol == null or _own_symbol == symbol):
 		return
 	_face = face
 	if caption != "":
@@ -53,23 +85,55 @@ func display(face: Face, caption := "", symbol: Texture2D = null) -> void:
 			add_child(_symbol)
 			_caption = ShopSkin.text("", 30, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 			add_child(_caption)
-		_symbol.texture = symbol
+		_own_symbol = symbol
+		_mark()
 		_caption.text = caption
-		var bright := face == Face.DEPLOY or face == Face.SUMMON
-		_caption.add_theme_constant_override("outline_size", 0 if bright else 4)
-		_caption.add_theme_color_override("font_color", Color("4c220c") if bright else Color("deffeb") if face == Face.ACTIVE else ShopSkin.IVORY)
+		_tint_caption()
 		_layout()
 	queue_redraw()
 
 
+func _tint_caption() -> void:
+	if _caption == null or not PRINT.has(_face):
+		return
+	var bright := _face == Face.DEPLOY or _face == Face.SUMMON
+	_caption.add_theme_constant_override("outline_size", 0 if bright or paper else 4)
+	_caption.add_theme_color_override("font_color", PRINT[_face] if paper else Color("4c220c") if bright else Color("deffeb") if _face == Face.ACTIVE else ShopSkin.IVORY)
+
+
+## 책 위의 단추: 종이에 칠한 물감. 이미 고른 것 · 못 쓰는 것은 잉크 선만
+func _print(down: bool, hover: bool) -> void:
+	var plate := Rect2(0, 1.0 if down else 0.0, size.x, size.y)
+	var resting := _face == Face.ACTIVE or _face == Face.LOCKED
+	Album.bar(self, Album.SEPIA if resting else Album.NAVY if _face == Face.ENHANCE else Album.CRIMSON, plate, down and not resting, hover and not resting)
+
+
+func _mark() -> void:
+	if _symbol == null:
+		return
+	_symbol.texture = _own_symbol
+	_symbol.modulate = Color.WHITE
+	if paper:
+		_symbol.texture = null
+		if MARKS.has(_face):
+			_symbol.texture = Album.gilt(deploy_mark if _face == Face.DEPLOY else str(MARKS[_face]))
+		elif side_mark != "":
+			_symbol.texture = Album.gilt(side_mark)
+		if _face == Face.ACTIVE:
+			_symbol.modulate = Color("b98a5c")
+	_symbol.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if paper else CanvasItem.TEXTURE_FILTER_LINEAR
+
+
 func _layout() -> void:
+	if material != null:
+		(material as ShaderMaterial).set_shader_parameter("width", size.x)
 	if _caption == null or size.x < 70:
 		return
-	var side := 0 if _symbol.texture == null else symbol_size
+	var side := 0 if _symbol.texture == null else 46 if paper else symbol_size
 	var gap := mini(10,roundi(side*0.23))
 	var px := mini(31, int(size.y * 0.44)) if side < 50 else 31
 	_symbol.visible = side > 0
-	var room := size.x - 44 - side - gap
+	var room := size.x - (92 if paper and side > 0 else 66 if paper else 44) - side - gap
 	var font := _caption.get_theme_font("font")
 	while px > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
 		px -= 1
@@ -93,8 +157,11 @@ func _draw() -> void:
 	if _face == Face.COIN or _face == Face.GEM:
 		_currency(down, hover)
 		return
-	if _face == Face.SETTINGS:
-		_gear(down, hover)
+	if _face == Face.SETTINGS or _face == Face.COMMUNITY:
+		_tool(down, hover, preload("res://art/ui/battle/opt_gear.png") if _face == Face.SETTINGS else preload("res://art/ui/battle/opt_language.png"))
+		return
+	if paper and PRINT.has(_face):
+		_print(down, hover)
 		return
 	var drop := 5.0
 	var cut := 15.0
@@ -185,15 +252,15 @@ func _shine(t: float) -> void:
 	queue_redraw()
 
 
-func _gear(down: bool, hover: bool) -> void:
+func _tool(down: bool, hover: bool, picture: Texture2D) -> void:
 	var c := size * 0.5 - Vector2(0, 1)
 	var r := Rect2(c - Vector2.ONE * 31, Vector2.ONE * 62)
 	_band(Rect2(r.position + Vector2.DOWN * 3, r.size), 16, Color("6a3b20"), EDGE)
 	_band(r, 16, LIGHT, Color("ab6729"))
 	_band(r.grow(-2.3), 15, Color("5c310f"), Color("29102a"))
 	_band(r.grow(-4.0), 14, Color("657fad") if hover else Color("445a89"), Color("0e1734"))
-	var width := 43.0 if down else 47.0
-	draw_texture_rect(preload("res://art/collection/trim/settings.svg"), Rect2(c - Vector2.ONE * width * 0.5, Vector2.ONE * width), false)
+	var width := 46.0 if down else 50.0
+	draw_texture_rect(picture, Rect2(c - Vector2.ONE * width * 0.5, Vector2.ONE * width), false)
 
 
 func _jewel(at: Vector2, tone: Color) -> void:

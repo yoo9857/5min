@@ -9,9 +9,11 @@ signal go_requested(event: String)
 
 const Opt := preload("res://game/ui/option_skin.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
+const Halves := preload("res://game/ui/window_halves.gd")
 const HONEY := Color("ffdf83")
 const MINT := Color("8cf3c9")
 const PENDING := Color("8adbff")
+const FOOT_INDENT := 16.0
 
 var buttons: Dictionary = {}
 var chest_buttons: Array[Button] = []
@@ -34,19 +36,63 @@ var _collected := 0
 var _receipt: Dictionary = {}
 var _origin: Control
 var _opened := false
+var _halves: Halves
+## 가로 두 칸에서 방향이 바뀌는 칸들: 점수 머리 · 막대와 상자 · 상자 셋 · 맨 아래
+var _head := BoxContainer.new()
+var _ladder := BoxContainer.new()
+var _chest_row := BoxContainer.new()
+var _foot := BoxContainer.new()
+var _score_px := 24
 
 
 func _ready() -> void:
 	var box := Opt.mount(self, "daily", T.t("daily.title"))
-	box.add_child(_build_points())
+	var points := _build_points()
+	box.add_child(points)
 	_list = Opt.scroll(box, 860)
 	_list.add_theme_constant_override("separation", 2)
 	box.add_child(_build_footer())
+	_halves = Halves.new(self, box, _list.get_meta("scroll"), [points, _foot] as Array[Control])
+	_halves.turned.connect(_arrange.bind(points))
+	_halves.follow()
 	resized.connect(_resize_rows)
 	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 	set_process(is_visible_in_tree())
 	if visible:
 		refresh()
+
+
+## 가로 두 칸: 왼쪽에 점수와 위에서 아래로 쌓은 보물 상자 셋, 그 아래 [보상 모두 받기]. 오른쪽에 미션 전부
+func _arrange(on: bool, card: Control) -> void:
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+	_head.vertical = on
+	_head.add_theme_constant_override("separation", 2 if on else 12)
+	for line: Label in [_pending, _reset]:
+		line.add_theme_font_size_override("font_size", 21 if on else 18)
+	_score_px = 32 if on else 24
+	_points.custom_minimum_size.y = 44 if on else 34
+	_points.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
+	_reset.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_RIGHT
+	_ladder.vertical = not on
+	_ladder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_track.upright = on
+	_track.custom_minimum_size = Vector2(26, 0) if on else Vector2(0, 22)
+	_chest_row.vertical = on
+	for chest: Button in chest_buttons:
+		(chest as ChestSlot).widen(on)
+	_foot.vertical = on
+	_indent(0.0 if on else FOOT_INDENT)
+	for line: Label in [_completed, _next_chest]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
+	_fit_points()
+
+
+## 세로 화면에서는 맨 아래 글이 왼쪽 모서리 장식 옆에 선다
+func _indent(room: float) -> void:
+	var pad := StyleBoxEmpty.new()
+	pad.content_margin_left = room
+	for line: Label in [_completed, _next_chest]:
+		line.add_theme_stylebox_override("normal", pad)
 
 
 func open() -> void:
@@ -243,9 +289,8 @@ func _build_points() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	card.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	col.add_child(head)
+	_head.add_theme_constant_override("separation", 12)
+	col.add_child(_head)
 	_points = UiTheme.label("", 24, HONEY)
 	_points.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_points.add_theme_constant_override("outline_size", 4)
@@ -254,30 +299,33 @@ func _build_points() -> Control:
 	_points.custom_minimum_size.y = 34
 	_points.clip_text = true
 	_points.resized.connect(_fit_points)
-	head.add_child(_points)
+	_head.add_child(_points)
 	_pending = UiTheme.label("", 18, PENDING)
 	_pending.add_theme_constant_override("outline_size", 3)
-	head.add_child(_pending)
+	_head.add_child(_pending)
 	_reset = UiTheme.label("", 18, Color("ccd9ff"))
 	_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_reset.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_reset.add_theme_constant_override("outline_size", 3)
-	head.add_child(_reset)
+	_head.add_child(_reset)
+	_ladder.vertical = true
+	_ladder.add_theme_constant_override("separation", 8)
+	col.add_child(_ladder)
 	_track = ScoreTrack.new()
 	_track.custom_minimum_size.y = 22
-	col.add_child(_track)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	col.add_child(row)
+	_ladder.add_child(_track)
+	_chest_row.add_theme_constant_override("separation", 10)
+	_chest_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ladder.add_child(_chest_row)
 	var chests: Array = GameDB.bal("missions.chests", [])
 	for i: int in chests.size():
 		var reward: Dictionary = chests[i]
 		_track.marks.append(int(reward["points"]))
 		var b := _build_chest(reward)
 		b.pressed.connect(claim_chest.bind(i))
-		row.add_child(b)
+		_chest_row.add_child(b)
 		chest_buttons.append(b)
-	row.visible = not chest_buttons.is_empty()
+	_chest_row.visible = not chest_buttons.is_empty()
 	return card
 
 
@@ -297,7 +345,7 @@ func _fit_points() -> void:
 	if _points.size.x <= 0:
 		return
 	var font := _points.get_theme_font("font")
-	var px := 24
+	var px := _score_px
 	while px > 16 and font.get_string_size(_points.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _points.size.x:
 		px -= 1
 	if px != _points.get_theme_font_size("font_size"):
@@ -307,13 +355,29 @@ func _fit_points() -> void:
 class ChestSlot extends Button:
 	const LIGHT := preload("res://art/gacha/spark_dot.png")
 	const STAR := preload("res://art/gacha/spark_star.png")
+	const ICON := 65.0
+	const ICON_WIDE := 88.0
 	var frame: StyleBox
 	var shine: Color
+	## [그림 · 점수] 와 보상: 세로 화면은 위아래, 가로 두 칸은 한 줄
+	var inner := BoxContainer.new()
 
 	func _init() -> void:
 		var bare := StyleBoxEmpty.new()
 		for key: String in ["normal", "disabled", "hover", "pressed", "hover_pressed", "focus"]:
 			add_theme_stylebox_override(key, bare)
+
+	func widen(on: bool) -> void:
+		inner.vertical = not on
+		inner.add_theme_constant_override("separation", 8 if on else 4)
+		size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+		inner.alignment = BoxContainer.ALIGNMENT_BEGIN if on else BoxContainer.ALIGNMENT_CENTER
+		inner.offset_left = 18 if on else 0
+		inner.offset_right = -22 if on else 0
+		var loot: HBoxContainer = get_meta("loot")
+		loot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		loot.alignment = BoxContainer.ALIGNMENT_END if on else BoxContainer.ALIGNMENT_CENTER
+		(get_meta("icon_art") as Control).custom_minimum_size = Vector2.ONE * (ICON_WIDE if on else ICON)
 
 	func show_state(state: String) -> void:
 		match state:
@@ -357,7 +421,8 @@ func _build_chest(reward: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.set_meta(ClickFx.KEEP_SCALE, true)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var inner := VBoxContainer.new()
+	var inner := b.inner
+	inner.vertical = true
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	inner.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_theme_constant_override("separation", 4)
@@ -369,7 +434,7 @@ func _build_chest(reward: Dictionary) -> Button:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(top)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(65, 65)
+	icon.custom_minimum_size = Vector2.ONE * ChestSlot.ICON
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -434,24 +499,24 @@ func _style_chest(b: Button, reward: Dictionary, state: String) -> void:
 
 
 func _build_footer() -> Control:
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 12)
+	_foot.add_theme_constant_override("separation", 12)
 	var summary := VBoxContainer.new()
 	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	summary.alignment = BoxContainer.ALIGNMENT_CENTER
 	summary.add_theme_constant_override("separation", 2)
-	foot.add_child(summary)
+	_foot.add_child(summary)
 	_completed = Opt.ink("", 25)
 	_completed.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary.add_child(_completed)
 	_next_chest = Opt.ink("", 20, true)
 	_next_chest.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	summary.add_child(_next_chest)
+	_indent(FOOT_INDENT)
 	claim_all_button = Opt.command(T.t("daily.claim_all"), 76, true)
 	claim_all_button.custom_minimum_size.x = 308
 	claim_all_button.pressed.connect(claim_all)
-	foot.add_child(claim_all_button)
-	return foot
+	_foot.add_child(claim_all_button)
+	return _foot
 
 
 func _update_row(at: int, id: String, state: String) -> void:
@@ -505,6 +570,11 @@ func _tick_clock() -> void:
 ## 받을 점수는 파란색으로 미리 보여 준다. 금색 채움과 상자 개방은 지급 확인 뒤에만 바뀐다.
 class ScoreTrack extends Control:
 	var marks: Array[int] = []
+	## 위에서 아래로 (가로 두 칸: 상자가 세로로 쌓인다)
+	var upright := false:
+		set(value):
+			upright = value
+			queue_redraw()
 	var _total := 1
 	var _score := -1
 	var _projected := 0
@@ -534,34 +604,39 @@ class ScoreTrack extends Control:
 
 	## 구간마다 실제 상자 문턱에 도달할 때 그 상자의 중앙 보석까지 채운다.
 	func _point(value: float) -> Vector2:
+		var run := _run(value, size.y if upright else size.x)
+		return Vector2(size.x * 0.5, run) if upright else Vector2(run, size.y * 0.5)
+
+	func _run(value: float, length: float) -> float:
 		var x := 10.0
 		var before := 0
 		for i: int in marks.size():
 			var mark := marks[i]
-			var center := (size.x + 10.0) * (i + 0.5) / marks.size() - 5.0
+			var center := (length + 10.0) * (i + 0.5) / marks.size() - 5.0
 			if value <= mark:
 				var part := (value - before) / maxi(mark - before, 1)
-				return Vector2(lerpf(x, center, part), size.y * 0.5)
+				return lerpf(x, center, part)
 			x = center
 			before = mark
-		return Vector2(lerpf(x, size.x - 10.0, (value - before) / maxi(_total - before, 1)), size.y * 0.5)
+		return lerpf(x, length - 10.0, (value - before) / maxi(_total - before, 1))
 
 	func _draw() -> void:
-		if size.x < 24:
+		if maxf(size.x, size.y) < 24:
 			return
-		var start := Vector2(10, size.y * 0.5)
-		var length := size.x - 20
-		var end := start + Vector2.RIGHT * length
+		var mid := size * 0.5
+		var start := Vector2(mid.x, 10) if upright else Vector2(10, mid.y)
+		var end := Vector2(mid.x, size.y - 10) if upright else Vector2(size.x - 10, mid.y)
+		var up := (Vector2.LEFT if upright else Vector2.UP) * 2.0
 		draw_line(start, end, Color("566591"), 10, true)
 		draw_line(start, end, Color("0d142b"), 7, true)
 		if _projected > _shown:
 			var preview := _point(_projected)
 			draw_line(start, preview, PENDING.darkened(0.32), 7, true)
-			draw_line(start + Vector2.UP * 2, preview + Vector2.UP * 2, PENDING, 3, true)
+			draw_line(start + up, preview + up, PENDING, 3, true)
 		if _shown > 0:
 			var tip := _point(_shown)
 			draw_line(start, tip, Color("f9ab31"), 7, true)
-			draw_line(start + Vector2.UP * 2, tip + Vector2.UP * 2, Color("ffe998"), 3, true)
+			draw_line(start + up, tip + up, Color("ffe998"), 3, true)
 		for value: int in marks:
 			var middle := _point(value)
 			var lit := _shown >= value

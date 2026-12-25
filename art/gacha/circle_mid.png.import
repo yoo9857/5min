@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuafm0gxw8h71"
-path="res://.godot/imported/circle_mid.png-5ce53955b7273ccee5a894056f1eb3cc.ctex"
+path.bptc="res://.godot/imported/circle_mid.png-5ce53955b7273ccee5a894056f1eb3cc.bptc.ctex"
+path.astc="res://.godot/imported/circle_mid.png-5ce53955b7273ccee5a894056f1eb3cc.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/gacha/circle_mid.png"
-dest_files=["res://.godot/imported/circle_mid.png-5ce53955b7273ccee5a894056f1eb3cc.ctex"]
+dest_files=["res://.godot/imported/circle_mid.png-5ce53955b7273ccee5a894056f1eb3cc.bptc.ctex", "res://.godot/imported/circle_mid.png-5ce53955b7273ccee5a894056f1eb3cc.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

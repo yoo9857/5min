@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform sampler2D grove : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D sprig_0 : source_color, filter_linear, repeat_disable;
@@ -57,7 +58,7 @@ void fragment(){
 	vec3 ink=vec3(0.);
 	float coverage=0.;
 	if(k==0){
-		vec4 src=texture(grove, UV2/vec2(textureSize(grove,0)),-.25);
+		vec4 src=LINEAR4(texture(grove, UV2/vec2(textureSize(grove,0)),-.25));
 		float l=dot(src.rgb,vec3(.24,.65,.11));
 		float green=smoothstep(-.008,.06,src.g-.73*src.r);
 		float crop=length(q*vec2(.97,.99));
@@ -71,17 +72,17 @@ void fragment(){
 		leaf=mix(leaf,gold,smoothstep(.36,.81,l)*(.54+.46*warm));
 		float uplight=(1.-UV.y)*(.53+.41*warm);
 		ink=leaf*(.30+.53*l+.36*uplight+.063*flutter);
-		ink*=mix(shade.rgb,sun.rgb,.45+uplight*.51)*clamp(power,.50,1.09);
+		ink*=mix(LINEAR4(shade).rgb,LINEAR4(sun).rgb,.45+uplight*.51)*clamp(power,.50,1.09);
 		ink+=vec3(.74,.42,.055)*pow(max(0.,l),4.)*warm*(.32*lamp+.28*life.y);
 	} else if(k<6){
 		vec4 herb;
-		if(k==1){ herb=texture(sprig_0,UV2); }
-		else if(k==2){ herb=texture(sprig_1,UV2); }
-		else if(k==3){ herb=texture(sprig_2,UV2); }
-		else if(k==4){ herb=texture(sprig_3,UV2); }
-		else { herb=texture(sprig_4,UV2); }
+		if(k==1){ herb=LINEAR4(texture(sprig_0,UV2)); }
+		else if(k==2){ herb=LINEAR4(texture(sprig_1,UV2)); }
+		else if(k==3){ herb=LINEAR4(texture(sprig_2,UV2)); }
+		else if(k==4){ herb=LINEAR4(texture(sprig_3,UV2)); }
+		else { herb=LINEAR4(texture(sprig_4,UV2)); }
 		coverage=smoothstep(.14,.92,herb.a)*(1.-smoothstep(.81,1.,UV.y));
-		ink=herb.rgb*vec3(.64,.81,.82)*(.38+.62*(1.-UV.y))*mix(sun.rgb,shade.rgb,.5);
+		ink=herb.rgb*vec3(.64,.81,.82)*(.38+.62*(1.-UV.y))*mix(LINEAR4(sun).rgb,LINEAR4(shade).rgb,.5);
 		ink+=vec3(.012,.069,.045)*herb.g;
 	} else if(k==6) {
 		float d=length(vec2(q.x*1.58,q.y+.10))+.20*abs(q.x);
@@ -128,4 +129,5 @@ void fragment(){
 	ink+=abs(life.z)*l*(life.z>0. ? vec3(.62,.035,.008) : vec3(.05,.96,.38));
 	ALBEDO=ink;
 	ALPHA=clamp(coverage,0.,1.)*(k>=6?alive:1.);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

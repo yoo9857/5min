@@ -9,12 +9,15 @@ import { registerCoupon } from "./coupon.ts";
 import { registerWebLogin, type WebLoginOptions } from "./web_login.ts";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
+import { appOf, registerGate } from "./gate.ts";
+import { registerLive, type DiscordNews } from "./live.ts";
 import { bal, itemExists, nextStage, openEvents, shopItems, shopPerks, shopTickets, stageCode, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
 import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
 import { raidOperation, startRaid, reportRaid } from "./raid.ts";
 import { nicknameBanned, recordEndless, registerRanking, submitScore } from "./ranking.ts";
 import { registerRankingRewards } from "./ranking_rewards.ts";
+import * as aura from "./rules/aura.ts";
 import * as enhance from "./rules/enhance.ts";
 import * as gacha from "./rules/gacha.ts";
 import {
@@ -29,6 +32,7 @@ import {
 	loadState,
 	lockPlayer,
 	saveGachaRow,
+	wallet,
 } from "./state.ts";
 import type { StoreVerifier } from "./stores.ts";
 import { body, DEVICE_PATTERN, makeLimiter, num, randomCode, sha256, text } from "./util.ts";
@@ -52,6 +56,11 @@ export interface AppOptions {
 	trustProxy?: boolean;
 	/** Google 웹 로그인 (web_login.ts). 없으면 그 길이 501 login_unavailable */
 	webLogin?: WebLoginOptions;
+	/** 공지를 같이 올릴 디스코드 · 보내는 길 (테스트가 바꾼다) */
+	discord?: DiscordNews;
+	post?: (url: string, payload: object) => Promise<boolean>;
+	/** 손님을 받을 차례인가 (끄는 중 · 옆자리에서 기다리는 중이면 false → /v1/ready 가 503, 앞의 Caddy 가 이 서버로 보내지 않는다) */
+	serving?: () => boolean;
 }
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
@@ -93,6 +102,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		const auth = req.headers.authorization ?? "";
 		if (!limiter(auth.startsWith("Bearer ") ? `t:${sha256(auth).slice(0, 24)}` : `ip:${req.ip}`)) throw new ApiError(429, "rate_limited");
 	});
+	const gate = await registerGate(app, { db, now, adminKey: opts.adminKey ?? "", sameSecret });
 
 	app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
 		if (err instanceof ApiError) return reply.status(err.status).send({ error: err.code });
@@ -110,19 +120,27 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			[sha256(token), now()],
 		);
 		if (rows.length === 0) throw new ApiError(401, "unauthorized");
-		await markActive(rows[0].player_id);
+		await markActive(rows[0].player_id, req);
 		return { playerId: rows[0].player_id };
 	}
 
 	// 그날 처음 온 요청만 적는다 (운영 대시보드의 날마다 들어온 사람 수). 서버 한 대 기준 — 같은 날 다시 와도 DB 를 두드리지 않게
 	const activeToday = new Set<string>();
 	let activeDay = "";
-	async function markActive(playerId: string): Promise<void> {
+	async function markActive(playerId: string, req: FastifyRequest): Promise<void> {
 		const day = serverDay(data, now());
 		if (day !== activeDay) { activeDay = day; activeToday.clear(); }
 		if (activeToday.has(playerId)) return;
 		activeToday.add(playerId);
-		await db.query("INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerId, day]);
+		await countDay(db, playerId, day, req);
+	}
+
+	/** 그날 들어온 사람 + (그날 처음이면) 앱 버전마다의 수. 버전은 사람과 묶지 않고 합계만 남긴다 */
+	async function countDay(q: Queryable, playerId: string, day: string, req: FastifyRequest): Promise<void> {
+		const first = await q.query("INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING day", [playerId, day]);
+		const app = appOf(req.headers["x-app"]);
+		if (first.rows.length === 0 || app === null) return;
+		await q.query("INSERT INTO app_days (day, app, players) VALUES ($1, $2, 1) ON CONFLICT (day, app) DO UPDATE SET players = app_days.players + 1", [day, `${app.os} ${app.version}`]);
 	}
 
 	/** 바꾸는 요청의 틀: 같은 request_id 는 한 번만 실행되고, 다시 오면 처음 응답을 그대로 (replayed: true) */
@@ -173,7 +191,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return token;
 	}
 
-	app.get("/v1/health", async () => ({ ok: true, day: serverDay(data, now()) }));
+	const live = await registerLive(app, { db, data, now, adminKey: opts.adminKey ?? "", sameSecret, gate, discord: opts.discord ?? { hook: "" }, post: opts.post });
+	const release = process.env.RELEASE ?? "";
+	app.get("/v1/health", async () => ({ ok: true, day: serverDay(data, now()), release }));
+	// 받을 준비: DB 까지 닿고(able) 받을 차례(serving)일 때만 200. Caddy 가 1초마다 이것을 보고 보낼 곳을 정한다
+	app.get("/v1/ready", async (_req, reply) => {
+		const able = await db.query("SELECT 1").then(() => true, () => false);
+		const ready = able && (opts.serving?.() ?? true);
+		return reply.status(ready ? 200 : 503).send({ ready, able, release, data: live.hash });
+	});
 
 	registerAccount(app, {
 		db,
@@ -207,7 +233,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				await sendMail(q, data, playerId, { kind: "welcome", title: { key: "mail.welcome.title" }, body: { key: "mail.welcome.body" }, ...rewardOf(welcome) }, now());
 			}
 			const token = await openSession(q, playerId);
-			await q.query("INSERT INTO player_days (player_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerId, serverDay(data, now())]);
+			await countDay(q, playerId, serverDay(data, now()), req);
 			return { token, player_id: playerId, created, state: await loadState(q, playerId, serverDay(data, now()), now()) };
 		});
 		return reply.send(out);
@@ -344,6 +370,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	// 뽑기: 오늘 무료(1회) → 뽑기권 → 재화 순으로 치르고, 서버 난수로 뽑는다
 	app.post("/v1/gacha/pull", (req, reply) =>
 		mutate(req, reply, "gacha.pull", async (q, who, b) => {
+			await live.checkDeals(req, q);
 			const pool = text(b, "pool");
 			const count = num(b, "count", 1, 100);
 			if (!gacha.isPool(pool) || !gacha.validCount(data, count)) throw new ApiError(400, "bad_request", "pool/count");
@@ -381,6 +408,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			if (row.once === true && bought.rows.length > 0) throw new ApiError(409, "sold_out");
 			const pay = String(row.pay ?? "krw");
 			const price = Number(row.price ?? 0);
+			// 스토어에서 이미 돈을 낸 영수증은 표가 달라도 막지 않는다
+			if (pay === "gems" || typeof b.receipt !== "string" || b.receipt === "") await live.checkDeals(req, q);
 			let store = "gems";
 			let storeTx = `gems:${text(b, "request_id")}`;
 			if (pay === "gems") {
@@ -411,6 +440,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	// 강화: 항상 성공. 코인 + (정해진 단계에서) 중복
 	app.post("/v1/enhance", (req, reply) =>
 		mutate(req, reply, "enhance", async (q, who, b) => {
+			await live.checkDeals(req, q);
 			const pool = text(b, "pool");
 			const item = text(b, "item");
 			if ((pool !== "character" && pool !== "weapon") || !itemExists(data, pool, item)) throw new ApiError(400, "bad_request", "pool/item");
@@ -420,7 +450,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			const price = enhance.cost(data, pool, item, inv.level);
 			const dupes = enhance.dupesNeeded(data, inv.level);
 			if (Math.max(0, inv.count - 1 - inv.spent_dupes) < dupes) throw new ApiError(409, "dupes");
-			await addCurrency(q, who.playerId, -price, 0, "enhance", `${pool}:${item}:${inv.level + 1}`);
+			const claws = enhance.clawsNeeded(data, inv.level);
+			if ((await wallet(q, who.playerId)).claws < claws) throw new ApiError(409, "claws");
+			await addCurrency(q, who.playerId, -price, 0, "enhance", `${pool}:${item}:${inv.level + 1}`, { claws: -claws });
 			await q.query(
 				`INSERT INTO inventory (player_id, pool, item, count, level, spent_dupes) VALUES ($1, $2, $3, 0, 1, $4)
 				 ON CONFLICT (player_id, pool, item) DO UPDATE SET level = inventory.level + 1, spent_dupes = inventory.spent_dupes + $4`,
@@ -428,6 +460,28 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			);
 			await bumpActions(q, who.playerId, serverDay(data, now()), "enhance", 1);
 			return { level: inv.level + 1 };
+		}),
+	);
+
+	// 오로라: 용사 · 무기마다 한 단계. 항상 성공. 용의 비늘 + 코인
+	app.post("/v1/aura", (req, reply) =>
+		mutate(req, reply, "aura", async (q, who, b) => {
+			await live.checkDeals(req, q);
+			const pool = text(b, "pool");
+			const item = text(b, "item");
+			if ((pool !== "character" && pool !== "weapon") || !itemExists(data, pool, item)) throw new ApiError(400, "bad_request", "pool/item");
+			const inv = await inventoryRow(q, who.playerId, pool, item);
+			if (!owns(inv.count, pool, item)) throw new ApiError(409, "locked");
+			if (inv.aura >= aura.maxStep(data)) throw new ApiError(409, "max");
+			const scales = aura.scales(data, inv.aura);
+			if ((await wallet(q, who.playerId)).scales < scales) throw new ApiError(409, "scales");
+			await addCurrency(q, who.playerId, -aura.coins(data, inv.aura), 0, "aura", `${pool}:${item}:${inv.aura + 1}`, { scales: -scales });
+			await q.query(
+				`INSERT INTO inventory (player_id, pool, item, count, aura) VALUES ($1, $2, $3, 0, 1)
+				 ON CONFLICT (player_id, pool, item) DO UPDATE SET aura = inventory.aura + 1`,
+				[who.playerId, pool, item],
+			);
+			return { step: inv.aura + 1 };
 		}),
 	);
 

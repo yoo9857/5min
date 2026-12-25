@@ -41,6 +41,13 @@ static func scale(def: Dictionary, level: int) -> float:
 	return 1.0 + float(def.get("per_level", 0.0)) * level
 
 
+## 자동 스킬의 위력 배율: 공명이면 resonance.power, 무기에 딸린 피해 기술이면 weapon_power, 나머지는 그대로 (전투 · 설명 글 · DPS 장부가 함께 쓴다)
+static func power_of(def: Dictionary, from: String, resonant: bool) -> float:
+	if resonant:
+		return float(GameDB.bal("hero_skills.resonance.power", 1.0))
+	return float(GameDB.bal("hero_skills.weapon_power", 1.0)) if from == "weapon" and str(def["effect"]) in ["nova", "strike", "frenzy"] else 1.0
+
+
 ## 패시브의 능력치 보정 (강화 반영): [{ stat, op, value }]
 static func passive_mods(def: Dictionary, level: int) -> Array[Dictionary]:
 	var errors := PackedStringArray()
@@ -98,10 +105,11 @@ static func resonance_bonus(def: Dictionary) -> Array[Dictionary]:
 	return TowerCraft.parse_mods(str(def.get("resonance", "")), PackedStringArray(), HeroWeapons.STATS)
 
 
-## 강화 단계마다 오르는 능력치 (balance enhance.stat_per_level[pool]): [{ stat, op: "mul", value }]
-static func level_mods(pool: String, level: int) -> Array[Dictionary]:
+## 강화 단계마다 오르는 능력치 (balance enhance.stat_per_level[pool], 무기는 그 아래 등급마다): [{ stat, op: "mul", value }]
+static func level_mods(pool: String, level: int, rarity := "") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var table: Dictionary = GameDB.bal("enhance.stat_per_level", {}).get(pool, {})
+	table = table.get(rarity, table)
 	for stat: String in table:
 		if level > 0:
 			out.append({ "stat": stat, "op": "mul", "value": 1.0 + float(table[stat]) * level })

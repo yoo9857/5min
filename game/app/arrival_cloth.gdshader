@@ -11,6 +11,7 @@ uniform float time_s;
 varying float glint;
 uniform vec4 source_light;
 uniform vec4 lamp_color : source_color;
+uniform vec2 melt = vec2(-1.,-.5);
 
 // The mesh follows the centerline of each lock, braid, sash or cape.
 // Proximal joints remain fixed. The spring stores both bend and pitch.
@@ -73,4 +74,5 @@ void fragment(){
 	vec3 bounce = lamp_color.rgb*(.11+.30*incidence+.17*trim)*falloff;
 	float facet = smoothstep(.32,.92,luma)*trim*clamp(32.*abs(glint),0.,1.);
 	COLOR.rgb = base*(1.+glint)+bounce+vec3(.11,.085,.067)*facet;
+	COLOR.a *= smoothstep(melt.x,melt.y,UV.x);
 }

@@ -27,6 +27,8 @@ const HOT := Color("fff7d3")
 const INK := Color("150e27")
 const SLAM_FROM := 2.6
 const SLAM_OVER := 1.12
+## 띠의 가운데가 아래 끝에서 떨어지는 거리 (가로 화면의 작업대처럼 탑 아래 자리가 모자랄 때)
+const FOOT := 128.
 const NAME_WIDTH := 254.
 const HALF := Vector2(348.,105.)
 
@@ -115,7 +117,7 @@ func play(title: String, combo: String, origin: Vector2, parts: Dictionary = {},
 	_origin = origin
 	_font = get_theme_default_font()
 	_unit = minf(1.,minf(size.x/720.,_n("band_height")/176.))
-	_middle = Vector2(size.x*0.5,maxf(size.y*_n("band_at"),origin.y*2.+99.*_unit))
+	_middle = Vector2(size.x*0.5,minf(maxf(size.y*_n("band_at"),origin.y*2.+99.*_unit),size.y-FOOT*_unit))
 	_slam = _n("wipe_sec") + _n("slam_sec")*0.7
 	_heading = _measure(_title,int(_n("title_font")),217.,24.)
 	_line = _measure(_name,int(_n("name_font")),NAME_WIDTH,54.)
@@ -123,7 +125,7 @@ func play(title: String, combo: String, origin: Vector2, parts: Dictionary = {},
 	_accent = _effect.accent
 	_dim.color = Color(INK,0.)
 	_dim.show()
-	_flow.size = Vector2(720.,640.)*_unit
+	_flow.size = Vector2(720.,640.)*maxf(_unit,size.x/720.)
 	_flow.position = _middle-_flow.size*0.5
 	_mist.set_shader_parameter("lattice",NoiseLattice.texture())
 	_mist.set_shader_parameter("style",_effect._crest+1)
@@ -238,14 +240,15 @@ func _draw() -> void:
 		return
 	var age := _t-_slam
 	var fade := smoothstep(0.,_n("fade_sec"),length()-_t)
-	var impact := 1. - smoothstep(0.,_n("flash_sec"),absf(age))
+	var impact := (1. - smoothstep(0.,_n("flash_sec"),absf(age)))*Calm.light()
 	var echo := _effect.pulse(age)
 	var appear := smoothstep(0.065,_slam*0.86,_t)
-	var amplitude := (1.-smoothstep(0.,_n("shake_sec"),age))*_n("shake_px")
+	var shake := _n("shake_px")*Calm.shake()
+	var amplitude := (1.-smoothstep(0.,_n("shake_sec"),age))*shake
 	var center := _middle + Vector2(0.,12.*(1.-fade)+14.*(1.-appear))
 	if age>0.:
 		center.y += sin(63.*age)*amplitude*0.53
-		center += _effect.recoil(age)*_n("shake_px")*_unit
+		center += _effect.recoil(age)*shake*_unit
 	var scale_now := _unit*(0.84 + 0.16*appear + 0.019*impact + 0.014*echo)
 	var grow := smoothstep(0.,_n("burst_sec"),_t)
 	var flare := (1.-grow)*fade

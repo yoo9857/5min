@@ -5,6 +5,7 @@ const SideSkin := preload("res://game/ui/side_skin.gd")
 const MONSTER := preload("res://art/sprites/goblin/frame_00.png")
 const ICONS := { "attendance": "attendance", "battle": "battle", "win": "ranking", "gold": "coin", "pull": "gacha", "enhance": "weapon" }
 const ICON_PX := 62.0
+const TITLE_PX := 24
 const HONEY := Color("ffdc78")
 const MINT := Color("89ebc2")
 const ICE := Color("8adbff")
@@ -32,12 +33,14 @@ static func create(title: String, action: String, have: int, goal: int, reward: 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	mid.add_child(head)
-	var name_label := UiTheme.label(title, 24, Color("ffedbd") if ready_row else Color("b3d3d4") if done else Color("f6f7ff"))
+	var name_label := UiTheme.label(title, TITLE_PX, Color("ffedbd") if ready_row else Color("b3d3d4") if done else Color("f6f7ff"))
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
 	name_label.add_theme_constant_override("outline_size", 2)
-	name_label.resized.connect(_fit_title.bind(name_label))
+	name_label.resized.connect(fit_title.bind(name_label))
+	row.set_meta("title", name_label)
+	row.set_meta("icon", icon)
 	head.add_child(name_label)
 	var shown := clampi(have, 0, goal)
 	var count := "%s / %s" % [ShopPage.grouped(shown), ShopPage.grouped(goal)]
@@ -45,6 +48,7 @@ static func create(title: String, action: String, have: int, goal: int, reward: 
 	var progress := UiTheme.label(count, 20, color)
 	progress.add_theme_constant_override("outline_size", 3)
 	head.add_child(progress)
+	row.set_meta("count", progress)
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size.y = 6
 	bar.visible = not ready_row and not done
@@ -81,7 +85,33 @@ static func create(title: String, action: String, have: int, goal: int, reward: 
 	b.accessibility_name = " · ".join([title, count, reward_text, b.text])
 	line.add_child(b)
 	row.set_meta("button", b)
+	row.set_meta("bar", bar)
+	row.set_meta("prize", prize)
+	row.set_meta("lines", mid)
 	return row
+
+
+## 줄이 몇 개뿐인 창: 줄이 남는 자리를 나눠 갖고, 그만큼 그림과 글도 커진다
+static func enlarge(row: Control) -> void:
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	(row.get_meta("icon") as Control).custom_minimum_size = Vector2.ONE * 100.0
+	(row.get_meta("bar") as Control).custom_minimum_size.y = 10
+	var prize: Control = row.get_meta("prize")
+	var count: Label = row.get_meta("count")
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prize.add_child(spacer)
+	count.reparent(prize, false)
+	var name_label: Label = row.get_meta("title")
+	name_label.set_meta("px", 31)
+	fit_title(name_label)
+	(row.get_meta("lines") as Control).add_theme_constant_override("separation", 9)
+	for part: Control in prize.get_children():
+		if part is Label:
+			part.add_theme_font_size_override("font_size", 28)
+		else:
+			part.custom_minimum_size *= 1.35
 
 
 static func _art(action: String) -> Control:
@@ -96,11 +126,12 @@ static func _art(action: String) -> Control:
 	return monster
 
 
-static func _fit_title(label: Label) -> void:
+## 이름이 칸보다 길면 글자를 줄인다 (처음 크기 = meta px)
+static func fit_title(label: Label) -> void:
 	if label.size.x <= 0:
 		return
 	var font := label.get_theme_font("font")
-	var px := 24
+	var px := int(label.get_meta("px", TITLE_PX))
 	while px > 16 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x:
 		px -= 1
 	if px != label.get_theme_font_size("font_size"):

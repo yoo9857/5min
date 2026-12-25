@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctfx3x36qf6v"
-path="res://.godot/imported/angel_rod.png-969cf1c3fe0e9a7e6172be8a9998bf09.ctex"
+path.bptc="res://.godot/imported/angel_rod.png-969cf1c3fe0e9a7e6172be8a9998bf09.bptc.ctex"
+path.astc="res://.godot/imported/angel_rod.png-969cf1c3fe0e9a7e6172be8a9998bf09.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/angel_rod.png"
-dest_files=["res://.godot/imported/angel_rod.png-969cf1c3fe0e9a7e6172be8a9998bf09.ctex"]
+dest_files=["res://.godot/imported/angel_rod.png-969cf1c3fe0e9a7e6172be8a9998bf09.bptc.ctex", "res://.godot/imported/angel_rod.png-969cf1c3fe0e9a7e6172be8a9998bf09.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

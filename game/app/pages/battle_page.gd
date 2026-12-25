@@ -1,6 +1,7 @@
 ## 로비 [전투] 탭 = 이야기 화면: 챕터 머리(좌우로 넘김) · 챕터 지도(스테이지 마디 · 용사 말 · 별 보상 상자) · 고른 스테이지의 시나리오 · 출전!
 ## 진행(별 · 열린 스테이지 · 받은 상자)은 Profile, 내용은 chapters.csv · stages.csv. 출전은 신호로 로비에 맡긴다 (장면 전환은 로비 → Router).
 ## 스테이지를 깨고 돌아오면 celebrate() 로 지도 위 연출(도장 → 별 → 길 → 다음 마디 열림)을 보여 준다.
+## 세로와 가로의 배치는 battle_layout.gd (같은 부품을 옮겨 쓴다).
 ## 그림: art/story/<챕터 art>.jpg|png (없으면 로비 배경), 마디는 StageMap 참고. [캐릭터]에서 선택한 용사를 지도와 용사 이야기에 함께 표시한다.
 class_name BattlePage
 extends Control
@@ -20,6 +21,8 @@ signal invite_requested
 signal mail_requested
 signal endless_requested
 signal boss_requested
+## 스테이지 카드의 약점 메달을 눌렀다
+signal elements_requested(element: String)
 
 const FALLBACK_ART := "res://art/ui/lobby_bg.jpg"
 const START_HEIGHT := 108.0
@@ -34,13 +37,19 @@ const ARROW_SIZE := Vector2(84, 84)
 const FRAME_SHOWN := 22.0
 const FRAME_INSET := 0.6
 const Brief := preload("res://game/app/pages/stage_brief.gd")
+const WidePage := preload("res://game/app/wide_page.gd")
+const Layout := preload("res://game/app/pages/battle_layout.gd")
 ## 시나리오 카드 높이(고정) · 글자 크기 후보(큰 것부터, 칸에 들어가는 가장 큰 것을 쓴다)
 const CARD_HEIGHT := 276.0
 const NAME_SIZES: Array[int] = [32, 28, 24, 21]
 const SHORT_NAME_SIZES: Array[int] = [26, 24, 22, 20, 18]
 const NOTE_SIZES: Array[int] = [UiTheme.SMALL_SIZE, 19, 18, 17, 16, 15, 14, 13]
+const FOE_SIZES: Array[int] = [25, 23, 21, 19, 17, 15]
 const TEXT_SIZES: Array[int] = [22, 20, 18, 16, 15, 14]
 const COMPACT_SIZES: Array[int] = [18, 17, 16, 15, 14, 13]
+## 가로 화면의 키 큰 카드 · 출전 단추
+const TALL_SIZES: Array[int] = [25, 23, 22, 20, 18, 16, 15, 14]
+const START_SIZES: Array[int] = [44, 40, 36, 32, 28, 24, 21]
 const TITLE_SIZES: Array[int] = [44, 38, 32, 27, 23]
 const SUBTITLE_SIZES: Array[int] = [24, 21, 18]
 const TITLE_HEIGHT := 50.0
@@ -60,12 +69,26 @@ var start_button: Button
 var chapter_id := ""
 var stage_id := ""
 var stage_map: StageMap
+## 방금 깬 판이 긴 밤 · 보스 모드를 열었다 (도장 연출이 끝나면 알린다)
+var _opens_modes := false
 var _next_chapter := ""
 var _chapter_hp := Vector2(1.0, PIP_FULL_HP)
 ## 지도 양옆 바로 가기 단추 (id → Button)
 var side_buttons: Dictionary = {}
-var _hero_id := ""
+var wide := false
+## 배치가 옮기는 부품: 세로로 쌓는 단 · 지도 줄 · 바로 가기 두 줄 · (가로) 바로 가기가 서는 오른쪽 막대
+var column := VBoxContainer.new()
+var map_row := HBoxContainer.new()
+var sides: Array[Control] = []
+var wings := Control.new()
+## (가로) 지도 아래 도전 배너 줄
+var modes := HBoxContainer.new()
+## 지금 챕터의 지도 그림 (가로 화면의 바탕)
+var scenery: Texture2D
 var _hero_name := ""
+var _head_row: Control
+var _head_text: Control
+var _headline: BoxContainer
 var _tag: Label
 var _title: Label
 var _subtitle: Label
@@ -82,6 +105,8 @@ var _threat_name: Label
 var _hero_button: Button
 var _story_button: Button
 var _section := Brief.Page.STAGE
+## 읽던 탭: 다른 스테이지를 눌러도 그대로 이어 읽는다
+var _reading := Brief.Page.STAGE
 var _text_box: Control
 var _card: Brief
 ## 글자 크기를 맞추는 중 (크기를 바꾸면 다시 크기 변경 신호가 와서 끝없이 도는 것을 막는다)
@@ -92,7 +117,7 @@ var _head_box: Control
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var col := VBoxContainer.new()
+	var col := column
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	col.offset_left = SIDE
 	col.offset_right = -SIDE
@@ -103,7 +128,6 @@ func _ready() -> void:
 	_track = StarTrack.new()
 	_track.chest_claimed.connect(_on_chest_claimed)
 	col.add_child(_track)
-	var map_row := HBoxContainer.new()
 	map_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	map_row.add_theme_constant_override("separation", SIDE_GAP)
 	map_row.add_child(_side_column(SIDE_LEFT))
@@ -116,23 +140,52 @@ func _ready() -> void:
 	start_button = UiTheme.button("", START_HEIGHT)
 	start_button.add_theme_font_size_override("font_size", UiTheme.HEADING_SIZE + 6)
 	UiTheme.primary(start_button)
-	start_button.pressed.connect(func() -> void: start_requested.emit())
+	start_button.pressed.connect(_on_start_pressed)
 	col.add_child(start_button)
-	resized.connect(_fit_page.bind(col))
-	_fit_page(col)
+	wings.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wings.hide()
+	add_child(wings)
+	modes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modes.add_theme_constant_override("separation", 10)
+	modes.hide()
+	add_child(modes)
+	draw.connect(func() -> void:
+		if wide:
+			Layout.backdrop(self))
+	column.draw.connect(func() -> void:
+		if wide:
+			Layout.plaque(self))
+	column.sort_children.connect(column.queue_redraw)
+	wings.draw.connect(func() -> void: Layout.rail(self))
+	resized.connect(_fit_page)
 	refresh()
+	WidePage.follow(self, _fit_screen)
+
+
+func _fit_screen() -> void:
+	if not is_inside_tree():
+		return
+	var on := WidePage.suits(self)
+	if on != wide:
+		wide = on
+		Layout.arrange(self, on)
+	WidePage.place(self, on)
+	_fit_page()
 
 
 ## 짧은 화면에서는 여백과 위협 그림을 줄여 지도 양옆 단추의 터치 영역을 확보한다.
-func _fit_page(col: VBoxContainer) -> void:
+func _fit_page() -> void:
+	if wide:
+		Layout.fit(self)
+		return
 	var t := clampf((size.y - 838) / 200.0, 0.0, 1.0)
 	var compact := clampf((838 - size.y) / 120.0, 0.0, 1.0)
 	var inset := roundf(20 * (1.0 - t) + 26 * compact)
 	_card.custom_minimum_size.y = CARD_HEIGHT - inset * 2
 	start_button.add_theme_font_size_override("font_size", roundi(lerpf(32, UiTheme.HEADING_SIZE + 6, t) - 3 * compact))
 	start_button.custom_minimum_size.y = roundf(lerpf(88, START_HEIGHT, t) - 10 * compact)
-	col.offset_bottom = -10 + roundf(6 * compact)
-	col.add_theme_constant_override("separation", roundi(lerpf(6, GAP, t) - 2 * compact))
+	column.offset_bottom = -10 + roundf(6 * compact)
+	column.add_theme_constant_override("separation", roundi(lerpf(6, GAP, t) - 2 * compact))
 
 
 ## 저장된 진행에 맞춰 다시 그린다: 출전할 스테이지와 그 챕터를 보여 준다
@@ -153,6 +206,7 @@ func celebrate(cleared_id: String) -> bool:
 		return false
 	## 새 챕터에 도착하더라도 마지막 깃발에 도장이 찍히는 동안은 원래 지도를 유지한다.
 	var next := GameDB.next_stage(cleared_id)
+	_opens_modes = cleared_id == str(GameDB.bal("endless.unlock_stage", ""))
 	if next != "" and next == Profile.current_stage() and (GameDB.stages[next] as Dictionary)["chapter"] != chapter_id:
 		_next_chapter = str(GameDB.stages[next]["chapter"])
 		start_button.disabled = true
@@ -164,6 +218,9 @@ func _after_clear() -> void:
 		show_chapter(_next_chapter)
 	else:
 		_track.refresh()
+	if _opens_modes:
+		_opens_modes = false
+		notice_requested.emit(T.t("story.modes_open"))
 
 
 ## 그 챕터를 펼친다 (닫힌 챕터는 예고만: 어두운 지도 · 안내 · 줄거리)
@@ -186,9 +243,13 @@ func show_chapter(id: String) -> void:
 	_prev.disabled = at <= 0
 	_next.disabled = at < 0 or at >= ids.size() - 1
 	var art := str(chapter.get("art", ""))
-	stage_map.show_chapter(stages, _chapter_art(art), open,
-			T.t("story.chapter_soon" if stages.is_empty() else "story.chapter_locked"), StoryArt.trails(art), art == "ch_pass")
+	scenery = _chapter_art(art)
+	queue_redraw()
+	stage_map.show_chapter(stages, scenery, open,
+			T.t("story.chapter_soon" if stages.is_empty() else "demo.chapter" if not Edition.has_chapter(id) else "story.chapter_locked"), StoryArt.trails(art), art == "ch_pass")
 	_track.show_chapter(id)
+	if wide:
+		Layout.seat(self)
 	var own := Profile.current_stage()
 	if open and str((GameDB.stages.get(own, {}) as Dictionary).get("chapter", "")) == id:
 		_show_stage(own)
@@ -196,10 +257,23 @@ func show_chapter(id: String) -> void:
 		_show_stage(_last_open(stages))
 	else:
 		_show_stage("")
-		if not stages.is_empty() and at > 0:
+		if not Edition.has_chapter(id):
+			start_button.text = T.t("demo.full")
+			start_button.disabled = Edition.store_url() == ""
+			fit_start()
+		elif not stages.is_empty() and at > 0:
 			var previous := GameDB.stage_ids(ids[at - 1])
 			if not previous.is_empty():
 				start_button.text = T.t("story.unlock_after", [GameDB.stage_code(previous.back())])
+				fit_start()
+
+
+## 체험판에 없는 챕터를 보고 있으면 출전 대신 정식판 상점을 연다
+func _on_start_pressed() -> void:
+	if Edition.has_chapter(chapter_id):
+		start_requested.emit()
+	else:
+		OS.shell_open(Edition.store_url())
 
 
 ## 스테이지를 고른다 (열린 것만). 고르면 시나리오가 바뀌고 다음 출전이 그 스테이지가 된다
@@ -226,23 +300,32 @@ func hero_text() -> String:
 	return _hero_name
 
 
-## 지도 위 용사와 읽고 있는 소개를 동기화한다.
+## 지도 위에 출전할 용사를 세운다 (「용사 이야기」의 주인공은 스테이지가 정한다)
 func show_hero(class_id: String) -> void:
 	_hero_name = str((GameDB.classes.get(class_id, {}) as Dictionary).get("name", "-"))
-	_hero_id = class_id
 	stage_map.show_hero(class_id)
-	if _section == Brief.Page.HERO:
-		_fill_card()
 
 
 func _show_stage(id: String) -> void:
 	stage_id = id
-	_section = Brief.Page.PLOT if id == "" else Brief.Page.STAGE
+	_section = Brief.Page.PLOT if id == "" else _reading
 	stage_map.set_selected(id)
 	var known := GameDB.stages.has(id)
 	start_button.disabled = not known
 	start_button.text = T.t("story.start", [GameDB.stage_code(id)]) if known else T.t("story.preparing")
+	fit_start()
 	_fill_card()
+
+
+## 가로 화면의 출전 단추는 폭이 정해져 있어 글이 길면 글자를 줄인다
+func fit_start() -> void:
+	if not wide:
+		return
+	var font := start_button.get_theme_font("font")
+	for px: int in START_SIZES:
+		start_button.add_theme_font_size_override("font_size", px)
+		if font.get_string_size(start_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= start_button.size.x - 76.0:
+			return
 
 
 ## 탭은 선택한 스테이지와 무관하다. 잠긴 장에서는 예고만 읽을 수 있다.
@@ -258,35 +341,56 @@ func _fill_card() -> void:
 	_stage_stars.set_stars(earned)
 	match _section:
 		Brief.Page.HERO:
-			var id := _hero_id if GameDB.classes.has(_hero_id) else Profile.selected_class()
-			_stage_code.text = T.data("class", id, "name", _hero_name)
+			var id := str(stage.get("hero", Profile.selected_class()))
+			_stage_code.text = T.data("class", id, "name", "")
 			_stage_name.text = T.t("class." + id + ".hero")
-			_card.synopsis = T.t("class." + id + ".bio")
+			_card.synopsis = T.t("tale.%s.diary" % stage_id)
 			_stage_note.text = "“%s”" % T.t("gacha.voice." + id)
 			art = Brief.Paint.portrait(id)
 			focus = _card.portrait_focus(id)
 		Brief.Page.PLOT:
-			_stage_code.text = T.t("story.chapter_tag", [int(chapter.get("order", 0))]).strip_edges()
-			_stage_name.text = T.data("chapter", chapter_id, "title", str(chapter.get("title", "")))
-			_card.synopsis = T.data("chapter", chapter_id, "synopsis", str(chapter.get("synopsis", "")))
-			_stage_note.text = T.t("story.stars_total", [Profile.total_stars(chapter_id), GameDB.stage_ids(chapter_id).size() * 3]) if known else ""
-			medal = StoryArt.tex("star_on")
+			if known:
+				_fill_scene(earned > 0)
+			else:
+				_stage_code.text = T.t("story.chapter_tag", [int(chapter.get("order", 0))]).strip_edges()
+				_stage_name.text = T.data("chapter", chapter_id, "title", str(chapter.get("title", "")))
+				_card.synopsis = T.data("chapter", chapter_id, "synopsis", str(chapter.get("synopsis", "")))
+				_stage_note.text = ""
 		Brief.Page.STAGE:
 			_stage_code.text = GameDB.stage_code(stage_id)
 			_stage_name.text = T.data("stage", stage_id, "name", str(stage["name"]))
 			_card.synopsis = T.data("stage", stage_id, "synopsis", str(stage["synopsis"]))
 			if earned == 0:
 				_stage_note.text = T.t("story.first_reward", [int(stage["reward"])])
+				if GameDB.must_beat_boss(stage_id) and not wide:
+					_stage_note.text = "%s   ·   %s" % [T.t("story.win_boss"), _stage_note.text]
 				medal = Brief.COIN
 			else:
 				_stage_note.text = T.t("story.perfect" if earned == 3 else "story.retry_stars")
 				medal = StoryArt.tex("star_on")
+			_card.goal.text = T.t("story.win_boss") if GameDB.must_beat_boss(stage_id) and earned == 0 else ""
 			var monster_id := GameDB.FROST.featured_role(stage_id, str(stage.get("threat", "")))
 			_threat_name.text = T.foe(stage_id, monster_id) if monster_id != "" else T.t("story.unknown_foe")
 			_threat.texture = _monster_art(GameDB.FROST.sprite(stage_id, monster_id))
+			var foe: Dictionary = GameDB.foe_def(stage_id, monster_id) if monster_id != "" else {}
+			_card.weak.of(foe)
+			_card.girth = float(foe.get("radius", Brief.GIANT))
+			_card.flying = str(foe.get("hide", "")) == "air"
 			filled = threat_pips(float(stage.get("hp_mul", 0.0)), _chapter_hp.x, _chapter_hp.y)
 	_card.display(_section, known, art, focus, filled, PIPS, medal)
 	_fit_card_text()
+
+
+## 줄거리: 스테이지마다 다른 장면. 깨기 전에는 지금 벌어지는 일, 깬 뒤에는 그 다음에 일어난 일과 이어질 스테이지
+func _fill_scene(cleared: bool) -> void:
+	var next := GameDB.next_stage(stage_id)
+	_stage_code.text = GameDB.stage_code(stage_id)
+	_stage_name.text = T.data("stage", stage_id, "name", "")
+	_card.synopsis = T.t("tale.%s.%s" % [stage_id, "after" if cleared else "scene"]).replace("|", "\n")
+	if not cleared:
+		_stage_note.text = T.t("story.scene_open")
+	else:
+		_stage_note.text = T.t("story.scene_end") if next == "" else T.t("story.scene_next", [GameDB.stage_code(next)])
 
 
 ## 글이 길어도 칸 크기는 그대로: 들어가는 가장 큰 글자 크기를 고른다 (언어마다 글 길이가 달라도 배치가 움직이지 않게)
@@ -294,20 +398,36 @@ func _fit_card_text() -> void:
 	if _fitting or _text_box == null or _head_box == null or _title == null or _subtitle == null or _stage_name == null or _stage_text == null:
 		return
 	_fitting = true
-	fit_font(_threat_name, NOTE_SIZES, Vector2(_threat_name.size.x, 0))
+	fit_font(_threat_name, FOE_SIZES if wide else NOTE_SIZES, Vector2(_threat_name.size.x, 0))
 	fit_font(_stage_code, NOTE_SIZES, Vector2(_stage_code.size.x - 13, 0))
 	fit_font(_stage_note, NOTE_SIZES, Vector2(_stage_note.size.x, 0))
+	fit_font(_card.goal, NOTE_SIZES, Vector2(_card.goal.size.x, 0))
 	fit_font(_stage_name, SHORT_NAME_SIZES if _card.size.y < 218 else NAME_SIZES, Vector2(_stage_name.size.x, 0.0))
 	_stage_text.text = _card.synopsis
-	fit_font(_stage_text, COMPACT_SIZES if _card.size.y < 218 else TEXT_SIZES, _text_box.size)
+	if wide:
+		_fit_story()
+	else:
+		fit_font(_stage_text, COMPACT_SIZES if _card.size.y < 218 else TEXT_SIZES, _text_box.size)
 	_card.balance_lines()
 	fit_font(_title, TITLE_SIZES, Vector2(_title_room(), 0.0))
 	fit_font(_subtitle, SUBTITLE_SIZES, Vector2(_subtitle.size.x, 0.0))
 	_fitting = false
 
 
-## 챕터 이름이 쓸 수 있는 너비: 머리 가운데 칸에서 CHAPTER 꼬리표를 뺀 만큼
+func _fit_story() -> void:
+	_stage_text.offset_right = 0
+	for px: int in TALL_SIZES:
+		_stage_text.text = _card.phrased(px)
+		_stage_text.add_theme_font_size_override("font_size", px)
+		if text_need(_stage_text, true) <= _text_box.size.y:
+			break
+	_card.even_out(_stage_text.get_theme_font_size("font_size"))
+
+
+## 챕터 이름이 쓸 수 있는 너비: 머리 가운데 칸에서 CHAPTER 꼬리표를 뺀 만큼 (가로에서는 꼬리표가 위에 있다)
 func _title_room() -> float:
+	if wide:
+		return _head_box.size.x
 	return maxf(0.0, _head_box.size.x - _tag.size.x - HEAD_GAP)
 
 
@@ -372,6 +492,7 @@ func _on_chest_claimed(coins: int) -> void:
 ## 챕터 머리: [<] CHAPTER n · 이름 · 부제 [>]. 가운데 글은 높이가 고정된 틀 안에 둔다 (글꼴이 큰 언어에서도 아래 배치를 밀지 않게)
 func _head() -> Control:
 	var row := HBoxContainer.new()
+	_head_row = row
 	row.custom_minimum_size = Vector2(0, HEAD_HEIGHT)
 	row.add_theme_constant_override("separation", 10)
 	_prev = _arrow("<")
@@ -385,12 +506,14 @@ func _head() -> Control:
 	row.add_child(holder)
 	_head_box = holder
 	var box := VBoxContainer.new()
+	_head_text = box
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", -4)
 	holder.add_child(box)
-	var line := HBoxContainer.new()
+	var line := BoxContainer.new()
+	_headline = line
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override("separation", int(HEAD_GAP))
 	box.add_child(line)
@@ -416,11 +539,7 @@ func _head() -> Control:
 func _arrow(text: String) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
-	var cell := UiTheme.skin_or("tab_cell", UiTheme.box(Color(MAP_SHADE, 0.7), MAP_EDGE, 2, 4, 14))
-	for state: String in ["normal", "focus", "disabled"]:
-		b.add_theme_stylebox_override(state, cell)
-	b.add_theme_stylebox_override("hover", UiTheme.skin_or("tab_cell", cell, UiTheme.HOVER_TINT))
-	b.add_theme_stylebox_override("pressed", UiTheme.skin_or("tab_cell", cell, UiTheme.PRESSED_TINT))
+	dress_arrow(b, false)
 	b.custom_minimum_size = ARROW_SIZE
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var mark := ArrowMark.new()
@@ -430,6 +549,19 @@ func _arrow(text: String) -> Button:
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(mark)
 	return b
+
+
+## bare = 챕터 판이 받침을 그리므로 단추는 화살촉만 (가로 화면)
+func dress_arrow(b: Button, bare: bool) -> void:
+	var cell := UiTheme.skin_or("tab_cell", UiTheme.box(Color(MAP_SHADE, 0.7), MAP_EDGE, 2, 4, 14))
+	var tints := { "normal": Color.WHITE, "focus": Color.WHITE, "disabled": Color.WHITE, "hover": UiTheme.HOVER_TINT, "pressed": UiTheme.PRESSED_TINT }
+	for state: String in tints:
+		var look := cell
+		if bare:
+			look = StyleBoxEmpty.new()
+		elif tints[state] != Color.WHITE:
+			look = UiTheme.skin_or("tab_cell", cell, tints[state])
+		b.add_theme_stylebox_override(state, look)
 
 
 ## 지도 틀: 챕터 지도(위아래로 넘김) + 둘레 테두리 그림(StoryArt frame_map, 없으면 둥근 금테). 지도 위에는 아무것도 덮지 않는다
@@ -482,6 +614,7 @@ func _map_frame() -> Control:
 
 func _stage_card() -> Control:
 	_card = Brief.new()
+	_card.weak.listen(elements_requested.emit)
 	_card.custom_minimum_size = Vector2(0, CARD_HEIGHT)
 	_stage_code = _card.code
 	_stage_name = _card.title
@@ -500,16 +633,18 @@ func _stage_card() -> Control:
 
 func _change_section(index: int) -> void:
 	_section = index as Brief.Page
+	_reading = _section
 	Sfx.play("click")
 	_fill_card()
 
 
 ## 지도에 남은 높이를 좌우 같은 간격으로 나눈다. 바로 가기가 지도나 출전 단추를 밀지 않는다.
 func _side_column(ids: Array[String]) -> Control:
-	var column := Control.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.custom_minimum_size.x = ShortcutButton.WIDTH
-	column.resized.connect(_place_shortcuts.bind(column))
+	var strip := Control.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.custom_minimum_size.x = ShortcutButton.WIDTH
+	strip.resized.connect(_place_shortcuts.bind(strip))
+	sides.append(strip)
 	for id: String in ids:
 		var b := ShortcutButton.new(id)
 		if id == "ranking":
@@ -530,17 +665,17 @@ func _side_column(ids: Array[String]) -> Control:
 			b.pressed.connect(func() -> void: boss_requested.emit())
 		else:
 			b.pressed.connect(func() -> void: notice_requested.emit(T.t("side.soon", [T.t("side.%s" % id)])))
-		column.add_child(b)
+		strip.add_child(b)
 		side_buttons[id] = b
-	return column
+	return strip
 
 
-func _place_shortcuts(column: Control) -> void:
-	var step := minf(ShortcutButton.MAX_HEIGHT, floorf(column.size.y / SIDE_LEFT.size()))
-	for i: int in column.get_child_count():
-		var b := column.get_child(i) as Button
-		b.size = Vector2(column.size.x, step)
-		b.position = Vector2(0, floorf((column.size.y - column.get_child_count() * step) * 0.5) + i * step)
+func _place_shortcuts(strip: Control) -> void:
+	var step := minf(ShortcutButton.MAX_HEIGHT, floorf(strip.size.y / SIDE_LEFT.size()))
+	for i: int in strip.get_child_count():
+		var b := strip.get_child(i) as Button
+		b.size = Vector2(strip.size.x, step)
+		b.position = Vector2(0, floorf((strip.size.y - strip.get_child_count() * step) * 0.5) + i * step)
 
 
 func refresh_badges() -> void:
@@ -566,6 +701,7 @@ func refresh_badges() -> void:
 	(side_buttons["mail"] as ShortcutButton).update_badge(Profile.mail_unclaimed())
 	(side_buttons["endless"] as ShortcutButton).update_badge(0, "" if EndlessPlan.unlocked() else "locked")
 	(side_buttons["boss"] as ShortcutButton).update_badge(0, "" if ShortcutButton.boss_unlocked() else "locked")
+	Layout.tell(self)
 
 
 func side_dot(id: String) -> bool:

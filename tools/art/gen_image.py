@@ -15,6 +15,7 @@
   ui       게임 UI 부품 한 개 (초록 배경, 정면, 글자 없음, 가운데) → gen_ui.py 가 오려서 9분할 테두리로
   icons    게임 UI 아이콘 시트 (초록 배경, 정면, 칸마다 하나) → slice_sprites.py 로 자름
   decals   바닥에 납작하게 찍을 무늬 시트 (초록 배경, 위에서 내려다봄) → slice_sprites.py 로 자름
+  strips   바닥에 길게 깔 띠 (초록 배경, 위에서 내려다봄, 캔버스 왼쪽 끝에서 오른쪽 끝까지 이어지는 가로 띠 몇 줄) → gen_terrain.py 가 이어 붙게 다듬음
   boss     큰 보스 한 마리의 스프라이트 (초록 배경, 한 장에 한 자세 또는 몇 자세) — --ref 첫 장 = 화풍 기준, 둘째 장 = 자세 밑그림(3D 덩어리 렌더), 셋째 장 = 확정된 디자인
   edit     기준 이미지(--ref 첫 장)를 고쳐 그리기: 화풍·구도·크기 그대로, 지시한 것만 바꿈 (초록 배경). 예: 용사 그림에서 무기만 지우기
 기록: art/build/gen_log.jsonl (프롬프트·기준이미지·소요시간) — 같은 아트를 다시 만들 때 사용
@@ -64,6 +65,12 @@ KINDS = {
     "decals": ("A sheet of separate GROUND DECALS on a perfectly flat uniform pure green (#00FF00) background: no shadows on the "
                "background, no gradient. Every item is seen from DIRECTLY ABOVE (orthographic top-down), lies flat on the ground, is "
                "roughly round, and has a wide empty green gap around it; items never touch. Items are arranged in a neat grid. "),
+    "strips": ("A sheet of long GROUND STRIPS for a game terrain on a perfectly flat uniform pure green (#00FF00) background: no shadows on "
+               "the background, no gradient. Every strip is seen from DIRECTLY ABOVE (orthographic top-down, no perspective), lies flat on the "
+               "ground and runs in one straight HORIZONTAL band all the way from the LEFT edge of the canvas to the RIGHT edge, with the same "
+               "width and the same height position along its whole length, so its left end meets its right end when the picture is repeated "
+               "sideways. A wide empty green gap separates the strips; they never touch. The long upper and lower sides of each strip are "
+               "ragged and natural, not ruler-straight. "),
     "edit": ("An EDIT of the first attached image on a perfectly flat uniform pure green (#00FF00) background (no shadow on the "
              "background, no gradient, no floor). Keep the same framing, the same camera, the same size and position of the subject, the "
              "same character design, colours, bold outlines and hand-painted rendering, so the result can be laid exactly over the "
@@ -218,7 +225,7 @@ def main():
     build = ROOT / "art" / "build"
     (build / "logs").mkdir(parents=True, exist_ok=True)
     rel = os.path.relpath(out, ROOT).replace("\\", "/")
-    ground = a.kind in ("map", "tile", "decals")
+    ground = a.kind in ("map", "tile", "decals", "strips")
     if a.kind == "edit":
         if not refs:
             sys.exit(f"--kind {a.kind} 은 원본 그림을 --ref 로 줘야 한다")

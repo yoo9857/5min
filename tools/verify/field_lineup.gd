@@ -88,7 +88,7 @@ func _check_attack(battle: Battle, index: int, hero: Player) -> void:
 	await get_tree().physics_frame
 	hero.attacked.connect(func() -> void: data["starts"] += 1)
 	body.frame_changed.connect(_hold_hit.bind(rig))
-	battle._spawner._spawn_one("orc_elite", 90.0, "north")
+	battle._spawner.call_one({ "monster": "orc_elite" }, 90.0, "north")
 	var enemy := get_tree().get_first_node_in_group("monsters") as Monster
 	if enemy == null:
 		_issues.append(id + ": 공격 대상 없음")
@@ -142,7 +142,7 @@ func _layers(hero: Player) -> Dictionary:
 	var rig := hero._sprite
 	var body := rig._body
 	var frame := rig._current_frame
-	var hand := EquipPose.vec(frame.get("main"), Vector2.INF)
+	var hand := JsonIO.vec2(frame.get("main"), Vector2.INF)
 	if body.flip_h:
 		hand.x = rig._frame_size.x - hand.x
 	var grip: Vector2 = rig.pose().get("grip", Vector2.INF)
@@ -153,7 +153,7 @@ func _layers(hero: Player) -> Dictionary:
 	var grip_error := -1.0
 	if hand_ok:
 		var center := held.region_rect.get_center() if held.region_enabled else held.texture.get_size() * 0.5
-		var offset := EquipPose.vec(rig.look["held"]["grip"], Vector2.INF) - center
+		var offset := JsonIO.vec2(rig.look["held"]["grip"], Vector2.INF) - center
 		var actual := held.transform * (Vector3(-offset.x if held.flip_h else offset.x, -offset.y, 0.0) * held.pixel_size)
 		var expected := rig._local(hand, 0.0)
 		grip_error = Vector2(actual.x - expected.x, actual.y - expected.y).length() / rig._ps

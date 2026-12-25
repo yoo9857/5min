@@ -4,12 +4,17 @@ extends Control
 
 signal notice_requested(text: String)
 signal purchased(item_id: String)
+## 스팀판 「보석 모으기」 카드 → 그 창 (attendance · daily · 이벤트 id)
+signal earn_requested(id: String)
 
 const SECTIONS: Array[String] = ["gacha", "special", "packages", "currency"]
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const Banner := preload("res://game/app/pages/shop_banner.gd")
 const Review := preload("res://game/app/pages/shop_review.gd")
 const Display := preload("res://game/app/pages/shop_display.gd")
+const WidePage := preload("res://game/app/wide_page.gd")
+const Layout := preload("res://game/app/pages/shop_layout.gd")
+const GemSources := preload("res://game/app/pages/gem_sources.gd")
 const TAB_ART := {
 	"gacha": preload("res://art/gacha/circle.png"),
 	"special": preload("res://art/story/star_on.png"),
@@ -24,6 +29,20 @@ const MUTED := ShopSkin.MUTED
 const SIDE := ShopSkin.SIDE
 
 var gacha: GachaPage
+var earn: GemSources
+## 가로 배치에서 자리를 옮기는 부품 (shop_layout). 상품 부품은 { card, title, art, buy … }
+var wide := false
+var top := TAB_HEIGHT + 6.0
+var bar: Control
+var splits: Dictionary = {}
+var bundles: Array[Dictionary] = []
+var offers: Array[Dictionary] = []
+var singles: Array[Dictionary] = []
+var coins: Array[Dictionary] = []
+var single_grid: GridContainer
+## 확인 창을 로비 전체에 걸었나 (mount_review)
+var mounted := false
+var safe := { "top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0 }
 var _section := "gacha"
 var _chips: Dictionary = {}
 var _hosts: Dictionary = {}
@@ -44,7 +63,7 @@ var _confirm_art: Control
 var _review: Label
 var _price_caption: Label
 var _difference: Label
-var _accept: LobbyButton
+var _accept: Review.Plate.Press
 var _balance: Label
 var _perks: Dictionary = {}
 var _tiers: Dictionary = {}
@@ -64,14 +83,7 @@ var _last_ok := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sky := TextureRect.new()
-	sky.texture = preload("res://art/gacha/summon_bg.jpg")
-	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sky.modulate = Color("757ca2")
-	ShopSkin.place(self, sky, 0, 0, 0, 0)
-	ShopSkin.place(self, ShopSkin.panel(Color("0c1526ac"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
+	Layout.backdrop(self)
 	_build_tabs()
 	for id: String in SECTIONS:
 		var host := Control.new()
@@ -89,18 +101,34 @@ func _ready() -> void:
 	_build_currency(currency)
 	_confirm = _build_confirm()
 	add_child(_confirm)
+	WidePage.follow(self, _fit_screen)
 	Profile.currency_changed.connect(_wallet_changed)
 	show_section(_section)
 	visibility_changed.connect(_on_visibility_changed)
 
 
+func _fit_screen() -> void:
+	if not is_inside_tree():
+		return
+	var on := WidePage.suits(self)
+	WidePage.place(self, on)
+	if on != wide:
+		wide = on
+		Layout.arrange(self, on)
+	Layout.fit(self)
+	Layout.fit_review(self)
+	_fit_currency()
+
+
 func _build_tabs() -> void:
-	var bar := Display.create("rail", 0, GOLD)
+	bar = Display.create("rail", 0, GOLD)
+	bar.parts = SECTIONS.filter(Edition.has_section).size()
 	ShopSkin.place(self, bar, SIDE, 5, -SIDE, TAB_HEIGHT - 3, Rect2(0, 0, 1, 0))
 	_marker = Display.create("active", 0, GOLD)
 	bar.add_child(_marker)
 	for i: int in SECTIONS.size():
 		var id := SECTIONS[i]
+		var span := Edition.section_span(id, SECTIONS)
 		var chip := Button.new()
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.accessibility_name = T.t("shop.tab." + id)
@@ -108,13 +136,15 @@ func _build_tabs() -> void:
 		for state: String in ["normal", "hover", "pressed"]:
 			chip.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		chip.pressed.connect(show_section.bind(id))
-		ShopSkin.place(bar, chip, 3, 4, -3, -4, Rect2(i * 0.25, 0, 0.25, 1))
+		ShopSkin.place(bar, chip, 3, 4, -3, -4, Rect2(span.x, 0, span.y, 1))
+		chip.visible = Edition.has_section(id)
 		_chips[id] = chip
-		var line := HBoxContainer.new()
+		var line := BoxContainer.new()
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_theme_constant_override("separation", 6)
 		ShopSkin.place(chip, line, 0, 0, 0, 0)
+		chip.set_meta("line", line)
 		var icon := TextureRect.new()
 		icon.custom_minimum_size = Vector2(36, 36)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -135,7 +165,7 @@ func _build_tabs() -> void:
 
 func _fit_tab(chip: Button) -> void:
 	var sizes: Array[int] = [24, 22, 20, 18, 16]
-	BattlePage.fit_font(chip.get_meta("title"), sizes, Vector2(chip.size.x - 66, 0))
+	BattlePage.fit_font(chip.get_meta("title"), sizes, Vector2(chip.size.x - (Layout.TAB_SIDE * 2.0 if wide else 66.0), 0))
 	if chip == _chips[_section]:
 		_marker.size = chip.size
 		_marker.position = chip.position
@@ -202,7 +232,7 @@ func show_section(id: String) -> void:
 		var on := key == id
 		var host: Control = _hosts[key]
 		host.visible = on
-		host.position.y = TAB_HEIGHT + 6
+		host.position.y = top
 		host.modulate = Color.WHITE
 		var chip: Button = _chips[key]
 		var icon: TextureRect = chip.get_meta("icon")
@@ -214,6 +244,7 @@ func show_section(id: String) -> void:
 		var title: Label = chip.get_meta("title")
 		title.add_theme_constant_override("outline_size", 0 if on else 3)
 		title.add_theme_color_override("font_color", Color("4c230e") if on else IVORY)
+		Layout.tint_note(chip, on)
 	var active: Button = _chips[id]
 	_marker.size = active.size
 	if animate:
@@ -223,7 +254,7 @@ func show_section(id: String) -> void:
 		_switch.tween_property(_marker, "position", active.position, 0.22)
 		_switch.tween_property(art, "scale", Vector2.ONE, 0.32).from(Vector2.ONE * 0.77).set_trans(Tween.TRANS_BACK)
 		_switch.tween_property(art, "rotation", 0.0, 0.33).from(direction * -0.24).set_trans(Tween.TRANS_BACK)
-		_switch.tween_property(page, "position:y", TAB_HEIGHT + 6, 0.22).from(TAB_HEIGHT + 24)
+		_switch.tween_property(page, "position:y", top, 0.22).from(top + 18)
 		_switch.tween_property(page, "modulate:a", 1.0, 0.18).from(0.24)
 	else:
 		_marker.position = active.position
@@ -382,6 +413,7 @@ func _refresh_review() -> void:
 	var cash: bool = row["pay"] == "krw"
 	var remaining := Profile.currency("gems") - int(row["price"])
 	_review.text = T.t("shop.review" if cash else "shop.exchange_review")
+	ShopSkin.fit_now(_review, 36)
 	_confirm_title.text = title_of(_pending)
 	ShopSkin.fit_now(_confirm_title, 33)
 	var lines := contents(_pending, true)
@@ -406,10 +438,9 @@ func _refresh_review() -> void:
 	_confirm_note.visible = cash and _test_store()
 	confirm_refund.visible = cash
 	_accept.disabled = short
-	_dialog.cancel.display(LobbyButton.Face.ENHANCE if short else LobbyButton.Face.LOCKED, T.t("shop.cancel"))
-	_accept.modulate = Color("b7bdce") if short else Color.WHITE
-	var face := LobbyButton.Face.DEPLOY if cash else LobbyButton.Face.ENHANCE
-	_accept.display(LobbyButton.Face.LOCKED if short else face, T.t("shop.confirm" if cash else "shop.exchange"))
+	_dialog.cancel.say(T.t("shop.cancel"), short)
+	_accept.say(T.t("shop.confirm" if cash else "shop.exchange"), not short)
+	_dialog.fit_buttons()
 
 
 func _cancel() -> void:
@@ -487,11 +518,11 @@ func _grid(col: VBoxContainer, count: int, stretch := 1.0) -> GridContainer:
 	return grid
 
 
-func _caption(parent: Control, value: String, px: int, tone: Color, top: float, bottom: float, pad := 10) -> Label:
+func _caption(parent: Control, value: String, px: int, tone: Color, above: float, below: float, pad := 10) -> Label:
 	var label := ShopSkin.text(value, px, tone, HORIZONTAL_ALIGNMENT_CENTER)
 	ShopSkin.fit(label, px)
-	var anchor := 1 if top < 0 else 0
-	ShopSkin.place(parent, label, pad, top, -pad, bottom, Rect2(0, anchor, 1, 0))
+	var anchor := 1 if above < 0 else 0
+	ShopSkin.place(parent, label, pad, above, -pad, below, Rect2(0, anchor, 1, 0))
 	return label
 
 
@@ -531,10 +562,13 @@ func _build_special(col: VBoxContainer) -> void:
 			var desc := ShopSkin.text(_item_names(row), 22)
 			ShopSkin.fit(desc, 22)
 			ShopSkin.place(hero, desc, 25, -53, -274, -15, Rect2(0, 1, 1, 0))
-			ShopSkin.place(hero, _buy(id), -256, -91, -19, -19, Rect2(1, 1, 0, 0))
+			var buy := _buy(id)
+			ShopSkin.place(hero, buy, -256, -91, -19, -19, Rect2(1, 1, 0, 0))
+			bundles.append({ "card": hero, "title": title, "desc": desc, "buy": buy })
+	splits["special"] = Layout.Split.new(col, Layout.cards(bundles))
 	if not tickets.is_empty():
 		col.add_child(ShopSkin.header(T.t("shop.head.tickets")))
-		var grid := _grid(col, 3, 0.91)
+		var grid := _grid(col, mini(3, tickets.size()), 0.91)
 		for id: String in tickets:
 			var tone: Color = GameDB.shop[id]["color"]
 			var ticket := Display.create("ticket", 229, tone)
@@ -565,41 +599,25 @@ func _chest(id: String) -> Control:
 	return chest
 
 
-func _purse(parent: Control, row: Dictionary, top: int, bottom: int) -> void:
-	ShopSkin.place(parent, _amounts(row), 10, top, -10, bottom, Rect2(0, 1, 1, 0))
-
-
-func _amounts(row: Dictionary) -> HBoxContainer:
-	var line := HBoxContainer.new()
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 7)
-	for group: String in ["gems", "coins"]:
-		var amount := _gem_total(row) if group == "gems" else int(row["coins"])
-		if amount <= 0:
-			continue
-		if line.get_child_count() > 0:
-			var gap := Control.new()
-			gap.custom_minimum_size.x = 7
-			line.add_child(gap)
-		var token := IconView.create("gem" if group == "gems" else "coin", 28, Color.WHITE, false)
-		token.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(token)
-		var label := ShopSkin.text(grouped(amount), 23, IVORY)
-		label.clip_text = false
-		line.add_child(label)
+func _purse(parent: Control, row: Dictionary, above: int, below: int) -> Control:
+	var line := _amounts(row)
+	ShopSkin.place(parent, line, 10, above, -10, below, Rect2(0, 1, 1, 0))
 	return line
 
 
-## 대표 묶음의 전 구성과 나머지 두 상품을 한 화면에서 비교한다.
+func _amounts(row: Dictionary) -> HBoxContainer:
+	return ShopSkin.amounts({ "gem": _gem_total(row), "coin": int(row["coins"]) })
+
+
+## 용사가 든 대표 묶음의 전 구성과 나머지 두 상품을 한 화면에서 비교한다.
 func _build_packages(col: VBoxContainer) -> void:
-	var singles: Array[String] = []
+	var plain: Array[String] = []
 	for id: String in GameDB.shop_ids():
 		var row: Dictionary = GameDB.shop[id]
 		if not row["kind"] in ["vip", "package"]:
 			continue
-		if GameDB.shop_perks(row).is_empty() or GameDB.shop_items(row).is_empty():
-			singles.append(id)
+		if not GameDB.shop_items(row).any(func(pair: Array) -> bool: return str(pair[0]) == "character"):
+			plain.append(id)
 			continue
 		var hero := _banner(col, id, 320)
 		var title := ShopSkin.text(title_of(id), 46, GOLD)
@@ -614,61 +632,43 @@ func _build_packages(col: VBoxContainer) -> void:
 		var goods := _amounts(row)
 		goods.alignment = BoxContainer.ALIGNMENT_BEGIN
 		list.add_child(goods)
-		var rule := ShopSkin.panel(Color("efbf7d60"), Color.TRANSPARENT, 0, 0)
-		rule.custom_minimum_size.y = 1
-		list.add_child(rule)
-		_benefits(list, row)
+		if not GameDB.shop_perks(row).is_empty():
+			var rule := ShopSkin.panel(Color("efbf7d60"), Color.TRANSPARENT, 0, 0)
+			rule.custom_minimum_size.y = 1
+			list.add_child(rule)
+			_benefits(list, row)
 		var buy := _buy(id)
 		ShopSkin.place(hero, buy, 23, -94, 325, -17, Rect2(0, 1, 0, 0))
-		hero.resized.connect(_fit_package.bind(hero, title, list, buy))
-		_fit_package(hero, title, list, buy)
-	var grid := _grid(col, 2, 0.94)
-	for id: String in singles:
+		offers.append({ "card": hero, "title": title, "list": list, "buy": buy })
+		hero.resized.connect(Layout.fit_package.bind(self, offers[-1]))
+		Layout.fit_package(self, offers[-1])
+	splits["packages"] = Layout.Split.new(col, Layout.cards(offers))
+	single_grid = _grid(col, 2, 0.94)
+	for id: String in plain:
 		var row: Dictionary = GameDB.shop[id]
 		var tone: Color = row["color"]
 		var card := Display.create(id, 290, tone)
-		grid.add_child(card)
+		single_grid.add_child(card)
 		_limit(card, id)
 		var art := ShopArt.create(id, tone)
 		ShopSkin.place(card, art, 8, 47, -8, -195)
 		var name_tag := _caption(card, title_of(id), 32, tone.lightened(0.57), -200, -158, 18)
-		card.resized.connect(_fit_single.bind(card, name_tag, art))
-		_fit_single(card, name_tag, art)
+		var rows: Array[Control] = []
 		if not GameDB.shop_perks(row).is_empty():
 			var items := VBoxContainer.new()
 			items.alignment = BoxContainer.ALIGNMENT_CENTER
 			items.add_theme_constant_override("separation", 6)
 			ShopSkin.place(card, items, 20, -157, -20, -88, Rect2(0, 1, 1, 0))
 			_benefits(items, row, true)
+			rows.append(items)
 		else:
-			_purse(card, row, -156, -124)
-			_caption(card, T.t("shop.item", [_item_names(row)]), 22, IVORY, -123, -88)
-		ShopSkin.place(card, _buy(id), 20, -81, -20, -12, Rect2(0, 1, 1, 0))
-
-
-## 작은 칸에서는 긴 계정 제한 표식과 그림을 좌우로 나눈다.
-func _fit_single(card: Control, title: Label, art: ShopArt) -> void:
-	var compact := card.size.y < 355
-	art.offset_left = card.size.x - 116.0 if compact else 8.0
-	art.offset_right = -14 if compact else -8
-	art.offset_top = 12 if compact else 47
-	art.offset_bottom = -170 if compact else -195
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if compact else HORIZONTAL_ALIGNMENT_CENTER
-	title.offset_right = -122 if compact else -18
-	title.offset_top = -card.size.y + 48.0 if compact else -200.0
-	title.offset_bottom = -170 if compact else -158
-
-
-func _fit_package(card: Control, title: Label, list: VBoxContainer, buy: Button) -> void:
-	var tight := card.size.y < 376
-	title.offset_top = 44 if tight else 51
-	title.offset_bottom = 92 if tight else 114
-	ShopSkin.fit_now(title, 38 if tight else 46)
-	list.add_theme_constant_override("separation", 4 if tight else 8)
-	list.offset_top = 92 if tight else 114
-	list.offset_bottom = -86 if tight else -104
-	buy.offset_top = -82 if tight else -94
-	buy.offset_bottom = -12 if tight else -17
+			rows.append(_purse(card, row, -156, -124))
+			rows.append(_caption(card, T.t("shop.item", [_item_names(row)]), 22, IVORY, -123, -88))
+		var buy := _buy(id)
+		ShopSkin.place(card, buy, 20, -81, -20, -12, Rect2(0, 1, 1, 0))
+		singles.append({ "card": card, "title": name_tag, "art": art, "rows": rows, "buy": buy })
+		card.resized.connect(Layout.fit_single.bind(self, singles[-1]))
+		Layout.fit_single(self, singles[-1])
 
 
 func _benefits(list: VBoxContainer, row: Dictionary, centered := false) -> void:
@@ -690,27 +690,27 @@ func _benefits(list: VBoxContainer, row: Dictionary, centered := false) -> void:
 
 
 func _build_currency(col: VBoxContainer) -> void:
-	var top := ShopSkin.header(T.t("shop.head.gems"))
-	if _test_store():
-		var test := ShopSkin.text(T.t("shop.test_price"), 20, ShopSkin.MINT)
+	var head_gems := ShopSkin.header(T.t("shop.earn.head" if Edition.steam else "shop.head.gems"))
+	if Edition.steam or _test_store():
+		var test := ShopSkin.text(T.t("shop.earn.sub" if Edition.steam else "shop.test_price"), 20, ShopSkin.MINT)
 		test.clip_text = false
-		top.add_child(test)
-	col.add_child(top)
+		head_gems.add_child(test)
+	col.add_child(head_gems)
 	_jump = LobbyButton.new()
 	_jump.display(LobbyButton.Face.ENHANCE, T.t("shop.head.coins"))
 	_jump.custom_minimum_size = Vector2(248 if Profile.language() == "en" else 174, 52)
 	_jump.pressed.connect(_scroll_currency.bind("coin"))
-	top.add_child(_jump)
+	head_gems.add_child(_jump)
 	_currency_scroll.resized.connect(_fit_currency)
 	_fit_currency()
 	var grid := _grid(col, 3, 2.0)
-	var coins: Array[String] = []
+	var exchange: Array[String] = []
 	for id: String in GameDB.shop_ids():
 		var row: Dictionary = GameDB.shop[id]
 		if row["kind"] != "currency":
 			continue
 		if int(row["coins"]) > 0:
-			coins.append(id)
+			exchange.append(id)
 			continue
 		var tier := grid.get_child_count()
 		_tiers[id] = tier
@@ -721,6 +721,8 @@ func _build_currency(col: VBoxContainer) -> void:
 		if int(row["bonus"]) > 0:
 			_caption(gem, T.t("shop.included", [grouped(int(row["bonus"]))]), 19, ShopSkin.MINT, -107, -78)
 		ShopSkin.place(gem, _buy(id), 9, -77, -9, -10, Rect2(0, 1, 1, 0))
+	var lead: Array[Control] = [head_gems, GemSources.instead(grid, self) if Edition.steam else grid]
+	splits["currency"] = Layout.Split.new(col, lead)
 	var head := ShopSkin.header(T.t("shop.head.coins"))
 	_balance = ShopSkin.text("", 21, Color("97deff"))
 	_balance.clip_text = false
@@ -731,31 +733,40 @@ func _build_currency(col: VBoxContainer) -> void:
 	counter.add_theme_constant_override("separation", 5)
 	_coin_group = counter
 	col.add_child(counter)
-	for id: String in coins:
+	for id: String in exchange:
 		var tier := counter.get_child_count()
 		_tiers[id] = tier
 		var offer := Display.create("coins", 83, GOLD)
 		counter.add_child(offer)
-		ShopSkin.place(offer, ShopArt.create("coins", GOLD, tier), 4, 1, 155, -1, Rect2(0, 0, 0, 1))
+		var art := ShopArt.create("coins", GOLD, tier)
+		ShopSkin.place(offer, art, 4, 1, 155, -1, Rect2(0, 0, 0, 1))
 		var amount := ShopSkin.text(title_of(id), 27, GOLD)
 		ShopSkin.fit(amount, 27)
 		ShopSkin.place(offer, amount, 165, 0, -258, 0)
-		ShopSkin.place(offer, _buy(id), -236, -33, -12, 33, Rect2(1, 0.5, 0, 0))
+		var buy := _buy(id)
+		ShopSkin.place(offer, buy, -236, -33, -12, 33, Rect2(1, 0.5, 0, 0))
+		coins.append({ "card": offer, "art": art, "amount": amount, "buy": buy })
 
 
 func _fit_currency() -> void:
-	_jump.visible = _currency_scroll.size.y < 881
+	_jump.visible = not wide and _currency_scroll.size.y < 881
 
 
 ## 로비의 고정 메뉴도 덮는다. 독립적으로 생성한 상점은 자체 영역에서 확인한다.
-func mount_review(host: Control, safe: Dictionary) -> void:
+func mount_review(host: Control, margins: Dictionary) -> void:
 	_confirm.reparent(host, false)
 	_confirm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_center.offset_top = safe.top
-	_center.offset_bottom = -safe.bottom
-	_center.offset_left = safe.left
-	_center.offset_right = -safe.right
-	_dialog.safe_height = safe.top + safe.bottom
+	safe = margins
+	mounted = true
+	_confirm.resized.connect(_refit_review)
+	Layout.fit_review(self)
+
+
+## 가로 폰은 화면을 돌리면 노치가 옆으로 온다 → 안전 영역을 다시 잰다
+func _refit_review() -> void:
+	if is_inside_tree():
+		safe = SafeArea.margins(get_viewport())
+		Layout.fit_review(self)
 
 
 func _build_confirm() -> ColorRect:

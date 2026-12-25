@@ -8,6 +8,7 @@ before(async () => { h = await harness(); });
 after(async () => { await h.close(); });
 const base = { mode: "boss", raid_id: "bell_warden", difficulty: "normal" };
 const version = () => Number((h.data.balance.boss as Record<string, number>).rules_version);
+const fullHp = () => ((h.data.balance.boss as Record<string, unknown>).shell_hp as number[]).reduce((a, b) => a + b, 0);
 const rounds = [
 	{ pads_ms: [4400], success: true, broken: true },
 	{ pads_ms: [36000], success: true, broken: true },
@@ -139,7 +140,8 @@ test("별·무한·일일·이벤트·공개 순위 분리, 동시 승리와 중
 	const boards = (await h.db.query<{ board: string; score: number; tiebreak: number }>("SELECT board, score, tiebreak FROM rankings WHERE player_id = $1 ORDER BY board", [playerId])).rows;
 	assert.deepEqual(boards.map((r) => [r.board.split(":").slice(0, 4).join(":"), Number(r.score), Number(r.tiebreak)]),
 		[[`boss:bell_warden:normal:${version()}`, -80000, 0.9], [`boss:bell_warden:normal:${version()}`, -80000, 0.9]]);
-	assert.equal((await h.db.query("SELECT * FROM ledger WHERE player_id = $1 AND reason LIKE 'raid_%'", [playerId])).rows.length, 2);
+	assert.equal((await h.db.query("SELECT * FROM ledger WHERE player_id = $1 AND reason IN ('raid_first', 'raid_daily')", [playerId])).rows.length, 2);
+	assert.equal((await h.db.query("SELECT * FROM ledger WHERE player_id = $1 AND reason = 'raid_clear'", [playerId])).rows.length, 3, "네 번 이겨도 하루 세 번까지");
 });
 
 test("자정과 패치를 걸치면 입장일·입장 버전·당시 금액을 적용, 다음 날만 다시 지급", async () => {
@@ -169,7 +171,7 @@ test("포기·패배 무보상, 24시간 뒤 미정산 거절, 정산된 판은 
 	const { token } = await unlocked();
 	const lost = await run(token);
 	const quit = await report(token, lost, { elapsed_ms: 3200, rounds: [], attempts: 0, echoes: 0,
-		kills: 0, phase: 1, boss_hp: 12000, victory: false, outcome: "quit" });
+		kills: 0, phase: 1, boss_hp: fullHp(), victory: false, outcome: "quit" });
 	assert.equal(quit.body.reward, 0);
 	assert.equal(quit.body.state.raid.first_won, false);
 	const defeat = await report(token, await run(token), { circle_ratio: 0, hero_ratio: 0, victory: false, outcome: "stone" });

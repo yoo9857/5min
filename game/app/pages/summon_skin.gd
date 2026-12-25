@@ -152,7 +152,7 @@ static func results(c: Control, pool: String, items: Array[Dictionary], top: flo
 	for item: Dictionary in items:
 		var rarity := str(item["rarity"])
 		count[rarity] = int(count.get(rarity, 0)) + 1
-	var mid := Vector2(c.size.x * 0.5, -c.position.y + top * 0.595 - 26)
+	var mid := Vector2(c.size.x * 0.5, minf(top * 0.595 - 26, top - 101) - c.position.y)
 	var title := T.t("gacha.result.heading", [T.t("gacha.title." + pool), items.size()])
 	var px := 40
 	var w := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

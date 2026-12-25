@@ -6,10 +6,18 @@ import { itemExists, shopItems, shopTickets, type GameData, type Row } from "./g
 
 export type Nested = Record<string, Record<string, number>>;
 
+export interface Wallet {
+	coins: number;
+	gems: number;
+	/** 용의 발톱 · 용의 비늘 (잿불룡) */
+	claws: number;
+	scales: number;
+}
+
 export interface PlayerState {
-	wallet: { coins: number; gems: number };
+	wallet: Wallet;
 	gacha: { owned: Nested; pity: Record<string, number>; free: Record<string, string>; tickets: Record<string, number> };
-	enhance: { levels: Nested; spent: Nested };
+	enhance: { levels: Nested; spent: Nested; aura: Nested };
 	story: { stars: Record<string, number>; chests: Record<string, number[]> };
 	shop: { bought: Record<string, number>; perks: string[] };
 	attendance: { count: number; last_day: string };
@@ -23,7 +31,7 @@ export interface PlayerState {
 	day: string;
 	mail_unclaimed: number;
 	endless: { best_sec: number; best_ring: number; plays: number };
-	raid: { first_won: boolean; daily_day: string; records: Record<string, { best_ms: number; best_ratio: number; plays: number; wins: number; kills: number }> };
+	raid: { first_won: boolean; daily_day: string; clears: Record<string, number>; records: Record<string, { best_ms: number; best_ratio: number; plays: number; wins: number; kills: number }> };
 }
 
 export async function createPlayer(q: Queryable, country: string): Promise<string> {
@@ -41,19 +49,21 @@ export async function lockPlayer(q: Queryable, playerId: string): Promise<void> 
 }
 
 /** 지갑을 바꾸고 장부에 남긴다. 모자라면 아무것도 안 바꾸고 short */
-export async function addCurrency(q: Queryable, playerId: string, coins: number, gems: number, reason: string, ref = ""): Promise<void> {
-	if (coins === 0 && gems === 0) return;
+export async function addCurrency(q: Queryable, playerId: string, coins: number, gems: number, reason: string, ref = "", dragon: { claws?: number; scales?: number } = {}): Promise<void> {
+	const { claws = 0, scales = 0 } = dragon;
+	if (coins === 0 && gems === 0 && claws === 0 && scales === 0) return;
 	const { rows } = await q.query(
-		"UPDATE wallets SET coins = coins + $2, gems = gems + $3, updated_at = now() WHERE player_id = $1 AND coins + $2 >= 0 AND gems + $3 >= 0 RETURNING coins",
-		[playerId, coins, gems],
+		`UPDATE wallets SET coins = coins + $2, gems = gems + $3, claws = claws + $4, scales = scales + $5, updated_at = now()
+		 WHERE player_id = $1 AND coins + $2 >= 0 AND gems + $3 >= 0 AND claws + $4 >= 0 AND scales + $5 >= 0 RETURNING coins`,
+		[playerId, coins, gems, claws, scales],
 	);
 	if (rows.length === 0) throw new ApiError(409, "short");
-	await q.query("INSERT INTO ledger (player_id, coins, gems, reason, ref) VALUES ($1, $2, $3, $4, $5)", [playerId, coins, gems, reason, ref]);
+	await q.query("INSERT INTO ledger (player_id, coins, gems, reason, ref, claws, scales) VALUES ($1, $2, $3, $4, $5, $6, $7)", [playerId, coins, gems, reason, ref, claws, scales]);
 }
 
-export async function wallet(q: Queryable, playerId: string): Promise<{ coins: number; gems: number }> {
-	const { rows } = await q.query<{ coins: number; gems: number }>("SELECT coins, gems FROM wallets WHERE player_id = $1", [playerId]);
-	return rows[0] ?? { coins: 0, gems: 0 };
+export async function wallet(q: Queryable, playerId: string): Promise<Wallet> {
+	const { rows } = await q.query<Wallet>("SELECT coins, gems, claws, scales FROM wallets WHERE player_id = $1", [playerId]);
+	return rows[0] ?? { coins: 0, gems: 0, claws: 0, scales: 0 };
 }
 
 /** 하나 얻는다 → 얻은 뒤의 수 */
@@ -66,12 +76,12 @@ export async function gain(q: Queryable, playerId: string, pool: string, item: s
 	return Number(rows[0].count);
 }
 
-export async function inventoryRow(q: Queryable, playerId: string, pool: string, item: string): Promise<{ count: number; level: number; spent_dupes: number }> {
-	const { rows } = await q.query<{ count: number; level: number; spent_dupes: number }>(
-		"SELECT count, level, spent_dupes FROM inventory WHERE player_id = $1 AND pool = $2 AND item = $3",
+export async function inventoryRow(q: Queryable, playerId: string, pool: string, item: string): Promise<{ count: number; level: number; spent_dupes: number; aura: number }> {
+	const { rows } = await q.query<{ count: number; level: number; spent_dupes: number; aura: number }>(
+		"SELECT count, level, spent_dupes, aura FROM inventory WHERE player_id = $1 AND pool = $2 AND item = $3",
 		[playerId, pool, item],
 	);
-	return rows[0] ?? { count: 0, level: 0, spent_dupes: 0 };
+	return rows[0] ?? { count: 0, level: 0, spent_dupes: 0, aura: 0 };
 }
 
 export async function gachaRow(q: Queryable, playerId: string, pool: string): Promise<{ pity: number; free_day: string; tickets: number }> {
@@ -102,7 +112,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 	const state: PlayerState = {
 		wallet: await wallet(q, playerId),
 		gacha: { owned: {}, pity: {}, free: {}, tickets: {} },
-		enhance: { levels: {}, spent: {} },
+		enhance: { levels: {}, spent: {}, aura: {} },
 		story: { stars: {}, chests: {} },
 		shop: { bought: {}, perks: [] },
 		attendance: { count: 0, last_day: "" },
@@ -115,16 +125,17 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		day,
 		mail_unclaimed: 0,
 		endless: { best_sec: 0, best_ring: 0, plays: 0 },
-		raid: { first_won: false, daily_day: "", records: {} },
+		raid: { first_won: false, daily_day: "", clears: {}, records: {} },
 	};
-	const inv = await q.query<{ pool: string; item: string; count: number; level: number; spent_dupes: number }>(
-		"SELECT pool, item, count, level, spent_dupes FROM inventory WHERE player_id = $1 ORDER BY pool, item",
+	const inv = await q.query<{ pool: string; item: string; count: number; level: number; spent_dupes: number; aura: number }>(
+		"SELECT pool, item, count, level, spent_dupes, aura FROM inventory WHERE player_id = $1 ORDER BY pool, item",
 		[playerId],
 	);
 	for (const r of inv.rows) {
 		if (r.count > 0) put(state.gacha.owned, r.pool, r.item, r.count);
 		if (r.level > 0) put(state.enhance.levels, r.pool, r.item, r.level);
 		if (r.spent_dupes > 0) put(state.enhance.spent, r.pool, r.item, r.spent_dupes);
+		if (r.aura > 0) put(state.enhance.aura, r.pool, r.item, r.aura);
 	}
 	const gacha = await q.query<{ pool: string; pity: number; free_day: string; tickets: number }>(
 		"SELECT pool, pity, free_day, tickets FROM gacha_state WHERE player_id = $1",
@@ -181,6 +192,10 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		if (period === "first") state.raid.first_won = true;
 		else state.raid.daily_day = period;
 	}
+	const cleared = Number((await q.query<{ n: number }>(
+		"SELECT count(*)::int AS n FROM raid_grants WHERE player_id = $1 AND raid_id = $2 AND difficulty = $3 AND period LIKE $4", [...raid, day + "#%"],
+	)).rows[0].n);
+	if (cleared > 0) state.raid.clears[day] = cleared;
 	for (const row of (await q.query<{ rules_version: number; best_ms: number | null; best_ratio: number; plays: number; wins: number; kills: number }>(
 		"SELECT rules_version, best_ms, best_ratio, plays, wins, kills FROM raid_records WHERE player_id = $1 AND raid_id = $2 AND difficulty = $3", raid,
 	)).rows) {

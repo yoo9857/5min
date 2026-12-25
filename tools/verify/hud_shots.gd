@@ -76,7 +76,7 @@ func _ready() -> void:
 	hud.set_wireframe(HudWireframe.Mode.OFF)
 	await _gate_shots(battle)
 	Events.time_changed.emit(60.0, 300.0)
-	battle._spawner._spawn_one("golem_boss", 240.0, "south")
+	battle._spawner.call_one({ "monster": "golem_boss" }, 240.0, "south")
 	var boss := get_tree().get_nodes_in_group("monsters").back() as Monster
 	boss.set_physics_process(false)
 	boss.global_position = Vector3(4.0, battle._layout.height_at(Vector2(4, -2)), -2.0)

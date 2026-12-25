@@ -77,7 +77,7 @@ void fragment() {
 	float canopy = 1.0 - smoothstep(0.04, 0.47, uv.y);
 	float breeze = 0.63 * sin(t * 1.4 + uv.x * 3.58) + 0.37 * sin(t * 2.12 + uv.y * 9.0);
 	uv.x += 0.007 * breeze * canopy * alive;
-	vec4 src = texture(grove, tree.xy + tree.zw * clamp(uv, 0.002, 0.998), -0.4);
+	vec4 src = LINEAR4(texture(grove, tree.xy + tree.zw * clamp(uv, 0.002, 0.998), -0.4));
 	if (src.a < 0.08) { discard; }
 	vec3 base = src.rgb;
 	float luma = dot(base, vec3(0.26, 0.62, 0.12));
@@ -92,11 +92,11 @@ void fragment() {
 		float moss = smoothstep(0.013,0.08,base.g - 0.88*base.r);
 		base = mix(base * vec3(0.83,0.85,1.04),cap,max(leaf,moss));
 	}
-	vec3 sky = mix(shade.rgb, sun.rgb, 1.0 - uv.y);
+	vec3 sky = mix(LINEAR4(shade).rgb, LINEAR4(sun).rgb, 1.0 - uv.y);
 	base *= mix(vec3(1.0), sky, 0.52) * clamp(power, 0.49, 1.06);
 	// Filter the same crown onto the bark to break up the long, even highlights.
 	vec2 dap = vec2(0.51*uv.x+0.17*uv.y+0.13+0.014*breeze,0.13+0.18*uv.y);
-	float sunspot = textureLod(grove,tree.xy+tree.zw*dap,2.6).g;
+	float sunspot = LINEAR4(textureLod(grove,tree.xy+tree.zw*dap,2.6)).g;
 	float side = 1.0-smoothstep(0.27,0.83,uv.x);
 	float light = smoothstep(0.17,0.63,sunspot)*side;
 	float contact = smoothstep(0.75,1.0,uv.y);
@@ -120,7 +120,7 @@ void fragment() {
 	float rim = exp(-abs(d - 1.13)*10.0);
 	float wet = exp(-length(p)*1.16);
 	float vein = pow(max(0.0, 1.0 - abs(luma - 0.19) * 8.0), 2.0);
-	vec3 sap = mix(vec3(0.12,0.88,0.60),magic.rgb,smoothstep(0.0,0.50,1.0-health));
+	vec3 sap = mix(vec3(0.12,0.88,0.60),LINEAR4(magic).rgb,smoothstep(0.0,0.50,1.0-health));
 	float life = 0.79 + 0.21 * breath + 0.36 * charge;
 	vec3 wood = base * (1.0 - 0.92*hollow);
 	wood += vec3(1.0,0.54,0.16) * rim * (0.09+grain) * (0.4+0.34*p.y);
@@ -130,7 +130,7 @@ void fragment() {
 	// Reuse the painted aquamarine facets, compressing their tips to fit the knot.
 	vec2 facet_uv = clamp(p * vec2(0.43,0.49), vec2(-0.47), vec2(0.47));
 	facet_uv.x *= 1.0 - 1.12*abs(facet_uv.y);
-	vec3 mineral = texture(grove, crystal.xy + (0.5+facet_uv)*crystal.zw, -0.33).rgb;
+	vec3 mineral = LINEAR4(texture(grove, crystal.xy + (0.5+facet_uv)*crystal.zw, -0.33)).rgb;
 	float v = dot(mineral, vec3(0.19,0.64,0.17));
 	vec3 facets = mix(mineral, sap * (0.08 + 1.45*v), smoothstep(0.0,0.33,1.0-health));
 	float depth = 1.0 - smoothstep(0.07,0.99,d);
@@ -158,4 +158,5 @@ void fragment() {
 #else
 	ALPHA = cover;
 #endif
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

@@ -250,6 +250,8 @@ static func item_name(pool: String, item: String) -> String:
 			return T.data("class", item, "name", str((GameDB.classes.get(item, {}) as Dictionary).get("name", item)))
 		"weapon":
 			return T.data("weapon", item, "name", str((GameDB.weapons.get(item, {}) as Dictionary).get("name", item)))
+		HeroWings.POOL:
+			return HeroWings.title(item)
 	return T.data("part", item, "name", str((GameDB.tower_parts.get(item, {}) as Dictionary).get("name", item)))
 
 
@@ -260,6 +262,8 @@ static func item_texture(pool: String, item: String) -> Texture2D:
 			return HeroLook.portrait(item)
 		"weapon":
 			return WeaponArt.of(item)
+		HeroWings.POOL:
+			return load("res://art/ui/icons/wings.png")
 	return TowerArt.texture(TowerArt.art_id(item))
 
 
@@ -272,4 +276,6 @@ static func item_exists(pool: String, item: String) -> bool:
 			return GameDB.weapons.has(item)
 		"part":
 			return GameDB.tower_parts.has(item)
+		HeroWings.POOL:
+			return GameDB.wings.has(item)
 	return false

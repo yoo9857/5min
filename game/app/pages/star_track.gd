@@ -24,6 +24,12 @@ const DONE_TINT := Color(0.72, 0.72, 0.78)
 const LOCK_TINT := Color(0.86, 0.86, 0.9)
 
 var chapter_id := ""
+## 판 안에 놓일 때의 여백: x = 좌우, y = 아래 (battle_layout)
+var pad := Vector2.ZERO:
+	set(value):
+		pad = value
+		if _count != null:
+			refresh()
 var _count: Label
 var _buttons: Array[Button] = []
 var _t := 0.0
@@ -70,7 +76,7 @@ func chest_state(index: int) -> String:
 
 ## 막대의 왼쪽 끝 · 오른쪽 끝 x, 가운데 y
 func bar_span() -> Vector3:
-	return Vector3(STAR + COUNT_WIDTH + 8.0, size.x - CHEST_END_PAD, size.y * 0.5)
+	return Vector3(pad.x + STAR + COUNT_WIDTH + 8.0, size.x - CHEST_END_PAD - pad.x, (size.y - pad.y) * 0.5)
 
 
 ## 상자가 놓이는 자리 (막대 위, 기준 별 수 ÷ 전체)
@@ -83,8 +89,8 @@ func chest_at(index: int) -> Vector2:
 func refresh() -> void:
 	modulate.a = 1.0 if chapter_id != "" and Profile.chapter_open(chapter_id) and total() > 0 else 0.0
 	_count.text = "%d / %d" % [Profile.total_stars(chapter_id), total()]
-	_count.position = Vector2(STAR + 6.0, 0.0)
-	_count.size = Vector2(COUNT_WIDTH, size.y)
+	_count.position = Vector2(pad.x + STAR + 6.0, 0.0)
+	_count.size = Vector2(COUNT_WIDTH, size.y - pad.y)
 	for i: int in _buttons.size():
 		var at := chest_at(i)
 		_buttons[i].position = at - Vector2(CHEST, CHEST) * 0.5
@@ -105,15 +111,23 @@ func _claim(index: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
+	if is_visible_in_tree() and _bouncing():
 		_t = fmod(_t + delta, BOUNCE_SEC)
 		queue_redraw()
+
+
+## 받을 상자가 있을 때만 튀어 오른다 (없으면 가만히 있는 그림이라 다시 그리지 않는다)
+func _bouncing() -> bool:
+	for i: int in chests().size():
+		if chest_state(i) == "ready":
+			return true
+	return false
 
 
 func _draw() -> void:
 	var span := bar_span()
 	var star := StoryArt.tex("star_on")
-	var star_box := Rect2(Vector2(0, span.z - STAR * 0.5), Vector2(STAR, STAR))
+	var star_box := Rect2(Vector2(pad.x, span.z - STAR * 0.5), Vector2(STAR, STAR))
 	if star != null:
 		draw_texture_rect(star, star_box, false)
 	else:

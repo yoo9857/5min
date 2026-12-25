@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwuaqbvyiyo2c"
-path="res://.godot/imported/mage.jpg-f3dc1e324e61c934e4f92b5681ec421e.ctex"
+path.bptc="res://.godot/imported/mage.jpg-f3dc1e324e61c934e4f92b5681ec421e.bptc.ctex"
+path.astc="res://.godot/imported/mage.jpg-f3dc1e324e61c934e4f92b5681ec421e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/cards/mage.jpg"
-dest_files=["res://.godot/imported/mage.jpg-f3dc1e324e61c934e4f92b5681ec421e.ctex"]
+dest_files=["res://.godot/imported/mage.jpg-f3dc1e324e61c934e4f92b5681ec421e.bptc.ctex", "res://.godot/imported/mage.jpg-f3dc1e324e61c934e4f92b5681ec421e.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

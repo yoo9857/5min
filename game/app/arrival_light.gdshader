@@ -8,6 +8,7 @@ uniform vec4 picture;
 uniform vec2 focus;
 uniform vec2 badge;
 uniform vec4 hue : source_color;
+uniform bool wide;
 varying vec4 radiance;
 varying vec3 form;
 const vec3 AMBER = vec3(1.,.56,.18);
@@ -21,10 +22,14 @@ vec2 at(vec2 uv) {
 	return picture.xy+picture.zw*uv;
 }
 
+vec2 spot(vec2 tall, vec2 broad) {
+	return at(wide ? broad : tall);
+}
+
 // The filaments share two tangents at the sword tip and settle in the dial.
 vec2 ribbon(float t,float index) {
-	vec2 hilt = at(vec2(.557,.516));
-	vec2 tip = at(vec2(.916,.68));
+	vec2 hilt = spot(vec2(.557,.516),vec2(.672,.838));
+	vec2 tip = spot(vec2(.916,.68),vec2(.824,.985));
 	vec2 start = mix(screen*.5,hilt,smoothstep(.0,.16,t));
 	vec2 f = normalize(tip-hilt);
 	vec2 n = vec2(-f.y,f.x);
@@ -91,13 +96,13 @@ void vertex(){
 			float pulse = .61+.35*sin(t+k*1.37);
 			float size = 60.;
 			light = AMBER;
-			if(k<4.5) { pos = at(vec2(.086,.455)); light = ICE; }
-			else if(k<5.5) { pos = at(vec2(.694,.115)); light = ICE; }
-			else if(k<6.5) { pos = at(vec2(.18,.124)); size = 83.; }
-			else if(k<7.5) { pos = at(vec2(.972,.238)); }
-			else if(k<8.5) { pos = at(vec2(.517,.409)); size = 36.; }
-			else if(k<9.5) { pos = at(vec2(.50,.024)); size = 78.; }
-			else if(k<10.5) { pos = at(vec2(.92,.69)); size = 57.; light = ICE; }
+			if(k<4.5) { pos = spot(vec2(.086,.455),vec2(.353,.62)); light = ICE; }
+			else if(k<5.5) { pos = spot(vec2(.694,.115),vec2(.797,.245)); light = ICE; }
+			else if(k<6.5) { pos = spot(vec2(.18,.124),vec2(.503,.275)); size = 83.; }
+			else if(k<7.5) { pos = spot(vec2(.972,.238),vec2(.955,.415)); }
+			else if(k<8.5) { pos = spot(vec2(.517,.409),vec2(.7,.683)); size = 36.; }
+			else if(k<9.5) { pos = spot(vec2(.50,.024),vec2(.728,.06)); size = 78.; }
+			else if(k<10.5) { pos = spot(vec2(.92,.69),vec2(.44,.93)); size = 57.; light = ICE; }
 			else { pos = badge; size = 124.; pulse = .11+.45*exp(-abs(launch-1.18)*9.); }
 			alpha = pulse*smoothstep(.25,.65,clock);
 			halo = 1.;

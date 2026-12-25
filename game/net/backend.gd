@@ -21,12 +21,23 @@ const ERR_LOCKED := "locked"
 const ERR_CLOSED := "closed"
 ## 닉네임에 쓸 수 없는 말 (balance.json nickname, 서버가 정한다)
 const ERR_NICKNAME_BANNED := "nickname_banned"
+## 화면에 보인 확률 · 가격이 서버와 다르다 (표가 바뀌었다) → LiveFeed 가 새 표를 받아 갈아 끼운다
+const ERR_DATA := "data_outdated"
+## 서버가 문을 닫은 까닭 (gate.kind, server/src/gate.ts)
+const GATE_MAINTENANCE := "maintenance"
+const GATE_UPDATE := "update"
 
 ## 요청이 하나라도 끝나지 않았으면 true (화면이 단추를 잠그고 "처리 중" 을 보인다)
 signal busy_changed(on: bool)
 ## 이 기기의 계정이 서버에서 사라졌다 (다른 기기가 인계 코드로 가져갔거나 지워졌다) → 기기 세이브는 새 게스트로 비웠다. 로비가 새로 열고 안내한다
 signal account_lost
+## 서버가 문을 닫았거나(점검 · 옛 버전) 다시 열었다 → gate
+signal gate_changed
 
+## 문: {} = 열림 / { kind: GATE_*, until: 예상 끝 유닉스 초 (모르면 0) }. 막힌 요청은 끊김(offline)으로 끝나서 밀린 것들이 그대로 남는다
+var gate := {}
+## 소식 · 데이터 패치 (http 모드에서만, 아니면 null)
+var live: LiveFeed
 var _impl: Object
 var _mode := ""
 var _pending := 0
@@ -60,10 +71,14 @@ static func server_arg(args: PackedStringArray) -> String:
 func use_mode(mode_id: String, url: String = "", session_path: String = "") -> void:
 	if _impl is Node:
 		(_impl as Node).queue_free()
+	if live != null:
+		live.queue_free()
+		live = null
 	_delayed.clear()
 	_pending = 0
 	_raid_starting = false
 	_raid_reporting = 0
+	set_gate({})
 	_mode = MODE_HTTP if mode_id == MODE_HTTP else MODE_LOCAL
 	if _mode == MODE_HTTP:
 		var http := HttpBackend.new()
@@ -72,9 +87,18 @@ func use_mode(mode_id: String, url: String = "", session_path: String = "") -> v
 			http.session_path = session_path
 		add_child(http)
 		_impl = http
+		live = LiveFeed.new()
+		live.base_url = url
+		add_child(live)
 	else:
 		_impl = LocalBackend.new()
 	GameLog.info(TAG, "처리 방식: %s %s" % [_mode, url if _mode == MODE_HTTP else ""])
+
+
+func set_gate(next: Dictionary) -> void:
+	if gate != next:
+		gate = next
+		gate_changed.emit()
 
 
 func mode() -> String:
@@ -107,6 +131,11 @@ func buy(item_id: String, done: Callable) -> void:
 ## 강화 한 단계 → { ok, error, level }
 func enhance(pool: String, item: String, done: Callable) -> void:
 	_run("enhance", [pool, item], done)
+
+
+## 오로라 한 단계 → { ok, error, step }
+func raise_aura(pool: String, item: String, done: Callable) -> void:
+	_run("raise_aura", [pool, item], done)
 
 
 ## 전투 시작을 알린다 (http: 서버가 시작 시각을 적어 두고 보고 때 확인). 기다리지 않는다.

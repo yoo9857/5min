@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform vec4 magic : source_color = vec4(0.35, 0.9, 1.0, 1.0);
 uniform float health = 1.0;
@@ -32,7 +33,7 @@ void fragment() {
 	float strength = abs(impact);
 	float aa = clamp(fwidth(radius)*0.65,0.0015,0.008);
 	vec3 hit = impact > 0.0 ? vec3(1.4,0.11,0.04) : vec3(0.13,1.4,0.42);
-	vec3 tint = mix(magic.rgb,hit,strength);
+	vec3 tint = mix(LINEAR4(magic).rgb,hit,strength);
 	float phase = 0.5 + 0.5 * cos(4.0*angle - 1.64*t);
 	float rim = abs(radius-0.838);
 	float edge = 1.0-smoothstep(0.001,0.004+aa,rim);
@@ -86,4 +87,5 @@ void fragment() {
 	alpha += (0.32*pulse+0.51*wave)*(0.30+0.70*phase*phase);
 	ALBEDO = col;
 	ALPHA = clamp(alpha,0.0,1.0)*(1.0-smoothstep(0.94,1.0,radius));
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

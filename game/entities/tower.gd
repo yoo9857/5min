@@ -14,13 +14,17 @@ const RUNE_ORBIT := 0.6
 const RUNE_HEIGHT := 2.1
 const SPRITE_PREFIX := "tower_"
 const RUNE_SPIN := 1.6
-const HIT_SEC := 0.12
-const BURST_SEC := 0.25
-const SHOT_FX := preload("res://game/entities/tower_shot.gdshader")
 const GROUND := preload("res://game/entities/tower_ground.gd")
 const SHOT_FROM_RATIO := 0.78
 const HIT_HEIGHT_RATIO := 0.46
-const HEAL_PULSE_SEC := 0.4
+## 광선이 다 달아오를 때까지 같은 적을 때리는 수 (그림의 굵기만)
+const HEAT_HITS := 8.0
+## 번지는 광선이 둘레를 태우는 그림: 이만큼 때릴 때마다 한 번 (피해는 때릴 때마다)
+const SEAR_EVERY := 4
+## 연쇄로 곁가지 치는 광선의 달아오른 정도
+const SIDE_HEAT := 0.15
+## 속성이 있는 타워에 쓰러진 마물의 모습 (monster_fate.gd). 없는 속성은 여느 때처럼 튕겨 나간다
+const FATES := { "laser": &"burn", "fire": &"burn", "frost": &"freeze", "storm": &"shock", "shade": &"void", "sun": &"sun" }
 
 var tower_id: String = ""
 var stats: Dictionary = {}
@@ -30,10 +34,15 @@ var _color := Color.ORANGE
 var _aura: BuildGhost
 var _coverage_left := 0.0
 var _comparing := false
-var _hits: Array[MeshInstance3D] = []
-var _hit_t: float = 0.0
-var _bursts: Array[MeshInstance3D] = []
-var _burst_t: float = 0.0
+## 공격의 모습 (tower_fx.json looks): 기본 타워는 제 이름, 조립 타워는 몸체의 속성. 무기 = 날아가는 꼴
+var _look := ""
+var _weapon := ""
+var _fate := &""
+## 상성 (Affinity): 타워의 속성 · 때리는 방식
+var _element := ""
+var _strike := ""
+## 조립 타워의 탄이 이미 떠났다 (닿는 순간은 _cd 가 정한다)
+var _launched := false
 var _runes: Array[MeshInstance3D] = []
 var _rune_pivot: Node3D
 var _rng := RandomNumberGenerator.new()
@@ -53,6 +62,8 @@ var _fire_fx: TowerFireFx
 func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null, canopy := Vector4.ZERO) -> void:
 	var behind_tree := canopy.w > 0.0
 	tower_id = def.get("id", "")
+	_element = str(def.get("element", ""))
+	_strike = Affinity.tower_strike(def)
 	add_to_group("towers")
 	_color = Visuals.parse_color(def.get("color"), Color.ORANGE)
 	var height := float(GameDB.bal("visual.tower_height", RUNE_HEIGHT))
@@ -62,7 +73,7 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null, canop
 		_craft = TowerArt.new()
 		add_child(_craft)
 		_craft.pull = float(GameDB.bal("visual.billboard_pull", 0.0))
-		_craft.build(def["parts"], height, behind_tree)
+		_craft.build(def["parts"], height, canopy)
 		_craft.play_build()
 		art = _craft
 	if art == null:
@@ -84,10 +95,16 @@ func setup(def: Dictionary, p_stats: Dictionary, layout: MapLayout = null, canop
 	add_child(_rune_pivot)
 	_rng.randomize()
 	_pull = float(GameDB.bal("visual.billboard_pull", 0.0))
+	_look = _fx_kind(p_stats)
+	if def.get("parts") is Dictionary:
+		var parts: Dictionary = def["parts"]
+		_look = str((GameDB.tower_parts.get(str(parts.get("body", "")), {}) as Dictionary).get("look", _look))
+		_weapon = str(parts.get("weapon", ""))
+	_fate = FATES.get(_look, &"")
 	if _craft == null and _sprite != null:
 		_fire_fx = TowerFireFx.new()
 		add_child(_fire_fx)
-		_fire_fx.setup(_fx_kind(p_stats), _sprite, _top, _pull, layout, canopy)
+		_fire_fx.setup(_look, _sprite, _top, _pull, canopy)
 	if layout != null:
 		_aura = BuildGhost.new()
 		add_child(_aura)
@@ -118,18 +135,18 @@ func rehearse(at: Vector3, target: Node3D) -> void:
 	_fire_sprite()
 	if _fire_fx != null:
 		_fire_fx.set_charge(1.0)
-		if _fire_fx.uses_custom_pulse():
+		if attack in ["slow", "heal"]:
 			_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
 			_fire_fx.mark_target(target)
 		if _fire_fx.uses_custom_shot():
 			_fire_fx.fire(0, at, 0.5, splash, true)
 		if attack == "beam":
 			_fire_fx.pulse_beam(1)
-	if _fire_fx == null or not _fire_fx.uses_custom_shot():
-		if float(stats.get("damage", 0.0)) > 0.0 and not _hits.is_empty():
-			_show_hit(0, at, 0.5, true)
-		if not _bursts.is_empty():
-			_show_burst(0, at, maxf(splash, 1.0))
+	if attack == "beam":
+		Events.tower_shone.emit(_ray_key(0), _look, _weapon, _muzzle(), at, null, 0.5, 1.0)
+	elif _craft != null:
+		Events.tower_fired.emit(_look, _weapon, _muzzle(), at, null, 0.5, 0.05)
+		Events.tower_struck.emit(_look, _weapon, _muzzle(), at, 0.5, maxf(splash, 1.0), true)
 
 
 ## 보급 카드를 고를 때마다 battle 이 새 능력치로 다시 부른다 (사거리 원·룬 구슬·타격 표시 수도 따라 바뀜).
@@ -142,15 +159,6 @@ func apply_stats(p_stats: Dictionary) -> void:
 	var count := 1 + int(stats.get("extra_targets", 0))
 	if _fire_fx != null and _fire_fx.uses_custom_shot():
 		_fire_fx.ensure_slots(count)
-		if float(stats.get("splash", 0.0)) > 0.0 and tower_id != "cannon":
-			_resize_pool(_bursts, count, true)
-	else:
-		if float(stats.get("damage", 0.0)) > 0.0:
-			_resize_pool(_hits, count, false)
-		if float(stats.get("splash", 0.0)) > 0.0:
-			_resize_pool(_bursts, count, true)
-		elif str(stats.get("attack", "")) in ["heal", "slow"] and not (_fire_fx != null and _fire_fx.uses_custom_pulse()):
-			_resize_pool(_bursts, 1, true)
 	while _runes.size() < int(stats.get("runes", 0)):
 		var orb := Visuals.sphere(0.16, RUNE_COLOR)
 		_rune_pivot.add_child(orb)
@@ -158,37 +166,6 @@ func apply_stats(p_stats: Dictionary) -> void:
 	for i: int in _runes.size():
 		var a := TAU * i / _runes.size()
 		_runes[i].position = Vector3(cos(a), 0.0, sin(a)) * RUNE_ORBIT
-
-
-## 피격 섬광과 궤적은 한 장에 그린다. 폭발과 회복은 중심이 빈 고리만 지면에 남긴다.
-func _resize_pool(pool: Array[MeshInstance3D], want: int, ring: bool) -> void:
-	while pool.size() < want:
-		var mi := MeshInstance3D.new()
-		var mat := ShaderMaterial.new()
-		mat.shader = SHOT_FX
-		mat.set_shader_parameter("tint", _color)
-		mat.set_shader_parameter("ring", ring)
-		if ring:
-			mi.mesh = PlaneMesh.new()
-		else:
-			mi.mesh = QuadMesh.new()
-			mi.extra_cull_margin = UpgradeSystem.RANGE_LIMIT.y + _top
-			mat.render_priority = 3
-			mat.set_shader_parameter("pull", _pull)
-			mat.set_shader_parameter("beam", pool.is_empty() and stats.get("attack") == "beam")
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.top_level = true
-		mi.visible = false
-		add_child(mi)
-		pool.append(mi)
-
-
-func _fade(pool: Array[MeshInstance3D], fraction: float) -> void:
-	for mi: MeshInstance3D in pool:
-		if mi.visible:
-			mi.visible = fraction > 0.0
-			(mi.material_override as ShaderMaterial).set_shader_parameter("life", maxf(0.0, fraction))
 
 
 ## 평소에는 전장을 비워 두고 타워 선택·설치 직후·사거리 강화 때에만 경계를 비교한다.
@@ -205,13 +182,6 @@ func _physics_process(delta: float) -> void:
 		if not _comparing:
 			_aura.transparency = 1.0 - smoothstep(0.0, 0.38, _coverage_left)
 			_aura.visible = _coverage_left > 0.0
-	if _hit_t > 0.0:
-		_hit_t -= delta
-		_fade(_hits, _hit_t / _hit_duration())
-		_follow_beam()
-	if _burst_t > 0.0:
-		_burst_t -= delta
-		_fade(_bursts, _burst_t / _pulse_sec())
 	_rune_pivot.rotation.y += RUNE_SPIN * delta
 	if _scan_left > 0.0:
 		_scan_left -= delta
@@ -233,6 +203,7 @@ func _physics_process(delta: float) -> void:
 	if in_range.is_empty():
 		_cd = 0.0
 		_scan_left = UpgradeSystem.MIN_INTERVAL
+		_launched = false
 		_beam_target = null
 		_beam_hits = 0
 		if _fire_fx != null:
@@ -241,15 +212,13 @@ func _physics_process(delta: float) -> void:
 	var slow := float(stats.get("slow_ratio", 0.0))
 	if slow > 0.0:
 		for m: Monster in in_range:
-			m.apply_slow(slow, float(stats.get("slow_sec", 0.0)))
+			m.apply_slow(minf(slow * m.match_up(_element, ""), UpgradeSystem.MAX_SLOW), float(stats.get("slow_sec", 0.0)))
 		if stats.get("attack") == "slow" and float(stats.get("damage", 0.0)) <= 0.0:
 			_fire_sprite()
-			if _fire_fx != null and _fire_fx.uses_custom_pulse():
+			if _fire_fx != null:
 				_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
 				for i: int in mini(in_range.size(), TowerFireFx.MARK_LIMIT):
 					_fire_fx.mark_target(in_range[i])
-			else:
-				_show_burst(0, global_position, float(stats.get("range", 4.0)))
 	if float(stats.get("damage", 0.0)) > 0.0:
 		_attack(in_range)
 	if _fire_fx != null:
@@ -261,10 +230,6 @@ func _attack(in_range: Array[Monster]) -> void:
 	var limit := 1 + int(stats.get("extra_targets", 0))
 	var splash := float(stats.get("splash", 0.0))
 	var splashed: Dictionary[Monster, bool] = {}
-	if _hit_t > 0.0:
-		_fade(_hits, 0.0)
-	if _burst_t > 0.0 and splash > 0.0:
-		_fade(_bursts, 0.0)
 	var slot := 0
 	for target: Monster in in_range:
 		if slot >= limit:
@@ -280,8 +245,10 @@ func _attack(in_range: Array[Monster]) -> void:
 		var splash_damage := dmg * float(stats.get("splash_ratio", 0.5))
 		if i == 0:
 			if _craft != null:
-				_craft.aim(target.global_position - global_position)
-				_craft.fire()
+				if not _launched or str(stats.get("attack", "")) == "beam":
+					_craft.aim(target.global_position - global_position)
+					_craft.fire()
+				_launched = false
 			elif _sprite != null and not _fire_fx.approaching(i):
 				_sprite.face(target.global_position.x - global_position.x)
 				_fire_sprite()
@@ -292,23 +259,26 @@ func _attack(in_range: Array[Monster]) -> void:
 				_reveal_beam_target(target)
 		var at := target.global_position
 		var height := target.visual_height * HIT_HEIGHT_RATIO
-		target.take_damage(dmg, self, crit)
+		target.take_damage(dmg, self, crit, Color.TRANSPARENT, Vector3.INF, 1.0, _fate, target.match_up(_element, _strike))
 		if target == _beam_target and not target.is_alive():
 			_beam_target = null
 			_beam_hits = 0
 		if _fire_fx != null and _fire_fx.uses_custom_shot():
 			_fire_fx.fire(i, at, height, splash, crit)
+		elif str(stats.get("attack", "")) == "beam":
+			var heat := minf(1.0, _beam_hits / HEAT_HITS) if i == 0 else SIDE_HEAT
+			Events.tower_shone.emit(_ray_key(i), _look, _weapon, _muzzle(), at, target, height, heat)
+			if splash > 0.0 and i == 0 and _beam_hits % SEAR_EVERY == 0:
+				Events.tower_struck.emit(_look, _weapon, _muzzle(), at, height, splash, crit)
 		else:
-			_show_hit(i, at, height, crit)
+			Events.tower_struck.emit(_look, _weapon, _muzzle(), at, height, splash, crit)
 		if splash > 0.0:
 			for m: Monster in monsters_near(at, splash, target):
 				if limit > 1:
 					if splashed.has(m):
 						continue
 					splashed[m] = true
-				m.take_damage(splash_damage, self)
-			if tower_id != "cannon" or _fire_fx == null:
-				_show_burst(i, at, splash)
+				m.take_damage(splash_damage, self, false, Color.TRANSPARENT, Vector3.INF, 1.0, _fate, m.match_up(_element, _strike))
 
 
 ## 레이저: 같은 적을 계속 쏘면 한 번에 ramp 씩 세지고(최대 beam_max_mult 배), 대상이 바뀌면 처음부터
@@ -331,23 +301,21 @@ func _heal_allies() -> void:
 	if amount <= 0.0:
 		return
 	var r2 := pow(float(stats.get("range", 4.0)), 2)
-	var pulsing := _fire_fx != null and _fire_fx.uses_custom_pulse()
+	var pulsing := _fire_fx != null
 	if pulsing:
 		_fire_fx.fire_pulse(float(stats.get("range", 4.0)))
 	for group: String in ["players", "circle"]:
 		for node: Node in get_tree().get_nodes_in_group(group):
 			var target := node as Node3D
 			if target != null and target.has_method("heal") and _flat_dist2(target.global_position) <= r2:
-				var hero := target as Player
-				var before := hero.hp if hero != null else 0.0
+				var before := float(target.get("hp"))
 				target.call("heal", amount)
-				if pulsing and hero != null and hero.hp > before:
-					_fire_fx.mark_target(hero)
+				if pulsing and float(target.get("hp")) > before:
+					_fire_fx.mark_target(target)
 	_fire_sprite()
-	if not pulsing:
-		_show_burst(0, global_position, float(stats.get("range", 4.0)))
 
 
+## 기본 타워의 연출 종류 = 모습 이름
 func _fx_kind(p_stats: Dictionary) -> String:
 	if TowerFireFx.PROFILES.has(tower_id):
 		return tower_id
@@ -375,6 +343,9 @@ func _fire_sprite() -> void:
 
 
 func _update_charge() -> void:
+	if _craft != null:
+		_launch_craft()
+		return
 	if _fire_fx == null or _fire_fx.approaching(0):
 		return
 	var flight := _fire_fx.flight_sec()
@@ -405,22 +376,37 @@ func _flat_dist2(p: Vector3) -> float:
 	return MapLayout.ground_distance_squared(global_position, p)
 
 
-func _show_hit(i: int, at: Vector3, height: float, crit: bool) -> void:
-	var mat := _hits[i].material_override as ShaderMaterial
-	var anchor := _fire_fx.socket() if _fire_fx != null else Vector2(0, _top * SHOT_FROM_RATIO)
-	mat.set_shader_parameter("origin", global_position)
-	mat.set_shader_parameter("socket_x", anchor.x)
-	mat.set_shader_parameter("heights", Vector2(anchor.y, height))
-	mat.set_shader_parameter("critical", crit)
-	mat.set_shader_parameter("life", 1.0)
-	_hits[i].global_position = at
-	_hits[i].visible = true
-	_hit_t = _hit_duration()
-	_follow_beam()
+## 조립 타워의 탄은 피해보다 조금 먼저 떠나 피해와 함께 닿는다 (광선은 바로 비춘다)
+func _launch_craft() -> void:
+	if _launched or str(stats.get("attack", "")) == "beam" or float(stats.get("damage", 0.0)) <= 0.0:
+		return
+	var flight := minf(float(GameDB.bal("fx.tower_flight_sec", 0.13)), float(stats["interval"]) * 0.6)
+	if _cd > flight:
+		return
+	var in_range := _monsters_in_range()
+	if in_range.is_empty():
+		return
+	_launched = true
+	_craft.aim(in_range[0].global_position - global_position)
+	_craft.fire()
+	for i: int in mini(in_range.size(), 1 + int(stats.get("extra_targets", 0))):
+		var foe := in_range[i]
+		Events.tower_fired.emit(_look, _weapon, _muzzle(), foe.global_position, foe, foe.visual_height * HIT_HEIGHT_RATIO, maxf(_cd, 0.02))
 
 
-func _hit_duration() -> float:
-	return HIT_SEC + 0.055 if tower_id == "laser" else HIT_SEC
+func _ray_key(i: int) -> int:
+	return get_instance_id() * 8 + i
+
+
+## 포구가 있는 자리. 그림이 카메라 쪽으로 당겨져 있는 만큼 같이 당긴다
+func _muzzle() -> Vector3:
+	if _fire_fx != null:
+		return _fire_fx.muzzle()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return global_position + Vector3.UP * _top * SHOT_FROM_RATIO
+	var at := _craft.muzzle() if _craft != null else Vector2(0.0, _top * SHOT_FROM_RATIO)
+	return global_position + (cam.global_position - global_position).normalized() * _pull + cam.global_basis.x * at.x + cam.global_basis.y * at.y
 
 
 ## 광선이 앞의 아군 건물을 때리는 듯 보이지 않게, 가려진 표적 바로 앞만 잠시 연하게 그린다.
@@ -449,70 +435,26 @@ func _reveal_beam_target(target: Monster) -> void:
 			tower._fire_fx.reveal(Vector2(at_depth.x, at_depth.y) / tower._top)
 
 
-func _follow_beam() -> void:
-	if tower_id != "laser" or _fire_fx == null or _hits.is_empty() or not _hits[0].visible or not is_instance_valid(_beam_target):
-		return
-	var mat := _hits[0].material_override as ShaderMaterial
-	mat.set_shader_parameter("heat", clampf(float(_beam_hits) / 8.0, 0.0, 1.0))
-	if not _beam_target.is_alive() or _hits[0].global_position.distance_squared_to(_beam_target.global_position) >= 1.0:
-		return
-	_hits[0].global_position = _beam_target.global_position
-	mat.set_shader_parameter("heights", Vector2(_fire_fx.socket().y, _beam_target.visual_height * HIT_HEIGHT_RATIO))
-
-
-func _pulse_sec() -> float:
-	return HEAL_PULSE_SEC if stats.get("attack") == "heal" else BURST_SEC
-
-
-func _show_burst(i: int, at: Vector3, radius: float) -> void:
-	(_bursts[i].material_override as ShaderMaterial).set_shader_parameter("life", 1.0)
-	_bursts[i].global_position = at + Vector3.UP * 0.05
-	_bursts[i].scale = Vector3(radius, 1.0, radius)
-	_bursts[i].visible = true
-	_burst_t = _pulse_sec()
-
-
 func monsters_near(at: Vector3, radius: float, except: Monster) -> Array[Monster]:
-	var out: Array[Monster] = []
-	var r2 := radius * radius
-	for node: Node in get_tree().get_nodes_in_group("monsters"):
-		var m := node as Monster
-		if m != null and m != except and m.is_alive() and MapLayout.ground_distance_squared(at, m.global_position) <= r2:
-			out.append(m)
-	return out
+	return Foes.within(get_tree(), at, radius, except)
 
 
 ## 기본 단일 표적은 한 번의 순회로 고른다. 연쇄나 감속이 있을 때만 사거리 전체를 정렬한다.
 func _monsters_in_range() -> Array[Monster]:
 	var out: Array[Monster] = []
-	var r := float(stats.get("range", 4.0))
-	var r2 := r * r
+	var reach := float(stats.get("range", 4.0))
 	var single := int(stats.get("extra_targets", 0)) == 0 and float(stats.get("slow_ratio", 0.0)) <= 0.0
-	var best: Monster
-	var nearest := INF
+	if single:
+		var best := Foes.nearest(get_tree(), global_position, reach)
+		if best != null:
+			out.append(best)
+	else:
+		out = Foes.ranked(get_tree(), global_position, reach)
 	var beam_d := INF
-	for node: Node in get_tree().get_nodes_in_group("monsters"):
-		var m := node as Monster
-		if m == null or not m.is_alive():
-			continue
-		var d := _flat_dist2(m.global_position)
-		if d > r2:
-			continue
-		if m == _beam_target:
-			beam_d = d
-		if not single:
-			out.append(m)
-		elif best == null or (m.raid_priority and not best.raid_priority) \
-				or (m.raid_priority == best.raid_priority and d < nearest):
-			best = m
-			nearest = d
-	if best != null:
-		out.append(best)
-	elif out.size() > 1:
-		out.sort_custom(func(a: Monster, b: Monster) -> bool:
-			if a.raid_priority != b.raid_priority:
-				return a.raid_priority
-			return _flat_dist2(a.global_position) < _flat_dist2(b.global_position))
+	if not out.is_empty() and is_instance_valid(_beam_target) and _beam_target.is_alive() and _beam_target.is_in_group(Foes.GROUP):
+		var held := _flat_dist2(_beam_target.global_position)
+		if held <= reach * reach:
+			beam_d = held
 	if beam_d < INF and out[0] != _beam_target and _beam_target.raid_priority == out[0].raid_priority:
 		var keep := sqrt(_flat_dist2(out[0].global_position)) + float(stats.get("beam_hold_gap", 0.0))
 		if beam_d <= keep * keep:

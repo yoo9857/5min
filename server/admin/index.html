@@ -116,11 +116,19 @@ tr.pick { background: #12232a !important; }
 .coupon-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
 .coupon-form input { height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); min-width: 0; }
 .coupon-form .wide { grid-column: span 2; }
+.coupon-form textarea { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; font: inherit; font-size: 14px; resize: vertical; min-width: 0; }
+.coupon-form select { height: 36px; }
+#news-form { align-items: start; }
+.coupon-form details.wide { grid-column: 1 / -1; }
+.coupon-form details label { margin-top: 8px; }
+.coupon-form details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.coupon-form .check { display: flex; align-items: center; gap: 6px; }
+.coupon-form .check input { height: auto; }
 .coupon-form .row { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .coupon-msg { color: var(--muted); } .coupon-msg.err { color: var(--bad); } .coupon-msg.ok { color: var(--good); }
 #coupon-made { width: 100%; min-height: 90px; margin-top: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: 13px/1.6 ui-monospace, monospace; padding: 8px 10px; }
 #coupon-made[hidden] { display: none; }
-.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+.pill { display: inline-block; flex: none; white-space: nowrap; padding: 1px 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
 .pill.live { color: var(--good); border-color: #14532d; } .pill.off, .pill.ended, .pill.sold_out { color: var(--bad); border-color: #4c0519; }
 @media (max-width: 1100px) { .coupon-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1100px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid2 { grid-template-columns: 1fr; } }
@@ -163,6 +171,8 @@ tr.pick { background: #12232a !important; }
 		<a href="#recent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>최근 결제</a>
 		<a href="#coupons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM13 7v12"/></svg>쿠폰</a>
 		<a href="#ranking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>랭킹</a>
+		<a href="#door"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v18M2 22h20M13 12h.01"/></svg>문</a>
+		<a href="#news"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1zM17 9a4 4 0 0 1 0 6"/></svg>소식 · 버전</a>
 		<div class="foot" id="gen"></div>
 	</aside>
 	<div class="main">
@@ -242,6 +252,49 @@ tr.pick { background: #12232a !important; }
 					</div></div>
 				<div class="card-b scroll"><table id="rank-table"><thead><tr><th class="r">순위</th><th>닉네임</th><th class="r">기록</th><th>용사</th><th>세운 때</th><th>상태</th><th>플레이어</th><th></th></tr></thead><tbody></tbody></table></div>
 			</section>
+			<section class="card" id="door">
+				<div class="card-h"><div><h2>문</h2><p>점검 중에는 게임 요청을 모두 막고 안내 창을 띄워요 · 예약하면 게임이 미리 알리고 그때 저절로 닫혀요 · 여는 것은 늘 직접 · 하던 판은 끊기지 않고, 결과는 문이 열리면 들어와요</p></div>
+					<span class="pill" id="door-state"></span></div>
+				<div class="card-b">
+					<form class="coupon-form" id="door-form">
+						<label>시작 시각 (예약할 때만)<input name="from" type="datetime-local"></label>
+						<label>끝날 예상 시각 (비우면 안 보임)<input name="until" type="datetime-local"></label>
+						<div class="row"><button class="btn" type="submit" id="door-toggle"></button><button class="btn" type="button" id="door-plan"></button></div>
+						<label>Android 최소 버전 (비우면 모두)<input name="min_android" placeholder="1.2.0" pattern="\d+(\.\d+){0,3}" autocomplete="off"></label>
+						<label>iOS 최소 버전 (비우면 모두)<input name="min_ios" placeholder="1.2.0" pattern="\d+(\.\d+){0,3}" autocomplete="off"></label>
+						<div class="row"><button class="btn" type="button" id="door-min">최소 버전 저장</button><span class="coupon-msg" id="door-msg" role="status"></span></div>
+					</form>
+				</div>
+			</section>
+			<section class="card" id="news">
+				<div class="card-h"><div><h2>소식 · 버전</h2><p>공지는 로비에서 한 번 저절로 뜨고 설정에서 다시 볼 수 있어요 · 한국어는 꼭, 다른 언어가 비면 영어 → 한국어로 대신 보여요</p></div>
+					<span class="pill live" id="news-build"></span></div>
+				<div class="card-b">
+					<form class="coupon-form" id="news-form">
+						<label>종류<select name="kind"><option value="notice">공지</option><option value="update">바뀐 점 (업데이트)</option></select></label>
+						<label>보일 버전 (비우면 모두)<input name="min_app" placeholder="1.2.0" pattern="\d+(\.\d+){0,3}" autocomplete="off"></label>
+						<label>언제부터 (비우면 지금)<input name="starts_at" type="datetime-local"></label>
+						<label>언제까지<input name="ends_at" type="datetime-local" required></label>
+						<label class="wide">제목 (한국어)<input name="title_ko" maxlength="60" required autocomplete="off"></label>
+						<label class="wide">내용 (한국어)<textarea name="body_ko" rows="4" maxlength="1500" required></textarea></label>
+						<details class="wide"><summary>다른 언어 (영어 · 일본어 · 중국어)</summary>
+							<label>Title (en)<input name="title_en" maxlength="60" autocomplete="off"></label><label>Body (en)<textarea name="body_en" rows="3" maxlength="1500"></textarea></label>
+							<label>タイトル (ja)<input name="title_ja" maxlength="60" autocomplete="off"></label><label>本文 (ja)<textarea name="body_ja" rows="3" maxlength="1500"></textarea></label>
+							<label>标题 (zh)<input name="title_zh" maxlength="60" autocomplete="off"></label><label>内容 (zh)<textarea name="body_zh" rows="3" maxlength="1500"></textarea></label>
+						</details>
+						<div class="row"><label class="check"><input name="popup" type="checkbox" checked> 로비에서 저절로 띄우기</label><label class="check"><input name="discord" type="checkbox"> 디스코드에도</label><button class="btn" type="submit">공지 올리기</button><span class="coupon-msg" id="news-msg" role="status"></span></div>
+					</form>
+				</div>
+				<div class="card-b scroll"><table id="news-table"><thead><tr><th>상태</th><th>제목</th><th>기간</th><th>버전</th><th>언어</th><th></th></tr></thead><tbody></tbody></table></div>
+				<div class="card-b">
+					<form class="coupon-form" id="latest-form">
+						<label>Android 새 버전 알림 (막지 않아요)<input name="latest_android" placeholder="1.2.0" pattern="\d+(\.\d+){0,3}" autocomplete="off"></label>
+						<label>iOS 새 버전 알림 (막지 않아요)<input name="latest_ios" placeholder="1.2.0" pattern="\d+(\.\d+){0,3}" autocomplete="off"></label>
+						<div class="row"><button class="btn" type="submit">새 버전 알리기</button><span class="coupon-msg" id="latest-msg" role="status"></span></div>
+					</form>
+				</div>
+				<div class="card-b scroll"><table id="apps-table"><thead><tr><th>지난 7일에 들어온 버전</th><th class="r">사람 (날마다 더한 수)</th><th class="r">비율</th></tr></thead><tbody></tbody></table></div>
+			</section>
 		</main>
 	</div>
 </div>
@@ -280,6 +333,7 @@ tr.pick { background: #12232a !important; }
 			render();
 			loadCoupons();
 			loadRanking();
+			loadDoor(); loadNews();
 			return true;
 		} catch (err) {
 			$("#gate-err").textContent = `불러오지 못했어요: ${err.message}`;
@@ -509,6 +563,91 @@ tr.pick { background: #12232a !important; }
 		if (hide && !confirm("이 플레이어를 모든 순위에서 뺄까요? (기록은 남고, 되돌릴 수 있어요)")) return;
 		try { await couponApi("/v1/admin/ranking/hide", { player_id: b.dataset.player, hidden: hide }); loadRanking(); }
 		catch (err) { $("#rank-msg").textContent = err.message; $("#rank-msg").className = "coupon-msg err"; }
+	});
+
+	// ── 문 (server/src/gate.ts)
+	let door = null;
+	const doorSay = (text, kind = "") => { $("#door-msg").textContent = text; $("#door-msg").className = `coupon-msg ${kind}`; };
+	function showDoor(next) {
+		door = next;
+		const f = $("#door-form");
+		$("#door-state").textContent = door.maintenance ? `점검 중${door.until ? ` · ${local(door.until)}까지` : ""}` : door.from ? `예약 · ${local(door.from)}부터` : "열림";
+		$("#door-state").className = `pill ${door.maintenance ? "off" : "live"}`;
+		$("#door-toggle").textContent = door.maintenance ? "점검 끝내기 (문 열기)" : "점검 시작 (문 닫기)";
+		$("#door-plan").textContent = door.from ? "예약 취소" : "점검 예약";
+		$("#door-plan").hidden = door.maintenance;
+		f.until.disabled = f.from.disabled = door.maintenance;
+		const l = $("#latest-form");
+		for (const k of ["latest_android", "latest_ios"]) if (document.activeElement !== l[k]) l[k].value = door[k];
+		for (const k of ["min_android", "min_ios"]) if (document.activeElement !== f[k]) f[k].value = door[k];
+	}
+	async function loadDoor() {
+		// 고치던 값을 1분마다의 새로고침이 지우지 않게
+		const f = $("#door-form");
+		if (door && (f.min_android.value !== door.min_android || f.min_ios.value !== door.min_ios)) return;
+		try { showDoor(await couponApi("/v1/admin/gate")); } catch (err) { doorSay(`불러오지 못했어요: ${err.message}`, "err"); }
+	}
+	async function setDoor(body, done) {
+		try { showDoor(await couponApi("/v1/admin/gate", body)); doorSay(done, "ok"); } catch (err) { doorSay(`바꾸지 못했어요: ${err.message}`, "err"); }
+	}
+	$("#door-form").addEventListener("submit", (e) => {
+		e.preventDefault();
+		if (!door) return;
+		if (door.maintenance) return setDoor({ maintenance: false }, "문을 열었어요");
+		if (!confirm("지금 문을 닫을까요? 모든 플레이어에게 점검 안내가 떠요.")) return;
+		const until = e.target.until.value;
+		setDoor({ maintenance: true, until: until ? new Date(until).toISOString() : null }, "문을 닫았어요");
+	});
+	$("#door-plan").addEventListener("click", () => {
+		if (!door) return;
+		if (door.from) return setDoor({ from: null }, "예약을 취소했어요");
+		const f = $("#door-form");
+		if (!f.from.value) return doorSay("시작 시각을 골라 주세요", "err");
+		if (!confirm(`${local(new Date(f.from.value))} 에 문이 저절로 닫혀요. 그전까지 게임에서 미리 알려요. 예약할까요?`)) return;
+		setDoor({ from: new Date(f.from.value).toISOString(), until: f.until.value ? new Date(f.until.value).toISOString() : null }, "예약했어요");
+	});
+	$("#door-min").addEventListener("click", () => {
+		const f = $("#door-form"), min_android = f.min_android.value.trim(), min_ios = f.min_ios.value.trim();
+		if (!door || !f.reportValidity()) return;
+		if ((min_android || min_ios) && !confirm(`이보다 낮은 버전은 게임을 못 해요. 스토어에 새 버전이 이미 올라가 있나요?\n\nAndroid ${min_android || "제한 없음"} · iOS ${min_ios || "제한 없음"}`)) return;
+		setDoor({ min_android, min_ios }, "저장했어요");
+	});
+
+	// ── 소식 · 버전 (server/src/live.ts)
+	const newsSay = (text, kind = "", at = "#news-msg") => { $(at).textContent = text; $(at).className = `coupon-msg ${kind}`; };
+	async function loadNews() {
+		try {
+			const out = await couponApi("/v1/admin/live");
+			$("#news-build").textContent = `서버 ${out.version || "개발"} · 게임 ${out.data.app} · 표 ${out.data.hash.slice(0, 8)} (${Math.round(out.data.size / 1024)}KB)`;
+			const what = (n) => !n.active ? ["off", "내림"] : n.open ? ["live", "보이는 중"] : new Date(n.starts_at) > new Date() ? ["test", "예약"] : ["off", "끝남"];
+			$("#news-table tbody").innerHTML = out.notices.length === 0 ? `<tr><td colspan="6" style="color:var(--dim)">아직 공지가 없어요</td></tr>` : out.notices.map((n) => { const [tone, word] = what(n); return `<tr>
+				<td><span class="pill ${tone}">${word}</span></td><td title="${esc(n.body.ko)}">${n.kind === "update" ? "🔧 " : ""}${esc(n.title.ko)}</td>
+				<td class="num">${esc(local(n.starts_at))} ~ ${esc(local(n.ends_at))}</td><td class="num">${esc(n.min_app || "모두")}</td><td>${Object.keys(n.title).join(" · ")}</td>
+				<td>${tone === "off" && n.active ? "" : `<button class="btn" data-notice="${n.id}" data-on="${n.active ? "0" : "1"}">${n.active ? "내리기" : "다시 올리기"}</button>`}</td></tr>`; }).join("");
+			const all = out.apps.reduce((t, a) => t + a.n, 0);
+			$("#apps-table tbody").innerHTML = out.apps.length === 0 ? `<tr><td colspan="3" style="color:var(--dim)">아직 들어온 사람이 없어요</td></tr>` : out.apps.map((a) => `<tr><td>${esc(a.app)}</td><td class="r num">${int(a.n)}</td><td class="r num">${Math.round(a.n / all * 100)}%</td></tr>`).join("");
+		} catch (err) { newsSay(`불러오지 못했어요: ${err.message}`, "err"); }
+	}
+	$("#news-form").addEventListener("submit", async (e) => {
+		e.preventDefault();
+		const f = e.target, words = (k) => Object.fromEntries(["ko", "en", "ja", "zh"].map((l) => [l, f[`${k}_${l}`].value.trim()]).filter(([, v]) => v !== ""));
+		const title = words("title"), text = words("body");
+		const lack = ["en", "ja", "zh"].filter((l) => !title[l] || !text[l]);
+		if (!confirm(`모든 플레이어에게 공지를 올릴까요?\n\n${title.ko}${lack.length ? `\n\n비어 있는 언어: ${lack.join(" · ")}` : ""}`)) return;
+		try {
+			const out = await couponApi("/v1/admin/notices", { kind: f.kind.value, title, body: text, popup: f.popup.checked, discord: f.discord.checked, min_app: f.min_app.value.trim(), starts_at: f.starts_at.value ? new Date(f.starts_at.value).toISOString() : "", ends_at: new Date(f.ends_at.value).toISOString() });
+			f.reset(); newsSay({ sent: "게임과 디스코드에 올렸어요", failed: "게임에는 올렸지만 디스코드에는 못 올렸어요", no_hook: "게임에 올렸어요 (디스코드 주소가 아직 없어요)" }[out.discord] ?? "올렸어요", out.discord === "failed" ? "err" : "ok"); loadNews();
+		} catch (err) { newsSay(`올리지 못했어요: ${err.message}`, "err"); }
+	});
+	$("#news-table").addEventListener("click", async (e) => {
+		const b = e.target.closest("button[data-notice]"); if (!b) return;
+		try { await couponApi("/v1/admin/notices/update", { id: Number(b.dataset.notice), active: b.dataset.on === "1" }); loadNews(); } catch (err) { newsSay(err.message, "err"); }
+	});
+	$("#latest-form").addEventListener("submit", async (e) => {
+		e.preventDefault();
+		const latest_android = e.target.latest_android.value.trim(), latest_ios = e.target.latest_ios.value.trim();
+		if ((latest_android || latest_ios) && !confirm("스토어에서 이 버전이 실제로 받아지나요? 게임에 업데이트 안내가 떠요.")) return;
+		try { showDoor(await couponApi("/v1/admin/gate", { latest_android, latest_ios })); newsSay("저장했어요", "ok", "#latest-msg"); } catch (err) { newsSay(err.message, "err", "#latest-msg"); }
 	});
 
 	let resizeTimer;

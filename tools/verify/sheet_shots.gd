@@ -1,6 +1,7 @@
-## 로비 창들(출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인 · 계정)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
-## 계정 창 · 서버 모드의 설정 / 동의 창은 http 처리기(닿지 않는 주소)로 열고 계정 내용은 채워 넣어 찍는다 (게스트 · 연결됨 + 방금 만든 인계 코드 · 고르기).
+## 로비 창들(공식 커뮤니티 · 출석 · 일일 미션 · 이벤트 · 우편함 · 친구 초대 · 상점 · 랭킹 · 처음 동의 · 설정 · 구매 확인 · 계정)을 네 언어로 찍는다 → evidence/sheets_<시각>/<언어>_<창>.png
+## 새 소식 창 · 계정 창 · 서버 모드의 설정 / 동의 창은 http 처리기(닿지 않는 주소)로 열고 계정 내용은 채워 넣어 찍는다 (게스트 · 연결됨 + 방금 만든 인계 코드 · 고르기).
 ## 글이 긴 언어(영어 · 일본어)에서 칸을 넘치거나 잘리는지 본다. 세이브는 따로 (user://verify_sheets.json).
+## `-- wide` = 가로 화면으로, `-- online` = 서버 모드의 창들만 (빨리)
 extends Node
 
 const LANGS: Array[String] = ["ko", "en", "ja", "zh"]
@@ -8,6 +9,8 @@ const OFFLINE_URL := "http://127.0.0.1:9"
 const SESSION := "user://verify_sheets_session.json"
 
 var _dir := ""
+var _wide := "wide" in OS.get_cmdline_user_args()
+var _online := "online" in OS.get_cmdline_user_args()
 
 
 func _ready() -> void:
@@ -19,10 +22,17 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	Profile.unlock_all = true
 	Profile.open("user://verify_sheets.json")
+	# 창은 마지막으로 한 게임의 방향(user://screen.cfg)으로 열린다 → 찍을 방향을 여기서 정한다
+	ScreenMode.apply(_wide)
+	await _wait(1.0)
 	Gacha.date_override = "2026-12-14"
 	for code: String in LANGS:
 		Profile.data = Profile.DEFAULTS.duplicate(true)
 		Profile.set_setting("language", code)
+		Profile.set_setting("landscape", _wide)
+		if _online:
+			await _account_shots(code)
+			continue
 		Profile.data["attendance"] = { "count": 2, "last_day": "" }
 		Profile.daily_bump("pull", 3)
 		Profile.daily_bump("battle", 1)
@@ -66,6 +76,10 @@ func _run() -> void:
 		lobby.consent.visible = true
 		await _shot(code, "consent")
 		lobby.consent.visible = false
+		for kind: String in [Backend.GATE_MAINTENANCE, Backend.GATE_UPDATE]:
+			Backend.set_gate({ "kind": kind, "until": int(Time.get_unix_time_from_system()) + 5400 })
+			await _shot(code, "gate_" + kind)
+		Backend.set_gate({})
 		lobby._settings.visible = true
 		await _shot(code, "settings")
 		lobby._settings.visible = false
@@ -99,10 +113,28 @@ func _run() -> void:
 func _account_shots(code: String) -> void:
 	Backend.use_mode(Backend.MODE_HTTP, OFFLINE_URL, SESSION)
 	SignIn.test_subject = "verify"
+	# 아직 열지 않은 디스코드 단추도 찍는다 (가짜 주소)
+	GameDB.balance["community"]["discord"] = "https://discord.gg/example"
 	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
 	lobby.enter({})
 	add_child(lobby)
 	await _wait(0.4)
+	# 위 막대가 가장 빠듯할 때: 가장 긴 숫자 · 여덟 글자 이름
+	lobby._coin_label.text = "999.9K"
+	lobby._gem_label.text = "888.8M"
+	lobby._progress_label.text = "꼬마용사별빛나래" if code == "ko" else "Dawnstar99"
+	lobby._fit_name()
+	await _shot(code, "lobby")
+	lobby.open_community()
+	await _shot(code, "community")
+	lobby._community.queue_free()
+	lobby._community = null
+	# 디스코드를 열기 전
+	GameDB.balance["community"]["discord"] = ""
+	lobby.open_community()
+	await _shot(code, "community_site")
+	lobby._community.hide()
+	GameDB.balance["community"]["discord"] = "https://discord.gg/example"
 	lobby.consent.visible = true
 	await _shot(code, "consent_online")
 	lobby.consent.tick_all(true)
@@ -110,7 +142,17 @@ func _account_shots(code: String) -> void:
 	lobby.consent.visible = false
 	lobby._settings.visible = true
 	await _shot(code, "settings_online")
+	lobby._settings._select(SettingsSheet.Page.HELP)
+	await _shot(code, "settings_help")
 	lobby._settings.visible = false
+	var feed := Backend.live
+	feed.set_process(false)
+	feed.news = { "latest": "1.2.0", "maintenance": { "from": feed.now() + 5400, "until": feed.now() + 9000 }, "notices": [{ "id": 1, "kind": "update", "popup": true, "at": "2026-12-23T03:00:00.000Z",
+			"title": { "ko": "겨울 업데이트", "en": "Winter update", "ja": "冬のアップデート", "zh": "冬季更新" },
+			"body": { "ko": "· 새 무기 3종이 나왔어요\n· 설원 고개의 난이도를 다듬었어요\n· 작은 문제들을 고쳤어요", "en": "· 3 new weapons\n· Smoother difficulty in the snow pass\n· Small fixes", "ja": "・新しい武器が3種類登場\n・雪の峠の難しさを調整\n・細かな不具合を修正", "zh": "· 新增3种武器\n· 调整雪原山口的难度\n· 修复若干小问题" } }] }
+	lobby.entry.news.open()
+	await _shot(code, "news")
+	lobby.entry.news.close()
 	var sheet: AccountSheet = lobby._account
 	lobby.open_account()
 	sheet._fill({ "guest": true, "providers": [], "transfer_code": false, "available": ["test"], "merge_ready_at": "" })

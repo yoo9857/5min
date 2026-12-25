@@ -6,6 +6,7 @@ extends Node
 
 enum Level { DEBUG, INFO, WARN, ERROR }
 
+const ScriptKind := preload("res://core/script_kind.gd")
 const LOG_DIR := "user://logs/"
 const LOG_FILE := "game.log"
 const LOG_OLD := "game.1.log"
@@ -22,6 +23,11 @@ var _once_keys: Dictionary = {}
 var _recent: PackedStringArray = []
 var _file: FileAccess
 var _file_broken := false
+
+
+## 거의 가장 먼저 만들어지는 자동 로드라 여기서 등록한다: 다음 자동 로드부터 모든 스크립트가 빨리 읽힌다
+func _init() -> void:
+	ScriptKind.install()
 
 
 func debug(tag: String, msg: String) -> void:

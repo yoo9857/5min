@@ -1,4 +1,8 @@
 // One painted tree shared by the briefing and battlefield. Keep the roots and heart anchored.
+// 2D 로도 쓴다 (screen_color.gdshaderinc 를 끼우지 않은 셰이더에서는 읽은 그대로)
+#ifndef LINEAR4
+#define LINEAR4(c) (c)
+#endif
 uniform sampler2D tree : source_color, filter_linear_mipmap, repeat_disable;
 
 vec4 ward_heart(vec2 uv, float t, vec3 tint, float hp, float impact) {
@@ -7,7 +11,7 @@ vec4 ward_heart(vec2 uv, float t, vec3 tint, float hp, float impact) {
 	float breeze = sin(t*1.87-uv.y*4.0) + 0.42*sin(3.6*t+uv.x*7.0);
 	float canopy = (1.0-smoothstep(0.24,0.58,uv.y)) + 0.6*smoothstep(0.22,0.47,abs(uv.x-0.5))*(1.0-smoothstep(0.45,0.7,uv.y));
 	vec2 wind = vec2(0.005*breeze, 0.004*sin(2.4*t+uv.x*8.0));
-	vec4 bark = texture(tree, uv + wind*canopy*life, -0.42);
+	vec4 bark = LINEAR4(texture(tree, uv + wind*canopy*life, -0.42));
 	vec2 core = (uv-vec2(0.493,0.539))/vec2(0.068,0.098);
 	float radius = abs(core.x)+abs(core.y);
 	float stone = 1.0-smoothstep(0.88,1.21,radius);

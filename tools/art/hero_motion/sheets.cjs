@@ -7,17 +7,14 @@ const rows=['down','up','left','right','down_right','down_left','up_left','up_ri
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const round=n=>Math.round(n*100)/100;
 
-function extract(im,keyed=true,greenFabric=false){
- const {width:w,height:h}=im;
- const ctx=createCanvas(w,h).getContext('2d');ctx.drawImage(im,0,0);
- const rgba=ctx.getImageData(0,0,w,h).data;
- const tags=new Int32Array(w*h);
- const screen=new Uint8Array(tags.length);
- if(keyed)for(let i=0;i<tags.length;i++){
+// Clear the green screen in place.
+function unscreen(rgba,w,h,greenFabric){
+ const count=w*h,screen=new Uint8Array(count);
+ for(let i=0;i<count;i++){
   const j=i*4,r=rgba[j],g=rgba[j+1],b=rgba[j+2];
   if((g>=205&&g-Math.max(r,b)>175)||(g>=105&&Math.max(r,b)<.26*g))screen[i]=1;
  }
- if(keyed)for(let i=0;i<tags.length;i++){
+ for(let i=0;i<count;i++){
   const j=i*4,r=rgba[j],g=rgba[j+1],b=rgba[j+2];
   // The art has dark outlines. Limit spill to the border so green fabric survives.
   const spill=g-Math.max(r,b);
@@ -30,6 +27,40 @@ function extract(im,keyed=true,greenFabric=false){
   rgba[j+1]=clamp((g-255*(1-a))/a,0,Math.max(r,b)/a+8);
   rgba[j]=r/a;rgba[j+2]=b/a;rgba[j+3]=255*a;
  }
+}
+
+// A whole sheet without its green screen, everything in its place. despill also clears green trapped between hair strands.
+function cutout(im,{despill=false}={}){
+ const {width:w,height:h}=im,ctx=createCanvas(w,h).getContext('2d');ctx.drawImage(im,0,0);
+ const data=ctx.getImageData(0,0,w,h),p=data.data;
+ unscreen(p,w,h,false);
+ if(despill)degreen(p);
+ ctx.putImageData(data,0,0);
+ return ctx.canvas;
+}
+
+// For costumes without any green: no pixel may stay greener than its other colours.
+function degreen(p){
+ for(let i=0;i<p.length;i+=4){
+  const spill=p[i+1]-Math.max(p[i],p[i+2]);
+  // A clear green trapped between hair strands becomes the brown of the ink around it.
+  if(spill>14){const g=p[i+1];p[i]=g*.62;p[i+1]=g*.4;p[i+2]=g*.24;}
+  else if(spill>0)p[i+1]-=spill;
+ }
+}
+
+function clean(img){
+ const c=createCanvas(img.width,img.height).getContext('2d');c.drawImage(img,0,0);
+ const data=c.getImageData(0,0,img.width,img.height);degreen(data.data);c.putImageData(data,0,0);
+ return c.canvas;
+}
+
+function extract(im,keyed=true,greenFabric=false){
+ const {width:w,height:h}=im;
+ const ctx=createCanvas(w,h).getContext('2d');ctx.drawImage(im,0,0);
+ const rgba=ctx.getImageData(0,0,w,h).data;
+ const tags=new Int32Array(w*h);
+ if(keyed)unscreen(rgba,w,h,greenFabric);
  const queue=new Int32Array(tags.length);
  const parts=[];
  let count=0;
@@ -69,13 +100,6 @@ async function read(id){
    poses[rows[j*4+r]]=parts.slice(7*r,7*r+7).sort((a,b)=>a.x-b.x).map(({img})=>img);
   }
  }
- const correction=root+id+'/profile_impact.png';
- if(fs.existsSync(correction)){
-  const pair=extract(await loadImage(correction)).sort((a,b)=>a.x-b.x);
-  if(pair.length!==2)throw Error(correction+' expected 2 profiles');
-  poses.left[6]=pair[0].img;
-  poses.right[6]=pair[1].img;
- }
  return poses;
 }
 
@@ -99,4 +123,4 @@ function guide(id,poses){
  fs.writeFileSync('art/build/motion/'+id+'-grid.png',out.toBuffer('image/png'));
 }
 if(require.main===module)(async()=>{for(const id of process.argv.slice(2))guide(id,await read(id));})();
-module.exports={read,rows,guide,round,root,extract};
+module.exports={read,rows,guide,round,root,extract,cutout,clean};

@@ -124,19 +124,19 @@ func _read_tabs(tag: String, all_heroes: bool) -> void:
 	var tabs := page._card.tabs
 	_click(tabs[1])
 	await _shot(tag + "_plot", 28)
-	_expect(page._card.synopsis == T.t("chapter.pass.synopsis"), tag + "_plot")
+	_expect(page._card.synopsis == T.t("tale.pass_3." + ("after" if Profile.stage_stars("pass_3") > 0 else "scene")).replace("|", "\n"), tag + "_plot")
 	_check_copy(tag + "_plot")
 	_click(tabs[2])
 	await _shot(tag + "_hero", 28)
 	_click(tabs[2])
 	await _wait(2)
 	_expect(tabs[2].button_pressed and not tabs[1].button_pressed, tag + "_repeat_hero")
-	_expect(page._card.synopsis == T.t("class.swordsman.bio"), tag + "_bio")
+	_expect(page._card.synopsis == T.t("tale.pass_3.diary"), tag + "_bio")
 	for id: String in GameDB.classes:
 		page.show_hero(id)
 		await _wait(3)
 		_check_copy(tag + "_" + id)
-		_expect(page._stage_name.text == T.t("class." + id + ".hero"), tag + "_name_" + id)
+		_expect(page._stage_name.text == T.t("class.archivist.hero"), tag + "_name_" + id)
 		if all_heroes and (tag == "ko" or id in ["priest", "archivist"]):
 			await _shot(tag + "_" + id, 3)
 	page.show_hero("swordsman")

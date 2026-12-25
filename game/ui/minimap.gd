@@ -20,6 +20,8 @@ const WATER := Color(0.35, 0.65, 0.95)
 const FOREST := Color(0.1, 0.3, 0.12, 0.9)
 const HILL := Color(0.75, 0.75, 0.45, 0.8)
 const GATE := Color(1.0, 0.3, 0.25)
+## 긴 밤의 전장: 바탕 · 물 · 언덕 · 숲 · 큰길 · 샛길
+const NIGHT := [Color("2d2530f6"), Color("7379a6"), Color("6b5550be"), Color("191420d0"), Color("e0b896"), Color("a98b78")]
 const SITE := Color(1.0, 0.9, 0.4)
 const PLAYER := Color(0.4, 0.8, 1.0)
 const MONSTER := Color(1.0, 0.25, 0.2)
@@ -31,6 +33,7 @@ var _t := 0.0
 var _cam_back := 13.0
 var _frame: StyleBox
 var _marked: Dictionary = {}
+var _hues: Dictionary[String, Color] = {}
 var _pulse := 0.0
 var _live := Control.new()
 var _top := Control.new()
@@ -61,6 +64,15 @@ func setup(layout: MapLayout, cam_back: float) -> void:
 
 func extent() -> Vector2:
 	return _half
+
+
+## 이 관문의 표시를 다른 빛깔로 (시공의 틈 = 그 시대의 빛)
+func tint_gate(id: String, hue: Color) -> void:
+	_hues[id] = hue
+
+
+func field() -> MapLayout:
+	return _layout
 
 
 func mark_gate(id: String, enabled: bool) -> void:
@@ -107,17 +119,18 @@ func _draw() -> void:
 	var k := _scale()
 	var hollow := _layout.road_phase > 0
 	var snow := _layout.snowbound()
-	var paper := Color("4b7296f9") if snow else BG
-	var stream := Color("7ae4fb") if snow else WATER
+	var night := _layout.dial_radius != Vector2.ZERO
+	var paper := Color("4b7296f9") if snow else NIGHT[0] if night else BG
+	var stream := Color("7ae4fb") if snow else NIGHT[1] if night else WATER
 	draw_rect(Rect2(Vector2.ZERO, size), Color("241b2bf9") if hollow else paper)
 	for c: Vector4 in _layout.circles("hills"):
 		if hollow:
 			continue
-		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, Color("a8c9e1be") if snow else HILL)
+		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, Color("a8c9e1be") if snow else NIGHT[2] if night else HILL)
 	for c: Vector4 in _layout.circles("forests"):
 		if hollow:
 			continue
-		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, Color("224965be") if snow else FOREST)
+		draw_circle(_to_px(Vector2(c.x, c.y)), c.z * k, Color("224965be") if snow else NIGHT[3] if night else FOREST)
 	if hollow:
 		_caldera(k)
 	else:
@@ -132,6 +145,8 @@ func _draw() -> void:
 		elif snow:
 			_polyline(edge.points, Color("16314f"), width+1.9)
 			tone = Color("ffe2a1") if edge.main else Color("dce3f6")
+		elif night:
+			tone = NIGHT[4] if edge.main else NIGHT[5]
 		_polyline(edge.points, tone, width)
 	if snow:
 		for b: Dictionary in _layout.bridges():
@@ -178,8 +193,9 @@ func _draw_live() -> void:
 	for t: Node3D in get_tree().get_nodes_in_group("towers"):
 		_live.draw_rect(Rect2(_to_px(Vector2(t.global_position.x, t.global_position.z)) - Vector2(2.5, 2.5), Vector2(5, 5)), SITE)
 	for id: String in _layout.gates:
-		_live.draw_circle(_to_px(_layout.gate_position(id)), 4.0, GATE)
-	for m: Node3D in get_tree().get_nodes_in_group("monsters"):
+		if not bool(_layout.gates[id]["rift"]):
+			_live.draw_circle(_to_px(_layout.gate_position(id)), 4.0, GATE)
+	for m: Monster in Foes.all(get_tree()):
 		_live.draw_rect(Rect2(_to_px(Vector2(m.global_position.x, m.global_position.z)) - Vector2(1.5, 1.5), Vector2(3, 3)), MONSTER)
 	if raid != null:
 		for i: int in 2:
@@ -222,7 +238,7 @@ func _draw_top() -> void:
 	for id: String in _marked:
 		var at := _to_px(_layout.gate_position(id))
 		_top.draw_circle(at, r + 2.0, FRAME, true, -1, true)
-		_top.draw_circle(at, r, GATE, true, -1, true)
+		_top.draw_circle(at, r, _hues.get(id, GATE), true, -1, true)
 		_top.draw_circle(at, r * 0.55, Color("fff2a0"), true, -1, true)
 
 
@@ -232,7 +248,7 @@ func _draw_pulse() -> void:
 		return
 	var r := _mark_radius()
 	for id: String in _marked:
-		_pulse_layer.draw_circle(_to_px(_layout.gate_position(id)), r * (1.0 + 1.2 * _pulse), Color(1.0, 0.78, 0.22, 1.0 - _pulse), false, 3.0, true)
+		_pulse_layer.draw_circle(_to_px(_layout.gate_position(id)), r * (1.0 + 1.2 * _pulse), Color(_hues.get(id, Color(1.0, 0.78, 0.22)), 1.0 - _pulse), false, 3.0, true)
 
 
 func _mark_radius() -> float:

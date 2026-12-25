@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl1lwjr1q88r4"
-path="res://.godot/imported/bellkeeper.jpg-7d93826cc073d4966d9aaa5a685c14f2.ctex"
+path.bptc="res://.godot/imported/bellkeeper.jpg-7d93826cc073d4966d9aaa5a685c14f2.bptc.ctex"
+path.astc="res://.godot/imported/bellkeeper.jpg-7d93826cc073d4966d9aaa5a685c14f2.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/cards/bellkeeper.jpg"
-dest_files=["res://.godot/imported/bellkeeper.jpg-7d93826cc073d4966d9aaa5a685c14f2.ctex"]
+dest_files=["res://.godot/imported/bellkeeper.jpg-7d93826cc073d4966d9aaa5a685c14f2.bptc.ctex", "res://.godot/imported/bellkeeper.jpg-7d93826cc073d4966d9aaa5a685c14f2.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

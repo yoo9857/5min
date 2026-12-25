@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 #include "res://game/battle/raid_heart.gdshaderinc"
 
 uniform vec4 magic : source_color = vec4(0.35,0.9,1.0,1.0);
@@ -85,7 +86,7 @@ void vertex() {
 
 void fragment() {
 	if (kind < 0.5) {
-		vec4 guardian = ward_heart(UV,state.x,magic.rgb,state.y,state.z);
+		vec4 guardian = ward_heart(UV,state.x,LINEAR4(magic).rgb,state.y,state.z);
 		vec3 lit = guardian.rgb;
 		if (heat > 0.0) {
 			float red = smoothstep(0.04,0.34,lit.r-lit.b);
@@ -111,4 +112,5 @@ void fragment() {
 			ALPHA = opacity*(tip*0.84 + 0.27*max(0.0,1.0-r));
 		}
 	}
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

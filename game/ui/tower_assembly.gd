@@ -160,6 +160,8 @@ func _motion(delta: float) -> void:
 		for layer: String in _moved:
 			(_rects[layer] as TextureRect).texture = _texture_for(layer)
 	var since := _clock - HIT_SEC
+	if since >= 0. and since < delta:
+		Sfx.play("part_join")
 	var weight := 0.33 if _slot == "rune" else 1.0
 	var bounce := _kick(since)
 	var closure := _kick(since-0.146) if not _above.is_empty() else 0.

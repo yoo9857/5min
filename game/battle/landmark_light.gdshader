@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 void fragment() {
 	vec2 p = (UV-0.5)*vec2(5.5,4.0);
@@ -14,7 +15,11 @@ void fragment() {
 	float ao = 0.58*contact+0.24*penumbra;
 	vec3 light = vec3(0.008,0.021,0.027);
 	float glow = 0.0;
-	if (kind >= 11) {
+	if (kind >= 17) {
+		// 전쟁터: 까닭 없는 빛은 두지 않는다 (불빛은 WarField 의 빛 웅덩이). 무거운 몸의 접지 그늘만
+		light = vec3(0.012,0.008,0.020);
+		ao = min(0.86, ao * 1.34);
+	} else if (kind >= 11) {
 		light = vec3(0.033,0.080,0.17);
 		ao *= 0.86;
 		float x = kind == 11 ? -0.81 : (kind == 13 ? -0.27 : 0.02);
@@ -36,4 +41,5 @@ void fragment() {
 	}
 	ALBEDO = light;
 	ALPHA = clamp(ao+glow,0.0,0.85);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

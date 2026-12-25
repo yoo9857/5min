@@ -48,7 +48,9 @@ static func run(host: Node, check: Callable, path: String) -> void:
 	check.call(Profile.data.tower_discoveries.is_empty(), "자동 추천은 새 기술을 대신 발견하지 않음")
 	if Profile.hero_parts(hero)!=before:
 		check.call(page.undo() and Profile.hero_parts(hero)==before, "추천 장착 한 번에 되돌리기")
-	check.call(page.select_preset(1) and not page.undo(), "세트 전환 시 이전 세트로 되돌리기 방지")
+	check.call(page.select_preset(1) and not page.undo(), "특별 타워 전환 시 이전 타워로 되돌리기 방지")
+	var first := hero
+	hero = page.hero_id
 	check.call(page.equip("weapon_cannon"), "직접 무기 조립")
 	page._assembly.finish_swap()
 	await host.get_tree().process_frame
@@ -75,7 +77,8 @@ static func run(host: Node, check: Callable, path: String) -> void:
 	check.call(restored.body=="body_fire" and restored.weapon=="weapon_cannon" and restored.base=="base_stone" and restored.rune=="rune_crit",
 			"재장착은 받침과 룬을 보존")
 	page.select_preset(0)
-	check.call(Profile.hero_parts(hero)==before, "도감 재장착은 다른 세트를 건드리지 않음")
+	hero = first
+	check.call(Profile.hero_parts(hero)==before, "도감 재장착은 다른 특별 타워를 건드리지 않음")
 	page.queue_free()
 	await host.get_tree().process_frame
 	Profile.open(path)

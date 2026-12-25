@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform float width_factor = 1.0;
 varying vec2 ground;
@@ -19,4 +20,5 @@ void fragment() {
 	float shade = 0.24 * (1.0 - smoothstep(0.0, 1.0, dot(cast_uv, cast_uv)));
 	ALBEDO = vec3(0.018, 0.011, 0.007);
 	ALPHA = contact + (1.0 - contact) * shade;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

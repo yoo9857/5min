@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b167uugu6o5wh"
-path="res://.godot/imported/priest.jpg-9dc1d7c961bc39455a4417b794d0c99a.ctex"
+path.bptc="res://.godot/imported/priest.jpg-9dc1d7c961bc39455a4417b794d0c99a.bptc.ctex"
+path.astc="res://.godot/imported/priest.jpg-9dc1d7c961bc39455a4417b794d0c99a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/cards/priest.jpg"
-dest_files=["res://.godot/imported/priest.jpg-9dc1d7c961bc39455a4417b794d0c99a.ctex"]
+dest_files=["res://.godot/imported/priest.jpg-9dc1d7c961bc39455a4417b794d0c99a.bptc.ctex", "res://.godot/imported/priest.jpg-9dc1d7c961bc39455a4417b794d0c99a.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

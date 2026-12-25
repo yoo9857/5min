@@ -1,4 +1,4 @@
-## godot --headless --path . --script res://tools/art/frost_frames.gd
+## godot --headless --path . --script res://tools/art/frost_frames.gd   그 뒤에 python tools/art/pack_sheets.py (여백 자르기)
 ## 원본은 내보내기에서 제외하고, 발밑 정렬한 게임용 아틀라스와 로비용 초상만 내보낸다.
 extends SceneTree
 

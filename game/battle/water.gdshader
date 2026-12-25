@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 
 // UV.x = distance along the flow (world units), UV.y = 0 at one bank, 0.5 at the middle, 1 at the other bank.
 // Ponds use UV.y = 0.5 at the centre and 1.0 on the rim, so the same depth / foam rules apply.
@@ -9,6 +10,8 @@ uniform vec4 deep_color : source_color = vec4(0.12, 0.42, 0.78, 0.78);
 uniform vec4 foam_color : source_color = vec4(0.96, 1.0, 1.0, 0.95);
 uniform vec4 sparkle_color : source_color = vec4(1.0, 1.0, 0.92, 1.0);
 uniform float flow_speed = 0.45;
+// 물 위의 반짝임: 밤에는 줄인다. 어두운 물에 넓은 빛 얼룩이 그대로면 위장 무늬로 보인다
+uniform float glitter = 1.0;
 uniform bool pond;
 uniform bool glacial = false;
 varying vec2 surface;
@@ -83,7 +86,7 @@ void fragment() {
 	float ripple = noise((current + bend) * vec2(1.46,4.15) + vec2(TIME * 0.071,0.0));
 	float chop = noise(surface * vec2(1.93,7.11) + vec2(0.36 * ripple, 0.4 * TIME + 1.4 * swell));
 	float depth = 1.0 - smoothstep(0.14, 1.0, bank + 0.18 * (bed - 0.5) + 0.072 * swell);
-	vec4 c = mix(shallow_color,deep_color,clamp(0.13 + depth * 0.83 + 0.17 * swell,0.0,1.0));
+	vec4 c = mix(LINEAR4(shallow_color),LINEAR4(deep_color),clamp(0.13 + depth * 0.83 + 0.17 * swell,0.0,1.0));
 
 	// A broken reflection of the canopy on the banks, with sky showing through between leaves.
 	vec2 sky_uv = vec2(dot(surface,vec2(0.74,-0.67)),dot(surface,vec2(0.47,0.51)));
@@ -94,19 +97,19 @@ void fragment() {
 	float canopy = 1.0 - smoothstep(0.31,0.65,gaps - 0.14 * (bank - 0.42));
 	float light_pool = 1.0 - canopy;
 	float shallow = smoothstep(0.53, 0.97, bank);
-	c.rgb *= mix(vec3(1.02,1.04,1.0),vec3(0.47,0.61,0.74),canopy);
+	c.rgb *= mix(vec3(1.02,1.04,1.0),vec3(0.47,0.61,0.74),mix(0.55,canopy,min(1.0,0.3 + 0.7 * glitter)));
 	c.rgb *= (0.85 + 0.26 * bed + 0.14 * ripple) * (1.0 - 0.39 * shallow);
 	c.rgb += shallow * (0.013 + 0.063 * gravel) * vec3(1.0,0.76,0.44);
 
 	// Keep the current curving with the channel, while sun glitter lies across it.
 	float crest = smoothstep(0.63,0.79,ripple) * (1.0 - smoothstep(0.53,0.88,chop));
 	float gleam = smoothstep(0.59,0.83,chop) * (0.25 + 0.75 * ripple);
-	float sheen = (crest * (pond ? 0.043 : 0.11) + gleam * 0.18) * (1.0 - shallow);
+	float sheen = (crest * (pond ? 0.043 : 0.11) + gleam * 0.18) * (1.0 - shallow) * glitter;
 	float spark = smoothstep(0.81,0.93,chop) * smoothstep(0.60,0.77,ripple);
 	if (pond) {
 		sheen += pond_rings(surface) * 0.38;
 	}
-	c.rgb = mix(c.rgb, sparkle_color.rgb, min(1.0, sheen + spark * 0.85) * (0.29 + 0.71 * light_pool));
+	c.rgb = mix(c.rgb, LINEAR4(sparkle_color).rgb, min(1.0, sheen + spark * 0.85) * (0.29 + 0.71 * light_pool));
 
 	// A dark lip beneath a broken line of foam, never a continuous bright rim.
 	float lip = 0.868 + 0.056 * (gravel - 0.5) + 0.035 * swell;
@@ -114,7 +117,7 @@ void fragment() {
 	float wet = 1.0 - smoothstep(0.013,0.085,abs(delta - 0.053));
 	float foam = (1.0 - smoothstep(0.004,0.029,abs(delta))) * smoothstep(0.39,0.70,ripple);
 	c.rgb *= 1.0 - wet * 0.43;
-	c = mix(c,foam_color,foam * (pond ? 0.42 : 0.65) * (1.0 - 0.46 * canopy));
+	c = mix(c,LINEAR4(foam_color),foam * (pond ? 0.42 : 0.65) * (1.0 - 0.46 * canopy));
 	if (glacial) {
 		// Stationary ice floes along the banks. Keep the main current visible.
 		float flaw = noise(surface * vec2(0.91, 1.41)) * 0.24 + 0.76 * noise(surface * 0.47);
@@ -128,4 +131,8 @@ void fragment() {
 	}
 	ALBEDO = c.rgb;
 	ALPHA = c.a * (1.0 - smoothstep(0.815,1.0,bank));
+	if (pond) {
+		ALPHA *= smoothstep(0.62, 0.90, UV2.x);
+	}
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

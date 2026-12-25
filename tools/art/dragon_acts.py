@@ -4,7 +4,7 @@ python tools/art/dragon_acts.py [--src evidence/boss/acts_proof] [--out 검수�
 원본: <src>/cels/<자세>.png (ChatGPT 자세 시트를 오린 투명 그림, cels/meta.json 에 발 기준선)
       <src>/frames/<자세>/NNN.png (Gemini 영상에서 뽑은 살아 있는 컷, meta.json 에 컷 좌표계로의 어긋남)
 모든 컷을 같은 크기 칸에 넣고, 칸 안의 같은 자리(ANCHOR)에 발 기준점을 둔다. 게임(RaidDragon)은 칸 번호만 바꿔 가며 그린다.
-묶음을 다시 만든 뒤에는 python tools/art/dragon_portrait.py (초상 · 전투 화면의 얼굴을 이 묶음에서 자른다), <godot> --headless --path . --import,
+묶음을 다시 만든 뒤에는 python tools/art/pack_sheets.py (여백 자르기, 이때 묶음이 3장으로 준다), python tools/art/dragon_portrait.py (초상 · 전투 화면의 얼굴을 이 묶음에서 자른다), <godot> --headless --path . --import,
 그리고 .import 의 compress/mode=2 를 확인한다 (lint battle-vram).
 """
 import argparse, json, os, sys

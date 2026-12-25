@@ -28,7 +28,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_index = -1
 		queue_redraw()
 	elif event is InputEventScreenDrag and event.index == _index:
-		_knob = (event.position - _origin).limit_length(PlayerInput.JOYSTICK_RADIUS_PX)
+		_knob = ((event.position - _origin) / get_global_transform().get_scale()).limit_length(PlayerInput.JOYSTICK_RADIUS_PX)
 		queue_redraw()
 
 
@@ -37,11 +37,12 @@ func release() -> void:
 	queue_redraw()
 
 
+## 손가락 자리 (화면 좌표) → 이 노드 안의 자리. 가로 화면에서는 HUD 가 커져 있어 원도 같은 배율로 크다 (PlayerInput 도 같은 반경)
 func _draw() -> void:
 	if _index == -1:
 		return
 	var r := PlayerInput.JOYSTICK_RADIUS_PX
-	var at := _origin - global_position
+	var at := get_global_transform().affine_inverse() * _origin
 	draw_circle(at, r, RING_COLOR)
 	draw_arc(at, r, 0.0, TAU, 48, RING_EDGE, 3.0, true)
 	draw_circle(at + _knob, r * KNOB_RATIO, KNOB_COLOR)

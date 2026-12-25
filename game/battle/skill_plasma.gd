@@ -7,25 +7,27 @@ extends RefCounted
 const LAYER := preload("res://game/battle/fx_layer.gd")
 const SHADER := preload("res://game/battle/skill_plasma.gdshader")
 ## 한 프레임에 그리는 판 + 불티의 상한 · 동시에 도는 효과의 상한 (넘치면 가장 오래된 것부터 뺀다)
-const CAP := 320
+const CAP := 400
 const RUN_CAP := 16
 ## 용사 몸을 가리지 않게 불길을 걷어 내는 타원 (720 폭 기준 px, RaidSalvoFx 와 같다)
 const HERO_GUARD := Vector2(34.0, 55.0)
 enum Kind { COMET, TONGUE, STREAK, SMOKE, SPARK, RAY, INK }
-enum Recipe { SPLASH, CROWN, PILLAR, AURA, BOLT, SLASH, COMET, HIT, PUFF, VOLLEY, HALO, INK_STROKE, LIGHT_CUT, INK_HIT }
+enum Recipe { SLASH, COMET, HIT, PUFF, VOLLEY, HALO, LIGHT_CUT, INK_HIT }
 ## 일필휘지 한 획이 둘레를 도는 몫 (끝이 조금 비는 원) · 획을 다 긋는 데 드는 몫 (수명 대비, skill_floor 18 과 같다)
 const STROKE_TURN := 0.93
 const STROKE_DRAW := 0.35
 ## 불 종류에 이만큼 더하면 셰이더가 같은 판을 먹으로 칠한다 (skill_plasma.gdshader 의 inked)
 const INK_OFFSET := 10
 
+## 상한은 마물 효과(FoeFx)가 제 값으로 바꾼다
+var _cap := CAP
+var _run_cap := RUN_CAP
 var _mesh: MultiMesh
 var _mat: ShaderMaterial
 var _runs: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _cursor := 0
 var _clock := 0.0
-var _beat := 0
 var _right := Vector3.RIGHT
 var _up := Vector3.UP
 var _fwd := Vector3.BACK
@@ -44,100 +46,8 @@ func setup(root: Node3D) -> void:
 	var quad := QuadMesh.new()
 	quad.material = _mat
 	var batch := LAYER.new()
-	batch.attach(root, quad, CAP)
+	batch.attach(root, quad, _cap)
 	_mesh = batch
-
-
-## 기술이 터진 순간. mode = SkillStyle.CAST 의 문양 번호, at = 판정 중심(발밑), tip = 용사의 무기 끝,
-## lead = 첫 타격이 떨어지기까지의 시간 (그동안 불덩이 · 유성이 날아간다)
-## 먹물 날리기(17)는 펜촉에서 표적 가슴까지 거의 곧게 미끄러지는 먹 덩이 (아주 얕은 호 — 높이 솟았다 떨어지는 곡선은 어색했다).
-## 일필휘지(18)의 붓은 SkillFx 바닥 획과 같은 각에서 들어간다 (발밑 기술이면 용사 → 무기 끝 방향). 먹 기술은 용의 불 레시피를 그대로 쓰고 "ink" 로 칠만 바꾼다
-func cast(mode: int, at: Vector3, radius: float, hue: Color, hero: Player, tip: Vector3, lead: float) -> void:
-	_beat = 0
-	var fire := _fire_of(mode)
-	match mode:
-		0:
-			_start(Recipe.CROWN, at, 0.5, hue, fire, { "radius": radius * 0.8, "tall": 0.5, "steps": 12, "swirl": 1.0 })
-		1:
-			_start(Recipe.SPLASH, at, 0.7, hue, fire, { "weight": 0.72, "sparks": 22 })
-			_start(Recipe.CROWN, at, 0.78, hue, fire, { "radius": radius * 0.9, "tall": 0.5, "steps": 14, "gas": true })
-		2, 3:
-			var from := tip if mode == 2 else at + _right * 3.4 + _up * 8.6
-			_start(Recipe.COMET, at + _up * (0.7 if mode == 2 else 0.0), maxf(lead, 0.08), hue, fire,
-					{ "from": from, "weight": 0.46 if mode == 2 else 0.8, "arc": 0.5 if mode == 2 else 0.0 })
-		4, 5:
-			_start(Recipe.CROWN, at, 0.42, hue, fire, { "radius": 1.0 if mode == 4 else 1.25, "tall": 0.34, "steps": 8 if mode == 4 else 10 })
-		6, 7:
-			_start(Recipe.SPLASH, at, 0.62, hue, fire, { "weight": 0.55 if mode == 6 else 0.42, "sparks": 18 if mode == 6 else 12 })
-			_start(Recipe.CROWN, at, 0.9 if mode == 6 else 0.7, hue, fire,
-					{ "radius": radius * 0.92, "tall": 0.55 if mode == 6 else 0.46, "steps": 14 if mode == 6 else 10, "gas": true })
-		8, 9:
-			_start(Recipe.PILLAR, at, 0.8 if mode == 8 else 0.95, hue, fire, { "weight": 0.5 if mode == 8 else 0.56, "follow": hero })
-		10, 11:
-			_start(Recipe.AURA, at, 0.85 if mode == 10 else 0.95, hue, fire, { "radius": 1.35, "weight": 0.9 if mode == 10 else 0.96, "follow": hero })
-		12:
-			_start(Recipe.BOLT, at, 0.34, hue, fire, {})
-			_start(Recipe.CROWN, at, 0.75, hue, fire, { "radius": radius * 0.88, "tall": 0.55, "steps": 12 })
-			_start(Recipe.PILLAR, at, 0.7, hue, fire, { "weight": 0.66 })
-		13:
-			_strike(at, hue)
-		14:
-			_start(Recipe.CROWN, at, 0.6, hue, fire, { "radius": radius * 0.85, "tall": 0.42, "steps": 12 })
-		15:
-			_start(Recipe.SLASH, at, 0.3, hue, fire, { "angle": 0.7, "reach": 3.2 })
-		16:
-			_start(Recipe.CROWN, at, 0.62, hue, fire, { "radius": radius, "tall": 0.5, "steps": 12, "inward": true })
-		17:
-			_start(Recipe.COMET, at + _up * 0.55, maxf(lead, 0.08), hue, 0.0, { "from": tip, "weight": 0.52, "arc": 0.12, "ink": true })
-		18:
-			var to := tip - at
-			_start(Recipe.INK_STROKE, at, 1.5, hue, 0.0, { "radius": radius * 1.1, "turn": atan2(to.z, to.x) })
-
-
-## 뒤따르는 타격 (둘째부터, 또는 늦게 떨어지는 첫 타격). main = 그 기술의 결정타
-func pulse(mode: int, at: Vector3, radius: float, hue: Color, main: bool) -> void:
-	_beat += 1
-	var fire := _fire_of(mode)
-	match mode:
-		0:
-			_start(Recipe.CROWN, at, 0.5, hue, fire, { "radius": radius * (1.0 if main else 0.9), "tall": 0.62 if main else 0.5, "steps": 12, "swirl": -1.0 if _beat % 2 == 1 else 1.0 })
-		1:
-			_start(Recipe.CROWN, at, 0.5, hue, fire, { "radius": radius * 1.08, "tall": 0.36, "steps": 14, "gas": true })
-		2, 3:
-			var big := mode == 3
-			if main:
-				_start(Recipe.SPLASH, at, 0.72 if big else 0.66, hue, fire, { "weight": 0.95 if big else 0.6, "sparks": 26 if big else 16 })
-				if big:
-					_start(Recipe.CROWN, at, 0.75, hue, fire, { "radius": radius * 0.85, "tall": 0.6, "steps": 14 })
-			else:
-				_start(Recipe.PILLAR, at, 0.55, hue, fire, { "weight": 0.7 if big else 0.42 })
-		6, 7:
-			_start(Recipe.CROWN, at, 0.5, hue, fire, { "radius": radius, "tall": 0.36, "steps": 12, "gas": true })
-		12:
-			_start(Recipe.PILLAR, at, 0.7, hue, fire, { "weight": 0.82 })
-			_start(Recipe.CROWN, at, 0.55, hue, fire, { "radius": radius, "tall": 0.46, "steps": 12 })
-		13:
-			_strike(at, hue)
-		14:
-			_start(Recipe.CROWN, at, 0.5, hue, fire, { "radius": radius * (1.0 if main else 0.7), "tall": 0.52 if main else 0.36, "steps": 12 })
-		15:
-			_start(Recipe.SLASH, at, 0.3, hue, fire, { "angle": 1.5708 if main else -0.7, "reach": 4.2 if main else 3.2 })
-		16:
-			if main:
-				_start(Recipe.SPLASH, at, 0.7, hue, fire, { "weight": 0.7, "sparks": 18 })
-				_start(Recipe.CROWN, at, 0.6, hue, fire, { "radius": radius * 0.9, "tall": 0.6, "steps": 14 })
-			else:
-				_start(Recipe.CROWN, at, 0.5, hue, fire, { "radius": radius * 0.8, "tall": 0.4, "steps": 10, "inward": true })
-		17:
-			_start(Recipe.SPLASH, at, 0.75, hue, 0.0, { "weight": 0.9, "sparks": 24, "ink": true })
-			_start(Recipe.CROWN, at, 0.8, hue, 0.0, { "radius": radius * 0.9, "tall": 0.6, "steps": 12, "gas": true, "ink": true })
-		18:
-			if main:
-				_start(Recipe.SPLASH, at, 0.85, hue, 0.0, { "weight": 1.45, "sparks": 34, "ink": true })
-				_start(Recipe.CROWN, at, 0.95, hue, 0.0, { "radius": radius * 0.95, "tall": 0.95, "steps": 18, "gas": true, "ink": true })
-				_start(Recipe.PILLAR, at, 0.8, hue, 0.0, { "weight": 0.95, "ink": true })
-			else:
-				_start(Recipe.CROWN, at, 0.7, hue, 0.0, { "radius": radius * 0.7, "tall": 0.6, "steps": 12, "inward": true, "swirl": 1.0, "ink": true })
 
 
 ## 기본 공격이 닿은 자리: 날아간 방향으로 불혀 몇 장과 불티. power > 1 = 마무리 일격 (더 크게 · 연기 한 줌)
@@ -154,12 +64,12 @@ func finisher(from: Vector3, to: Vector3, sec: float, hue: Color, melee: bool) -
 		_start(Recipe.COMET, to, maxf(sec, 0.08), hue, 0.0, { "from": from, "weight": 0.36, "arc": 0.0 })
 
 
-## 둘레 사격: count 발이 gap 초 간격으로 차례로 나가 speed 로 reach 까지 흩어진다 — 탄마다 불꽃 꼬리와 불티가 따라간다
-## (탄의 자리는 쏜 시각과 방향으로 다시 구한다: Player.fire_shot 과 같은 각도)
-func volley(origin: Vector3, count: int, gap: float, speed: float, reach: float, hue: Color) -> void:
+## 둘레 사격: count 발이 gap 초 간격으로 차례로 나가 speed 로 reach 까지 흩어진다 — 탄마다 꼬리와 불티가 따라간다
+## (탄의 자리는 쏜 시각과 방향으로 다시 구한다: Player.fire_shot 과 같은 각도). star = 불덩이가 끌고 가는 별똥별, 아니면 길게 뻗는 빛의 창
+func volley(origin: Vector3, count: int, gap: float, speed: float, reach: float, hue: Color, star := false) -> void:
 	if count <= 0 or speed <= 0.0 or reach <= 0.0:
 		return
-	_start(Recipe.VOLLEY, origin, gap * count + reach / speed, hue, 0.0, { "count": count, "gap": gap, "speed": speed, "reach": reach })
+	_start(Recipe.VOLLEY, origin, gap * count + reach / speed, hue, 0.0, { "count": count, "gap": gap, "speed": speed, "reach": reach, "star": star })
 
 
 ## 마법진 둘레에서 솟는 빛줄기와 천천히 떠오르는 불티 — 바닥의 마법진이 붙여 놓은 그림처럼 보이지 않게 높이를 준다.
@@ -168,7 +78,7 @@ func halo(center: Vector3, radius: float, hue: Color, life: float, follow: Node3
 	_start(Recipe.HALO, center, maxf(0.1, life), hue, 0.0, { "radius": radius, "follow": follow })
 
 
-## 먹 기술의 결정타 빛 (로웬): 흰 빛이 붓으로 벤 듯 서너 줄 엇갈려 그어졌다가 (용의 칼날 줄기와 같은 판) 흰 불티로 흩어진다.
+## 먹 기술의 결정타 빛 (로웬): 흰 빛이 붓으로 벤 듯 세 줄 나란히 그어졌다가 (엇갈리면 × 로 보인다) (용의 칼날 줄기와 같은 판) 흰 불티로 흩어진다.
 ## 흔한 별 모양 번쩍임 대신 쓴다 (BattleFx._impact). size = 줄 길이의 기준
 func light_cuts(at: Vector3, size: float) -> void:
 	_start(Recipe.LIGHT_CUT, at, 0.34, Color("fffaf0"), 0.0, { "size": size })
@@ -224,21 +134,8 @@ func tick(delta: float, cam: Camera3D, hero: Player) -> void:
 	_mesh.visible_instance_count = _cursor
 
 
-func _fire_of(mode: int) -> float:
-	match mode:
-		2, 3:
-			return 1.0
-		1:
-			return 0.35
-		10:
-			return 0.45
-		11:
-			return 0.2
-	return 0.0
-
-
 func _start(recipe: int, at: Vector3, life: float, hue: Color, fire: float, more: Dictionary) -> void:
-	if _runs.size() >= RUN_CAP:
+	if _runs.size() >= _run_cap:
 		_runs.pop_front()
 	more["recipe"] = recipe
 	more["at"] = at
@@ -248,12 +145,6 @@ func _start(recipe: int, at: Vector3, life: float, hue: Color, fire: float, more
 	more["fire"] = fire
 	more["seed"] = _rng.randf()
 	_runs.append(more)
-
-
-## 번개: 하늘에서 표적까지 굵은 줄기와 가는 줄기, 닿은 자리에 작은 분출
-func _strike(at: Vector3, hue: Color) -> void:
-	_start(Recipe.BOLT, at, 0.26, hue, 0.0, {})
-	_start(Recipe.SPLASH, at, 0.45, hue, 0.0, { "weight": 0.3, "sparks": 10 })
 
 
 func _draw(run: Dictionary, t: float) -> void:
@@ -266,31 +157,8 @@ func _draw(run: Dictionary, t: float) -> void:
 	var seed := float(run["seed"])
 	_ink = bool(run.get("ink", false))
 	match int(run["recipe"]):
-		Recipe.SPLASH:
-			var weight := float(run.get("weight", 0.6))
-			_splash(at, t, weight, hue, fire, seed)
-			_spray(at + _up * 0.2, t, int(run.get("sparks", 12)), seed * 43.0, weight * 1.5, Vector3.ZERO, hue, fire)
-		Recipe.CROWN:
-			_crown(at, t, run, hue, fire, seed)
-		Recipe.PILLAR:
-			_pillar(at, t, float(run.get("weight", 0.5)), hue, fire, seed)
-		Recipe.AURA:
-			_aura(at, t, float(run.get("radius", 1.1)), float(run.get("weight", 0.6)), hue, fire, seed)
-		Recipe.BOLT:
-			var sky := at + _up * 9.5
-			var glow := 1.0 - smoothstep(0.3, 1.0, t)
-			_streak(sky, at, 1.9, 0.04 + 0.7 * t, seed, glow, hue, fire)
-			_streak(sky + _right * 0.16, at, 1.0, 0.02 + 0.5 * t, seed + 0.41, glow, hue, fire)
 		Recipe.SLASH:
-			var fade := 1.0 - smoothstep(0.18, 0.93, t)
-			if run.has("to"):
-				_streak(at, run["to"], 2.3, t, seed, fade, hue, fire)
-			else:
-				var angle := float(run.get("angle", 0.7))
-				var half := (_right * cos(angle) + _up * sin(angle)) * float(run.get("reach", 3.2)) * 0.5
-				var core := at + _up * 0.85
-				_streak(core - half, core + half, 1.5, t, seed, fade, hue, fire)
-				_spray(core, t, 8, seed * 29.0, 0.7, half * 1.4, hue, fire)
+			_streak(at, run["to"], 2.3, t, seed, 1.0 - smoothstep(0.18, 0.93, t), hue, fire)
 		Recipe.COMET:
 			_comet(run["from"], at, t, float(run.get("weight", 0.5)), float(run.get("arc", 0.0)), hue, fire, seed)
 		Recipe.HIT:
@@ -308,20 +176,19 @@ func _draw(run: Dictionary, t: float) -> void:
 				var lean := (i - 1) * 0.85
 				_tongue(chest - _up * 0.25 * weight, Vector2(1.1, 1.5 * sin(PI * sqrt(t))) * weight, lean, t, seed + i * 0.37, 0.8 * (1.0 - smoothstep(0.2, 0.85, t)), hue, 0.0)
 			_spray(chest, t, 9, seed * 17.0, weight * 1.1, _up * 0.8, hue, 0.0)
-		Recipe.INK_STROKE:
-			_ink_stroke(at, t, float(run["age"]), float(run.get("radius", 3.0)), float(run.get("turn", 0.0)), hue, seed)
 		Recipe.LIGHT_CUT:
 			var reach := float(run.get("size", 2.0))
 			for i: int in 3:
-				var angle := -0.42 + 0.47 * i + 0.25 * sin(seed * 9.0 + i)
+				var angle := 0.52 + 0.09 * i + 0.2 * sin(seed * 9.0)
 				var axis := _right * cos(angle) + _up * sin(angle)
+				var row := (_up * cos(angle) - _right * sin(angle)) * reach * 0.34 * (i - 1)
 				var lag := 0.05 * i
 				var k := clampf((t - lag) / 0.22, 0.0, 1.0)
 				if k <= 0.0:
 					continue
 				var half := axis * reach * (0.75 + 0.3 * fposmod(seed * 7.0 + i * 0.37, 1.0))
 				var fade := 1.0 - smoothstep(0.45, 1.0, (t - lag) / (1.0 - lag))
-				_streak(at - half, (at - half).lerp(at + half, minf(1.0, k * 1.6)), 0.55 - 0.12 * i, 0.15 + 0.6 * k, seed + i * 0.37, fade, hue, 0.0)
+				_streak(at + row - half, (at + row - half).lerp(at + row + half, minf(1.0, k * 1.6)), 0.55 - 0.12 * i, 0.15 + 0.6 * k, seed + i * 0.37, fade, hue, 0.0)
 			_spray(at, t, 12, seed * 41.0, 0.9, Vector3.ZERO, hue, 0.0)
 		Recipe.INK_HIT:
 			var aim: Vector3 = run["aim"]
@@ -331,27 +198,30 @@ func _draw(run: Dictionary, t: float) -> void:
 			var half := axis * 0.95
 			_streak(at - half, (at - half).lerp(at + half, minf(1.0, k * 1.8)), 0.32, 0.15 + 0.6 * k, seed, 1.0 - smoothstep(0.35, 1.0, k), hue, 0.0)
 			_ink = true
-			_splash(at - _up * 0.3, t, 0.32, hue, 0.0, seed)
-			_spray(at, t, 6, seed * 23.0, 0.7, aim.normalized() * 1.5, hue, 0.0)
+			_spray(at, t, 9, seed * 23.0, 0.7, aim.normalized() * 1.5, hue, 0.0)
 
 
-## 일필휘지: 붓 끝이 용사 둘레를 한 바퀴 가까이(STROKE_TURN) 돌며 먹을 끌고 간다. 붓 끝에는 젖은 먹이 뭉쳐 일렁이며 바깥으로
-## 먹방울이 튄다. 바닥의 획과 먹 마법진은 skill_floor 18, 그 먹이 솟구쳐 때리는 것은 pulse 의 18 (용의 불 레시피를 먹으로)
+## 일필휘지: 붓 끝이 용사 둘레를 한 바퀴 가까이(STROKE_TURN) 돌며 먹을 끌고 간다. 붓 끝에는 젖은 먹이 혀처럼 뒤로 끌려오고 바깥으로
+## 먹방울이 튄다. 바닥의 획과 먹 마법진은 skill_floor 18, 그 먹이 솟구쳐 때리는 것은 skill_fx.json 의 ink_brush (용의 불 조각을 먹으로)
 func _ink_stroke(center: Vector3, t: float, age: float, radius: float, turn: float, hue: Color, seed0: float) -> void:
 	var draw := smoothstep(0.0, STROKE_DRAW, t)
 	var head := 1.0 - pow(1.0 - draw, 1.6)
-	if draw < 1.0:
-		var a := turn + TAU * STROKE_TURN * head
-		var out := Vector3(cos(a), 0.0, sin(a))
-		var tip := center + out * radius
-		var dim := 0.65 if out.z < -0.2 else 1.0
-		_quad(Kind.INK, tip + _up * 0.55, _right, _up, Vector2(1.6, 1.9) * (1.05 - 0.4 * head), 0.06 + 0.1 * sin(age * 21.0), seed0, 0.95 * dim, hue, 0.0)
-		var along := Vector3(-sin(a), 0.0, cos(a))
-		for j: int in 7:
-			var born := fposmod(age * 5.0 + j / 7.0, 1.0)
-			var spread := out * (0.5 + 2.2 * born) + along * (0.6 - 0.2 * j) * born
-			var drop := tip + spread + _up * (0.6 + 2.0 * born - 3.0 * born * born)
-			_quad(Kind.INK, drop, _right, _up, Vector2(0.3, 0.38) * (1.0 - 0.45 * born), 0.2 + 0.6 * born, fposmod(seed0 + j * 0.37, 1.0), (1.0 - born) * dim, hue, 0.0)
+	if draw >= 1.0:
+		return
+	var a := turn + TAU * STROKE_TURN * head
+	var out := Vector3(cos(a), 0.0, sin(a))
+	var tip := center + out * radius
+	var dim := 0.65 if out.z < -0.2 else 1.0
+	var along := Vector3(-sin(a), 0.0, cos(a))
+	for j: int in 6:
+		var b := a - 0.17 * j
+		var place := center + Vector3(cos(b), 0.0, sin(b)) * radius
+		_tongue(place, Vector2(1.5 - 0.14 * j, (2.5 - 0.24 * j) * (1.1 - 0.4 * head)), -along.x * (0.5 + 0.1 * j), 0.12 + 0.11 * j, fposmod(seed0 + j * 0.37, 1.0), (0.95 - 0.12 * j) * dim, hue, 0.0)
+	for j: int in 9:
+		var born := fposmod(age * 5.0 + j / 9.0, 1.0)
+		var spread := out * (0.5 + 2.2 * born) + along * (0.6 - 0.2 * j) * born
+		var drop := tip + spread + _up * (0.6 + 2.0 * born - 3.0 * born * born)
+		_quad(Kind.INK, drop, _right, _up, Vector2(0.3, 0.38) * (1.0 - 0.45 * born), 0.2 + 0.6 * born, fposmod(seed0 + j * 0.37, 1.0), (1.0 - born) * dim, hue, 0.0)
 
 
 ## 첫 분출은 지면을 따라 좌우로 흐르고, 한 박자 늦게 가벼운 불혀가 위로 말려 오른다 (RaidSalvoFx._splash 와 같은 짜임).
@@ -360,6 +230,8 @@ func _splash(foot: Vector3, age: float, weight: float, hue: Color, fire: float, 
 		var smoke := smoothstep(0.03, 0.48, age)
 		var drift := _right * (side * (0.67 + 2.19 * smoke)) + _up * (2.47 * age - 0.14)
 		_quad(Kind.SMOKE, foot + drift * weight, _right, _up, Vector2(3.5, 4.4) * (0.68 + 0.55 * smoke) * weight, age, seed0 + side * 0.31, smoke, hue, fire)
+	if age < 0.5:
+		_tongue(foot - _up * 0.3 * weight, Vector2(2.4, 2.6 * sin(PI * sqrt(age * 2.0))) * weight, 0.2 * (seed0 - 0.5), age * 2.0, fposmod(seed0 + 0.47, 1.0), 1.0 - smoothstep(0.3, 1.0, age * 2.0), hue, fire)
 	for i: int in 10:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var seed := fposmod(i * 0.618 + seed0, 1.0)
@@ -433,25 +305,40 @@ func _halo(center: Vector3, t: float, age: float, radius: float, hue: Color, see
 				sin(PI * k) * presence * dim, seed, hue, 0.0)
 
 
-## 흩어져 나가는 탄 하나하나의 뒤로 불꽃 꼬리 두 장과 불티. 끝 거리에 가까워지면 잦아든다
+## 흩어져 나가는 탄 하나하나: 별똥별은 작게 태어나 날아가며 자라는 불타는 머리와 꼬리, 빛의 창은 가늘고 긴 줄기. 쏘는 순간 용사 앞에서 한 번 터지고, 끝 거리에서 잦아든다
 func _volley(origin: Vector3, age: float, run: Dictionary, hue: Color, seed0: float) -> void:
 	var count := int(run["count"])
 	var gap := float(run["gap"])
 	var speed := float(run["speed"])
+	var star := bool(run["star"])
 	var flight := float(run["reach"]) / speed
 	for i: int in count:
 		var t := age - gap * i
 		if t <= 0.0 or t >= flight:
 			continue
 		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / count)
-		var head := origin + _up * Projectile.CHEST_HEIGHT + out * speed * t
-		var fade := smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.62, 1.0, t / flight))
-		var seed := seed0 + i * 0.37
-		_wake(head - out * 0.15, -out, Vector2(1.0, 2.1), 0.22 + 0.2 * t / flight, seed, 0.9 * fade, hue, 0.0)
-		_wake(head - out * 0.8, -out, Vector2(0.8, 1.6), 0.5, seed + 0.5, 0.55 * fade, hue, 0.0)
-		for j: int in 2:
-			var born := fposmod(t * 3.2 + j * 0.5 + i * 0.13, 1.0)
-			var back := head - out * speed * born * 0.09
+		var chest := origin + _up * Projectile.CHEST_HEIGHT
+		var head := chest + out * speed * t
+		var fade := smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.66, 1.0, t / flight))
+		var seed := fposmod(seed0 + i * 0.37, 1.0)
+		var flat := Vector2(out.dot(_right), out.dot(_up))
+		var lean := atan2(flat.x, flat.y)
+		if t < 0.16 and not star:
+			var burst := t / 0.16
+			_tongue(chest + out * 0.5, Vector2(1.2, 2.4 * sin(PI * sqrt(burst))), lean, burst, seed, 0.9 * (1.0 - burst), hue, 0.0)
+		if star:
+			var top := -(_right * flat.x + _up * flat.y).normalized()
+			var grown := smoothstep(0.0, 0.34, t)
+			var size := Vector2(1.12, 2.9) * (0.26 + 0.74 * grown)
+			_quad(Kind.COMET, head + top * size.y * 0.33, _right * top.dot(_up) - _up * top.dot(_right), top, size, t / flight, seed, fade, hue, 0.0)
+			_wake(head - out * grown, -out, Vector2(0.8, 2.2) * grown, 0.45, seed + 0.5, 0.5 * fade * grown, hue, 0.0)
+		else:
+			var tail := minf(speed * t, 3.4)
+			_streak(head + out * 0.35, head - out * tail, 0.62, 0.22, seed, fade, hue, 0.0)
+			_wake(head - out * 0.2, -out, Vector2(0.9, 1.9), 0.25 + 0.2 * t / flight, seed, 0.8 * fade, hue, 0.0)
+		for j: int in 3:
+			var born := fposmod(t * 3.2 + j * 0.34 + i * 0.13, 1.0)
+			var back := head - out * speed * born * 0.11
 			var side := _up * (0.5 * sin(seed * 9.0 + j * 2.3) + 0.6 * born) + _right * 0.4 * cos(seed * 5.0 + j)
 			_spark(back + side * born * 0.5, out * speed * 0.35 + side * 2.0 - _up * 2.4 * born, (1.0 - born) * fade, fposmod(seed + j * 0.31, 1.0), hue, 0.0)
 
@@ -611,7 +498,7 @@ func _streak(a: Vector3, b: Vector3, width: float, k: float, seed: float, power:
 ## side · top = 판의 가로 · 세로 방향 (카메라 평면의 단위 벡터)
 ## 먹으로 그릴 때(_ink): 불 종류는 INK_OFFSET 을 더해 먹 판이 되고, 빛줄기는 그리지 않으며, 불티는 날아가는 쪽으로 조금 늘어난 작은 먹방울이 된다
 func _quad(kind: int, center: Vector3, side: Vector3, top: Vector3, size: Vector2, k: float, seed: float, power: float, hue: Color, fire: float) -> void:
-	if _cursor >= CAP or power <= 0.004 or size.x <= 0.0 or size.y <= 0.0:
+	if _cursor >= _cap or power <= 0.004 or size.x <= 0.0 or size.y <= 0.0:
 		return
 	if _ink:
 		if kind == Kind.RAY:

@@ -35,7 +35,7 @@ footer{margin-top:21px;gap:20px;border-top:1px solid #354540;padding-top:12px}
 @media(max-width:850px){article{grid-template-columns:1fr}#list img{max-width:72px}button{font-size:14px}}
 </style>
 <main>
-<header><div><span>CHAPTER 01　 /　 숲 가장자리</span><h1>마물 열 종의 발걸음과 공격</h1></div><a href="rear/guards.mp4">오크·골렘 위쪽과 측면 공격 비교 ↗</a></header>
+<header><div><span>CHAPTER 01　 /　 숲 가장자리</span><h1>마물 열 종의 발걸음과 공격</h1></div><a href="restart/compare.mp4">공격 후 첫걸음 전후 비교 ↗</a></header>
 <article>
 <section>
 <div class="stage"><canvas width="920" height="550" aria-label="선택한 마물의 연속 동작"></canvas></div>
@@ -43,16 +43,16 @@ footer{margin-top:21px;gap:20px;border-top:1px solid #354540;padding-top:12px}
 <input type="range" min="0" value="0" step="1" aria-label="동작 시점">
 <div class="tools"><button id="play">일시정지</button><button id="back">이전 프레임</button><button id="next">다음 프레임</button><button id="plant">공격 전환</button><button id="contact">타격 순간</button></div>
 <nav class="tools" id="direction" aria-label="방향"></nav>
-<div class="tools" id="rate"><button id="loop" aria-pressed="false">이동만 반복</button><button id="ref" aria-pressed="true">원화 비교</button></div>
+<div class="tools" id="rate"><button id="loop" aria-pressed="false">이동만 반복</button><button id="swing" aria-pressed="true">공격부터 첫걸음까지</button><button id="restart">첫걸음 보기</button><button id="ref" aria-pressed="false">원화 비교</button></div>
 </section>
 <aside>
 <h2>기존 마물　 /　 신규 마물</h2>
 <div id="list"></div>
-<p>왼쪽 열은 기존 5종, 오른쪽 열은 새로 합류한 5종입니다. 원화 비교를 끄면 전투 동작이 확대됩니다.</p>
+<p>첫걸음 보기에서 멈춘 뒤 이전·다음 프레임으로 허리와 양발의 움직임을 비교하세요.</p>
 <p>전투에서 초당 60번 기록한 자세입니다. 비교를 위해 마물 크기와 이동 거리를 맞췄습니다. 타격 순간은 대상과의 시작 거리를 조정해 3초로 통일했습니다.</p>
 </aside>
 </article>
-<footer><a href="rear/upper.mp4">오크·골렘 뒷모습 0.25배속</a><a href="rear/guards.mp4">실전 비교 0.5배속</a><a href="forest.mp4">10종 전체 동작</a><a href="up_walk.png">뒷모습</a><a href="left_hit.png">왼쪽 공격</a><a href="side_hit.png">오른쪽 공격</a><a href="down_walk.png">정면</a></footer>
+<footer><a href="restart/pursuit.mp4">오크·골렘 추격 0.25배속</a><a href="restart/battle.mp4">전장 원속도</a><a href="forest.mp4">10종 전체 동작</a><a href="up_hit.png">위쪽 공격</a><a href="left_hit.png">왼쪽 공격</a><a href="side_hit.png">오른쪽 공격</a><a href="down_hit.png">아래쪽 공격</a></footer>
 </main>
 <script>
 const [report, poses]=__DATA__;
@@ -61,7 +61,9 @@ const image=src=>{const img=new Image();img.src=src;return img};
 const sheets=report.actors.map(a=>image(a.src)), icons=report.actors.map(a=>image(a.original));
 const heading=["오른쪽","위쪽","왼쪽","아래쪽"];
 const names=report.actors.map(a=>a.name);
-let index=4,dir=1,time=0,run=true,rate=1,last=performance.now(),loop=false,compare=true;
+let index=4,dir=1,run=true,rate=.5,last=performance.now(),loop="swing",compare=false;
+function startFrame(){return loop==="swing"?Math.max(0,report.actors[index].phase[dir]-6):0}
+let time=startFrame();
 timeline.max=report.duration-1;
 function button(id,active,action){
  const b=document.createElement("button");
@@ -70,20 +72,26 @@ function button(id,active,action){
  b.dataset.group=id;q(id).append(b);return b
 }
 for(const i of [0,5,1,6,2,7,3,8,4,9]){
- const b=button("#list",i===index,()=>{index=i;if(loop) time=0});
+ const b=button("#list",i===index,()=>{index=i;if(loop)time=startFrame()});
  const text=document.createElement("span"), tag=document.createElement("small");
  tag.textContent=i<5?"기존":"신규";text.append(tag,names[i]);b.append(icons[i],text)
 }
-heading.forEach((name,i)=>button("#direction",i===dir,()=>{dir=i;if(loop)time=0}).textContent=name);
+heading.forEach((name,i)=>button("#direction",i===dir,()=>{dir=i;if(loop)time=startFrame()}).textContent=name);
 [.25,.5,1].forEach(s=>button("#rate",s===rate,()=>rate=s).textContent=s+"배");
 function running(v){run=v;q("#play").textContent=run?"일시정지":"재생"}
-function cycle(v){loop=v;q("#loop").setAttribute("aria-pressed",String(v))}
+function cycle(mode){
+ loop=mode;
+ for(const name of ["loop","swing"])q("#"+name).setAttribute("aria-pressed",String(name===mode))
+}
 function pause(t){cycle(false);running(false);time=(t+report.duration)%report.duration}
 q("#play").onclick=()=>running(!run);
 q("#ref").onclick=()=>{compare=!compare;q("#ref").setAttribute("aria-pressed",String(compare))};
-q("#loop").onclick=()=>{cycle(!loop);time=0;running(true)};
+for(const mode of ["loop","swing"])q("#"+mode).onclick=()=>{
+ cycle(loop===mode?false:mode);time=startFrame();running(true)
+};
 q("#plant").onclick=()=>pause(report.actors[index].phase[dir]-1);
 q("#contact").onclick=()=>pause(report.contact);
+q("#restart").onclick=()=>pause(report.restart);
 q("#back").onclick=()=>pause(Math.floor(time)-1);
 q("#next").onclick=()=>pause(Math.floor(time)+1);
 timeline.oninput=()=>pause(+timeline.value);
@@ -91,10 +99,14 @@ function shadow(x,y){
  ctx.fillStyle="#0a171d70";ctx.beginPath();ctx.ellipse(x,y,116,21,0,0,Math.PI*2);ctx.fill()
 }
 function paint(now){
- const a=report.actors[index], sheet=sheets[index], icon=icons[index];
- if(run)time=(time+Math.min(70,now-last)*.001*report.fps*rate)%(loop?a.steps[dir]:report.duration);
+ const a=report.actors[index], sheet=sheets[index], icon=icons[index], previous=time;
+ if(run){
+  const from=startFrame(),end=loop==="loop"?a.steps[dir]:report.duration;
+  time=from+(time-from+Math.min(70,now-last)*.001*report.fps*rate)%(end-from)
+ }
  last=now;
- const f=Math.floor(time), [w,h]=a.size, [k,flip,sx,sy,dx,dy]=poses[dir*report.duration+f][index];
+ const f=previous<report.contact&&time>=report.contact?report.contact:Math.floor(time);
+ const [w,h]=a.size, [k,flip,sx,sy,dx,dy]=poses[dir*report.duration+f][index];
  const progress=compare||loop?0:Math.min(f/report.contact,1)-.5;
  const x=(compare?669:460)+[1,0,-1,0][dir]*progress*155, y=437+[0,-1,0,1][dir]*progress*49;
  const base=Math.min(compare?206:250,(compare?256:336)*h/w);
@@ -116,7 +128,7 @@ function paint(now){
  if(flip)ctx.scale(-1,1);
  if(sheet.naturalWidth)ctx.drawImage(sheet,k%a.columns*w,Math.floor(k/a.columns)*h,w,h,-width/2,-height,width,height);
  ctx.restore();
- const state=f<a.phase[dir]?"이동":a.plants.includes(k)?"공격 전환":f<report.contact?"준비":f===report.contact?"타격":"타격 후 복귀";
+ const state=f>=report.restart?(a.restarts?.includes(k)?"첫걸음":"다시 이동"):f<a.phase[dir]?"이동":a.plants.includes(k)?"공격 전환":f<report.contact?"준비":f===report.contact?"타격":"타격 후 복귀";
  q("#phase").textContent=a.name+"  ·  "+state;
  q("output").textContent=(f/report.fps).toFixed(2)+"초　"+(f+1)+" / "+report.duration;
  timeline.value=f;requestAnimationFrame(paint)

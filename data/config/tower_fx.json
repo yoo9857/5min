@@ -1,0 +1,272 @@
+{
+	"_comment": "타워 공격의 연출 (game/battle/tower_fx.gd). looks = 모습: 기본 타워는 제 id, 조립 타워는 몸체의 속성(tower_parts.csv element). fired 포구 · struck 맞은 자리 · splash 폭발 · breath 숨결 · touched 숨결이 닿은 유닛에 겹칠 조각 (조각의 뜻은 skill_fx.json _parts). hue = 그 모습의 빛, fire = 불의 색(1) ~ 원소의 빛(0), way zap = 날아가지 않고 번개가 바로 꽂힌다. flight = 기본 타워가 날리는 것, field = 숨결이 이어지는 동안 바뀌어 있는 땅 (whole = 사거리 전체, power = 짙기), feet = 마물의 발에 어는 얼음, stream = 샘에서 흘러가는 물빛. struck 의 길이는 마물의 키에 맞춰 커지고, splash 의 radius · span · ring · scar 의 size 는 폭발 반경에 견준 값. 쏘는 시각과 피해는 여기서 바꾸지 않는다.",
+	"_forms": "weapons = 조립 타워의 무기가 날리는 꼴: lance 곧은 빛줄기 (long = 길이의 몫) / ball 끓는 덩어리 (arc = 거리에 견준 높이) / ray 끊기지 않는 광선 / arrow 바람 자국 / shell 포탄 뒤의 연기. weight 굵기, trail 꼬리가 흩어지는 초, puffs · thick 꼬리 연기의 수와 짙기, hum 비추는 동안 이어지는 소리 (sfx.json), tip = 왼쪽 앞을 볼 때 무기 그림에서 포구의 자리 0~1 (타워 책의 시험 전투). 쏘는 소리와 터지는 소리는 몸체의 속성이 정한다 (tower_<속성> · burst_<속성>)",
+	"looks": {
+		"arrow": {
+			"hue": "#ffcf6e",
+			"fire": 0.3,
+			"flight": {"form": "arrow", "weight": 0.42, "arc": 0.028, "trail": 0.14},
+			"fired": [
+				{"kind": "burst", "n": 3, "wide": 0.42, "tall": 0.8, "spread": 0.3, "sec": 0.14},
+				{"kind": "sparks", "n": 5, "unit": 0.32, "sec": 0.2}
+			],
+			"struck": [
+				{"kind": "burst", "n": 5, "wide": 0.75, "tall": 1.35, "spread": 0.5, "sec": 0.27},
+				{"kind": "haze", "n": 4, "radius": 0.5, "size": 0.45, "tone": "#d8c29a", "power": 0.3, "sec": 0.45},
+				{"kind": "chips", "n": 5, "size": 0.12, "unit": 0.62, "tone": "#c08d4c", "sec": 0.36},
+				{"kind": "sparks", "n": 12, "unit": 0.75, "sec": 0.36}
+			]
+		},
+		"cannon": {
+			"hue": "#ff9a2e",
+			"fire": 1.0,
+			"flight": {"form": "shell", "weight": 0.62, "arc": 0.17, "trail": 0.42, "puffs": 7, "thick": 0.62, "smoke_tone": "#8d7f74"},
+			"fired": [
+				{"kind": "burst", "n": 5, "wide": 0.75, "tall": 1.5, "spread": 0.24, "sec": 0.18},
+				{"kind": "sparks", "n": 12, "unit": 0.75, "sec": 0.34}
+			],
+			"struck": [
+				{"kind": "burst", "n": 5, "wide": 1.1, "tall": 1.7, "spread": 0.6, "upright": 0.5, "sec": 0.26}
+			],
+			"splash": [
+				{"kind": "splash", "weight": 0.62, "sparks": 20, "sec": 0.62},
+				{"kind": "burst", "n": 4, "wide": 1.35, "tall": 1.75, "spread": 0.2, "upright": 1.0, "sec": 0.42},
+				{"kind": "licks", "n": 6, "tall": 1.2, "lag": 0.1, "sec": 0.55},
+				{"kind": "grow", "set": "rock", "n": 5, "ring": 0.5, "tall": 0.95, "hold": 0.34, "fade": 0.3, "gap": 0.006, "lean": 0.34, "bed": 0.92, "one_bed": true},
+				{"kind": "chips", "n": 12, "size": 0.17, "unit": 1.5, "tone": "#8a6a48", "sec": 0.6},
+				{"kind": "haze", "n": 9, "radius": 0.95, "size": 0.95, "tone": "#8f8072", "power": 0.5, "lag": 0.06, "sec": 0.75},
+				{"kind": "scar", "size": 0.85, "sec": 0.8}
+			]
+		},
+		"laser": {
+			"hue": "#ff4fcf",
+			"fire": 0.0
+		},
+		"ice": {
+			"hue": "#8edcff",
+			"fire": 0.0,
+			"struck": [
+				{"kind": "sparks", "n": 9, "unit": 0.8, "sec": 0.34},
+				{"kind": "rise", "n": 6, "radius": 0.35, "tall": 1.1, "tone": "#ffc4f0", "sec": 0.6}
+			],
+			"field": {"set": "ice", "whole": true, "size": 1.06, "stay": 0.95, "power": 0.72, "tone": "#bfe9ff"},
+			"feet": {"set": "ice", "look": "low", "tall": 0.62, "hold": 0.75, "fade": 0.3},
+			"fired": [
+				{"kind": "burst", "n": 5, "wide": 0.6, "tall": 1.0, "spread": 0.7, "upright": 1.0, "sec": 0.36},
+				{"kind": "chips", "n": 6, "size": 0.12, "unit": 0.8, "tone": "#dff6ff", "sec": 0.5}
+			],
+			"breath": [
+				{"kind": "haze", "n": 8, "radius": 0.8, "size": 0.5, "tone": "#e2f6ff", "power": 0.2, "sec": 1.0},
+				{"kind": "rise", "n": 14, "radius": 0.75, "tall": 1.3, "tone": "#e8faff", "sec": 1.0},
+				{"kind": "chips", "n": 7, "size": 0.11, "unit": 1.6, "tone": "#eafaff", "sec": 0.7}
+			]
+		},
+		"heal": {
+			"hue": "#5cf0a4",
+			"fire": 0.0,
+			"field": {"set": "water", "size": 1.75, "stay": 1.5, "power": 0.8, "tone": "#66e8b4"},
+			"stream": {"n": 26, "arc": 1.4, "sec": 1.0, "size": 1.6},
+			"fired": [
+				{"kind": "burst", "n": 5, "wide": 0.7, "tall": 1.5, "spread": 0.32, "upright": 1.0, "sec": 0.5},
+				{"kind": "chips", "n": 9, "size": 0.15, "unit": 1.0, "round": 1.0, "tone": "#a8ffe0", "sec": 0.7}
+			],
+			"breath": [
+				{"kind": "haze", "n": 6, "radius": 0.5, "size": 0.45, "tone": "#d2ffe4", "power": 0.2, "sec": 1.1},
+				{"kind": "rise", "n": 16, "radius": 0.3, "tall": 2.6, "tone": "#ffe89a", "sec": 1.5}
+			],
+			"touched": [
+				{"kind": "haze", "n": 5, "radius": 0.55, "size": 0.5, "tone": "#c4ffdc", "power": 0.26, "sec": 0.8},
+				{"kind": "rise", "n": 20, "radius": 0.7, "tall": 2.1, "tone": "#b6ffd2", "sec": 1.0},
+				{"kind": "aura", "radius": 0.5, "weight": 0.75, "sec": 0.9}
+			]
+		},
+		"fire": {
+			"hue": "#ff8a2e",
+			"fire": 1.0,
+			"fired": [
+				{"kind": "burst", "n": 4, "wide": 0.7, "tall": 1.25, "spread": 0.34, "sec": 0.18},
+				{"kind": "sparks", "n": 9, "unit": 0.6, "sec": 0.3}
+			],
+			"struck": [
+				{"kind": "burst", "n": 5, "wide": 0.85, "tall": 1.45, "spread": 0.5, "upright": 0.45, "sec": 0.3},
+				{"kind": "sparks", "n": 10, "unit": 0.7, "sec": 0.36},
+				{"kind": "licks", "on": 1, "n": 3, "sec": 0.7}
+			],
+			"splash": [
+				{"kind": "splash", "weight": 0.44, "sparks": 16, "sec": 0.6},
+				{"kind": "burst", "n": 4, "wide": 1.35, "tall": 1.75, "spread": 0.2, "upright": 1.0, "sec": 0.42},
+				{"kind": "licks", "n": 7, "tall": 1.35, "lag": 0.1, "sec": 0.7},
+				{"kind": "rise", "n": 14, "radius": 0.8, "tall": 1.8, "lag": 0.06, "sec": 0.9},
+				{"kind": "chips", "n": 8, "size": 0.15, "unit": 1.3, "tone": "#8a5a3a", "sec": 0.55},
+				{"kind": "haze", "n": 8, "radius": 0.9, "size": 0.9, "tone": "#7d6a5e", "power": 0.42, "lag": 0.08, "sec": 0.7},
+				{"kind": "scar", "size": 0.8, "sec": 0.9}
+			]
+		},
+		"frost": {
+			"hue": "#7fd8ff",
+			"fire": 0.0,
+			"fired": [
+				{"kind": "burst", "n": 4, "wide": 0.6, "tall": 1.1, "spread": 0.34, "sec": 0.18},
+				{"kind": "chips", "n": 5, "size": 0.11, "unit": 0.55, "tone": "#dff6ff", "sec": 0.36}
+			],
+			"struck": [
+				{"kind": "under", "set": "ice", "n": 1, "tall": 0.55, "hold": 0.34, "fade": 0.28},
+				{"kind": "burst", "n": 4, "wide": 0.7, "tall": 1.1, "spread": 0.6, "sec": 0.24},
+				{"kind": "chips", "n": 7, "size": 0.13, "unit": 0.8, "tone": "#c8efff", "sec": 0.42}
+			],
+			"splash": [
+				{"kind": "chips", "n": 12, "size": 0.13, "unit": 1.4, "tone": "#c4eeff", "sec": 0.6},
+				{"kind": "rise", "n": 14, "radius": 0.9, "tall": 1.5, "tone": "#e6f8ff", "lag": 0.1, "sec": 0.95},
+				{"kind": "grow", "set": "ice", "n": 6, "ring": 0.62, "tall": 1.15, "hold": 0.42, "fade": 0.3, "gap": 0.008, "lean": 0.34, "bed": 1.0, "one_bed": true},
+				{"kind": "splash", "weight": 0.36, "sparks": 10, "sec": 0.5},
+				{"kind": "haze", "n": 6, "radius": 0.95, "size": 0.95, "tone": "#d3efff", "power": 0.22, "sec": 0.8}
+			]
+		},
+		"storm": {
+			"hue": "#7fb4ff",
+			"fire": 0.0,
+			"way": "zap",
+			"fired": [
+				{"kind": "burst", "n": 4, "wide": 0.55, "tall": 0.95, "spread": 0.7, "sec": 0.14}
+			],
+			"struck": [
+				{"kind": "zap", "fat": 0.34, "sec": 0.24},
+				{"kind": "bolt", "n": 3, "reach": 1.0, "spread": 1.5, "width": 0.3, "sec": 0.26},
+				{"kind": "sparks", "n": 9, "unit": 0.7, "sec": 0.3}
+			],
+			"splash": [
+				{"kind": "arcs", "n": 7, "reach": 1.5, "fat": 0.7, "sec": 0.5},
+				{"kind": "arcs", "n": 5, "reach": 0.9, "lift": 0.8, "fat": 0.5, "lag": 0.12, "sec": 0.4},
+				{"kind": "rise", "n": 12, "radius": 0.8, "tall": 1.5, "tone": "#d6e8ff", "lag": 0.06, "sec": 0.8},
+				{"kind": "splash", "weight": 0.4, "sparks": 12, "sec": 0.42},
+				{"kind": "scar", "size": 0.7, "sec": 0.6}
+			]
+		},
+		"tide": {
+			"hue": "#4fd8f0",
+			"fire": 0.0,
+			"fired": [
+				{"kind": "burst", "n": 4, "wide": 0.65, "tall": 1.05, "spread": 0.36, "sec": 0.2},
+				{"kind": "chips", "n": 6, "size": 0.14, "unit": 0.6, "round": 1.0, "tone": "#9deeff", "sec": 0.4}
+			],
+			"struck": [
+				{"kind": "under", "set": "water", "n": 1, "tall": 0.5, "hold": 0.14, "fade": 0.3},
+				{"kind": "chips", "n": 9, "size": 0.16, "unit": 0.9, "round": 1.0, "tone": "#9deeff", "sec": 0.5},
+				{"kind": "burst", "n": 4, "wide": 0.7, "tall": 1.1, "spread": 0.6, "upright": 0.6, "sec": 0.26}
+			],
+			"splash": [
+				{"kind": "haze", "n": 7, "radius": 0.95, "size": 0.85, "tone": "#d8fbff", "power": 0.26, "lag": 0.06, "sec": 0.8},
+				{"kind": "rise", "n": 14, "radius": 0.85, "tall": 1.6, "tone": "#c8f8ff", "lag": 0.08, "sec": 0.85},
+				{"kind": "grow", "set": "water", "n": 5, "ring": 0.55, "tall": 1.15, "hold": 0.16, "fade": 0.34, "gap": 0.01, "lean": 0.4, "bed": 1.0, "one_bed": true},
+				{"kind": "chips", "n": 14, "size": 0.18, "unit": 1.6, "round": 1.0, "tone": "#b4f4ff", "sec": 0.65}
+			]
+		},
+		"shade": {
+			"hue": "#a45cff",
+			"fire": 0.0,
+			"fired": [
+				{"kind": "burst", "n": 4, "wide": 0.6, "tall": 1.1, "spread": 0.3, "sec": 0.18}
+			],
+			"struck": [
+				{"kind": "under", "set": "void", "n": 1, "tall": 0.6, "hold": 0.3, "fade": 0.28},
+				{"kind": "burst", "n": 5, "wide": 0.8, "tall": 1.3, "spread": 0.6, "sec": 0.28},
+				{"kind": "sparks", "n": 8, "unit": 0.65, "sec": 0.32}
+			],
+			"splash": [
+				{"kind": "rise", "n": 14, "radius": 0.85, "tall": 1.7, "tone": "#c79bff", "lag": 0.16, "sec": 0.9},
+				{"kind": "orb", "size": 1.0, "lift": 0.9, "sec": 0.3},
+				{"kind": "grow", "set": "void", "n": 6, "ring": 0.6, "tall": 1.15, "hold": 0.34, "fade": 0.3, "lag": 0.12, "gap": 0.006, "lean": 0.36, "bed": 1.0, "one_bed": true},
+				{"kind": "splash", "weight": 0.46, "sparks": 12, "lag": 0.12, "sec": 0.5},
+				{"kind": "haze", "n": 6, "radius": 0.95, "size": 0.95, "tone": "#4d2c7a", "power": 0.36, "lag": 0.1, "sec": 0.75}
+			]
+		},
+		"grove": {
+			"hue": "#9be84a",
+			"fire": 0.0,
+			"fired": [
+				{"kind": "burst", "n": 3, "wide": 0.55, "tall": 0.95, "spread": 0.34, "sec": 0.18},
+				{"kind": "chips", "n": 5, "size": 0.12, "unit": 0.55, "tone": "#7fc242", "sec": 0.4}
+			],
+			"struck": [
+				{"kind": "under", "set": "thorn", "n": 1, "tall": 0.7, "hold": 0.36, "fade": 0.28, "sway": 0.05},
+				{"kind": "chips", "n": 8, "size": 0.14, "unit": 0.85, "tone": "#8ed14c", "sec": 0.5},
+				{"kind": "burst", "n": 3, "wide": 0.6, "tall": 0.95, "spread": 0.6, "sec": 0.24}
+			],
+			"splash": [
+				{"kind": "chips", "n": 16, "size": 0.24, "unit": 1.9, "round": 1.0, "tone": "#ff7fae", "sec": 0.85},
+				{"kind": "rise", "n": 16, "radius": 0.85, "tall": 1.8, "tone": "#ff9ec4", "lag": 0.06, "sec": 1.0},
+				{"kind": "grow", "set": "thorn", "n": 6, "ring": 0.6, "tall": 1.2, "hold": 0.44, "fade": 0.3, "gap": 0.01, "lean": 0.36, "sway": 0.05, "bed": 1.0, "one_bed": true},
+				{"kind": "chips", "n": 14, "size": 0.15, "unit": 1.5, "tone": "#f06a92", "sec": 0.75},
+				{"kind": "haze", "n": 5, "radius": 0.95, "size": 0.7, "tone": "#cfd6a0", "power": 0.2, "sec": 0.7}
+			]
+		},
+		"sun": {
+			"hue": "#ffc83a",
+			"fire": 0.25,
+			"fired": [
+				{"kind": "burst", "n": 4, "wide": 0.65, "tall": 1.15, "spread": 0.36, "sec": 0.18},
+				{"kind": "sparks", "n": 7, "unit": 0.55, "sec": 0.26}
+			],
+			"struck": [
+				{"kind": "burst", "n": 5, "wide": 0.8, "tall": 1.3, "spread": 0.7, "upright": 0.7, "sec": 0.28},
+				{"kind": "sparks", "n": 9, "unit": 0.7, "sec": 0.34}
+			],
+			"splash": [
+				{"kind": "splash", "weight": 0.34, "sparks": 14, "sec": 0.5},
+				{"kind": "burst", "n": 5, "wide": 1.15, "tall": 1.7, "spread": 0.36, "upright": 1.0, "sec": 0.46},
+				{"kind": "licks", "n": 6, "tall": 1.15, "lag": 0.12, "sec": 0.6},
+				{"kind": "rise", "n": 14, "radius": 0.75, "tall": 1.5, "tone": "#ffeaa0", "sec": 0.95},
+				{"kind": "haze", "n": 5, "radius": 0.8, "size": 0.8, "tone": "#f1deb0", "power": 0.24, "sec": 0.7}
+			]
+		}
+	},
+	"weapons": {
+		"weapon_crossbow": {"form": "lance", "weight": 0.2, "long": 0.6, "trail": 0.12, "tip": [0.05, 0.78]},
+		"weapon_pinwheel": {"form": "lance", "weight": 0.16, "long": 0.5, "trail": 0.1, "tip": [0.35, 0.52]},
+		"weapon_timekeeper": {"form": "lance", "weight": 0.3, "long": 0.8, "trail": 0.18, "tip": [0.2, 0.46]},
+		"weapon_stargazer": {"form": "lance", "weight": 0.34, "long": 1.0, "trail": 0.24, "tip": [0.2, 0.43]},
+		"weapon_sprout": {"form": "ball", "weight": 0.24, "arc": 0.12, "trail": 0.12, "tip": [0.15, 0.52]},
+		"weapon_cannon": {"form": "ball", "weight": 0.36, "arc": 0.17, "trail": 0.34, "puffs": 6, "thick": 0.4, "tip": [0.15, 0.53]},
+		"weapon_roar": {"form": "ball", "weight": 0.5, "arc": 0.0, "trail": 0.24, "puffs": 5, "thick": 0.4, "tip": [0.24, 0.58]},
+		"weapon_conch": {"form": "ball", "weight": 0.38, "arc": 0.12, "trail": 0.22, "puffs": 4, "thick": 0.35, "tip": [0.29, 0.57]},
+		"weapon_bloom": {"form": "ball", "weight": 0.36, "arc": 0.2, "trail": 0.26, "puffs": 5, "thick": 0.35, "tip": [0.16, 0.37]},
+		"weapon_crystal": {"form": "ray", "weight": 1.0, "hum": "laser_beam", "tip": [0.05, 0.66]},
+		"weapon_moonstar": {"form": "ray", "weight": 1.1, "hum": "laser_beam", "tip": [0.38, 0.33]},
+		"weapon_sunprism": {"form": "ray", "weight": 1.2, "hum": "laser_beam", "tip": [0.06, 0.75]},
+		"weapon_firefly": {"form": "ray", "weight": 0.75, "hum": "laser_beam", "tip": [0.13, 0.6]}
+	},
+	"_bonds": "타워 책의 조합 인쇄 (game/app/pages/tower_bond.gd): 조합마다 탑 뒤에서 물감이 터지는 꼴과 날리는 조각. way = rise 위로 타오름 / turn 돌아 감김 / shards 뾰족하게 뻗음 / rings 물결. mark = 조각의 꼴 (tower_bond.gd 의 SHAPES, bolt = 번개도 함께), move = rise 떠오름 / turn 탑을 돈다 / out 밖으로 튄다, count 수, size 길이 px. 색과 소리는 세로 화면의 조합 연출과 같다 (combo_effects.gd 의 SETS)",
+	"bonds": {
+		"dragon_breath": {"way": "rise", "mark": "flame", "move": "rise", "count": 26, "size": 34},
+		"frost_beam": {"way": "shards", "mark": "shard", "move": "out", "count": 26, "size": 36},
+		"thunder_volley": {"way": "shards", "mark": "bolt", "move": "out", "count": 14, "size": 24},
+		"tailwind": {"way": "turn", "mark": "gust", "move": "turn", "count": 20, "size": 46},
+		"lionheart": {"way": "rise", "mark": "claw", "move": "out", "count": 22, "size": 50},
+		"tidal_echo": {"way": "rings", "mark": "drop", "move": "out", "count": 26, "size": 24},
+		"eclipse": {"way": "turn", "mark": "crescent", "move": "turn", "count": 14, "size": 30},
+		"heartwood": {"way": "rise", "mark": "leaf", "move": "rise", "count": 26, "size": 30},
+		"daybreak": {"way": "shards", "mark": "ray", "move": "out", "count": 26, "size": 54},
+		"stolen_hour": {"way": "rings", "mark": "tick", "move": "turn", "count": 24, "size": 22},
+		"afterglow": {"way": "rise", "mark": "ember", "move": "rise", "count": 34, "size": 15},
+		"briar_crown": {"way": "turn", "mark": "thorn", "move": "out", "count": 24, "size": 32},
+		"northern_star": {"way": "shards", "mark": "star", "move": "out", "count": 20, "size": 34}
+	},
+	"_trial": "타워 책의 시험 전투 (game/ui/tower_trial.gd): 조립을 마치면 도면 위로 몰려드는 무리. foe = 몬스터 id, group = 몇 번째 무리 (앞 무리가 다 쓰러지거나 next 초가 지나면 나온다), side = 왼쪽(-1) · 오른쪽(1) 에서, at = 그 무리가 나온 뒤의 초, from = 종이 끝에서 안쪽으로 몇 칸에 그려지나 (느린 것이 앞에 서야 뭉쳐서 와 연쇄 · 폭발이 보인다), hp = 다 칠해지는 피해 (모든 타워에 같다 → 센 타워가 빨리 끝낸다), tall = 키 (칸), lane = 앞뒤로 비켜선 높이 px. cell = 도면에서 전투 한 칸의 px (기중기 도면 폭 640 일 때), pace = 전투의 걸음에 견준 빠르기, sight = 전투의 사거리에 견준 몫, sec = 이때까지 못 이기면 끝",
+	"trial": {
+		"cell": 46,
+		"pace": 1.0,
+		"sight": 0.8,
+		"next": 1.5,
+		"sec": 8.0,
+		"harder": 1.3,
+		"hurry": 0.4,
+		"wave": [
+			{"foe": "goblin", "group": 0, "side": -1, "at": 0.0, "hp": 40, "tall": 1.75, "lane": -2},
+			{"foe": "slime", "group": 0, "side": -1, "at": 0.45, "hp": 40, "tall": 1.3, "lane": 7},
+			{"foe": "thorn_snail", "group": 0, "side": -1, "at": 0.95, "hp": 40, "tall": 1.55, "lane": -15},
+			{"foe": "slime", "group": 1, "side": 1, "at": 0.0, "hp": 40, "tall": 1.3, "lane": 7},
+			{"foe": "orc_elite", "group": 1, "side": 1, "at": 0.45, "hp": 90, "tall": 2.05, "lane": -2},
+			{"foe": "lantern_jelly", "group": 1, "side": 1, "at": 0.95, "hp": 40, "tall": 1.65, "lane": -17}
+		]
+	}
+}

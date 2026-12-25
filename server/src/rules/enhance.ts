@@ -17,6 +17,11 @@ export function cost(data: GameData, pool: string, id: string, level: number): n
 	return Math.round(base * Math.pow(Number(bal(data, "enhance.coin_growth", 1.3)), level));
 }
 
+/** +11 부터 드는 용의 발톱 */
+export function clawsNeeded(data: GameData, level: number): number {
+	return Number(bal<Record<string, number>>(data, "enhance.claws", {})[String(level + 1)] ?? 0);
+}
+
 export function dupesNeeded(data: GameData, level: number): number {
 	return Number(bal<Record<string, number>>(data, "enhance.dupes", {})[String(level + 1)] ?? 0);
 }

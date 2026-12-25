@@ -227,7 +227,7 @@ func _sheet(check: Callable, root: Node) -> void:
 	hud.ad_offer(jack)
 	panel.finish_reveal()
 	check.call(hud.modal.title_label.text == T.t("result.defeat") and _amounts(panel) == ["+120"] and panel._ad_title.text == T.t("ad.jackpot", [3])
-			and panel._ad_sub.text == T.t("ad.bonus", ["240"]) and panel.ad_button.get_children().any(func(c: Node) -> bool: return c is ColorRect)
+			and panel._ad_sub.text == T.t("ad.bonus", ["240"]) and _gleams(panel.ad_button)
 			and exits != hud.result._exits and hud.result._exits[1].text == T.t("result.retry"),
 			"결과 창 (패배): 번 골드 한 줄 · 잭팟이면 [잭팟! 3배] 단추에 빛이 지나간다 · [로비로] [다시 하기]")
 	coins = Profile.currency("coins")
@@ -402,3 +402,14 @@ func _wait(root: Node, sec: float) -> void:
 	await root.get_tree().process_frame
 	while Time.get_ticks_msec() < until:
 		await root.get_tree().process_frame
+
+
+## 광고 단추: 지나가는 빛이 켜져 있고, 왼쪽 그림이 단추 안 가운데 높이에 있다
+static func _gleams(button: Button) -> bool:
+	var layer := button.get_children().filter(func(c: Node) -> bool: return c is Control and (c as Control).material is ShaderMaterial)
+	var icons := button.get_children().filter(func(c: Node) -> bool: return c is TextureRect)
+	if layer.is_empty() or icons.is_empty():
+		return false
+	var icon := icons.back() as TextureRect
+	return float(((layer[0] as Control).material as ShaderMaterial).get_shader_parameter("sweep")) > 0.0 \
+			and absf(icon.position.y + icon.size.y * 0.5 - button.size.y * 0.5) < 2.0

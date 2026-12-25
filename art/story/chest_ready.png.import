@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhcfs3ahlt83p"
-path="res://.godot/imported/chest_ready.png-8a0ea465764086c8e64a253b45d21505.ctex"
+path.bptc="res://.godot/imported/chest_ready.png-8a0ea465764086c8e64a253b45d21505.bptc.ctex"
+path.astc="res://.godot/imported/chest_ready.png-8a0ea465764086c8e64a253b45d21505.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/story/chest_ready.png"
-dest_files=["res://.godot/imported/chest_ready.png-8a0ea465764086c8e64a253b45d21505.ctex"]
+dest_files=["res://.godot/imported/chest_ready.png-8a0ea465764086c8e64a253b45d21505.bptc.ctex", "res://.godot/imported/chest_ready.png-8a0ea465764086c8e64a253b45d21505.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -26,13 +26,14 @@ def main() -> None:
     ap.add_argument("--speed", default="8")
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--immortal", action="store_true", help="용사가 맞지 않게 (자동 조종이 일찍 죽는 것을 빼고 타워 · 마법진만으로 잰다)")
+    ap.add_argument("--fresh", action="store_true", help="막 시작한 사람으로: 첫 용사와 기본 타워뿐, 뽑은 것 · 강화 없음")
     a = ap.parse_args()
     rows = []
     for st in stages():
         if a.only and st["id"] not in a.only:
             continue
         before = {p.name for p in (ROOT / "evidence").glob("20*") if p.is_dir()}
-        subprocess.run([a.godot, "--path", ".", "res://tools/verify/verify_run.tscn", "--", f"--class={a.cls}", f"--speed={a.speed}", f"--stage={st['id']}"] + (["--immortal=1"] if a.immortal else []),
+        subprocess.run([a.godot, "--path", ".", "res://tools/verify/verify_run.tscn", "--", f"--class={a.cls}", f"--speed={a.speed}", f"--stage={st['id']}"] + (["--immortal=1"] if a.immortal else []) + (["--fresh=1"] if a.fresh else []),
                        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
         made = sorted(p for p in (ROOT / "evidence").glob("20*") if p.is_dir() and p.name not in before)
         summary = json.loads((made[-1] / "summary.json").read_text(encoding="utf-8")) if made and (made[-1] / "summary.json").exists() else {}
@@ -43,7 +44,7 @@ def main() -> None:
         print(f"{row['stage']:<10} 체력×{row['hp_mul']:<4} 속도×{row['rate_mul']:<4} {'승리' if row['victory'] else '패배'}  별 {row['stars']}  마법진 {row['circle_ratio']}  "
               f"버틴 {row['survived_sec']}초  처치 {row['kills']}  오류 {row['errors']}", flush=True)
     out = ROOT / "evidence" / f"sweep_{time.strftime('%Y-%m-%d_%H%M%S')}.json"
-    out.write_text(json.dumps({"class": a.cls, "speed": a.speed, "immortal": a.immortal, "rows": rows}, ensure_ascii=False, indent="	") + chr(10), encoding="utf-8")
+    out.write_text(json.dumps({"class": a.cls, "speed": a.speed, "immortal": a.immortal, "fresh": a.fresh, "rows": rows}, ensure_ascii=False, indent="	") + chr(10), encoding="utf-8")
     print(f"→ {out.relative_to(ROOT)}")
 
 

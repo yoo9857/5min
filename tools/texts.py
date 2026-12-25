@@ -30,7 +30,8 @@ SLOT = re.compile(r"%[sd]")
 ## 데이터 표의 글자를 언어별로 대신하는 키: 표 이름 → (키 묶음, 글자 칸들)
 CONTENT = {"chapters": ("chapter", ["name", "title", "synopsis"]), "stages": ("stage", ["name", "synopsis"]),
            "monsters": ("monster", ["name"]),
-           "tower_parts": ("part", ["name", "desc"]), "part_sets": ("set", ["name", "desc"]), "hero_towers": ("hero_tower", ["name"])}
+           "tower_parts": ("part", ["name", "desc"]), "part_sets": ("set", ["name", "desc"]), "hero_towers": ("hero_tower", ["name"]),
+           "wings": ("wing", ["name"])}
 ## 코드가 이름을 이어 붙여 부르는 묶음 (T.t("lang." + code)) — "안 쓰는 키" 로 세지 않는다
 DYNAMIC_PREFIXES = ("lang.",)
 
@@ -75,8 +76,9 @@ def content_keys() -> dict[str, str]:
                 if field in row:
                     out[f"{group}.{row['id']}.{field}"] = row[field]
     for path in sorted((ROOT / "data/config/maps").glob("*.json")):
-        for gate, data in json.loads(path.read_text(encoding="utf-8-sig")).get("gates", {}).items():
-            out[f"gate.{gate}.name"] = data.get("name", gate)
+        layout = json.loads(path.read_text(encoding="utf-8-sig"))
+        for gate, data in layout.get("gates", {}).items():
+            out[f"gate.{layout.get('gate_prefix', '')}{gate}.name"] = data.get("name", gate)
     return out
 
 

@@ -2,7 +2,9 @@
 // Runtime units stay in the original rig space, even on a compact page.
 const fs=require('fs');
 const {createCanvas,loadImage}=require('../../../art/build/motion/node_modules/@napi-rs/canvas');
-const {read,rows,root,round}=require('./sheets.cjs');
+const {read,rows,root,round,clean}=require('./sheets.cjs');
+const swings=require('./swings.cjs');
+const grips=require('./grips.cjs');
 const stride=require('./stride.cjs');
 const {styles}=require('./poses.cjs');
 const cellCount=11;
@@ -82,8 +84,17 @@ async function pack(id,meta,rig,spec){
  meta.travel_px=round(stride.travel*(reg.legScale||1));
  const sheets=await read(id);
  const [w,h]=[meta.frame_w,meta.frame_h],s=2/3;
- const atlas=meta.atlas={file:'directions.png',cell:[w*s,h*s],columns:cellCount,cells:{}};
- const out=createCanvas(w*s*cellCount,h*s*8),page=out.getContext('2d');
+ // Painted swings: six attack cels per direction instead of two bodies with a separate arm.
+ const swing=swings.painted(id)?await swings.load(id):null,columns=swing?9+swings.KEYS:cellCount;
+ const fingers=swing?new swings.Fingers(swing.fist,s):null;
+ if(swing)for(const d of rows)sheets[d]=sheets[d].map(clean);
+ const held=grips.painted(id)?await grips.load(id):null;
+ if(held)for(const d of rows)for(const [k,hold] of held.holds[d].entries()){
+  sheets[d][k]=grips.patch(held,d,k,sheets[d][k]);
+  reg[d][k].splice(0,2,...hold.hand);
+ }
+ const atlas=meta.atlas={file:'directions.png',cell:[w*s,h*s],columns,cells:{}};
+ const out=createCanvas(w*s*columns,h*s*8),page=out.getContext('2d');
  const {fps,durations}=styles[id];
  if(longTail[id])rig.held.split_tail=true;
  const sourceAngle=Math.atan2(spec.tip[0]-spec.grip[0],spec.grip[1]-spec.tip[1])*180/Math.PI;
@@ -98,7 +109,7 @@ async function pack(id,meta,rig,spec){
   // swaps the cutting edge and the back of an asymmetric axe on left views.
   const weaponFlip=side<0,rest=sourceAngle*side;
   const back=d.includes('up'),suffix=d==='down_right'?'':'_'+d;
-  const n=row*cellCount;
+  const n=row*columns;
   const start=()=>{
    const frame=createCanvas(w,h),ctx=frame.getContext('2d');
    ctx.imageSmoothingQuality='high';
@@ -108,12 +119,22 @@ async function pack(id,meta,rig,spec){
    page.imageSmoothingQuality='high';
    page.drawImage(ctx.canvas,col*w*s,row*h*s,w*s,h*s);
   };
+  // In back views the weapon is behind the whole body, so the fist already covers it.
+  const grasp=(key,ctx)=>{
+   if(!fingers||back)return key;
+   const cell=createCanvas(w*s,h*s),g=cell.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(ctx.canvas,0,0,w*s,h*s);
+   const {slot,center}=fingers.add(cell,rig.frames[key].main);
+   rig.frames[key].fingers=[slot,...center];
+   return key;
+  };
   const pivot=w/2,floor=h-8;
   const ready=side*styles[id].idle;
   const stance=start();
   const hand=full(stance,imgs[0],poses[0],reg.height,pivot,floor);
   store(stance,0);
-  const idle=addPose(meta,rig,serial++,n,hand,carry(id,ready-rest,rest,hand,floor),back,weaponFlip);
+  const hold=held?held.holds[d]:null;
+  const idle=grasp(addPose(meta,rig,serial++,n,hand,hold?hold[0].blade-rest:carry(id,ready-rest,rest,hand,floor),back,weaponFlip),stance);
+  if(hold&&hold[0].depth)rig.frames[idle].depth=hold[0].depth;
   anims['idle'+suffix]={frames:[idle],fps:1,loop:true};
   const run=[];
   // Leave room for the highest airborne heel and the helmet plume.
@@ -123,11 +144,22 @@ async function pack(id,meta,rig,spec){
    const ctx=start(), k=[0,1,1,2,2,3,3,0][i];
    const grip=running(ctx,tops[k],reg,id,d,i,pivot,floor);
    store(ctx,1+i);
-   const deg=carry(id,angles(id,d,rest,i),rest,grip,floor);
-   run.push(addPose(meta,rig,serial++,n+1+i,grip,deg,back,weaponFlip));
+   const deg=hold?hold[k+1].blade-rest:carry(id,angles(id,d,rest,i),rest,grip,floor);
+   run.push(grasp(addPose(meta,rig,serial++,n+1+i,grip,deg,back,weaponFlip),ctx));
   }
   anims['run'+suffix]={frames:run,fps:reg.fps||16,loop:true};
   const attack=[];
+  if(swing){
+   for(let k=0;k<swings.KEYS;k++){
+    const ctx=start(),main=swings.draw(swing,d,k,ctx,w,h);
+    store(ctx,9+k);
+    const key=addPose(meta,rig,serial++,n+9+k,main,swing.blade[d][k]-rest,back,weaponFlip);
+    rig.frames[key].sway=swings.sway(swing,d,k);
+    attack.push(grasp(key,ctx));
+   }
+   anims['attack'+suffix]={frames:attack,fps,durations:swings.durations(durations,2),hit:swings.hit,loop:false};
+   continue;
+  }
   const shoulders=[];
   for(const k of [5,6]){
    const ctx=start();
@@ -157,8 +189,12 @@ async function pack(id,meta,rig,spec){
    attack.push(addPose(meta,rig,serial++,n+k+4,grip,b-rest,behind,weaponFlip,split));
   }
   attack.push(addPose(meta,rig,serial++,n+9,hand,ready-rest,back,weaponFlip));
-  require('./attack.cjs').portraitAttack(id,d,attack.map(key=>rig.frames[key]),rig.frames[idle],shoulders,durations,rest);
+  require('./attack.cjs').portraitAttack(id,d,attack.map(key=>rig.frames[key]),rig.frames[idle],shoulders,durations);
   anims['attack'+suffix]={frames:attack,fps,durations,hit:2,loop:false};
+ }
+ if(fingers){
+  const {canvas,meta:sheet}=fingers.page();
+  rig.drawn_arms=true;rig.fingers=sheet;out.fingers=canvas;
  }
  meta.anims=anims;meta.frame_count=serial;
  return out;

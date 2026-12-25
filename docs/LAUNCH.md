@@ -77,6 +77,20 @@
 
 ## 5. 남은 일 (위에서부터)
 
+**먼저 돌려 본다: `python tools/release_check.py [android|ios|steam]`** — 켜 둔 개발 설정 · 빈 값 · 없는 기능을 지금 코드에서 읽어 알려 준다 (✗ 막는 것 / △ 정할 것). 아래 글보다 이 출력이 맞다. 새로 알게 된 것은 그 파일의 `CHECKS` 에 넣는다.
+
+### 5-0. 2026-12-23 검토에서 새로 찾은 것
+
+- (만듦) **끊김 없는 배포 · 데이터 패치 · 새 소식**: docs/UPDATES.md. 아직 커밋 · 배포 전. 처음 배포는 `--gap` 이 한 번 필요하다 (몇 초).
+- (만듦) **디스코드 만들기**: docs/COMMUNITY.md. 봇 토큰을 받으면 `apply`.
+- **저장소 비공개** (사용자): 바꾸기 전에 서버에 배포 키 — docs/SERVER_OPS.md 「비공개 저장소」.
+- **푸시 알림은 없다**: Firebase · Apple 계정과 플러그인, 알림 동의가 필요 (docs/UPDATES.md §4).
+- (고침) **안드로이드에서 뒤로 가기를 누르면 앱이 꺼졌다**: 엔진 기본값 `quit_on_go_back` 이 켜져 있었다. 이제 창 닫기 → 전투 탭 → 두 번 누르면 종료. PC 의 Esc 도 같다. **폰에서 한 번 눌러 볼 것.**
+- (만듦) **점검 · 최소 버전 「문」**: 운영 대시보드 `/admin` 「문」에서 배포 없이 켜고 끈다 (`server/src/gate.ts`, 018 · docs/SERVER.md 「문」). 규칙(확률 · 가격)이 서버와 앱에 같이 들어 있으므로 첫 출시판부터 이 기능이 있어야 한다. 서버 배포 필요.
+- (만듦) 첫 판 안내 `FirstSteps` · 설정 「흔들림 · 번쩍임 줄이기」(`Calm`) · 게임패드(`Pad`)와 키보드 단축키(`battle_keys.gd`) · 내보내기 프리셋 「Android (Play 출시)」(AAB) · 「Windows (스팀 정식판)」. 증거 `tools/verify/guide_shots` · `sheet_shots`.
+- (없음) 산 것 복원 — 스토어 결제(5-2)와 같이 만든다.
+- `gacha.own_everything` 이 켜져 있어 지금은 모든 용사 · 무기 · 부품을 가진 채 시작한다. 끄고 처음부터 **사람이** 해 봐야 한다 (첫 10판의 재미 · 난이도가 달라진다). 자동 조종(`stage_sweep.py --fresh --immortal`)으로는 가려지지 않았다: 1-1 만 이기고 1-3 부터 지는데, 모두 가진 상태에서도 1-3 · 1-5 를 똑같이 진다 (타워를 한두 개밖에 못 짓는다).
+
 ### 5-1. Sign in with Apple — iOS 출시 필수 (Mac 필요)
 Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있어야 한다. 서버 쪽(토큰 확인 · Apple 알림)은 이미 있다. 남은 것: `native/ios` 플러그인(AuthenticationServices, nonce 의 sha256) · iOS Google 창(같은 플러그인에) · 계정 삭제 때 Apple 토큰 폐기 · `balance account.apple_audiences` = 번들 id `kr.signpost.fivemin`. docs/SERVER.md "2단계".
 
@@ -102,7 +116,7 @@ Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있�
 2026-12-21 완성: [보스] [긴 밤] [이야기] 탭, 이번 주 / 역대, 내 순위 · 상위 % · 내 주변, 닉네임 금칙어(서버 · 게임), `/admin` 랭킹 숨기기 · 이상 기록 목록. 월요일 0시(서버 날짜) 뒤 첫 요청에서 지난주 긴 밤 · 보스 판을 한 번 정산해 우편으로 보낸다 (마이그레이션 015 · 016, 구간과 보상은 `balance.json ranking.rewards`). 자세한 것은 docs/RANKING.md.
 - 배포 뒤 첫 월요일: 정산이 됐는지 확인 — `POST /v1/admin/ranking/settle` (x-admin-key) 가 밀린 정산을 하고 최근 정산 기록을 돌려준다
 - 닉네임 금칙어는 글자 일부만 맞아도 막는다 → Essex · Dickens · 시발점 같은 이름도 막힌다. 신고가 오면 `balance.json nickname.banned` 에서 고친다
-- `server_e2e` 는 랭킹 · 주간 보상이 들어간 뒤 아직 돌리지 않았다 (원래 있던 `account_lost` 실패는 따로)
+- `server_e2e` 2026-12-23: 65개 모두 통과 (오래 있던 `account_lost` 실패도 고침 — 계정이 바뀐 직후 `account_info` 가 새 계정으로 한 번 더 묻는다)
 
 ### 5-4. 오프닝 영상 (게임 플레이 녹화)
 Godot `--write-movie` 로 실제 전투 녹화 (5:00 카운트다운 · 타워 짓기 · 보급 카드 · 보스) → 30초 티저로 편집 → 웹사이트 오프닝 · 스토어. 장면 구성안을 먼저 사용자에게 보인다.
@@ -115,7 +129,9 @@ Godot `--write-movie` 로 실제 전투 녹화 (5:00 카운트다운 · 타워 �
   남은 것: Android 13+ 「테마 아이콘」(한 가지 색)은 아직 Godot 기본 로봇 모양 — 무엇으로 할지는 사용자가 정한다 · iOS 아이콘은 Mac 에서 내보낼 때 확인
 - **APK 크기** (2026-12-17): 498 → 227MB, Google Play 예상 다운로드 약 174MB (기본 모듈 상한 200MB, 넘으면 Play Asset Delivery 가 필요하다).
   줄인 것: 원본 그림을 내보내기에서 빼기 · 전투 그림 VRAM 압축 · 큰 화면 그림 손실 WebP 0.92 (린트 `screen-lossy` 가 지킨다). 남은 것: **앱 번들(AAB)로 내보내기**
-  (지금 `export_format=0` = APK, Play 신규 앱은 AAB 만 받는다) — 출시판으로 만들어 Play Console 이 보여 주는 실제 다운로드 크기를 확인한다
+  (2026-12-23 프리셋 「Android (Play 출시)」 = AAB 를 따로 둠, 폰에 바로 까는 APK 는 「Android」) — 업로드 키로 서명한 출시판을 만들어 Play Console 이 보여 주는 실제 다운로드 크기를 확인한다
+  2026-12-23 디버그 AAB 를 만들어 봄: 전체 231MB = 기본 모듈 31MB + 설치 때 받는 묶음(assetPackInstallTime) 200MB. Godot 이 그림을 따로 묶으므로 기본 모듈 200MB 상한에는 걸리지 않는다.
+  명령: `<godot> --headless --path . --export-release "Android (Play 출시)" build/android/5min.aab`. 파일이 만들어진 뒤에도 Gradle 도우미(java) 때문에 명령이 끝나지 않을 수 있다 → 파일을 확인하고 멈춘다.
 - 대시보드에서 내부 · 테스트 계정 빼기 표시
 - ~~로고 영 · 일 · 중 판~~ 2026-12-19 홈페이지 · 공유 그림에 언어별로 연결 (`art/app/raw/logo_{en,ja,zh}.png`)
 - `python web/check.py --release` (약관 · 개인정보 · 환불의 노란 TODO)

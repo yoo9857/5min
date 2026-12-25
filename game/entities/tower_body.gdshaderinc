@@ -1,6 +1,7 @@
 // 타워 몸통 그림 (기본 타워 5종). 세 번 그린다 (같은 그림, 숲 소품과 같은 방식 — prop_billboard.gdshaderinc 맨 위):
 // 본 그리기 tower_body.gdshader (깊이 씀, 용사 둘레 창 안은 비움) → 아래 그리기 tower_body_under.gdshader (#define UNDER, 용사보다 먼저 창 안을 채움)
 // → 덮개 tower_body_veil.gdshader (#define VEIL, 용사 다음 덮음). TowerFireFx._set_body 가 세 재질에 같은 값을 넣는다.
+// 조립형 특별 타워의 부품(tower_part*.gdshader, #define PART)도 같은 세 번 그리기를 쓴다: 자리는 Sprite3D 의 판 그대로, 그림은 부품 한 장.
 // The moving cels have different amounts of padding. Use the original 284 x 448
 // painting as a common canvas, including during the cannon's 660 px fire cels.
 uniform sampler2D sprite_tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -35,6 +36,7 @@ const float DEPTH_CUT = 0.15;
 
 #include "res://game/entities/hero_reveal.gdshaderinc"
 
+// 용 투시 (보스 모드): 용 앞의 타워를 용 둘레에서만 옅게 (본 그리기의 ALPHA). boss_reveal = (용 가슴의 월드 xyz, 반지름 — 0 이면 끔)
 global uniform vec4 boss_reveal;
 
 bool boss_veil_far(vec3 origin_world, float size) {
@@ -58,7 +60,11 @@ float boss_veil_d(vec3 view_pos, vec3 boss) {
 void vertex() {
 	px = vec2(142.0 + sign(VERTEX.x) * 171.0, UV.y * 448.0);
 	vec3 foot = MODELVIEW_MATRIX[3].xyz;
+#ifdef PART
+	vec2 offset = VERTEX.xy * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+#else
 	vec2 offset = vec2(px.x - 142.0, 448.0 - px.y) * (height / 448.0);
+#endif
 	drawn = foot + vec3(offset, 0.0);
 	POSITION = PROJECTION_MATRIX * vec4(drawn, 1.0);
 	veil_near = hero_veil_far(MODEL_MATRIX[3].xyz, height) ? 0.0 : 1.0;
@@ -87,22 +93,25 @@ float spot(vec2 p, vec2 center, vec2 size) {
 }
 
 vec4 painted(vec2 p) {
-	vec4 c = texture(sprite_tex, p / vec2(284.0, 448.0));
+	vec4 c = LINEAR4(texture(sprite_tex, p / vec2(284.0, 448.0)));
 	c.a *= step(0.0,p.x) * step(p.x,284.0);
 	return c;
 }
 
 void fragment() {
-	float hero_veil = veil_near > 0.5 ? hero_veil_d(drawn, veil_hero) : 2.0;
-	float boss_veil = boss_veil_near > 0.5 ? boss_veil_d(drawn, veil_boss) : 2.0;
-	float veil = min(hero_veil, boss_veil);
-	vec3 veil_target = boss_veil < hero_veil ? veil_boss : veil_hero;
+	float veil = veil_near > 0.5 ? hero_veil_d(drawn, veil_hero) : 2.0;
 #if defined(VEIL) || defined(UNDER)
 	// 창 밖은 그림을 읽기 전에 버린다 (이 두 번은 용사 둘레만 그린다)
 	if (veil >= 1.0) {
 		discard;
 	}
 #endif
+#ifdef PART
+	vec4 tex = LINEAR4(texture(sprite_tex, UV));
+	tex.a *= COLOR.a;
+	// Sprite3D 의 modulate 는 화면 색(sRGB)으로 온다
+	ALBEDO = tex.rgb * COLOR.rgb * (COLOR.rgb * (COLOR.rgb * 0.305306011 + 0.682171111) + 0.012522878);
+#else
 	vec2 p = px;
 	float light = 0.0;
 	float glint = 0.0;
@@ -160,7 +169,7 @@ void fragment() {
 	vec4 tex = painted(p);
 	tex.a *= 1.0 - bolt_hide;
 	if (tex.a < 0.035) { discard; }
-	vec3 c = tex.rgb * grade.rgb;
+	vec3 c = tex.rgb * LINEAR4(grade).rgb;
 	float value = max(max(c.r,c.g),c.b);
 	float ink = smoothstep(0.035,0.29,value);
 	// Shaded stone at grass level, warm sun on the upper edges.
@@ -171,19 +180,20 @@ void fragment() {
 	if (kind == 2) { pigment = smoothstep(0.03,0.35,c.r - c.g); }
 	if (kind == 3) { pigment = smoothstep(0.02,0.26,c.b - c.r); }
 	if (kind == 4) { pigment = smoothstep(0.04,0.36,c.g - c.r); }
-	c += energy_color.rgb * light * ink * (0.16 + 0.84*pigment);
-	c += mix(energy_color.rgb,vec3(1.0,0.96,0.83),0.60) * glint * (kind == 1 ? 1.0 : ink);
+	c += LINEAR4(energy_color).rgb * light * ink * (0.16 + 0.84*pigment);
+	c += mix(LINEAR4(energy_color).rgb,vec3(1.0,0.96,0.83),0.60) * glint * (kind == 1 ? 1.0 : ink);
 	ALBEDO = c;
 	if (reveal.z > 0.0) {
 		vec2 local = vec2(px.x-142.0,448.0-px.y)/448.0;
 		vec2 d = (local - reveal.xy) * vec2(1.24,1.0);
 		tex.a *= 1.0 - 0.78*reveal.z*(1.0-smoothstep(0.09,0.38,length(d)));
 	}
+#endif
 #if defined(VEIL)
 	if (tex.a < DEPTH_CUT) {
 		discard;
 	}
-	ALPHA = tex.a * hero_veil_alpha(veil) * hero_veil_behind(drawn, veil_target);
+	ALPHA = tex.a * hero_veil_alpha(veil) * hero_veil_behind(drawn, veil_hero);
 	if (canopy.w > 0.0) {
 		float crown = length((grove_point - vec2(0.0, 2.75)) / vec2(2.8, 2.05));
 		ALPHA *= smoothstep(0.94, 1.08, crown);
@@ -197,11 +207,17 @@ void fragment() {
 		discard;
 	}
 	ALPHA = tex.a;
-	DEPTH = hero_under_depth(drawn, veil_target, PROJECTION_MATRIX);
+	DEPTH = hero_under_depth(drawn, veil_hero, PROJECTION_MATRIX);
 #else
 	if (tex.a < DEPTH_CUT || veil < 1.0) {
 		discard;
 	}
 	ALPHA = tex.a;
+	// 용 앞의 타워는 비치게만 한다. 이 그리기는 용사보다 먼저라 용사가 타워 앞에 서면 그대로 앞에 보인다.
+	// (창으로 비우고 아래 그리기 · 덮개로 채우면: 용사가 멀 때 타워가 사라지고, 가까울 때 덮개가 용사를 덮는다 — tools/verify/tower_sweep)
+	if (boss_veil_near > 0.5) {
+		ALPHA *= hero_veil_alpha(boss_veil_d(drawn, veil_boss));
+	}
 #endif
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

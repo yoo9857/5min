@@ -7,10 +7,6 @@ const DIAL := preload("res://art/gacha/circle_mid.png")
 const RAYS := preload("res://art/gacha/rays_thin.png")
 const HEAT := Color("ffb349")
 const EMBERS := 24
-const ELEMENTS := {
-	"frost":Color("60e3ff"),"tide":Color("36d6ff"),"fire":Color("ff7123"),
-	"grove":Color("73f1a4"),"shade":Color("dc70ff"),"sun":Color("ffdc63"),"storm":Color("959aff")
-}
 
 var _impact := Vector2.ZERO
 var _age := 0.
@@ -28,7 +24,8 @@ var _velocities := PackedVector2Array()
 
 static func tone(part: Dictionary) -> Color:
 	var fallback := Color("d58cff") if part.get("rarity","")=="epic" else Color("75dfff")
-	return ELEMENTS.get(str(part.get("element","")),fallback)
+	var element := str(part.get("element",""))
+	return Affinity.color(element) if element != "" else fallback
 
 
 func _ready() -> void:

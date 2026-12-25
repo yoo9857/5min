@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://17ta5k3kv1v7"
-path="res://.godot/imported/flight.png-f0ff504ef4f2190776dba9f2c0051e49.ctex"
+path.bptc="res://.godot/imported/flight.png-f0ff504ef4f2190776dba9f2c0051e49.bptc.ctex"
+path.astc="res://.godot/imported/flight.png-f0ff504ef4f2190776dba9f2c0051e49.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/raid/flight.png"
-dest_files=["res://.godot/imported/flight.png-f0ff504ef4f2190776dba9f2c0051e49.ctex"]
+dest_files=["res://.godot/imported/flight.png-f0ff504ef4f2190776dba9f2c0051e49.bptc.ctex", "res://.godot/imported/flight.png-f0ff504ef4f2190776dba9f2c0051e49.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

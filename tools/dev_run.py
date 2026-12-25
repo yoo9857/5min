@@ -28,7 +28,7 @@ SETTLE_SEC = 0.4
 ALIVE_TIMEOUT = 6.0
 START_GRACE = 25.0
 RESTART_MARK = "restart"  # core/dev_reload.gd RESTART_MARK 와 같아야 한다
-GODOT_GUESS = [Path.home() / "AppData/Local/Godot/Godot_v4.7.2-stable_win64_console.exe"]
+GODOT_GUESS = [Path.home() / "AppData/Local" / folder / "Godot_v4.7.2-stable_win64_console.exe" for folder in ("Programs/Godot", "Godot")]
 
 
 def find_godot(arg):

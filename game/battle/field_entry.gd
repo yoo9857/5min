@@ -1,7 +1,7 @@
 ## 화면 전환 중에는 전장 조립을 한 단계씩 실행한다. 단독 전투는 같은 단계를 즉시 마친다.
 extends RefCounted
 
-enum Step { HUD, FLOOR, SCENERY, CROSSINGS, EFFECTS, STACK, SKILLS, PLASMA, CIRCLE, GUARDIAN, SURFACE, CONNECT, ADMISSION, POOLS, PLAYER,
+enum Step { HUD, FLOOR, SCENERY, CROSSINGS, EFFECTS, SKILLS, PLASMA, CIRCLE, GUARDIAN, SURFACE, CONNECT, ADMISSION, POOLS, PLAYER,
 	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, ACTIVE, DONE }
 
 const SKY_COLOR := Color(0.62, 0.78, 0.74)
@@ -24,6 +24,7 @@ var sun: DirectionalLight3D
 var env: Environment
 
 
+## 바닥 계산은 화면 밖 스레드로 돌려준다. 무한 모드(스테이지 없음)의 기본 맵도 — 빼면 바닥을 까는 순간 로딩 화면이 0.6초 멈춘다
 func prepare(host: Battle) -> Callable:
 	staged = true
 	if host.raid != null:
@@ -32,11 +33,7 @@ func prepare(host: Battle) -> Callable:
 			return Callable()
 		_sampled = GroundMesh.new(host._layout)
 		return _sample.bind(true,RaidArena.needs_flow())
-	if host.stage_id.is_empty():
-		return Callable()
-	host._layout = GameDB.layout_for_stage(host.stage_id,true)
-	if host._layout == GameDB.map_layout:
-		return Callable()
+	host._layout = GameDB.layout_for_endless(true) if host.endless() else GameDB.layout_for_stage(host.stage_id,true)
 	_sampled = GroundMesh.new(host._layout)
 	_sampled.deferred = true
 	return _sample.bind(false,RaidArena.needs_flow())
@@ -91,15 +88,12 @@ func advance(host: Battle) -> bool:
 			RaidArena.install_flow(_planes)
 			_planes.clear()
 			_effects(host)
-			_step = Step.STACK if staged else Step.CIRCLE
-		Step.STACK:
-			host._fx.skill_fx.prepare_stack(host._fx)
-			_step = Step.SKILLS
+			_step = Step.SKILLS if staged else Step.CIRCLE
 		Step.SKILLS:
 			host._fx.skill_fx.prepare_layers(host._fx)
 			_step = Step.PLASMA
 		Step.PLASMA:
-			host._fx.plasma.setup(host._fx)
+			host._fx.prepare_scenes()
 			_step = Step.CIRCLE
 		Step.CIRCLE:
 			_circle(host)
@@ -177,7 +171,7 @@ func _floor(host: Battle) -> void:
 	host.add_child(host._world)
 
 	if host.raid == null and host._layout == null:
-		host._layout = GameDB.layout_for_stage(host.stage_id)
+		host._layout = GameDB.layout_for_endless() if host.endless() else GameDB.layout_for_stage(host.stage_id)
 	host._cam_follow = float(GameDB.bal("march.camera_follow", 4.0))
 	_view = MapView.new() if host.raid == null else host.raid.ground
 	host._cam_offset = _view.camera_offset(host._cam_offset)
@@ -187,7 +181,7 @@ func _floor(host: Battle) -> void:
 	var viewport := host.get_viewport()
 	var base := host._cam_offset
 	var fit := func() -> void:
-		var zoom := ScreenMode.fit_camera(cam, Battle.CAMERA_FOV)
+		var zoom := ScreenMode.fit_camera(cam, Battle.CAMERA_FOV, host.raid != null)
 		host._cam_offset = base * zoom
 		if env != null:
 			env.fog_depth_begin = float(GameDB.bal("camera.fog_begin", 26.0)) * zoom
@@ -196,7 +190,8 @@ func _floor(host: Battle) -> void:
 	viewport.size_changed.connect(fit)
 	cam.tree_exiting.connect(func() -> void: viewport.size_changed.disconnect(fit), CONNECT_ONE_SHOT)
 	cam.position = host._cam_offset
-	host.add_child(RenderScale.new())
+	var scaler := RenderScale.new()
+	host.add_child(scaler)
 	host._setup_hero_reveal()
 	host._cam.look_at(Vector3(0, 0.5, 0))
 
@@ -219,7 +214,7 @@ func _floor(host: Battle) -> void:
 	env.fog_depth_begin = float(GameDB.bal("camera.fog_begin", 26.0)) * host._cam_offset.length() / base.length()
 	env.fog_depth_end = float(GameDB.bal("camera.fog_end", 75.0)) * host._cam_offset.length() / base.length()
 	env.fog_density = 0.85
-	env.glow_enabled = true
+	env.glow_enabled = not RenderScale.light
 	env.glow_intensity = 0.35
 	env.glow_hdr_threshold = 1.1
 	env.adjustment_enabled = true
@@ -228,6 +223,11 @@ func _floor(host: Battle) -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	host._world.add_child(world_env)
+	var ground := _view
+	var air := env
+	scaler.lightened.connect(func() -> void:
+		ground.lighten()
+		air.glow_enabled = false)
 	_share_scene_light()
 
 	host._world.add_child(_view)
@@ -241,6 +241,9 @@ func _effects(host: Battle) -> void:
 	air.setup(host._layout)
 	host._fx = BattleFx.new()
 	host._fx.staged = staged
+	host._fx.stage_id = host.stage_id
+	host._fx.use_ground(host._layout)
+	Sfx.stage_id = host.stage_id
 	host._world.add_child(host._fx)
 	var shade_layer := CanvasLayer.new()
 	shade_layer.layer = -1

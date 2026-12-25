@@ -50,6 +50,7 @@
 |---|---|---|
 | 화면 글자 · 번역 | `data/source/texts.csv` | 데이터 빌드 → 테스트 |
 | 스테이지 줄거리 · 난이도 · 보상 | `data/source/stages.csv` (+ 번역은 texts.csv) | 데이터 빌드 |
+| 스테이지마다 나오는 마물 · 시각 · 관문 | `data/source/stage_waves.csv` (방법 docs/BALANCE.md) | 데이터 빌드 → `python tools/balance.py check` |
 | 별 기준 · 상자 보상 · 지도 표시 크기 | `data/config/balance.json` `story` | 바로 반영 |
 | 지도 · 깃발 · 테두리 그림 | `art/story/prompts.json` | `python tools/art/gen_story.py generate` → `process` |
 | 로비 UI 세트 | `art/ui/prompts.json` | `python tools/art/gen_ui.py generate` → `process` |

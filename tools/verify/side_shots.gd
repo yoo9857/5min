@@ -158,6 +158,8 @@ func _shot(code: String, label: String, animate := true) -> void:
 		for scroll: ScrollContainer in sheet.find_children("*", "ScrollContainer", true, false):
 			if scroll.is_visible_in_tree() and scroll.get_child(0).size.x > scroll.size.x + 1:
 				_issues.append(id + " scroll width")
+			if scroll.is_visible_in_tree() and scroll.size.y < 88:
+				_issues.append(id + " list collapsed")
 	if _screen.get_texture().get_image().save_png(_dir + id + ".png") != OK:
 		_issues.append(id + " save")
 	_count += 1

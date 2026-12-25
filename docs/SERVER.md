@@ -27,7 +27,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 표 데이터 읽기 (확률표 · 상품을 **보여 주려고**) | 지갑 (코인 · 보석) — 서버 값이 진짜 |
 | 고른 스테이지 · 장착 · 설정 (기기에만) | 뽑기 결과 (서버 난수 · 천장 · 하루 무료 · 뽑기권) |
 | 결과 화면 미리 계산 (`Profile.stage_outcome`) | 상점 지급 · 영수증 확인 · 중복 지급 막기 |
-| | 강화 (코인 · 중복) |
+| | 강화 (코인 · 중복 · +11 부터 용의 발톱), 오로라 (용의 비늘 · 코인, `/v1/aura`) |
 | | 전투 결과 검사 → 별 · 첫 클리어 보상 (+ 축하 선물 우편, balance `story.clear_gifts`) · 번 코인 · 기록 |
 | | 별 상자 · 랭킹 · 닉네임 |
 
@@ -52,7 +52,11 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 
 | 요청 | 보내는 것 | 받는 것 |
 |---|---|---|
-| `GET /health` | — | `{ ok, day }` |
+| `GET /health` | — | `{ ok, day, release }` |
+| `GET /ready` | — | `{ ready, able, release, data }` — 배포가 본다: 지금 손님을 받는 서버만 200 |
+| `GET /live` | — | `{ now, latest, maintenance, notices, data: { hash, … } }` — 로비가 5분마다 (docs/UPDATES.md) |
+| `GET /live/data/:hash` | — | 지금 쓰는 표 묶음 (데이터 패치) |
+| `GET /admin/live` · `POST /admin/notices` · `POST /admin/notices/update` | (x-admin-key) | 공지 목록 · 올리기 · 내리기, 들어온 앱 버전, 서버 커밋 · 표 지문 |
 | `POST /auth/device` | `{ device_id, country? }` | `{ token, player_id, created, state }` |
 | `GET /state` | — | `{ state }` |
 | ★ `POST /gacha/pull` | `{ pool, count }` (1 또는 ten_count) | `{ items: [{ item, rarity, pickup, new, count }], free, ticket }` |
@@ -110,6 +114,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 404 | `not_found` | 모르는 상품 · 전투 · 인계 코드 · 연결 안 된 로그인 |
 | 400 | `format` | 쿠폰 코드 모양이 틀림 (영문 · 숫자 · 하이픈, 하이픈 빼고 `coupon.min_length` 글자 이상 · `coupon.max_length` 글자 이하) |
 | 409 | `short` · `sold_out` · `locked` · `max` · `dupes` · `already` · `not_done` · `closed` · `expired` · `not_started` · `self` · `device_used` · `receipt_used` · `already_reported` · `request_reused` · `claimed` · `limit` · `not_reported` | 규칙상 안 됨 (아무것도 안 바뀜) |
+| 409 | `data_outdated` | 화면의 확률 · 가격이 서버와 다름 (`X-Data`) → 아무것도 쓰지 않았다. 게임이 새 표를 받는다 |
 | 409 | `exists` | 운영자: 같은 쿠폰 코드가 이미 있음 |
 | 409 | `provider_taken` · `ticket_expired` · `merge_locked` · `must_merge` · `not_guest` · `last_login` · `busy` | 계정 잇기 규칙상 안 됨 (아무것도 안 바뀜, 대기표는 남아 다른 것을 고를 수 있다) |
 | 422 | `implausible` | 전투 보고가 말이 안 됨 |
@@ -117,6 +122,17 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 501 | `store_unavailable` · `login_unavailable` | 스토어 결제 확인 · 그 로그인(aud 설정)을 아직 안 붙임 — 게임은 다시 보내지 않는다 |
 | 503 | `login_unavailable` | Apple · Google 공개 키를 받지 못함 (잠깐 뒤 다시) |
 | 500 | `server` | 서버 문제 (게임은 같은 request_id 로 다시) |
+| 426 | `update_required` | 앱이 최소 버전보다 옛것 (「문」) |
+| 503 | `maintenance` + `until` | 점검 중 (「문」). 본문이 없는 503 은 배포 중 Caddy 가 주는 것이라 여느 끊김 |
+
+### 문 (점검 · 최소 버전)
+
+- 게임은 모든 요청에 `X-App: android/1.2.0` 을 붙인다. 서버는 요청을 받자마자 점검 · 최소 버전을 보고 막는다 (`src/gate.ts`). 늘 열려 있는 길: `/v1/health` · `/v1/ready` · `/v1/live` · `/admin` · `/v1/admin/*` · Google 콜백 · Apple 알림.
+- **바꾸기**: 운영 대시보드 `/admin` 「문」, 또는 `POST /v1/admin/gate` `{ maintenance?, from?, until?, min_android?, min_ios?, latest_android?, latest_ios? }` (준 것만 바뀐다). 배포 없이 바로 듣고, 값은 DB(`gate`, 018)에 남아 서버를 다시 띄워도 그대로다.
+- `from` 은 점검 예약이다: 그때 저절로 닫히고, 여는 것은 늘 사람이 한다. `latest_*` 는 막지 않고 새 버전을 권하기만 한다.
+- `until` 은 안내에 보일 예상 시각이다. 지나도 저절로 열리지 않는다.
+- 최소 버전은 **새 버전이 스토어에서 실제로 받아지는 것을 확인한 뒤에** 올린다. 심사가 늦는 쪽이 있으므로 Android · iOS 를 따로 둔다. 머리글이 없는 앱(이 기능 전의 빌드)은 하나라도 정하면 막힌다. PC 는 막지 않는다.
+- 게임: 막힌 요청은 끊김(`offline`)으로 끝나 밀린 전투 결과가 남고, 로비에 `GateSheet` 가 뜬다 (점검은 1분마다 스스로 다시 묻는다). 싸우던 판은 끊지 않는다.
 
 ### 쿠폰
 

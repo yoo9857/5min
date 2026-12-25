@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pno8pxij0gpm"
-path="res://.godot/imported/bone_cleaver.png-b668ab9ccf409c3f32ccb1a4f24eb089.ctex"
+path.bptc="res://.godot/imported/bone_cleaver.png-b668ab9ccf409c3f32ccb1a4f24eb089.bptc.ctex"
+path.astc="res://.godot/imported/bone_cleaver.png-b668ab9ccf409c3f32ccb1a4f24eb089.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/bone_cleaver.png"
-dest_files=["res://.godot/imported/bone_cleaver.png-b668ab9ccf409c3f32ccb1a4f24eb089.ctex"]
+dest_files=["res://.godot/imported/bone_cleaver.png-b668ab9ccf409c3f32ccb1a4f24eb089.bptc.ctex", "res://.godot/imported/bone_cleaver.png-b668ab9ccf409c3f32ccb1a4f24eb089.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

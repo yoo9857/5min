@@ -42,7 +42,9 @@ func _run() -> void:
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Events.monster_killed.connect(func(_id: String, _at: Vector3, _gold: int) -> void: _kills += 1)
+	_phase("lobby")
 	var lobby := await _lobby()
+	_phase("first")
 	await _open_battle(scen)
 	var result := { "class_id": _battle._class_id, "monster_cap": int(GameDB.bal("max_monsters", 200)),
 			"renderer": RenderingServer.get_current_rendering_method(), "gpu": RenderingServer.get_video_adapter_name(),
@@ -61,16 +63,20 @@ func _run() -> void:
 	result["pan"] = await _pan()
 	await _close_battle()
 	await _open_battle(scen)
+	_phase("crowd")
 	result["crowd"] = await _crowd(scen.get("crowd_levels", [100, 150, 220]) as Array)
 	result["mass_kill"] = await _mass_kill(int(scen.get("mass_kill", 72)), 3)
 	_release_all()
+	_phase("storm")
 	_build_towers(int(scen.get("storm_towers", 12)))
 	result["storm"] = await _storm(float(scen.get("storm_sec", 4.0)), int(scen.get("storm_ring", 24)), float(scen.get("storm_ring_every", 0.3)))
+	_phase("end")
 	get_viewport().get_texture().get_image().save_png(_dir + "storm.png")
 	var sustained := _arg_float("--sustained")
 	if sustained > 0.0:
 		result["sustained"] = await _sustained(sustained, int(scen.get("storm_ring", 24)), float(scen.get("storm_ring_every", 0.3)))
 	result["memory_mb"] = _memory()
+	result["texture_top"] = _texture_top(40)
 	result["over_budget"] = _gate(result, _cfg.get("gate", {}) as Dictionary)
 	JsonIO.write(_dir + "summary.json", result, false)
 	print("perf_stress: ", ProjectSettings.globalize_path(_dir), "\n", JSON.stringify(result, "  "))
@@ -90,14 +96,23 @@ func _lobby() -> Dictionary:
 	for tab: Dictionary in Lobby.TABS:
 		var id := str(tab["id"])
 		lobby.select_tab(id, false)
-		for i: int in 30:
+		for i: int in 60:
+			if i == 20:
+				_phase("lobby idle · " + id)
 			await get_tree().process_frame
+		_phase("lobby")
 		tabs[id] = _texture_mb()
 		worst = maxf(worst, float(tabs[id]))
 	lobby.queue_free()
 	for i: int in 3:
 		await get_tree().process_frame
 	return { "texture_mb": worst, "tabs": tabs }
+
+
+## 지금 재는 구간을 tools/verify/script_profile.py 에 알린다 (디버거가 붙어 있을 때만)
+func _phase(id: String) -> void:
+	if EngineDebugger.is_active():
+		EngineDebugger.send_message("perf:phase", [id])
 
 
 func _texture_mb() -> float:
@@ -109,6 +124,7 @@ func _open_battle(scen: Dictionary) -> void:
 	_battle.enter({ "class_id": _arg_text("--class", str(scen.get("class_id", "mage"))), "stage_id": _arg_text("--stage", "") })
 	add_child(_battle)
 	await get_tree().process_frame
+	_uncap(_battle)
 	_battle._spawner._entries.clear()
 	_battle._supplies = SupplySchedule.new([], false)
 	_ids.clear()
@@ -116,6 +132,14 @@ func _open_battle(scen: Dictionary) -> void:
 		_ids.append(id)
 	for i: int in 5:
 		await get_tree().process_frame
+
+
+## 전투의 RenderScale 은 시작할 때 프레임 상한(60)을 다시 걸고 3D 배율도 바꾼다 → 멈추고 상한을 풀어야 한 프레임에 실제로 드는 시간이 보인다
+## (2026-12-17 ~ 23 의 기록은 이것이 없어 모두 16.6ms 로 나왔다)
+func _uncap(root: Node) -> void:
+	for node: Node in root.find_children("*", "RenderScale", true, false):
+		node.process_mode = Node.PROCESS_MODE_DISABLED
+	Engine.max_fps = 0
 
 
 func _close_battle() -> void:
@@ -205,6 +229,9 @@ func _measure(sec: float, n: int, hp_mult: float, ring: int, every: float) -> Di
 	var draws := 0.0
 	var objects := 0.0
 	var projectiles := 0.0
+	var parts := { "process": 0.0, "physics": 0.0, "draw_cpu": 0.0, "gpu": 0.0 }
+	var screen := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(screen, true)
 	var t := 0.0
 	var ring_t := 0.0
 	var compiles := 0
@@ -244,6 +271,10 @@ func _measure(sec: float, n: int, hp_mult: float, ring: int, every: float) -> Di
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		objects += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 		projectiles += _battle._projectile_pool.active_count()
+		parts["process"] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		parts["physics"] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		parts["draw_cpu"] += RenderingServer.viewport_get_measured_render_time_cpu(screen) + RenderingServer.get_frame_setup_time_cpu()
+		parts["gpu"] += RenderingServer.viewport_get_measured_render_time_gpu(screen)
 		last = Time.get_ticks_usec()
 	var c := float(frames.size())
 	var sorted := frames.duplicate()
@@ -253,11 +284,19 @@ func _measure(sec: float, n: int, hp_mult: float, ring: int, every: float) -> Di
 		total += f
 	var median: float = sorted[int(c * 0.5)]
 	var spikes := frames.filter(func(f: float) -> bool: return f > maxf(median * 3.0, 8.0)).size()
-	return { "monsters": _battle._spawner.alive_count(), "frames": int(c), "avg_ms": snappedf(total / c, 0.01),
+	for part: String in parts:
+		parts[part] = snappedf(float(parts[part]) / c, 0.01)
+	return { "monsters": _battle._spawner.alive_count(), "frames": int(c), "parts_ms": parts, "avg_ms": snappedf(total / c, 0.01),
 			"p95_ms": snappedf(sorted[int(c * 0.95)], 0.01), "p99_ms": snappedf(sorted[int(c * 0.99)], 0.01),
 			"max_ms": snappedf(sorted[-1], 0.01), "spikes": spikes, "draw_calls": roundi(draws / c),
 			"objects": roundi(objects / c), "projectiles": snappedf(projectiles / c, 0.1),
-			"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "pipeline_compiles": compiles, "spike_log": spike_log }
+			"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - _warm_nodes(), "warm_nodes": _warm_nodes(), "pipeline_compiles": compiles, "spike_log": spike_log }
+
+
+## 덱의 타워를 숨겨 미리 지어 둔 노드 수: 덱 크기만큼 늘 있으므로, 몬스터 · 이펙트를 따라 늘어나는 노드(nodes)와 따로 센다
+func _warm_nodes() -> int:
+	var root := _battle.find_child("WarmTowers", true, false)
+	return root.find_children("*", "", true, false).size() + 1 if root != null else 0
 
 
 ## 카메라를 맵 가장자리 여덟 곳으로 옮기며 새로 준비한 셰이더 수 (2026-12-17 S20+ 첫 판 50초쯤 사건 없이 두 번 47 · 61ms 멈춤:
@@ -390,12 +429,14 @@ func _first_use(towers: Dictionary) -> Dictionary:
 	if not _battle._skills._runs.is_empty():
 		out["hero_skill"] = await _repeat(func() -> void: dummy.global_position = player.global_position + Vector3(1.0, 0.0, 0.0),
 				func() -> void: _battle._skills.fire(_battle._skills._runs[0]))
+	_phase("windows")
 	window["supply_modal"] = await _repeat(Callable(), func() -> void: hud.show_upgrade(_battle._upgrades.roll(3), 10.0),
 			func() -> void:
 				hud.upgrade.cancel()
 				hud.close_modal())
 	window["pause_modal"] = await _repeat(Callable(), func() -> void: hud.show_pause(), func() -> void: hud.close_modal())
 	window["details_modal"] = await _repeat(Callable(), func() -> void: _battle.show_details(), func() -> void: _battle.resume())
+	_phase("first")
 	out["boss_banner"] = await _repeat(Callable(), func() -> void: Events.boss_spawned.emit("golem_boss"))
 	out["gate_warning"] = await _repeat(Callable(), func() -> void: _battle._spawner._warn({ "gate": "north", "start": 4.0 }, 0.0),
 			func() -> void: hud.notices.update_warnings(INF))
@@ -437,6 +478,29 @@ func _memory() -> Dictionary:
 	return { "texture": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1),
 			"video": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
 			"static": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1) }
+
+
+## 지금 메모리에 올라와 있는 그림을 큰 것부터 [경로, MB, 가로×세로] — 예산을 넘으면 여기서 무엇이 남았는지 본다. 첫 줄은 모두 더한 값
+func _texture_top(count: int) -> Array:
+	var rows: Array = []
+	var total := 0.0
+	var folders: Array[String] = ["res://art", "res://game"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub: String in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file: String in DirAccess.get_files_at(folder):
+			var path := folder.path_join(file.trim_suffix(".import"))
+			if not file.ends_with(".import") or not ResourceLoader.has_cached(path):
+				continue
+			var texture := load(path) as Texture2D
+			if texture == null:
+				continue
+			var mb := texture.get_image().get_data_size() / 1048576.0
+			total += mb
+			rows.append([path.trim_prefix("res://"), snappedf(mb, 0.01), "%d×%d" % [texture.get_width(), texture.get_height()]])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	return [["모두 %d장" % rows.size(), snappedf(total, 0.1), ""]] + rows.slice(0, count)
 
 
 ## gate 의 키 "<시나리오>.<값>" 마다 이 값 이하여야 한다. crowd 는 마지막(가장 많은) 줄, first_spawn 은 종류 중 가장 나쁜 것

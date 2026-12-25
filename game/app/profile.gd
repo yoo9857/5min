@@ -10,10 +10,10 @@ const VERSION := 1
 ## 닉네임 최대 글자 수
 const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "", "review_asked": false },
+	"settings": { "volume": 0.8, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "calm_fx": false, "guided": false, "lessons": {}, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "", "review_asked": false, "news_seen": 0, "news_update": "", "news_shut": 0 },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
-	"wallet": { "coins": 0, "gems": 0 },
+	"wallet": { "coins": 0, "gems": 0, "claws": 0, "scales": 0 },
 	"nickname": "",
 	"shop": { "bought": {}, "perks": [] },
 	"attendance": { "count": 0, "last_day": "" },
@@ -24,22 +24,19 @@ const DEFAULTS := {
 	"endless": { "best_sec": 0.0, "best_ring": 0, "plays": 0 },
 	"raid": {},
 	"heroes": {},
-	"hero_deck": [],
+	"hero_deck": [], "wings": "auto",
 	"weapons": {},
 	"story": { "stars": {}, "stage": "" },
 	"paid": [],
-	"presets": {},
 	"tower_discoveries": {},
 	"gacha": { "owned": {}, "pity": {}, "free": {}, "tickets": {} },
-	"enhance": { "levels": {}, "spent": {} },
+	"enhance": { "levels": {}, "spent": {}, "aura": {} },
 }
-## 재화: coins = 판에서 번 골드가 쌓인 것 (강화·상점용), gems = 유료 재화
-const CURRENCIES: Array[String] = ["coins", "gems"]
+## 재화: coins = 판에서 번 골드가 쌓인 것 (강화·상점용), gems = 유료 재화, claws · scales = 잿불룡의 발톱(+11 강화) · 비늘(오로라)
+const CURRENCIES: Array[String] = ["coins", "gems", "claws", "scales"]
 ## 진동 길이 (ms) — 용사가 맞았을 때
 const HIT_VIBRATE_MS := 40
-## 히어로 타워마다 저장해 두는 조립 세트 수
 const TowerRecord := preload("res://game/app/tower_record.gd")
-const PRESETS := TowerRecord.PRESETS
 
 signal currency_changed(key: String, amount: int)
 ## 서버가 보낸 상태로 지갑 · 보유 · 진행이 바뀌었다 (Backend http 모드) — 화면이 다시 그린다
@@ -63,6 +60,9 @@ func open(path: String) -> void:
 	store = SaveStore.new(path, VERSION, DEFAULTS, {})
 	data = store.load_data()
 	FrameRate.carry_old(data["settings"])
+	if data.has("presets"):
+		TowerRecord.split_sets(data, data["presets"])
+		data.erase("presets")
 	recovered_notice = ""
 	if store.last_error != "":
 		GameLog.warn(TAG, "세이브 문제 → %s 에서 시작: %s" % [store.last_source, store.last_error])
@@ -106,8 +106,8 @@ func stage_stars(stage_id: String) -> int:
 
 ## 열린 스테이지인가: 이야기의 첫 스테이지거나 바로 앞 스테이지를 깼을 때
 func stage_open(stage_id: String) -> bool:
-	if dev_mode():
-		return GameDB.stages.has(stage_id)
+	if dev_mode() or not Edition.has_stage(stage_id):
+		return Edition.has_stage(stage_id) and GameDB.stages.has(stage_id)
 	var ids := GameDB.stage_ids()
 	var at := ids.find(stage_id)
 	return at == 0 or (at > 0 and stage_stars(ids[at - 1]) > 0)
@@ -126,7 +126,7 @@ func current_stage() -> String:
 	var picked := str(_story().get("stage", ""))
 	if GameDB.stages.has(picked) and stage_open(picked):
 		return picked
-	var ids := GameDB.stage_ids()
+	var ids := GameDB.stage_ids().filter(Edition.has_stage)
 	for id: String in ids:
 		if stage_stars(id) == 0:
 			return id
@@ -304,7 +304,7 @@ func _gacha_for_write() -> Dictionary:
 
 ## 쓸 수 있는가: 뽑아서 가졌거나, 처음부터 주어진 것 (첫 용사 · 직업별 기본 무기 · 히어로 타워의 처음 부품)
 func has(pool: String, item: String) -> bool:
-	if unlock_all or bool(GameDB.bal("gacha.own_everything", false)) or owned(pool, item) > 0:
+	if unlock_all or (bool(GameDB.bal("gacha.own_everything", false)) and not Edition.steam) or owned(pool, item) > 0:
 		return true
 	match pool:
 		"character":
@@ -318,7 +318,7 @@ func has(pool: String, item: String) -> bool:
 	return false
 
 
-## 강화 기록 (game/progression/enhance.gd): levels = 묶음별 { 물건: 단계 }, spent = 묶음별 { 물건: 강화에 쓴 중복 수 }
+## 강화 기록 (game/progression/enhance.gd): levels = 묶음별 { 물건: 단계 }, spent = 묶음별 { 물건: 강화에 쓴 중복 수 }, aura = 묶음별 { 물건: 오로라 단계 } (aura.gd)
 func _enhance_book(key: String, pool: String) -> Dictionary:
 	if not (data.get("enhance") is Dictionary):
 		data["enhance"] = {}
@@ -401,15 +401,18 @@ func hero_parts(hero_id: String) -> Dictionary:
 	return out
 
 
-func preset_index(hero_id: String) -> int:
-	return TowerRecord.preset_index(data,hero_id)
-
-
-func select_preset(hero_id: String, index: int) -> bool:
-	if not TowerRecord.select_preset(data,hero_id,index,hero_parts):
+## 특별 타워를 처음 고르면 지금 보던 조립으로 시작한다 (그때부터 전투의 특별 타워 칸에 나온다). 새로 만들었으면 true
+func start_tower(hero_id: String, like: String) -> bool:
+	if not GameDB.hero_towers.has(hero_id) or is_assembled(hero_id):
 		return false
+	data["heroes"][hero_id] = hero_parts(like)
 	save_now()
 	return true
+
+
+## 전투에 나오는 특별 타워인가: 첫 번째는 언제나, 나머지는 조립한 뒤부터
+func is_assembled(hero_id: String) -> bool:
+	return (data["heroes"] as Dictionary).has(hero_id) or hero_id == GameDB.hero_towers.keys()[0]
 
 
 func equip_part(hero_id: String, slot: String, part_id: String) -> bool:
@@ -437,21 +440,17 @@ func recipe_known(id: String) -> bool:
 
 
 func import_tower_discoveries(hero_id: String) -> void:
-	if TowerRecord.import_saved(data,hero_id,hero_parts(hero_id)):
+	if TowerRecord.import_saved(data,hero_parts(hero_id)):
 		save_now()
 
 
-## 출전 덱의 히어로 타워 (없는 것은 빼고 deck.hero_slots 개까지). 비어 있으면 가진 히어로 타워를 앞에서부터.
+## 전투에 데려가는 특별 타워 = 조립한 것들을 번호 순서로 deck.hero_slots 개까지. hero_deck 에 적힌 것이 있으면 그것이 먼저다 (증거 도구 · 시험)
 func hero_deck() -> Array[String]:
 	var slots := int(GameDB.bal("deck.hero_slots", 3))
 	var out: Array[String] = []
-	for id: Variant in data.get("hero_deck", []):
+	for id: Variant in (data.get("hero_deck", []) as Array) + GameDB.hero_towers.keys().filter(is_assembled):
 		if GameDB.hero_towers.has(str(id)) and out.size() < slots and not (str(id) in out):
 			out.append(str(id))
-	if out.is_empty():
-		for id: String in GameDB.hero_towers:
-			if out.size() < slots:
-				out.append(id)
 	return out
 
 
@@ -860,7 +859,7 @@ func add_local_mail(kind: String, title: Dictionary, body: Dictionary, reward: D
 	var now := int(Time.get_unix_time_from_system())
 	(box["items"] as Array).append({ "id": id, "kind": kind, "title": title, "body": body, "coins": int(reward.get("coins", 0)), "gems": int(reward.get("gems", 0)),
 			"tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")), "created": now,
-			"expires": now + int(GameDB.bal("mail.expire_days", 30)) * 86400, "claimed": false })
+			"expires": now + int(reward.get("expire_days", GameDB.bal("mail.expire_days", 30))) * 86400, "claimed": false })
 	_count_local_mail()
 	save_now()
 	return id
@@ -883,24 +882,24 @@ func claim_local_mail(mail_id: int) -> Dictionary:
 			gain(str(pair[0]), str(pair[1]))
 		_count_local_mail()
 		save_now()
-		return { "error": "", "coins": int(m.get("coins", 0)), "gems": int(m.get("gems", 0)), "tickets": GameDB.shop_tickets(m) }
+		return { "error": "", "coins": int(m.get("coins", 0)), "gems": int(m.get("gems", 0)), "tickets": GameDB.shop_tickets(m), "items": str(m.get("items", "")), "count": 1 }
 	return { "error": "not_found" }
 
 
 func claim_all_local_mail() -> Dictionary:
-	var total := { "error": "", "coins": 0, "gems": 0, "tickets": {}, "count": 0 }
+	var total := { "error": "", "coins": 0, "gems": 0, "tickets": {}, "items": "", "count": 0 }
 	for m: Dictionary in local_mails():
 		if bool(m.get("claimed", false)):
 			continue
 		var got := claim_local_mail(int(m["id"]))
 		if str(got["error"]) != "":
 			continue
-		total["coins"] = int(total["coins"]) + int(got["coins"])
-		total["gems"] = int(total["gems"]) + int(got["gems"])
+		for key: String in ["coins", "gems", "count"]:
+			total[key] = int(total[key]) + int(got[key])
 		var sum: Dictionary = total["tickets"]
 		for pool: Variant in got["tickets"]:
 			sum[pool] = int(sum.get(pool, 0)) + int((got["tickets"] as Dictionary)[pool])
-		total["count"] = int(total["count"]) + 1
+		total["items"] = "%s;%s" % [total["items"], got["items"]]
 	return total
 
 
@@ -960,8 +959,8 @@ func apply_server_state(state: Dictionary) -> void:
 	if state.is_empty():
 		return
 	if state.get("wallet") is Dictionary:
-		var w: Dictionary = state["wallet"]
-		data["wallet"] = { "coins": int(w.get("coins", 0)), "gems": int(w.get("gems", 0)) }
+		for key: String in CURRENCIES:
+			data["wallet"][key] = int((state["wallet"] as Dictionary).get(key, 0))
 	var book := _gacha_for_write()
 	var server_gacha: Dictionary = state.get("gacha", {}) if state.get("gacha") is Dictionary else {}
 	for key: String in ["owned", "pity", "free", "tickets"]:
@@ -969,7 +968,7 @@ func apply_server_state(state: Dictionary) -> void:
 			book[key] = LoadoutSync.whole(server_gacha[key]) if key != "free" else (server_gacha[key] as Dictionary).duplicate(true)
 	if state.get("enhance") is Dictionary:
 		var server_enhance: Dictionary = state["enhance"]
-		data["enhance"] = { "levels": LoadoutSync.whole(server_enhance.get("levels", {})), "spent": LoadoutSync.whole(server_enhance.get("spent", {})) }
+		data["enhance"] = { "levels": LoadoutSync.whole(server_enhance.get("levels", {})), "spent": LoadoutSync.whole(server_enhance.get("spent", {})), "aura": LoadoutSync.whole(server_enhance.get("aura", {})) }
 	if state.get("story") is Dictionary:
 		var story := _story()
 		var server_story: Dictionary = state["story"]

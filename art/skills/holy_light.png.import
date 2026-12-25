@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brad0iwdjnno4"
-path="res://.godot/imported/holy_light.png-f4348e3041a08284ee5057dc3b67a98e.ctex"
+path.bptc="res://.godot/imported/holy_light.png-f4348e3041a08284ee5057dc3b67a98e.bptc.ctex"
+path.astc="res://.godot/imported/holy_light.png-f4348e3041a08284ee5057dc3b67a98e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/holy_light.png"
-dest_files=["res://.godot/imported/holy_light.png-f4348e3041a08284ee5057dc3b67a98e.ctex"]
+dest_files=["res://.godot/imported/holy_light.png-f4348e3041a08284ee5057dc3b67a98e.bptc.ctex", "res://.godot/imported/holy_light.png-f4348e3041a08284ee5057dc3b67a98e.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

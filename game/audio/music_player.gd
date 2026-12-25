@@ -1,7 +1,8 @@
 ## 배경음악 (Sfx.music). 목록은 data/config/music.json, 파일은 art/audio/music/<곡>.ogg — tools/audio/gen_music_eleven.py 로 만들고
 ## 반복 구간은 .import 의 loop · loop_offset 에 있다. 장면을 떠나기 시작하면 (출전 버튼) 하던 곡을 짧게 빼고, 새 장면이 보이고 start_delay_sec 뒤에
 ## (start_after_sfx 신호음이 울리는 중이면 끝날 때까지 기다렸다가) 그 장면의 곡을 처음(도입부)부터 튼다 → 출전 신호음 · 첫 북소리로 "시작한다" 는 느낌. 보스가 나오면 보스 곡으로 서서히 넘기고, 전투가 끝나면 서서히 멈춘다.
-## 이야기 전투는 챕터마다 제 곡 (music.json chapters, 겨울 고개 = 겨울 곡 둘을 판마다 번갈아), 정한 스테이지의 보스는 제 보스 곡 (boss_stages).
+## 이야기 전투는 챕터마다 제 곡 (music.json chapters, 겨울 고개 = 겨울 곡 둘을 판마다 번갈아), 정한 스테이지의 보스는 제 보스 곡 (boss_stages), 레이드 · 무한 모드의 보스도 제 곡 (boss_modes).
+## 이기면 승리 소리가 울린 뒤 (victory_delay_sec) 보상 화면 밑에 낮은 승리 곡이 깔린다.
 ## 곡이 목록에 없거나 파일이 없으면 조용히 멈춘다. 크기는 Music 버스 → Master (설정의 소리 크기 · 리미터).
 class_name MusicPlayer
 extends Node
@@ -12,6 +13,8 @@ const BUS := &"Music"
 const SILENT_DB := -60.0
 
 ## 지금 트는 곡 ("" = 멈춤)
+## 이번 판에 보스 곡 · 마지막 1분 곡으로 이미 넘어갔다
+var _climax := false
 var current := ""
 var _spec: Dictionary = {}
 var _decks: Array[AudioStreamPlayer] = []
@@ -43,7 +46,9 @@ func _ready() -> void:
 		GameLog.error(TAG, "배경음악 목록 읽기 실패: %s" % read.get("error", ""))
 	_ensure_bus()
 	var events: Dictionary = _spec.get("events", {})
-	for track: String in events.values() + (_spec.get("boss_stages", {}) as Dictionary).values():
+	var bosses: Dictionary = _spec.get("boss_stages", {})
+	var modes: Dictionary = _spec.get("boss_modes", {})
+	for track: String in events.values() + bosses.values() + modes.values():
 		var path := str(_spec.get("dir", "")) + track + ".ogg"
 		if track != "" and ResourceLoader.exists(path):
 			_event_streams[track] = load(path) as AudioStream
@@ -55,7 +60,8 @@ func _ready() -> void:
 	Router.transition_started.connect(func(_path: String) -> void: leave())
 	Router.transition_finished.connect(on_scene)
 	Events.boss_spawned.connect(func(_id: String) -> void: _on_event("boss_spawned"))
-	Events.battle_ended.connect(func(_victory: bool, _reason: String, _summary: Dictionary) -> void: play(""))
+	Events.time_changed.connect(_on_time)
+	Events.battle_ended.connect(func(victory: bool, _reason: String, _summary: Dictionary) -> void: _on_battle_ended(victory))
 
 
 ## 장면을 떠나기 시작했다 (버튼을 누른 순간): 하던 곡을 짧게 뺀다
@@ -92,6 +98,7 @@ func hold(on: bool) -> void:
 
 ## 새 장면이 보였다: start_delay_sec 뒤에 그 장면의 곡을 도입부부터 (목록에 없으면 멈춘 채)
 func on_scene(path: String) -> void:
+	_climax = false
 	var scenes: Dictionary = _spec.get("scenes", {})
 	var entry: Variant = scenes.get(path, "")
 	var chapter := str(GameDB.stages.get(_story_stage(), {}).get("chapter", "")) if scenes.has(path) else ""
@@ -146,15 +153,40 @@ func play(track: String, fade := -1.0) -> void:
 	set_process(true)
 
 
+## 보스가 없는 판도 마지막 1분에는 결전의 곡으로 넘어간다 (보스 곡이 이미 흐르면 그대로)
+func _on_time(remaining: float, _total: float) -> void:
+	if _climax or remaining > _sec("climax_sec", 60.0) or remaining <= 0.0 or _story_stage() == "":
+		return
+	_climax = true
+	_on_event("last_minute")
+
+
 func _on_event(event: String) -> void:
+	_climax = _climax or event == "boss_spawned"
 	var events: Dictionary = _spec.get("events", {})
 	var track := str(events.get(event, ""))
 	var bosses: Dictionary = _spec.get("boss_stages", {})
+	var modes: Dictionary = _spec.get("boss_modes", {})
+	var mode := str(Router.current_params.get("mode", "story"))
 	if event == "boss_spawned" and bosses.has(_story_stage()):
 		track = str(bosses[_story_stage()])
+	elif event == "boss_spawned" and modes.has(mode):
+		track = str(modes[mode])
 	if track != "":
 		_pending = ""
 		play(track)
+
+
+## 하던 곡을 빼고, 이겼으면 승리 소리가 지나간 뒤에 승리 곡을 튼다 (그 전에 화면을 떠나면 틀지 않는다)
+func _on_battle_ended(victory: bool) -> void:
+	_list = []
+	play("")
+	var track := str((_spec.get("events", {}) as Dictionary).get("battle_won", ""))
+	if not victory or track == "":
+		return
+	_pending = track
+	_pending_left = _sec("victory_delay_sec", 0.0)
+	set_process(true)
 
 
 func _start_pending() -> void:
@@ -177,6 +209,12 @@ func _story_stage() -> String:
 	var params: Dictionary = Router.current_params
 	var id := str(params.get("stage_id", ""))
 	return id if str(params.get("mode", "story")) == "story" and GameDB.stages.has(id) else ""
+
+
+## 제 소리가 중요한 연출(뽑기) 동안 곡을 멈추지 않고 낮춘다. 0 = 제 크기
+func soften(db: float) -> void:
+	_ensure_bus()
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS), -db)
 
 
 func _sec(key: String, fallback: float) -> float:

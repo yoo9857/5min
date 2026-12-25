@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform sampler2D lattice : filter_linear, repeat_enable;
 varying vec3 pos;
@@ -18,4 +19,5 @@ void fragment() {
 	vec3 glow = vec3(0.44,0.077,0.03) * layer * (0.44 + 0.72*ash + grain * 0.18);
 	float tip = smoothstep(0.989, 1.0, UV.y);
 	ALBEDO = rock + glow * (1.0 - height + tip * 0.29) + rock * smoothstep(0.28,0.69,grain)*0.072;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

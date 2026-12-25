@@ -1,0 +1,34 @@
+{
+	"_": "공식 소셜 계정의 단일 원본. 고치면 python tools/social.py check → 각 사이트에 붙여 넣는다 (docs/COMMUNITY.md 「소셜 계정」). {core} 는 모든 곳에 똑같이 들어가는 첫 문장",
+	"core": "Hold out 5 minutes and go home! Indie roguelike tower defense with little heroes.",
+	"keywords": ["roguelike", "tower defense", "indie", "iOS", "Android", "5분만 버텨!"],
+	"site": "https://5defense.com",
+	"accounts": {
+		"x": {
+			"url": "https://x.com/5defense", "category": ["Game Developer"],
+			"name": "Hold Out 5 Minutes!", "name_max": 50,
+			"bio": "⏳ {core}\n📱 Coming soon to iOS & Android\n💬 discord.gg/q6Zk3HPK77\n🇰🇷 5분만 버텨!", "bio_max": 160,
+			"picture": "avatar.png", "banner": "x_header.jpg"
+		},
+		"facebook": {
+			"url": "https://www.facebook.com/5defense", "category": ["비디오 게임", "게임/장난감"], "links": ["site", "discord", "x", "instagram", "threads"],
+			"name": "Hold Out 5 Minutes", "name_max": 75, "name_note": "페이스북은 페이지 이름에 느낌표를 받지 않는다",
+			"bio": "⏳ {core}\n📱 Coming soon to iOS & Android\n💬 discord.gg/q6Zk3HPK77\n🇰🇷 5분만 버텨!", "bio_max": 255,
+			"picture": "avatar.png", "banner": "facebook_cover.jpg"
+		},
+		"instagram": {
+			"url": "https://www.instagram.com/holdout5minutes/", "category": ["비디오 게임"],
+			"name": "Hold Out 5 Minutes! | Tower Defense", "name_max": 64, "name_note": "인스타그램 검색은 이름 칸을 본다: 장르를 함께 적는다. 웹사이트 링크는 휴대폰 앱에서만 넣을 수 있다",
+			"bio": "⏳ {core}\n📱 Coming soon to iOS & Android\n🇰🇷 5분만 버텨!", "bio_max": 150,
+			"picture": "avatar.png"
+		},
+		"threads": {
+			"url": "https://www.threads.com/@holdout5minutes",
+			"topics": ["Indie Games", "tower defense", "roguelike", "mobile games", "인디게임"], "links": ["site", "discord"], "name_note": "인스타그램 계정으로 만든다: 이름 · 사진은 인스타그램을 따라간다",
+			"name": "Hold Out 5 Minutes! | Tower Defense", "name_max": 64,
+			"bio": "⏳ {core}\n📱 Coming soon to iOS & Android\n🇰🇷 5분만 버텨!", "bio_max": 150,
+			"picture": "avatar.png"
+		},
+		"discord": { "url": "https://discord.gg/q6Zk3HPK77" }
+	}
+}

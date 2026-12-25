@@ -1,7 +1,11 @@
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
+#include "res://core/screen_color.gdshaderinc"
 
 // UV2.x follows Finish in field_structures.gd. Shared vertex colours are linear.
+// worn = 비바람과 싸움에 삭은 나무 (전쟁터), soil = 다리 어귀에 앉는 흙빛
+uniform float worn = 0.0;
+uniform vec3 soil = vec3(0.40, 0.27, 0.15);
 varying vec3 local;
 varying vec2 footprint;
 
@@ -61,6 +65,9 @@ void fragment() {
 		vec3 cell = floor(local * 9.0);
 		float speckle = fract(dot(cell, vec3(0.62, 0.273, 0.767)));
 		paint *= 0.89 + 0.2 * speckle;
+		// 전쟁터의 돌: 밤에 가라앉고 그을음과 진흙이 묻었다
+		float grime = 0.6 * mottling(footprint * 2.7) + 0.4 * mottling(footprint * 8.0 + local.y * 6.0);
+		paint = mix(paint, mix(paint * vec3(0.40, 0.36, 0.42), soil, smoothstep(0.42, 0.72, grime) * 0.8), worn);
 	} else if (kind < 2.5) {
 		float bend = sin(local.x * 2.8 + 5.3 * local.z) + sin(local.x * 7.0 + local.y * 4.0);
 		float grain = sin((local.z + local.y) * 33.0 + bend * 0.85);
@@ -90,7 +97,32 @@ void fragment() {
 			vec3 nail = vec3(0.037, 0.016, 0.012) + vec3(0.25, 0.16, 0.09) * (1.0 - smoothstep(0.02, 0.12, length(peg + vec2(0.04, 0.055))));
 			paint = mix(nail, paint, smoothstep(0.13, 0.21, length(peg)));
 			ROUGHNESS = mix(0.85,0.59,track);
+			// 삭은 널: 물 빠진 잿빛, 불에 그을린 자리
+			float ash = dot(paint, vec3(0.3,0.59,0.11));
+			float burnt = smoothstep(0.55, 0.78, mottling(footprint * 0.9 + 3.0) * 0.7 + 0.3 * wear);
+			paint = mix(paint, mix(vec3(1.02,0.84,0.70) * ash, paint, 0.34) * (1.0 - 0.78 * burnt), worn);
+			// 어귀 (UV2.y: 음수 = 상판 끝에 앉은 흙, 0 ~ 1 = 진입 널이 묻힌 정도, 2 를 더하면 다리에서 먼 쪽이 반대편).
+			// 널은 온전한 모양을 지키고, 흙이 먼 쪽 모서리와 양 끝에서 완만한 선으로 차올라 한 장씩 덜 드러난다. 구멍이 숭숭 나면 얼룩으로 보인다
+			float sunk = UV2.y > 1.5 ? UV2.y - 2.0 : max(UV2.y, 0.0);
+			float drift = 0.62 * mottling(footprint * 2.3) + 0.38 * mottling(footprint * 7.1 + 5.0);
+			float laden = max(sunk, -UV2.y);
+			float dust = smoothstep(0.98 - 0.60 * laden, 1.34 - 0.55 * laden, drift + 0.42 * (1.0 - smoothstep(0.0, 0.30, seam))) * 0.80;
+			if (sunk > 0.0) {
+				float away = UV2.y > 1.5 ? UV.y : 1.0 - UV.y;
+				float swell = mottling(footprint * 1.35 + 9.0) - 0.5;
+				float bare = min(away * 0.38 - 0.35 * sunk - 0.16 * swell * smoothstep(0.0, 0.4, sunk),
+						(edge * 4.8 - 0.02 - 1.15 * sunk * sunk - 0.9 * swell * sunk) * 0.42);
+				if (bare < 0.0) {
+					discard;
+				}
+				dust = max(dust, (1.0 - smoothstep(0.0, 0.085, bare)) * 0.92);
+			}
+			paint = mix(paint, soil * (0.78 + 0.5 * wear), dust);
 		} else {
+			// 진입 널의 옆면: 흙에 묻힌 쪽은 보이지 않는다
+			if ((UV2.y > 0.08 && UV2.y < 1.5) || UV2.y > 2.45) {
+				discard;
+			}
 			// Deck bevels use the wood finish too. Leave their edge much darker than the worn face.
 			float bevel = smoothstep(0.086,0.19, COLOR.g);
 			paint *= 1.0 - 0.38 * bevel;
@@ -194,4 +226,6 @@ void fragment() {
 		paint *= mix(vec3(0.63,0.71,0.84),vec3(1.02,1.01,0.96),smoothstep(0.31,0.65,gaps));
 	}
 	ALBEDO = paint;
+	ALBEDO = TO_SCREEN(ALBEDO);
+	EMISSION = TO_SCREEN(EMISSION);
 }

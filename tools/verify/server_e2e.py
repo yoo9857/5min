@@ -72,7 +72,7 @@ def main() -> int:
 		print(f"서버 {url} (메모리 DB)")
 		make_coupons(url)
 		game = subprocess.run([args.godot, "--headless", "--path", str(ROOT), "res://tests/server_e2e.tscn"],
-							  env=dict(os.environ, BACKEND_URL=url, RAID_E2E_URL=raid_url), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+							  env=dict(os.environ, BACKEND_URL=url, RAID_E2E_URL=raid_url, E2E_ADMIN_KEY=ADMIN_KEY), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
 		lines = [l for l in (game.stdout + game.stderr).splitlines() if "PASS" in l or "FAIL" in l or "결과" in l or "SCRIPT ERROR" in l]
 		print("\n".join(lines))
 		(out / "game.log").write_text(game.stdout + game.stderr, encoding="utf-8")

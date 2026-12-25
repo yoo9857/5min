@@ -29,6 +29,8 @@ var _rail_end := 0.0
 var _cue_start := 0.0
 var _cue_end := 0.0
 var _phase := 1
+## 가로 화면의 날개: 이름을 빼고 비늘 막대를 길게 (왼쪽 얼굴이 누구인지 말해 준다)
+var _compact := false
 var _state := ""
 
 
@@ -70,12 +72,18 @@ func setup(title_label: Label, cue_label: Label) -> void:
 	_arrange()
 
 
+func set_compact(on: bool) -> void:
+	_compact = on
+	_title.visible = not on
+	_arrange()
+
+
 func _arrange() -> void:
 	if size.x <= SEAL + 80:
 		_track = Rect2()
 		return
 	var width := _title.get_theme_font("font").get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var left := minf(ceilf(width) + 7, floorf(size.x * 0.33))
+	var left := 0.0 if _compact else minf(ceilf(width) + 7, floorf(size.x * 0.33))
 	var right := minf(76.0, floorf(size.x * 0.20))
 	_place(_title, Rect2(SEAL, 0, left, TOP), 22)
 	_place(_hp, Rect2(size.x - right, 0, right, TOP), 20)

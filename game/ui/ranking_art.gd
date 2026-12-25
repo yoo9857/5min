@@ -3,9 +3,13 @@ extends RefCounted
 
 const Trim := preload("res://game/ui/side_trim.gd")
 const BattleArt := preload("res://game/app/pages/story_shortcut.gd")
-const Hall := preload("res://game/ui/hall_frame.gd")
-const DETAILS := preload("res://art/collection/trim/rank_fittings.svg")
-const WREATH := preload("res://art/collection/trim/rank_laurel.svg")
+const Plate := preload("res://game/ui/gilt_plate.gd")
+## 1 · 2 · 3위의 얼굴을 두르는 월계관 (art/ui/battle/prompts.json 의 rank_crests)
+const CRESTS: Array[Texture2D] = [
+	preload("res://art/ui/battle/crest_gold.png"),
+	preload("res://art/ui/battle/crest_silver.png"),
+	preload("res://art/ui/battle/crest_bronze.png"),
+]
 const STAR := preload("res://art/story/star_on.png")
 const RAYS := preload("res://art/gacha/rays_thin.png")
 const FLAG := preload("res://art/story/flag_boss.png")
@@ -19,7 +23,14 @@ const MEDALS := [Color("ffcf66"),Color("d1e9ff"),Color("ffa879")]
 const STEP := 76.
 const HEIGHT := 296.
 const REGALIA := preload("res://game/ui/ranking_medal.gdshader")
-const MEDAL_SIZES := [196.,168.,161.]
+## 월계관을 그리는 크기 · 얼굴의 지름 · 얼굴 가운데의 높이
+const CREST_SIZES := [198.,168.,157.]
+const FACE_SIZES := [104.,98.,92.]
+const FACE_AT := [100.,78.,75.]
+## 월계관 그림에서 얼굴 구멍의 가운데 · 순위 숫자판 · 보석의 높이 (그림 높이의 비율)
+const CREST_HOLE := [0.525,0.475,0.475]
+const CREST_PLATE := [0.852,0.829,0.829]
+const CREST_GEM := [0.2,0.112,0.112]
 const FACES := ["swordsman","mage","knight","berserker","lancer","paladin","assassin",
 	"priest","warlock","frost_witch","druid","pyromancer","bellkeeper","archivist"]
 const GAP := 5.
@@ -92,6 +103,10 @@ class Selector extends Button:
 		add_theme_constant_override("outline_size",0)
 		add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
 		add_theme_font_size_override("font_size",px)
+		Plate.dress(self,skin)
+
+	func skin() -> String:
+		return "key_gold" if chosen else "key_blue"
 
 	func select(on: bool) -> void:
 		chosen = on
@@ -101,39 +116,15 @@ class Selector extends Button:
 
 	func _draw() -> void:
 		var main := emblem!=null
-		var r := Rect2(Vector2.ZERO,size)
-		var down := is_pressed() and not toggle_mode
 		var raised := has_focus() or is_hovered()
-		var tint := GOLD if chosen else (JADE if direction!=0 else ICE)
-		var rim := tint if chosen or raised or direction!=0 else STEEL
-		var h := 13. if main else 9.
-		Trim.band(self,r,h,rim,rim.darkened(0.4))
-		Trim.band(self,r.grow(-2.),h-1.,NAVY,NAVY)
-		if chosen:
-			Trim.band(self,r.grow(-3.),h-2.,Color("fff2ac"),Color("e29a3e"))
-			Trim.band(self,r.grow(-6.),h-4.,Color("ffefae"),Color("ffbb56"))
-			draw_line(Vector2(h+1.,4.),Vector2(size.x-h-1.,4.),WHITE,1.5,true)
-		else:
-			var top := Color("364a74") if raised else Color("26395b")
-			var bottom := Color("0d182e")
-			if direction!=0:
-				top = Color("1a686a")
-				bottom = Color("103748")
-			Trim.band(self,r.grow(-3.),h-2.,bottom if down else top,top if down else bottom)
-		if main:
-			for x: float in [-1.,1.]:
-				for y: float in [-1.,1.]:
-					var corner := Vector2(0. if x>0. else size.x,0. if y>0. else size.y)
-					draw_set_transform(corner,0.,Vector2(x,y))
-					draw_texture_rect_region(DETAILS,Rect2(0.,0.,52.,33.),Rect2(164.,0.,156.,98.),Color("ffca77") if chosen else Color("a6c3eb"))
-			draw_set_transform(Vector2.ZERO)
+		var tint := JADE if direction!=0 else ICE
 		var tone := Color("3c200d") if chosen else (WHITE if raised else tint)
-		var mid := size.y*0.5+(2. if down else 0.)
+		var mid := size.y*0.5-1.
 		var font := get_theme_font("font")
 		var want := 48. if main else (26. if direction!=0 else 0.)
 		var font_px := px
 		var w := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x
-		while w+want>size.x-16. and font_px>15:
+		while w+want>size.x-(30. if main else 22.) and font_px>15:
 			font_px -= 1
 			w = font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x
 		var start := floorf((size.x-w-want)*0.5)
@@ -147,51 +138,51 @@ class Selector extends Button:
 			var d := Vector2(0,direction*4.)
 			draw_polyline(PackedVector2Array([pt-d+Vector2.LEFT*7.,pt+d,pt-d+Vector2.RIGHT*7.]),tone,3.,true)
 		var at := Vector2(start+want,roundf(mid+(font.get_ascent(font_px)-font.get_descent(font_px))*0.5))
-		draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px,tone)
+		if chosen:
+			Trim.lettering(self,font,at,text,font_px,true)
+		else:
+			draw_string_outline(font,at+Vector2(0.,2.),text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px,6,Color("03071cc0"))
+			draw_string(font,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px,tone)
 		if has_focus():
-			draw_line(Vector2(16.,size.y-6.),Vector2(size.x-16.,size.y-6.),Color.WHITE,2.)
+			Plate.fade(self,Rect2(16.,size.y-12.,size.x-32.,2.),Color.WHITE)
 
 
 static func podium(c: Control,place: int,mine: bool) -> void:
 	var tone: Color = MEDALS[place-1]
 	var edge := JADE if mine else tone
 	var mid := c.size.x*0.5
-	var span: float = MEDAL_SIZES[place-1]
+	var span: float = CREST_SIZES[place-1]
 	var r := Rect2(Vector2(0.,35.),c.size-Vector2(0.,35.))
 	var back: Color = [Color("932938"),Color("18396a"),Color("59302d")][place-1]
-	Trim.band(c,r,22.,edge,edge.darkened(0.55))
-	Trim.band(c,r.grow(-2.),21.,NAVY,NAVY)
-	Trim.band(c,r.grow(-5.),20.,back,Color("0d1732"))
-	var halo := Vector2(mid,span*0.48)
+	if mine:
+		Trim.band(c,r.grow(3.),24.,Color(JADE,0.75),Color(JADE,0.45))
+	Plate.paint(c,"stat",r,Plate.STAT_SCALE)
+	Trim.band(c,r.grow_individual(-9.,-9.,-9.,-9.),14.,Color(back,0.82),Color(back,0.0))
+	var halo := Vector2(mid,FACE_AT[place-1])
 	var diam := mid*1.96
 	c.draw_texture_rect(RAYS,Rect2(halo-Vector2.ONE*diam*0.5,Vector2.ONE*diam),false,Color(tone,0.55))
 	Trim._halo(c,mid,halo.y,mid*2.,span,Color(tone,0.69))
-	var y := c.size.y-112.
-	Trim.band(c,Rect2(5.,y-10.,c.size.x-10.,111.),13.,Color("16434a") if mine else Color("080e20"),Color("122139"))
-	for side: float in [-1.,1.]:
-		c.draw_set_transform(Vector2(mid-side*mid,34.),0.,Vector2(side,1.))
-		c.draw_texture_rect_region(DETAILS,Rect2(0.,0.,71.,45.),Rect2(164.,0.,156.,98.),edge)
-		c.draw_set_transform(Vector2.ZERO)
-		var end := Vector2(mid+side*(mid-12.),y-7.)
-		c.draw_line(Vector2(mid,y-7.),end,Color(edge,0.82),1.4,true)
-		Trim.stone(c,end,Vector2(5.,7.),edge)
-	c.draw_texture_rect_region(WREATH,Rect2(0.,y,c.size.x,112.),Rect2((place-1)*600.,600.,600.,336.))
+	var y := c.size.y-119.
+	Plate.fade(c,Rect2(12.,y,c.size.x-24.,104.),Color(NAVY,0.62))
+	Plate.fade(c,Rect2(12.,y,c.size.x-24.,1.6),Color(edge,0.8))
 	if mine:
 		Trim._halo(c,mid,c.size.y-9.,mid*1.72,17.,JADE)
 
 
 static func insignia(cell: Control,place: int) -> void:
-	var span: float = MEDAL_SIZES[place-1]
+	var span: float = CREST_SIZES[place-1]
+	var top: float = FACE_AT[place-1]-CREST_HOLE[place-1]*span
 	var plate := TextureRect.new()
 	plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	plate.texture = WREATH
+	plate.texture = CRESTS[place-1]
 	var gloss := ShaderMaterial.new()
 	gloss.shader = REGALIA
-	gloss.set_shader_parameter("rank_index",float(place-1))
+	gloss.set_shader_parameter("phase",float(place-1))
+	gloss.set_shader_parameter("gem",CREST_GEM[place-1])
 	plate.material = gloss
-	ShopSkin.place(cell,plate,-span*0.5,0.,span*0.5,span,Rect2(0.5,0,0,0))
+	ShopSkin.place(cell,plate,-span*0.5,top,span*0.5,top+span,Rect2(0.5,0,0,0))
 
 
 static func line(c: Control,place: int,mine: bool) -> void:
@@ -208,16 +199,7 @@ static func line(c: Control,place: int,mine: bool) -> void:
 
 
 static func inset(c: Control,tint: Color) -> void:
-	var r := Rect2(Vector2.ZERO,c.size)
-	Trim.band(c,r,15.,tint,tint.darkened(0.55))
-	Trim.band(c,r.grow(-2.),14.,NAVY,NAVY)
-	Trim.band(c,r.grow(-5.),12.,Color("1c3651"),Color("101a32"))
-	for x: float in [-1.,1.]:
-		for y: float in [-1.,1.]:
-			var corner := Vector2(0. if x>0. else c.size.x,0. if y>0. else c.size.y)
-			c.draw_set_transform(corner,0.,Vector2(x,y))
-			c.draw_texture_rect_region(DETAILS,Rect2(0.,0.,77.,43.),Rect2(320.,0.,240.,154.),Color.WHITE)
-	c.draw_set_transform(Vector2.ZERO)
+	Plate.paint(c,"stat",Rect2(Vector2.ZERO,c.size),Plate.STAT_SCALE)
 	Trim._halo(c,c.size.x*0.23,c.size.y*0.5,c.size.x*0.52,c.size.y,Color(tint,0.13))
 
 
@@ -256,13 +238,3 @@ static func portrait(c: Control,art: Texture2D,mine: bool,place: int) -> void:
 		c.draw_polygon(points,PackedColorArray([Color.WHITE]),uv,tex)
 	if place==0:
 		c.draw_arc(center,center.y,0.,TAU,48,JADE if mine else Color("c9ac76"),2.,true)
-
-
-static func chronometer(c: Control) -> void:
-	var p := c.size*0.5+Vector2.DOWN*2.
-	var tint := Color("aac4ed")
-	c.draw_arc(p,10.,0.,TAU,32,tint,2.,true)
-	c.draw_line(p,p+Vector2(0.,-6.),WHITE,2.,true)
-	c.draw_line(p,p+Vector2(4.,2.),WHITE,2.,true)
-	c.draw_circle(p,1.7,WHITE,true,-1.,true)
-	c.draw_line(p+Vector2(-3.,-13.),p+Vector2(3.,-13.),tint,2.5,true)

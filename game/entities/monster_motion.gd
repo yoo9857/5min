@@ -45,6 +45,16 @@ func face(vector: Vector2, moving: bool, eta := INF) -> void:
 		_left = false
 
 
+## 닿기 몇 초 전부터 팔을 드는가
+func lead() -> float:
+	return 0.0
+
+
+## 지금 왼쪽을 보고 있는가 (그림을 뒤집었는지와 상관없이)
+func faces_left() -> bool:
+	return _left
+
+
 ## 공격 중에 목표를 다시 따라볼 수 있는지 지정한다.
 func follows_target(since: float, _moving := false) -> bool:
 	return since>=_recover

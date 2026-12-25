@@ -109,7 +109,15 @@ func _verify_mix() -> Dictionary:
 	for id: String in GameDB.monsters:
 		Sfx._crowd_until = 0
 		Events.monster_attacked.emit(id, left, left)
-		checks["foe_" + id] = _heard("foe_" + str(Sfx.FOREST_SOUND.get(id,id)), &"Battle Left")
+		checks["foe_" + id] = _heard("foe_" + id, &"Battle Left")
+	for stage: String in GameDB.FROST.SETS:
+		Sfx.stage_id = stage
+		for role: String in GameDB.FROST.ROLES:
+			Sfx._crowd_until = 0
+			var look := GameDB.FROST.look(stage, role)
+			Events.monster_attacked.emit(role, left, left)
+			checks["foe_" + look] = _heard("foe_" + look, &"Battle Left")
+	Sfx.stage_id = ""
 	Sfx._crowd_until = 0
 	Events.monster_attacked.emit("slime", left, left)
 	Events.monster_attacked.emit("bat", left, left)

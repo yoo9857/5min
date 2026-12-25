@@ -36,9 +36,8 @@ var _friends: Label
 var _steps: GridContainer
 var _rewards: HBoxContainer
 var _names: Label
-var _space: Control
+var _space: SideSkin.Space
 var _scroll: ScrollContainer
-var _safe_bottom := 0.0
 var _waiting := false
 var _ask := 0
 var _seen_code := ""
@@ -67,10 +66,9 @@ func _ready() -> void:
 	var box := Opt.mount(self, "invite", T.t("invite.title"))
 	var body := Opt.scroll(box, 840)
 	_space = box.get_meta("space")
-	_safe_bottom = -_space.offset_bottom
 	_scroll = body.get_meta("scroll")
 	_scroll.resized.connect(_show_entry, Object.CONNECT_DEFERRED)
-	resized.connect(_fit_spacing.bind(body))
+	_space.resized.connect(_fit_spacing.bind(body))
 	_fit_spacing(body)
 	set_process(false)
 	body.add_child(_build_code())
@@ -105,24 +103,18 @@ func _ready() -> void:
 
 
 func _fit_spacing(body: VBoxContainer) -> void:
-	body.add_theme_constant_override("separation", 8 if size.y < 1024 else 14)
+	body.add_theme_constant_override("separation", 8 if _space.size.y < 1024 else 14)
 
 
 ## 키보드가 올라온 동안만 아래 여백을 조절한다. 기기 픽셀을 게임 화면 단위로 바꾼다.
 func _process(_delta: float) -> void:
 	var scale_y := get_screen_transform().get_scale().y
 	if scale_y > 0.0:
-		_keyboard_gap(ceilf(DisplayServer.virtual_keyboard_get_height() / scale_y))
-
-
-func _keyboard_gap(height: float) -> void:
-	var bottom := maxf(height, _safe_bottom)
-	if _space.offset_bottom != -bottom:
-		_space.offset_bottom = -bottom
+		_space.lift(ceilf(DisplayServer.virtual_keyboard_get_height() / scale_y))
 
 
 func _show_entry() -> void:
-	if _space.offset_bottom < -_safe_bottom and _redeem_row.is_visible_in_tree():
+	if _space.raised > 0.0 and _redeem_row.is_visible_in_tree():
 		if _scroll.size.y >= _redeem_box.size.y:
 			_scroll.ensure_control_visible(_redeem_box)
 		else:
@@ -131,7 +123,7 @@ func _show_entry() -> void:
 
 func _end_entry() -> void:
 	set_process(false)
-	_keyboard_gap(0.0)
+	_space.lift(0.0)
 
 
 func open() -> void:
@@ -398,16 +390,7 @@ func _build_redeem() -> Control:
 	code_edit.custom_minimum_size.y = 68
 	code_edit.clear_button_enabled = true
 	code_edit.add_theme_font_size_override("font_size", 22)
-	var field := UiTheme.battle_skin("plate", UiTheme.box(Color("182340"), Color("8f6531"), 2, 12, 22))
-	field.content_margin_left = 19
-	field.content_margin_right = 19
-	field.content_margin_top = 8
-	field.content_margin_bottom = 8
-	code_edit.add_theme_stylebox_override("normal", field)
-	code_edit.add_theme_stylebox_override("focus", UiTheme.box(Color.TRANSPARENT, Color("79eaff"), 3, 12, 26))
-	code_edit.add_theme_color_override("font_color", Color.WHITE)
-	code_edit.add_theme_color_override("font_placeholder_color", Color("c1cee5"))
-	code_edit.add_theme_color_override("caret_color", GOLD)
+	Opt.input(code_edit)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		code_edit.focus_entered.connect(set_process.bind(true))
 		code_edit.focus_exited.connect(_end_entry)

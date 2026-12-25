@@ -7,6 +7,8 @@ static func error(code: String) -> String:
 	match code:
 		Backend.ERR_OFFLINE:
 			return T.t("net.offline")
+		Backend.ERR_DATA:
+			return T.t("live.need_app" if Backend.live != null and Backend.live.needs_app else "live.outdated")
 		"implausible":
 			return T.t("net.implausible")
 		Backend.ERR_NICKNAME_BANNED:

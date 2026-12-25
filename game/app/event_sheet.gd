@@ -15,11 +15,23 @@ signal go_requested(action: String)
 
 const Opt := preload("res://game/ui/option_skin.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
+const Halves := preload("res://game/ui/window_halves.gd")
+const MissionRow := preload("res://game/ui/mission_row.gd")
 const CHIP_HEIGHT := 58.0
 const BANNER_HEIGHT := 200.0
 const BODY_HEIGHT := 620.0
+const FOOT_HEIGHT := 80.0
+## 가로 두 칸의 높이 (미션 여섯 줄): 탭을 바꿔도 창 크기가 그대로다
+const WIDE_HEIGHT := 676.0
+const WIDE_COLUMNS := 4
+## 미션이 이만큼 이하면 줄을 크게 (남는 자리를 채운다)
+const FEW := 4
 const DOT := 18.0
-const PICK_ART := 84.0
+const DESC_PAD := 12.0
+## 설명을 두 줄로 나눌 수 있는 자리 (이 글자 뒤)
+const BREAKS := " 、，"
+const STOPS := ".!。！"
+const PICK_ART := 124.0
 const PICK_HEIGHT := 112.0
 ## 칩 · 카드 id: 이벤트 id, 뽑기 시즌은 이 앞붙이 + 시즌 id
 const SEASON_PREFIX := "season:"
@@ -35,8 +47,11 @@ var login_button: Button
 var _chip_row: GridContainer
 var _banner: EventBanner
 var _desc: Label
+var _about := ""
 var _body: VBoxContainer
 var _footer: Button
+var _halves: Halves
+var _list: SideSkin.Body
 var _cells: Array[Control] = []
 var _waiting := false
 var _clock := 0.0
@@ -56,18 +71,45 @@ func _ready() -> void:
 	_desc = Opt.ink("", UiTheme.SMALL_SIZE + 1)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var pad := StyleBoxEmpty.new()
+	pad.content_margin_left = DESC_PAD
+	pad.content_margin_right = DESC_PAD
+	_desc.add_theme_stylebox_override("normal", pad)
 	box.add_child(_desc)
 	_body = Opt.scroll(box, BODY_HEIGHT)
-	_footer = Opt.command("", 80, true)
+	_list = _body.get_meta("scroll")
+	_list.gutter.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_footer = Opt.command("", FOOT_HEIGHT, true)
 	_footer.add_theme_font_size_override("font_size", UiTheme.FONT_SIZE)
 	_footer.pressed.connect(_on_footer)
 	box.add_child(_footer)
+	_halves = Halves.new(self, box, _list, [_banner, _desc, _footer] as Array[Control])
+	_halves.turned.connect(_arrange)
+	_halves.follow()
+	_desc.resized.connect(_balance)
 	visibility_changed.connect(func() -> void: set_process(is_visible_in_tree()))
 	set_process(is_visible_in_tree())
 	resized.connect(_fit_banner)
 	_fit_banner()
 	if visible:
 		refresh()
+
+
+## 가로 두 칸: 탭은 위에 한 줄, 왼쪽에 큰 배너 · 설명 · 단추, 오른쪽에 내용
+func _arrange(on: bool) -> void:
+	_chip_row.columns = WIDE_COLUMNS if on else 2
+	_banner.size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
+	_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if on else HORIZONTAL_ALIGNMENT_LEFT
+	_level()
+	_fit_banner()
+
+
+## 탭마다 내용의 길이가 달라도 창은 같은 크기로. 짧은 내용은 칸이 커져 자리를 채운다
+func _level() -> void:
+	var more := maxf(0.0, _desc.size.y - _desc.get_line_height()) if _desc.get_line_count() <= 2 else 0.0
+	_list.least = WIDE_HEIGHT if _halves.wide else BODY_HEIGHT - more - (FOOT_HEIGHT + 12.0 if _footer.visible else 0.0)
+	_list.target = _list.least
+	_list.adjust.call_deferred()
 
 
 func _fit_banner() -> void:
@@ -160,7 +202,8 @@ func refresh() -> void:
 	login_button = null
 	_footer.visible = false
 	if selected == "":
-		_desc.text = T.t("event.none")
+		_about = T.t("event.none")
+		_desc.text = _about
 		return
 	match card_kind(selected):
 		"missions":
@@ -169,6 +212,7 @@ func refresh() -> void:
 			_fill_login()
 		"season":
 			_fill_season()
+	_level()
 
 
 ## 미션 이벤트 [받기]
@@ -266,9 +310,47 @@ func _fill_banner() -> void:
 	_banner.show_card(_art(selected), _color(selected), kicker, card_name(selected), period)
 	if card_kind(selected) == "season":
 		var season := Gacha.season()
-		_desc.text = T.t("event.season_desc", [Gacha.season_sub(season), int(float(season.get("boost", 1.0)))])
+		_about = T.t("event.season_desc", [Gacha.season_sub(season), int(float(season.get("boost", 1.0)))])
 	else:
-		_desc.text = T.t("event.%s.desc" % selected)
+		_about = T.t("event.%s.desc" % selected)
+	_desc.text = _about
+	_balance()
+
+
+## 설명이 한 줄에 안 들어가면 두 줄로: 문장이 끝나는 자리, 없으면 두 줄의 길이가 비슷해지는 자리 (끝 낱말 하나만 떨어지지 않게)
+func _balance() -> void:
+	var room := _desc.size.x - DESC_PAD * 2.0
+	if room <= 0.0:
+		return
+	var text := _about
+	if _wide_as(_about) > room:
+		text = _halve(STOPS, room)
+		if text == "":
+			text = _halve(BREAKS, room)
+		if text == "":
+			text = _about
+	if _desc.text != text:
+		_desc.text = text
+	_level()
+
+
+func _halve(marks: String, room: float) -> String:
+	var out := ""
+	var best := room + 1.0
+	for i: int in range(1, _about.length()):
+		var first := _about.left(i).strip_edges()
+		var rest := _about.substr(i).strip_edges()
+		if rest == "" or not marks.contains(_about[i - 1]):
+			continue
+		var longer := maxf(_wide_as(first), _wide_as(rest))
+		if longer < best:
+			best = longer
+			out = first + "\n" + rest
+	return out
+
+
+func _wide_as(text: String) -> float:
+	return _desc.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _desc.get_theme_font_size("font_size")).x
 
 
 func _fill_missions() -> void:
@@ -293,6 +375,8 @@ func _fill_missions() -> void:
 		if _waiting:
 			(buttons[mission_id] as Button).disabled = true
 		_body.add_child(line)
+		if sorted.size() <= FEW:
+			RewardUi.enlarge(line)
 
 
 func _fill_login() -> void:
@@ -300,7 +384,11 @@ func _fill_login() -> void:
 	var count := Profile.event_login_count(selected)
 	var total := Opt.ink(T.t("event.login_count", [count, days.size()]), UiTheme.FONT_SIZE - 2, true)
 	_body.add_child(total)
-	_body.add_child(RewardUi.day_grid(days, _cells, claim_login))
+	var grid := RewardUi.day_grid(days, _cells, claim_login)
+	_body.add_child(grid)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for week: Control in grid.get_children():
+		week.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_fit_banner()
 	var ready_today := Profile.event_login_ready(selected)
 	var soon := card_soon(selected)
@@ -335,15 +423,15 @@ func _fill_season() -> void:
 			continue
 		var row := SideSkin.card("royal")
 		row.custom_minimum_size = Vector2(0, PICK_HEIGHT)
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)
 		row.add_child(line)
 		var art := TextureRect.new()
 		art.texture = Gacha.item_texture(pool, item)
-		art.custom_minimum_size = Vector2(PICK_ART, PICK_ART)
+		art.custom_minimum_size.x = PICK_ART
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(art)
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -352,12 +440,21 @@ func _fill_season() -> void:
 		var kind := UiTheme.label(T.t("gacha.pool." + pool), UiTheme.SMALL_SIZE - 2, UiTheme.TEXT_DIM)
 		kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(kind)
-		var item_name := UiTheme.label(Gacha.item_name(pool, item), UiTheme.FONT_SIZE, Color.WHITE)
+		var item_name := UiTheme.label(Gacha.item_name(pool, item), UiTheme.FONT_SIZE + 4, Color.WHITE)
 		item_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		item_name.clip_text = true
+		item_name.set_meta("px", UiTheme.FONT_SIZE + 4)
+		item_name.resized.connect(MissionRow.fit_title.bind(item_name))
 		col.add_child(item_name)
-		var boost := UiTheme.label(T.t("event.pickup", [int(float(season.get("boost", 1.0)))]), UiTheme.SMALL_SIZE, Gacha.season_color(season, UiTheme.GOLD))
-		boost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		col.add_child(boost)
+		var tone := Gacha.season_color(season, UiTheme.GOLD)
+		var boost := UiTheme.label(T.t("event.pickup", [int(float(season.get("boost", 1.0)))]), UiTheme.FONT_SIZE - 2, tone.lightened(0.3))
+		boost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		boost.add_theme_constant_override("outline_size", 4)
+		var plate := UiTheme.box(Color(tone.darkened(0.72), 0.82), Color(tone, 0.6), 2, 6, 14)
+		plate.content_margin_left = 18
+		plate.content_margin_right = 18
+		boost.add_theme_stylebox_override("normal", plate)
+		line.add_child(boost)
 		_body.add_child(row)
 	_footer.visible = true
 	_footer.disabled = false

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform vec2 inward;
 uniform vec2 activity;
@@ -27,4 +28,5 @@ void fragment() {
 	float ember = (wave + seam * pool * power) * (0.91 + 0.09 * noise);
 	ALBEDO = vec3(0.017, 0.006, 0.026) + vec3(0.91, 0.032, 0.012) * reflection + vec3(1.6, 0.33, 0.046) * ember;
 	ALPHA = clamp(max(shadow, reflection * 0.76 + ember), 0.0, 0.95);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

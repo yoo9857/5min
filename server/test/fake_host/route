@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# 지금 손님이 가는 자리 ("" = 아무도 받지 않는다 = 끊김)
+if [ "$(cat "$FAKE/hash/caddy")" = caddy0 ]; then [ -f "$FAKE/run/legacy" ] && echo legacy; exit 0; fi
+for slot in blue green; do if [ -f "$FAKE/run/$slot" ] && [ -f "$FAKE/serve/$slot" ]; then echo "$slot"; exit 0; fi; done

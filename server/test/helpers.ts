@@ -8,6 +8,7 @@ import { makeIdentityVerifier, type Jwk } from "../src/identity.ts";
 import { makeStoreVerifier } from "../src/stores.ts";
 import type { WebLoginOptions } from "../src/web_login.ts";
 import type { FastifyInstance } from "fastify";
+import type { DiscordNews } from "../src/live.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -43,7 +44,7 @@ export function requestId(): string {
 	return `req-${process.pid}-${seq}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export async function harness(opts: { allowTest?: boolean; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void } = {}): Promise<Harness> {
+export async function harness(opts: { allowTest?: boolean; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
 	const db = await openDb("", "");
 	await migrate(db, join(ROOT, "server", "migrations"));
 	const data = loadGameData(ROOT);
@@ -61,6 +62,8 @@ export async function harness(opts: { allowTest?: boolean; allowTestLogin?: bool
 		devUnlock: opts.devUnlock ?? false,
 		adminKey: "test-admin-key",
 		webLogin: opts.webLogin,
+		discord: opts.discord,
+		post: opts.post,
 	});
 	const call: Harness["call"] = async (method, url, token, payload) => {
 		const res = await app.inject({ method, url, headers: token === "" ? {} : { authorization: `Bearer ${token}` }, payload });

@@ -1,5 +1,5 @@
 ## 소환 영상 촬영용. 검증 프로필로 로비 · 무대의 반응과 고정된 두 결과 · 다시 보기를 재생한다.
-## godot --path . --resolution 720x1280 --fixed-fps 60 --write-movie evidence/gacha_reel.avi res://tools/verify/gacha_reel.tscn
+## godot --path . --resolution 720x1280 --fixed-fps 60 --write-movie evidence/gacha_reel.avi res://tools/verify/gacha_reel.tscn   (가로는 --resolution 1280x720 과 `-- wide`)
 extends ColorRect
 
 const POOL := "character"
@@ -26,6 +26,7 @@ func _ready() -> void:
 	Profile.data["wallet"] = { "coins": 6400, "gems": 1500 }
 	Gacha.date_override = "2026-12-15"
 	TranslationServer.set_locale("ko")
+	ScreenMode.apply(OS.get_cmdline_user_args().has("wide"))
 	get_viewport().gui_disable_input = true
 	var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
 	lobby.enter({ "tab": "gacha" })

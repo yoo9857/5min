@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://k180qcud07xf"
-path="res://.godot/imported/prayer.png-3f9abcc72384da4601d6eb2bddf20c9e.ctex"
+path.bptc="res://.godot/imported/prayer.png-3f9abcc72384da4601d6eb2bddf20c9e.bptc.ctex"
+path.astc="res://.godot/imported/prayer.png-3f9abcc72384da4601d6eb2bddf20c9e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/prayer.png"
-dest_files=["res://.godot/imported/prayer.png-3f9abcc72384da4601d6eb2bddf20c9e.ctex"]
+dest_files=["res://.godot/imported/prayer.png-3f9abcc72384da4601d6eb2bddf20c9e.bptc.ctex", "res://.godot/imported/prayer.png-3f9abcc72384da4601d6eb2bddf20c9e.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

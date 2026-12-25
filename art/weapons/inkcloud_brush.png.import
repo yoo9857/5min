@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cryakrh21u1vi"
-path="res://.godot/imported/inkcloud_brush.png-2a13a42e5473c473ae280e779d02d063.ctex"
+path.bptc="res://.godot/imported/inkcloud_brush.png-2a13a42e5473c473ae280e779d02d063.bptc.ctex"
+path.astc="res://.godot/imported/inkcloud_brush.png-2a13a42e5473c473ae280e779d02d063.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/inkcloud_brush.png"
-dest_files=["res://.godot/imported/inkcloud_brush.png-2a13a42e5473c473ae280e779d02d063.ctex"]
+dest_files=["res://.godot/imported/inkcloud_brush.png-2a13a42e5473c473ae280e779d02d063.bptc.ctex", "res://.godot/imported/inkcloud_brush.png-2a13a42e5473c473ae280e779d02d063.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

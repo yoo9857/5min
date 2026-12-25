@@ -1452,6 +1452,372 @@
 				"from_bar": 2,
 				"bars": 24
 			}
+		},
+		"battle_g": {
+			"where": "숲 전투 두 번째 곡 — 숲 열 스테이지가 battle_f 한 곡뿐이라 판마다 번갈아 튼다. battle_f 는 현악 오스티나토, 이 곡은 나무 북 · 로그 드럼 · 뜯는 현이 끄는 숲의 추격 (2026-12-23, 겨울 곡과 같은 '심플하고 집중' 규칙)",
+			"bpm": 120,
+			"key": "D minor",
+			"bar_beats": 4,
+			"mood": [
+				"simple, focused battle groove deep in an ancient forest",
+				"immersive and steady, keeps the player focused",
+				"rolling wooden log drums and hand drums lead",
+				"low pizzicato cello and double bass ostinato",
+				"short staccato viola pulse",
+				"plucked harp accents",
+				"warm low marimba",
+				"minimal melody, rhythm first",
+				"steady dynamics, stays in D minor the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"epic",
+				"cinematic trailer",
+				"brass",
+				"french horn",
+				"trumpet",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"woodwinds",
+				"xylophone runs",
+				"glockenspiel runs",
+				"cheerful",
+				"major key",
+				"bouncy"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one deep wooden drum hit",
+						"then the log drum groove starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 12,
+					"styles": [
+						"rolling log drums and low pizzicato ostinato",
+						"short staccato viola pulse",
+						"sparse harp accents",
+						"focused"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 12,
+					"styles": [
+						"the same groove continues",
+						"a low marimba line adds motion",
+						"same key, same energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"rolling log drums and low pizzicato ostinato",
+						"short staccato viola pulse",
+						"sparse harp accents",
+						"focused"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 24
+			}
+		},
+		"boss_b": {
+			"where": "숲의 보스(고대 골렘 · 장미히드라) 심플판 — 예전 boss 는 클라이맥스와 종소리 선율로 오르내려 '한 조 · 고른 세기' 규칙과 어긋나고 골렘의 무게가 없었다. 발걸음처럼 무거운 하프타임 북이 끈다 (2026-12-23)",
+			"bpm": 118,
+			"key": "D minor",
+			"bar_beats": 4,
+			"mood": [
+				"massive, heavy boss battle groove against a giant ancient stone golem",
+				"every downbeat lands like a giant footstep",
+				"half-time taiko and deep stone-like drum impacts",
+				"pounding low string ostinato",
+				"slow low horn swells",
+				"low piano octaves",
+				"dark and determined, immersive, relentless but not chaotic",
+				"minimal melody, weight and rhythm first",
+				"steady dynamics, stays in D minor the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"cinematic trailer",
+				"bright brass fanfare",
+				"sleigh bells",
+				"trumpet",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"woodwinds",
+				"xylophone runs",
+				"glockenspiel runs",
+				"cheerful",
+				"major key",
+				"bouncy"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one enormous deep drum hit",
+						"then the heavy ostinato starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 12,
+					"styles": [
+						"heavy half-time taiko with deep stone impacts on the downbeat",
+						"pounding low string ostinato",
+						"low piano octaves",
+						"slow low horn swells"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 12,
+					"styles": [
+						"the same heavy groove continues",
+						"tremolo violas add tension",
+						"same key, same energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"heavy half-time taiko with deep stone impacts on the downbeat",
+						"pounding low string ostinato",
+						"low piano octaves",
+						"slow low horn swells"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 24
+			},
+			"level": 0.75
+		},
+		"raid_b": {
+			"where": "잿불룡 레이드 — 지금까지 보스 곡을 같이 썼다. 게임에서 가장 큰 싸움이므로 북과 저음 금관이 가장 두껍다 (웅장함은 보스에서만, docs/SOUND.md §2). 2026-12-23",
+			"bpm": 132,
+			"key": "D minor",
+			"bar_beats": 4,
+			"mood": [
+				"the biggest battle of the game: a small team against a colossal fire dragon",
+				"fierce, heroic and immersive",
+				"galloping low string ostinato in sixteenth notes",
+				"huge taiko ensemble groove",
+				"low brass stabs on the downbeats",
+				"a bold four-note low horn motif that repeats",
+				"deep tolling bronze bell",
+				"relentless forward drive",
+				"steady high energy, stays in D minor the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"electronic drums",
+				"dubstep",
+				"bright brass fanfare",
+				"trumpet",
+				"flute",
+				"piccolo",
+				"clarinet",
+				"woodwinds",
+				"xylophone runs",
+				"glockenspiel runs",
+				"cheerful",
+				"major key",
+				"bouncy"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"one huge taiko and bronze bell hit",
+						"then the galloping ostinato starts right away"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 12,
+					"styles": [
+						"galloping low string ostinato and huge taiko groove",
+						"bold four-note low horn motif",
+						"low brass stabs on the downbeats",
+						"relentless"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 12,
+					"styles": [
+						"the same huge groove continues",
+						"deep tolling bronze bell and tremolo strings add danger",
+						"same key, same energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 8,
+					"styles": [
+						"galloping low string ostinato and huge taiko groove",
+						"bold four-note low horn motif",
+						"low brass stabs on the downbeats",
+						"relentless"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 24
+			},
+			"level": 0.7
+		},
+		"victory": {
+			"where": "승리 화면 — 예전에는 승리 효과음 뒤가 조용했다. 보상을 세는 동안 낮게 깔리는 온빛 음악 (2026-12-23)",
+			"bpm": 96,
+			"key": "F major",
+			"bar_beats": 4,
+			"mood": [
+				"warm, glowing victory music after a hard battle",
+				"proud, content and gentle, not a loud fanfare",
+				"one simple happy motif repeated",
+				"harp and soft felt piano",
+				"warm string pad",
+				"glass celesta sparkles",
+				"light hand drums and pizzicato",
+				"steady soft dynamics",
+				"stays in F major the whole time"
+			],
+			"avoid": [
+				"key change",
+				"modulation",
+				"sudden dynamic changes",
+				"big build-up",
+				"drum fills",
+				"drops",
+				"vocals",
+				"choir",
+				"brass fanfare",
+				"march",
+				"sad",
+				"minor key",
+				"busy melody",
+				"flute",
+				"piccolo"
+			],
+			"sections": [
+				{
+					"name": "Intro",
+					"bars": 2,
+					"styles": [
+						"a soft warm chord on harp and strings",
+						"then the motif starts gently"
+					]
+				},
+				{
+					"name": "Main Theme A",
+					"bars": 8,
+					"styles": [
+						"the motif on harp and celesta",
+						"warm string pad and light pizzicato",
+						"soft hand drum pulse",
+						"content"
+					]
+				},
+				{
+					"name": "Theme B",
+					"bars": 8,
+					"styles": [
+						"the same motif continues on felt piano",
+						"a soft cello line underneath",
+						"same key, same warm energy"
+					]
+				},
+				{
+					"name": "Main Theme A Return",
+					"bars": 6,
+					"styles": [
+						"the motif on harp and celesta",
+						"warm string pad and light pizzicato",
+						"soft hand drum pulse",
+						"content"
+					]
+				},
+				{
+					"name": "Turnaround",
+					"bars": 2,
+					"styles": [
+						"the same groove, a short soft pickup",
+						"leads straight back into the main theme",
+						"no ending, no fade"
+					]
+				}
+			],
+			"loop": {
+				"from_bar": 2,
+				"bars": 16
+			},
+			"level": 0.5
 		}
 	}
 }

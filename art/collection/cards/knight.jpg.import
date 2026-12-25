@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hu0pp7q0ptbh"
-path="res://.godot/imported/knight.jpg-81c9b29d57af324e7a2a9907eb5305ba.ctex"
+path.bptc="res://.godot/imported/knight.jpg-81c9b29d57af324e7a2a9907eb5305ba.bptc.ctex"
+path.astc="res://.godot/imported/knight.jpg-81c9b29d57af324e7a2a9907eb5305ba.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/cards/knight.jpg"
-dest_files=["res://.godot/imported/knight.jpg-81c9b29d57af324e7a2a9907eb5305ba.ctex"]
+dest_files=["res://.godot/imported/knight.jpg-81c9b29d57af324e7a2a9907eb5305ba.bptc.ctex", "res://.godot/imported/knight.jpg-81c9b29d57af324e7a2a9907eb5305ba.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

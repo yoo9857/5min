@@ -2,6 +2,9 @@
 extends Control
 
 const Glyph := preload("res://game/app/pages/collection_glyph.gd")
+const Album := preload("res://game/app/pages/collection_album.gd")
+const BAND := preload("res://art/collection/album/dye_band.png")
+const BAND_SHORT := preload("res://art/collection/album/dye_band_red.png")
 const STAR := preload("res://art/gacha/spark_star.png")
 const GLOW := preload("res://art/gacha/spark_dot.png")
 const GOLD := Color("ffdc79")
@@ -9,6 +12,8 @@ const TOP := Rect2(0, 0, 1, 0)
 const HOLD := 1.85
 
 var bottom_inset := 68.0
+## 책 위(가로 화면): 금속 판 대신 그림에 칠한 물감 띠
+var _paper := false
 var _frame: StyleBox
 var _panel: Control
 var _title: Label
@@ -20,12 +25,26 @@ var _clock := 0.0
 var _motion: Tween
 
 
+## 결과 판을 그림 아래에서 얼마나 띄울까 (세로 = 그림 위 글을 피해서, 가로 = 그림 맨 아래)
+func settle(inset: float, paper := false) -> void:
+	bottom_inset = inset
+	_paper = paper
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if paper else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	ShopSkin.pin(_panel, 26 if paper else 8, -inset - 100, -26 if paper else -20, -inset, Rect2(0, 1, 1, 0))
+	for label: Label in [_title, _extra]:
+		if label != null:
+			label.offset_left = 58 if paper else 31
+			label.offset_right = -58 if paper else -31
+			label.add_theme_constant_override("outline_size", 0 if paper else 4)
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame = UiTheme.skin_or("chip", UiTheme.box(Color("111939"), GOLD, 2, 0, 16))
 	_panel = Control.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(self, _panel, 8, -bottom_inset - 100, -20, -bottom_inset, Rect2(0, 1, 1, 0))
+	ShopSkin.place(self, _panel, 0, 0, 0, 0)
+	settle(bottom_inset)
 	_title = _line(29, GOLD, 9, 51)
 	_gains = HBoxContainer.new()
 	_gains.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -86,7 +105,7 @@ func _play() -> void:
 	while _success and px_gain > 15:
 		for value: Label in _values:
 			value.add_theme_font_size_override("font_size", px_gain)
-		if _gains.get_combined_minimum_size().x <= _panel.size.x - 56:
+		if _gains.get_combined_minimum_size().x <= _panel.size.x - (112 if _paper else 56):
 			break
 		px_gain -= 1
 	_extra.visible = not _extra.text.is_empty()
@@ -124,7 +143,11 @@ func _draw() -> void:
 	var r := _panel.get_rect()
 	if _success:
 		_sparks(r)
-	draw_style_box(_frame, r)
+	if _paper:
+		var tex := BAND if _success else BAND_SHORT
+		Album.piece(self, tex, r, Vector2(76, 68), r.size.y / tex.get_height())
+	else:
+		draw_style_box(_frame, r)
 	if not _success:
 		return
 	var shine := sin(PI * clampf((_clock - 0.1) / 0.74, 0, 1))
@@ -133,10 +156,14 @@ func _draw() -> void:
 	_light(GLOW, p, Vector2(117, 18), Color(GOLD, shine))
 	_light(STAR, p, Vector2.ONE * 61, Color(Color.WHITE, shine))
 	for sign_x: float in [-1.0, 1.0]:
-		var jewel := Vector2(r.get_center().x + sign_x * 113, r.position.y + 29)
+		var jewel := Vector2(r.get_center().x + sign_x * (_title_half() + 26.0 if _paper else 113.0), r.position.y + 29)
 		_light(GLOW, jewel, Vector2(52, 36), Color(GOLD, 0.42))
 		_light(STAR, jewel, Vector2.ONE * (32 + 8 * shine), GOLD)
 		_light(STAR, jewel + Vector2(sign_x * 13.0, 7), Vector2.ONE * 17, Color.WHITE)
+
+
+func _title_half() -> float:
+	return _title.get_theme_font("font").get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _title.get_theme_font_size("font_size")).x * 0.5
 
 
 func _sparks(r: Rect2) -> void:

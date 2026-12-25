@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxf0bmnrn1o04"
-path="res://.godot/imported/story_tabs.svg-9f5392e47443fd75b52a3faf26c3ced4.ctex"
+path.bptc="res://.godot/imported/story_tabs.svg-9f5392e47443fd75b52a3faf26c3ced4.bptc.ctex"
+path.astc="res://.godot/imported/story_tabs.svg-9f5392e47443fd75b52a3faf26c3ced4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/ui/icons/story_tabs.svg"
-dest_files=["res://.godot/imported/story_tabs.svg-9f5392e47443fd75b52a3faf26c3ced4.ctex"]
+dest_files=["res://.godot/imported/story_tabs.svg-9f5392e47443fd75b52a3faf26c3ced4.bptc.ctex", "res://.godot/imported/story_tabs.svg-9f5392e47443fd75b52a3faf26c3ced4.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -7,6 +7,7 @@
 core/            시리즈 공용 엔진 계층 — 게임 내용을 모른다. 후속작에 그대로 복사/서브모듈로 재사용
   game_log.gd      로그 (autoload GameLog): 콘솔 + 파일(user://logs, 크기 제한·교체) + 최근 200줄 보관
   scene_router.gd  장면 전환 (autoload Router): 비동기 로딩·진행률·페이드·연타 거절·예약·실패 시 대체 화면
+  background.gd   뒤에서 하는 일(파일 읽기 · 계산)의 창구: 시작한 일을 적어 두고, 꺼질 때 Router 가 settle() 로 끝까지 기다린다 (안 기다리면 로딩 중에 끌 때 비정상 종료)
   safe_area.gd     노치·홈 바를 피한 안전 영역 여백
   save_store.gd    세이브: 원자적 쓰기·백업·체크섬·버전 마이그레이션·기본값 합치기
   object_pool.gd   오브젝트 풀
@@ -30,7 +31,7 @@ data/
   config/          밸런스 설정 JSON (직접 편집), maps/<id>.json 전투 맵 (관문·길·이동 범위), terrain/<set>.json 바닥 지형 세트
   generated/       빌드 산출물 JSON (직접 수정 금지, 커밋함)
 tools/build_data.gd  CSV → JSON 빌드
-tests/             헤드리스 테스트
+tests/             헤드리스 시험 (영역마다 suites/<영역>.gd, docs/QUALITY.md 「시험」)
 ```
 
 **의존 방향 규칙:** `game → core` 만 허용. `core` 는 `game`, `Events`, `GameDB` 를 참조하면 안 된다.

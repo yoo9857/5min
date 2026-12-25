@@ -12,6 +12,9 @@ const CHEST_HEIGHT := 0.97
 var damage: float = 0.0
 ## 용사 치명타 확률 (패시브 공명 보너스 crit_chance, launch 뒤 쏜 쪽이 넣는다). 치명타 = 피해 × balance hero_crit.mult
 var crit_chance := 0.0
+## 상성 (Affinity): 쏜 쪽의 속성 · 때리는 방식. launch 뒤 쏜 쪽이 넣는다
+var element := ""
+var strike := ""
 var speed: float = 10.0
 var pierce: int = 0
 var hit_radius: float = 0.25
@@ -141,7 +144,7 @@ func _physics_process(delta: float) -> void:
 		global_position = from + _dir * distance + Vector3.UP * (_rise_at(_drop_t - dt + distance / speed) - start_y)
 		_hit_ids[target.get_instance_id()] = true
 		var hit := roll_hit()
-		target.take_damage(hit.x, self, hit.y > 0.0)
+		target.take_damage(hit.x, self, hit.y > 0.0, Color.TRANSPARENT, Vector3.INF, 1.0, &"", target.match_up(element, strike))
 		if pierce <= 0:
 			ObjectPool.release_self(self)
 			return
@@ -155,13 +158,10 @@ func _physics_process(delta: float) -> void:
 func _collect_hits(from: Vector3, travel: float) -> void:
 	_contacts.clear()
 	_entry.clear()
-	for m: Node in get_tree().get_nodes_in_group("monsters"):
-		var monster := m as Monster
-		if monster == null or not monster.is_alive() or _hit_ids.has(monster.get_instance_id()):
-			continue
+	for monster: Monster in Foes.all(get_tree()):
 		var r := hit_radius + monster.hit_radius
 		var rel := monster.global_position - from
-		if absf(rel.x) > travel + r or absf(rel.z) > travel + r:
+		if absf(rel.x) > travel + r or absf(rel.z) > travel + r or not monster.is_alive() or _hit_ids.has(monster.get_instance_id()):
 			continue
 		var along := rel.x * _dir.x + rel.z * _dir.z
 		var side := rel.x * _dir.z - rel.z * _dir.x

@@ -238,6 +238,8 @@ func _run() -> void:
 	var fresh := await ask("pull", ["character", 1])
 	check(bool(fresh["ok"]) and bool(fresh["free"]), "지운 뒤 같은 기기로 새 계정 (오늘 무료 뽑기 다시)")
 	await _accounts(url)
+	await _doors(url)
+	await _news(url)
 	await _raid(OS.get_environment("RAID_E2E_URL"))
 
 	Backend.use_mode(Backend.MODE_HTTP, "http://127.0.0.1:9", SESSION_PATH)
@@ -337,6 +339,75 @@ func _raid(url: String) -> void:
 			"레이드: 재시작 후 로컬 영수증과 최고 기록 유지, 중복 지급 없음")
 
 
+## 운영자가 문을 닫고 연다 (POST /v1/admin/gate)
+func _gate(url: String, body: Dictionary) -> void:
+	await _post(url, "/v1/admin/gate", body)
+
+
+func _post(url: String, path: String, body: Dictionary) -> void:
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.request(url + path, ["Content-Type: application/json", "X-Admin-Key: " + OS.get_environment("E2E_ADMIN_KEY")], HTTPClient.METHOD_POST, JSON.stringify(body))
+	await req.request_completed
+	req.queue_free()
+
+
+## 소식 · 데이터 패치: 앱과 서버가 같은 지문을 계산하고, 표가 다르면 진짜로 받아서 갈아 끼우고, 공지가 게임까지 온다
+func _news(url: String) -> void:
+	var feed := Backend.live
+	var hash := GameDB.data_hash
+	var tuned := GameDB.balance
+	await _post(url, "/v1/admin/notices", { "kind": "update", "title": { "ko": "바뀐 점" }, "body": { "ko": "고쳤어요" }, "ends_at": "2099-01-01T00:00:00Z" })
+	feed.ask()
+	await _until(func() -> bool: return not (feed.news["notices"] as Array).is_empty())
+	check(MailSheet.render((feed.news["notices"] as Array)[0]["title"]) == "바뀐 점" and feed.patch.is_empty() and not feed.needs_app, "소식: 공지가 오고, 같은 표면 받지 않는다 (%s)" % hash.left(8))
+	LivePatch.home = "user://e2e_live/"
+	feed.patching = true
+	var files := LivePatch.shipped()
+	files["shop.json"] = str(files["shop.json"]).replace("\"price\"", "\"was_price\"") + " "
+	GameDB._live = files
+	GameDB.data_hash = LivePatch.hash_of(files)
+	feed.ask()
+	await _until(func() -> bool: return not feed.patch.is_empty())
+	check(feed.patch.get("hash", "") == hash and feed.apply() and GameDB.data_hash == hash and not LivePatch.stored().is_empty(), "데이터 패치: 표가 다르면 서버의 묶음을 받아 확인하고 갈아 끼운다")
+	LivePatch.drop()
+	GameDB.use_live({})
+	GameDB.balance = tuned
+	check(GameDB.data_hash == hash, "데이터 패치: 앱에 든 표의 지문 = 서버가 말한 지문")
+
+
+func _until(done: Callable) -> void:
+	var waited := 0.0
+	while not done.call() and waited < WAIT_SEC:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+
+
+## 싸우는 사이에 점검이 시작되면: 결과가 기기에 남고, 문이 열리면 같은 판이 기록된다. 옛 버전도 같은 길로 막힌다
+func _doors(url: String) -> void:
+	var http := Backend.impl() as HttpBackend
+	Backend.start_battle("forest_1")
+	await get_tree().create_timer(2.5).timeout
+	var plays := int(Profile.stat("plays"))
+	await _gate(url, { "maintenance": true, "until": Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) + 3600) + "Z" })
+	var shut := await ask("report_battle", ["forest_1", false, { "survived_sec": 2.0, "kills": 1, "gold_earned": 2, "circle_ratio": 0.0 }])
+	check(str(shut["error"]) == Backend.ERR_OFFLINE and http.pending_reports() == 1 and str(Backend.gate.get("kind", "")) == Backend.GATE_MAINTENANCE and int(Backend.gate["until"]) > 0,
+			"문: 점검이 시작되면 끝난 판의 결과를 기기에 남기고 까닭과 시각을 안다 %s" % str(Backend.gate))
+	await _gate(url, { "maintenance": false })
+	await ask("sync", [])
+	var waited := 0.0
+	while http.pending_reports() > 0 and waited < WAIT_SEC:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	await ask("sync", [])
+	check(Backend.gate.is_empty() and http.pending_reports() == 0 and int(Profile.stat("plays")) == plays + 1, "문: 열리면 그 판이 기록된다 (판 %d → %d)" % [plays, int(Profile.stat("plays"))])
+	var tag := OS.get_name().to_lower()
+	await _gate(url, { "min_android": "99.0.0" })
+	var open := await ask("sync", [])
+	check(bool(open["ok"]) == (tag != "android"), "문: Android 의 최소 버전은 다른 기기를 막지 않는다 (%s)" % HttpBackend.app_tag())
+	await _gate(url, { "min_android": "" })
+
+
 ## 가진 것 전부의 수 (합치기 전후 비교)
 func _owned_total() -> int:
 	var total := 0
@@ -393,5 +464,5 @@ func _accounts(url: String) -> void:
 	Backend.use_mode(Backend.MODE_HTTP, url, MAIN_SESSION)
 	var old_phone := await ask("account_info", [])
 	check(bool(old_phone["ok"]) and bool((old_phone["account"] as Dictionary)["guest"]) and lost.size() == 1 and _owned_total() == 0,
-			"계정: 인계 뒤 옛 기기는 로그아웃 → 다시 켜면 새 게스트 · 세이브를 비우고 account_lost (%d)" % lost.size())
+			"계정: 인계 뒤 옛 기기는 로그아웃 → 다시 켜면 새 게스트 · 세이브를 비우고 account_lost (%d) · 가진 것 %d · %s" % [lost.size(), _owned_total(), str(old_phone.get("error", old_phone.get("account", {})))])
 	Backend.account_lost.disconnect(on_lost)

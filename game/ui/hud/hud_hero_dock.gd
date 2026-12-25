@@ -50,6 +50,12 @@ var _slot_ids: Array[String] = []
 ## 무기 표시용 작은 그림 (큰 무기 그림을 줄이면 지글거려서 한 번 줄여 밉맵을 만들어 둔다)
 static var _badges: Dictionary = {}
 const BADGE_PX := 96
+const Frame := preload("res://game/ui/hud/hud_frame.gd")
+## 가로: 화면 아래와의 틈 · 성벽과 부채꼴 사이의 최소 틈
+const WIDE_BOTTOM := 18.0
+const WIDE_CLEAR := 14.0
+## 가로 화면에서 설치 판이 차지하는 네모 (조작 층 좌표, 세로 = 빈 네모)
+var _castle := Rect2()
 ## 부채꼴 받침 (칸들보다 먼저 붙여 뒤에 그린다) · 지금 보이는 작은 칸 수 · 큰 칸 중심 (오른쪽 아래 모서리 기준)
 var _fan_back: Control
 var _fan_arcs := 0
@@ -96,8 +102,9 @@ func make_skill_buttons(play_layer: Control) -> void:
 
 ## 부채꼴 배치: 타워 설치 판(과 그 위 한 줄 설명) 바로 위 오른쪽 모서리에 큰 칸, 나머지 count - 1 칸은 그 둘레 호 위에.
 ## count 는 보일 칸 수 (기본 = 칸 전부)
-## 화면을 돌린 뒤 같은 칸 수로 다시 놓는다
-func refit_skills() -> void:
+## 화면을 돌린 뒤 같은 칸 수로 다시 놓는다. castle = 가로 화면의 설치 판 네모 (세로 = 빈 네모)
+func refit_skills(castle := Rect2()) -> void:
+	_castle = castle
 	place_skill_buttons(_last_count)
 
 
@@ -106,10 +113,12 @@ func place_skill_buttons(count := -1) -> void:
 	var shown := skill_buttons.size() if count < 0 else clampi(count, 0, skill_buttons.size())
 	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 24.0))
 	var bottom := -bottom_gap - HudBuildBar.BUILD_BAR_HEIGHT - HudBuildBar.RAMPART_MERLON - HudBuildBar.BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
-	if _play_layer != null and ScreenMode.landscape(_play_layer):
-		bottom = -bottom_gap - SKILL_LIFT_GAP
-	var pivot := Vector2(-HudKit.MARGIN - SKILL_SIZE * 0.5, bottom - SKILL_SIZE * 0.5)
 	var arcs := mini(shown - 1, ARC_ANGLES.size())
+	if _castle.has_area():
+		var reach := HudKit.MARGIN + SKILL_SIZE * 0.5 + (ARC_RADIUS + ARC_SIZE * 0.5 if arcs > 0 else SKILL_SIZE * 0.5)
+		var beside := _play_layer.size.x - reach >= _castle.end.x + WIDE_CLEAR
+		bottom = -WIDE_BOTTOM if beside else _castle.position.y - _play_layer.size.y - HudBuildBar.BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
+	var pivot := Vector2(-HudKit.MARGIN - SKILL_SIZE * 0.5, bottom - SKILL_SIZE * 0.5)
 	_pivot = pivot
 	_fan_arcs = maxi(arcs, 0)
 	if _fan_back != null:
@@ -305,15 +314,15 @@ func update_head_bar(modal_open: bool, foot_limit := 0.0) -> void:
 			head_bar.visible = false
 			return
 		if foot_limit > 0.0:
-			var foot := cam.unproject_position(player.global_position) - _play_layer.global_position
+			var foot := Frame.local(_play_layer, cam.unproject_position(player.global_position))
 			var y := foot.y + RAID_FOOT_GAP
 			_above = y + RAID_BAR_SIZE.y > foot_limit - (RAID_SWITCH_MARGIN if _above else 0.0)
 			if _above:
-				y = cam.unproject_position(head).y - _play_layer.global_position.y - RAID_BAR_SIZE.y * 0.5
+				y = Frame.local(_play_layer, cam.unproject_position(head)).y - RAID_BAR_SIZE.y * 0.5
 			var x := clampf(foot.x - RAID_BAR_SIZE.x * 0.5, 0, _play_layer.size.x - RAID_BAR_SIZE.x)
 			head_bar.position = Vector2(x, y).round()
 			return
-		head_bar.position = cam.unproject_position(head) - _play_layer.global_position - HEAD_BAR_SIZE * 0.5
+		head_bar.position = Frame.local(_play_layer, cam.unproject_position(head)) - HEAD_BAR_SIZE * 0.5
 		cast_bar.position = head_bar.position + Vector2((HEAD_BAR_SIZE.x - CAST_BAR_SIZE.x) * 0.5, -CAST_BAR_SIZE.y - CAST_BAR_GAP)
 		cast_name.position = cast_bar.position + Vector2((CAST_BAR_SIZE.x - cast_name.size.x) * 0.5, -cast_name.size.y)
 

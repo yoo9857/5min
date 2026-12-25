@@ -30,6 +30,8 @@ signal skill_fired(slot: int)
 ## 전투(battle.gd)가 쓰는 값
 const TOWER_ICON := HudKit.TOWER_ICON
 const DETAILS_NONE := HudDetailsSheet.DETAILS_NONE
+const BattleLive := preload("res://game/ui/hud/battle_live.gd")
+const Frame := preload("res://game/ui/hud/hud_frame.gd")
 
 ## 무한 모드 「긴 밤」 (battle 이 add_child 전에 정한다): 시간은 위로 세고 "고리 n" · 다음 고리까지 · 신기록 알림 · 결과 화면이 다르다
 var endless := false
@@ -43,9 +45,15 @@ var upgrade: HudUpgradeSheet
 var pause: HudPauseSheet
 var details: HudDetailsSheet
 var result: HudResultSheet
+var _root: Control
+var _theme: Theme
 var _safe_frame: Control
 var _play_layer: Control
 var _wireframe: HudWireframe
+## 전투의 반응: 날아드는 금화 · 마지막 10초 · 위험할 때의 가장자리 · 보스 등장 (battle_live.gd)
+var _live: BattleLive
+var _safe := {}
+var _cleared := false
 var _ring_now := 1
 var _record_told := false
 var _raid := false
@@ -70,10 +78,14 @@ func _ready() -> void:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiTheme.get_theme()
+	_theme = UiTheme.get_theme()
+	root.theme = _theme
+	_root = root
 	add_child(root)
 	click_fx = ClickFx.attach(root)
 
+	_live = BattleLive.new(header)
+	root.add_child(_live.edge)
 	build_bar.make_rampart(root)
 	_safe_frame = Control.new()
 	_safe_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -90,12 +102,14 @@ func _ready() -> void:
 	_play_layer.resized.connect(notices.place_banner)
 	hero.make_skill_buttons(_play_layer)
 	build_bar.build(_play_layer)
+	_safe_frame.add_child(_live)
 	hero.place_skill_buttons()
 	build_bar.apply_build_state()
 	apply_safe_margins(SafeArea.margins(get_viewport()))
 	get_viewport().size_changed.connect(func() -> void: apply_safe_margins(SafeArea.margins(get_viewport())))
 
 	modal.build(root, _play_layer, hero)
+	modal.overlay.visibility_changed.connect(_clear_stage)
 	_wireframe = HudWireframe.new()
 	_wireframe.visible = false
 	root.add_child(_wireframe)
@@ -103,6 +117,7 @@ func _ready() -> void:
 	header.details_requested.connect(details_requested.emit)
 	header.pause_requested.connect(pause_requested.emit)
 	header.minimap_moved.connect(notices.place_banner)
+	header.foe.foe_changed.connect(_match_slots)
 	build_bar.build_requested.connect(build_requested.emit)
 	build_bar.build_selected.connect(build_selected.emit)
 	hero.skill_requested.connect(skill_requested.emit)
@@ -118,16 +133,38 @@ func _ready() -> void:
 	Events.time_changed.connect(_on_time)
 	Events.endless_changed.connect(_on_endless)
 	Events.ring_started.connect(_on_ring)
+	if endless:
+		notices.watch_night()
 	Events.gold_changed.connect(_on_gold)
 	Events.build_failed.connect(_build_notice)
 	Events.tower_built.connect(func(tower_id: String, _site: int) -> void: _build_notice(build_bar.built_message(tower_id)))
 	Events.battle_ended.connect(_on_battle_ended)
+	Events.hero_spawned.connect(func(class_id: String) -> void: result.hero = class_id)
 	Events.circle_hp_changed.connect(_on_circle_hp)
 	Events.player_hp_changed.connect(_on_player_hp)
 	Events.wave_started.connect(_on_wave_started)
 	Events.gate_warning.connect(_on_gate_warning)
 	Events.boss_spawned.connect(_on_boss_spawned)
 	Events.boss_hp_changed.connect(_on_boss_hp)
+	Events.showdown_started.connect(func(monster_id: String) -> void: notices.show_note(T.t("battle.showdown", [T.foe(header.stage_id, monster_id)]), T.t("battle.showdown_note")))
+	Events.showdown_won.connect(func() -> void: notices.show_banner(T.t("battle.boss_down")))
+
+
+## 무한 모드의 상황판을 미니맵 아래에 (Battle 이 NightWatch 를 세운 뒤)
+func watch(night: NightWatch) -> void:
+	var strip := preload("res://game/ui/hud/night_strip.gd").new()
+	strip.night = night
+	_play_layer.add_child(strip)
+	var place := func() -> void:
+		if header.minimap != null:
+			strip.follow(header.minimap.get_rect())
+	header.minimap_moved.connect(place)
+	place.call()
+
+
+## 설치 칸의 화살표는 다음 무리를, 더 올 무리가 없으면 싸우고 있는 보스를 겨눈다
+func _match_slots(stage: String, role: String) -> void:
+	build_bar.versus(stage, role if role != "" else header.boss_role)
 
 
 ## 전투가 HUD 를 트리에 붙인 직후, 첫 전투 신호를 보내기 전에 전환한다.
@@ -135,8 +172,10 @@ func set_raid() -> void:
 	if _raid:
 		return
 	_raid = true
+	header.fit(false, build_bar.purse)
 	header.set_raid()
 	hero.set_raid()
+	_fit_shape()
 	notices.place_banner()
 
 
@@ -171,26 +210,60 @@ func reported(r: Dictionary) -> void:
 
 
 ## 머리줄 · 조작부를 안전 영역 안으로 들인다 (위 · 아래 · 왼쪽 · 오른쪽 여백, 캔버스 좌표). 모달 덮개는 그대로 화면 전체
-func apply_safe_margins(safe: Dictionary) -> void:
+func apply_safe_margins(screen_safe: Dictionary) -> void:
+	var safe := _fit_root(screen_safe)
 	_safe_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_safe_frame.offset_left = float(safe.get("left", 0.0))
 	_safe_frame.offset_top = float(safe.get("top", 0.0))
 	_safe_frame.offset_right = -float(safe.get("right", 0.0))
 	_safe_frame.offset_bottom = -float(safe.get("bottom", 0.0))
-	build_bar.apply_safe_margins(safe)
+	_safe = safe
 	_fit_shape()
 
 
-## 가로 화면: 타워 판 · 가운데 막대 줄을 가운데 띠로 (레이드 머리줄은 자기 배치를 쓴다)
+## 가로 화면: HUD 뿌리를 통째로 키우고 그만큼 좁은 자리에 놓는다 (hud_frame.gd). 돌려주는 값 = HUD 안의 좌표로 바꾼 안전 여백
+func _fit_root(safe: Dictionary) -> Dictionary:
+	var view := get_viewport().get_visible_rect().size
+	var k := Frame.zoom(view)
+	if is_equal_approx(k, 1.0):
+		if _root.scale != Vector2.ONE:
+			_root.scale = Vector2.ONE
+			_root.theme = _theme
+			_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		return safe
+	_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_root.scale = Vector2.ONE * k
+	_root.position = Vector2.ZERO
+	_root.size = view / k
+	_root.theme = Frame.sharp_theme(_theme, get_viewport().get_oversampling() * k)
+	var inner := {}
+	for side: String in safe:
+		inner[side] = float(safe[side]) / k
+	return inner
+
+
+## 조각들을 화면 모양에 맞춘다 (자리는 조각마다 스스로 안다): 가로에서는 골드가 설치 판의 금고 칸으로 가고, 기술 칸 · 안내가 성벽을 피한다
 func _fit_shape() -> void:
 	var wide := ScreenMode.landscape(self)
-	var half := float(GameDB.bal("ui.landscape_band", 0.3))
-	var rows: Array[Control] = [build_bar.tray, build_bar.rampart]
-	if not _raid:
-		rows.append_array(header.center_rows())
-	for row: Control in rows:
-		ScreenMode.band(row, wide, half)
-	hero.refit_skills()
+	build_bar.fit(wide, _safe, _play_layer.size)
+	header.fit(wide, build_bar.purse)
+	var castle := build_bar.wide_area() if wide else Rect2()
+	hero.refit_skills(castle)
+	notices.fit(castle)
+	_live.fit(wide)
+	if modal.overlay != null:
+		modal.refit()
+		_clear_stage()
+
+
+## 가로 화면에서 창이 열리면 HUD 를 모두 걷어 창 하나만 남긴다 (세로는 머리줄 · 받침이 어둡게 남는다)
+func _clear_stage() -> void:
+	var clear := ScreenMode.landscape(self) and modal.is_open()
+	if clear == _cleared:
+		return
+	_cleared = clear
+	_safe_frame.visible = not clear
+	build_bar.rampart.visible = not clear
 
 
 ## 매 프레임: 안내 띠 흐려짐 → 와이어프레임 → 마법진 깜빡임 → 관문 경고 → 머리 위 막대 → 기술 진행 → 보스 줄 숨김 → 카드 자동 선택.
@@ -327,6 +400,29 @@ func swap_deck() -> void:
 	build_bar.swap_deck()
 
 
+func press_tower(at: int) -> void:
+	build_bar.press(at)
+
+
+func first_affordable() -> Control:
+	return build_bar.first_affordable()
+
+
+## 첫 판 안내 (FirstSteps): 전투 조작부와 같은 층에 — 창이 열리면 함께 가려진다
+func add_guide(guide: Control) -> void:
+	_play_layer.add_child(guide)
+
+
+## 안내 띠 한 번
+func tell(text: String) -> void:
+	notices.show_banner(text)
+
+
+## 안내 띠가 놓이는 줄의 아래 끝 (조작부 층의 좌표). 부제가 있든 없든 같은 자리라 그 아래 것이 튀지 않는다
+func banner_bottom() -> float:
+	return notices.band.position.y + HudNotices.BANNER_ROW_HEIGHT + HudNotices.BANNER_SUB_HEIGHT
+
+
 func is_special_deck() -> bool:
 	return build_bar.is_special_deck()
 
@@ -436,3 +532,9 @@ func close_modal() -> void:
 
 func is_modal_open() -> bool:
 	return modal.is_open()
+
+
+## 머리줄과 가로 배치(header_wide)는 서로를 붙드는 RefCounted 라, 풀어 주지 않으면 판마다 한 벌씩 남는다 (tools/verify/leak_hunt)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and header != null:
+		header.wide = null

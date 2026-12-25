@@ -1,11 +1,11 @@
-﻿id,name,max_hp,move_speed,damage,attack_interval,attack_range,target,radius,color,is_elite,is_boss,gold
-slime,슬라임,18,1.6,3,1.0,0.2,circle,0.40,#7ee081,,,1
-goblin,고블린,30,2.8,9,0.9,0.3,player,0.45,#9bbf3a,,,2
-bat,박쥐,14,4.2,5,0.8,0.2,player,0.32,#6b4c8a,,,1
-orc_elite,오크 정예,320,1.8,25,1.4,0.4,circle,0.85,#c0603a,true,,10
-golem_boss,고대 골렘,2600,1.0,60,2.0,0.6,circle,1.5,#8a8f99,,true,30
-thorn_snail,가시달팽이,21,1.38,4,1.3,0.19,circle,0.40,#d67b42,,,1
-axe_mantis,도끼사마귀,28,2.93,11,1.12,0.39,player,0.44,#9fc94f,,,2
-lantern_jelly,등불해파리,15,3.88,6,0.98,0.35,player,0.34,#6edddd,,,1
-iron_pangolin,철갑천산갑,350,1.68,31,1.72,0.34,circle,0.86,#b78968,true,,10
-rose_hydra,장미히드라,2440,1.10,42,1.43,0.75,circle,1.40,#ed5065,,true,30
+﻿id,name,max_hp,move_speed,damage,attack_interval,attack_range,target,radius,color,is_elite,is_boss,gold,element,hide
+slime,슬라임,18,1.6,3,1.0,0.2,circle,0.40,#7ee081,,,1,tide,soft
+goblin,고블린,30,2.8,9,0.9,0.3,player,0.45,#9bbf3a,,,2,sound,soft
+bat,박쥐,14,4.2,5,0.8,0.2,player,0.32,#6b4c8a,,,1,shade,air
+orc_elite,오크 정예,320,1.8,25,1.4,0.4,circle,0.85,#c0603a,true,,10,steel,plate
+golem_boss,고대 골렘,2600,1.0,60,2.0,0.6,circle,1.5,#8a8f99,,true,30,earth,stone
+thorn_snail,가시달팽이,21,1.38,4,1.3,0.19,circle,0.40,#d67b42,,,1,earth,shell
+axe_mantis,도끼사마귀,28,2.93,11,1.12,0.39,player,0.44,#9fc94f,,,2,grove,soft
+lantern_jelly,등불해파리,15,3.88,6,0.98,0.35,player,0.34,#6edddd,,,1,storm,air
+iron_pangolin,철갑천산갑,350,1.68,31,1.72,0.34,circle,0.86,#b78968,true,,10,steel,plate
+rose_hydra,장미히드라,2440,1.10,42,1.43,0.75,circle,1.40,#ed5065,,true,30,fire,soft

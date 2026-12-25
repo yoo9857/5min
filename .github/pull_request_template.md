@@ -3,7 +3,7 @@
 
 ## 증거 (사람은 코드 대신 이걸 본다)
 - [ ] `python tools/lint.py` 통과
-- [ ] 테스트 통과 (`godot --headless --path . res://tests/test_runner.tscn`)
+- [ ] 테스트 통과 (`python tools/test.py all`)
 - [ ] 데이터 변경 시 데이터 빌드 후 `data/generated` 포함
 - [ ] 게임 동작이 바뀌면 실행 검증 증거 첨부: `evidence/<날짜>/` 의 스크린샷 + summary.json 내용
 

@@ -7,16 +7,31 @@ signal picked(part_id: String)
 const COLUMNS := 2
 ## 가로 화면에서 칸이 이 폭(px)보다 넓어지면 열을 늘린다 (한 줄이 지나치게 길어지지 않게)
 const WIDE_CELL := 620.0
+## 타워 책 (가로 배치)의 작은 카드: 가장 낮은 높이, 이름이 읽히는 가장 좁은 폭
+const CARD := Vector2(104.0, 78.0)
 const GAP := 8.0
 ## 화면 밖으로 미리 만들어 두는 줄 수 (빠르게 넘겨도 빈 줄이 안 보이게)
 const SPARE_ROWS := 1
 const Forge := preload("res://game/app/pages/tower_skin.gd")
+const Print := preload("res://game/app/pages/tower_print.gd")
+const Spread := preload("res://game/app/pages/collection_spread.gd")
 var scroll: ScrollContainer
 ## 그림 id → 텍스처 (부르는 쪽이 준다: TowerArt.texture)
 var art_of: Callable
 var combo_text := ""
 var equipped_text := ""
 var compare_damage := false
+## 손에 든 부품의 크기 (그림 한 점에 몇 px, 도면의 탑과 같게)
+var hand_scale := 0.4
+## 타워 책 위 (가로 배치): 종이 카드로 그리고, 끌어다 도면에 놓을 수 있다
+var broad := false:
+	set(value):
+		broad = value
+		_first = -1
+		_layout()
+## 거르기 전의 부품 수: 걸러도 칸 높이가 출렁이지 않게
+var expected := 0
+var _chosen := ""
 var _items: Array[Dictionary] = []
 var _cells: Array[Button] = []
 var _active := 0
@@ -72,6 +87,8 @@ func live_cells() -> int:
 
 func cell_size() -> float:
 	var view := scroll.size.y if scroll != null else size.y
+	if broad:
+		return float(_roster()["height"])
 	var rows := maxi(1,roundi((view+GAP)/98.))
 	return clampf(floorf((view+GAP)/rows)-GAP,78.,102.)
 
@@ -80,6 +97,15 @@ func set_comparison(enabled: bool) -> void:
 	compare_damage = enabled
 	_first = -1
 	_fill()
+
+
+## 비교 중인 부품을 목록에서도 표시한다 (가로 배치에서만 둘이 함께 보인다)
+func choose(id: String) -> void:
+	if _chosen == id:
+		return
+	_chosen = id
+	for cell: Button in _cells:
+		cell.queue_redraw()
 
 
 func scroll_row() -> float:
@@ -115,10 +141,16 @@ func reveal(id: String) -> void:
 		return
 
 
-## 열 수: 세로 화면은 늘 COLUMNS, 가로 화면은 칸이 WIDE_CELL 보다 넓어지지 않게
+## 열 수: 세로 화면은 늘 COLUMNS, 가로 화면은 칸이 WIDE_CELL 보다 넓어지지 않게, 가로 배치는 칸이 BROAD_CELL 이상일 만큼
 var _columns: int:
 	get:
+		if broad:
+			return int(_roster()["columns"])
 		return COLUMNS if not ScreenMode.landscape(self) else maxi(COLUMNS, ceili(size.x / WIDE_CELL))
+
+
+func _roster() -> Dictionary:
+	return Spread.roster(Vector2(size.x - 8.0, scroll.size.y), maxi(1, maxi(expected, _items.size())), CARD.y, CARD.x, CARD)
 
 
 func row_count() -> int:
@@ -147,7 +179,10 @@ func _layout() -> void:
 		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			cell.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		cell.draw.connect(_draw_cell.bind(cell))
-		cell.button_down.connect(func() -> void: cell.set_meta("pressed_id",cell.get_meta("part_id","")))
+		cell.button_down.connect(func() -> void:
+			cell.set_meta("pressed_id",cell.get_meta("part_id",""))
+			cell.set_meta("held",cell.get_local_mouse_position()))
+		cell.set_drag_forwarding(_carry.bind(cell),Callable(),Callable())
 		cell.pressed.connect(_on_pressed.bind(cell))
 		add_child(cell)
 		_cells.append(cell)
@@ -201,7 +236,7 @@ func _fill() -> void:
 func _on_pressed(cell: Button) -> void:
 	var index := int(cell.get_meta("index", -1))
 	if index >= 0 and index < _items.size() and cell.get_meta("pressed_id","") == _items[index].id:
-		Sfx.play("click")
+		Sfx.play("page_pick" if broad else "click")
 		picked.emit(str(_items[index]["id"]))
 
 
@@ -210,7 +245,57 @@ func _draw_cell(cell: Button) -> void:
 	if index < 0 or index >= _items.size():
 		return
 	var item: Dictionary = _items[index]
+	var plan := _plan_of(cell)
+	plan.visible = broad
+	if broad:
+		_seat_art(plan,item,cell)
+		Print.part_card(cell,item,item.id == _chosen)
+		return
 	Forge.cell(cell,item,_texture(str(item.art)),equipped_text,compare_damage)
+
+
+## 카드의 그림: 가진 것은 채색, 아직 없는 것은 도면의 잉크 그림
+func _plan_of(cell: Button) -> TextureRect:
+	if not cell.has_meta("plan"):
+		var pic := TextureRect.new()
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		cell.add_child(pic)
+		cell.set_meta("plan",pic)
+	return cell.get_meta("plan")
+
+
+func _seat_art(pic: TextureRect, item: Dictionary, cell: Button) -> void:
+	pic.texture = Print.part_picture(str(item.art),item.locked)
+	var room := Print.art_room(cell.size)
+	pic.size = Vector2.ONE*minf(room.size.x,room.size.y)
+	pic.position = room.get_center()-pic.size*0.5
+
+
+## 카드를 끌면 부품을 손에 든다. 목록이 밀릴 만큼 길면 위아래로 끄는 것은 넘기기다
+func _carry(at: Vector2, cell: Button) -> Variant:
+	var index := int(cell.get_meta("index",-1))
+	if not broad or index < 0 or index >= _items.size() or _items[index].locked or _items[index].equipped:
+		return null
+	var way: Vector2 = at-(cell.get_meta("held",at) as Vector2)
+	if absf(way.y) > absf(way.x) and custom_minimum_size.y > scroll.size.y+1.:
+		return null
+	var item := _items[index]
+	var art := _texture(str(item.art))
+	var hand := Control.new()
+	var pic := TextureRect.new()
+	pic.texture = art
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.size = art.get_size()*hand_scale*get_global_transform().get_scale()
+	pic.position = -pic.size*0.5
+	hand.add_child(pic)
+	cell.set_drag_preview(hand)
+	Sfx.play("page_pick")
+	if _chosen != str(item.id):
+		picked.emit(str(item.id))
+	return {"tower_part":str(item.id)}
 
 
 ## 그림은 한 번 받아 붙들고 있는다 (그리는 동안만 받으면 바로 풀려 흰 네모로 나온다)

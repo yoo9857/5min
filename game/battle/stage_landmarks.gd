@@ -25,6 +25,9 @@ func build(layout: MapLayout) -> void:
 	var snow := layout.snowbound()
 	var prefix := "pass_" if snow else "forest_"
 	var stage := layout.map_id.trim_prefix(prefix).to_int() if layout.map_id.begins_with(prefix) else 0
+	if layout.terrain.has("landmark_art"):
+		_relics(layout, spots, layout.terrain["landmark_art"])
+		return
 	if spots.is_empty() or stage < 1 or stage > 10:
 		return
 	_body.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -76,6 +79,23 @@ func build(layout: MapLayout) -> void:
 		_attach(_body, finish)
 	else:
 		_body.clear()
+	_lay_shade()
+
+
+## 맵이 그림을 직접 고른 전장 (무한 모드): 자리마다 field_art.gd 의 번호 하나
+func _relics(layout: MapLayout, spots: PackedVector2Array, kinds: Array) -> void:
+	_shade.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in mini(spots.size(), kinds.size()):
+		var kind := int(kinds[i])
+		var factor := lerpf(0.72, 0.92, _clearance(layout, spots[i], 0.9))
+		var sprite := ART.create(layout, kind, spots[i], factor, i % 2 == 1)
+		if sprite != null:
+			_shadow(layout, spots[i], float(ART.WIDTHS[kind]) * factor * 0.39, kind, i % 2 == 1)
+			add_child(sprite)
+	_lay_shade()
+
+
+func _lay_shade() -> void:
 	var shadow := ShaderMaterial.new()
 	shadow.shader = preload("res://game/battle/landmark_light.gdshader")
 	shadow.render_priority = -10

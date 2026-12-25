@@ -15,6 +15,8 @@ interface Rules {
 	speed_cap: number;
 	shell_hp: number[];
 	cycle_ms: number;
+	/** 이 칸이 생기기 전에 시작한 판에는 없다 → 10회 */
+	max_rounds?: number;
 	activate_ms: number;
 	lock_ms: number;
 	hold_ms: number;
@@ -22,6 +24,9 @@ interface Rules {
 	spawns: number[];
 	first_coins: number;
 	daily_coins: number;
+	/** 이길 때마다 (하루 clears_per_day 번까지) 주는 재화. 이 칸이 생기기 전에 시작한 판에는 없다 → 주지 않는다 */
+	clear_reward?: { claws: number; scales: number; gems: number };
+	clears_per_day?: number;
 	time_ratio: number;
 	slack_ms: number;
 }
@@ -64,10 +69,13 @@ export async function startRaid(q: Queryable, data: GameData, id: string, b: Row
 		first_side: repeat || (won && last?.side === "left" ? "right" : "left"),
 		speed_cap: await hasPerk(q, id, "speed_x2") ? Number(bal(data, "shop.battle_speed", 2)) : 1,
 		shell_hp: bal(data, "boss.shell_hp", [3600, 4200, 4200]), cycle_ms: Number(bal(data, "boss.cycle_sec", 30)) * 1000,
+		max_rounds: Number(bal(data, "boss.duration_sec", 300)) / Number(bal(data, "boss.cycle_sec", 30)),
 		activate_ms: Number(bal(data, "boss.activate_sec", 4)) * 1000, lock_ms: Number(bal(data, "boss.lock_sec", 12)) * 1000,
 		hold_ms: Number(bal(data, "boss.hold_sec", 0.4)) * 1000, echo_ms: Number(bal(data, "boss.echo_sec", 15)) * 1000,
 		spawns: waves.map(group => group.reduce((sum, row) => sum + Number(row[3]) * Number(row[5]), 0)),
 		first_coins: Number(bal(data, "boss.first_coins", 500)), daily_coins: Number(bal(data, "boss.daily_coins", 100)),
+		clear_reward: { claws: Number(bal(data, "boss.clear_reward.claws", 0)), scales: Number(bal(data, "boss.clear_reward.scales", 0)), gems: Number(bal(data, "boss.clear_reward.gems", 0)) },
+		clears_per_day: Number(bal(data, "boss.clears_per_day", 0)),
 		time_ratio: Number(bal(data, "backend.battle.time_ratio", 0.9)), slack_ms: Number(bal(data, "backend.battle.time_slack_sec", 5)) * 1000,
 	};
 	if (b.rules_version !== undefined && b.rules_version !== rules.rules_version) throw new ApiError(409, "version_mismatch");
@@ -75,8 +83,9 @@ export async function startRaid(q: Queryable, data: GameData, id: string, b: Row
 		rules.spawns.length !== 3 || rules.spawns.some(n => !Number.isSafeInteger(n) || n < 0) ||
 		!(rules.activate_ms >= 0 && rules.hold_ms > 0 && rules.activate_ms + 2 * rules.hold_ms <= rules.lock_ms &&
 			rules.lock_ms < rules.echo_ms && rules.echo_ms < rules.cycle_ms) ||
-		![rules.first_coins, rules.daily_coins].every((n) => Number.isSafeInteger(n) && n >= 0) ||
-		!Number.isSafeInteger(rules.rules_version) || rules.rules_version < 1 || rules.cycle_ms !== 30000) throw new ApiError(503, "unavailable");
+		![rules.first_coins, rules.daily_coins, rules.clears_per_day!, ...Object.values(rules.clear_reward!)].every((n) => Number.isSafeInteger(n) && n >= 0) ||
+		!Number.isSafeInteger(rules.rules_version) || rules.rules_version < 1 || rules.cycle_ms !== 30000 ||
+		!Number.isSafeInteger(rules.max_rounds) || rules.max_rounds! < 3) throw new ApiError(503, "unavailable");
 	const loadout = (await q.query<{ loadout: Row }>("SELECT loadout FROM players WHERE id = $1", [id])).rows[0].loadout;
 	const config = { ...rules, class_id: hero, deck: b.deck ?? loadout?.hero_deck ?? [] };
 	const battle = await q.query<{ id: string }>(
@@ -95,15 +104,16 @@ function validate(b: Row, rules: Rules, realMs: number) {
 	check(b.rules_version === undefined || b.rules_version === rules.rules_version);
 	check(!("reward" in b) && !("coins" in b) && !("first_clear" in b));
 	const cycle = rules.cycle_ms;
-	const ms = num(b, "elapsed_ms", 0, cycle * 10);
+	const most = rules.max_rounds ?? 10;
+	const ms = num(b, "elapsed_ms", 0, cycle * most);
 	check(Number.isSafeInteger(ms) && realMs >= 0 && realMs >= ms / rules.speed_cap * rules.time_ratio - rules.slack_ms);
 	const ratio = num(b, "circle_ratio", 0, 1);
 	const hero = num(b, "hero_ratio", 0, 1);
-	const kills = num(b, "kills", 0, Math.max(...rules.spawns) * 10);
+	const kills = num(b, "kills", 0, Math.max(...rules.spawns) * most);
 	const total = rules.shell_hp.reduce((sum, hp) => sum + hp, 0);
 	const hp = num(b, "boss_hp", 0, total);
 	const rounds = b.rounds;
-	check(Array.isArray(rounds) && rounds.length <= 10 && b.attempts === rounds.length);
+	check(Array.isArray(rounds) && rounds.length <= most && b.attempts === rounds.length);
 	// 밀리초 반올림으로 +15초와 같은 값이 된 직전 종료만 양쪽 순서를 허용한다.
 	check(ms >= (rounds.length - 1) * cycle + rules.echo_ms && ms <= rounds.length * cycle + rules.echo_ms);
 	let broken = 0, successes = 0, spawns = 0, lastBroken = false, lastSuccess = false, damaged = false;
@@ -122,7 +132,7 @@ function validate(b: Row, rules: Rules, realMs: number) {
 		lastSuccess = row.success;
 		if (row.success) { successes++; damaged = true; }
 		if (row.broken) { broken++; damaged = false; }
-		if (i + 1 < rounds.length) check(broken < 3 && 3 - broken <= 9 - i);
+		if (i + 1 < rounds.length) check(broken < 3 && 3 - broken <= most - 1 - i);
 	}
 	const boundary = rounds.length * cycle;
 	const stillInRound = ms <= boundary;
@@ -135,8 +145,8 @@ function validate(b: Row, rules: Rules, realMs: number) {
 	if (broken < 3) check(hp > remaining - rules.shell_hp[broken]);
 	else check(lastBroken && stillInRound && ms >= cycle * 2 + rules.echo_ms);
 	const victory = ratio > 0 && hero > 0 && broken === 3;
-	const exhausted = 3 - broken > 10 - rounds.length && (!lastSuccess || ms >= boundary);
-	const outcome = ratio === 0 ? "stone" : hero === 0 ? "hero" : victory ? "victory" : ms === cycle * 10 ? "timeout" : exhausted ? "exhausted" : "quit";
+	const exhausted = 3 - broken > most - rounds.length && (!lastSuccess || ms >= boundary);
+	const outcome = ratio === 0 ? "stone" : hero === 0 ? "hero" : victory ? "victory" : ms === cycle * most ? "timeout" : exhausted ? "exhausted" : "quit";
 	check(b.victory === victory && b.outcome === outcome);
 	return { ms, ratio, victory, kills };
 }
@@ -159,12 +169,22 @@ export async function reportRaid(q: Queryable, id: string, battle: string, b: Ro
 		   plays = raid_records.plays + 1, wins = raid_records.wins + $5, kills = raid_records.kills + $6`, [...record, victory ? 1 : 0, kills],
 	);
 	let reward = 0, newRecord = false;
+	let loot = { claws: 0, scales: 0, gems: 0 };
 	if (victory) {
 		for (const [period, amount] of [["first", rules.first_coins], [rules.start_day, rules.daily_coins]] as const) {
 			const grant = await q.query("INSERT INTO raid_grants (player_id, raid_id, difficulty, period) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING period", [...key, period]);
 			if (!grant.rows.length) continue;
 			await addCurrency(q, id, amount, 0, period === "first" ? "raid_first" : "raid_daily", battle);
 			reward += amount;
+		}
+		// 하루 몇 번째 승리인가: 날짜#번호 한 줄이 곧 한 번 (같은 플레이어의 요청은 lockPlayer 가 한 줄로 세운다)
+		const cleared = Number((await q.query<{ n: number }>(
+			"SELECT count(*)::int AS n FROM raid_grants WHERE player_id = $1 AND raid_id = $2 AND difficulty = $3 AND period LIKE $4", [...key, rules.start_day + "#%"],
+		)).rows[0].n);
+		if (rules.clear_reward && cleared < (rules.clears_per_day ?? 0)) {
+			await q.query("INSERT INTO raid_grants (player_id, raid_id, difficulty, period) VALUES ($1, $2, $3, $4)", [...key, `${rules.start_day}#${cleared + 1}`]);
+			loot = { ...rules.clear_reward };
+			await addCurrency(q, id, 0, loot.gems, "raid_clear", battle, loot);
 		}
 		newRecord = (await q.query(
 			`UPDATE raid_records SET best_ms = $5, best_ratio = $6 WHERE player_id = $1 AND raid_id = $2 AND difficulty = $3 AND rules_version = $4
@@ -173,7 +193,7 @@ export async function reportRaid(q: Queryable, id: string, battle: string, b: Ro
 		// 공개 순위 (docs/RANKING.md): 검증을 지난 승리만, 같은 트랜잭션에서
 		await recordRaid(q, id, rules as Rules & { class_id?: string }, ms, ratio, now);
 	}
-	const receipt = { battle_id: battle, reward, new_record: newRecord, start_day: rules.start_day, rules_version: rules.rules_version };
+	const receipt = { battle_id: battle, reward, ...loot, new_record: newRecord, start_day: rules.start_day, rules_version: rules.rules_version };
 	await q.query("UPDATE battles SET reported_at = $2, raid_result = $3, raid_receipt = $4 WHERE id = $1", [battle, now, JSON.stringify(b), JSON.stringify(receipt)]);
 	return receipt;
 }

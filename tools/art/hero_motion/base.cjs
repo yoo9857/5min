@@ -56,8 +56,11 @@ async function buildBase(id,stamp,grids=false){
  }
  fs.writeFileSync(dir+'stride.png',page.toBuffer('image/png'));
  const {bakeLinks,baseAttack}=require('./attack.cjs');
- result.arm=await bakeLinks(id,dir);
- result.attack=await baseAttack(id,dir,meta,rig);
+ if(require('./swings.cjs').painted(id))await require('./base_swings.cjs').pack(id,dir,meta,rig,result);
+ else{
+  result.arm=await bakeLinks(id,dir);
+  result.attack=await baseAttack(id,dir,meta,rig);
+ }
  result.keep_head.push(...result.attack.keep_head);
  delete result.attack.keep_head;
  fs.writeFileSync(dir+'stride.json',JSON.stringify(result,null,2)+'\n');

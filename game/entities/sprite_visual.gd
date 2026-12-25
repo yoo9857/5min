@@ -4,6 +4,8 @@ class_name SpriteVisual
 extends AnimatedSprite3D
 
 const SPRITE_DIR := "res://art/sprites/"
+const AnimLength := preload("res://core/anim_length.gd")
+const SHARP := preload("res://game/entities/sharp_sheet.gd")
 ## 로비에서 목록을 훑어도 모든 직업의 전체 동작을 메모리에 쌓아 두지 않는다.
 const BODY_CACHE_LIMIT := 3
 
@@ -16,6 +18,10 @@ var grade := Color.WHITE
 ## 카메라 쪽으로 당기는 거리 (balance visual.billboard_pull). 카메라를 향한 판이라 경사면·언덕 기슭에서 앞쪽 땅이
 ## 그림 아래(발)를 가리는데, 시선 방향으로 조금 당기면 화면 위치는 거의 그대로이고 땅에 먹히지 않는다.
 var pull := 0.0
+## 카메라와 발밑 사이가 이만큼(월드) 바뀌기 전에는 당긴 자리를 다시 정하지 않는다: 카메라가 20 넘게 떨어져 있어 그 차이는 화면의 반 점도 안 된다
+const PULL_STEP := 0.1
+var _pulled_from := Vector3.INF
+var _pulled_by := 0.0
 var _once_t := 0.0
 var _base_anim := &"idle"
 
@@ -42,6 +48,7 @@ static func create(id: String, world_height: float) -> SpriteVisual:
 ## 프레임 묶음 (그림이 없으면 빈 사전): { frames: SpriteFrames, frame_w, frame_h, indices: { 애니메이션: [프레임 번호] },
 ##   events: { 애니메이션: { hit: 그 애니메이션 안 몇 번째 프레임 } }, pad: Vector2(양옆, 머리 위 여백), content_h: 여백을 뺀 키(크기 기준) }
 ## 용사 리그(HeroRig · HeroPreview)가 프레임 번호로 손 이음점을, hit 로 타격 순간을 찾는다.
+## scale = 기본 시트의 몇 배로 그린 그림인가 (두 배 시트는 2, sharp_sheet.gd). px 로 적은 거리는 이만큼 곱한다.
 ## 여백(pad)은 치켜든 주먹·무기 자리 — 캐릭터 크기는 content_h 로 맞추므로 여백을 늘려도 커지거나 작아지지 않는다.
 static func frames_of(id: String) -> Dictionary:
 	return _load(id)
@@ -79,6 +86,8 @@ static func keep_monster_art(active: Array[String]) -> void:
 
 
 ## 손 위치만 다른 연속 자세는 같은 칸을 공유한다. 다른 칸은 한 텍스처의 독립된 영역이다.
+## rects 가 있으면 빈 여백을 잘라 촘촘히 붙인 시트다 (tools/art/pack_sheets.py): 그림은 잘린 자리에서 읽고, 잘라 낸 여백은 margin 으로 돌려
+## 크기 · 발 위치가 자르기 전과 같다. 그리는 넓이도 여백만큼 줄어든다
 static func _atlas_frames(folder: String, page: Dictionary) -> Dictionary:
 	if page.is_empty():
 		return {}
@@ -88,6 +97,7 @@ static func _atlas_frames(folder: String, page: Dictionary) -> Dictionary:
 	var columns := int(page["columns"])
 	var regions := {}
 	var by_index := {}
+	var rects: Array = page.get("rects", [])
 	for key: String in page["cells"]:
 		var slot := int(page["cells"][key])
 		if not regions.has(slot):
@@ -95,9 +105,24 @@ static func _atlas_frames(folder: String, page: Dictionary) -> Dictionary:
 			part.atlas = texture
 			part.filter_clip = true
 			part.region = Rect2(Vector2(slot % columns, floori(float(slot) / columns)) * size, size)
+			if not rects.is_empty():
+				var r: Array = rects[slot]
+				part.region = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+				part.margin = Rect2(Vector2(float(r[4]), float(r[5])), size - part.region.size)
 			regions[slot] = part
 		by_index[int(key)] = regions[slot]
 	return by_index
+
+
+## 그림이 시트 어디에서 잘려 왔나 (시트를 직접 읽는 셰이더용): 시트, 자리(시작 uv · 크기 uv), 그림판 가운데가 칸 가운데에서 벗어난 거리(px, 위가 +)
+static func cut_of(tex: Texture2D) -> Dictionary:
+	var part := tex as AtlasTexture
+	if part == null:
+		return { "sheet": tex, "cell": Vector4(0.0, 0.0, 1.0, 1.0), "middle": Vector2.ZERO }
+	var full := part.atlas.get_size()
+	var middle := part.margin.position + (part.region.size - part.get_size()) * 0.5
+	return { "sheet": part.atlas, "cell": Vector4(part.region.position.x / full.x, part.region.position.y / full.y,
+			part.region.size.x / full.x, part.region.size.y / full.y), "middle": Vector2(middle.x, -middle.y) }
 
 
 static func _load(id: String) -> Dictionary:
@@ -109,7 +134,7 @@ static func _load(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
 	var folder := SPRITE_DIR + id + "/"
-	var meta_path := folder + id.get_file() + ".json"
+	var meta_path := SHARP.meta_path(folder, id.get_file())
 	var res := JsonIO.read(meta_path)
 	var meta: Variant = res["data"]
 	if not (meta is Dictionary) or not (meta as Dictionary).has("anims"):
@@ -126,6 +151,8 @@ static func _load(id: String) -> Dictionary:
 		anims.merge(stride["anims"], true)
 		keep_head.append_array(stride.get("keep_head", []))
 	var cells := _atlas_frames(folder, stride.get("atlas", meta.get("atlas", {})))
+	for page: Dictionary in meta.get("atlas_more", []):
+		cells.merge(_atlas_frames(folder, page))
 	var attack: Dictionary = stride.get("attack", {})
 	if not attack.is_empty():
 		anims.merge(attack["anims"], true)
@@ -162,10 +189,10 @@ static func _load(id: String) -> Dictionary:
 	var pad: Array = meta.get("pad", [0, 0])
 	var frame_h := int(meta.get("frame_h", 256))
 	var data := { "frames": frames, "frame_h": frame_h, "frame_w": int(meta.get("frame_w", frame_h)),
-			"travel_px": float(stride.get("travel_px", meta.get("travel_px", 0.0))),
+			"scale": float(meta.get("scale", 1.0)), "travel_px": float(stride.get("travel_px", meta.get("travel_px", 0.0))),
 			"indices": indices, "events": events, "keep_head": keep_head, "pad": Vector2(float(pad[0]), float(pad[1])),
 			"content_h": maxf(1.0, float(frame_h) - float(pad[1])), "stride_poses": stride.get("poses", {}),
-			"arm": stride.get("arm", {}) }
+			"arm": stride.get("arm", {}), "fingers": stride.get("fingers", {}), "drawn_arms": bool(stride.get("drawn_arms", false)) }
 	_cache[id] = data
 	return data
 
@@ -181,12 +208,7 @@ func set_base_anim(anim: StringName) -> void:
 
 ## 애니메이션 한 바퀴 길이 (초, speed_scale 1 기준)
 func anim_length(anim: StringName) -> float:
-	if sprite_frames == null or not sprite_frames.has_animation(anim):
-		return 0.0
-	var total := 0.0
-	for i: int in sprite_frames.get_frame_count(anim):
-		total += sprite_frames.get_frame_duration(anim, i)
-	return total / maxf(0.01, sprite_frames.get_animation_speed(anim))
+	return AnimLength.of(sprite_frames, anim)
 
 
 func reset_pose(anim: StringName) -> void:
@@ -217,8 +239,12 @@ func _pull_toward_camera() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not is_inside_tree():
 		return
-	var feet := global_position - position
-	position = (cam.global_position - feet).normalized() * pull
+	var away := cam.global_position - global_position + position
+	if pull == _pulled_by and away.distance_squared_to(_pulled_from) < PULL_STEP * PULL_STEP:
+		return
+	_pulled_from = away
+	_pulled_by = pull
+	position = away.normalized() * pull
 
 
 func face(dir_x: float) -> void:

@@ -1,0 +1,49 @@
+{
+	"_comment": "지형 세트 'battlefield': 무한 모드 「긴 밤」의 한밤 전쟁터. 칸은 forest.json 과 같다. 불탄 땅(ash)과 짓밟힌 진흙(mud) 두 장을 크기 · 색을 달리해 여덟 재질로 쓴다. scenery = 이 전장이 심는 소품: sets [소품 세트, 큰 칸의 높이, 칸마다 흔들림], shadows 칸마다 발밑 그림자 폭, extras 숲에 없는 칸(수레 · 흙바구니 · 군기 · 말뚝 벽), afloat 연못에 뜨는 것의 밀도, border 테두리에서 나무의 몫, woods 숲이 남은 몫, grass 풀과 유품이 남은 몫, alive 살아 있는 풀의 세트 번호(수호 나무 둘레), pictures 로딩 화면이 더 읽을 그림. 아트는 tools/art/gen_terrain.py generate|process battlefield.",
+	"layers": {
+		"grass":   { "texture": "res://art/terrain/battlefield/ash.png", "tile": 8.5, "height": 0.0,  "saturation": 0.75, "tint": [1.7, 1.75, 1.85] },
+		"lush":    { "texture": "res://art/terrain/battlefield/ash.png", "tile": 10.5, "height": 0.05, "saturation": 0.6, "tint": [1.2, 1.25, 1.4] },
+		"sunny":   { "texture": "res://art/terrain/battlefield/ash.png", "tile": 9.5, "height": 0.0,  "saturation": 0.8, "tint": [2.1, 2.05, 1.95] },
+		"flowers": { "texture": "res://art/terrain/battlefield/mud.png", "tile": 9.0, "height": 0.02,  "saturation": 0.6, "tint": [1.5, 1.6, 1.75] },
+		"forest":  { "texture": "res://art/terrain/battlefield/ash.png", "tile": 7.5, "height": 0.05, "saturation": 0.5, "tint": [1.05, 1.1, 1.25] },
+		"road":    { "texture": "res://art/terrain/battlefield/mud.png", "tile": 7.0, "height": -0.05, "saturation": 0.7, "tint": [2.35, 2.75, 2.9] },
+		"path":    { "texture": "res://art/terrain/battlefield/mud.png", "tile": 6.0, "height": -0.05, "saturation": 0.7, "tint": [2.05, 2.4, 2.55] },
+		"bank":    { "texture": "res://art/terrain/battlefield/mud.png", "tile": 6.5, "height": 0.0,  "saturation": 0.55, "tint": [1.5, 1.6, 1.8] }
+	},
+	"outside": "forest",
+	"blend_depth": 0.24,
+	"edge_warp": 0.7,
+	"macro_strength": 0.26,
+	"bump_strength": 1.0,
+	"stamps": [
+		{ "id": "plaza",  "terrain": "plaza",   "texture": "res://art/terrain/forest/plaza.png",       "scale": 1.06 },
+		{ "id": "crater", "terrain": "craters", "texture": "res://art/terrain/battlefield/crater.png", "scale": 1.0 },
+		{ "id": "scorch", "terrain": "scorches", "texture": "res://art/terrain/battlefield/scorch.png", "scale": 1.0 }
+	],
+	"decals": {
+		"_comment": "아틀라스 칸 번호: 0 포탄 구덩이 1 그을음 2 밤하늘 비친 웅덩이 3 발자국(요즘 신발 밑창처럼 보여 쓰지 않는다) 4 불씨 남은 재 5 부러진 화살 6 돌 조각 7 갈라진 땅",
+		"texture": "res://art/terrain/battlefield/decals.png",
+		"cols": 4,
+		"rows": 2,
+		"road":   { "frames": [2, 5], "cell": 3.0, "chance": 0.5, "size": 1.3 },
+		"meadow": { "frames": [4, 1, 5, 6], "cell": 3.6, "chance": 0.5, "size": 1.7 },
+		"forest": { "frames": [4, 1, 7], "cell": 3.0, "chance": 0.55, "size": 1.6 }
+	},
+	"scenery": {
+		"sets": [
+			["props_war", 3.9, [0.012, 0.012, 0.012, 0.03, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.05, 0.0, 0.014],
+				{ "3": [0.52, 0.35, 0.82, 0.88, "top"], "10": [0.43, 0.22, 0.88, 0.74, "left"], "22": [0.59, 0.24, 0.90, 0.66, "top"], "29": [0.27, 0.75, 0.55, 0.97, "top"] }],
+			["props_relic", 0.98, [0.11, 0.09, 0.0, 0.0, 0.01, 0.0, 0.05, 0.0, 0.1, 0.0, 0.0, 0.0],
+				{ "2": [0.06, 0.34, 0.46, 0.78, "right"], "7": [0.32, 0.28, 0.93, 0.84, "left"] }],
+			["props_detail", 0.75, [0.12, 0.1, 0.1, 0.1, 0.1, 0.1, 0.08, 0.06, 0.1, 0.0, 0.0, 0.0]]
+		],
+		"alive": [2],
+		"shadows": [2.9, 2.8, 2.2, 2.4, 2.5, 2.7, 1.9, 2.0, 2.7, 2.3, 1.7, 2.4, 3.2, 2.6, 2.0, 2.6, 2.6, 2.4, 2.4, 2.7, 1.9, 2.3, 1.6, 2.3, 3.6, 3.4, 3.7, 3.5, 3.7, 3.7],
+		"spans": [3.1, 2.5, 1.8, 2.6, 3.6, 3.8, 2.4, 3.0, 3.7, 3.2, 2.5, 3.3, 3.8, 3.6, 2.7, 3.5, 3.6, 3.2, 3.8, 3.8, 3.5, 3.4, 2.9, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8, 3.8], "trees": [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3], "extras": [5, 6, 7, 4, 6, 8],
+		"woods": 0.5,
+		"grass": 0.5,
+		"afloat": 0.35,
+		"border": 0.74,
+		"pictures": ["res://art/terrain/landmarks/war.png", "res://art/terrain/landmarks/war_two.png", "res://art/terrain/battlefield/trench.png", "res://art/terrain/battlefield/boards.png", "res://art/terrain/battlefield/dial_band.png", "res://art/terrain/battlefield/dial_hand.png", "res://art/terrain/battlefield/dial_numerals.png"]
+	}
+}

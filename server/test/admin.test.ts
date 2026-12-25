@@ -36,22 +36,23 @@ describe("운영 대시보드", () => {
 		assert.equal((await buy(jp, "vip")).status, 200);
 		await h.call("GET", "/v1/state", kr2);
 
+		const price = (id: string) => Number(h.data.shop[id].price);
 		const s = await stats("&days=7");
 		const today = s.daily.at(-1);
 		assert.equal(s.daily.length, 7);
 		assert.ok(today.new >= 4 && today.active >= 4, JSON.stringify(today));
-		assert.equal(s.current.revenue, 5500 + 1200 + 19000);
+		assert.equal(s.current.revenue, price("starter") + price("gems_60") + price("vip"));
 		assert.equal(s.current.buyers, 2);
 		assert.equal(s.current.orders, 3);
-		assert.equal(Math.round(s.current.arppu), Math.round((5500 + 1200 + 19000) / 2));
+		assert.equal(Math.round(s.current.arppu), Math.round((price("starter") + price("gems_60") + price("vip")) / 2));
 		assert.deepEqual(s.products.map((p: { item_id: string }) => p.item_id), ["vip", "starter", "gems_60"]);
 		const kr = s.countries.find((c: { country: string }) => c.country === "KR");
-		assert.equal(kr.revenue, 6700); assert.equal(kr.buyers, 1); assert.ok(kr.players >= 2);
+		assert.equal(kr.revenue, price("starter") + price("gems_60")); assert.equal(kr.buyers, 1); assert.ok(kr.players >= 2);
 		assert.ok(s.countries.some((c: { country: string }) => c.country === "unknown"));
 		assert.equal(s.recent[0].item_id, "vip");
 
 		const onlyJp = await stats("&days=7&country=JP");
-		assert.equal(onlyJp.current.revenue, 19000);
+		assert.equal(onlyJp.current.revenue, price("vip"));
 		assert.deepEqual(onlyJp.products.map((p: { item_id: string }) => p.item_id), ["vip"]);
 
 		const real = await h.app.inject({ method: "GET", url: "/v1/admin/stats?days=7", headers: KEY });

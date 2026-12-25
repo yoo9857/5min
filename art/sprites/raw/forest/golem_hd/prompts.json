@@ -1,0 +1,220 @@
+{
+	"_how": "gen_image.py --kind edit --aspect square. 바탕(from)은 golem_boss.png 의 칸을 4배로 키운 것 또는 그 결과. 받은 그림은 초록을 걷고, 돌 색을 원래 칸의 평균 · 대비에 맞추고, 외곽선을 짙은 갈색으로 낮춰 1024×1024 RGBA 로 저장했다.",
+	"restore": "The source is a small game sprite of a mossy stone golem that was enlarged four times, so it is blurry. Repaint THE SAME PICTURE at full resolution, crisp and sharp, as if the original artist had painted it large. This is a restoration, not a redesign: every stone block, every facet edge, every crack, every patch of moss, every glowing cyan rune line, the eyes, the fists, the fingers and the feet stay in EXACTLY the same place with exactly the same shape, size and tilt; the outer silhouette must match the source outline to the pixel. Same warm sandstone colours, same light from the upper left, same dark brown outlines of the same relative thickness (clean, smooth, confident ink lines). Replace blur, jagged edges and compression noise with clean hand-painted stone: smooth planes with soft painterly brushwork, crisp highlights along the facet edges, clear darker creases between the stones, small chips and hairline cracks only where the source hints at them. Runes and eyes are sharp bright cyan with a thin soft glow kept close to the line. Do not add new stones, new runes, new moss, debris, shadows on the ground or any background. Keep the wide empty green margin; do not crop, move, rotate or resize the figure. Square 1:1 image.",
+	"02": {
+		"from": "02f",
+		"prompt": "Edit this picture of a rough sandstone boulder golem. Keep the SAME picture: same framing, same size and position, same silhouette, same body, head, moss, crisp chiselled facets, thin dark outline, colours and light on the flat pure green background. It must stay a heavy, rugged, hand-chiselled ROCK creature - never smooth clay, never rounded cartoon toes or sausage fingers, no thicker outlines. Change ONLY this: the bright front foot at the bottom centre. It stays one solid, rough, chipped stone block with a flat sole, the same outline and the same facets as now, but ONE single dark natural crack-like seam, like the seams between the other boulders, runs down its front third and separates a lower, chunky front rock from the main block. Exactly one seam: no parallel lines, no stripes, no hatching, no toes."
+	},
+	"02f": {
+		"from": "칸 2",
+		"prompt": "restore"
+	},
+	"06": {
+		"from": "칸 6",
+		"prompt": "Edit this picture of a rough sandstone boulder golem. Keep the SAME picture: same framing, same size and position, same silhouette, same body, head, moss, crisp chiselled facets, thin dark outline, colours and light on the flat pure green background. It must stay a heavy, rugged, hand-chiselled ROCK creature - never smooth clay, never rounded cartoon toes or sausage fingers, no thicker outlines. Change ONLY the following details. The golem faces us, so its RIGHT arm is on the picture-left. (1) Picture-left fist (its RIGHT fist, wide cyan chevron): four angular stone finger blocks curled, and one angular THUMB block on the picture-right side of the fist (toward the body), folded over the front. (2) Picture-right fist (its LEFT fist): exactly the mirrored arrangement, the angular THUMB block on the picture-left side of the fist (toward the body), folded over the front. (3) The big lifted foot (picture-right) is its LEFT foot: still one solid rough stone block with the dark sole showing, but asymmetric: the picture-left (inner) half of the front edge is a bigger, longer, squarer plate, and one chiselled groove separates it from a shorter plate that slopes away on the picture-right (outer) side."
+	},
+	"08": {
+		"from": "칸 8",
+		"prompt": "Edit this picture of a rough sandstone boulder golem. Keep the SAME picture: same framing, same size and position, same silhouette, same body, head, moss, crisp chiselled facets, thin dark outline, colours and light on the flat pure green background. It must stay a heavy, rugged, hand-chiselled ROCK creature - never smooth clay, never rounded cartoon toes or sausage fingers, no thicker outlines. Change ONLY the following details. ONLY the bright front foot at the bottom right of the centre changes; it is the golem's LEFT foot seen from the front: still one solid rough stone block with a flat sole and the same height, but asymmetric: the picture-left (inner) half of the front edge is a bigger, longer, squarer plate, and one chiselled groove separates it from a shorter plate that slopes away on the picture-right (outer) side."
+	},
+	"12": {
+		"from": "칸 12",
+		"prompt": "Edit this picture of a rough sandstone boulder golem. Keep the SAME picture: same framing, same size and position, same silhouette, same body, head, moss, thin dark outline, colours and light on the flat pure green background. Both fists keep their ORIGINAL outline, size, tilt and their big, irregular, chipped, angular rocks of different sizes. Never an even row of small fingers, never a mitten, a glove or a paw, never smooth clay. Change ONLY these small details. The golem is seen FROM BEHIND, so its RIGHT arm is on the picture-right. The bold rune is on the wrong arm: (1) On the picture-left forearm ERASE the long cyan line completely and paint plain chipped sandstone there; keep only a very short thin cyan mark at the outer picture-left edge. (2) On the picture-right forearm, below the round elbow rock, paint that same BOLD bright cyan line, mirrored: one wide line with a single slight bend running across the forearm boulder from its upper picture-left side down to its lower picture-right side, as wide and bright as the erased one was. (3) On each fist the one rock at the edge nearest to the body becomes a thick angular THUMB rock: on the picture-left fist at its picture-right edge, on the picture-right fist at its picture-left edge. (4) The big lifted foot with the dark sole stays one rough stone block; add one single chiselled groove in the front edge of the sole, right of the middle."
+	},
+	"14": {
+		"from": "칸 14",
+		"prompt": "Edit this picture of a rough sandstone boulder golem. Keep the SAME picture: same framing, same size and position, same silhouette, same body, head, moss, crisp chiselled facets, thin dark outline, colours and light on the flat pure green background. It must stay a heavy, rugged, hand-chiselled ROCK creature - never smooth clay, never rounded cartoon toes or sausage fingers, no thicker outlines. Change ONLY the following details. The golem is seen FROM BEHIND. ONLY the bright front foot at the bottom right of the centre changes; it is its RIGHT foot seen from behind: still one solid rough stone heel block with a flat sole and the same height, but asymmetric: the picture-right (outer) side bulges out a little with one small chiselled plate, the picture-left (inner) side is straight and upright."
+	},
+	"18": {
+		"from": "칸 18",
+		"prompt": "restore"
+	},
+	"19": {
+		"from": "칸 19",
+		"prompt": "restore"
+	},
+	"20": {
+		"from": "칸 20",
+		"prompt": "restore"
+	},
+	"21": {
+		"from": "칸 21",
+		"prompt": "restore"
+	},
+	"22": {
+		"from": "칸 22",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. The golem is seen FROM BEHIND. Everything stays exactly as it is except the LEFT arm (picture-left, hanging down): ERASE the long bold cyan line on that forearm and paint plain chipped sandstone there, with only a very short thin cyan mark at the outer picture-left edge; and make the one rock at the picture-right edge of that fist a thick angular THUMB rock. The right arm (picture-right) keeps its bold cyan line."
+	},
+	"23": {
+		"from": "칸 23",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. The golem is seen FROM BEHIND. Everything stays exactly as it is except the LEFT arm (picture-left, hanging down): ERASE the long bold cyan line on that forearm and paint plain chipped sandstone there, with only a very short thin cyan mark at the outer picture-left edge; and make the one rock at the picture-right edge of that fist a thick angular THUMB rock. The right arm (picture-right) keeps its bold cyan line."
+	},
+	"body00": {
+		"from": "칸 0 (손을 고친 것: hand00)",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem for a cut-out animation rig. REMOVE BOTH LEGS AND BOTH FEET completely, from the thighs down, and fill that place with the same flat pure green background. Everything else stays EXACTLY as it is, to the pixel: head, eyes, back boulders, shoulders, both arms, both fists, moss, runes, colours, light, thin dark outlines, framing, size and position. Where the thighs used to join, finish the belly naturally: the torso ends in ONE broad, rounded, chipped PELVIS boulder, a little narrower than the belly, with a complete dark outline along its bottom edge, painted in the same shaded warm sandstone as the belly rocks. The pelvis bottom sits just below the hip line, at about 66% of the picture height. Rough rock, never smooth clay. No stumps, no holes, no floating pieces, no shadow on the background. The golem faces right in side view; the pelvis lies under the belly, left of the centre."
+	},
+	"body06": {
+		"from": "06",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem for a cut-out animation rig. REMOVE BOTH LEGS AND BOTH FEET completely, from the thighs down, and fill that place with the same flat pure green background. Everything else stays EXACTLY as it is, to the pixel: head, eyes, back boulders, shoulders, both arms, both fists, moss, runes, colours, light, thin dark outlines, framing, size and position. Where the thighs used to join, finish the belly naturally: the torso ends in ONE broad, rounded, chipped PELVIS boulder, a little narrower than the belly, with a complete dark outline along its bottom edge, painted in the same shaded warm sandstone as the belly rocks. The pelvis bottom sits just below the hip line, at about 66% of the picture height. Rough rock, never smooth clay. No stumps, no holes, no floating pieces, no shadow on the background. The golem faces us; the pelvis is centred under the V-shaped belly rock."
+	},
+	"body12": {
+		"from": "12",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem for a cut-out animation rig. REMOVE BOTH LEGS AND BOTH FEET completely, from the thighs down, and fill that place with the same flat pure green background. Everything else stays EXACTLY as it is, to the pixel: head, eyes, back boulders, shoulders, both arms, both fists, moss, runes, colours, light, thin dark outlines, framing, size and position. Where the thighs used to join, finish the belly naturally: the torso ends in ONE broad, rounded, chipped PELVIS boulder, a little narrower than the belly, with a complete dark outline along its bottom edge, painted in the same shaded warm sandstone as the belly rocks. The pelvis bottom sits just below the hip line, at about 64% of the picture height. Rough rock, never smooth clay. No stumps, no holes, no floating pieces, no shadow on the background. The golem is seen from behind; the pelvis is centred under the back rocks, a broad seat boulder."
+	},
+	"mid18": {
+		"from": "18",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. NEW POSE, the in-between drawing on the way UP: the body and both legs stay almost as they are, leaning back a little less. Only the RIGHT arm (picture-left, the raised one) changes: it is only HALF raised - the elbow points backward to the picture-left at shoulder height and the bent forearm with the fist is held beside and behind the shoulder at chest height, fist pointing down-left, with the wide cyan band visible on the forearm. Nothing is above the head."
+	},
+	"mid19": {
+		"from": "19",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. NEW POSE, the in-between drawing while RECOVERING after the punch: the body is half way back up, more upright than here, head higher; the legs stay where they are, straighter. The RIGHT arm (the near one with the wide cyan band) is pulled half way back: the fist has left the ground and hangs in front of the belly at hip height, smaller than here because it is no longer thrust at us, elbow bent."
+	},
+	"mid20": {
+		"from": "20",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. NEW POSE, the in-between drawing on the way UP: the golem faces us; body and both legs stay almost as they are. Only the RIGHT arm (picture-left, the raised one) changes: it is only HALF raised - the elbow points out to the picture-left at shoulder height, the forearm with the wide cyan band is bent and the closed fist is held in front of the picture-left shoulder at chest height, knuckles toward us. Nothing is above the head."
+	},
+	"mid21": {
+		"from": "21",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. NEW POSE, the in-between drawing while RECOVERING after the punch: the golem faces us and is half way back up, more upright, head higher, legs straighter with the feet in the same place. The RIGHT arm (picture-left, wide cyan band) is pulled half way back: the big fist is no longer thrust at us, so it is smaller, and it hangs in front of the picture-left hip above the knee, elbow bent, knuckles down."
+	},
+	"mid22": {
+		"from": "칸 22",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. The golem is seen FROM BEHIND. NEW POSE, the in-between drawing on the way UP: body and both legs stay as they are. Only the RIGHT arm (picture-right, the raised one) changes: it is only HALF raised - the elbow points out to the picture-right at shoulder height and the bent forearm with the bold cyan line hangs with the fist at chest height beside the body. Nothing is above the head. On the LEFT forearm (picture-left) erase the long bold cyan line and paint plain chipped sandstone. The cyan lightning rune on the big RIGHT shoulder boulder (picture-right) stays clearly visible and unchanged. Both feet stay on exactly the same spots as in the attached picture."
+	},
+	"mid23": {
+		"from": "칸 23",
+		"prompt": "Edit this picture of a rough, hand-chiselled sandstone boulder golem. It must look like the next drawing of the same animation by the same artist: same creature, same boulders, same proportions and size, same moss, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line. Never smooth clay, never a glove-like hand, no extra stones, no debris, no dust, no motion lines. The golem is seen FROM BEHIND. NEW POSE, the in-between drawing while RECOVERING after the punch: it is half way back up, more upright, the round head-side boulders higher, legs straighter with the feet in the same place. The RIGHT arm (picture-right) is pulled half way back and hangs with a bent elbow, the fist at hip height beside the body, one bold cyan line across the forearm. On the LEFT forearm (picture-left) there is no long cyan line, only plain chipped sandstone. The cyan lightning rune on the big RIGHT shoulder boulder (picture-right) stays clearly visible and unchanged. Both feet stay on exactly the same spots as in the attached picture."
+	},
+	"hand00": {
+		"from": "칸 0",
+		"prompt": "Edit this picture of a rough sandstone boulder golem. Keep the SAME picture: same framing, same size and position, same silhouette, same body, head, moss, thin dark outline, colours and light on the flat pure green background. Both fists keep their ORIGINAL outline, size, tilt and their big, irregular, chipped, angular rocks of different sizes. Never an even row of small fingers, never a mitten, a glove or a paw, never smooth clay. Change ONLY these small details. The golem faces right, we see its RIGHT side. (1) Near fist (picture-left, wide cyan chevron), its RIGHT fist: the rocks stay where they are; only the one rock at the picture-right edge of the fist becomes a clearly separate, thick, angular THUMB rock pressed diagonally against the side of the curled finger rocks. (2) Far fist (picture-right), its LEFT fist: the rocks stay where they are; only the rock at the top becomes a clearly separate, thick, angular THUMB rock lying across the curled finger rocks. (3) The dark rear foot stays one rough stone block; add one single chiselled groove near its right end."
+	},
+	"_round2": "공격할 때 오른쪽 어깨의 마름모 룬이 사라지던 것, 뒤에서 왼쪽 어깨 룬이 없던 것을 고쳤다. 앞의 그림을 바탕(from)으로, 서 있는 그림(idle_*)을 룬 본보기로 함께 주었다. 이름 끝 L = 왼쪽으로 걸을 때 쓰는, 가까운 팔이 왼팔인 그림.",
+	"_round2_base": "Edit the FIRST attached picture of a rough, hand-chiselled sandstone boulder golem. The SECOND attached picture is the same golem standing still: use it as the design sheet for the runes, the moss and the size of the shoulder boulder. The result must look like the same drawing of the same animation by the same artist: same creature, same pose, same boulders, same proportions, same thin dark outlines, same crisp chipped facets, same colours and light, same flat pure green background, feet on the same ground line and on exactly the same spots. Never smooth clay, no extra stones, no debris, no dust, no motion lines. ",
+	"18_runes": {
+		"from": [
+			"18",
+			"idle_side"
+		],
+		"prompt": "The RIGHT shoulder boulder must carry the same two glowing cyan runes as on the design sheet: the closed DIAMOND (a square standing on its corner with a small stone in the middle) on the front face of the boulder, and above and behind it the short bent lightning line, with a patch of olive moss on top. Make that shoulder boulder clearly bigger and more angular, as heavy as on the design sheet. The raised right arm, its cyan line, the fist, the head, the chest spiral, the left fist and both legs stay exactly as they are."
+	},
+	"mid18_runes": {
+		"from": [
+			"mid18",
+			"idle_side"
+		],
+		"prompt": "The RIGHT shoulder boulder must carry the same two glowing cyan runes as on the design sheet: the closed DIAMOND (a square standing on its corner with a small stone in the middle) on the front face of the boulder, and above and behind it the short bent lightning line, with a patch of olive moss on top. Make that shoulder boulder clearly bigger and more angular, as heavy as on the design sheet. The half-raised right arm (picture-left) with its wide cyan band, the fist, the head, the chest spiral, the left fist and both legs stay exactly as they are."
+	},
+	"19_runes": {
+		"from": [
+			"19",
+			"idle_side"
+		],
+		"prompt": "The RIGHT shoulder boulder must carry the same two glowing cyan runes as on the design sheet: the closed DIAMOND (a square standing on its corner with a small stone in the middle) on the front face of the boulder, and above and behind it the short bent lightning line, with a patch of olive moss on top. Make that shoulder boulder clearly bigger and more angular, as heavy as on the design sheet. Here the right shoulder boulder is the round one just left of the head that now shows only a lightning line. The huge punching right forearm with its cyan band, the big fist, the head, the far left arm at the picture-left and both legs stay exactly as they are. Remove the pale smudge in the moss on the back boulder."
+	},
+	"mid19_runes": {
+		"from": [
+			"mid19",
+			"idle_side"
+		],
+		"prompt": "The RIGHT shoulder boulder must carry the same two glowing cyan runes as on the design sheet: the closed DIAMOND (a square standing on its corner with a small stone in the middle) on the front face of the boulder, and above and behind it the short bent lightning line, with a patch of olive moss on top. Make that shoulder boulder clearly bigger and more angular, as heavy as on the design sheet. Here the right shoulder boulder is the round one just left of the head that now shows only a lightning line. The right forearm with its cyan band, the fist, the head, the far left arm at the picture-left and both legs stay exactly as they are. Remove the blurred smudge in the moss on the back boulder and paint clean chipped stone with moss there."
+	},
+	"20_runes": {
+		"from": [
+			"20",
+			"idle_down"
+		],
+		"prompt": "The golem is seen from the FRONT, so its right arm is at picture-left. The right shoulder boulder, the one between the raised upper arm and the head, must be visible and angular and carry the closed cyan DIAMOND rune (a square standing on its corner with a small stone in the middle) and a little olive moss, as on the design sheet. The raised right fist and forearm, the head, the eyes, the chest spiral, the left arm at picture-right and both legs stay exactly as they are."
+	},
+	"mid20_runes": {
+		"from": [
+			"mid20",
+			"idle_down"
+		],
+		"prompt": "The golem is seen from the FRONT, so its right arm is at picture-left. The right shoulder boulder, where the half-raised arm joins the body beside the head, must be a big angular boulder that carries the closed cyan DIAMOND rune (a square standing on its corner with a small stone in the middle) and olive moss on top, as on the design sheet. The bent right forearm with its fist, the head, the eyes, the chest spiral, the left arm at picture-right and both legs stay exactly as they are."
+	},
+	"21_runes": {
+		"from": [
+			"21",
+			"idle_down"
+		],
+		"prompt": "The golem is seen from the FRONT, so its right arm is at picture-left. On the right shoulder boulder (picture-left, the topmost boulder of the punching arm) ERASE the curved cyan band and paint instead the two runes of the design sheet: the closed cyan DIAMOND (a square standing on its corner with a small stone in the middle) on its front face and the short bent lightning line at its outer picture-left side, with olive moss on top. The forearm with its cyan band, the big fist, the head, the eyes, the chest spiral, the left arm at picture-right and both legs stay exactly as they are."
+	},
+	"mid21_runes": {
+		"from": [
+			"mid21",
+			"idle_down"
+		],
+		"prompt": "The golem is seen from the FRONT, so its right arm is at picture-left. On the right shoulder boulder (picture-left) ERASE the curved cyan band and paint instead the two runes of the design sheet: the closed cyan DIAMOND (a square standing on its corner with a small stone in the middle) on its front face and the short bent lightning line at its outer picture-left side, with olive moss on top. Make that shoulder boulder clearly bigger and more angular, as heavy as on the design sheet, and the right forearm a little thicker. The head, the eyes, the chest spiral, the left arm at picture-right and both legs stay exactly as they are."
+	},
+	"22_runes": {
+		"from": [
+			"22",
+			"idle_up"
+		],
+		"prompt": "The golem is seen FROM BEHIND, so its left arm is at picture-left. On the LEFT shoulder boulder (picture-left, the upper one of that arm) ADD the thin bent cyan lightning line that this shoulder has on the design sheet, near its outer picture-left edge, same size and same thickness as on the design sheet. The raised right arm at picture-right, its cyan runes, the back boulders, the moss and both legs stay exactly as they are."
+	},
+	"mid22_runes": {
+		"from": [
+			"mid22",
+			"idle_up"
+		],
+		"prompt": "The golem is seen FROM BEHIND, so its left arm is at picture-left. On the LEFT shoulder boulder (picture-left, the upper one of that arm) ADD the thin bent cyan lightning line that this shoulder has on the design sheet, near its outer picture-left edge, same size and same thickness as on the design sheet. Everything else stays exactly as it is."
+	},
+	"23_runes": {
+		"from": [
+			"23",
+			"idle_up"
+		],
+		"prompt": "The golem is seen FROM BEHIND, so its left arm is at picture-left and its right arm at picture-right. 1) On the RIGHT shoulder boulder (picture-right) ERASE the three-armed Y rune and paint the single bent cyan lightning line of the design sheet instead (one line with two bends, no branch). 2) On the LEFT shoulder boulder (picture-left, the upper one of that arm) ADD the thin bent cyan lightning line that this shoulder has on the design sheet, near its outer picture-left edge. 3) On the right forearm the cyan mark becomes the same single bold cyan line across the forearm as on the design sheet. Everything else stays exactly as it is."
+	},
+	"mid23_runes": {
+		"from": [
+			"mid23",
+			"idle_up"
+		],
+		"prompt": "The golem is seen FROM BEHIND, so its left arm is at picture-left and its right arm at picture-right. 1) On the RIGHT shoulder boulder (picture-right) ERASE the three-armed Y rune and paint the single bent cyan lightning line of the design sheet instead (one line with two bends, no branch). 2) On the LEFT shoulder boulder (picture-left, the upper one of that arm) ADD the thin bent cyan lightning line that this shoulder has on the design sheet, near its outer picture-left edge. Everything else stays exactly as it is."
+	},
+	"body06_runes": {
+		"from": [
+			"body06",
+			"src_body06"
+		],
+		"prompt": "The golem is cut off at the pelvis on purpose; do not add legs. Repair three small painting mistakes and change nothing else: 1) at picture-right between the chest and the left arm there is a tiny stray cyan chip: ERASE it and paint shaded sandstone. 2) just below it, between the belly and the left hand, there is a black hole: paint a shaded sandstone rock there with the same soft dark crease as its neighbours. 3) the cyan band around the left wrist (picture-right) is broken into grey and cyan pieces: make it one clean, continuous glowing cyan line like the line on the other forearm, but thinner."
+	},
+	"body00L": {
+		"from": [
+			"body00",
+			"idle_down"
+		],
+		"prompt": "The golem is cut off at the pelvis on purpose; do not add legs. This becomes the picture of the golem's OTHER side, so the near arm is now its LEFT arm. The second attached picture shows the golem from the front: its left arm is the one at picture-right, and it has NO diamond. Change only the cyan runes on the near arm: 1) on the big near shoulder boulder ERASE the closed diamond and the short line completely and paint plain chipped sandstone there, then paint ONE single bent cyan lightning line (three straight strokes, two bends, no branch) down the middle of that shoulder boulder, same thickness and glow as the old rune; keep the moss on top. 2) on the near forearm ERASE the wide bent cyan line and paint plain chipped sandstone there, then paint ONE thin straight cyan band that runs once around the wrist just behind the fist, half as thick as the old line. Every stone, the fist, the head, the eyes, the chest rune, the far arm, the moss and the outline stay exactly as they are."
+	},
+	"18L": {
+		"from": [
+			"up18",
+			"idle_down"
+		],
+		"prompt": "This becomes the picture of the golem's OTHER side, so the near arm is now its LEFT arm. The second attached picture shows the golem from the front: its left arm is the one at picture-right, and it has NO diamond. Change only the cyan runes on the near arm: 1) on the big near shoulder boulder ERASE the closed diamond and the short line completely and paint plain chipped sandstone there, then paint ONE single bent cyan lightning line (three straight strokes, two bends, no branch) down the middle of that shoulder boulder, same thickness and glow as the old rune; keep the moss on top. 2) on the near forearm (raised beside the head) the thin cyan line at the outer picture-left edge stays, but much thinner and shorter. Every stone, the fist, the head, the eyes, the chest rune, the far arm, the moss and the outline stay exactly as they are."
+	},
+	"mid18L": {
+		"from": [
+			"mid18",
+			"idle_down"
+		],
+		"prompt": "This becomes the picture of the golem's OTHER side, so the near arm is now its LEFT arm. The second attached picture shows the golem from the front: its left arm is the one at picture-right, and it has NO diamond. Change only the cyan runes on the near arm: 1) on the big near shoulder boulder ERASE the closed diamond and the short line completely and paint plain chipped sandstone there, then paint ONE single bent cyan lightning line (three straight strokes, two bends, no branch) down the middle of that shoulder boulder, same thickness and glow as the old rune; keep the moss on top. 2) on the near forearm ERASE the wide bent cyan line and paint plain chipped sandstone there, then paint ONE thin straight cyan band that runs once around the wrist just behind the fist, half as thick as the old line. Every stone, the fist, the head, the eyes, the chest rune, the far arm, the moss and the outline stay exactly as they are."
+	},
+	"19L": {
+		"from": [
+			"hit19",
+			"idle_down"
+		],
+		"prompt": "This becomes the picture of the golem's OTHER side, so the near arm is now its LEFT arm. The second attached picture shows the golem from the front: its left arm is the one at picture-right, and it has NO diamond. Change only the cyan runes on the near arm: 1) on the big near shoulder boulder ERASE the closed diamond and the short line completely and paint plain chipped sandstone there, then paint ONE single bent cyan lightning line (three straight strokes, two bends, no branch) down the middle of that shoulder boulder, same thickness and glow as the old rune; keep the moss on top. 2) on the near forearm ERASE the wide bent cyan line and paint plain chipped sandstone there, then paint ONE thin straight cyan band that runs once around the wrist just behind the fist, half as thick as the old line. Every stone, the fist, the head, the eyes, the chest rune, the far arm, the moss and the outline stay exactly as they are."
+	},
+	"mid19L": {
+		"from": [
+			"back19",
+			"idle_down"
+		],
+		"prompt": "This becomes the picture of the golem's OTHER side, so the near arm is now its LEFT arm. The second attached picture shows the golem from the front: its left arm is the one at picture-right, and it has NO diamond. Change only the cyan runes on the near arm: 1) on the big near shoulder boulder ERASE the closed diamond and the short line completely and paint plain chipped sandstone there, then paint ONE single bent cyan lightning line (three straight strokes, two bends, no branch) down the middle of that shoulder boulder, same thickness and glow as the old rune; keep the moss on top. 2) on the near forearm ERASE the wide bent cyan line and paint plain chipped sandstone there, then paint ONE thin straight cyan band that runs once around the wrist just behind the fist, half as thick as the old line. Every stone, the fist, the head, the eyes, the chest rune, the far arm, the moss and the outline stay exactly as they are."
+	}
+}

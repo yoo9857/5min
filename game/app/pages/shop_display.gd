@@ -8,6 +8,8 @@ const INK := Color("070c20")
 const LIGHT := Color("fff3bf")
 const Trim := preload("res://game/ui/side_trim.gd")
 
+## 막대("rail")를 나누는 칸 수
+var parts := 4
 var _id := ""
 var _tint: Color
 
@@ -36,10 +38,12 @@ func _draw() -> void:
 			_panel(area, 14, Color("d7a864"), Color("704628"))
 			_panel(area.grow(-2), 13, Color("1f3456"), INK)
 			_panel(area.grow(-5), 11, Color("172441"), Color("0b1226"))
-			for index: int in range(1, 4):
-				var mid := Vector2(w * index * 0.25, h * 0.5)
-				draw_line(mid - Vector2(0, 20), mid + Vector2(0, 20), Color("97734888"), 1.5)
-				Trim.stone(self, mid, Vector2(4, 7), Color("b79262"))
+			var upright := h > w
+			for index: int in range(1, parts):
+				var mid := size * (Vector2(0.5, float(index) / parts) if upright else Vector2(float(index) / parts, 0.5))
+				var reach := Vector2(38, 0) if upright else Vector2(0, 20)
+				draw_line(mid - reach, mid + reach, Color("97734888"), 1.5)
+				Trim.stone(self, mid, Vector2(7, 4) if upright else Vector2(4, 7), Color("b79262"))
 		"active":
 			var area := Rect2(Vector2.ZERO, size)
 			_panel(area, 12, Color("fff4ba"), Color("ba7627"))
@@ -52,6 +56,9 @@ func _draw() -> void:
 			var edge := Color("526899")
 			_panel(Rect2(Vector2.ZERO, size), 13, edge, edge.darkened(0.5))
 			_panel(Rect2(Vector2.ONE, size - Vector2.ONE * 2), 12, Color("1d3457"), INK)
+			if h > 130:
+				_light(Vector2(w * 0.22, center.y), Vector2(w * 0.52, h), Color("e089395c"))
+				return
 			_light(Vector2(89, center.y), Vector2(175, h), Color("e089395c"))
 			var notch := Vector2(w - 276, center.y)
 			for k: int in 2:

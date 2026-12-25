@@ -81,7 +81,7 @@ func _capture(battle: Battle, gate: String, monster: String) -> void:
 	await get_tree().process_frame
 	var alive := spawner.alive_count()
 	_spawn_gate = ""
-	spawner._spawn_one(monster, 0.0, gate)
+	spawner.call_one({ "monster": monster }, 0.0, gate)
 	if _spawn_gate != gate or spawner.alive_count() != alive + 1:
 		_problems.append(prefix + ": 소환 실패")
 		return

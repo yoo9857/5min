@@ -1,0 +1,10 @@
+{
+ "name": "props_relic",
+ "frame_w": 300,
+ "frame_h": 308,
+ "frame_count": 12,
+ "sheet": "props_relic_sheet.png",
+ "cols": 6,
+ "rows": 2,
+ "pivot": "bottom_center"
+}

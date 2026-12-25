@@ -47,7 +47,7 @@ func _ready() -> void:
 		_view = GachaReveal.new()
 		_screen.add_child(_view)
 		_view.play("character", _picks("character", lead))
-		print("legend ", _view._reveal_at[7] + 0.55, " / result ", _view.length() + 0.55)
+		print("legend ", _view.plan.reveal_at[7] + 0.55, " / result ", _view.length() + 0.55)
 		set_process(true)
 		return
 	var folder := args[0] if not args.is_empty() and args[0].is_valid_filename() else "gallery"
@@ -267,21 +267,21 @@ func _check_icon_clearance(index: int, gap: float) -> void:
 
 
 func _sequence(pool: String) -> void:
-	await _seek("deal", _view._deal_start() + 0.48)
-	await _seek("flip", _view._reveal_at[0] + 0.11)
+	await _seek("deal", _view.plan.deal_at + 0.48)
+	await _seek("flip", _view.plan.reveal_at[0] + 0.11)
 	_check_marks(0)
 	if pool == "part":
-		await _seek("epic", _view._reveal_at[2] + 0.86)
+		await _seek("epic", _view.plan.reveal_at[2] + _view.plan.teases[2] + 0.86)
 		return
 	var i := 7 if pool == "character" else 4
-	var at := _view._reveal_at[i]
+	var at := _view.plan.reveal_at[i] + _view.plan.teases[i]
 	await _seek("seal", at - 0.43)
 	_check(_view.seal_index() == i and _view.flipped_count() == i, "seal")
 	await _seek("focus", at - 0.053)
 	for ms: int in [24, 90, 165, 300, 490, 680, 845, 1040, 1520]:
 		await _seek("cut_%04d" % ms, at + ms * 0.001)
 		_check(_view.cutin_index() == i, "spotlight")
-	var end := at + _view._cuts[i]
+	var end := _view.plan.reveal_at[i] + _view.plan.cuts[i]
 	await _seek("return", end - 0.19)
 	await _seek("touchdown", end + 0.085)
 	await _seek("settle", _view.length() + 0.12)

@@ -26,6 +26,12 @@ static func reward(book: Dictionary, day: String, rules: Dictionary) -> int:
 	return first + (0 if claimed else int(rules.get("daily_coins", 100)))
 
 
+## 오늘 남은 재화 받을 승리 수 (이길 때마다 rules.clear_reward, 하루 clears_per_day 번까지)
+static func clears_left(book: Dictionary, day: String, rules: Dictionary) -> int:
+	var clears: Dictionary = book.get("clears", {}) if book.get("clears") is Dictionary else {}
+	return maxi(0, int(rules.get("clears_per_day", 0)) - int(clears.get(day, 0)))
+
+
 static func report(victory: bool, summary: Dictionary) -> Dictionary:
 	var body := { "battle_id": str(summary.get("raid_battle_id", "")), "victory": victory,
 			"elapsed_ms": roundi(float(summary.get("survived_sec", -1.0)) * 1000.0) }
@@ -45,11 +51,12 @@ static func valid(b: Dictionary, rules: Dictionary) -> bool:
 	if b.has("reward") or b.has("coins") or b.has("first_clear") or (b.has("rules_version") and b["rules_version"] != rules["rules_version"]):
 		return false
 	var cycle := roundi(float(rules["cycle_sec"]) * 1000.0)
+	var most := roundi(float(rules["duration_sec"]) / float(rules["cycle_sec"]))
 	var echo := roundi(float(rules["echo_sec"]) * 1000.0)
 	var activate := roundi(float(rules["activate_sec"]) * 1000.0)
 	var hold := roundi(float(rules["hold_sec"]) * 1000.0)
 	var lock := roundi(float(rules["lock_sec"]) * 1000.0)
-	if not _number(b.get("elapsed_ms"), 0, cycle * 10) or int(b["elapsed_ms"]) != b["elapsed_ms"]:
+	if not _number(b.get("elapsed_ms"), 0, cycle * most) or int(b["elapsed_ms"]) != b["elapsed_ms"]:
 		return false
 	var ms := int(b["elapsed_ms"])
 	if not _number(b.get("circle_ratio"), 0, 1) or not _number(b.get("hero_ratio"), 0, 1):
@@ -58,7 +65,7 @@ static func valid(b: Dictionary, rules: Dictionary) -> bool:
 		return false
 	var rounds: Array = b["rounds"]
 	var boundary := rounds.size() * cycle
-	if rounds.size() > 10 or b.get("attempts") != rounds.size() or ms < boundary - cycle + echo or ms > boundary + echo:
+	if rounds.size() > most or b.get("attempts") != rounds.size() or ms < boundary - cycle + echo or ms > boundary + echo:
 		return false
 	var counts: Array[int] = []
 	for group: Array in rules["waves"]:
@@ -96,7 +103,7 @@ static func valid(b: Dictionary, rules: Dictionary) -> bool:
 		if last_broken:
 			broken += 1
 			damaged = false
-		if i + 1 < rounds.size() and (broken >= 3 or 3 - broken > 9 - i):
+		if i + 1 < rounds.size() and (broken >= 3 or 3 - broken > most - 1 - i):
 			return false
 	var same_round := ms <= boundary
 	if not same_round:
@@ -119,9 +126,9 @@ static func valid(b: Dictionary, rules: Dictionary) -> bool:
 	if broken == 3 and (not last_broken or not same_round or ms < cycle * 2 + echo):
 		return false
 	var victory := float(b["circle_ratio"]) > 0 and float(b["hero_ratio"]) > 0 and broken == 3
-	var exhausted := 3 - broken > 10 - rounds.size() and (not last_success or ms >= boundary)
+	var exhausted := 3 - broken > most - rounds.size() and (not last_success or ms >= boundary)
 	var outcome := "exhausted" if exhausted else "quit"
-	if ms == cycle * 10:
+	if ms == cycle * most:
 		outcome = "timeout"
 	if victory:
 		outcome = "victory"
@@ -140,9 +147,16 @@ static func settle(book: Dictionary, run: Dictionary, b: Dictionary) -> Dictiona
 	entry["plays"] = int(entry.get("plays", 0)) + 1
 	entry["kills"] = int(entry.get("kills", 0)) + int(b["kills"])
 	var day := str(run["start_day"])
-	var receipt := { "error": "", "battle_id": run["battle_id"], "reward": 0, "new_record": false, "start_day": day, "rules_version": version }
+	var receipt := { "error": "", "battle_id": run["battle_id"], "reward": 0, "claws": 0, "scales": 0, "gems": 0, "new_record": false, "start_day": day, "rules_version": version }
 	if bool(b["victory"]):
 		receipt["reward"] = reward(book, day, rules)
+		if clears_left(book, day, rules) > 0:
+			var clears: Dictionary = book.get_or_add("clears", {})
+			var before := int(clears.get(day, 0))
+			clears.clear()
+			clears[day] = before + 1
+			for key: String in rules.get("clear_reward", {}):
+				receipt[key] = int(rules["clear_reward"][key])
 		book["first_won"] = true
 		book["daily_day"] = day
 		var days: Array = book.get_or_add("days", [])

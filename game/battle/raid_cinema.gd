@@ -196,7 +196,7 @@ func _frame(delta: float) -> void:
 	var roar := 0.0
 	if landing:
 		roar = smoothstep(float(_cuts.r_start), float(_cuts.r_start) + 0.10, td) * (1.0 - smoothstep(float(_cuts.r_end) - 0.05, float(_cuts.r_end) + 0.2, td))
-	var flash := frozen and (scene - hit < FLASH_SEC or not _flashed)
+	var flash := frozen and not Calm.on() and (scene - hit < FLASH_SEC or not _flashed)
 	_pose(td, landing, frozen, flash)
 	_dragon.advance(0.0 if frozen else delta)
 	var scale := grown

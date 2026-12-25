@@ -66,6 +66,10 @@ const FOLLOW_SPEED := 7.0
 const FOLLOW_SEC := 1.2
 
 var chapter_open := true
+## 넓은 지도에서 깃발 · 발자국 · 용사를 함께 키우는 배율 (battle_layout)
+var _grow := 1.0
+## 틀이 지도보다 길면 지도를 키워 틀을 채운다 (가로 화면)
+var _cover := false
 ## 이 지도를 담은 넘김 틀 (BattlePage 가 준다)
 var scroll: ScrollContainer
 var _ids: Array[String] = []
@@ -77,6 +81,10 @@ var _winter_stops: Texture2D
 var _map_rect := Rect2()
 var _buttons: Dictionary = {}
 var _hero: HeroPreview
+## 지도 그림 · 어둠 · 발자국: 움직이지 않는 겹이라 따로 두고, 보이는 모양(_ground_look)이 바뀔 때만 다시 그린다. 깃발 · 눈 · 연출은 이 위에 매 프레임
+var _ground: Control
+var _ground_seen: Array = []
+var _plates: Dictionary[int, StyleBoxFlat] = {}
 var _t := 0.0
 var _cele: Dictionary = {}
 var _cele_step := -1
@@ -95,18 +103,39 @@ var _travel_speed := HERO_SPEED
 func _ready() -> void:
 	clip_contents = true
 	_look = GameDB.bal("story.map", {})
+	_ground = Control.new()
+	_ground.show_behind_parent = true
+	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ground.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ground.draw.connect(_draw_ground)
+	add_child(_ground)
 	_hero = HeroPreview.new()
+	_hero.z_index = -WingLight2D.BEHIND
 	_hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hero.size = Vector2(_px("hero"), _px("hero"))
+	_size_hero()
 	add_child(_hero)
 	if scroll != null:
 		scroll.scroll_started.connect(_let_go)
+		scroll.resized.connect(_place)
 	resized.connect(_place)
 
 
 ## 표시 크기 · 간격 (balance.json story.map)
 func _px(key: String) -> float:
-	return float(_look.get(key, 0.0))
+	return float(_look.get(key, 0.0)) * _grow
+
+
+func _size_hero() -> void:
+	_hero.size = Vector2.ONE * _px("hero") * (PASS_HERO if _snow else 1.0)
+
+
+func enlarge(times: float, cover: bool) -> void:
+	if is_equal_approx(_grow, times) and cover == _cover:
+		return
+	_grow = times
+	_cover = cover
+	_size_hero()
+	_place()
 
 
 ## 그 챕터의 스테이지들을 지도에 놓는다. open 이 아니면 어둡게 + 가운데 안내 글(message)
@@ -115,7 +144,7 @@ func show_chapter(ids: Array[String], art: Texture2D, open: bool, message: Strin
 	_snow = snow
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if snow else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	_winter_stops = PassArt.texture(PassArt.FROZEN) if snow and open else null
-	_hero.size = Vector2.ONE * _px("hero") * (PASS_HERO if _snow else 1.0)
+	_size_hero()
 	_trails = trails if trails.size() == ids.size() - 1 else []
 	_hero_at = -1.0
 	_art = art
@@ -258,6 +287,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _place() -> void:
 	var width := size.x * (PASS_ZOOM if _snow else 1.0)
+	if _cover and scroll != null:
+		width = maxf(width, scroll.size.y / MAP_ASPECT)
 	custom_minimum_size.y = width * MAP_ASPECT
 	_map_rect = Rect2((size.x - width) * 0.5, 0, width, size.y)
 	for i: int in _ids.size():
@@ -282,6 +313,7 @@ func _process(delta: float) -> void:
 		if float(_cele["t"]) >= _phase_end(4):
 			finish_celebration()
 	_place_hero(delta)
+	_refresh_ground()
 	if scroll != null and (_follow_t > 0.0 or not _cele.is_empty()):
 		_follow_t = maxf(0.0, _follow_t - delta)
 		scroll.scroll_vertical = int(lerpf(float(scroll.scroll_vertical), follow_target(), minf(1.0, FOLLOW_SPEED * delta)))
@@ -322,11 +354,6 @@ func _build_paths() -> void:
 		for s: int in range(1, pts.size()):
 			total += pts[s - 1].distance_to(pts[s])
 		_paths.append({ "pts": pts, "total": total })
-
-
-## 두 스테이지 사이 길 위의 점 (k 0~1, 걸은 거리 비율)
-func trail_point(index: int, k: float) -> Vector2:
-	return _along(index, k)["at"]
 
 
 ## 길 위 k 지점의 자리와 진행 방향 { at, dir }
@@ -402,11 +429,32 @@ func _place_hero(delta: float) -> void:
 	_hero.position = (spot["at"] as Vector2) + aside + Vector2(-_hero.size.x * 0.5, -_hero.size.y + lift)
 
 
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
+func _refresh_ground() -> void:
+	var now := _ground_look()
+	if now != _ground_seen:
+		_ground_seen = now
+		_ground.queue_redraw()
+
+
+## 바닥 겹의 모양을 정하는 모든 것: 그림 · 자리 · 구간마다 걸은 비율
+func _ground_look() -> Array:
+	var look: Array = [_art, _map_rect, size, chapter_open, _snow, _grow, _ids]
+	for i: int in range(_ids.size() - 1):
+		look.append(trail_fill(i))
+	return look
+
+
+func _draw_ground() -> void:
+	_ground.draw_rect(Rect2(Vector2.ZERO, size), SHADE)
 	if _art != null:
-		draw_texture_rect(_art, _map_rect, false, Color.WHITE if chapter_open else LOCKED_TINT)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, _px("art_dim") if chapter_open else ART_DIM_LOCKED))
+		_ground.draw_texture_rect(_art, _map_rect, false, Color.WHITE if chapter_open else LOCKED_TINT)
+	_ground.draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, float(_look.get("art_dim", 0.0)) if chapter_open else ART_DIM_LOCKED))
+	if chapter_open:
+		for i: int in range(_ids.size() - 1):
+			_draw_trail(i)
+
+
+func _draw() -> void:
 	if not chapter_open or _ids.is_empty():
 		var font := get_theme_default_font()
 		var width := font.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.HEADING_SIZE).x
@@ -416,8 +464,6 @@ func _draw() -> void:
 		draw_string_outline(font, at, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, SHADE)
 		draw_string(font, at, _message, HORIZONTAL_ALIGNMENT_LEFT, -1, px, UiTheme.TEXT)
 		return
-	for i: int in range(_ids.size() - 1):
-		_draw_trail(i)
 	for i: int in _ids.size():
 		_draw_flag(i)
 	if _snow:
@@ -458,16 +504,16 @@ func _draw_trail(index: int) -> void:
 		var side := foot * (1.0 + FOOT_POP * fresh)
 		var art := done if walked else todo
 		if art != null:
-			draw_set_transform(Vector2(step["at"]) + FOOT_SHADOW, float(step["turn"]))
-			draw_texture_rect(art, Rect2(Vector2(-side, -side) * 0.56, Vector2(side, side) * 1.12), false, Color(0, 0, 0, 0.55))
-			draw_set_transform(step["at"], float(step["turn"]))
+			_ground.draw_set_transform(Vector2(step["at"]) + FOOT_SHADOW, float(step["turn"]))
+			_ground.draw_texture_rect(art, Rect2(Vector2(-side, -side) * 0.56, Vector2(side, side) * 1.12), false, Color(0, 0, 0, 0.55))
+			_ground.draw_set_transform(step["at"], float(step["turn"]))
 			var tint := Color("b4eeff") if _snow and not walked else Color.WHITE
-			draw_texture_rect(art, Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side)), false, tint)
+			_ground.draw_texture_rect(art, Rect2(Vector2(-side, -side) * 0.5, Vector2(side, side)), false, tint)
 		else:
-			draw_set_transform(step["at"], float(step["turn"]), Vector2(0.55, 1.0))
-			draw_circle(Vector2.ZERO, side * 0.5, RIM)
-			draw_circle(Vector2.ZERO, side * 0.5 - 2.0, FOOT_DONE if walked else FOOT_TODO)
-	draw_set_transform(Vector2.ZERO)
+			_ground.draw_set_transform(step["at"], float(step["turn"]), Vector2(0.55, 1.0))
+			_ground.draw_circle(Vector2.ZERO, side * 0.5, RIM)
+			_ground.draw_circle(Vector2.ZERO, side * 0.5 - 2.0, FOOT_DONE if walked else FOOT_TODO)
+	_ground.draw_set_transform(Vector2.ZERO)
 
 
 ## 깃발 하나: 땅 그림자 · (고른 것이면) 빛 고리 · 깃발 · 번호 · 별
@@ -475,7 +521,7 @@ func _draw_flag(index: int) -> void:
 	var id := _ids[index]
 	var base := node_at(index)
 	var state := state_of(id)
-	var boss := bool((GameDB.stages[id] as Dictionary).get("boss", false))
+	var boss := GameDB.has_boss(id)
 	var picked := id == _selected
 	var pulse := 0.5 - 0.5 * cos(TAU * _t / PULSE_SEC)
 	var side := flag_size(id) * (1.0 + (PULSE_GROW * pulse if picked else 0.0))
@@ -529,12 +575,7 @@ func _draw_plaque(base: Vector2, id: String, state: String, picked: bool) -> voi
 	var code := GameDB.stage_code(id)
 	var text := font.get_string_size(code, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var plate := Rect2(base + Vector2(-text.x * 0.5 - PLAQUE_PAD, 5.0), Vector2(text.x + PLAQUE_PAD * 2.0, font_size + 4.0))
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(SHADE, 0.82)
-	box.border_color = GLOW if picked else (PLAQUE_EDGE if state != "locked" else Color(PLAQUE_EDGE, 0.35))
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(int(plate.size.y * 0.5))
-	draw_style_box(box, plate)
+	draw_style_box(_plate(GLOW if picked else (PLAQUE_EDGE if state != "locked" else Color(PLAQUE_EDGE, 0.35)), int(plate.size.y * 0.5)), plate)
 	draw_string(font, plate.position + Vector2(PLAQUE_PAD, font_size * 0.86), code, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
 			UiTheme.TEXT if state != "locked" else UiTheme.TEXT_DIM)
 	var stars := shown_stars(id)
@@ -552,6 +593,19 @@ func _draw_plaque(base: Vector2, id: String, state: String, picked: bool) -> voi
 		draw_colored_polygon(shape, UiTheme.GOLD if s < stars else StarRow.EMPTY)
 		shape.append(shape[0])
 		draw_polyline(shape, StarRow.EDGE, 1.5, true)
+
+
+## 명패 판: 테 색 · 둥글기마다 하나를 만들어 다시 쓴다
+func _plate(edge: Color, radius: int) -> StyleBoxFlat:
+	var key := hash([edge, radius])
+	if not _plates.has(key):
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(SHADE, 0.82)
+		box.border_color = edge
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(radius)
+		_plates[key] = box
+	return _plates[key]
 
 
 ## 그림이 없을 때의 깃발: 깃대 + 세모 깃 (상태 색, 보스는 검붉게)

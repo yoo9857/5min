@@ -16,8 +16,11 @@ const OVERLAY_LAYER := 100
 const OVERLAY_COLOR := Color(0.04, 0.03, 0.1)
 const PROGRESS_SHOW_DELAY := 0.15
 const LoadingView := preload("res://core/loading_view.gd")
+const Background := preload("res://core/background.gd")
 
 var busy := false
+## 덮는 연출이 도는 동안 이미 읽기 시작했다 (_load 가 한 번 쓰고 끈다)
+var _ahead := false
 var current_path := ""
 ## 지금 장면에 들어올 때 받은 params (set_param 으로 갱신 가능). 같은 장면에 다시 들어갈 때(개발용 자동 갱신 등) 그대로 쓴다.
 var current_params: Dictionary = {}
@@ -81,6 +84,14 @@ func _ready() -> void:
 	_overlay.add_child(_status)
 
 
+## 게임이 꺼질 때 자동 로드가 사라지기 전에 온다: 뒤에서 읽던 장면 · 그림을 마무리하고 나간다 (Background 머리말).
+## 로딩 첫머리면 2초쯤 걸리므로 PC 에서는 창을 먼저 내린다 (닫기를 눌렀는데 멈춘 창이 남아 보이지 않게)
+func _exit_tree() -> void:
+	if OS.has_feature("pc") and Background.waiting():
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	Background.settle()
+
+
 ## 게임이 부팅 때 한 번 정한다: 실패하면 돌아갈 곳, 페이드·최소 로딩 시간, 팁, 화면 테마
 ## PC: F11 · Alt+Enter = 전체 화면 ↔ 창 (어느 장면에서나)
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -129,6 +140,7 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_status.visible = false
 	_screen_min = min_loading_sec
+	_ahead = ResourceLoader.exists(path) and Background.read(path, "PackedScene", true) == OK
 	if is_instance_valid(_view):
 		_view.load_ratio = 0.0
 		_view.mounted = false
@@ -206,10 +218,10 @@ func _load_and_swap(path: String, params: Dictionary) -> bool:
 	if is_instance_valid(_view):
 		var prepare := _view.prepare(scene)
 		if prepare.is_valid():
-			var job := WorkerThreadPool.add_task(prepare)
+			var job := Background.run(prepare)
 			while not WorkerThreadPool.is_task_completed(job):
 				await get_tree().process_frame
-			WorkerThreadPool.wait_for_task_completion(job)
+			Background.join(job)
 	var lead := _view.mount_lead if is_instance_valid(_view) else 0.0
 	var wait := _screen_min - lead - (Time.get_ticks_msec() - started) / 1000.0
 	if wait > 0.0:
@@ -236,7 +248,8 @@ func _load(path: String) -> PackedScene:
 	if not ResourceLoader.exists(path):
 		last_error = "장면 파일 없음: %s" % path
 		return null
-	var err := ResourceLoader.load_threaded_request(path, "PackedScene", true)
+	var err := OK if _ahead and path == _target else Background.read(path, "PackedScene", true)
+	_ahead = false
 	if err != OK:
 		last_error = "로드 요청 실패 (%s): %s" % [error_string(err), path]
 		return null

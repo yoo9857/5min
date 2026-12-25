@@ -9,7 +9,6 @@ const AdRewardRules := preload("res://game/net/ad_reward_rules.gd")
 const RewardPanel := preload("res://game/ui/hud/hud_reward_panel.gd")
 const FakeAd := preload("res://game/ads/fake_ad.gd")
 const LANGS: Array[String] = ["ko", "en", "ja", "zh"]
-const SCREEN := Vector2(720, 1280)
 const BUTTON_TEXT_PAD := 16.0
 
 var _dir := ""
@@ -224,7 +223,7 @@ func _shot(label: String, delay: float) -> void:
 ## 글자 넘침: 창이 화면 안 · 한 줄 글이 칸 안 · 단추 글이 단추 안
 func _check(label: String) -> void:
 	var modal := _battle._hud.modal
-	var screen := Rect2(Vector2.ZERO, SCREEN).grow(1.0)
+	var screen := get_viewport().get_visible_rect().grow(1.0)
 	_expect(screen.encloses(modal.frame.get_global_rect()) and screen.encloses(modal.title_label.get_global_rect()), label + " 창이 화면 안")
 	for node: Node in modal.overlay.find_children("*", "Label", true, false):
 		var text := node as Label

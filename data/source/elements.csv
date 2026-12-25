@@ -1,0 +1,16 @@
+﻿id,name,order,color,beats
+# 속성 (docs/DESIGN_ELEMENTS.md). beats = 이기는 속성 (; 로 구분). 모든 속성은 2개를 이기고 2개에 진다 (시험이 지킨다). order = 속성표 고리의 자리 — 늘 바로 다음 자리를 이긴다. 새 속성 끼우기: 화살표 두 개 a→b 를 a→새→b 로 가른다 + 메달 art/elements/raw/<id>.png + 글자 element.<id>.*
+fire,불,1,#ff7a3c,frost;grove
+frost,얼음,2,#8fdcff,wind;tide
+wind,바람,3,#8ff0cf,storm;mist
+storm,번개,4,#b98cff,tide;steel
+tide,물,5,#4aa8ff,sound;fire
+sound,소리,6,#ff8f7a,time;earth
+time,시간,7,#d9b071,steel;sun
+steel,강철,8,#b9c2d0,grove;frost
+grove,숲,9,#8ccf5a,star;wind
+star,별,10,#ff9fd2,shade;time
+shade,어둠,11,#8f6be8,sun;sound
+sun,빛,12,#ffe06a,mist;shade
+mist,안개,13,#a9b0c6,earth;star
+earth,땅,14,#c98d4f,fire;storm

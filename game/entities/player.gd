@@ -50,7 +50,7 @@ var _color := Color.WHITE
 var _layout: MapLayout
 
 
-## bounds: 이동 가능 범위 (x, z). weapon_id: 손에 든 무기 ("" = 그 직업의 기본 무기) — 겉모습만, 능력치는 HeroLoadout.apply
+## bounds: 이동 가능 범위 (x, z). weapon_id: 손에 든 무기 ("" = 그 직업의 기본 무기) — 겉모습만, 능력치는 SkillRunner.equip
 func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bounds: Rect2, invuln_sec: float, weapon_id: String = "", layout: MapLayout = null) -> void:
 	_layout = layout if layout != null else GameDB.map_layout
 	class_id = p_class_id
@@ -77,11 +77,17 @@ func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bou
 	weapon_type = str(shown.get("type", ""))
 	_shape = ATTACK_FX.shape_for(weapon_type, class_id)
 	_light = ATTACK_FX.tint(_shape, _sprite.muzzle_color() if _sprite != null else Color.WHITE, class_id)
+	if _sprite != null:
+		_sprite.swing_light = _light
 	if _projectile_pool != null:
 		_attack_fx = ATTACK_FX.new()
 		_attack_fx.setup(self)
 	if _sprite != null:
 		add_child(_sprite)
+		AuraLight.attach(_sprite, Aura.step("character", p_class_id), Aura.step("weapon", str(_sprite.look.get("weapon_id", ""))))
+		var wings := WingLight.attach(_sprite, HeroWings.worn())
+		if wings != null:
+			add_child(wings.pool(HeroWings.worn()))
 	else:
 		_mesh = Visuals.capsule(hit_radius, 1.4, _color)
 		add_child(_mesh)
@@ -281,6 +287,9 @@ func _fire_pending() -> void:
 	var volley := {}
 	Events.hero_attacked.emit(weapon_type, global_position)
 	_pending_target = null
+	if _sprite != null and _sprite.swings_whole():
+		var step_to := Vector3(base_dir.x, 0.0, base_dir.z).normalized()
+		Events.hero_stomped.emit(global_position + step_to * float(GameDB.bal("equip.stomp_reach", 0.4)), step_to, is_finisher(_pending_step))
 	if is_finisher(_pending_step):
 		_announce_finisher(base_dir)
 	for i: int in spreads.size():
@@ -293,14 +302,8 @@ func _fire_pending() -> void:
 ## 둘째 탄부터 겨눌 적: 첫 표적을 뺀 사거리 안의 적을 가까운 순으로 count 명까지 (모자라면 남는 탄은 부채꼴로 나간다)
 func _other_targets(first: Monster, reach: float, count: int) -> Array[Monster]:
 	var out: Array[Monster] = []
-	if count <= 0:
-		return out
-	for node: Node in get_tree().get_nodes_in_group("monsters"):
-		var m := node as Monster
-		if m != null and m != first and m.is_alive() and MapLayout.ground_distance_squared(global_position, m.global_position) <= reach * reach:
-			out.append(m)
-	out.sort_custom(func(a: Monster, b: Monster) -> bool:
-		return MapLayout.ground_distance_squared(global_position, a.global_position) < MapLayout.ground_distance_squared(global_position, b.global_position))
+	if count > 0:
+		out = Foes.ranked(get_tree(), global_position, reach, false, first)
 	return out.slice(0, count)
 
 
@@ -309,7 +312,7 @@ func _announce_finisher(aim: Vector3) -> void:
 	var from := global_position + Vector3.UP * Projectile.BALL_Y
 	if _sprite != null:
 		_sprite.cast_fx.light(_sprite, _light, 0.0)
-		if _sprite.has_muzzle():
+		if _sprite.fires_from_tip():
 			from = _sprite.muzzle_global(true)
 	aim.y = 0.0
 	var reach := minf(aim.length() + 0.8, float(stats["attack_range"]) * 1.2)
@@ -351,11 +354,13 @@ func _fire(dir: Vector3, at_hit := false, skill_id := "", step := 0, volley := {
 		power = float(_combo_cfg.get("finisher_push", 1.0))
 	elif step % 2 == 1:
 		form.y = -1.0
-	if _sprite != null and _sprite.has_muzzle():
+	if _sprite != null and _sprite.fires_from_tip():
 		offset = _sprite.muzzle_global(at_hit) - (global_position + Vector3(0.0, Projectile.BALL_Y, 0.0))
 	p.launch(global_position, dir, stats["projectile_speed"], stats["damage"],
 			stats["attack_range"] * SHOT_RANGE_SCALE, int(stats["pierce"]), offset, color, shape, _attack_fx, form, power)
 	p.crit_chance = float(stats["crit_chance"])
+	p.element = Affinity.skill_element(skill_id)
+	p.strike = Affinity.hero_strike(class_id) if skill_id.is_empty() else ""
 	p.share_hits(volley)
 
 
@@ -379,19 +384,7 @@ func fire_shot(angle: float, skill_id := "", volley := {}) -> void:
 
 
 func _nearest_monster(max_range: float) -> Monster:
-	var best: Monster = null
-	var best_d := max_range * max_range
-	for node: Node in get_tree().get_nodes_in_group("monsters"):
-		var m := node as Monster
-		if m == null or not m.is_alive():
-			continue
-		var d := MapLayout.ground_distance_squared(global_position, m.global_position)
-		if d <= max_range * max_range and m.raid_priority:
-			return m
-		if d <= best_d:
-			best_d = d
-			best = m
-	return best
+	return Foes.nearest(get_tree(), global_position, max_range)
 
 
 ## 용사 그림 높이 (월드 단위). balance visual.hero_height — 머리 위 체력 막대도 이걸 따른다.

@@ -4,6 +4,9 @@ import sys
 from pathlib import Path
 from base64 import b64encode
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"art"))
+from pack_sheets import grid_sheet
+
 ROOT = Path(__file__).resolve().parents[2]
 FOREST = "--forest" in sys.argv
 OUT = ROOT / ("evidence/chapter1/motion" if FOREST else "evidence/chapter2/foes")
@@ -42,11 +45,14 @@ def build():
         info = json.loads((folder/(key+".json")).read_text(encoding="utf-8"))
         actor["size"] = info["atlas"]["cell"]
         actor["columns"] = info["atlas"]["columns"]
-        actor["src"] = "data:image/png;base64,"+b64encode((folder/"moves.png").read_bytes()).decode()
+        actor["src"] = "data:image/png;base64,"+b64encode(grid_sheet(folder/(key+".json"))).decode()
         sampled = set(p[i][0] for p in poses)
         if FOREST:
             assert len(actor["plants"]) == 16 and len(set(actor["plants"])) == 12, key
             sampled.update(actor["plants"])
+            if key in ("orc_elite", "golem_boss"):
+                assert len(set(actor["restarts"])) == 18, key
+                sampled.update(actor["restarts"])
         assert sampled == set(range(info["frame_count"])), key
         if FOREST:
             actor["original"] = "data:image/png;base64,"+b64encode((folder/"frame_00.png").read_bytes()).decode()
@@ -76,7 +82,9 @@ def build():
                 assert len(sequence) == len(set(sequence)) == steps
                 assert len(load) == len(set(load)) == {"orc_elite":10,"golem_boss":10,"goblin":6}.get(key,5)
                 strike = anims["attack_"+direction]["frames"]
-                length = {"thorn_snail":5,"lantern_jelly":5,"iron_pangolin":10}.get(key,7)
+                length = {"thorn_snail":5,"lantern_jelly":5,"iron_pangolin":10,"orc_elite":10}.get(key,7)
+                if key=="golem_boss" and direction=="up":
+                    length = 10
                 assert len(strike) == len(set(strike)) == length
                 section = [p[i][0] for p in poses[contact-23:start+report["duration"]]]
                 order = [k for n,k in enumerate(section) if not n or k != section[n-1]]
@@ -84,6 +92,11 @@ def build():
                 assert at > 0 and order[at-1] in anims["plant_"+direction]["frames"], (key,direction,order)
                 expected = load + strike
                 assert order[at:at+len(expected)] == expected, (key,direction,order)
+                if "restarts" in actor:
+                    resume = anims["resume_"+direction]["frames"]
+                    assert len(set(resume)) == 6
+                    tail = order[at+len(expected):]
+                    assert tail[:3] in (resume[:3], resume[3:]) and tail[3] in sequence, (key,direction,tail)
                 plant = anims["plant_"+direction]["frames"]
                 actor["phase"].append(next(t for t in range(report["contact"]) if poses[start+t][i][0] in plant))
                 actor["paths"].append(sequence)

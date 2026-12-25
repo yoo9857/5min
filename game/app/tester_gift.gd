@@ -1,4 +1,4 @@
-## PC 테스터 빌드(내보내기 기능 tester — export_presets 「Windows (테스터)」)만: 첫 실행 때 지원 우편 한 통 (balance tester.mail), 한 번만.
+## PC 테스터 빌드(내보내기 기능 steam + tester — export_presets 「Windows (테스터)」, 스팀 정식판과 같은 게임)만: 첫 실행 때 지원 우편 한 통 (balance tester.mail), 한 번만.
 ## 폰 빌드 · 개발 실행에는 없다. LocalBackend 가 환영 선물(Profile.ensure_welcome_mail) 바로 뒤에 부른다
 class_name TesterGift
 

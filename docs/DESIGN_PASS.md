@@ -32,7 +32,7 @@
 
 - 1-10을 별 하나 이상으로 깨면 2-1이 열린다. 이미 1-10을 깬 저장은 2장 화살표에서 이어갈 수 있다. 선택한 스테이지와 실제 출전이 일치하도록 출전할 때 선택을 확정한다. 2-10을 깨도 다음 장에 전장이 등록되기 전에는 출전할 수 없다.
 - 스테이지 배수와 첫 승리 보상은 `data/source/stages.csv`에 있는 초안이다. 별 상자 기록은 장별로 나뉜다. 부름 장면은 서사이며 새 용사를 자동 지급하지 않는다.
-- 기존 적 5종의 전투 수치와 처치 보상을 유지한다. `game/entities/frost_roster.gd`에서 각 전장의 다섯 역할에 설원 마물 10종을 배정한다. 대표 마물의 초상과 이름은 이 배정을 따른다. 일반 웨이브는 `waves.csv`를 바탕으로 `balance.json`의 `pass_gates`에서 출발 관문을 바꾼다. 골렘은 남쪽 길의 실제 이동 거리를 고려해 `pass_golem_sec`에서 출발 시각을 조정한다. 스포너와 다음 적 예고는 같은 시간표를 읽는다.
+- 처치 보상과 싸우는 방식은 기존 적 5종의 역할을 따르고, 체력 · 속도 · 공격은 설원 마물 10종이 저마다 다르다 (`data/source/frost_foes.csv`, 역할 값의 배수). `game/entities/frost_roster.gd`에서 각 전장의 다섯 역할에 어느 종이 나오는지 정한다. 대표 마물의 초상과 이름은 이 배정을 따른다. 언제 · 어느 관문에서 · 몇 마리가 나오는지는 전장마다 `data/source/stage_waves.csv`에 있고, 고치는 방법은 [BALANCE.md](BALANCE.md)를 따른다. 스포너와 다음 적 예고는 같은 시간표를 읽는다.
 - 전장 길을 바꾸면 `python tools/art/map_guide.py pass_10`처럼 해당 맵 지형을 다시 굽고 Godot에서 가져온다. 로비의 챕터 지도 좌표를 바꾸면 `python tools/art/gen_story.py trails`로 발자국 경로를 갱신한다.
 
 ## 검토 화면 재생성
@@ -44,7 +44,7 @@
 ```sh
 godot --path . --resolution 720x1280 --fixed-fps 60 res://tools/verify/stage_map_shots.tscn -- pass
 godot --path . --fixed-fps 60 res://tools/verify/pass_lobby_shots.tscn
-godot --headless --path . res://tools/verify/pass_march.tscn
+godot --headless --path . res://tools/verify/boss_march.tscn
 godot --headless --path . res://tools/verify/frost_motion.tscn
 godot --path . --fixed-fps 60 res://tools/verify/frost_motion.tscn
 python tools/verify/pass_review.py

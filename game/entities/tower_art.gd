@@ -16,6 +16,9 @@ const DIR_FRAMES := [[2, false], [1, false], [0, false], [1, true], [2, true], [
 const SOUTH := 2
 ## 층마다 카메라 쪽으로 더 당기는 거리 (같은 평면 깜빡임 방지 + 룬이 맨 앞)
 const LAYER_PULL := 0.035
+const PART_SHADER := preload("res://game/entities/tower_part.gdshader")
+const UNDER_SHADER := preload("res://game/entities/tower_part_under.gdshader")
+const VEIL_SHADER := preload("res://game/entities/tower_part_veil.gdshader")
 const RECOIL_PX := 16.0
 const RECOIL_SEC := 0.1
 const RUNE_BOB_PX := 7.0
@@ -99,12 +102,13 @@ static func total_height(equipped: Dictionary) -> float:
 
 ## 부품 그림 (무기는 frame = 방향 칸)
 static func texture(part_id: String, frame: int = 0) -> Texture2D:
-	var entry: Dictionary = meta().get(art_id(part_id), {})
-	var files: Array = entry.get("files", [])
-	if files.is_empty():
-		return null
-	var path := PARTS_DIR + str(files[clampi(frame, 0, files.size() - 1)])
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+	var path := texture_path(part_id, frame)
+	return load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
+
+
+static func texture_path(part_id: String, frame: int = 0) -> String:
+	var files: Array = (meta().get(art_id(part_id), {}) as Dictionary).get("files", [])
+	return "" if files.is_empty() else PARTS_DIR + str(files[clampi(frame, 0, files.size() - 1)])
 
 
 ## 부품 그림에서 기둥 가운데(center_x)가 그림 가운데에서 얼마나 떨어져 있나 (픽셀). 장식이 한쪽으로 튀어나와도 탑 축을 맞춘다.
@@ -116,9 +120,13 @@ static func center_offset(part_id: String) -> float:
 
 ## 몸체의 앞 난간 그림 (없으면 null — 그러면 무기가 몸체 위에 그냥 얹힌다)
 static func front_texture(body_id: String) -> Texture2D:
+	var path := front_path(body_id)
+	return load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
+
+
+static func front_path(body_id: String) -> String:
 	var file := str((meta().get(art_id(body_id), {}) as Dictionary).get("front", ""))
-	var path := PARTS_DIR + file
-	return load(path) as Texture2D if file != "" and ResourceLoader.exists(path) else null
+	return PARTS_DIR + file if file != "" else ""
 
 
 ## 무기 그림에서 회전축(받침대 가운데)이 그림 가운데에서 얼마나 떨어져 있나 (픽셀, 반전 반영)
@@ -139,7 +147,8 @@ static func dir_index(world_dir: Vector3) -> int:
 	return posmod(roundi(atan2(world_dir.z, world_dir.x) / (PI / 4.0)), 8)
 
 
-func build(equipped: Dictionary, world_height: float, behind_tree := false) -> bool:
+## canopy = 수호 나무 뒤에 세웠으면 그 나무 (MagicCircle.canopy_in_front), 아니면 0
+func build(equipped: Dictionary, world_height: float, canopy := Vector4.ZERO) -> bool:
 	var total := total_height(equipped)
 	if total <= 0.0:
 		return false
@@ -156,17 +165,14 @@ func build(equipped: Dictionary, world_height: float, behind_tree := false) -> b
 		var s := Sprite3D.new()
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		s.shaded = false
-		s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if behind_tree else SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-		if behind_tree:
-			s.render_priority = Visuals.REAR_TOWER_PRIORITY
-		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		s.material_override = _material(slot, world_height, canopy)
 		s.pixel_size = pixel
 		s.modulate = grade
 		add_child(s)
 		_layers[slot] = s
 	for slot: String in ["base", "body", "front", "rune"]:
 		var s: Sprite3D = _layers[slot]
-		s.texture = front_texture(str(equipped["body"])) if slot == "front" else texture(str(equipped[slot]))
+		_paint(s, front_texture(str(equipped["body"])) if slot == "front" else texture(str(equipped[slot])))
 		var h := float(s.texture.get_height()) if s.texture != null else 0.0
 		var y := float(lay["body" if slot == "front" else slot]) + (0.0 if slot == "rune" else h * 0.5)
 		_rest[slot] = Vector2(center_offset(str(equipped["body" if slot == "front" else slot])), y)
@@ -174,6 +180,39 @@ func build(equipped: Dictionary, world_height: float, behind_tree := false) -> b
 	_rest["weapon_y"] = float(lay["weapon"])
 	_apply_weapon()
 	return true
+
+
+## 부품 한 장의 재질: 본 그리기 → 아래 그리기 → 덮개 (기본 타워 TowerFireFx 와 같은 차례, tower_body.gdshaderinc).
+## 덮개는 앞 부품부터 그린다: 앞 부품이 깊이를 쓰면 겹친 뒤 부품은 버려져, 뒤에 선 용사 위에 한 겹만 덮인다
+static func _material(slot: String, world_height: float, canopy: Vector4) -> ShaderMaterial:
+	var rear := canopy.w > 0.0
+	var part := ShaderMaterial.new()
+	part.shader = PART_SHADER
+	part.render_priority = Visuals.REAR_TOWER_PRIORITY if rear else 0
+	var under := ShaderMaterial.new()
+	under.shader = UNDER_SHADER
+	under.render_priority = Visuals.REAR_TOWER_PRIORITY if rear else Visuals.HERO_UNDER_PRIORITY
+	var veil := ShaderMaterial.new()
+	veil.shader = VEIL_SHADER
+	var last := LAYERS.size() - 1
+	veil.render_priority = Visuals.HERO_VEIL_PRIORITY + last - LAYERS.find(slot) - (LAYERS.size() if rear else 0)
+	veil.set_shader_parameter("canopy", canopy)
+	under.next_pass = veil
+	part.next_pass = under
+	for mat: ShaderMaterial in [part, under, veil]:
+		mat.set_shader_parameter("height", world_height)
+	return part
+
+
+## 그림을 바꾼다: 판 크기는 Sprite3D 가, 칠은 세 재질이 쓴다
+static func _paint(s: Sprite3D, tex: Texture2D) -> void:
+	if s.texture == tex:
+		return
+	s.texture = tex
+	var mat := s.material_override
+	while mat != null:
+		(mat as ShaderMaterial).set_shader_parameter("sprite_tex", tex)
+		mat = mat.next_pass
 
 
 func aim(world_dir: Vector3) -> void:
@@ -189,6 +228,16 @@ func facing() -> int:
 
 func fire() -> void:
 	_recoil_t = RECOIL_SEC
+
+
+## 무기가 겨눈 쪽 끝의 자리 (발밑 기준, 화면 평면의 월드 길이)
+func muzzle() -> Vector2:
+	var s: Sprite3D = _layers.get("weapon")
+	if s == null or s.texture == null:
+		return Vector2.ZERO
+	var a := float(_dir) * PI / 4.0
+	var half := s.texture.get_size() * 0.5
+	return ((_rest["weapon"] as Vector2) + Vector2(cos(a) * half.x * 0.84, -sin(a) * half.y * 0.6)) * s.pixel_size
 
 
 ## 지을 때: 받침 → 몸체 → 무기 → 룬이 위에서 떨어져 쿵 하고 끼워진다
@@ -218,7 +267,7 @@ func _apply_weapon() -> void:
 		return
 	var frame: int = DIR_FRAMES[_dir][0]
 	var flipped: bool = DIR_FRAMES[_dir][1]
-	s.texture = _weapon_frames[frame] if _weapon_frames.has(frame) else texture(str(_equipped["weapon"]), frame)
+	_paint(s, _weapon_frames[frame] if _weapon_frames.has(frame) else texture(str(_equipped["weapon"]), frame))
 	s.flip_h = flipped
 	var h := float(s.texture.get_height()) if s.texture != null else 0.0
 	_rest["weapon"] = Vector2(mount_offset(str(_equipped["weapon"]), frame, flipped), float(_rest["weapon_y"]) + h * 0.5)

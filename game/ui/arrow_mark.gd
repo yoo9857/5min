@@ -12,8 +12,14 @@ var points_left := false
 var host: BaseButton
 
 
+var _faded := false
+
+
 func _process(_delta: float) -> void:
-	queue_redraw()
+	var now := host != null and host.disabled
+	if now != _faded:
+		_faded = now
+		queue_redraw()
 
 
 func _draw() -> void:

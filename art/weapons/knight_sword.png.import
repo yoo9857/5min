@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpgy7w6pvb2wb"
-path="res://.godot/imported/knight_sword.png-3ec8b095090e1a3394682cddd96afe99.ctex"
+path.bptc="res://.godot/imported/knight_sword.png-3ec8b095090e1a3394682cddd96afe99.bptc.ctex"
+path.astc="res://.godot/imported/knight_sword.png-3ec8b095090e1a3394682cddd96afe99.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/knight_sword.png"
-dest_files=["res://.godot/imported/knight_sword.png-3ec8b095090e1a3394682cddd96afe99.ctex"]
+dest_files=["res://.godot/imported/knight_sword.png-3ec8b095090e1a3394682cddd96afe99.bptc.ctex", "res://.godot/imported/knight_sword.png-3ec8b095090e1a3394682cddd96afe99.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

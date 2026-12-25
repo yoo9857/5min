@@ -44,6 +44,11 @@ func aim(kind: int, tint: Color) -> void:
 	_ink.set_shader_parameter("hue",tint)
 
 
+## 가로 키아트에서는 칼날의 궤적과 보석 자리가 다르다
+func span_wide(on: bool) -> void:
+	_ink.set_shader_parameter("wide",on)
+
+
 func light(time: float, span: Vector2, unit: float, picture: Rect2, origin: Vector2, logo: Vector2) -> void:
 	scale = Vector2.ONE*unit
 	_ink.set_shader_parameter("clock",time)

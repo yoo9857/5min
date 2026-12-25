@@ -75,7 +75,7 @@ def route_sheet(rows):
 def export():
     battle = read(OUT / "battle/summary.json")
     lobby = read(OUT / "lobby/summary.json")
-    march = read(OUT / "march.json")
+    march = read(ROOT / "evidence/boss_march/march.json")
     if battle["problems"] or battle["errors_logged"] or lobby["issues"] or lobby["errors"] or march["problems"]:
         raise ValueError("Resolve verification issues before publishing the review")
     shots = battle["shots"]

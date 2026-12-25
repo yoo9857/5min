@@ -8,7 +8,7 @@ python tools/art/dragon_entry.py [--src evidence/boss/landing_proof]
       칸마다 윤곽까지의 거리(0.5 = 윤곽, 흑백)만 담는다. 화면(2D)에 어두운 몸과 테두리 빛으로 그리므로 색이 필요 없고,
       작은 칸을 크게 늘려도 윤곽이 또렷하다. 화면 위의 길(track)은 시안과 같은 식을 1/60 초마다 구운 것.
       .import 는 compress/mode=1 · lossy_quality=0.92 (lint screen-lossy).
-원본 폴더를 만드는 방법은 <src>/tools/export_game.py. 묶음을 다시 만든 뒤에는 <godot> --headless --path . --import.
+원본 폴더를 만드는 방법은 <src>/tools/export_game.py. 묶음을 다시 만든 뒤에는 python tools/art/pack_sheets.py (여백 자르기), <godot> --headless --path . --import.
 """
 import argparse, json, os, sys
 import numpy as np

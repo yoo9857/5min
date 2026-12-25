@@ -10,7 +10,7 @@ var _duration: float
 func run(check: Callable) -> void:
 	_check = check
 	_cfg = GameDB.bal("boss", {})
-	_duration = float(GameDB.bal("battle_duration_sec", 0))
+	_duration = float(GameDB.bal("boss.duration_sec", 0))
 	_plates()
 	_patterns()
 	_boundaries()
@@ -51,7 +51,9 @@ func _plates() -> void:
 	clock.advance(5.0, Vector2.ZERO)
 	_check.call(clock.hit(100.0) == 50.0 and clock.verdict(1, 1) == "" and clock.hit(100.0) == 0, "레이드: 30초 타격 뒤 판정이 닫히면 추가 타격 차단")
 	clock.next_round()
-	_check.call(clock.hp == 11750.0 and clock.floor_hp == 8400.0 and clock.first == 1 and not clock.open(),
+	var shells: Array = GameDB.bal("boss.shell_hp", [])
+	var whole := float(shells[0]) + float(shells[1]) + float(shells[2])
+	_check.call(clock.hp == whole - 250.0 and clock.floor_hp == whole - float(shells[0]) and clock.first == 1 and not clock.open(),
 			"레이드: 다음 회차에 피해 유지, 같은 껍질의 반대 종판")
 	clock = _clock()
 	impacts.clear()
@@ -86,7 +88,7 @@ func _patterns() -> void:
 	clock.sweep.connect(func(hurt: float) -> void: sweeps.append(hurt))
 	_check.call(clock.first == 1 and clock.entries()[0].gate == "northeast" and _wave_size(clock, 1) == 4, "레이드 Ⅰ: 오른쪽부터 재도전, 1시 관문 4마리")
 	_reflect(clock)
-	_check.call(clock.hit(99999) == 3600 and clock.hit(1) == 0 and clock.broken and clock.rounds[0].broken, "레이드: 초과 피해 제거, 한 회차 한 겹")
+	_check.call(clock.hit(99999) == int(GameDB.bal("boss.shell_hp", [])[0]) and clock.hit(1) == 0 and clock.broken and clock.rounds[0].broken, "레이드: 초과 피해 제거, 한 회차 한 겹")
 	clock.advance(15.0, Vector2.ZERO)
 	clock.next_round()
 	_check.call(clock.phase == 2 and clock.first == 1 and clock.entries()[0].gate == "northwest" and _wave_size(clock, 1) == 6,
@@ -279,7 +281,7 @@ func _interrupt() -> void:
 
 func _last_chance() -> RaidTimeline:
 	var clock := _clock()
-	for i: int in 7:
+	for i: int in roundi(_duration / 30.0) - 3:
 		clock.advance(30.0, Vector2.ZERO)
 		clock.next_round()
 	return clock
@@ -302,34 +304,34 @@ func _fixed_steps() -> void:
 			_check.call(not missed and clock.open() and clock.rounds.back().pads_ms == [64400, 72000],
 					"레이드: %dHz ×%d에서 종판 2개 확정 시각 일치" % [hz, speed])
 	var idle := _clock()
-	for i: int in 10:
+	for i: int in roundi(_duration / 30.0):
 		idle.advance(15.0, idle.pads[0])
 		idle.hit(99999.0)
 		idle.advance(15.0, idle.pads[0])
 		if idle.verdict(1, 1) != "":
 			break
 		idle.next_round()
-	_check.call(idle.hp == 4200 and idle.elapsed == 285 and idle.verdict(1, 1) == "exhausted", "레이드: 한 판에서 움직이지 않으면 최대 피해로도 마지막 두 종을 통과할 수 없음")
+	_check.call(idle.hp == int(GameDB.bal("boss.shell_hp", [])[2]) and idle.elapsed == _duration - 15.0 and idle.verdict(1, 1) == "exhausted", "레이드: 한 판에서 움직이지 않으면 최대 피해로도 마지막 두 종을 통과할 수 없음")
 
 
 func _deadline() -> void:
 	var clock := _last_chance()
 	clock.advance(15.01, Vector2.ZERO)
-	_check.call(clock.verdict(1, 1) == "exhausted" and clock.elapsed == 225 and _valid(clock, "exhausted"), "레이드: 8회차 실패 즉시 소진")
+	_check.call(clock.verdict(1, 1) == "exhausted" and clock.elapsed == _duration - 75.0 and _valid(clock, "exhausted"), "레이드: 끝에서 세 번째 회차 실패 즉시 소진")
 	clock = _last_chance()
 	_reflect(clock)
 	clock.advance(15.0, Vector2.ZERO)
-	_check.call(clock.verdict(1, 1) == "exhausted" and _valid(clock, "exhausted"), "레이드: 반사 성공 후 240초까지 미파괴 시 소진")
-	for end_time: float in [299.999, 300.0]:
+	_check.call(clock.verdict(1, 1) == "exhausted" and _valid(clock, "exhausted"), "레이드: 반사 성공 후 두 회차 남을 때까지 미파괴 시 소진")
+	for end_time: float in [_duration - 0.001, _duration]:
 		clock = _last_chance()
 		_reflect(clock)
 		clock.advance(15.0, Vector2.ZERO)
 		clock.hit(99999.0)
-		_check.call(clock.verdict(1, 1) == "", "레이드: 정확히 240초에 껍질 파괴하면 다음 기회 유지")
+		_check.call(clock.verdict(1, 1) == "", "레이드: 두 회차 남은 순간에 껍질 파괴하면 다음 기회 유지")
 		clock.next_round()
 		_break_and_next(clock)
 		_reflect(clock)
-		_check.call(clock.verdict(1, 1) == "" and clock.elapsed == 285, "레이드: 마지막 반사 성공 후 잔여 15초 보장")
+		_check.call(clock.verdict(1, 1) == "" and clock.elapsed == _duration - 15.0, "레이드: 마지막 반사 성공 후 잔여 15초 보장")
 		clock.advance(end_time - clock.elapsed, Vector2.ZERO)
 		clock.hit(99999.0)
 		_check.call(clock.verdict(1, 1) == "victory" and _valid(clock, "victory"), "레이드: %.3f초 마지막 타격 승리와 정산 일치" % end_time)
@@ -339,7 +341,7 @@ func _deadline() -> void:
 	_break_and_next(clock)
 	_reflect(clock)
 	clock.advance(15.0, Vector2.ZERO)
-	_check.call(clock.verdict(1, 1) == "timeout" and clock.hit(99999.0) == 0 and _valid(clock, "timeout"), "레이드: 300초 남은 체력은 시간 초과, 확정 후 타격 불가")
+	_check.call(clock.verdict(1, 1) == "timeout" and clock.hit(99999.0) == 0 and _valid(clock, "timeout"), "레이드: 제한 시간에 남은 체력은 시간 초과, 확정 후 타격 불가")
 
 
 func _report(clock: RaidTimeline, outcome: String) -> Dictionary:
@@ -376,3 +378,21 @@ func _rewards() -> void:
 	var later := Rules.settle(book, run_info, body)
 	_check.call(later.reward == 100 and later.new_record and Rules.record(book).best_ratio == 0.9,
 			"레이드: 다음 날 100, 동률 시 수호석 잔량으로 기록 갱신")
+	var gift: Dictionary = _cfg["clear_reward"]
+	var paid := func(receipt: Dictionary) -> bool:
+		return gift.keys().all(func(key: String) -> bool: return int(receipt[key]) == int(gift[key]))
+	_check.call(int(gift["claws"]) > 0 and paid.call(first) and paid.call(repeat) and paid.call(later), "레이드: 이길 때마다 발톱 · 비늘 · 보석 %s" % gift)
+	var most := int(_cfg["clears_per_day"])
+	run_info.start_day = "2026-12-19"
+	var got := 0
+	for i: int in most + 2:
+		run_info.battle_id = "day%d" % i
+		got += int(Rules.settle(book, run_info, body)["claws"])
+	_check.call(got == most * int(gift["claws"]) and Rules.clears_left(book, "2026-12-19", _cfg) == 0 and Rules.clears_left(book, "2026-12-20", _cfg) == most,
+			"레이드: 하루 %d번까지만, 다음 날 다시" % most)
+	run_info.battle_id = "old"
+	run_info.start_day = "2026-12-21"
+	run_info.rules = _cfg.duplicate(true)
+	run_info.rules.erase("clear_reward")
+	run_info.rules.erase("clears_per_day")
+	_check.call(int(Rules.settle(book, run_info, body)["claws"]) == 0, "레이드: 보상이 생기기 전에 시작한 판은 옛 규칙대로")

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // 발에 고정한 수직 판. 아래 변이 지면에서 시작하므로 카메라를 향한 판이 바닥에 반듯하게 잘리는 일이 없다.
 uniform sampler2D lattice : filter_linear, repeat_enable;
@@ -48,4 +49,5 @@ void fragment() {
 	vec3 base = mix(vec3(0.055, 0.026, 0.057), ash.rgb, 0.12 + 0.71 * light);
 	ALBEDO = base + vec3(0.95, 0.32, 0.061) * heat * (0.15 + 0.78 * (1.0 - edge) + 0.29 * density);
 	ALPHA = ash.a * edge * skirt * smoothstep(0.12 + age * 0.25, 0.62, density);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

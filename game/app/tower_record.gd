@@ -1,41 +1,20 @@
-## 타워 조립 세트와 발견 기록. 프로필을 파일에 쓰는 일은 호출자가 한 번만 맡는다.
+## 특별 타워의 조립과 발견 기록. 프로필을 파일에 쓰는 일은 호출자가 한 번만 맡는다.
 extends RefCounted
 
-const PRESETS := 3
-
-
-## 조립 세트: 히어로 타워마다 조립을 PRESETS 벌 저장해 두고 바꿔 쓴다. 늘 "지금 고른 세트"를 고치는 것 — 부품을 끼우면 그 세트에 들어간다
-static func preset_index(data: Dictionary, hero_id: String) -> int:
-	return clampi(int((_presets(data,hero_id)).get("active", 0)), 0, PRESETS - 1)
-
-
-## 다른 세트로 바꾼다: 지금 조립을 지금 세트에 적어 두고, 고른 세트의 조립을 끼운다 (비어 있던 세트는 지금 조립으로 시작). 바뀌었으면 true
-static func select_preset(data: Dictionary, hero_id: String, index: int, equipped: Callable) -> bool:
-	if not GameDB.hero_towers.has(hero_id) or index < 0 or index >= PRESETS or index == preset_index(data,hero_id):
-		return false
-	var book := _presets(data,hero_id)
-	var sets: Array = book["sets"]
-	sets[preset_index(data,hero_id)] = equipped.call(hero_id)
-	var saved: Variant = sets[index]
-	if saved is Dictionary and not (saved as Dictionary).is_empty():
-		(data["heroes"] as Dictionary)[hero_id] = (saved as Dictionary).duplicate()
-	book["active"] = index
-	sets[index] = equipped.call(hero_id)
-	return true
-
-
-static func _presets(data: Dictionary, hero_id: String) -> Dictionary:
-	if not (data.get("presets") is Dictionary):
-		data["presets"] = {}
-	var all: Dictionary = data["presets"]
-	if not (all.get(hero_id) is Dictionary):
-		all[hero_id] = { "active": 0, "sets": [] }
-	var book: Dictionary = all[hero_id]
-	if not (book.get("sets") is Array):
-		book["sets"] = []
-	while (book["sets"] as Array).size() < PRESETS:
-		(book["sets"] as Array).append({})
-	return book
+## 옛 저장의 "조립 세트" (한 타워의 옷 세 벌)를 특별 타워 1 · 2 · 3 으로 나눠 담는다. sets 의 지금 세트는 낡은 사본이라 그 자리는 끼우고 있던 조립을 쓴다
+static func split_sets(data: Dictionary, presets: Variant) -> void:
+	var ids := GameDB.hero_towers.keys()
+	var book: Variant = (presets as Dictionary).get(ids[0]) if presets is Dictionary and not ids.is_empty() else null
+	if not book is Dictionary or not (book as Dictionary).get("sets") is Array:
+		return
+	var heroes: Dictionary = data["heroes"]
+	var sets: Array = ((book as Dictionary)["sets"] as Array).duplicate()
+	var active := int((book as Dictionary).get("active", 0))
+	if active >= 0 and active < sets.size() and heroes.has(ids[0]):
+		sets[active] = heroes[ids[0]]
+	for i: int in mini(sets.size(), ids.size()):
+		if sets[i] is Dictionary and not (sets[i] as Dictionary).is_empty():
+			heroes[ids[i]] = (sets[i] as Dictionary).duplicate()
 
 
 ## 도감은 실제로 끼운 짝만 기록한다. 보유 여부·미리보기·해금 테스트는 발견 조건이 아니다.
@@ -55,10 +34,10 @@ static func record_pair(data: Dictionary, parts: Dictionary) -> bool:
 	return false
 
 
-## 업데이트 전에 직접 저장한 조립과 예비 세트도 이전한다. 아직 장착하지 않은 보관함은 보지 않는다.
-static func import_saved(data: Dictionary, hero_id: String, parts_now: Dictionary) -> bool:
+## 업데이트 전에 직접 저장한 조립도 발견으로 옮긴다. 아직 장착하지 않은 보관함은 보지 않는다.
+static func import_saved(data: Dictionary, parts_now: Dictionary) -> bool:
 	var changed := record_pair(data, parts_now)
-	for parts: Variant in _presets(data,hero_id).sets:
+	for parts: Variant in (data["heroes"] as Dictionary).values():
 		if parts is Dictionary and record_pair(data, parts):
 			changed = true
 	return changed

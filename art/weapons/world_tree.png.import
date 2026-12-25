@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://exyema5rj3y0"
-path="res://.godot/imported/world_tree.png-1ea1181c5b84ca7f1de589234762e721.ctex"
+path.bptc="res://.godot/imported/world_tree.png-1ea1181c5b84ca7f1de589234762e721.bptc.ctex"
+path.astc="res://.godot/imported/world_tree.png-1ea1181c5b84ca7f1de589234762e721.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/world_tree.png"
-dest_files=["res://.godot/imported/world_tree.png-1ea1181c5b84ca7f1de589234762e721.ctex"]
+dest_files=["res://.godot/imported/world_tree.png-1ea1181c5b84ca7f1de589234762e721.bptc.ctex", "res://.godot/imported/world_tree.png-1ea1181c5b84ca7f1de589234762e721.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -43,7 +43,7 @@ func _ready() -> void:
 	var kinds: Array = GameDB.monsters.keys().filter(func(id: String) -> bool: return not bool(GameDB.monsters[id].get("is_boss", false)))
 	for gate: String in GameDB.map_layout.common_gate_ids():
 		for n: int in MONSTERS_PER_GATE:
-			battle._spawner._spawn_one(kinds[n % kinds.size()], 0.0, gate)
+			battle._spawner.call_one({ "monster": kinds[n % kinds.size()] }, 0.0, gate)
 	var row := 0
 	for node: Node in get_tree().get_nodes_in_group("monsters"):
 		var m: Monster = node

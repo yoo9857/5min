@@ -1,0 +1,9 @@
+id,trait,first,second,keeper,keeper_hp,keeper_size,element,color,view
+# 무한 모드의 시공의 틈: 너머의 시대마다 한 줄 (docs/DESIGN_ENDLESS.md). 전장 가운데 고리 길의 봉인 자리에서 열려 first · second 가 쏟아지고 keeper(문지기)가 틈을 지킨다
+# 시간 안에 문지기를 쓰러뜨리면 닫히고(보상), 놓치면 trait(변이)가 밤에 새겨진다. 순서와 자리는 주마다 바뀐다 (EndlessPlan.rifts)
+# 마물 이름: 숲의 종은 monsters.csv 의 id, 설원의 종은 "frost/<frost_foes 의 id>". keeper_hp = 그 고리의 체력에 곱하는 배수, view = 틈 너머로 보이는 그림 (art/fx/rift_worlds.png 의 칸)
+frost,tough,frost/slime,frost/hare,frost/yeti,0.48,1.35,frost,#7fd8ff,0
+mist,mend,frost/wisp,frost/owl,frost/turtle,0.40,1.35,mist,#b79bff,1
+ember,rush,frost/kobold,axe_mantis,frost/boar,0.42,1.4,fire,#ff8f4d,2
+mirror,split,lantern_jelly,frost/crab,iron_pangolin,0.44,1.35,grove,#74f0bd,3
+bell,quick,thorn_snail,bat,frost/belfry,0.052,0.86,time,#ffd873,4

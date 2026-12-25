@@ -17,6 +17,13 @@ var balance: Dictionary = {}
 var classes: Dictionary = {}
 var monsters: Dictionary = {}
 var waves: Array = []
+## 이야기 전장마다의 시간표 { 스테이지 id: [행 …] 시작 순 } · 설원 마물의 수치 배수 { 종: 행 }
+var _stage_plans: Dictionary = {}
+var frost_foes: Dictionary = {}
+## 속성표 · 장갑표 (Affinity, docs/DESIGN_ELEMENTS.md)
+var elements: Dictionary = {}
+var hides: Dictionary = {}
+var _foe_defs: Dictionary = {}
 var upgrades: Array = []
 ## 조립형 히어로 타워 (docs/DESIGN_TOWER_CRAFT.md)
 var tower_parts: Dictionary = {}
@@ -25,6 +32,8 @@ var weapons: Dictionary = {}
 var weapon_types: Dictionary = {}
 var hero_towers: Dictionary = {}
 var part_sets: Array = []
+## 용사 등의 빛 날개 (HeroWings)
+var wings: Dictionary = {}
 var gacha: Array = []
 var skills: Dictionary = {}
 var gacha_seasons: Array = []
@@ -40,6 +49,8 @@ var event_missions: Dictionary = {}
 var event_login: Dictionary = {}
 ## 무한 모드 웨이브 패턴 (data/source/endless_waves.csv)
 var endless_waves: Array = []
+## 무한 모드의 시공의 틈: 너머의 시대마다 한 줄 (data/source/endless_rifts.csv)
+var endless_rifts: Array = []
 ## 일일 미션이 세는 것 (missions.csv event)
 const MISSION_EVENTS: Array[String] = ["attendance", "battle", "win", "kills", "gold", "pull", "enhance"]
 ## 상점 평생 혜택 (shop.csv perks)
@@ -48,18 +59,49 @@ var towers: Dictionary = {}
 ## 이야기 (로비 [전투] 탭): 챕터 · 스테이지(한 판). 순서는 chapter_ids · stage_ids
 var chapters: Dictionary = {}
 var stages: Dictionary = {}
+## 이야기 순서로 줄 세운 id (챕터 → 그 챕터의 스테이지들, "" = 모두). 지도가 매 프레임 여러 번 물어서 읽을 때 한 번만 만든다. 고치지 못하는 목록이다
+var _chapter_order: Array[String] = []
+var _stage_order: Dictionary[String, Array] = {}
 var map_layout: MapLayout = MapLayout.new()
 var _lighting: Dictionary = {}
 var load_errors: PackedStringArray = []
+## 지금 쓰는 표 묶음의 지문 (LivePatch.hash_of). 서버에 http 요청마다 알려서, 보여 준 확률 · 가격이 서버와 다르면 서버가 돈 드는 요청을 막는다.
+## 서버를 쓰지 않는 실행이 켤 때마다 셈하지 않게, 처음 물을 때 셈한다
+var data_hash := "":
+	get:
+		if data_hash == "":
+			data_hash = LivePatch.hash_of(LivePatch.shipped() if _live.is_empty() else _live)
+		return data_hash
+## 서버에서 받은 표 (파일 이름 → 글). 비어 있으면 앱에 든 것 (LivePatch)
+var _live: Dictionary = {}
 var _translations: Array[Translation] = []
 
 
 func _ready() -> void:
+	var kept := LivePatch.stored() if LivePatch.enabled() else {}
+	if kept.is_empty():
+		reload()
+	elif not use_live(kept["files"], kept["hash"]):
+		LivePatch.refuse(kept["hash"], "load")
+
+
+## 서버에서 받은 표로 갈아 끼운다 ({} = 앱에 든 것으로). 하나라도 문제가 있으면 앱에 든 것으로 돌아가고 false. 화면은 부른 쪽이 다시 연다
+func use_live(files: Dictionary, hash: String = "") -> bool:
+	_live = files
+	if reload() and Boot.fatal_problems().is_empty():
+		data_hash = hash
+		return true
+	if files.is_empty():
+		return false
+	GameLog.warn(TAG, "받은 표에 문제: %s" % " / ".join(load_errors.slice(0, 3)))
+	_live = {}
 	reload()
+	return false
 
 
 func reload() -> bool:
 	load_errors.clear()
+	data_hash = ""
 	balance = _read_dict(BALANCE_PATH)
 	skills = _read_dict(GENERATED_DIR + "skills.json")
 	for id: String in skills.keys():
@@ -67,6 +109,10 @@ func reload() -> bool:
 			skills.erase(id)
 	classes = _read_dict(GENERATED_DIR + "classes.json")
 	monsters = _read_dict(GENERATED_DIR + "monsters.json")
+	hides = _read_dict(GENERATED_DIR + "hides.json")
+	elements = _read_dict(GENERATED_DIR + "elements.json")
+	for id: String in elements:
+		elements[id]["beats"] = str(elements[id].get("beats", "")).split(";", false)
 	_lighting = _read_dict("res://data/config/terrain/lighting.json")
 	map_layout = _load_map(str(balance.get("map", "")))
 	waves = _read_list(GENERATED_DIR + "waves.json").filter(_wave_ok)
@@ -81,6 +127,10 @@ func reload() -> bool:
 		if not _hero_ok(id, hero_towers[id]):
 			hero_towers.erase(id)
 	part_sets = _read_list(GENERATED_DIR + "part_sets.json").filter(_set_ok)
+	wings = _read_dict(GENERATED_DIR + "wings.json")
+	for id: String in wings.keys():
+		if not _wings_ok(id, wings[id]):
+			wings.erase(id)
 	weapon_types = _read_dict(GENERATED_DIR + "weapon_types.json")
 	weapons = _read_dict(GENERATED_DIR + "weapons.json")
 	for id: String in weapons.keys():
@@ -100,13 +150,26 @@ func reload() -> bool:
 		if not _mission_ok(id, missions[id]):
 			missions.erase(id)
 	_load_events()
-	endless_waves = _read_list(GENERATED_DIR + "endless_waves.json").filter(func(r: Dictionary) -> bool: return monsters.has(str(r.get("monster", ""))))
 	for id: String in shop.keys():
 		if not _shop_ok(id, shop[id]):
 			shop.erase(id)
 	_load_texts()
 	chapters = _read_dict(GENERATED_DIR + "chapters.json")
 	stages = _read_dict(GENERATED_DIR + "stages.json")
+	frost_foes = _read_dict(GENERATED_DIR + "frost_foes.json")
+	endless_waves = _read_list(GENERATED_DIR + "endless_waves.json").filter(_night_ok)
+	endless_rifts = _read_list(GENERATED_DIR + "endless_rifts.json").filter(func(r: Dictionary) -> bool:
+		return [r["first"], r["second"], r["keeper"]].all(knows_foe))
+	EndlessPlan.forget()
+	_foe_defs.clear()
+	_stage_plans.clear()
+	for row: Variant in _read_list(GENERATED_DIR + "stage_waves.json"):
+		if _wave_ok(row, false):
+			(_stage_plans.get_or_add(str(row["stage"]), []) as Array).append(row)
+	for plan: Array in _stage_plans.values():
+		plan.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.start < b.start)
+	_chapter_order = []
+	_stage_order.clear()
 	if load_errors.is_empty():
 		GameLog.info(TAG, "데이터 로드: 직업 %d, 몬스터 %d, 웨이브 %d, 카드 %d, 타워 %d, 맵 '%s' 관문 %d"
 				% [classes.size(), monsters.size(), waves.size(), upgrades.size(), towers.size(),
@@ -189,14 +252,19 @@ static func text_in(row: Dictionary, code: String, codes: Array[String]) -> Stri
 
 ## 챕터 id 를 이야기 순서대로
 func chapter_ids() -> Array[String]:
-	var ids: Array[String] = []
-	ids.assign(chapters.keys())
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(chapters[a]["order"]) < int(chapters[b]["order"]))
-	return ids
+	if _chapter_order.is_empty() and not chapters.is_empty():
+		var ids: Array[String] = []
+		ids.assign(chapters.keys())
+		ids.sort_custom(func(a: String, b: String) -> bool: return int(chapters[a]["order"]) < int(chapters[b]["order"]))
+		ids.make_read_only()
+		_chapter_order = ids
+	return _chapter_order
 
 
 ## 스테이지 id 를 이야기 순서대로 (chapter_id 를 주면 그 챕터 것만)
 func stage_ids(chapter_id: String = "") -> Array[String]:
+	if _stage_order.has(chapter_id):
+		return _stage_order[chapter_id]
 	var ids: Array[String] = []
 	for chapter: String in chapter_ids():
 		if chapter_id != "" and chapter != chapter_id:
@@ -207,14 +275,16 @@ func stage_ids(chapter_id: String = "") -> Array[String]:
 				own.append(id)
 		own.sort_custom(func(a: String, b: String) -> bool: return int(stages[a]["order"]) < int(stages[b]["order"]))
 		ids.append_array(own)
+	ids.make_read_only()
+	_stage_order[chapter_id] = ids
 	return ids
 
 
-## 이야기에서 그 다음 스테이지 ("" = 마지막)
+## 이야기에서 그 다음 스테이지 ("" = 마지막, 체험판은 그 챕터의 마지막)
 func next_stage(id: String) -> String:
 	var ids := stage_ids()
 	var at := ids.find(id)
-	return ids[at + 1] if at >= 0 and at + 1 < ids.size() else ""
+	return ids[at + 1] if at >= 0 and at + 1 < ids.size() and Edition.has_stage(ids[at + 1]) else ""
 
 
 ## 화면에 쓰는 번호 "챕터-스테이지" (예: 1-3). 모르는 id 면 ""
@@ -277,8 +347,14 @@ func _skill_ok(id: String, s: Variant) -> bool:
 	return true
 
 
+## 받은 표가 있으면 그것을, 없으면 앱에 든 파일을
+func _read(path: String) -> Dictionary:
+	var file := path.get_file()
+	return JsonIO.parse(str(_live[file]), file) if _live.has(file) and LivePatch.path_of(file) == path else JsonIO.read(path)
+
+
 func _read_dict(path: String) -> Dictionary:
-	var res := JsonIO.read(path)
+	var res := _read(path)
 	if res["error"] != "":
 		_fail(res["error"])
 	elif not (res["data"] is Dictionary):
@@ -289,7 +365,7 @@ func _read_dict(path: String) -> Dictionary:
 
 
 func _read_list(path: String) -> Array:
-	var res := JsonIO.read(path)
+	var res := _read(path)
 	if res["error"] != "":
 		_fail(res["error"])
 	elif not (res["data"] is Array):
@@ -299,52 +375,95 @@ func _read_list(path: String) -> Array:
 	return []
 
 
-## 이야기 대군 간격·설원 관문을 반영한다. 전투와 HUD가 동일한 사본을 사용한다.
+## 출전 덱의 기본 타워: kind = basic 을 order 순으로 deck.basic_slots 개. 로비 화면도 개수를 묻는다 — Battle 을 부르면 로비가 전투 코드를 통째로 읽는다
+func basic_deck() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in towers:
+		var def: Dictionary = (towers[id] as Dictionary).duplicate()
+		if str(def.get("kind", "")) == "basic":
+			def["id"] = id
+			out.append(def)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("order", 99)) < int(b.get("order", 99)))
+	return out.slice(0, int(bal("deck.basic_slots", 5)))
+
+
+## 5분을 버티는 것만으로는 이기지 못하고 보스까지 쓰러뜨려야 하는 판인가 (stages.csv win, 전투에서는 Showdown)
+func must_beat_boss(stage_id: String) -> bool:
+	return str((stages.get(stage_id, {}) as Dictionary).get("win", "")) == "boss"
+
+
+## 그 이야기 전장의 시간표 (data/source/stage_waves.csv, 고치는 법은 docs/BALANCE.md). 전투와 HUD가 동일한 사본을 사용한다.
 func stage_waves(stage_id: String) -> Array:
 	if not stages.has(stage_id):
 		return waves
-	var gates: Dictionary = bal("pass_gates." + stage_id, {}) if stage_id.begins_with("pass_") else {}
-	var pressure: Dictionary = bal("story_pressure.waves", {})
-	var hunt: Dictionary = bal("story_pressure.hunt_intro", {})
-	var roster: Dictionary = bal("forest_waves", {}).get(stage_id,{})
-	var warnings: Dictionary = bal("forest_warnings", {})
-	var schedule := waves.duplicate(true)
-	for entry: Dictionary in schedule:
-		var wave: Dictionary = pressure.get(entry.get("label", ""), {})
-		if not wave.is_empty():
-			entry["rate"] = float(wave.rate)
-			entry["hp"] = float(wave.hp)
-		if entry.get("label", "") == "wave.goblins" and hunt.get("initial_rate", {}).has(stage_id):
-			entry["intro_rate"] = float(hunt.initial_rate[stage_id])
-			entry["intro_seconds"] = float(hunt.seconds)
-		var spawn_time := str(int(entry.start))
-		if roster.has(spawn_time):
-			var replacement: String = roster[spawn_time]
-			if monsters.has(replacement):
-				entry.monster = replacement
-				if entry.get("label","") in ["wave.goblins","wave.bats","wave.elite"]:
-					entry.label = warnings.get(replacement,entry.label)
-			else:
-				GameLog.warn_once("foe:"+replacement,TAG,"잘못된 숲 마물 %s" % replacement)
-		if gates.is_empty():
-			continue
-		entry["gate"] = gates.get(str(int(entry["start"])), entry["gate"])
-		if entry["monster"] == "golem_boss" and entry.get("once", false):
-			var delay := float(bal("pass_golem_sec." + stage_id, entry["start"])) - float(entry["start"])
-			entry["start"] += delay
-			entry["end"] += delay
-		match entry.get("label", ""):
-			"wave.slimes": entry["label"] = "wave.frost_gate"
-			"wave.goblins": entry["label"] = "wave.frost_hunt"
-			"wave.bats": entry["label"] = "wave.frost_wing"
-	schedule.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.start < b.start)
-	return schedule
+	if not _stage_plans.has(stage_id):
+		GameLog.warn_once("plan:" + stage_id, TAG, "스테이지 시간표가 없어 기본 웨이브 사용: %s" % stage_id)
+		return waves.duplicate(true)
+	return (_stage_plans[stage_id] as Array).duplicate(true)
+
+
+## 그 이야기 판에 보스가 나오는가 (지도의 보스 깃발)
+func has_boss(stage_id: String) -> bool:
+	return (_stage_plans.get(stage_id, []) as Array).any(func(row: Dictionary) -> bool: return bool(get_monster(str(row.monster)).get("is_boss", false)))
+
+
+## 그 전장에서 싸우는 마물의 수치. 설원은 같은 역할이라도 종마다 다르다 (data/source/frost_foes.csv 배수)
+func foe_def(stage_id: String, role: String) -> Dictionary:
+	var base := get_monster(FROST.role_id(role))
+	var trait_row: Dictionary = frost_foes.get(FROST.species(stage_id, role), {})
+	if trait_row.is_empty():
+		return base
+	var key := stage_id + "/" + role
+	if not _foe_defs.has(key):
+		var own := base.duplicate()
+		own["max_hp"] = float(base.max_hp) * float(trait_row.hp)
+		own["move_speed"] = float(base.move_speed) * float(trait_row.speed)
+		own["damage"] = float(base.damage) * float(trait_row.damage)
+		own["attack_interval"] = float(base.attack_interval) * float(trait_row.interval)
+		own["element"] = str(trait_row.element)
+		own["hide"] = str(trait_row.hide)
+		_foe_defs[key] = own
+	return _foe_defs[key]
+
+
+## 갈라진 조각의 정의: 원래 몸과 같지만 골드가 없다
+func shard_def(stage_id: String, id: String) -> Dictionary:
+	var key := "shard/%s/%s" % [stage_id, id]
+	if not _foe_defs.has(key):
+		var own := foe_def(stage_id, id).duplicate()
+		own["gold"] = 0
+		_foe_defs[key] = own
+	return _foe_defs[key]
+
+
+## 틈의 문지기: 보스 역할의 종도 정예로 선다 (보스 줄 · 보스 음악 없이). 골드는 틈을 닫은 보상으로 준다
+func keeper_def(id: String) -> Dictionary:
+	var key := "keeper/" + id
+	if not _foe_defs.has(key):
+		var own := foe_def("", id).duplicate()
+		own.merge({ "gold": 0, "is_boss": false, "is_elite": true }, true)
+		_foe_defs[key] = own
+	return _foe_defs[key]
+
+
+## 전투가 부르는 이름("slime" · "frost/yeti")을 아는가
+func knows_foe(id: String) -> bool:
+	return frost_foes.has(id.trim_prefix(FROST.KIN)) if id.begins_with(FROST.KIN) else monsters.has(id)
+
+
+## 무한 모드 웨이브 한 줄: 종(kin)의 역할이 적힌 역할과 같아야 한다
+func _night_ok(row: Dictionary) -> bool:
+	var kin := str(row.get("kin", ""))
+	if monsters.has(str(row.get("monster", ""))) and (kin == "" or str((frost_foes.get(kin, {}) as Dictionary).get("role", "")) == str(row["monster"])):
+		return true
+	_fail("무한 모드 웨이브의 종이 역할과 다름: %s / %s" % [row.get("monster", ""), kin])
+	return false
 
 
 ## 로딩과 개체 풀이 해당 전장에서 실제 등장하는 종만 준비한다.
-func wave_ids(stage_id: String, endless := false) -> Array:
+func wave_ids(stage_id: String) -> Array:
 	var ids: Array = []
-	for entry: Dictionary in (endless_waves if endless else stage_waves(stage_id)):
+	for entry: Dictionary in stage_waves(stage_id):
 		if not entry.monster in ids:
 			ids.append(entry.monster)
 	return ids
@@ -365,6 +484,13 @@ func layout_for_stage(stage_id: String, defer_height := false) -> MapLayout:
 			_fail("스테이지 %s 에 웨이브 관문이 없음: %s" % [stage_id, entry.get("gate", "")])
 			return map_layout
 	return layout
+
+
+## 무한 모드 「긴 밤」의 전용 전장. 맵이 없으면 기본 맵으로 돈다 (틈은 열리지 않는다)
+func layout_for_endless(defer_height := false) -> MapLayout:
+	var id := str(bal("endless.map", ""))
+	var night := _load_map(id, defer_height) if id != "" and FileAccess.file_exists(MAP_DIR + id + ".json") else null
+	return night if night != null and night.is_valid() else map_layout
 
 
 ## 레이드에는 자유 전투용 대체 맵이 없다.
@@ -391,12 +517,13 @@ func _load_map(id: String, defer_height := false) -> MapLayout:
 
 
 ## CSV 한 줄 검사로는 못 잡는 교차 규칙
-func _wave_ok(e: Variant) -> bool:
+## common = 기본 맵의 웨이브. 이야기 전장의 관문은 그 전장의 맵으로 따로 확인한다 (layout_for_stage)
+func _wave_ok(e: Variant, common := true) -> bool:
 	if not (e is Dictionary) or not monsters.has(e.get("monster", "")):
 		return _fail("웨이브 몬스터 없음: %s" % str(e))
 	if float(e.get("end", 0)) <= float(e.get("start", 0)):
 		return _fail("웨이브 end ≤ start: %s" % str(e))
-	if not map_layout.knows_gate_key(str(e.get("gate", ""))):
+	if common and not map_layout.knows_gate_key(str(e.get("gate", ""))):
 		return _fail("웨이브 관문 '%s' 이 맵에 없음 (all / random / 관문 id): %s" % [e.get("gate", ""), str(e)])
 	return true
 
@@ -430,6 +557,15 @@ func _hero_ok(id: String, h: Variant) -> bool:
 		var part: Variant = tower_parts.get(str(h.get(slot, "")))
 		if not (part is Dictionary) or str(part.get("slot", "")) != slot:
 			return _fail("히어로 타워 '%s' 의 %s 칸에 %s 부품이 아님: '%s'" % [id, slot, slot, h.get(slot, "")])
+	return true
+
+
+func _wings_ok(id: String, w: Variant) -> bool:
+	if not (w is Dictionary) or float(w.get("reach", 0.0)) <= 0.0:
+		return _fail("날개 '%s' 형식 오류 (reach > 0)" % id)
+	for key: String in ["core", "tone", "rim"]:
+		if not Color.html_is_valid(str(w.get(key, ""))):
+			return _fail("날개 '%s' 의 %s 색이 아님: '%s'" % [id, key, w.get(key, "")])
 	return true
 
 
@@ -523,7 +659,8 @@ static func shop_items(row: Dictionary) -> Array:
 func shop_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in shop:
-		ids.append(id)
+		if Edition.sells(shop[id]):
+			ids.append(id)
 	ids.sort_custom(func(a: String, b: String) -> bool: return int(shop[a]["order"]) < int(shop[b]["order"]))
 	return ids
 

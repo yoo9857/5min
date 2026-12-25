@@ -9,12 +9,11 @@
 class_name HeroRig
 extends Node3D
 
+const AnimLength := preload("res://core/anim_length.gd")
 const TRAIL_MAX := 48
 ## 공격 애니메이션을 공격 간격의 이 비율 안에 끝낸다 (공속이 빨라지면 애니메이션도 빨라진다)
 const ATTACK_FIT := 0.9
 const REDIRECT_SEC := 0.085
-## 프레임 사이를 궤적으로 메울 점 수 (그려진 두 프레임의 칼 사이를 호로 잇는다)
-const ARC_STEPS := 7
 const FLASH_SEC := 0.16
 const Z_FLASH := 3.5
 ## 용사 겹끼리 순서 + 바닥 표시(우선순위 2) 앞(가장 뒤 빛 16 - 3 × 4 = 4). 깊이 검사는 해서 앞의 나무 · 타워 · 몬스터에 가려진다 (hero_reveal.gdshaderinc).
@@ -41,6 +40,8 @@ var _turn_body: Sprite3D
 var _entry: Dictionary = {}
 var _redirect_from: Dictionary = {}
 var _redirect_duration := 0.0
+## 손잡이를 감싼 손가락 (무기 앞)
+var _fingers: Sprite3D
 var _glow: MeshInstance3D
 var _glow_mat: StandardMaterial3D
 var _glow_color := Color.WHITE
@@ -51,6 +52,8 @@ var _trail_mesh: ImmediateMesh
 var _trail_pts: Array[Dictionary] = []
 var _trail_sec := 0.14
 var _trail_alpha := 0.75
+## 칼자국의 빛 = 날아가는 검기의 빛 (Player 가 넣는다). 투명이면 무기 빛
+var swing_light := Color.TRANSPARENT
 var _indices: Dictionary = {}
 var _events: Dictionary = {}
 var _frame_size := Vector2.ONE
@@ -89,7 +92,6 @@ var _hit_index := -1
 var _hit_done := true
 var _hit_tip := Vector3.INF
 var _trail_key := -1
-var _trail_rig: Dictionary = {}
 var _trail_phase := 0.0
 var _flash: MeshInstance3D
 var _flash_mat: StandardMaterial3D
@@ -164,6 +166,16 @@ func muzzle_global(at_hit := false) -> Vector3:
 		return to_global(_hit_tip)
 	var tip: Vector2 = _pose.get("tip", _frame_size * 0.5)
 	return _stance.to_global(_weapon_local(tip, 0.0))
+
+
+## 팔만이 아니라 온몸으로 베는 그림인가 (tools/art/hero_motion/swings.cjs). 앞발을 구르므로 땅이 받는다
+func swings_whole() -> bool:
+	return _fingers != null
+
+
+## 공격의 빛이 무기 끝에서 나가는가: 지팡이 · 완드의 탄과, 온몸으로 벤 칼자국이 그대로 뻗어 나가는 검기
+func fires_from_tip() -> bool:
+	return has_muzzle() or (has_weapon() and swings_whole())
 
 
 ## 무기 끝에서 나가는 탄 색 = 무기 빛 색 (weapons.csv glow)
@@ -253,32 +265,16 @@ func take_hit() -> bool:
 
 ## 애니메이션 한 바퀴 길이 (초, speed_scale 1 기준)
 func anim_length(anim: StringName) -> float:
-	var frames := _body.sprite_frames
-	if frames == null or not frames.has_animation(anim):
-		return 0.0
-	var total := 0.0
-	for i: int in frames.get_frame_count(anim):
-		total += frames.get_frame_duration(anim, i)
-	return total / maxf(0.01, frames.get_animation_speed(anim))
+	return AnimLength.of(_body.sprite_frames, anim)
 
 
 ## 방향마다 그림이 따로 있을 수 있는 동작 (↘ 방향 그림은 접미사 없이 그 이름 그대로, 나머지는 _<방향>)
 const DIRECTIONAL: Array[StringName] = [&"idle", &"run", &"attack"]
 
 
-## 화면 방향 v(x 오른쪽, y 아래 = 월드 x · z)의 동작 그림 이름. 돌려줌 { anim, flip, alt, alt_flip }:
-## anim = 그 방향을 직접 그린 그림, alt = 없을 때 반대쪽 그림을 뒤집어 대신 (뒤집으면 무기 든 손이 바뀌므로 직접 그린 쪽이 먼저).
-## 둘 다 없으면 호출하는 쪽이 기본 그림(↘, 접미사 없는 이름)으로
+## 화면 방향의 동작 그림 이름 (EquipPose.dir_anims)
 static func dir_anims(base: StringName, v: Vector2) -> Dictionary:
-	var sector := posmod(roundi(atan2(v.y, v.x) / (PI / 4.0)), 8)
-	var table: Array = [["right", "right", false], ["", "", false], ["down", "down", false], ["down_left", "", true],
-			["left", "right", true], ["up_left", "up_right", true], ["up", "up", false], ["up_right", "up_right", false]]
-	var row: Array = table[sector]
-	return { "anim": _dir_name(base, row[0]), "flip": false, "alt": _dir_name(base, row[1]), "alt_flip": bool(row[2]) }
-
-
-static func _dir_name(base: StringName, suffix: String) -> StringName:
-	return base if suffix == "" else StringName("%s_%s" % [base, suffix])
+	return EquipPose.dir_anims(base, v)
 
 
 ## 이동 방향은 계속 기억하되 재생 중인 공격의 몸 · 얼굴 · 무기 방향은 바꾸지 않는다.
@@ -316,8 +312,8 @@ func set_base_anim(anim: StringName, travel_speed := -1.0) -> void:
 		_running = anim == &"run"
 		return
 	var view := _resolve(anim)
-	var recovering := _current_frame.has("recovery") and float(_current_frame.get("slash", 0.0)) == 0.0
-	var releasing := _current_frame.has("joints") and not _current_frame.has("slash") and _body.frame >= _hit_index
+	var recovering := _current_frame.has("recovery")
+	var releasing := _current_frame.has("joints") and _body.frame >= _hit_index
 	if _attacking() and _base_anim != view["anim"] and (recovering or releasing):
 		if _redirect_from.is_empty():
 			_once_t = maxf(_once_t, REDIRECT_SEC)
@@ -350,7 +346,7 @@ func _play_keep_phase(anim: StringName) -> void:
 
 
 static func _same_motion(a: StringName, b: StringName) -> bool:
-	return str(a).get_slice("_", 0) == str(b).get_slice("_", 0)
+	return EquipPose.same_motion(a, b)
 
 
 func play_once(anim: StringName, sec: float) -> void:
@@ -374,7 +370,6 @@ func _start_once(view: Dictionary, sec: float, speed: float) -> void:
 	_trail_pts.clear()
 	_trail_key = -1
 	_trail_phase = 0.0
-	_trail_rig = {}
 	_body.speed_scale = speed
 	_body.play(_once_anim)
 	_body.set_frame_and_progress(0, 0.0)
@@ -441,6 +436,7 @@ func _build(l: Dictionary, data: Dictionary, world_height: float) -> void:
 			_arm_rims.append(rim)
 			_stance.add_child(link)
 			_arm.append(link)
+	_fingers = HeroSwing.fingers(self)
 	var held: Dictionary = look.get("held", {})
 	if not held.is_empty():
 		_wscale = EquipPose.scale_of(held, look["type"], look["weapon"], content_h, float(GameDB.bal("equip.max_length", 0.9)))
@@ -493,7 +489,7 @@ func _idle_head_top(heads: Dictionary) -> float:
 	var place := EquipPose.head_place(hd, meta, _frame_size, false)
 	if place.is_empty():
 		return _height
-	var half_h := EquipPose.vec(meta.get("size"), Vector2.ZERO).y * float(place["scale"]) * 0.5
+	var half_h := JsonIO.vec2(meta.get("size"), Vector2.ZERO).y * float(place["scale"]) * 0.5
 	return _local((place["center"] as Vector2) - Vector2(0.0, half_h), 0.0).y
 
 
@@ -506,7 +502,7 @@ static func _rim(center: float) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://game/entities/hero_rim.gdshader")
 	mat.render_priority = _priority(EquipPose.LAYER_GLOW) - 1
-	mat.set_shader_parameter("center", center)
+	mat.set_shader_parameter("center", Vector2(0.0, center))
 	return mat
 
 
@@ -543,11 +539,11 @@ func _build_trail() -> void:
 	_trail_sec = float(GameDB.bal("equip.trail_sec", 0.14))
 	_trail_alpha = float(GameDB.bal("equip.trail_alpha", 0.75))
 	_trail_mesh = ImmediateMesh.new()
-	var mat := _additive(EquipPose.LAYER_TRAIL)
-	mat.vertex_color_use_as_albedo = true
+	if _fingers != null:
+		_trail_sec = float(GameDB.bal("equip.swing_sec", 0.2))
 	_trail = MeshInstance3D.new()
 	_trail.mesh = _trail_mesh
-	_trail.material_override = mat
+	_trail.material_override = HeroSwing.trail_material(_priority(EquipPose.LAYER_TRAIL))
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_trail)
 	if _glow_color.get_luminance() > 0.95 and _glow_strength <= 0.0:
@@ -590,6 +586,8 @@ func _apply_tint() -> void:
 		(_pieces[part] as Sprite3D).modulate = m
 	for link: Sprite3D in _arm:
 		link.modulate = m
+	if _fingers != null:
+		_fingers.modulate = m
 
 
 ## 몸 프레임 px → 이 노드의 화면 평면 좌표 (발밑 = 원점, 위 = +y, 카메라 쪽 = +z)
@@ -731,22 +729,22 @@ func _update_layers() -> void:
 	index = _turn(frame, resume, index)
 	_update_head(frame)
 	if _trail != null:
-		var layer := EquipPose.LAYER_TRAIL if _head != null and _head.visible else EquipPose.LAYER_TRAIL_BACK
+		var layer := EquipPose.LAYER_TRAIL if _head != null and _head.visible and not EquipPose.shows_back(WingLight.way_of(self)) else EquipPose.LAYER_TRAIL_BACK
 		_trail.material_override.render_priority = _priority(layer)
 	_update_weapon(frame)
+	HeroSwing.grasp(self, frame)
+	HeroSwing.raise(self)
 	_update_arm(frame)
 	if _rim_t > 0.0 and index >= 0 and _rim_frame != index:
 		_rim_frame = index
-		var region := Vector4(0.0, 0.0, 1.0, 1.0)
-		var source := _turn_body.texture if _turn_body != null and _turn_body.visible else _body_texture
-		if source is AtlasTexture:
-			var part := source as AtlasTexture
-			source = part.atlas
-			var start := part.region.position / source.get_size()
-			var extent := part.region.size / source.get_size()
-			region = Vector4(start.x, start.y, extent.x, extent.y)
-		_body_rim.set_shader_parameter("frame", source)
-		_body_rim.set_shader_parameter("cell", region)
+		var panel: SpriteBase3D = _body
+		var cut := SpriteVisual.cut_of(_body_texture)
+		if _turn_body != null and _turn_body.visible:
+			panel = _turn_body
+			cut = SpriteVisual.cut_of(_turn_body.texture)
+		_body_rim.set_shader_parameter("frame", cut["sheet"])
+		_body_rim.set_shader_parameter("cell", cut["cell"])
+		_body_rim.set_shader_parameter("center", (panel.offset + (cut["middle"] as Vector2)) * panel.pixel_size)
 		if _head != null and _head.visible:
 			_head_rim.set_shader_parameter("frame", _head.texture)
 
@@ -813,7 +811,7 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.region_enabled = piece["region"] != Rect2(Vector2.ZERO, s.texture.get_size())
 		s.region_rect = piece["region"]
 		s.flip_h = _pose["flip"]
-		var z := EquipPose.layer_of(piece, frame)
+		var z := EquipPose.layer_of(piece, frame, WingLight.way_of(self))
 		s.render_priority = _priority(z)
 		s.position = _weapon_local(piece["center"], z)
 		s.basis = rotation_basis
@@ -846,14 +844,13 @@ func _update_trail(delta: float) -> void:
 	var life := _trail_sec
 	_trail_pts = _trail_pts.filter(func(p: Dictionary) -> bool: return float(p["age"]) < life)
 	if _attacking() and not _pose.is_empty():
-		var key := _frame_number()
 		if _current_frame.has("shoulder"):
 			_sample_swing()
-		elif key != _trail_key:
-			if _trail_key >= 0:
-				_push_arc(_trail_rig, _rig_frame(key))
-			_trail_key = key
-			_trail_rig = _rig_frame(key)
+		else:
+			for i: int in range(maxi(_trail_key + 1, _hit_index - 1), mini(_body.frame, _hit_index + 1) + 1):
+				for step: Array in HeroSwing.arc(self, i):
+					_push_sample(step[0], step[1])
+			_trail_key = _body.frame
 	_draw_trail(life)
 
 
@@ -861,9 +858,8 @@ func _update_trail(delta: float) -> void:
 ## 빠른 공격이 한 번의 화면 갱신에서 적중점을 지나도 그 지점을 반드시 포함한다.
 func _sample_swing() -> void:
 	var phase := _body.frame + _body.frame_progress
-	var limit := _hit_index + (1 if _current_frame.has("slash") else 0)
 	var start := maxf(_trail_phase, _hit_index - 1)
-	var end := minf(phase, limit)
+	var end := minf(phase, _hit_index)
 	_trail_phase = phase
 	if end <= start:
 		return
@@ -889,24 +885,6 @@ func _sample_swing() -> void:
 		age -= duration
 
 
-## 앞 프레임의 칼 → 지금 프레임의 칼 사이를 호로 메운다 (그려진 프레임은 몇 장뿐이라 궤적이 끊기지 않게)
-func _push_arc(from: Dictionary, to: Dictionary) -> void:
-	if from.is_empty() or to.is_empty():
-		return
-	var a := EquipPose.vec(from.get("main"), Vector2.ZERO)
-	var b := EquipPose.vec(to.get("main"), Vector2.ZERO)
-	var da := float(from.get("deg", 0.0))
-	var turn := wrapf(float(to.get("deg", 0.0)) - da, -180.0, 180.0)
-	var step_sec := 1.0 / maxf(1.0, _body.sprite_frames.get_animation_speed(_body.animation) * _body.speed_scale)
-	var fist := float((look["rig"] as Dictionary).get("fist", 0.0))
-	for i: int in range(1, ARC_STEPS + 1):
-		var k := float(i) / ARC_STEPS
-		var mid := { "main": [lerpf(a.x, b.x, k), lerpf(a.y, b.y, k)], "deg": da + turn * k,
-				"weapon_flip": to.get("weapon_flip", false) }
-		var pose_k := EquipPose.solve(mid, fist, look["held"], _wscale, _frame_size, _flip)
-		_push_sample(pose_k, (1.0 - k) * step_sec)
-
-
 func _push_sample(p: Dictionary, age: float, lean := 0.0) -> void:
 	if p.is_empty():
 		return
@@ -921,16 +899,7 @@ func _draw_trail(life: float) -> void:
 	_trail_mesh.clear_surfaces()
 	if _trail_pts.size() < 2:
 		return
-	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for p: Dictionary in _trail_pts:
-		var k := clampf(1.0 - float(p["age"]) / life, 0.0, 1.0)
-		var hue := cast_fx.trail(_glow_color)
-		var c := Color(hue.r, hue.g, hue.b, k * k * _trail_alpha * _alpha)
-		_trail_mesh.surface_set_color(c)
-		_trail_mesh.surface_add_vertex(p["a"])
-		_trail_mesh.surface_set_color(Color(c.r, c.g, c.b, 0.0))
-		_trail_mesh.surface_add_vertex(p["b"])
-	_trail_mesh.surface_end()
+	HeroSwing.draw(_trail_mesh, _trail_pts, life, cast_fx.trail(swing_light if swing_light.a > 0.0 else _glow_color), _trail_alpha * _alpha)
 
 
 func _update_flash(delta: float) -> void:

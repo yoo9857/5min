@@ -1,6 +1,6 @@
 ## 강화 (+0 ~ balance enhance.max): 무기 · 용사 모두. 항상 성공.
 ## 값 = coin_base[등급] × coin_growth^지금 단계 (코인). 정해진 단계(enhance.dupes)로 올라갈 때는 같은 물건 중복도 든다
-## (중복 = 뽑기로 얻은 수 − 1 − 이미 쓴 수). 결과는 Profile 에 (enhance_level · spend_dupes).
+## (중복 = 뽑기로 얻은 수 − 1 − 이미 쓴 수). +11 부터는 중복 대신 용의 발톱(enhance.claws)이 든다. 결과는 Profile 에 (enhance_level · spend_dupes).
 class_name Enhance
 extends RefCounted
 
@@ -8,6 +8,7 @@ const OK := ""
 const ERR_MAX := "max"
 const ERR_COINS := "coins"
 const ERR_DUPES := "dupes"
+const ERR_CLAWS := "claws"
 const ERR_LOCKED := "locked"
 
 
@@ -40,6 +41,16 @@ static func dupes_needed(pool: String, id: String) -> int:
 	return int((GameDB.bal("enhance.dupes", {}) as Dictionary).get(str(level(pool, id) + 1), 0))
 
 
+## 다음 단계로 올리는 데 드는 용의 발톱 (잿불룡을 이겨 얻는다)
+static func claws_needed(pool: String, id: String) -> int:
+	return int((GameDB.bal("enhance.claws", {}) as Dictionary).get(str(level(pool, id) + 1), 0))
+
+
+## 발톱이 모자랄 때의 안내 (몇 개 더 · 어디서)
+static func claws_text(pool: String, id: String) -> String:
+	return T.t("enhance.short_claws", [maxi(1, claws_needed(pool, id) - Profile.currency("claws"))])
+
+
 static func dupes_have(pool: String, id: String) -> int:
 	return maxi(0, Profile.owned(pool, id) - 1 - Profile.spent_dupes(pool, id))
 
@@ -54,6 +65,8 @@ static func check(pool: String, id: String) -> String:
 		return ERR_COINS
 	if dupes_have(pool, id) < dupes_needed(pool, id):
 		return ERR_DUPES
+	if Profile.currency("claws") < claws_needed(pool, id):
+		return ERR_CLAWS
 	return OK
 
 
@@ -63,8 +76,10 @@ static func run(pool: String, id: String) -> String:
 	if why != OK:
 		return why
 	var dupes := dupes_needed(pool, id)
+	var claws := claws_needed(pool, id)
 	if not Profile.spend("coins", cost(pool, id)):
 		return ERR_COINS
+	Profile.spend("claws", claws)
 	Profile.spend_dupes(pool, id, dupes)
 	Profile.set_enhance_level(pool, id, level(pool, id) + 1)
 	return OK

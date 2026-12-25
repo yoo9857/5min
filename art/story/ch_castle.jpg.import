@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bttpugq8v72j2"
-path="res://.godot/imported/ch_castle.jpg-8450c57a8243ce889913ce41c0d4bbaa.ctex"
+path.bptc="res://.godot/imported/ch_castle.jpg-8450c57a8243ce889913ce41c0d4bbaa.bptc.ctex"
+path.astc="res://.godot/imported/ch_castle.jpg-8450c57a8243ce889913ce41c0d4bbaa.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/story/ch_castle.jpg"
-dest_files=["res://.godot/imported/ch_castle.jpg-8450c57a8243ce889913ce41c0d4bbaa.ctex"]
+dest_files=["res://.godot/imported/ch_castle.jpg-8450c57a8243ce889913ce41c0d4bbaa.bptc.ctex", "res://.godot/imported/ch_castle.jpg-8450c57a8243ce889913ce41c0d4bbaa.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

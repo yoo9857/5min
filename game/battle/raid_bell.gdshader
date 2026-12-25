@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 uniform sampler2D basalt : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 beat;
 uniform vec3 seals;
@@ -24,7 +25,7 @@ void vertex() {
 
 void fragment() {
 	float v = pos.y;
-	vec3 chip = texture(basalt,(pos.xy+pos.z*vec2(0.47,0.18))*0.63).rgb;
+	vec3 chip = LINEAR4(texture(basalt,(pos.xy+pos.z*vec2(0.47,0.18))*0.63)).rgb;
 	float polish = clamp(0.26+5.3*chip.g,0.29,1.2);
 	float f = lighting.x;
 	float rim = pow(1.0-lighting.y,3.0);
@@ -77,5 +78,6 @@ void fragment() {
 	}
 	float gloss = smoothstep(0.26,0.60,lighting.y)*smoothstep(0.85,0.97,f);
 	ALBEDO = vec3(0.004,0.003,0.012)+c*mix(0.82,0.23,rim)+vec3(0.36,0.162,0.042)*gloss*polish;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }
 

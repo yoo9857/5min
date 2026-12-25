@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwc6r4clbby4w"
-path="res://.godot/imported/shadow_step.png-2455f06e07e412d57c65d7fd69e3290a.ctex"
+path.bptc="res://.godot/imported/shadow_step.png-2455f06e07e412d57c65d7fd69e3290a.bptc.ctex"
+path.astc="res://.godot/imported/shadow_step.png-2455f06e07e412d57c65d7fd69e3290a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/shadow_step.png"
-dest_files=["res://.godot/imported/shadow_step.png-2455f06e07e412d57c65d7fd69e3290a.ctex"]
+dest_files=["res://.godot/imported/shadow_step.png-2455f06e07e412d57c65d7fd69e3290a.bptc.ctex", "res://.godot/imported/shadow_step.png-2455f06e07e412d57c65d7fd69e3290a.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

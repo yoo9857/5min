@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
+#include "res://game/battle/field_wind.gdshaderinc"
 
 // Coordinates inside each frame, with the painted stonework anchored to the ground.
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
@@ -10,9 +12,11 @@ uniform vec4 sun : source_color;
 uniform vec4 shade : source_color;
 uniform float power = 1.0;
 varying float phase;
+varying flat float gale;
 
 void vertex() {
 	phase = MODEL_MATRIX[3].x * 0.78 + MODEL_MATRIX[3].z * 0.44;
+	gale = gust_at(MODEL_MATRIX[3].xz);
 	vec4 center = VIEW_MATRIX * MODEL_MATRIX[3];
 	// A shallow view-space inset keeps the painted foot from sinking into the bank.
 	vec4 point = center + vec4(VERTEX.xy, 0.0, 0.0);
@@ -35,13 +39,20 @@ void fragment() {
 		float gem = 1.0 - smoothstep(0.16, 0.19, abs(uv.x - 0.485) + abs(uv.y - 0.27) * 0.63);
 		uv.y += gem * 0.013 * sin(t * 2.1);
 	} else if (kind == 4) {
-		uv.y += smoothstep(0.52, 0.94, uv.x) * (1.0 - smoothstep(0.16, 0.29, uv.y)) * 0.023 * sin(4.0*t - uv.x*9.0);
+		uv.y += smoothstep(0.52, 0.94, uv.x) * (1.0 - smoothstep(0.16, 0.29, uv.y)) * (0.023 * sin(4.0*t - uv.x*9.0) + gale * 0.028 * sin(11.0*t - uv.x*15.0));
+	} else if (kind == 19) {
+		// 스러진 이들의 군기만 바람에 펄럭인다
+		uv.y += smoothstep(0.50, 0.98, uv.x) * (1.0 - smoothstep(0.50, 0.60, uv.y)) * (0.026 * sin(3.4*t - uv.x*8.0) + gale * 0.030 * sin(11.0*t - uv.x*15.0));
+	} else if (kind == 24 || kind == 28) {
+		// 천막 꼭대기 · 전리품 더미의 찢긴 깃발
+		float cloth = kind == 24 ? smoothstep(0.52, 0.98, uv.x) * (1.0 - smoothstep(0.24, 0.32, uv.y)) : smoothstep(0.42, 0.80, uv.x) * (1.0 - smoothstep(0.34, 0.42, uv.y)) * smoothstep(0.92, 0.80, uv.x);
+		uv.y += cloth * (0.022 * sin(4.1*t - uv.x*11.0) + gale * 0.026 * sin(12.0*t - uv.x*19.0));
 	} else if (kind == 8) {
-		uv.x += (0.004 * sin(t*1.76 + uv.y*7.0) + 0.002 * sin(t*3.5 + uv.x*5.0)) * (1.0-smoothstep(0.3,0.62,uv.y));
+		uv.x += (0.004 * sin(t*1.76 + uv.y*7.0) + 0.002 * sin(t*3.5 + uv.x*5.0) - gale * (0.012 + 0.003 * sin(t*9.0 + uv.y*11.0))) * (1.0-smoothstep(0.3,0.62,uv.y));
 	}
-	vec4 src = texture(atlas, region.xy + clamp(uv, vec2(0.006), vec2(0.994)) * region.zw, -0.48);
+	vec4 src = LINEAR4(texture(atlas, region.xy + clamp(uv, vec2(0.006), vec2(0.994)) * region.zw, -0.48));
 	if (src.a < 0.42) { discard; }
-	vec3 light = mix(vec3(1.0), mix(shade.rgb, sun.rgb, 1.0-uv.y), 0.42);
+	vec3 light = mix(vec3(1.0), mix(LINEAR4(shade).rgb, LINEAR4(sun).rgb, 1.0-uv.y), 0.42);
 	vec3 ink = src.rgb * light * clamp(power, 0.56, 1.08);
 	// Warm autumn foliage distinguishes the whispering elder from the tree on the seal.
 	if (kind == 8) {
@@ -66,7 +77,15 @@ void fragment() {
 			ink += vec3(0.54,0.26,0.045)*spill*src.r*(0.73+breath*0.27);
 		}
 	}
-	if (kind >= 11) {
+	if (kind >= 17) {
+		// 전장의 불빛이 아래에서 올려 비춘다. 봉화대는 숯이 숨 쉬듯 달아오른다
+		// 제 불이 있는 것만 불빛에 물든다. 나머지는 달빛 아래 가라앉는다
+		bool burning = kind == 17 || kind == 18 || kind == 22 || kind == 23 || kind == 28;
+		ink *= burning ? vec3(0.92, 0.88, 1.0) : vec3(0.74, 0.70, 0.84);
+		float ember = kind == 22 ? smoothstep(0.35, 0.75, src.r - src.b) * (1.0 - smoothstep(0.24, 0.32, uv.y)) : 0.0;
+		ink += src.rgb * vec3(0.62, 0.23, 0.07) * smoothstep(0.35, 1.0, uv.y) * (burning ? 1.0 : 0.22) * (0.52 + 0.16 * sin(t * 6.1) + 0.10 * sin(t * 10.3));
+		ink += vec3(1.5, 0.5, 0.08) * ember * (0.7 + 0.4 * breath);
+	} else if (kind >= 11) {
 		float flame = smoothstep(0.17,0.59,src.r-src.b) * smoothstep(0.21,0.71,src.g);
 		float pulse = 0.61 + 0.18 * breath + 0.11 * sin(6.32*t + 0.48*sin(7.1*t));
 		float ice = smoothstep(0.15,0.50,src.b-src.r) * smoothstep(0.19,0.66,src.g);
@@ -75,4 +94,5 @@ void fragment() {
 		ink += vec3(1.0,0.56,0.12) * pulse * flame * (kind == 12 || kind == 16 ? 0.25 : 0.99);
 	}
 	ALBEDO = ink;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // The mesh follows the arena. u and v are a frozen orthonormal basis, in world units.
 // 0 falling embers, 1 parallel talons, 2 crossing fissures, 3 close blast, 4 outer ring.
@@ -103,4 +104,5 @@ void fragment() {
 	}
 	ALBEDO = tint;
 	ALPHA = opacity*strength;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

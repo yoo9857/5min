@@ -2,6 +2,31 @@
 	"_comment": "CSV 테이블 규칙. 테이블 순서 = 빌드 순서 (ref 로 참조되는 테이블이 먼저).",
 	"version": 2,
 	"tables": {
+		"elements": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"order": { "type": "int", "min": 1 },
+				"color": { "type": "string" },
+				"beats": { "type": "string" }
+			}
+		},
+		"hides": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"name": { "type": "string" },
+				"order": { "type": "int", "min": 1 },
+				"color": { "type": "string" },
+				"pierce": { "type": "float", "min": 0.1, "max": 3 },
+				"slash": { "type": "float", "min": 0.1, "max": 3 },
+				"crush": { "type": "float", "min": 0.1, "max": 3 },
+				"magic": { "type": "float", "min": 0.1, "max": 3 }
+			}
+		},
 		"skills": {
 			"output": "map",
 			"key": "id",
@@ -85,7 +110,8 @@
 					"type": "string",
 					"required": false,
 					"default": ""
-				}
+				},
+				"element": { "type": "string", "required": false, "default": "" }
 			}
 		},
 		"classes": {
@@ -223,7 +249,9 @@
 					"min": 0,
 					"required": false,
 					"default": 1
-				}
+				},
+				"element": { "type": "ref", "table": "elements" },
+				"hide": { "type": "ref", "table": "hides" }
 			}
 		},
 		"waves": {
@@ -354,7 +382,8 @@
 					"type": "color",
 					"required": false,
 					"default": "#ffffff"
-				}
+				},
+				"element": { "type": "ref", "table": "elements" }
 			}
 		},
 		"weapon_types": {
@@ -409,7 +438,8 @@
 					"max": 1,
 					"required": false,
 					"default": 1
-				}
+				},
+				"strike": { "type": "string" }
 			}
 		},
 		"weapons": {
@@ -552,7 +582,8 @@
 					"type": "string",
 					"required": false,
 					"default": ""
-				}
+				},
+				"look": { "type": "string", "required": false, "default": "" }
 			}
 		},
 		"hero_towers": {
@@ -644,6 +675,30 @@
 					"type": "string",
 					"required": false,
 					"default": ""
+				}
+			}
+		},
+		"wings": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": {
+					"type": "string"
+				},
+				"name": {
+					"type": "string"
+				},
+				"core": {
+					"type": "string"
+				},
+				"tone": {
+					"type": "string"
+				},
+				"rim": {
+					"type": "string"
+				},
+				"reach": {
+					"type": "float"
 				}
 			}
 		},
@@ -781,7 +836,47 @@
 					"type": "bool",
 					"required": false,
 					"default": false
+				},
+				"hero": {
+					"type": "ref",
+					"table": "classes"
+				},
+				"win": {
+					"type": "string",
+					"required": false,
+					"default": ""
 				}
+			}
+		},
+		"stage_waves": {
+			"output": "list",
+			"columns": {
+				"stage": { "type": "ref", "table": "stages" },
+				"start": { "type": "float", "min": 0, "max": 300 },
+				"end": { "type": "float", "min": 0, "max": 300 },
+				"monster": { "type": "ref", "table": "monsters" },
+				"interval": { "type": "float", "min": 0.1 },
+				"count": { "type": "int", "min": 1, "max": 50 },
+				"once": { "type": "bool", "required": false, "default": false },
+				"gate": { "type": "string", "required": false, "default": "all" },
+				"label": { "type": "string", "required": false, "default": "" },
+				"hp": { "type": "float", "required": false, "default": 1.0, "min": 0.1, "max": 5 },
+				"ramp": { "type": "float", "required": false, "default": 1.0, "min": 0.1, "max": 1 },
+				"main_road": { "type": "bool", "required": false, "default": false }
+			}
+		},
+		"frost_foes": {
+			"output": "map",
+			"key": "id",
+			"columns": {
+				"id": { "type": "string" },
+				"role": { "type": "ref", "table": "monsters" },
+				"hp": { "type": "float", "min": 0.3, "max": 3 },
+				"speed": { "type": "float", "min": 0.3, "max": 3 },
+				"damage": { "type": "float", "min": 0.3, "max": 3 },
+				"interval": { "type": "float", "min": 0.3, "max": 3 },
+				"element": { "type": "ref", "table": "elements" },
+				"hide": { "type": "ref", "table": "hides" }
 			}
 		},
 		"gacha": {
@@ -925,14 +1020,31 @@
 				"from_ring": { "type": "int", "min": 1 },
 				"to_ring": { "type": "int", "min": 0 },
 				"every": { "type": "int", "min": 0 },
+				"phase": { "type": "int", "min": 0, "required": false, "default": 0 },
 				"start": { "type": "float", "min": 0 },
 				"end": { "type": "float", "min": 0 },
 				"monster": { "type": "ref", "table": "monsters" },
+				"kin": { "type": "string", "required": false, "default": "" },
 				"interval": { "type": "float", "min": 0.1 },
 				"count": { "type": "int", "min": 1 },
 				"once": { "type": "bool", "required": false, "default": false },
 				"gate": { "type": "string", "required": false, "default": "all" },
 				"label": { "type": "string", "required": false, "default": "" }
+			}
+		},
+		"endless_rifts": {
+			"output": "list",
+			"columns": {
+				"id": { "type": "string" },
+				"trait": { "type": "enum", "values": ["tough", "mend", "rush", "split", "quick"] },
+				"first": { "type": "string" },
+				"second": { "type": "string" },
+				"keeper": { "type": "string" },
+				"keeper_hp": { "type": "float", "min": 0.05, "max": 10 },
+				"keeper_size": { "type": "float", "min": 0.5, "max": 2 },
+				"element": { "type": "ref", "table": "elements" },
+				"color": { "type": "color" },
+				"view": { "type": "int", "min": 0, "max": 4 }
 			}
 		},
 		"shop": {

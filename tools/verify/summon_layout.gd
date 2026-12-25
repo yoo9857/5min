@@ -88,9 +88,13 @@ func _scenario(lang: String) -> void:
 		_expect(page.pool() == id, "select " + id)
 		_expect(page._one_face._face == page._ten_face._face, "consistent frames " + id)
 		_expect(page._one_face.is_processing() and page._ten_face.is_processing(), "active seals " + id)
-		_expect(page.one_button.size == page.ten_button.size and page.one_button.position.y == page.ten_button.position.y, "pull dimensions " + id)
+		var one := page.one_button.get_global_rect()
+		var ten := page.ten_button.get_global_rect()
+		var in_line := is_equal_approx(one.position.x, ten.position.x) and one.end.y <= ten.position.y if ScreenMode.landscape(page) \
+				else is_equal_approx(one.position.y, ten.position.y) and one.end.x <= ten.position.x
+		_expect(page.one_button.size == page.ten_button.size and in_line, "pull dimensions " + id)
 		_expect(page.stage.preview_extent().y >= 125, "small " + id + str(page.stage.preview_extent()))
-		_expect(page._tag_host.get_global_rect().position.y >= page.stage.get_global_rect().end.y - GachaStage.FOOTER, "footer " + id)
+		_expect(page._tag_host.get_global_rect().position.y >= page.stage.get_global_rect().end.y - GachaStage.FOOTER * page.stage.get_global_transform().get_scale().y, "footer " + id)
 		_expect(page._gauge.get_global_rect().end.y < page.stage.get_global_rect().end.y, "meter " + id)
 		_expect(not page.one_button.get_global_rect().intersects(page.ten_button.get_global_rect()), "separation " + id)
 		_labels(page._detail, id)

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 uniform sampler2D lattice : filter_linear, repeat_enable;
 uniform vec4 beat;
 uniform float release;
@@ -25,4 +26,5 @@ void fragment() {
 	float swell = 0.46+0.54*smoothstep(0.12,0.63,s+0.19*streak);
 	ALBEDO = bed * vec3(1.0,0.75,0.49) * retreat * (0.20 + 0.105*wake + 0.048*beat.y + 0.137*beat.z)*swell;
 	ALPHA = (0.8 + 0.2*rim)*rim*lip*(1.0-mist);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

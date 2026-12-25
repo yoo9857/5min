@@ -7,6 +7,8 @@ const RAYS := preload("res://art/gacha/rays_wide.png")
 const TONES := { "coin": Color("ffbd43"), "gem": Color("ff6382"), "tower": Color("62e9cb"), "character": Color("af87ff"), "weapon": Color("7fcbff") }
 const SUBJECT := { "coin": "coins", "gem": "gems", "tower": "part" }
 const HEIGHT := 160.0
+## 그림 자리는 칸 폭의 이 배수보다 높아지지 않는다 (높은 칸에서 빛살만 길어지고 물건은 바닥에 깔린다)
+const ART_RISE := 1.12
 const MINT := Color("73f6bf")
 
 var _day: int
@@ -19,6 +21,7 @@ var _stamp: Seal
 var _frame: StyleBox
 var _pulse: Tween
 var _pop: Tween
+var _top := 44.0
 
 
 func setup(index: int, reward: Dictionary, on_claim: Callable) -> void:
@@ -57,8 +60,11 @@ func setup(index: int, reward: Dictionary, on_claim: Callable) -> void:
 
 
 func _layout() -> void:
-	_items.position = Vector2(10, 44)
-	_items.size = Vector2(maxf(0, size.x - 20), maxf(0, size.y - 60))
+	var room := maxf(0, size.y - 60)
+	var tall := minf(room, maxf(HEIGHT - 60, size.x * ART_RISE / (2.0 if _big else 1.0)))
+	_top = 44.0 + floorf((room - tall) * 0.5)
+	_items.position = Vector2(10, _top)
+	_items.size = Vector2(maxf(0, size.x - 20), tall)
 
 
 func _add_item(id: String, amount: String) -> void:
@@ -114,8 +120,12 @@ func _animate() -> void:
 	_layout()
 	if _state == "today" and is_visible_in_tree():
 		_pulse = create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_pulse.tween_property(_items, "position:y", 41.0, 0.75)
-		_pulse.tween_property(_items, "position:y", 44.0, 0.75)
+		_pulse.tween_method(_bob, 0.0, -3.0, 0.75)
+		_pulse.tween_method(_bob, -3.0, 0.0, 0.75)
+
+
+func _bob(rise: float) -> void:
+	_items.position.y = _top + rise
 
 
 func stamp() -> void:

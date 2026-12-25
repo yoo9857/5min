@@ -95,6 +95,12 @@ func enhance(pool: String, item: String, done: Callable) -> void:
 		done.call({ "error": Enhance.ERR_COINS if error == Backend.ERR_SHORT else error, "level": int(r.get("level", Enhance.level(pool, item))) }))
 
 
+func raise_aura(pool: String, item: String, done: Callable) -> void:
+	_mutate("/v1/aura", { "pool": pool, "item": item }, func(r: Dictionary) -> void:
+		var error := str(r.get("error", ""))
+		done.call({ "error": Aura.ERR_COINS if error == Backend.ERR_SHORT else error, "step": int(r.get("step", Aura.step(pool, item))) }))
+
+
 func start_battle(stage_id: String, mode: String, class_id: String = "") -> void:
 	_battle_id = ""
 	var body := { "stage_id": stage_id, "mode": mode }
@@ -297,8 +303,13 @@ func delete_account(done: Callable) -> void:
 		done.call({ "error": str(r.get("error", "")) }), 0, true, _player_id)
 
 
+## 묻는 사이에 이 기기의 계정이 바뀌었으면(다른 기기가 가져감) 새 계정으로 한 번 더 묻는다 — 지금 누구인지를 묻는 요청이라 답은 늘 지금 계정이다
 func account_info(done: Callable) -> void:
+	var asked_as := _player_id
 	_send(HTTPClient.METHOD_GET, "/v1/account", {}, func(r: Dictionary) -> void:
+		if str(r.get("error", "")) == "account_changed" and _player_id != asked_as:
+			account_info(done)
+			return
 		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }), 0, true, _player_id)
 
 
@@ -596,13 +607,32 @@ func _send(method: int, path: String, body: Dictionary, done: Callable, attempt:
 	req.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, raw: PackedByteArray) -> void:
 		req.queue_free()
 		_on_reply(result, code, raw, [method, path, body, done, attempt, authed, request_owner]))
-	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
+	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json", "X-App: " + app_tag(), "X-Data: " + GameDB.data_hash])
 	if authed:
 		headers.append("Authorization: Bearer " + _token)
 	var payload := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
 	if req.request(base_url + path, headers, method, payload) != OK:
 		req.queue_free()
 		_retry_or_fail([method, path, body, done, attempt, authed, request_owner])
+
+
+## 서버가 옛 버전을 가려낼 수 있게 늘 보내는 이름표: "android/1.2.0" (버전 뒤에 붙인 말은 빼고)
+static func app_tag() -> String:
+	return OS.get_name().to_lower() + "/" + str(ProjectSettings.get_setting("application/config/version", "0")).get_slice(" ", 0)
+
+
+## 서버가 문을 닫았다는 답인가 → Backend.gate 의 모양 (아니면 {}). 배포 중 Caddy 가 주는 503 은 본문이 없어 여느 끊김이다
+static func gate_of(code: int, raw: PackedByteArray) -> Dictionary:
+	if code not in [426, 503] or raw.is_empty() or raw[0] != "{".unicode_at(0):
+		return {}
+	var parsed: Variant = JSON.parse_string(raw.get_string_from_utf8())
+	var reply: Dictionary = parsed if parsed is Dictionary else {}
+	match str(reply.get("error", "")):
+		"maintenance":
+			return { "kind": Backend.GATE_MAINTENANCE, "until": unix_of(str(reply["until"])) if reply.get("until") is String else 0 }
+		"update_required":
+			return { "kind": Backend.GATE_UPDATE, "until": 0 }
+	return {}
 
 
 ## 다시 보내 볼 실패인가: 끊김 · 서버 5xx. 501 = 서버에 아직 없는 기능 (스토어 결제 · 로그인 설정 전) 은 다시 보내도 같으니 아니다
@@ -616,10 +646,16 @@ func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void
 	if request_owner != "" and _player_id != request_owner:
 		done.call({ "ok": false, "error": "account_changed" })
 		return
+	var shut := gate_of(code, raw) if result == HTTPRequest.RESULT_SUCCESS else {}
+	if not shut.is_empty():
+		Backend.set_gate(shut)
+		done.call({ "ok": false, "error": Backend.ERR_OFFLINE })
+		return
 	if transient(result, code):
 		GameLog.warn(TAG, "%s 실패 (result %d, http %d) — 시도 %d" % [str(job[1]), result, code, int(job[4]) + 1])
 		_retry_or_fail(job)
 		return
+	Backend.set_gate({})
 	var parsed: Variant = JSON.parse_string(raw.get_string_from_utf8())
 	var reply: Dictionary = parsed if parsed is Dictionary else {}
 	if code == 401 and bool(job[5]) and int(job[4]) == 0:
@@ -628,6 +664,8 @@ func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void
 		_send(int(job[0]), str(job[1]), job[2], done, 1, true, request_owner)
 		return
 	if code >= 400:
+		if str(reply.get("error", "")) == Backend.ERR_DATA and Backend.live != null:
+			Backend.live.hurry()
 		done.call({ "ok": false, "error": str(reply.get("error", "server")) })
 		return
 	if reply.get("state") is Dictionary:

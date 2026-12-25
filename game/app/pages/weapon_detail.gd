@@ -8,6 +8,14 @@ func _init() -> void:
 	_pool = "weapon"
 
 
+func _fighter() -> String:
+	return _hero
+
+
+func _everyone() -> Array:
+	return GameDB.weapons.keys()
+
+
 func _stats_for(id: String) -> Dictionary:
 	return combat_stats(_hero, id)
 

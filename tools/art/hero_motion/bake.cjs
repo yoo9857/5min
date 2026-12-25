@@ -142,9 +142,10 @@ async function bake(id, source_md5){
   const page=await (paintedArms?drawn.pack:directions)(id,meta,rig,spec);
   fs.mkdirSync(output,{recursive:true});
   const bias=Math.atan2(spec.tip[0]-spec.grip[0],spec.grip[1]-spec.tip[1])*180/Math.PI;
-  if(!paintedArms)rig.arm=await require('./attack.cjs').bakeLinks(id,output,bias);
+  if(!rig.drawn_arms)rig.arm=await require('./attack.cjs').bakeLinks(id,output,bias);
   for(const [name,bytes] of Object.entries({'frame_00.png':body.png,'head_neutral.png':head.png,
       'weapon.png':weapon.png,'directions.png':page.toBuffer('image/png'),
+      ...(page.fingers?{'fingers.png':page.fingers.toBuffer('image/png')}:{}),
       'rig.json':JSON.stringify(rig,null,2)+'\n',[id+'.json']:JSON.stringify(meta,null,2)+'\n'})){
     const file=path.join(output,name);
     if(!fs.existsSync(file)||!fs.readFileSync(file).equals(Buffer.from(bytes)))fs.writeFileSync(file,bytes);

@@ -7,9 +7,6 @@ extends Node
 const TAG := "Sfx"
 const SPEC_PATH := "res://data/config/sfx.json"
 ## tools/audio/render_skill_mix.py 에서 스킬 원음에 재질별 울림과 초기 반사를 합친다.
-## 신규 숲 마물은 같은 재질의 기존 타격·소멸 음원을 쓴다.
-const FOREST_SOUND := {"thorn_snail":"slime","axe_mantis":"goblin","lantern_jelly":"bat",
-		"iron_pangolin":"orc_elite","rose_hydra":"golem_boss"}
 const SKILL_MIX := "res://art/audio/skill_mix/"
 ## 한 소리의 후보 파일 수 상한 (<이름>.wav, <이름>_2.wav … _N.wav)
 const MAX_VARIANTS := 4
@@ -28,6 +25,8 @@ class Voice extends AudioStreamPlayer:
 	var gain := 0.0
 	var duck_weight := 0.0
 
+## 제 소리 없이 다른 속성의 소리로 쓰러지는 속성 (해 = 불)
+var _fell_as: Dictionary = {}
 var _sounds: Dictionary = {}
 ## 이름 → 후보 소리들 (Array[AudioStream]) · 이름 → 방금 튼 후보 번호
 var _streams: Dictionary = {}
@@ -36,6 +35,9 @@ var _last_ms: Dictionary = {}
 var _voices: Array[Voice] = []
 var _stamp := 0
 var _crowd_until := 0
+var _foe_layers: Dictionary = {}
+## 지금 전투의 스테이지 (겨울 고개는 같은 역할도 종마다 소리가 다르다)
+var stage_id := ""
 var _duck_left := 0.0
 var _duck_db := 0.0
 var _left_bus: StringName
@@ -72,6 +74,7 @@ func _ready() -> void:
 			takes.append(load(path) as AudioStream)
 		if not takes.is_empty():
 			_streams[id] = takes
+	_fell_as = spec.get("fell_as", {})
 	_left_bus = _pan_bus(&"Battle Left", -PAN)
 	_right_bus = _pan_bus(&"Battle Right", PAN)
 	music = MusicPlayer.new()
@@ -81,9 +84,17 @@ func _ready() -> void:
 		add_child(voice)
 		_voices.append(voice)
 	Events.monster_attacked.connect(_on_foe)
-	Events.monster_hit.connect(func(at: Vector3, _amount: float, crit: bool) -> void: play("crit" if crit else "hit", at))
-	Events.monster_killed.connect(func(id: String, at: Vector3, _gold: int) -> void: play(_own("kill_" + str(FOREST_SOUND.get(id,id)), "kill"), at))
+	Events.monster_winding.connect(_on_foe_winding)
+	Events.monster_hit.connect(func(at: Vector3, _amount: float, crit: bool, _edge: float) -> void: play("crit" if crit else "hit", at))
+	Events.monster_killed.connect(func(id: String, at: Vector3, _gold: int) -> void: play(_own("kill_" + GameDB.FROST.look(stage_id, id), "kill"), at))
+	Events.monster_fell.connect(func(fate: StringName, at: Vector3, _height: float, _push: Vector3) -> void:
+		var fall := "fell_" + str(_fell_as.get(str(fate), fate))
+		if _sounds.has(fall):
+			play(fall, at))
 	Events.hero_skill_fired.connect(_on_skill)
+	Events.hero_skill_pulsed.connect(_on_skill_landed)
+	Events.showdown_started.connect(func(_id: String) -> void: play("skill_holy_light"))
+	Events.showdown_won.connect(func() -> void: play("land_holy_light"))
 	Events.hero_attacked.connect(func(weapon_type: String, at: Vector3) -> void:
 		if _sounds.has("atk_" + weapon_type):
 			play("atk_" + weapon_type, at))
@@ -94,6 +105,12 @@ func _ready() -> void:
 	Events.build_failed.connect(func(_message: String) -> void: play("deny"))
 	Events.gate_warning.connect(func(_warnings: Array[Dictionary], _lead: float) -> void: play("warn"))
 	Events.boss_spawned.connect(func(_id: String) -> void: play("boss"))
+	Events.rift_stirred.connect(func(_world: Dictionary, _gate: String, _lead: float) -> void: play("raid_bell_low"))
+	Events.rift_opened.connect(func(_world: Dictionary, _gate: String, _sec: float) -> void:
+		play("gacha_crack")
+		play("land_void_burst"))
+	Events.rift_closed.connect(func(_world: Dictionary, _gate: String, sealed: bool) -> void: play("resonance" if sealed else "raid_toll"))
+	Events.night_hardened.connect(func(_strike: String, _level: int) -> void: play("raid_echo"))
 	Events.battle_ended.connect(func(victory: bool, _reason: String, _summary: Dictionary) -> void: play("win" if victory else "lose"))
 	Events.circle_hp_changed.connect(_on_circle_hp)
 	Events.player_hp_changed.connect(_on_player_hp)
@@ -116,8 +133,16 @@ func _on_skill(skill_id: String, at: Vector3, _radius: float) -> void:
 	_voice("skill", origin)
 
 
+## 결정타가 늦게 떨어지는 기술(land_<스킬 id> 이 목록에 있는 것만)은 그 순간에 제 소리를 한 번 더 낸다. follow = 첫 타격이 결정타라 뒤따르는 타격에서 나는 소리
+func _on_skill_landed(skill_id: String, at: Vector3, _radius: float, main: bool) -> void:
+	var sound := "land_" + skill_id
+	if _sounds.has(sound) and (main or bool((_sounds[sound] as Dictionary).get("follow", false))):
+		play(sound, at)
+
+
 ## 이름으로 한 번 튼다. 틀었으면 true (목록에 없거나, 파일이 없거나, 방금 튼 소리면 false).
-func play(sound: String, at := Vector3.INF) -> bool:
+## pitch = 음높이 배수 (이어지는 소리가 한 음씩 오를 때)
+func play(sound: String, at := Vector3.INF, pitch := 1.0) -> bool:
 	if not _sounds.has(sound):
 		GameLog.warn_once("sfx:" + sound, TAG, "효과음 '%s' 이 목록(data/config/sfx.json)에 없음" % sound)
 		return false
@@ -146,51 +171,67 @@ func play(sound: String, at := Vector3.INF) -> bool:
 	elif sound.begins_with("atk_"):
 		voice.duck_weight = 0.45
 	_position(voice, at)
-	if layer == Layer.SKILL or sound in ["boss", "warn", "win", "lose", "kill_golem_boss"]:
+	if layer == Layer.SKILL or sound in ["boss", "warn", "win", "lose"] or _boss_moment(sound, layer):
 		_duck_left = DUCK_HOLD + DUCK_RELEASE
 		_duck_db = DUCK_DB
 		_set_detail_level()
 		set_process(true)
 	voice.volume_db = voice.gain - _duck_db * voice.duck_weight
-	voice.pitch_scale = 1.0 + _rng.randf_range(-jitter, jitter)
+	voice.pitch_scale = pitch * (1.0 + _rng.randf_range(-jitter, jitter))
 	voice.play()
 	return true
 
 
 ## 휘두름과 실제 피해는 별개다. 짧은 잡몹 소리는 무리에서 한 번만 내고 정예와 보스에게는 고유한 박자를 남긴다.
 func _on_foe(id: String, origin: Vector3, target: Vector3) -> void:
-	id = FOREST_SOUND.get(id,id)
+	var sound := "foe_" + GameDB.FROST.look(stage_id, id)
 	var at := origin.lerp(target, 0.65)
-	if id == "golem_boss":
-		play("foe_golem_boss", at)
-		return
-	if id == "orc_elite":
-		play("foe_orc_elite", at)
+	if _foe_layer(sound) != Layer.DETAIL:
+		play(sound, at)
 		return
 	var now := Time.get_ticks_msec()
-	if now < _crowd_until:
-		return
-	var heard := false
-	match id:
-		"slime":
-			heard = play("foe_slime", at)
-		"goblin":
-			heard = play("foe_goblin", at)
-		"bat":
-			heard = play("foe_bat", at)
-	if heard:
+	if now >= _crowd_until and play(sound, at):
 		_crowd_until = now + CROWD_GAP_MS
+
+
+## 보스가 때리는 순간과 쓰러지는 순간에는 잔 타격 소리가 잠깐 물러난다
+func _boss_moment(sound: String, layer: Layer) -> bool:
+	return (sound.begins_with("foe_") and layer == Layer.HERO) or (sound.begins_with("kill_") and layer == Layer.ALERT)
+
+
+## 보스가 팔을 들기 시작할 때의 낮은 예고음 (목록에 rise_<모습> 이 있는 마물만)
+func _on_foe_winding(id: String, unit: Node3D, _way: Vector3, _sec: float) -> void:
+	var sound := "rise_" + GameDB.FROST.look(stage_id, id)
+	if _sounds.has(sound):
+		play(sound, unit.global_position)
+
+
+## 마물 소리의 무게: 작은 마물은 가장 먼저 양보하고, 정예 · 보스는 용사의 타격과 나란히 남는다
+func _foe_layer(sound: String) -> Layer:
+	if _foe_layers.has(sound):
+		return _foe_layers[sound]
+	var kill := sound.begins_with("kill_")
+	var def: Dictionary = GameDB.monsters.get(GameDB.FROST.role_of(sound.substr(sound.find("_") + 1)), {})
+	var layer := Layer.IMPACT if kill else Layer.DETAIL
+	if bool(def.get("is_boss", false)):
+		layer = Layer.ALERT if kill else Layer.HERO
+	elif bool(def.get("is_elite", false)):
+		layer = Layer.HERO if kill else Layer.IMPACT
+	_foe_layers[sound] = layer
+	return layer
 
 
 ## 짧고 잦은 소리부터 양보한다. 버튼과 보상 연출은 전투 소리와 겹쳐도 응답해야 한다.
 func _layer(sound: String) -> Layer:
-	if sound.begins_with("skill_"):
+	if sound.begins_with("foe_") or sound.begins_with("kill_") or sound.begins_with("rise_"):
+		return _foe_layer(sound)
+	if sound.begins_with("skill_") or sound.begins_with("land_"):
 		return Layer.SKILL
-	if sound.begins_with("atk_") or sound.begins_with("vo_") or sound == "cast_magic" or sound in ["crit", "hurt", "circle_hit", "foe_golem_boss", "kill_orc_elite"]:
+	if sound.begins_with("atk_") or sound.begins_with("vo_") or sound == "cast_magic" or sound in ["crit", "hurt", "circle_hit"]:
 		return Layer.HERO
-	if sound in ["hit", "kill", "kill_slime", "kill_goblin", "kill_bat", "foe_orc_elite", "cannon_fire", "heal_chime"]:
+	if sound.begins_with("burst_") or sound in ["hit", "kill", "cannon_fire", "heal_chime"]:
 		return Layer.IMPACT
-	if sound.begins_with("foe_") or sound in ["arrow_whoosh", "laser_beam", "ice_pulse"]:
+	if sound.begins_with("tower_") or sound in ["arrow_whoosh", "laser_beam", "ice_pulse"]:
 		return Layer.DETAIL
 	return Layer.ALERT
 

@@ -3,7 +3,7 @@
 
   python tools/lint.py          # 위반이 있으면 종료 코드 1
 """
-import csv, json, re, sys
+import csv, hashlib, json, re, sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -128,7 +128,7 @@ def lint_signals():
 SERVER_ONLY = ["Gacha.pull(", "Enhance.run(", "Profile.grant_purchase(", "Profile.record_stage(", "Profile.record_battle(",
                "Profile.claim_chest(", "Profile.spend(", "Profile.gain(", "Profile.add_tickets(", "Profile.set_enhance_level(",
                "Profile.spend_dupes(", "Profile._add_currency(", "Profile.claim_attendance(", "Profile.claim_daily(", "Profile.claim_daily_chest(", "Profile.daily_bump(", "Profile.claim_event_mission(", "Profile.claim_event_login(", "Profile.claim_local_mail(", "Profile.claim_all_local_mail(", "Profile.record_endless("]
-SERVER_ONLY_OWNERS = {"game/net/local_backend.gd", "game/app/profile.gd", "game/progression/gacha.gd", "game/progression/enhance.gd"}
+SERVER_ONLY_OWNERS = {"game/net/local_backend.gd", "game/app/profile.gd", "game/progression/gacha.gd", "game/progression/enhance.gd", "game/progression/aura.gd"}
 
 
 def lint_server_boundary():
@@ -269,10 +269,11 @@ def lint_anim_events():
                 report(meta_path, 1, "anim-event", f"'{name}' durations {len(a['durations'])}개 ≠ 프레임 {n}개")
 
 
-def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait, drawn=False):
-    """모든 방향에 독립된 8칸이 있어야 한다. 대기·공격은 같은 몸에 다른 손 각도를 쓸 수 있다."""
+def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait, drawn=False, swings=False):
+    """모든 방향에 독립된 8칸이 있어야 한다. 대기·공격은 같은 몸에 다른 손 각도를 쓸 수 있다.
+    swings: 온몸으로 베는 공격 6칸을 따로 그린 근접 용사 (hero_motion/swings.cjs)"""
     atlas = sheet.get("atlas", {})
-    cols = 11 if portrait else 8
+    cols = 15 if swings else 11 if portrait else 8
     filename = "directions.png" if portrait else "stride.png"
     fix = f"python tools/art/build_hero_motion.py {cls}"
 
@@ -287,9 +288,8 @@ def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait, drawn=False):
         return
     with image.open("rb") as fh:
         png = fh.read(26)
-    if (png[:8] != b"\x89PNG\r\n\x1a\n" or png[25:26] != b"\x06" or
-            [int.from_bytes(png[n:n+4], "big") for n in (16, 20)] != [size[0]*cols, size[1]*8]):
-        fail(f"{filename} RGBA 시트 크기 오류")
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[25:26] != b"\x06" or len(atlas.get("rects", [])) != cols*8:
+        fail(f"{filename} RGBA 시트 또는 칸 자리 오류")
     cells = atlas.get("cells", {})
     anims = sheet.get("anims", {})
     keys = {str(n) for a in anims.values() for n in a.get("frames", [])}
@@ -322,8 +322,9 @@ def _lint_motion_atlas(cls, path, sheet, frames, dirs, portrait, drawn=False):
             base = slots[0] - 1
             if (len(idle) != 1 or cells.get(str(idle[0])) != base or
                     anims.get("pose", {}).get("frames") != [0] or
-                    len(hits) != 5 or attack.get("hit") != 2 or attack.get("loop", True) or
-                    [cells.get(str(n)) for n in hits] != [base+9, base+9, base+10, base+10, base if drawn else base+9]):
+                    attack.get("hit") != (3 if swings else 2) or attack.get("loop", True) or
+                    [cells.get(str(n)) for n in hits] != ([base+9+k for k in range(6)] if swings else
+                                                          [base+9, base+9, base+10, base+10, base if drawn else base+9])):
                 fail(f"{d} 대기 또는 공격 칸과 타격 시점 오류")
 
 
@@ -410,13 +411,15 @@ def lint_hero_rigs():
                 report(rig_path, 1, "hero-rig", f"'{cls}' 대표 머리 '{variant}' 그림 {h.get('file')} 없음 → {fix}")
         if cls in rig_sources.MOTION_HEROES:
             drawn = bool(rig.get("drawn_arms"))  # 팔을 자르지 않고 그린 그대로 쓰는 용사 (hero_motion/drawn.cjs)
-            expected = {"frame_00.png", "head_neutral.png", "weapon.png", "directions.png"} | (set() if drawn else {"sleeve.png", "glove.png"})
+            expected = {"frame_00.png", "head_neutral.png", "weapon.png", "directions.png"} | (set() if drawn else {"sleeve.png", "glove.png"}) | ({"fingers.png"} if "fingers" in rig else set())
             if (rig.get("source") != f"portraits/{cls}.png" or
                     {p.name for p in body_dir.glob("*.png")} != expected or set(heads) != {"neutral"} or
                     rig.get("held", {}).get("portrait_weapon") != f"res://art/sprites/portrait_motion/{cls}/weapon.png" or
                     any(len(rig.get("anchors", {}).get(p, [])) != 2 for p in ("grip", "neck"))):
                 report(rig_path, 1, "hero-rig", f"'{cls}' 전신 원화의 몸·머리·무기 연결 오류 → {fix}")
-            _lint_motion_atlas(cls, meta_path, meta, frames, rig_sources.RUN_DIRS, True, drawn)
+            _lint_motion_atlas(cls, meta_path, meta, frames, rig_sources.RUN_DIRS, True, drawn, "fingers" in rig)
+            if "fingers" in rig and any(f.get("behind") == ("fingers" in f) for k, f in frames.items() if k != "0"):
+                report(rig_path, 1, "hero-rig", f"'{cls}' 앞모습에는 손잡이를 감싼 손가락 조각이 있고 뒷모습에는 없어야 함 → {fix}")
             if drawn:
                 if "arm" in rig or any("shoulder" in f for f in frames.values()):
                     report(rig_path, 1, "hero-rig", f"'{cls}' 팔을 그린 그대로 쓰는 용사에 잘라 낸 팔 관절이 남음 → {fix}")
@@ -429,12 +432,21 @@ def lint_hero_rigs():
                 poses = stride.get("poses", {})
                 _lint_motion_atlas(cls, stride_path, stride, poses, rig_sources.RUN_DIRS, False)
                 attack = stride["attack"]
-                _lint_arm(cls, body_dir, stride.get("arm", {}), attack["anims"], attack["poses"], anims)
                 embedded = set(poses)
-                for name, clip in attack["anims"].items():
-                    for src, dst in zip(anims[name]["frames"], clip["frames"]):
-                        if str(src) in keep_head:
-                            embedded.add(str(dst))
+                if stride.get("drawn_arms"):  # 온몸으로 그린 공격 (hero_motion/base_swings.cjs)
+                    stills = {str(n) for name, clip in attack["anims"].items() if name.startswith("idle") for n in clip["frames"]}
+                    embedded |= {n for n in attack["poses"] if n not in stills or "head" not in attack["poses"][n]}
+                    shown = [f for n, f in attack["poses"].items() if n not in stills]
+                    if "arm" in stride or any("shoulder" in f for f in shown):
+                        report(stride_path, 1, "hero-rig", f"'{cls}' 팔을 그린 그대로 쓰는 용사에 잘라 낸 팔 관절이 남음")
+                    if any((f.get("layer") == "back") == ("fingers" in f) for f in shown):
+                        report(stride_path, 1, "hero-rig", f"'{cls}' 앞모습에는 손잡이를 감싼 손가락 조각이 있고 뒷모습에는 없어야 함")
+                else:
+                    _lint_arm(cls, body_dir, stride.get("arm", {}), attack["anims"], attack["poses"], anims)
+                    for name, clip in attack["anims"].items():
+                        for src, dst in zip(anims[name]["frames"], clip["frames"]):
+                            if str(src) in keep_head:
+                                embedded.add(str(dst))
                 if {str(n) for n in stride.get("keep_head", [])} != embedded:
                     report(stride_path, 1, "hero-rig", f"'{cls}' 달리기·공격 프레임의 머리 포함 정보가 원화와 다름")
                 if (not (body_dir / attack["atlas"]["file"]).is_file() or
@@ -577,6 +589,15 @@ def lint_world():
         for r in table(name):
             if r["id"] not in covered.get(name, set()):
                 report(vault / "00 홈.md", 1, "world", f"{what} '{r['id']}' 의 노트가 없다 (머리말 data: {name}.csv: {r['id']}) → 관리/템플릿")
+    titles = {r["key"]: r["ko"] for r in table("texts")}
+    for key, title in titles.items():
+        if key.startswith("pass_foe.") and title not in notes:
+            report(vault / "00 홈.md", 1, "world", f"마물 '{title}' ({key}) 의 노트가 없다 → 관리/템플릿")
+    for stem, path in notes.items():
+        if path.parent.name == "용사":
+            for part in ("배경", "성격", "숨긴 것", "사람들", "변하는 길"):
+                if f"\n## {part}\n" not in path.read_text(encoding="utf-8"):
+                    report(path, 1, "world", f"용사 노트에 「{part}」 칸이 없다 (관리/템플릿 - 인물)")
     for stem, name, field in (("스킬 도감", "skills", "id"), ("무기 도감", "weapons", "name"), ("등불탑과 부품", "towers", "name"), ("등불탑과 부품", "hero_towers", "name")):
         if stem not in notes:
             report(vault / "00 홈.md", 1, "world", f"'{stem}' 노트가 없다")
@@ -587,10 +608,27 @@ def lint_world():
                 report(notes[stem], 1, "world", f"{name}.csv 의 '{r[field]}' 가 도감에 없다")
 
 
+def lint_test_suites():
+    """시험이 만들어만 두고 안 돌아가는 일을 막는다: tests/*_checks.gd 는 tests/suites 나 다른 시험이 불러야 하고,
+    영역 파일은 tests/suite*.gd 를 이어받아야 실행기(tests/test_runner.gd)가 부른다."""
+    files = sorted((ROOT / "tests").rglob("*.gd"))
+    texts = {p: p.read_text(encoding="utf-8") for p in files}
+    for path in files:
+        if path.stem.endswith("_checks") and not any(path.name in t for p, t in texts.items() if p != path):
+            report(path, 1, "test-suites", "아무 시험도 부르지 않는다 → tests/suites/<영역>.gd 에 test_ 함수로 잇는다")
+        if path.parent.name == "suites" and not re.search(r'^extends "res://tests/suite\w*\.gd"', texts[path], re.M):
+            report(path, 1, "test-suites", 'extends "res://tests/suite.gd" (또는 suite_*.gd) 가 아니다')
+        if path.parent.name == "suites" and path.stem != "timing":
+            for n, line in enumerate(texts[path].splitlines(), 1):
+                if re.search(r"while Time\.get_ticks_[mu]sec\(\)", line):
+                    report(path, n, "test-suites", "벽시계로 기다리면 바쁜 PC 에서 흔들린다 → await pass_time(초)")
+
+
 def lint_portrait():
     """용사 카드 초상 규격 (art/sprites/portraits/standard.json): 캔버스 · 발바닥 · 크기(발→눈 · 눈 사이) · 몸 가운데.
     용사 표(classes.csv)의 모든 용사가 규격 목록에 있어야 하고, 초상이 규격대로 놓여 있어야 한다 (어긋나면 python tools/art/portrait_norm.py).
-    늘 하는 검사는 지문(portrait_sources, 표준 라이브러리만 — CI), 그림 도구가 있으면 눈 위치를 재는 정밀 검사도."""
+    늘 하는 검사는 지문(portrait_sources, 표준 라이브러리만 — CI), 그림 도구가 있으면 눈 위치를 재는 정밀 검사도
+    (그림 14장을 재는 데 20초 → 통과한 그림 · 규격 · 도구가 그대로면 다시 재지 않는다)."""
     std_path = ROOT / "art/sprites/portraits/standard.json"
     if not std_path.exists():
         return
@@ -607,8 +645,17 @@ def lint_portrait():
         import portrait_norm  # 그림 도구(OpenCV)가 있으면 눈 위치까지 재는 정밀 검사도 (CI 에는 없어도 지문 검사로 충분)
     except ImportError:
         return
-    for cid, why in portrait_norm.check(std):
+    inputs = [std_path, *(ROOT / "tools/art" / f"{n}.py" for n in ("portrait_norm", "slice_sprites", "gen_ui")),
+              *(p for cid in std["heroes"] for p in (portrait_norm.OUT / f"{cid}.png", portrait_norm.source(cid)) if p is not None and p.exists())]
+    mark = hashlib.sha1(b"".join(hashlib.sha1(p.read_bytes()).digest() for p in inputs)).hexdigest()
+    passed = ROOT / ".godot/lint_portrait_ok.txt"
+    if passed.exists() and passed.read_text(encoding="utf-8") == mark:
+        return
+    bad = portrait_norm.check(std)
+    for cid, why in bad:
         report(std_path, 1, "portrait", f"초상 '{cid}': {why}")
+    if not bad and passed.parent.exists():
+        passed.write_text(mark, encoding="utf-8")
 
 
 def lint_i18n():
@@ -658,7 +705,7 @@ def lint_file_size():
 ## 전투에서 3D 판으로만 그리는 그림: 그래픽 카드에 압축해 올린다 (compress/mode=2 = VRAM 압축, high_quality = PC BPTC · 폰 ASTC 4x4).
 ## 무손실로 두면 메모리를 4배 쓴다 (전투 텍스처 193 → 107MB, docs/PERFORMANCE.md). 화면(2D) 그림인 초상 · 움직이는 초상과 원본(raw)은 뺀다.
 BATTLE_VRAM_SKIP = {"raw", "portraits"}
-BATTLE_VRAM_EXTRA = ["art/terrain/landmarks/arcana.png.import", "art/terrain/landmarks/relics.png.import"]
+BATTLE_VRAM_EXTRA = ["art/terrain/landmarks/arcana.png.import", "art/terrain/landmarks/relics.png.import", "art/fx/matter.png.import", "art/fx/spirit.png.import"]
 
 
 def lint_battle_vram():
@@ -694,6 +741,54 @@ def lint_screen_lossy():
             report(imp, 1, "screen-lossy",
                    f"{src.stat().st_size // 1000}KB 그림을 무손실로 가져옴 → .import 에서 compress/mode=1 · compress/lossy_quality=0.92 로 바꾸고 "
                    "godot --headless --path . --import (APK 크기: Google Play 기본 모듈 200MB 상한, docs/PERFORMANCE.md)")
+
+
+## 로비 · 뽑기 · 무기 · 카드 · 스킬 · 보스 안내처럼 늘 들고 있는 화면 그림: 그래픽 카드에 압축해 올린다 (전투 그림과 같은 방식).
+## WebP(mode 0 · 1)는 파일만 작고, 읽을 때 CPU 가 풀어 메모리를 4배 쓴다 — 2026-12-22 로비 282 → 193MB, 그 그림들 읽기 1226 → 293ms.
+## 가로 · 세로가 4의 배수일 때만 안전하다: 아니면 엔진이 크기를 맞추면서 픽셀 자리가 밀린다 (frame_map 은 모서리를 픽셀로 자르므로 뺀다).
+SCREEN_VRAM = (r"art/(?:(?:gacha/[^/]+|story/[^/]+|raid/[^/]+|skills/[^/]+|skills/special/[^/]+|weapons/[^/]+|collection/cards/[^/]+|ui/lobby_bg|ui/supply/[^/]+"
+               r"|ui/battle/crest_[^/]+)\.(?:png|jpg|webp)"
+               r"|(?:collection/trim/(?:combo_[^/]+|forge_combo|forge_ledger|forge_hammer|lobby_ring)|app/launch/(?:astrolabe|skyblade)|raid/impact_sigil|shop/vip_badge|ui/icons/story_tabs)"
+               r"\.(?:png|svg))\.import")
+SCREEN_VRAM_SKIP = ("art/gacha/spark_dot.png", "art/story/frame_map.png")
+
+
+def lint_screen_vram():
+    for imp in sorted((ROOT / "art").rglob("*.import")):
+        rel = imp.relative_to(ROOT).as_posix()
+        if not re.fullmatch(SCREEN_VRAM, rel) or rel.removesuffix(".import") in SCREEN_VRAM_SKIP or not imp.with_suffix("").exists():
+            continue
+        text = imp.read_text(encoding="utf-8")
+        if "compress/mode=2" not in text or "compress/high_quality=true" not in text:
+            report(imp, 1, "screen-vram",
+                   "늘 들고 있는 화면 그림은 VRAM 압축으로 가져온다: .import 에서 compress/mode=2 · compress/high_quality=true 로 바꾸고 "
+                   "godot --headless --path . --import (가로 · 세로는 4의 배수로 만든다). docs/PERFORMANCE.md")
+
+
+def lint_export_frames():
+    """용사 몸 세트에서 시트(stride · attack)로 옮겨진 낱장은 내보내기에서 뺀다. 시트를 다시 만들어 낱장이 다시 필요해졌는데
+    빼는 무늬에 걸리면 폰 · PC 빌드에서만 그 자세가 사라진다 → SpriteVisual._load 와 같은 순서로 필요한 낱장을 세어 맞춰 본다."""
+    import fnmatch
+    pats = _export_excludes()
+    for meta_path in sorted((ROOT / "art/sprites").rglob("*.json")):
+        folder = meta_path.parent
+        rel = folder.relative_to(ROOT).as_posix()
+        if meta_path.stem != folder.name or "/raw" in rel:
+            continue
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if "anims" not in meta or any(fnmatch.fnmatchcase(f"{rel}/frame_00.png", p) for p in pats):
+            continue
+        stride_path = folder / "stride.json"
+        stride = json.loads(stride_path.read_text(encoding="utf-8")) if stride_path.exists() else {}
+        attack = stride.get("attack", {})
+        anims = {**meta["anims"], **stride.get("anims", {}), **attack.get("anims", {})}
+        cells = {int(k) for page in (stride.get("atlas", meta.get("atlas", {})), attack.get("atlas", {})) for k in page.get("cells", {})}
+        need = {a["body"] if a.get("body", -1) >= 0 else i for a in anims.values() for i in a["frames"] if i not in cells}
+        for i in sorted(need):
+            path = f"{rel}/frame_{i:02d}.png"
+            hit = next((p for p in pats if fnmatch.fnmatchcase(path, p)), None)
+            if hit:
+                report(meta_path, 1, "export-frames", f"게임이 읽는 '{path}' 가 내보내기에서 빠지는 무늬 '{hit}' 에 걸린다 → export_presets.cfg 의 exclude_filter 를 고친다.")
 
 
 def lint_string_newline():
@@ -817,7 +912,7 @@ def lint_texts():
 
 
 ## 이름을 코드가 이어 붙여 트는 소리: <접두어><표의 id> (Sfx 가 Events 를 듣고 atk_<무기 종류> · kill_<몬스터>)
-SFX_BY_ID = {"atk_": "weapon_types", "kill_": "monsters", "skill_": "skills",
+SFX_BY_ID = {"atk_": "weapon_types", "kill_": "monsters", "skill_": "skills", "land_": "skills",
              "vo_skill_": "classes", "vo_hurt_": "classes", "vo_down_": "classes"}
 
 
@@ -830,12 +925,38 @@ def lint_sfx():
     for f in gd_files(GAME):
         for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             calls = "Sfx.play(" in raw or (f.name == "sfx.gd" and "play(" in raw and "func play" not in raw)
+            if "ClickFx.sounds(" in raw:  # 단추에 적어 두고 누를 때 트는 소리
+                for name in re.findall(r'"(\w+)"', raw[raw.index("ClickFx.sounds("):]):
+                    used.setdefault(name, (f, n))
             if calls:
                 for name in re.findall(r'"(\w+)"', raw[raw.index("play("):]):
                     if not name.endswith("_"):
                         used.setdefault(name, (f, n))
+            if f.name == "summon_plan.gd" and "_cue(" in raw and not raw.startswith("func "):  # 시간표에 적어 두고 그 시각에 트는 소리 (SummonPlan)
+                for name in re.findall(r'"(\w+)"', raw[raw.index("_cue("):]):
+                    used.setdefault(name, (f, n))
+    looks = json.loads((ROOT / "data/config/foe_fx.json").read_text(encoding="utf-8"))["strikes"]
+    for look, d in looks.items():
+        for name in [f"foe_{look}"] + ([f"rise_{look}"] if f"rise_{look}" in spec["sounds"] else []):
+            used.setdefault(name, (spec_path, 1))
+            if name not in spec["sounds"]:
+                report(spec_path, 1, "sfx", f"'{name}' 이 없다 — 마물 '{look}' 의 공격 소리 (data/config/foe_fx.json 의 strikes 마다 하나)")
+    for name in spec["sounds"]:
+        if name.startswith(("foe_", "rise_")) and name.split("_", 1)[1] not in looks:
+            report(spec_path, 1, "sfx", f"'{name}': '{name.split('_', 1)[1]}' 은 data/config/foe_fx.json 의 strikes 에 없는 겉모습")
+    fates = {k for k, d in json.loads((ROOT / "data/config/skill_fx.json").read_text(encoding="utf-8"))["fates"].items() if isinstance(d, dict)}
+    for fate in fates:
+        used.setdefault(f"fell_{spec.get('fell_as', {}).get(fate, fate)}", (spec_path, 1))
+    for name in spec["sounds"]:
+        if name.startswith("fell_") and name[len("fell_"):] not in fates:
+            report(spec_path, 1, "sfx", f"'{name}': '{name[len('fell_'):]}' 은 data/config/skill_fx.json 의 fates 에 없는 속성")
+    elements = {r["look"] for r in _csv_rows("tower_parts") if r.get("look")}
+    for name in [p + e for p in ("tower_", "burst_") for e in sorted(elements)]:
+        used.setdefault(name, (spec_path, 1))
+        if name not in spec["sounds"]:
+            report(spec_path, 1, "sfx", f"'{name}' 이 없다 — 조립 타워의 속성마다 쏘는 소리와 터지는 소리가 하나씩 있어야 한다")
     for prefix, table in SFX_BY_ID.items():
-        ids = {r["id"] for r in _csv_rows(table)}
+        ids = {r["id"] for r in _csv_rows(table)} | (set(looks) if prefix == "kill_" else set())
         for name in spec["sounds"]:
             if name.startswith(prefix):
                 if name[len(prefix):] in ids:
@@ -874,9 +995,9 @@ def lint_music():
         if imp.exists() and "loop=true" not in imp.read_text(encoding="utf-8"):
             report(imp, 1, "music", f"'{name}' 이 반복하지 않는다 (loop=true · loop_offset 은 gen_music_eleven.py 가 쓴다)")
     known = {"chapters": _csv_ids(ROOT / "data/source/chapters.csv"), "boss_stages": _csv_ids(ROOT / "data/source/stages.csv")}
-    for kind in ("scenes", "events", "chapters", "boss_stages"):
+    for kind in ("scenes", "events", "chapters", "boss_stages", "boss_modes"):
         for key, names in spec.get(kind, {}).items():
-            if isinstance(names, list) and kind in ("events", "boss_stages"):
+            if isinstance(names, list) and kind in ("events", "boss_stages", "boss_modes"):
                 report(spec_path, 1, "music", f"{kind}.{key} 는 곡 하나(글자)여야 한다 — 배열은 scenes · chapters 만 (MusicPlayer 가 번갈아 튼다)")
                 continue
             if kind in known and key not in known[kind]:
@@ -884,11 +1005,15 @@ def lint_music():
             for name in names if isinstance(names, list) else [names]:
                 if name and name not in tracks:
                     report(spec_path, 1, "music", f"{kind}.{key} 의 곡 '{name}' 이 tracks 에 없다")
+    played = {n for kind in ("scenes", "events", "chapters", "boss_stages", "boss_modes") for v in spec.get(kind, {}).values() for n in (v if isinstance(v, list) else [v])}
+    for name in tracks:
+        if name not in played:
+            report(spec_path, 1, "music", f"'{name}' 을 트는 장면 · 신호가 없다 → tracks 와 art/audio/music 에서 뺀다 (원본은 art/audio/raw/music 에 남는다)")
     for ogg in out_dir.glob("*.ogg") if out_dir.exists() else []:
         if ogg.stem not in tracks:
             report(ogg, 1, "music", "배경음악 목록에 없는 파일. 목록에 넣거나 지워라.")
     prompts = json.loads((ROOT / "art/audio/music_prompts.json").read_text(encoding="utf-8")).get("tracks", {})
-    called = {n for kind in ("scenes", "events", "chapters", "boss_stages") for v in spec.get(kind, {}).values() for n in (v if isinstance(v, list) else [v])}
+    called = {n for kind in ("scenes", "events", "chapters", "boss_stages", "boss_modes") for v in spec.get(kind, {}).values() for n in (v if isinstance(v, list) else [v])}
     free = sorted(n for n in called if prompts.get(n, {}).get("license") == "suno_free_noncommercial")
     if free:
         print(f"참고: 게임에서 트는 Suno 무료 계정 곡 {len(free)}개 ({' · '.join(free)}) — 상업 사용 불가, 출시 전에 교체 (docs/LAUNCH.md 5-5)")
@@ -930,13 +1055,7 @@ def _gd_graph():
     return deps
 
 
-def lint_boot_light():
-    project = (ROOT / "project.godot").read_text(encoding="utf-8")
-    roots = re.findall(r'^\w+="\*?res://([^"]+\.gd)"', project.split("[autoload]", 1)[1].split("\n[", 1)[0], re.M)
-    main = re.search(r'run/main_scene="res://([^"]+)"', project)
-    if main:
-        roots += re.findall(r'path="res://([^"]+\.gd)"', (ROOT / main.group(1)).read_text(encoding="utf-8"))
-    deps = _gd_graph()
+def _reached(roots, deps):
     parent = {r: None for r in roots}
     queue = list(roots)
     while queue:
@@ -946,30 +1065,231 @@ def lint_boot_light():
                 parent[target] = rel
                 if target.endswith(".gd"):
                     queue.append(target)
-    def chain(rel):
-        out = []
+    return parent
+
+
+def _report_heavy(rule, heavies, parent, deps, message):
+    for heavy, label in heavies.items():
+        if heavy not in parent or parent[heavy] is None:
+            continue
+        chain = []
+        rel = heavy
         while rel is not None:
-            out.append(rel.rsplit("/", 1)[-1])
+            chain.append(rel.rsplit("/", 1)[-1])
             rel = parent[rel]
-        return " ← ".join(out)
-    for heavy, label in BOOT_HEAVY.items():
-        if heavy in parent:
-            first = parent[heavy]
-            report(ROOT / first, deps(first)[heavy], "boot-light",
-                   f"첫 화면 전에 {label}({heavy.rsplit('/', 1)[-1]}) 이 통째로 읽힌다: {chain(heavy)}. 이름 대신 가벼운 클래스로 옮기거나 쓸 때 load() 로 (docs/PERFORMANCE.md \"첫 화면\")")
+        first = parent[heavy]
+        report(ROOT / first, deps(first)[heavy], rule, message.format(what=f"{label}({chain[0]})", chain=" ← ".join(chain)))
+
+
+def lint_boot_light():
+    project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    roots = re.findall(r'^\w+="\*?res://([^"]+\.gd)"', project.split("[autoload]", 1)[1].split("\n[", 1)[0], re.M)
+    main = re.search(r'run/main_scene="res://([^"]+)"', project)
+    if main:
+        roots += re.findall(r'path="res://([^"]+\.gd)"', (ROOT / main.group(1)).read_text(encoding="utf-8"))
+    deps = _gd_graph()
+    parent = _reached(roots, deps)
+    _report_heavy("boot-light", BOOT_HEAVY, parent, deps,
+                  "첫 화면 전에 {what} 이 통째로 읽힌다: {chain}. 이름 대신 가벼운 클래스로 옮기거나 쓸 때 load() 로 (docs/PERFORMANCE.md \"첫 화면\")")
     loaded = [r for r in parent if not r.endswith(".gd")]
     if len(loaded) > BOOT_RES_LIMIT:
         report(ROOT / "project.godot", 1, "boot-light", f"첫 화면 전에 그림 · 셰이더 {len(loaded)}개를 읽는다 (상한 {BOOT_RES_LIMIT}) — 자동 로드 · boot 에서 이어지는 preload 를 줄인다")
 
 
+## 로비는 전투 코드를 부르지 않는다: 창 하나가 Battle.deck_basic() 을 부른 것만으로 전투 스크립트 92개를 다 읽은 뒤에야 첫 로비가 떴다 (2026-12-22).
+## 전투 장면은 로비가 뜬 뒤 뒤에서 읽는다 (Arrival.finish). 두 화면이 함께 쓰는 계산은 GameDB · HeroLoadout · EquipPose 처럼 노드를 모르는 곳에 둔다.
+LOBBY_HEAVY = {"game/battle/battle.gd": "전투", "game/ui/hud.gd": "전투 화면", "game/entities/player.gd": "전투 용사", "game/entities/hero_rig.gd": "전투 용사 몸",
+               "game/entities/monster.gd": "몬스터", "game/battle/skill_runner.gd": "전투 스킬"}
+
+
+def lint_lobby_light():
+    deps = _gd_graph()
+    _report_heavy("lobby-light", LOBBY_HEAVY, _reached(["game/app/lobby.gd"], deps), deps,
+                  "첫 로비가 {what} 을 다 읽을 때까지 뜨지 않는다: {chain}. 노드를 모르는 가벼운 클래스로 옮겨 부른다 (docs/PERFORMANCE.md \"첫 화면\")")
+
+
+## 게임에 들어가는 그림 · 소리인데 이름을 부르는 곳이 없음: 새 그림으로 바꾸고 옛 파일을 남겨 두면 빌드만 커진다 (2026-12-22 정리 때 17개).
+## 이름 끝 번호(_2 · frame_03)는 떼고 본다. "vo_skill_" + 용사처럼 이어 붙여 부르는 이름은 앞부분과 뒷부분이 따로 나오면 통과.
+ART_SUFFIXES = {".png", ".jpg", ".webp", ".svg", ".ogg", ".wav", ".mp3"}
+
+
+def lint_background():
+    """뒤에서 읽기 · 계산은 core/background.gd 를 거친다: 바로 부르면 게임이 꺼질 때 기다려 주지 못해 로딩 중에 끄면 비정상 종료된다 (2026-12-22)."""
+    for f in sorted([*(ROOT / "core").rglob("*.gd"), *GAME.rglob("*.gd")]):
+        if f.name == "background.gd":
+            continue
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"load_threaded_request\(|WorkerThreadPool\.add_task\(", line) and not line.lstrip().startswith("#"):
+                report(f, n, "background", "뒤에서 하는 일을 바로 시작했다 → Background.read · Background.run (core/background.gd)")
+
+
+def lint_unused_art():
+    import fnmatch
+    pats = _export_excludes()
+    texts = [f.read_text(encoding="utf-8", errors="ignore") for base in ("core", "game", "scenes", "data/config", "data/generated")
+             for f in (ROOT / base).rglob("*") if f.suffix in (".gd", ".json", ".tscn", ".gdshader", ".gdshaderinc")]
+    texts.append((ROOT / "project.godot").read_text(encoding="utf-8"))
+    texts.append(re.sub(r'exclude_filter="[^"]*"', "", (ROOT / "export_presets.cfg").read_text(encoding="utf-8")))
+    shipped = []
+    for f in (ROOT / "art").rglob("*"):
+        rel = f.relative_to(ROOT).as_posix()
+        if "/raw/" in rel or rel.startswith("art/build/"):
+            continue
+        if f.suffix == ".json" and "prompt" not in f.name:
+            texts.append(f.read_text(encoding="utf-8", errors="ignore"))
+        elif f.suffix in ART_SUFFIXES and not any(fnmatch.fnmatchcase(rel, p) for p in pats) and not any((d / ".gdignore").exists() for d in f.parents):
+            shipped.append((f, rel))
+    words = set(re.findall(r"\w+", "\n".join(texts)))
+    def called(name):
+        return name in words or any(c == "_" and name[:i + 1] in words and name[i + 1:] in words for i, c in enumerate(name))
+    for f, rel in sorted(shipped):
+        stem = re.sub(r"_?\d+$", "", f.stem)
+        name = f.parent.name if stem in ("", "frame") else stem
+        if not called(name) and not called(f.stem):
+            report(f, 1, "unused-art", f"'{rel}' 의 이름을 부르는 곳이 없다 → 지우거나(깃에 남는다), 원본이면 raw/ 로 옮기거나, 도구만 쓰면 export_presets.cfg 에서 뺀다")
+
+
+## 한 변이 이보다 긴 그림은 옛 그래픽 칩에서 통째로 올라가지 않는다 (OpenGL ES 3.0 이 보장하는 크기는 2048, 2015년 뒤의 폰은 거의 4096 이상).
+## 2026-12-22 용사 공격 시트 둘이 세로 4640 이라, 그런 폰에서는 공격하는 동안 용사가 사라질 뻔했다
+TEXTURE_MAX = 4096
+
+
+def _picture_size(f: Path) -> tuple:
+    head = f.open("rb").read(64)
+    if head[:8] == b"\x89PNG\r\n\x1a\n":
+        return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+    if head[:4] == b"RIFF" and head[12:16] == b"VP8X":
+        return int.from_bytes(head[24:27], "little") + 1, int.from_bytes(head[27:30], "little") + 1
+    if head[:4] == b"RIFF" and head[12:16] == b"VP8L":
+        bits = int.from_bytes(head[21:25], "little")
+        return (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
+    if head[:4] == b"RIFF" and head[12:16] == b"VP8 ":
+        return int.from_bytes(head[26:28], "little") & 0x3FFF, int.from_bytes(head[28:30], "little") & 0x3FFF
+    if head[:2] == b"\xff\xd8":
+        data, i = f.read_bytes(), 2
+        while i + 9 < len(data) and data[i] == 0xFF:
+            if data[i + 1] in range(0xC0, 0xD0) and data[i + 1] not in (0xC4, 0xC8, 0xCC):
+                return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+            i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
+    return 0, 0
+
+
+## 유닛 시트는 여백을 잘라 붙인다 (tools/art/pack_sheets.py). 새로 만든 시트를 그대로 두거나, 칸 자리가 그림과 어긋나면 잡는다
+def lint_sheet_margin():
+    for meta in sorted((ROOT / "art/sprites").rglob("*.json")):
+        rel = meta.relative_to(ROOT).as_posix()
+        if "/raw/" in rel:
+            continue
+        data = json.loads(meta.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            continue
+        if "/raid_dragon/" in rel and "sheets" in data and "rects" not in data:
+            report(meta, 1, "sheet-margin", "컷 묶음의 빈 여백을 자르지 않아 게임이 읽지 못한다 → python tools/art/pack_sheets.py 뒤에 가져오기(--import)")
+        for atlas in (data.get("atlas"), *data.get("atlas_more", []), (data.get("attack") or {}).get("atlas") if meta.name == "stride.json" else None):
+            if not atlas or "cells" not in atlas:
+                continue
+            fix = f"python tools/art/pack_sheets.py {meta.parent.relative_to(ROOT).as_posix()} 뒤에 가져오기(--import)"
+            rects = atlas.get("rects")
+            if not rects:
+                report(meta, 1, "sheet-margin", f"'{atlas['file']}' 의 빈 여백을 자르지 않았다 → {fix}")
+                continue
+            w, h = _picture_size(meta.parent / atlas["file"])
+            cw, ch = atlas["cell"]
+            for slot in sorted({int(v) for v in atlas["cells"].values()}):
+                r = rects[slot] if slot < len(rects) else None
+                if (not r or min(r) < 0 or r[2] < 1 or r[3] < 1 or r[0] + r[2] > w or r[1] + r[3] > h or r[4] + r[2] > cw or r[5] + r[3] > ch):
+                    report(meta, 1, "sheet-margin", f"'{atlas['file']}' {slot}번 칸의 자리가 그림이나 칸을 벗어난다 → 시트를 다시 만들고 {fix}")
+                    break
+
+
+def lint_texture_size():
+    import fnmatch
+    pats = _export_excludes()
+    for f in sorted((ROOT / "art").rglob("*")):
+        rel = f.relative_to(ROOT).as_posix()
+        if (f.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp") or "/raw/" in rel or rel.startswith("art/build/")
+                or any(fnmatch.fnmatchcase(rel, p) for p in pats) or not f.with_name(f.name + ".import").exists()):
+            continue
+        w, h = _picture_size(f)
+        if max(w, h) > TEXTURE_MAX:
+            report(f, 1, "texture-size", f"{w}×{h} — 한 변이 {TEXTURE_MAX} 를 넘으면 옛 폰에서 그림이 안 뜬다 → 시트는 칸을 가로로 더 놓고(columns), 한 장 그림은 줄인다")
+
+
+def lint_fog_add():
+    """더하는 빛에 엔진의 안개를 켜면 빛이 0 인 곳까지 안개 빛이 더해져 먼 곳에 판 모양이 드러난다 (2026-12-24 전쟁터의 연기 · 빛 웅덩이)."""
+    for f in sorted(GAME.rglob("*.gdshader")):
+        text = f.read_text(encoding="utf-8")
+        mode = re.search(r"render_mode([^;]*);", text)
+        if "shader_type spatial" in text and mode and re.search(r"blend_(add|premul_alpha)", mode[1]) and "fog_disabled" not in mode[1]:
+            report(f, text[:mode.start()].count("\n") + 1, "fog-add", "빛을 더하는 3D 셰이더인데 fog_disabled 가 없다 → 멀리서 판 모양이 안개 색으로 드러난다 (멀어지면 옅어지는 것은 셰이더가 스스로)")
+
+
+def lint_shader_scope():
+    """UV · COLOR 같은 값은 vertex() · fragment() · light() 안에서만 보인다. 도우미 함수에서 쓰면 셰이더가 통째로 깨져 하얀 네모가 되는데, 창 없는 시험은 셰이더를 컴파일하지 않아 모두 통과한다 (2026-12-24 수레 자국 · 떨어지는 돌)."""
+    inner = re.compile(r"\b(UV2?|COLOR|VERTEX|NORMAL|FRAGCOORD|SCREEN_UV|MODEL_MATRIX|VIEW_MATRIX|PROJECTION_MATRIX|INV_VIEW_MATRIX|INSTANCE_CUSTOM|ALBEDO|ALPHA|POSITION)\b")
+    head = re.compile(r"^(?:float|int|bool|void|[iub]?vec[234]|mat[234])\s+(\w+)\s*\(([^)]*)\)\s*\{", re.M)
+    for f in sorted([*GAME.rglob("*.gdshader"), *GAME.rglob("*.gdshaderinc")]):
+        text = re.sub(r"//[^\n]*|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group()), f.read_text(encoding="utf-8"), flags=re.S)
+        for m in head.finditer(text):
+            if m[1] in ("vertex", "fragment", "light", "start", "process", "sky", "fog"):
+                continue
+            depth, end = 1, m.end()
+            while depth and end < len(text):
+                depth += {"{": 1, "}": -1}.get(text[end], 0)
+                end += 1
+            hit = inner.search(text, m.end(), end)
+            if hit and not re.search(rf"\b{hit[1]}\b", m[2]):
+                report(f, text[:hit.start()].count("\n") + 1, "shader-scope", f"도우미 함수 {m[1]}() 안에서 {hit[1]} 를 쓴다 → 셰이더가 컴파일되지 않아 하얗게 나온다. 인자로 넘긴다")
+
+
+## 호환 렌더러(OpenGL — Vulkan 이 없는 옛 폰)는 그림 · 색 유니폼을 선형으로 바꿔 주지 않는다 → 색을 섞는 3D 셰이더는 core/screen_color.gdshaderinc 로 맞춘다
+def lint_compat_color():
+    strip = lambda t: re.sub(r"(?<!res:)//[^\n]*|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group()), t, flags=re.S)
+    parts = {}
+    def pieces(f):
+        if f not in parts and f.exists():
+            parts[f] = strip(f.read_text(encoding="utf-8"))
+        text = parts.get(f, "")
+        out = [f]
+        for inc in re.findall(r'#include "res://([^"]+)"', text):
+            if inc != "core/screen_color.gdshaderinc":
+                out += pieces(ROOT / inc)
+        return out
+    for f in sorted((ROOT / "game").rglob("*.gdshader")):
+        all_of = pieces(f)
+        if "shader_type spatial" not in parts[f]:
+            continue
+        whole = "\n".join(parts[x] for x in all_of)
+        if "core/screen_color.gdshaderinc" not in whole:
+            report(f, 1, "compat-color", '3D 셰이더에 #include "res://core/screen_color.gdshaderinc" 이 없다 → 옛 폰에서 색이 틀어진다')
+        for out in ("ALBEDO", "EMISSION"):
+            if re.search(r"(?<!\w)" + out + r"\b[^;=\n]*=(?!=)", whole) and f"{out} = TO_SCREEN({out});" not in whole:
+                report(f, 1, "compat-color", f"fragment 끝에 {out} = TO_SCREEN({out}); 이 없다 (core/screen_color.gdshaderinc)")
+        for name in re.findall(r"uniform sampler2D (\w+)[^;]*source_color", whole):
+            for x in all_of:
+                for m in re.finditer(r"(LINEAR4\(\s*)?\btexture(?:Grad|Lod)?\s*\(\s*" + name + r"\s*,", parts[x]):
+                    if not m.group(1):
+                        report(x, parts[x][:m.start()].count("\n") + 1, "compat-color", f"읽은 색을 LINEAR4( … ) 로 감싼다: {name} (core/screen_color.gdshaderinc)")
+
+
+## Sprite3D 의 OPAQUE_PREPASS 는 Mobile 렌더러에서 깊이를 쓰지 않는다 → 앞에 선 그림을 뒤의 나무 · 용사가 덮는다 (몬스터 2026-12-17, 특별 타워 2026-12-23)
+def lint_depth_prepass():
+    for f in sorted((ROOT / "game").rglob("*.gd")):
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"ALPHA_CUT_OPAQUE_PREPASS|TRANSPARENCY_ALPHA_DEPTH_PRE_PASS", line.split("#")[0]):
+                report(f, n, "depth-prepass", "Mobile 렌더러에서 깊이를 쓰지 않는다 → ALPHA_CUT_DISCARD, 또는 depth_draw_always 셰이더 (tower_part.gdshader)")
+
+
 def main():
     lint_sources()
+    lint_depth_prepass()
     lint_sfx()
     lint_music()
     lint_story_art()
     lint_i18n()
     lint_portrait()
     lint_world()
+    lint_test_suites()
     lint_texts()
     lint_ui_kits()
     lint_weapon_art()
@@ -984,11 +1304,21 @@ def main():
     lint_file_size()
     lint_battle_vram()
     lint_screen_lossy()
+    lint_screen_vram()
     lint_export_excludes()
+    lint_export_frames()
     lint_shader_float_eq()
     lint_string_newline()
     lint_skill_art()
     lint_boot_light()
+    lint_lobby_light()
+    lint_background()
+    lint_unused_art()
+    lint_texture_size()
+    lint_sheet_margin()
+    lint_fog_add()
+    lint_shader_scope()
+    lint_compat_color()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

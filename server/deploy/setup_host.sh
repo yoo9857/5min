@@ -49,7 +49,7 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 15 18 * * * root /opt/5min/server/deploy/backup.sh >> /var/log/5min-backup.log 2>&1
 0 19 * * 0 root /opt/5min/server/deploy/restore_test.sh >> /var/log/5min-backup.log 2>&1
 */5 * * * * root /opt/5min/server/deploy/watch.sh >> /var/log/5min-watch.log 2>&1
-30 19 * * 0 root docker image prune -af --filter "until=168h" >/dev/null 2>&1; docker builder prune -af --filter "until=168h" >/dev/null 2>&1
+30 19 * * 0 root docker image prune -af --filter "until=168h" --filter "label!=keep=5min" >/dev/null 2>&1; docker builder prune -af --filter "until=168h" >/dev/null 2>&1
 EOF
 chmod 644 /etc/cron.d/5min
 cat > /etc/logrotate.d/5min <<'EOF'

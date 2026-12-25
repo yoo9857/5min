@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // UV.x controls light. UV.y anchors fluttering cloth (<0) and dancing flames (>0).
 varying vec3 object_pos;
@@ -27,4 +28,5 @@ void fragment() {
 	vec3 pigment = COLOR.rgb * shade * flecks * mix(0.35, 1.0, edge);
 	float pulse = 1.0 + 0.18 * sin(TIME * 3.4 + object_pos.y * 1.7);
 	ALBEDO = pigment + COLOR.rgb * (UV.x * pulse);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

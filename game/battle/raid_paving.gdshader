@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // The old forest's hand-painted cobbles, beneath the battle. Red-hot seams follow the rock brushwork.
 // No separate boss platform. Paths, landing, ward and both symbols belong to one continuous surface.
@@ -59,12 +60,12 @@ void fragment() {
 	float cloud = texture(lattice,p*0.0062).r;
 	float grain = texture(lattice,p*0.0275).r;
 	float tooth = (fleck-0.5)*0.054 + (grain-0.5)*0.113 + (cloud-0.5)*0.13;
-	vec3 basalt = texture(rock,p*0.157+at.y*vec2(0.024,0.086)).rgb;
+	vec3 basalt = LINEAR4(texture(rock,p*0.157+at.y*vec2(0.024,0.086))).rgb;
 	float slab = max(0.0,dot(basalt,vec3(0.13,0.52,0.35))*7.6-0.20);
 	float cleft = 1.0-smoothstep(0.025,0.21,slab);
 	slab = min(1.3,slab);
 	vec2 st = uv/19.6 + 0.5;
-	vec3 tile = texture(plaza,st,-0.4).rgb;
+	vec3 tile = LINEAR4(texture(plaza,st,-0.4)).rgb;
 	bool crossing = UV2.x < -0.5;
 	float deck = crossing ? 1.0-smoothstep(0.02,0.95,UV2.y) : 0.0;
 	vec2 gate_delta = vec2(abs(p.x),p.y)-gate_at;
@@ -73,11 +74,11 @@ void fragment() {
 	if (crossing) {
 		float a = UV.y*0.19+0.08;
 		vec2 course = vec2(cos(a),sin(a))*(7.48+UV.x*0.68);
-		vec3 block = texture(plaza,course/19.6+0.5,-0.4).rgb;
+		vec3 block = LINEAR4(texture(plaza,course/19.6+0.5,-0.4)).rgb;
 		tile = mix(tile,block,deck*smoothstep(8.05,9.45,r));
 	}
 	if (doorstep < 2.05) {
-		vec3 portal_stone = texture(plaza,vec2(0.52,0.84)+gate_delta*0.044,-0.4).rgb;
+		vec3 portal_stone = LINEAR4(texture(plaza,vec2(0.52,0.84)+gate_delta*0.044,-0.4)).rgb;
 		tile = mix(tile,portal_stone,threshold);
 	}
 	float chisel = clamp((dot(tile,vec3(0.35,0.5,0.15))-0.18)*3.7,0.0,1.38);
@@ -230,4 +231,5 @@ void fragment() {
 		color += vec3(2.14,0.18,0.016)*trail*(0.21 + crack*1.47);
 	}
 	ALBEDO = color;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

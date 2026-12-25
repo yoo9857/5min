@@ -1,8 +1,13 @@
 ## 안전 영역 아래까지 이어지는 금속 받침. 버튼과 별개로 그려 홈 바 위치에 영향을 주지 않는다.
+## 가로 화면에서는 양끝에 망루를 세워 한 채의 성벽으로 맺는다 (build_castle.gd).
 extends Panel
 
+const Castle := preload("res://game/ui/hud/build_castle.gd")
 var _base := 0.0
 var _special := false
+var _castle := false
+## 받침이 그려지기 시작하는 곳 (망루가 있으면 그 허리 안쪽부터)
+var _inset := 0.0
 var _points := PackedVector2Array()
 var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
@@ -18,6 +23,12 @@ func set_base(depth: float) -> void:
 	queue_redraw()
 
 
+func castle(enabled: bool) -> void:
+	_castle = enabled
+	_inset = Castle.SHOULDER * 0.5 if enabled else 0.0
+	queue_redraw()
+
+
 func special(enabled: bool) -> void:
 	_special = enabled
 	queue_redraw()
@@ -28,9 +39,9 @@ func _draw() -> void:
 	var top := 55.0
 	var stone := UiTheme.battle_texture("rampart")
 	var fill := Color("171728") if _special else Color("122030")
-	draw_rect(Rect2(0, top, size.x, size.y - top), fill)
+	draw_rect(Rect2(_inset, top, size.x - _inset * 2.0, size.y - top), fill)
 	if stone != null:
-		draw_texture_rect_region(stone, Rect2(0, top, size.x, line - top + 6.0), Rect2(91, 99, 538, 91), Color("604f84") if _special else Color("364b70"))
+		draw_texture_rect_region(stone, Rect2(_inset, top, size.x - _inset * 2.0, line - top + 6.0), Rect2(91, 99, 538, 91), Color("604f84") if _special else Color("364b70"))
 	_points.clear()
 	_colors.clear()
 	_indices.clear()
@@ -65,6 +76,8 @@ func _draw() -> void:
 	_diamond(Vector2(mid,y-1), Vector2(8,4), Color("d996ff") if _special else Color("57f5ed"))
 	_diamond(Vector2(mid-1,y-2), Vector2(4,2), Color("f5fffb"))
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _indices, _points, _colors)
+	if _castle:
+		Castle.paint(self, Color("d3c9ec") if _special else Color.WHITE)
 
 
 func _diamond(p: Vector2, r: Vector2, color: Color) -> void:
@@ -72,7 +85,7 @@ func _diamond(p: Vector2, r: Vector2, color: Color) -> void:
 
 
 func _strip(y: float, h: float, a: Color, b: Color) -> void:
-	_quad(Vector2(0,y), Vector2(size.x,y), Vector2(size.x,y+h), Vector2(0,y+h), a, b)
+	_quad(Vector2(_inset,y), Vector2(size.x-_inset,y), Vector2(size.x-_inset,y+h), Vector2(_inset,y+h), a, b)
 
 
 ## 받침선, 양쪽 날개와 중앙 보석을 단일 그리기 명령으로 묶는다.

@@ -15,7 +15,7 @@ godot --headless --path . --script res://tools/build_data.gd
 # 검증만
 godot --headless --path . --script res://tools/build_data.gd -- --check
 # 테스트
-godot --headless --path . res://tests/test_runner.tscn
+python tools/test.py all
 ```
 
 ## 밸런스 수정

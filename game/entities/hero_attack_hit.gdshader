@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 varying flat vec2 phase;
 varying flat float boost;
@@ -19,6 +20,21 @@ void vertex() {
 	size *= boost;
 	vec2 out_pos = heading*VERTEX.x + vec2(-heading.y,heading.x)*VERTEX.y;
 	POSITION = PROJECTION_MATRIX * vec4(center - normalize(center)*1.17 + vec3(out_pos * (phase.x < 1. ? size*2. : 0.),0.),1.);
+}
+
+float seed1(float v) {
+	return fract(sin(v*41.57)*1463.91);
+}
+
+float vapor(vec2 p) {
+	vec2 f = fract(p);
+	vec2 u = f*f*(3.-2.*f);
+	float base = dot(floor(p),vec2(1.,57.));
+	return mix(mix(seed1(base),seed1(base+1.),u.x),mix(seed1(base+57.),seed1(base+58.),u.x),u.y);
+}
+
+float gas(vec2 p) {
+	return .62*vapor(p+40.)+.38*vapor(p*2.13+vec2(43.7,49.1));
 }
 
 float stroke(float d, float w) {
@@ -43,9 +59,9 @@ void fragment() {
 	float a = atan(p.y,p.x+.00001);
 	vec3 ink = COLOR.rgb;
 	// Bright contact compresses at the front, leaving a streak back along the line of fire.
-	vec2 q = abs(vec2(p.x+.32*p.y,p.y));
-	float burst = max(0.,1.-48.*q.x*q.y-1.17*q.x-1.73*q.y);
-	float flare = max(burst,1.-smoothstep(.0,.265,r))*contact;
+	float tongue = gas(p/max(r,.001)*3.1+vec2(r*2.6,-r*1.9)+turn);
+	float burst = 1.-smoothstep(.05,.2+.66*smoothstep(.42,.86,tongue),r);
+	float flare = max(burst*burst,1.-smoothstep(.0,.265,r))*contact;
 	float sweep = stroke(p.y,.071*(1.-t)*(1.-abs(p.x))) * smoothstep(-.99,-.28,p.x)
 			* (1.-smoothstep(.12,.52,p.x)) * contact;
 	float halo = (1.-smoothstep(.0,.63,r))*contact;
@@ -103,31 +119,40 @@ void fragment() {
 		spin = .66*travel;
 	}
 
+	// The cut is torn by the gas instead of standing there as a clean line.
+	float torn = gas(vec2(p.y*3.4-t*5.,p.x*11.)+turn*3.);
+	mark *= smoothstep(.16,.56,torn+.3*(1.-t));
+	edge *= smoothstep(.3,.62,torn+.18*(1.-t));
 	// Slivers keep their direction throughout the impact. Each has a different reach and falls away.
 	vec2 drift = p - vec2(.14*travel,.0);
 	float angle = atan(drift.y,drift.x+.00001);
 	float sector = (angle+turn+spin)*rays*.159155;
 	float width = abs(fract(sector+.5)-.5);
-	float len = lead*(.81+.17*cos(3.*angle+turn));
+	float pick = seed1(mod(floor(sector+.5),rays)+turn*5.);
+	float len = lead*(.42+.86*pick);
 	float dr = abs(length(drift)-len);
-	float cut = dr/(.019+.18*(1.-t)) + width * (5.+5.*t);
-	float shards = 1.-smoothstep(.52,1.18,cut);
-	// A finisher throws a second shock front past the first and holds its flash a little longer.
+	// Drawn out along the way they fly, thin across it: sparks, not diamonds.
+	float across = width/rays*6.28318*length(drift);
+	float cut = dr/(.07+.2*(1.-t)*pick) + across/(.013+.022*(1.-t));
+	float shards = 1.-smoothstep(.45,1.1,cut);
 	float heavy = step(1.2,boost);
-	float front = .5*stroke(r-.30-.62*travel,.034*(1.-t)+.004)*(1.-smoothstep(.5,.95,t))*smoothstep(-.3,.6,p.x/max(r,.001));
-	// Closed outlines that widen from the contact (rings, facets) stay faint: the burst itself is drawn by the plasma layer.
+	// No outline ever widens from the contact (rings, facets, a second front): those shapes are drawn as a cloud of the same gas.
+	float cloud = 0.;
 	if (shape == 0 || shape == 4 || shape == 6 || shape >= 7) {
-		mark *= .45;
-		edge *= .45;
+		mark = 0.;
+		edge = 0.;
+		float body = 1.-r/(lead*1.05)+(gas(p*5.2+vec2(-t*4.,turn*5.))-.5)*1.7;
+		cloud = smoothstep(.0,.85,body)*envelope;
+		mark = smoothstep(.75,1.35,body)*envelope*.8;
 	}
-	float beams = pow(.5+.5*cos(4.*a+turn),18.)*(1.-smoothstep(.08,.9-.25*t,r))*contact;
-	edge = max(edge,heavy*front);
+	float beams = smoothstep(.5,.86,gas(p/max(r,.001)*3.6+vec2(-r*3.1,r*2.2)+turn*2.))*(1.-smoothstep(.08,.9-.25*t,r))*contact;
 	flare = max(flare,heavy*beams*.9);
 	float accent = max(mark,.79*edge)*envelope;
 	float core = max(max(1.4*flare,sweep),.94*accent);
 	float shine = max(core,shards*.72);
 	vec3 tint = mix(ink*1.52,vec3(1.,.995,.88),clamp(shine*shine+.27*flare,0.,1.));
-	float opacity = max(max(halo*.79,core),max(accent,shards));
+	float opacity = max(max(halo*.79,core),max(max(accent,cloud*.7),shards));
 	ALBEDO = tint;
 	ALPHA = min(1.,opacity*1.23)*dissipate*(1.-smoothstep(.91,.999,r));
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

@@ -19,9 +19,24 @@
    `##` 문서 주석은 파일 머리말과 선언 바로 위에만.
 4. **증거 없이 병합 없음.** 게임 동작이 바뀌는 PR은 `tools/verify` 증거를 첨부한다.
 
+## 시험 (`python tools/test.py`)
+| 언제 | 명령 | 도는 것 |
+|---|---|---|
+| 고치는 동안 | `python tools/test.py` | 마지막으로 통과한 뒤 바뀐 것과 **가까운 영역만** + 데이터 확인 · lint · 컴파일 |
+| 하나를 파고들 때 | `python tools/test.py story` · `story.test_tales --verbose` | 고른 영역 · 시험만 |
+| 커밋 전 · CI | `python tools/test.py all` | 전부 + 게임 서버(`server`) · 배포 스크립트(`deploy`) |
+
+- **영역 = 파일 하나** (`tests/suites/*.gd`). 바탕은 `tests/suite.gd`, 마물이 필요하면 `suite_monster.gd`, 용사 뼈대를 재면 `suite_rig.gd`. 영역마다 새 세이브로 시작하고 서로 부르지 않으므로 아무 순서로, 나란히 돌아도 된다. 큰 검사는 `tests/*_checks.gd` 에 두고 영역에서 부른다.
+- **무엇을 돌릴지는 코드에서 읽는다**: class_name · `res://` 경로 · GameDB 의 표 · `balance.json` 과 `texts.json` 의 앞 이름을 따라가 영역이 기대는 것을 안다. 바로 쓰거나 이름이 같은 영역은 지금, 더 멀리 이어진 영역은 `all` 에서. autoload 나 아무 데도 이어지지 않은 파일이 바뀌면 전부. 통과한 기록은 `.godot/test_state.json`.
+- **골라 돌린 통과는 전부 통과가 아니다.** 멀리 이어진 영역 이름이 출력에 나온다. 커밋 전에는 `all`.
+- **조용히 지나가지 않는다** (`tests/test_runner.gd` · `error_watch.gd`): 스크립트 오류로 중간에 끝난 시험 · 끝나지 않는 시험 · 확인이 하나도 없는 시험 · 없는 이름 · 결과 줄 없이 꺼진 실행은 모두 실패다.
+- **시간**: 영역은 `--fixed-fps 60` 으로 돌아 실제 시간을 기다리지 않는다. 기다릴 때는 `await pass_time(초)`. 진짜 시간을 재는 시험은 `timing.gd` 에 모아 맨 뒤에 혼자 돌린다. 나란히 돌리다 실패한 영역은 혼자 한 번 더 돌리고, 그때만 통과하면 ⚠ 로 이름을 남긴다.
+- 두 창이 동시에 돌리면 뒤의 것이 차례를 기다린다.
+
 ## 현재 린트 규칙 (`python tools/lint.py`)
 | 규칙 | 막는 것 |
 |---|---|
+| test-suites | 아무도 부르지 않는 `tests/*_checks.gd`, 바탕을 이어받지 않은 영역 파일, 벽시계로 기다리는 시험 |
 | no-comment / doc-placement | 일반 주석, 엉뚱한 위치의 문서 주석 |
 | core-isolation | 공용 `core/` 가 게임 코드를 참조 |
 | use-gamelog | print / push_error 직접 호출 |
@@ -49,8 +64,19 @@
 | battle-vram | 전투 3D 그림(`art/sprites/*` — 초상 · 움직이는 초상 · raw 제외, 전장 장식 arcana · relics)을 무손실로 가져옴 → `compress/mode=2` · `high_quality=true` (메모리 4배 방지) |
 | shader-float-eq | 조각(fragment) 셰이더에서 실수를 `==` · `!=` 로 비교함 — 꼭짓점마다 같은 수를 넣어도 삼각형 안에서 보간되면 6.9999995 처럼 어긋나 픽셀마다 참 · 거짓이 갈리고, 카메라가 움직이면 자글거린다 (2026-12-16 자수정 · 연등 빛 웅덩이). `round()` 해 정수로 비교하거나 범위로 |
 | screen-lossy | 원본 100KB 이상 그림을 무손실(`compress/mode=0`)로 가져옴 → `compress/mode=1` · `lossy_quality=0.92`. 무손실은 JPG 까지 크게 다시 저장해 APK 가 Google Play 기본 모듈 상한 200MB 를 넘었다 (2026-12-17, 예상 다운로드 222 → 174MB). 빼는 것: UI 틀 · 아이콘(`art/ui`), 바닥 섞기 데이터(splat), 픽셀 비교 테스트가 쓰는 초상(`art/sprites/portraits`), 원본(raw) |
+| screen-vram | 늘 들고 있는 화면 그림(뽑기 · 이야기 · 무기 · 스킬 · 도감 작은 카드 · 보스 안내 · 로비 배경 · 보급 카드 · 조합 연출과 켤 때의 큰 장식 SVG)을 WebP 로 가져옴 → `compress/mode=2` · `high_quality=true` (메모리 4배 · 읽을 때 푸는 시간 방지). 새 그림은 가로 · 세로를 4의 배수로 |
+| lobby-light | 로비에서 이름 · preload 로 이어지는 길이 전투 코드(Battle · Hud · Player · HeroRig · Monster · SkillRunner)에 닿음 → 첫 로비가 전투 스크립트를 다 읽을 때까지 뜨지 않는다. 함께 쓰는 계산은 노드를 모르는 클래스로 (PERFORMANCE.md 1장 7번) |
+| unused-art | 게임에 들어가는 그림 · 소리인데 코드 · 데이터에 이름을 부르는 곳이 없음 → 지우거나(깃에 남는다), 원본이면 `raw/` 로, 도구만 쓰면 내보내기에서 뺀다. 이름만 맞춰 보므로 흔한 낱말(path · lobby)은 못 잡는다. `music` 규칙은 아무 장면도 틀지 않는 곡을 잡는다 |
+| background | `core/` · `game/` 에서 `ResourceLoader.load_threaded_request` · `WorkerThreadPool.add_task` 를 바로 부름 → `Background.read` · `Background.run` 을 거친다. 게임이 꺼질 때 기다려야 하는 일을 빠뜨리지 않기 위해서다 (2026-12-22: 로딩 중에 끄면 20번 가운데 13번 비정상 종료, 전투 화면이 뜨는 순간이면 안 꺼짐) |
+| texture-size | 게임에 들어가는 그림의 한 변이 4096 을 넘음 → 옛 그래픽 칩에서 그림이 통째로 안 뜬다. 시트는 칸을 가로로 더 놓고(`columns`), 한 장 그림은 줄인다 |
+| sheet-margin | 유닛 시트 · 용의 컷 묶음을 새로 만들고 여백을 자르지 않음(`rects` 없음), 또는 칸 자리가 그림 · 칸을 벗어남 → `python tools/art/pack_sheets.py` 뒤에 가져오기(`--import`). 용사 시트는 `build_hero_motion.py`, 골렘은 `golem_rig.py` 가 알아서 돌린다 |
+| fog-add | 빛을 더하는 3D 셰이더(`blend_add` · `blend_premul_alpha`)에 `fog_disabled` 가 없음 → 빛이 0 인 곳까지 안개 빛이 더해져 먼 곳에 판 모양이 드러난다 |
+| `shader-scope` | 셰이더의 도우미 함수는 `UV` · `COLOR` 같은 값을 직접 쓰지 않고 인자로 받는다. 어기면 셰이더가 통째로 깨져 하얀 네모가 되는데 창 없는 시험은 이를 모른다 |
+| compat-color | 3D 셰이더에 `core/screen_color.gdshaderinc` 가 없거나, 읽은 색을 `LINEAR4( … )` 로 · 마지막 `ALBEDO` · `EMISSION` 을 `TO_SCREEN( … )` 으로 감싸지 않음 → Vulkan 이 없는 옛 폰에서 색이 틀어진다 |
+| depth-prepass | `game/` 에서 `ALPHA_CUT_OPAQUE_PREPASS` 를 씀 → Mobile 렌더러는 그 방식에 깊이를 쓰지 않아, 앞에 선 그림을 뒤의 나무 · 바위 · 용사가 덮는다 (몬스터 2026-12-17, 특별 타워 2026-12-23). `ALPHA_CUT_DISCARD` 또는 `depth_draw_always` 셰이더로 |
 | string-newline | GDScript 의 따옴표 하나짜리 문자열이 줄을 넘어감 — 셸 heredoc 으로 고치면 `"\n"` 이 진짜 줄바꿈으로 들어가고, 컴파일은 되므로 숨는다. `tools/build_data.gd` 의 줄 끝 통일이 이렇게 아무 일도 안 하게 되어 있었다 (12-09 ~ 12-17). 여러 줄 글은 `"""` |
 | export-exclude | 게임 코드 · 장면 · `data/config` 가 폰 · 아이폰 내보내기에서 빠지는 파일(`export_presets.cfg` 의 exclude_filter: 원본 그림 `art/*/raw/*` · 지도 `guide.png` · tools …)을 `res://` 로 부름 — PC 에서는 되고 폰에서만 조용히 빠진다 |
+| export-frames | 게임이 읽는 용사 · 마물 낱장(`SpriteVisual._load` 와 같은 순서로 셈)이 내보내기에서 빠지는 무늬에 걸림 → 폰 · PC 빌드에서만 자세가 사라지는 것 방지 |
 | skill-art | 스킬 아이콘: `skills.csv` 의 스킬이 `art/skills/prompts.json` 시트 목록에 없음 · 두 번 있음 · 그림 설명 없음, `art/skills/<id>.png` 없음 · 표에 없는 스킬의 그림, 밉맵 없이 가져옴 (`tools/art/gen_skills.py`) |
 
 ## 실행 검증 기준선 (자동 조종: 마법진 둘레를 돌기만 함, 회피 없음)

@@ -7,19 +7,35 @@ extends Control
 const TAG := "Boot"
 const SHOW_PROBLEMS := 4
 const Arrival := preload("res://game/app/arrival.gd")
+const StartStill := preload("res://game/app/start_picture.gd")
+## 화면이 돌아가지 않는 기기(분할 화면 등)는 이만큼만 기다린다
+const TURN_SEC := 1.2
 
+## 엔진이 띄운 시작 그림을 그대로 이어받는다 (움직이는 별자리가 준비되는 동안 빈 화면이 끼지 않게)
+var _still := TextureRect.new()
 var _status: Label
 var _retry: Button
+var _turning := 0.0
 
 
 func _ready() -> void:
+	set_process(false)
 	theme = UiTheme.get_theme()
+	var opened := DisplayServer.window_get_size()
 	ScreenMode.first_launch()
+	if DisplayServer.window_get_size() != opened:
+		StartStill.cover(DisplayServer.window_get_size())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = Arrival.INK
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	_still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_still.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_still.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_still)
+	_show_still()
+	resized.connect(_show_still)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.anchor_left = 0.08
@@ -42,6 +58,17 @@ func _ready() -> void:
 	_check_and_go.call_deferred()
 
 
+## 창을 돌렸으면 그 모양의 그림으로
+func _show_still() -> void:
+	var path := StartStill.path_for(size)
+	if size.x <= 0.0 or size.y <= 0.0 or str(_still.get_meta("path", "")) == path:
+		return
+	var image := StartStill.load_image(path)
+	if image != null:
+		_still.texture = ImageTexture.create_from_image(image)
+		_still.set_meta("path", path)
+
+
 func _boot_text(key: String, backup: String) -> String:
 	var line := str(TranslationServer.translate(key))
 	return backup if line == key else line
@@ -50,6 +77,7 @@ func _boot_text(key: String, backup: String) -> String:
 func _check_and_go() -> void:
 	var problems := fatal_problems()
 	if not problems.is_empty():
+		_still.hide()
 		GameLog.error(TAG, "필수 데이터 문제 %d건: %s" % [problems.size(), " / ".join(problems)])
 		_status.text = _boot_text("launch.error", "게임 데이터를 불러오지 못했어요.") + "\n\n" + "\n".join(problems.slice(0, SHOW_PROBLEMS))
 		_status.add_theme_color_override("font_color", UiTheme.DANGER)
@@ -57,6 +85,20 @@ func _check_and_go() -> void:
 		return
 	if not GameDB.load_errors.is_empty():
 		GameLog.warn(TAG, "데이터 일부(%d건)를 빼고 시작" % GameDB.load_errors.size())
+	if ScreenMode.settled(self):
+		_depart()
+	else:
+		set_process(true)
+
+
+func _process(delta: float) -> void:
+	_turning += delta
+	if ScreenMode.settled(self) or _turning >= TURN_SEC:
+		set_process(false)
+		_depart()
+
+
+func _depart() -> void:
 	Router.install_loading(Arrival.new())
 	Router.goto(Routes.LOBBY)
 

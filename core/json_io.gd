@@ -20,6 +20,13 @@ static func parse(text: String, context: String) -> Dictionary:
 	return { "data": json.data, "error": "" }
 
 
+## JSON 의 [x, y] → 좌표. 모양이 다르면 fallback
+static func vec2(v: Variant, fallback: Vector2) -> Vector2:
+	if v is Array and (v as Array).size() >= 2:
+		return Vector2(float(v[0]), float(v[1]))
+	return fallback
+
+
 ## minify=true 면 공백 없이 저장 (런타임용). 정렬 고정으로 diff 가 안정적.
 static func write(path: String, data: Variant, minify: bool = true) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)

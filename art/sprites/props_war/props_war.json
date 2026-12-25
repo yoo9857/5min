@@ -1,0 +1,10 @@
+{
+ "name": "props_war",
+ "frame_w": 324,
+ "frame_h": 348,
+ "frame_count": 30,
+ "sheet": "props_war_sheet.png",
+ "cols": 6,
+ "rows": 5,
+ "pivot": "bottom_center"
+}

@@ -155,10 +155,10 @@ func _exercise(lang: String) -> void:
 	await _tap(page._art_button)
 	_expect(page.art_open(), lang + "_art")
 	var start := page._visible_ids.find("swordsman")
-	page._cycle(-1)
+	page.gallery.cycle(-1)
 	var candidate := page._visible_ids[posmod(start-1, page._visible_ids.size())]
-	_expect(page._gallery_id == candidate and Profile.has("character", candidate), lang + "_art_order")
-	await _tap(page._inspect)
+	_expect(page.gallery.current == candidate and Profile.has("character", candidate), lang + "_art_order")
+	await _tap(page.gallery.inspect)
 	_expect(not page.art_open() and page.viewing() == candidate and Profile.selected_class() == "swordsman", lang+"_art_preview")
 	page._order.select("collection.by_active")
 	await _settle(6)

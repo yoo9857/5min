@@ -1,0 +1,340 @@
+{
+	"_comment": "용사 기술의 연출 (game/battle/hero_fx.gd). cast = 터지는 순간, pulse = 뒤따르는 타격, main = 결정타 (없으면 pulse). 타격 시각과 피해는 balance.json hero_skills.pulses, 색은 SkillStyle.CAST. fire = 불의 색(1) ~ 원소의 빛(0), lift = 가슴 높이, follow = 용사를 따라간다, star = 둘레 사격이 별똥별, dusk = 준비하는 동안 둘레가 어두워지는 정도, glow = 결정타의 빛이 땅과 마물을 물들이는 정도, zoom = 화면이 당겨지는 최소 정도, held = 시간표가 없는 기술이 어두운 채 머무는 초. 길이는 월드 단위이고 radius · span · ring · scar 의 size 는 기술 반경에 견준 값. lag = 늦게 시작하는 초, sec = 길이, tone = 제 색 (없으면 기술 색).",
+	"_parts": "grow 땅에서 솟는 물체 (set ice · rock · thorn · void · ink, n 개, ring 자리, tall 키, hold 서 있는 초, fade 부서지는 초, lean 바깥으로 기우는 정도, gap 하나씩 늦는 초, bed 발밑의 땅이 바뀌는 정도) / shed 수호령의 몸에서 떨어져 나오는 불씨 (n 개, lift 몸의 가운데 높이, wide 몸의 절반 폭) / under 맞은 마물의 발밑에 하나씩 (tall = 마물 키에 견준 값) / drop 하늘에서 떨어지는 덩이 / scar 갈라져 빛나는 땅 / haze 둘레에서 피어오르는 흙먼지 · 눈안개 (radius 끝에 닿는 거리) / sweep 용사 둘레를 도는 칼바람 (lift 높이, climb 떠오르는 높이, dir 방향) / beam 하늘에서 내려오는 빛기둥 / sky 번개 줄기 (lean 위 끝이 비킨 거리, fat 굵기) / arcs 땅을 기는 전기 / orb 빛을 삼키는 검은 구 / suck 구로 빨려 드는 빛 / rise 떠오르는 빛알 / rain 하늘에서 쏟아지는 별똥별 (high 높이, slant 비스듬한 정도) / licks 맞은 마물의 몸에 붙는 불 (on 마리) / spirit 수호령 · 분신 · 먹 그림 (look lion · wolf · phoenix · stag · hawk · dragon · dash · slash · leap, stay 흩어지기 시작하는 몫, roar 앞으로 나서는 순간, lunge 그 크기, behind 용사 뒤로 물러난 거리, side · dash 옆자리와 달려 나가는 거리, fly = 무기 끝에서 표적까지 날아간다) / halo 마법진 둘레의 빛줄기 / splash 터지는 불길 / crown 둘레에 선 불혀 / pillar 불기둥 / aura 두른 기운 / comet 날아가는 불덩이 / stroke 붓 획 / blade · burst · jet · chips · sparks = foe_fx.json 과 같다. ink = 먹으로 칠한다",
+	"gather": { "_comment": "시전 준비: 무기 끝으로 모여드는 빛 (n 가닥, size 넓이)", "n": 18, "size": 1.0 },
+	"stomp": {"_comment": "온몸으로 베는 용사가 앞발을 구른 자리 (HeroFx.stomp). step = 보통 베기, heavy = 콤보의 마무리 일격, snow = 눈밭에서 바꿔 쓰는 색. radius = 갈라진 땅의 크기 기준",
+		"radius": 1.0, "lift": 0.12, "snow": "#eaf4fc",
+		"step": [{"kind": "dust", "n": 6, "span": 1.2, "size": 0.8, "tone": "#e6d3ae", "power": 0.85, "sec": 0.44}, {"kind": "chips", "n": 6, "size": 0.1, "unit": 0.8, "tone": "#a98a5e", "sec": 0.42}],
+		"heavy": [{"kind": "scar", "size": 0.95, "sec": 0.9, "tone": "#7fc4ff"}, {"kind": "dust", "n": 8, "span": 1.8, "size": 1.05, "tone": "#e6d3ae", "power": 0.9, "sec": 0.56}, {"kind": "chips", "n": 10, "size": 0.13, "unit": 1.25, "tone": "#a98a5e", "sec": 0.55}]},
+	"light": { "_comment": "전장이 어두워지는 빛 (game/battle/skill_dusk.gd): 앞 기술에서 gap 초 안에 또 터지면 again 배로 약하게. duel_* = 보스전에서 예고선을 가리지 않게 줄이는 배율 (수호령의 크기 · 짙기, 어둠, 바뀐 땅과 발밑 안개)", "gap": 3.5, "again": 0.35, "duel_size": 0.62, "duel_power": 0.78, "duel_dusk": 0.45, "duel_bed": 0.2 },
+	"fates": {
+		"_comment": "속성으로 쓰러진 마물이 흩어지는 조각 (Monster.monster_fell). 길이는 마물의 키에 견준 값. 한 프레임에 per_frame 마리까지", "per_frame": 6,
+		"burn": { "hue": "#ff7a2a", "fire": 1.0, "parts": [
+			{ "kind": "burst", "n": 4, "wide": 0.62, "tall": 0.95, "spread": 0.34, "upright": 1, "sec": 0.42 },
+			{ "kind": "rise", "n": 9, "radius": 0.42, "tall": 1.3, "sec": 0.75, "lag": 0.12 },
+			{ "kind": "chips", "n": 6, "size": 0.075, "unit": 0.6, "tone": "#2a1712", "sec": 0.6, "lag": 0.16 }
+		] },
+		"freeze": { "hue": "#9fe4ff", "fire": 0.0, "parts": [
+			{ "kind": "chips", "n": 12, "size": 0.15, "unit": 0.95, "tone": "#a8e6ff", "sec": 0.62, "lag": 0.17 },
+			{ "kind": "chips", "n": 8, "size": 0.09, "unit": 1.2, "tone": "#e8fbff", "sec": 0.7, "lag": 0.17 },
+			{ "kind": "haze", "n": 7, "radius": 0.6, "size": 0.4, "tone": "#c8f0ff", "power": 0.55, "sec": 0.6, "lag": 0.16 }
+		] },
+		"shock": { "hue": "#8fc0ff", "fire": 0.0, "parts": [
+			{ "kind": "arcs", "n": 5, "reach": 0.85, "lift": 0.7, "fat": 0.5, "sec": 0.36 },
+			{ "kind": "sparks", "n": 12, "unit": 0.7, "push": 0.4, "sec": 0.5, "lag": 0.08 },
+			{ "kind": "haze", "n": 5, "radius": 0.45, "size": 0.34, "tone": "#4a4d5c", "power": 0.5, "sec": 0.6, "lag": 0.22 }
+		] },
+		"void": { "hue": "#ad56ff", "fire": 0.0, "parts": [
+			{ "kind": "haze", "n": 6, "radius": 0.4, "size": 0.34, "tone": "#3a1f60", "power": 0.6, "sec": 0.5 },
+			{ "kind": "sparks", "n": 8, "unit": 0.6, "push": -1.2, "sec": 0.45 }
+		] },
+		"ink": { "hue": "#17171c", "fire": 0.0, "parts": [
+			{ "kind": "haze", "n": 6, "radius": 0.55, "size": 0.34, "tone": "#1b1b20", "power": 0.7, "sec": 0.6, "lag": 0.12 },
+			{ "kind": "chips", "n": 10, "size": 0.09, "unit": 0.8, "tone": "#141418", "round": 1, "sec": 0.6, "lag": 0.06 }
+		] },
+		"holy": { "hue": "#ffe9a8", "fire": 0.0, "parts": [
+			{ "kind": "rise", "n": 14, "radius": 0.45, "tall": 1.7, "sec": 0.8 },
+			{ "kind": "beam", "wide": 0.95, "tall": 2.6, "sec": 0.5, "power": 0.6 }
+		] },
+		"sun": { "hue": "#ffc83a", "fire": 0.25, "parts": [
+			{ "kind": "burst", "n": 4, "wide": 0.6, "tall": 0.95, "spread": 0.36, "upright": 1, "sec": 0.42 },
+			{ "kind": "rise", "n": 12, "radius": 0.45, "tall": 1.25, "tone": "#ffeaa0", "sec": 0.8, "lag": 0.08 },
+			{ "kind": "chips", "n": 5, "size": 0.07, "unit": 0.6, "tone": "#7a4a1c", "sec": 0.55, "lag": 0.14 }
+		] }
+	},
+	"skills": {
+		"whirl": { "dusk": 0.0, "glow": 0.45, "lift": 0.8,
+			"cast": [
+				{ "kind": "sweep", "radius": 0.92, "lift": 0.75, "dir": 1, "sec": 0.4 },
+				{ "kind": "sweep", "radius": 0.66, "lift": 0.35, "dir": 1, "sec": 0.34, "lag": 0.03 },
+				{ "kind": "haze", "n": 14, "radius": 0.8, "size": 0.82, "tone": "#cdbb95", "power": 0.4, "sec": 0.5 },
+				{ "kind": "sparks", "n": 12, "unit": 1.3, "sec": 0.5 }
+			],
+			"pulse": [
+				{ "kind": "sweep", "radius": 1.0, "lift": 1.0, "dir": -1, "sec": 0.4 },
+				{ "kind": "sweep", "radius": 0.72, "lift": 0.45, "dir": -1, "sec": 0.36, "lag": 0.03 },
+				{ "kind": "chips", "n": 6, "size": 0.15, "unit": 1.4, "tone": "#86a85a", "sec": 0.6 }
+			],
+			"main": [
+				{ "kind": "sweep", "radius": 1.08, "lift": 0.35, "dir": 1, "sec": 0.55 },
+				{ "kind": "sweep", "radius": 0.88, "lift": 1.15, "climb": 0.5, "dir": 1, "sec": 0.55, "lag": 0.03 },
+				{ "kind": "sweep", "radius": 0.62, "lift": 1.9, "climb": 0.9, "dir": 1, "sec": 0.55, "lag": 0.06 },
+				{ "kind": "crown", "radius": 0.92, "tall": 0.4, "steps": 10, "swirl": 1, "sec": 0.5 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.23, "tone": "#cdbb95", "power": 0.48, "sec": 0.7 },
+				{ "kind": "chips", "n": 12, "size": 0.17, "unit": 2.0, "tone": "#86a85a", "sec": 0.8 },
+				{ "kind": "sparks", "n": 22, "unit": 1.9, "sec": 0.7 }
+			]
+		},
+		"earth_slam": { "dusk": 0.3, "glow": 0.55, "fire": 0.35, "lift": 0.4,
+			"cast": [
+				{ "kind": "scar", "size": 0.85, "sec": 1.7 },
+				{ "kind": "grow", "set": "rock", "n": 6, "ring": 0.42, "tall": 2.4, "hold": 0.62, "fade": 0.32, "gap": 0.008, "lean": 0.2, "bed": 0.6 },
+				{ "kind": "splash", "weight": 0.75, "sparks": 24, "sec": 0.66 },
+				{ "kind": "haze", "n": 14, "radius": 0.95, "size": 1.64, "tone": "#b89a6e", "power": 0.42, "sec": 0.85 },
+				{ "kind": "chips", "n": 20, "size": 0.3, "unit": 2.3, "tone": "#b98d55", "sec": 0.85 }
+			],
+			"pulse": [
+				{ "kind": "grow", "set": "rock", "n": 9, "ring": 0.86, "tall": 2.0, "hold": 0.46, "fade": 0.32, "gap": 0.006, "lean": 0.26, "bed": 0.95 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.56, "tone": "#b89a6e", "power": 0.42, "sec": 0.8 },
+				{ "kind": "chips", "n": 16, "size": 0.26, "unit": 2.6, "tone": "#b98d55", "sec": 0.8 },
+				{ "kind": "jet", "n": 8, "span": 0.95, "wide": 1.4, "tall": 1.5, "sec": 0.45 }
+			]
+		},
+		"fireball": { "dusk": 0.24, "glow": 0.75, "fire": 1.0, "lift": 0.7,
+			"cast": [
+				{ "kind": "comet", "weight": 0.62, "arc": 0.4, "chest": 0.6 }
+			],
+			"pulse": [
+				{ "kind": "pillar", "weight": 0.72, "sec": 0.62 },
+				{ "kind": "sparks", "n": 14, "unit": 1.4, "sec": 0.6 }
+			],
+			"main": [
+				{ "kind": "scar", "size": 1.05, "sec": 1.2 },
+				{ "kind": "splash", "weight": 0.95, "sparks": 28, "sec": 0.7 },
+				{ "kind": "burst", "n": 6, "wide": 2.0, "tall": 3.3, "spread": 0.42, "upright": 1, "sec": 0.5 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.23, "tone": "#5d4c48", "power": 0.56, "lag": 0.05, "sec": 0.8 },
+				{ "kind": "chips", "n": 12, "size": 0.22, "unit": 1.6, "tone": "#4b3b36", "sec": 0.7 },
+				{ "kind": "licks", "on": 4, "n": 3, "sec": 0.8, "lag": 0.08 }
+			]
+		},
+		"meteor": { "dusk": 0.5, "glow": 1.0, "fire": 1.0, "lift": 0.6,
+			"cast": [
+				{ "kind": "drop", "set": "rock", "look": "lump", "tall": 2.9, "side": 3.4, "high": 9.5, "hold": 1.25, "fade": 0.45 },
+				{ "kind": "comet", "weight": 1.0, "side": 3.4, "high": 9.5, "chest": 0.8 }
+			],
+			"pulse": [
+				{ "kind": "pillar", "weight": 1.15, "sec": 0.66 },
+				{ "kind": "jet", "n": 6, "span": 0.9, "wide": 1.5, "tall": 1.7, "sec": 0.5 },
+				{ "kind": "sparks", "n": 18, "unit": 2.0, "sec": 0.7 }
+			],
+			"main": [
+				{ "kind": "scar", "size": 1.0, "sec": 2.0 },
+				{ "kind": "splash", "weight": 1.4, "sparks": 36, "sec": 0.85 },
+				{ "kind": "crown", "radius": 0.95, "tall": 0.74, "steps": 14, "sec": 0.8 },
+				{ "kind": "grow", "set": "rock", "n": 6, "ring": 0.72, "tall": 1.7, "hold": 0.8, "fade": 0.4, "lean": 0.34, "tone": "#ff8a3a", "bed": 0.85 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.8, "tone": "#6a5751", "power": 0.64, "lag": 0.04, "sec": 1.0 },
+				{ "kind": "chips", "n": 22, "size": 0.32, "unit": 2.7, "tone": "#54423b", "sec": 0.95 },
+				{ "kind": "licks", "on": 7, "n": 3, "sec": 1.0, "lag": 0.1 }
+			]
+		},
+		"ring_shot": { "dusk": 0.2, "glow": 0.55, "lift": 0.8, "held": 0.0,
+			"cast": [
+				{ "kind": "sweep", "radius": 0.95, "lift": 0.8, "dir": 1, "sec": 0.42 },
+				{ "kind": "sweep", "radius": 0.62, "lift": 1.3, "dir": -1, "sec": 0.38, "lag": 0.05 },
+				{ "kind": "crown", "radius": 0.9, "tall": 0.55, "steps": 12, "sec": 0.5 },
+				{ "kind": "sparks", "n": 26, "unit": 1.8, "sec": 0.6 },
+				{ "kind": "haze", "n": 14, "radius": 1.2, "size": 0.8, "tone": "#e8dcb0", "power": 0.36, "sec": 0.5 }
+			]
+		},
+		"star_rain": { "zoom": 0.4, "dusk": 0.52, "glow": 0.6, "lift": 1.2, "star": true, "held": 0.1,
+			"cast": [
+				{ "kind": "rain", "n": 18, "radius": 1.7, "high": 10.5, "weight": 0.56, "sec": 1.2 },
+				{ "kind": "sweep", "radius": 0.78, "lift": 0.3, "dir": 1, "sec": 0.6 },
+				{ "kind": "rise", "n": 18, "radius": 1.9, "tall": 3.6, "sec": 0.95 },
+				{ "kind": "halo", "sec": 0.8 }
+			]
+		},
+		"frost_nova": { "dusk": 0.36, "glow": 0.62, "lift": 0.5,
+			"cast": [
+				{ "kind": "grow", "set": "ice", "n": 8, "ring": 0.46, "tall": 2.5, "hold": 0.85, "fade": 0.4, "gap": 0.008, "lean": 0.2, "bed": 0.62 },
+				{ "kind": "under", "set": "ice", "look": "low", "n": 8, "tall": 0.62, "hold": 1.25, "fade": 0.5 },
+				{ "kind": "splash", "weight": 0.62, "sparks": 20, "sec": 0.7 },
+				{ "kind": "haze", "n": 14, "radius": 0.95, "size": 1.64, "tone": "#a9dcf4", "power": 0.46, "sec": 0.95 },
+				{ "kind": "chips", "n": 16, "size": 0.24, "unit": 2.1, "tone": "#bfe9ff", "sec": 0.8 }
+			],
+			"main": [
+				{ "kind": "grow", "set": "ice", "n": 12, "ring": 0.88, "tall": 2.1, "hold": 0.7, "fade": 0.4, "gap": 0.006, "lean": 0.26, "bed": 1.02 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.56, "tone": "#a9dcf4", "power": 0.46, "sec": 0.95 },
+				{ "kind": "chips", "n": 16, "size": 0.24, "unit": 2.6, "tone": "#bfe9ff", "sec": 0.8 },
+				{ "kind": "jet", "n": 8, "span": 0.95, "wide": 1.5, "tall": 1.7, "sec": 0.5 }
+			]
+		},
+		"chill_touch": { "dusk": 0.2, "glow": 0.45, "lift": 0.5,
+			"cast": [
+				{ "kind": "grow", "set": "ice", "n": 6, "ring": 0.62, "tall": 1.75, "hold": 0.42, "fade": 0.32, "gap": 0.01, "lean": 0.24, "bed": 0.8 },
+				{ "kind": "under", "set": "ice", "look": "low", "n": 5, "tall": 0.6, "hold": 0.95, "fade": 0.4 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.23, "tone": "#a9dcf4", "power": 0.43, "sec": 0.75 },
+				{ "kind": "burst", "n": 5, "wide": 1.4, "tall": 2.0, "spread": 0.5, "upright": 1, "sec": 0.42 },
+				{ "kind": "chips", "n": 10, "size": 0.2, "unit": 1.6, "tone": "#bfe9ff", "sec": 0.65 },
+				{ "kind": "sparks", "n": 12, "unit": 1.3, "sec": 0.6 }
+			]
+		},
+		"second_wind": { "zoom": 0.5, "dusk": 0.36, "glow": 0.7, "lift": 0.8, "follow": true, "held": 0.2,
+			"cast": [
+				{ "kind": "spirit", "look": "phoenix", "tone": "#2fe58c", "tall": 6.6, "lift": 3.1, "sec": 1.35, "stay": 0.6, "roar": 0.24, "lunge": 0.12, "behind": 0.7 },
+				{ "kind": "shed", "n": 34, "lift": 3.2, "wide": 2.7, "sec": 1.45, "lag": 0.1, "tone": "#6dffb4" },
+				{ "kind": "sweep", "radius": 0.86, "lift": 0.15, "climb": 1.3, "dir": 1, "sec": 0.8 },
+				{ "kind": "sweep", "radius": 0.72, "lift": 0.15, "climb": 2.2, "dir": 1, "sec": 0.8, "lag": 0.12 },
+				{ "kind": "beam", "wide": 5.6, "tall": 10.0, "sec": 1.0, "power": 0.3, "tone": "#3dffa0" },
+				{ "kind": "rise", "n": 30, "radius": 1.7, "tall": 4.2, "sec": 1.3 },
+				{ "kind": "crown", "radius": 0.95, "tall": 0.5, "steps": 11, "swirl": 1, "sec": 0.8 },
+				{ "kind": "halo", "sec": 0.9 }
+			]
+		},
+		"prayer": { "zoom": 0.4, "dusk": 0.36, "glow": 0.7, "lift": 0.8, "follow": true, "held": 0.25,
+			"cast": [
+				{ "kind": "spirit", "look": "stag", "tone": "#ffc646", "tall": 6.6, "lift": 3.3, "sec": 1.5, "stay": 0.6, "roar": 0.3, "lunge": 0.05, "behind": 0.7, "power": 0.94 },
+				{ "kind": "shed", "n": 30, "lift": 3.4, "wide": 2.4, "sec": 1.6, "lag": 0.1, "tone": "#ffd873" },
+				{ "kind": "beam", "wide": 7.4, "tall": 11.0, "sec": 1.3, "power": 0.34, "tone": "#ffd04e" },
+				{ "kind": "sweep", "radius": 0.8, "lift": 0.12, "climb": 0.5, "dir": 1, "sec": 1.0, "power": 0.6 },
+				{ "kind": "rise", "n": 32, "radius": 1.9, "tall": 4.4, "sec": 1.5 },
+				{ "kind": "crown", "radius": 0.95, "tall": 0.4, "steps": 9, "sec": 0.8 },
+				{ "kind": "halo", "sec": 1.1 }
+			]
+		},
+		"battle_cry": { "zoom": 0.8, "dusk": 0.42, "glow": 0.8, "fire": 0.45, "lift": 0.8, "follow": true, "held": 0.16,
+			"cast": [
+				{ "kind": "spirit", "look": "lion", "tall": 6.0, "lift": 2.8, "sec": 1.15, "stay": 0.62, "roar": 0.16, "lunge": 0.2, "behind": 0.8 },
+				{ "kind": "shed", "n": 30, "lift": 2.8, "wide": 2.4, "sec": 1.25, "lag": 0.1 },
+				{ "kind": "splash", "weight": 0.95, "sparks": 26, "sec": 0.65, "lag": 0.1 },
+				{ "kind": "jet", "n": 10, "span": 1.25, "wide": 1.7, "tall": 1.7, "sec": 0.5, "lag": 0.14 },
+				{ "kind": "sweep", "radius": 1.05, "lift": 0.7, "dir": 1, "sec": 0.5, "lag": 0.12 },
+				{ "kind": "aura", "radius": 0.56, "weight": 0.8, "sec": 1.0, "lag": 0.2 },
+				{ "kind": "haze", "n": 16, "radius": 1.45, "size": 1.35, "tone": "#e0c89a", "power": 0.5, "sec": 0.8, "lag": 0.12 },
+				{ "kind": "chips", "n": 16, "size": 0.2, "unit": 2.3, "tone": "#c79a56", "sec": 0.8, "lag": 0.14 },
+				{ "kind": "halo", "sec": 0.8 }
+			]
+		},
+		"bloodlust": { "zoom": 0.9, "dusk": 0.5, "glow": 0.85, "fire": 0.12, "lift": 0.7, "follow": true, "held": 0.16,
+			"cast": [
+				{ "kind": "spirit", "look": "wolf", "tone": "#ff2f3c", "tall": 6.0, "lift": 2.8, "sec": 1.2, "stay": 0.62, "roar": 0.18, "lunge": 0.22, "behind": 0.8 },
+				{ "kind": "shed", "n": 30, "lift": 2.8, "wide": 2.4, "sec": 1.3, "lag": 0.1 },
+				{ "kind": "splash", "weight": 0.8, "sparks": 24, "sec": 0.6, "lag": 0.1 },
+				{ "kind": "aura", "radius": 0.64, "weight": 1.0, "sec": 1.2, "lag": 0.12 },
+				{ "kind": "jet", "n": 9, "span": 1.2, "wide": 1.5, "tall": 1.8, "sec": 0.5, "lag": 0.18 },
+				{ "kind": "blade", "turn": 0.95, "reach": 4.6, "width": 1.1, "shift": -0.7, "sec": 0.34, "lag": 0.2 },
+				{ "kind": "blade", "turn": 0.95, "reach": 5.0, "width": 1.2, "sec": 0.34, "lag": 0.23 },
+				{ "kind": "blade", "turn": 0.95, "reach": 4.6, "width": 1.1, "shift": 0.7, "sec": 0.34, "lag": 0.26 },
+				{ "kind": "rise", "n": 22, "radius": 1.6, "tall": 3.4, "sec": 1.2 }
+			]
+		},
+		"holy_light": { "dusk": 0.34, "glow": 0.85, "lift": 0.6,
+			"cast": [
+				{ "kind": "beam", "wide": 6.0, "tall": 12.0, "sec": 0.6 },
+				{ "kind": "splash", "weight": 0.6, "sparks": 16, "sec": 0.55 },
+				{ "kind": "halo", "sec": 0.8 }
+			],
+			"main": [
+				{ "kind": "beam", "wide": 9.5, "tall": 12.0, "sec": 0.9 },
+				{ "kind": "crown", "radius": 0.98, "tall": 0.62, "steps": 13, "sec": 0.75 },
+				{ "kind": "burst", "n": 7, "wide": 1.7, "tall": 3.2, "spread": 0.44, "upright": 1, "sec": 0.5 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.31, "tone": "#fff0c4", "power": 0.37, "sec": 0.8 },
+				{ "kind": "rise", "n": 26, "radius": 2.6, "tall": 3.8, "sec": 1.0 }
+			]
+		},
+		"lightning": { "dusk": 0.52, "glow": 0.95, "lift": 0.6,
+			"cast": [
+				{ "kind": "sky", "lean": -1.1, "fat": 0.28, "sec": 0.3 },
+				{ "kind": "arcs", "n": 4, "reach": 1.7, "sec": 0.34 },
+				{ "kind": "burst", "n": 4, "wide": 1.2, "tall": 1.8, "spread": 0.5, "upright": 1, "sec": 0.3 },
+				{ "kind": "sparks", "n": 12, "unit": 1.4, "sec": 0.5 }
+			],
+			"pulse": [
+				{ "kind": "sky", "lean": 1.4, "fat": 0.32, "sec": 0.3 },
+				{ "kind": "arcs", "n": 4, "reach": 2.0, "sec": 0.34 },
+				{ "kind": "sparks", "n": 10, "unit": 1.4, "sec": 0.5 }
+			],
+			"main": [
+				{ "kind": "sky", "lean": 0.2, "fat": 0.8, "wide": 6.0, "sec": 0.46 },
+				{ "kind": "sky", "lean": -0.5, "fat": 0.2, "wide": 6.5, "sec": 0.36, "lag": 0.05 },
+				{ "kind": "scar", "size": 1.5, "sec": 1.4 },
+				{ "kind": "arcs", "n": 8, "reach": 2.7, "fat": 0.9, "sec": 0.6 },
+				{ "kind": "splash", "weight": 0.72, "sparks": 26, "sec": 0.55 },
+				{ "kind": "chips", "n": 12, "size": 0.2, "unit": 1.8, "tone": "#6d6a72", "sec": 0.75 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.07, "tone": "#b9c6e6", "power": 0.4, "sec": 0.65 },
+				{ "kind": "arcs", "n": 5, "reach": 1.9, "lift": 0.5, "fat": 0.5, "power": 0.85, "sec": 0.8, "lag": 0.22 },
+				{ "kind": "arcs", "n": 3, "reach": 1.5, "lift": 0.3, "fat": 0.4, "power": 0.7, "sec": 0.55, "lag": 0.62 },
+				{ "kind": "haze", "n": 12, "radius": 1.0, "size": 1.0, "tone": "#5d6b86", "power": 0.4, "sec": 1.0, "lag": 0.12 },
+				{ "kind": "sparks", "n": 16, "unit": 1.5, "sec": 0.8, "lag": 0.14 }
+			]
+		},
+		"thorns": { "dusk": 0.2, "glow": 0.45, "lift": 0.4,
+			"cast": [
+				{ "kind": "grow", "set": "thorn", "n": 4, "ring": 0.46, "tall": 2.2, "hold": 0.62, "fade": 0.3, "sway": 0.05 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 0.98, "tone": "#a58f62", "power": 0.56, "sec": 0.6 },
+				{ "kind": "chips", "n": 8, "size": 0.16, "unit": 1.4, "tone": "#8fcf4c", "sec": 0.65 }
+			],
+			"pulse": [
+				{ "kind": "grow", "set": "thorn", "n": 5, "ring": 0.8, "tall": 2.5, "hold": 0.56, "fade": 0.3, "sway": 0.05 },
+				{ "kind": "chips", "n": 8, "size": 0.16, "unit": 1.6, "tone": "#8fcf4c", "sec": 0.65 }
+			],
+			"main": [
+				{ "kind": "grow", "set": "thorn", "n": 7, "ring": 1.12, "tall": 2.9, "hold": 0.5, "fade": 0.32, "lean": 0.22, "sway": 0.05, "bed": 1.1 },
+				{ "kind": "under", "set": "thorn", "look": "lump", "n": 8, "tall": 0.78, "hold": 0.55, "fade": 0.3 },
+				{ "kind": "jet", "n": 8, "span": 1.2, "wide": 1.2, "tall": 1.6, "sec": 0.45 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.23, "tone": "#a58f62", "power": 0.56, "sec": 0.7 },
+				{ "kind": "chips", "n": 16, "size": 0.19, "unit": 2.0, "tone": "#8fcf4c", "sec": 0.8 },
+				{ "kind": "sparks", "n": 16, "unit": 1.6, "sec": 0.6 }
+			]
+		},
+		"shadow_step": { "dusk": 0.45, "glow": 0.6, "lift": 0.85, "held": 0.16,
+			"cast": [
+				{ "kind": "spirit", "look": "dash", "tall": 3.6, "lift": 1.5, "side": -3.4, "dash": 6.6, "sec": 0.5, "stay": 0.5, "behind": -0.3 },
+				{ "kind": "blade", "turn": 0.5, "reach": 4.2, "width": 1.3, "shift": -0.5, "sec": 0.26, "lag": 0.05 },
+				{ "kind": "haze", "n": 14, "radius": 1.6, "size": 1.3, "tone": "#3b2856", "power": 0.6, "sec": 0.7 }
+			],
+			"pulse": [
+				{ "kind": "spirit", "look": "slash", "tall": 3.8, "lift": 1.6, "side": 3.4, "dash": -6.6, "sec": 0.52, "stay": 0.5, "behind": -0.3 },
+				{ "kind": "blade", "turn": 0.44, "reach": 4.8, "width": 1.3, "shift": 0.5, "sec": 0.26, "lag": 0.04 },
+				{ "kind": "sparks", "n": 10, "unit": 1.4, "push": 2.4, "sec": 0.5 }
+			],
+			"main": [
+				{ "kind": "spirit", "look": "leap", "tall": 4.4, "lift": 3.3, "side": -1.2, "dash": 1.6, "sec": 0.62, "stay": 0.55, "behind": -0.3 },
+				{ "kind": "sweep", "radius": 2.7, "lift": 0.8, "dir": -1, "sec": 0.42 },
+				{ "kind": "blade", "turn": 0.47, "reach": 6.8, "width": 1.9, "sec": 0.34, "lag": 0.06 },
+				{ "kind": "burst", "n": 4, "wide": 1.3, "tall": 2.0, "spread": 0.4, "sec": 0.36, "lag": 0.06 },
+				{ "kind": "chips", "n": 14, "size": 0.2, "unit": 2.0, "push": 1.0, "tone": "#7a4bb0", "sec": 0.7 },
+				{ "kind": "sparks", "n": 22, "unit": 1.9, "push": 2.4, "sec": 0.65 }
+			]
+		},
+		"void_burst": { "dusk": 0.62, "glow": 0.62, "lift": 0.6, "follow": false,
+			"cast": [
+				{ "kind": "orb", "size": 2.7, "lift": 3.4, "sec": 0.64 },
+				{ "kind": "suck", "n": 34, "radius": 1.05, "lift": 3.4, "sec": 0.66 },
+				{ "kind": "crown", "radius": 1.0, "tall": 0.46, "steps": 12, "inward": true, "sec": 0.55 }
+			],
+			"pulse": [
+				{ "kind": "crown", "radius": 0.85, "tall": 0.4, "steps": 10, "inward": true, "sec": 0.45 },
+				{ "kind": "chips", "n": 8, "size": 0.18, "unit": 1.7, "tone": "#6a35b8", "sec": 0.6 }
+			],
+			"main": [
+				{ "kind": "grow", "set": "void", "n": 8, "ring": 0.46, "tall": 2.7, "hold": 0.55, "fade": 0.36, "gap": 0.006, "lean": 0.22 },
+				{ "kind": "grow", "set": "void", "n": 10, "ring": 0.86, "tall": 2.0, "hold": 0.48, "fade": 0.36, "lag": 0.06, "gap": 0.006, "lean": 0.28, "bed": 0.98 },
+				{ "kind": "splash", "weight": 1.2, "sparks": 32, "sec": 0.7 },
+				{ "kind": "haze", "n": 14, "radius": 1.3, "size": 1.72, "tone": "#4d2c7a", "power": 0.64, "sec": 0.9 },
+				{ "kind": "chips", "n": 20, "size": 0.26, "unit": 2.5, "tone": "#8a45e6", "sec": 0.85 }
+			]
+		},
+		"ink_flick": { "dusk": 0.2, "glow": 0.2, "lift": 0.5, "held": 0.0,
+			"cast": [
+				{ "kind": "spirit", "look": "hawk", "tall": 3.3, "fly": true, "lift": 0.9, "arc": 0.9, "sec": 0.44 },
+				{ "kind": "comet", "weight": 0.34, "arc": 0.3, "chest": 0.55, "ink": true }
+			],
+			"main": [
+				{ "kind": "grow", "set": "ink", "n": 7, "ring": 0.62, "tall": 2.5, "hold": 0.16, "fade": 0.36, "gap": 0.006, "lean": 0.34, "tone": "#17171c", "bed": 0.55 },
+				{ "kind": "grow", "set": "ink", "look": "low", "n": 1, "ring": 0.05, "tall": 2.6, "hold": 0.2, "fade": 0.4, "tone": "#17171c" },
+				{ "kind": "grow", "set": "ink", "n": 4, "ring": 0.25, "tall": 1.7, "hold": 0.14, "fade": 0.34, "lag": 0.03, "lean": 0.2, "tone": "#17171c" },
+				{ "kind": "sparks", "n": 18, "unit": 1.6, "sec": 0.6, "ink": true },
+				{ "kind": "chips", "n": 18, "size": 0.2, "unit": 2.2, "tone": "#17171c", "round": 1, "sec": 0.8 }
+			]
+		},
+		"ink_brush": { "dusk": 0.4, "glow": 0.35, "lift": 0.6, "held": 0.8,
+			"cast": [
+				{ "kind": "stroke", "radius": 1.1, "sec": 1.5, "ink": true },
+				{ "kind": "spirit", "look": "dragon", "tall": 8.4, "lift": 3.7, "lag": 0.3, "sec": 1.55, "stay": 0.66, "roar": 0.5, "lunge": 0.16, "behind": 0.9 }
+			],
+			"pulse": [
+				{ "kind": "grow", "set": "ink", "n": 8, "ring": 0.72, "tall": 1.6, "hold": 0.12, "fade": 0.3, "gap": 0.02, "lean": 0.3, "tone": "#17171c" },
+				{ "kind": "under", "set": "ink", "look": "low", "n": 6, "tall": 0.5, "hold": 0.14, "fade": 0.3, "tone": "#17171c" }
+			],
+			"main": [
+				{ "kind": "grow", "set": "ink", "n": 11, "ring": 0.92, "tall": 3.0, "hold": 0.2, "fade": 0.4, "gap": 0.006, "lean": 0.34, "tone": "#17171c", "bed": 0.7 },
+				{ "kind": "grow", "set": "ink", "n": 6, "ring": 0.42, "tall": 2.5, "hold": 0.16, "fade": 0.4, "gap": 0.006, "lean": 0.3, "tone": "#17171c" },
+				{ "kind": "under", "set": "ink", "look": "low", "n": 8, "tall": 0.7, "hold": 0.22, "fade": 0.4, "tone": "#17171c" },
+				{ "kind": "haze", "n": 14, "radius": 1.2, "size": 1.2, "tone": "#24242a", "power": 0.5, "sec": 0.8 },
+				{ "kind": "sparks", "n": 26, "unit": 2.4, "sec": 0.8, "ink": true },
+				{ "kind": "chips", "n": 24, "size": 0.26, "unit": 3.2, "tone": "#17171c", "round": 1, "sec": 0.95 }
+			]
+		}
+	}
+}

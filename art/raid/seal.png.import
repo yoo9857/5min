@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ff3r08tf3q2t"
-path="res://.godot/imported/seal.png-1a6accb6010ecdcf534c57efc1f842ed.ctex"
+path.bptc="res://.godot/imported/seal.png-1a6accb6010ecdcf534c57efc1f842ed.bptc.ctex"
+path.astc="res://.godot/imported/seal.png-1a6accb6010ecdcf534c57efc1f842ed.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/raid/seal.png"
-dest_files=["res://.godot/imported/seal.png-1a6accb6010ecdcf534c57efc1f842ed.ctex"]
+dest_files=["res://.godot/imported/seal.png-1a6accb6010ecdcf534c57efc1f842ed.bptc.ctex", "res://.godot/imported/seal.png-1a6accb6010ecdcf534c57efc1f842ed.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

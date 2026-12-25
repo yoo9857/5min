@@ -9,10 +9,10 @@
 |---|---|---|
 | 서버 | Akamai Linode **2GB Shared** (1 CPU · 50GB · 디스크 암호화), Ubuntu 26.04, 이름 `5min` | **Osaka** `172.235.198.59` |
 | 주소 | **`api.5defense.com`** (2026-12-16 부터, 그전 임시 `172-235-198-59.sslip.io` 는 더 안 씀). DNS 는 Linode Domains: A 레코드 `@` · `www` · `api` → `172.235.198.59` | `.env` DOMAIN |
-| HTTPS | Caddy 2 — Let's Encrypt 인증서 자동 발급 · 갱신, 보안 헤더, API 주소는 `/v1/*` 밖은 404 | `server/deploy/Caddyfile` |
+| HTTPS | Caddy 2 — Let's Encrypt 인증서 자동 발급 · 갱신, 보안 헤더, API 주소는 `/v1/*` 밖은 404 | `server/deploy/caddy/Caddyfile` |
 | 웹사이트 | **`5defense.com`** — `web/landing` 정적 파일을 같은 Caddy 가 내보냄 (`WEB_DOMAIN`, www → 맨 주소). 비우면 꺼짐 | `web/README.md` |
-| API | Node 22 + TypeScript + Fastify 5, 한 프로세스 | `server/src`, `server/Dockerfile` |
-| DB | PostgreSQL 17 (컨테이너, 밖으로 포트 안 엶), 마이그레이션은 API 가 켜질 때 | `server/migrations` |
+| API | Node 22 + TypeScript + Fastify 5. 자리가 둘(`api-blue` · `api-green`)이고 평소에는 하나만 돈다 → 배포가 끊기지 않는다 (docs/UPDATES.md) | `server/src`, `server/Dockerfile` |
+| DB | PostgreSQL 17 (컨테이너, 밖으로 포트 안 엶), 마이그레이션은 배포 때 새 서버가 받기 전에 (늘리기만) | `server/migrations` |
 | 묶음 | Docker Compose (`restart: unless-stopped`) | `server/deploy/docker-compose.yml` |
 | 비밀 | `server/deploy/.env` (서버에만, 600) — DB 비밀번호 · 운영자 키는 서버에서 `openssl rand` 로 만들었다 | git 에 넣지 않음 |
 
@@ -59,15 +59,16 @@
   ```bash
   bash tools/server.sh ssh
   cd /opt/5min/server/deploy && ./backup.sh                       # 지금 상태도 먼저 남긴다
-  docker compose stop api
+  API=deploy-api-$(cat /var/lib/5min-deploy/active)-1; docker stop $API
   docker compose exec -T db psql -U game -d postgres -c "DROP DATABASE game WITH (FORCE)" -c "CREATE DATABASE game OWNER game"
   gunzip -c /var/backups/5min/game-<시각>.sql.gz | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U game -d game
-  docker compose start api && curl -fsS https://$(grep ^DOMAIN= .env | cut -d= -f2)/v1/health
+  docker start $API && curl -fsS https://$(grep ^DOMAIN= .env | cut -d= -f2)/v1/health
   ```
 
 ## 4. 감시 · 경고
 
 - `server/deploy/watch.sh` 가 5분마다: 헬스 체크 · 디스크 85% · 메모리 90% · 26시간 넘게 백업 없음 · 인증서 14일 미만 · 재부팅 필요.
+- 배포의 시작 · 끝 · 되돌림은 `DEPLOY_WEBHOOK` (비우면 `ALERT_WEBHOOK`), 대시보드에서 올린 새 버전 소식은 `NEWS_WEBHOOK`, 점검 · 이벤트 공지는 `NOTICE_WEBHOOK` (비우면 NEWS) 으로도 가고, `NEWS_ROLES` 에 적은 역할만 부른다. 디스코드 채널과 웹훅은 `tools/discord_setup.py` 가 만든다 (docs/COMMUNITY.md).
 - 문제가 있을 때만 `/var/log/5min-watch.log` 에 한 줄, `.env` 의 `ALERT_WEBHOOK` (디스코드 · 슬랙 웹훅)이 있으면 거기로도. 같은 경고는 1시간에 한 번.
 - **서버가 통째로 죽으면 자기 자신은 알릴 수 없다** → 바깥 감시가 필요하다 (§7: 무료 업타임 감시 + Linode 알림 메일).
 - 한눈에: `bash tools/server.sh status`.
@@ -76,21 +77,21 @@
 
 | 언제 | 무엇 | 명령 |
 |---|---|---|
-| 배포할 때 | push → 배포 (백업 · 잠금 · 헬스 확인이 자동, 브랜치를 안 주면 서버의 지금 브랜치) | `deploy [브랜치]` |
+| 배포할 때 | push → 배포 (백업 · 검사 · 되돌리기가 자동, 브랜치를 안 주면 마지막에 배포한 브랜치) — docs/UPDATES.md | `deploy [브랜치]` · `rollback` |
 | 매주 (자동) | 복원 시험 · 오래된 Docker 이미지 정리 | — |
 | 매주 (사람, 5분) | `status` 를 한 번 본다: 경고 · 재부팅 필요 · 디스크 | `status` → 필요하면 `reboot` |
 | 매달 | 등록된 키 · 방화벽 IP 정리 (안 쓰는 컴퓨터 빼기) · Linode 청구 확인 | `keys` |
 | 분기 | 진짜 되돌리기 연습 (§3, 새 임시 서버에서) · PostgreSQL · Node 소수 버전 올리기 | — |
 | 해마다 | Ubuntu LTS · PostgreSQL 큰 버전 올리기 계획 (17 → 18 은 `pg_dump` 로 옮긴다) | — |
 
-배포는 짧게 끊긴다 (API 컨테이너를 새로 띄우는 10~30초, 그동안 Caddy 가 503). 게임은 `HttpBackend` 가 다시 시도한다. 사람이 적은 시간 (한국 새벽)에 한다.
+배포는 끊기지 않는다 (docs/UPDATES.md §1). db · caddy 컨테이너 설정이 바뀐 배포(`--gap`)만 몇 초 끊기므로 사람이 적은 시간 (한국 새벽)에 한다.
 
 ## 6. 장애 대응
 
 | 증상 | 먼저 볼 것 | 대응 |
 |---|---|---|
-| 헬스 체크 실패 | `status`, `logs api` | 컨테이너가 꺼졌으면 `ssh` → `cd /opt/5min/server/deploy && docker compose up -d`. 배포 직후라면 아래 "배포가 잘못됨" |
-| 배포가 잘못됨 | `logs api` (마이그레이션 오류?) | 고친 커밋을 push 해서 다시 `deploy`. 급하면 서버에서 `git reset --hard <이전 커밋>` → `docker compose up -d --build` (이전 커밋은 `/var/log/5min-deploy.log`). 마이그레이션이 DB 를 이미 바꿨다면 §3 되돌리기 |
+| 헬스 체크 실패 | `status`, `logs api` | 컨테이너가 꺼졌으면 `ssh` → `docker start deploy-db-1 deploy-caddy-1 deploy-api-$(cat /var/lib/5min-deploy/active)-1`. 배포 직후라면 아래 "배포가 잘못됨" |
+| 배포가 잘못됨 | `deploy-log`, `logs api` | 검사를 못 넘었거나 바로 나빠졌으면 이미 저절로 옛 서버로 돌아가 있다. 나중에 알았으면 `rollback` (몇 초, DB 는 늘리기만 해서 옛 코드도 돈다). 데이터가 망가진 경우에만 §3 되돌리기 |
 | 느려짐 | `logs db` 의 느린 쿼리, `status` 메모리 · swap | 인덱스 추가 (마이그레이션), 그래도면 서버 키우기 (§8) |
 | 디스크 가득 | `ssh` → `du -sh /var/lib/docker /var/backups/5min` | `docker system prune -af` (데이터 볼륨은 안 지움), 백업 보관 일수 줄이기 |
 | SSH 가 안 됨 | 내 IP 가 바뀌었나 (`curl https://api.ipify.org`) | Linode 웹 → Firewalls → 22번 규칙에 새 IP. 키 문제면 LISH 콘솔 |
@@ -107,13 +108,26 @@
 | ~~**도메인 `5defense.com`**~~ ✅ 2026-12-16 | DNS A 레코드 3개 → `.env` DOMAIN · WEB_DOMAIN → 인증서 3개 받음 (서버 `.env.bak-20261216-*` 가 바꾸기 전 사본) | 남은 것: 등록 업체에서 자동 갱신 · 이전 잠금(transfer lock) · WHOIS 비공개 확인 |
 | **게임이 서버를 쓰게** | 지금 `balance.json backend.mode` = local, url = 127.0.0.1 → 출시판은 서버를 안 쓴다 | 도메인 됨 (`https://api.5defense.com/v1/health` 응답 확인) → 출시 빌드에서 mode=http, url=https://api.5defense.com (개발은 local 유지 방법도 같이 정하기) |
 | **개인정보 처리방침 · 지원 주소** | App Store 심사 필수. 서버가 기기 id · 국가 · 접속 IP(로그)를 다룬다 | `5defense.com` 에 정적 페이지 두 개 (Caddy 로 같은 서버에서 가능) + 지원 메일 |
-| **저장소 공개 여부** | GitHub 저장소가 **공개** — 그림 · 세계관 · 서버 규칙까지 누구나 받는다. 비밀은 기록에 없음(확인함) | 비공개로 바꾸면 서버에 읽기 전용 배포 키를 하나 등록하면 된다 |
+| **저장소 비공개로** (사용자가 곧, 2026-12-23 결정) | 지금은 **공개** — 그림 · 세계관 · 서버 규칙까지 누구나 받는다. 비밀은 기록에 없음(확인함) | 바꾸기 **전에** 서버의 배포 키를 등록한다. 안 하면 `deploy` 가 새 커밋을 못 받는다 (돌던 서버는 그대로 돈다): 아래 "비공개 저장소" |
 | ~~**다른 컴퓨터의 SSH**~~ ✅ 2026-12-15 | Windows PC(DESKTOP-GNION03)도 붙음: 자기 키 `~/.ssh/akamai_5min` + 방화벽 IP. (그 PC 의 `id_rsa` 는 서버에 없었다) | 새 컴퓨터는 위 "새 컴퓨터 붙이기". 브라우저 Weblish 콘솔에서는 `Ctrl+V` · `Shift+Insert` 가 안 먹을 수 있다 → 마우스 오른쪽 붙여넣기, 안 되면 이미 붙은 컴퓨터에서 등록 |
 | **Linode Backups 켜짐 확인** | §3 겹 2 | Linode → 5min → Backups 탭 |
-| **Object Storage 백업 (겹 3)** | 서버 · 계정 사고에도 데이터가 남게 | Akamai Object Storage 버킷 (월 수 달러) + 접근 키 → 서버에 rclone |
+| **Object Storage 백업 (겹 3)** — 사용자가 직접 | 서버 · 계정 사고에도 데이터가 남게 | Akamai Object Storage 버킷 (월 수 달러) + 접근 키 → 서버에 rclone |
 | **바깥 감시** | 서버가 죽으면 watch.sh 도 죽는다 | 무료 업타임 감시(예: UptimeRobot · Better Stack)에 헬스 주소 등록 + Linode 콘솔의 알림 메일 확인 |
-| **경고 받을 곳** | 지금은 서버 로그에만 쌓인다 | 디스코드 · 슬랙 웹훅 주소 → `.env` ALERT_WEBHOOK |
+| **경고 받을 곳** | 지금은 서버 로그에만 쌓인다 | `python tools/discord_setup.py apply` 가 만든 웹훅 주소 → `.env` ALERT_WEBHOOK · DEPLOY_WEBHOOK · NEWS_WEBHOOK · NOTICE_WEBHOOK · NEWS_ROLES (docs/COMMUNITY.md) |
 | **개발 서버 분리** | 출시 뒤에는 시험을 진짜 서버에서 하지 않는다 | 같은 구성의 1GB 서버 + `ALLOW_TEST_PURCHASE=1` (출시 전까지는 지금 서버 하나로 충분) |
+
+### 비공개 저장소
+
+서버는 GitHub 에서 읽기만 한다. 이 서버 전용 읽기 키를 하나 만든다 (사람의 키를 옮기지 않는다):
+
+```bash
+bash tools/server.sh ssh
+ssh-keygen -t ed25519 -N '' -C 5min-server -f ~/.ssh/github_5min && cat ~/.ssh/github_5min.pub   # 이 한 줄을 GitHub 저장소 → Settings → Deploy keys (쓰기 허용은 끈다)
+printf 'Host github.com\n  IdentityFile ~/.ssh/github_5min\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+cd /opt/5min && git remote set-url origin git@github.com:<계정>/<저장소>.git && git fetch origin   # 받아지면 비공개로 바꾼다
+```
+
+비공개로 바꾸면 GitHub Actions 는 무료 시간(달마다) 안에서만 돈다. 이미 받아 간 사본 · 포크는 남는다.
 
 ## 8. 키우는 길 (필요해질 때만)
 

@@ -4,6 +4,8 @@
 이어서 작업하는 세션은 위에서부터 차례로 진행한다. 끝난 항목은 이 문서에서 지우고, 결과는 docs/PERFORMANCE.md §4 에 "전 → 후" 로 남긴다.
 배경 (원칙 · 도구 · 예산 · 측정 기록): docs/PERFORMANCE.md. HUD 조각 구조: docs/HUD_LAYOUT.md 「코드 나눔」.
 
+> 2026-12-23 추가: 가격 · 스팀 · 이야기 작업은 docs/STEAM_STORY_2026-12.md 부터 읽는다.
+
 > 2026-12-22 추가: 가로 모드 · 스팀 · 능력치 체계 작업의 남은 일과 커밋 범위는 docs/LANDSCAPE_AND_STATS_2026-12.md 「3. 남은 일」.
 
 ## 0. 시작할 때 (10분)
@@ -13,7 +15,7 @@ git switch feature/hero-motion && git pull
 <godot> --headless --path . --import
 python tools/lint.py                                          # 기대: 위반 4건 (1-1) + i18n 안내 한 줄 (1-3)
 bash tools/check_scripts.sh <godot>                           # 기대: 통과
-<godot> --headless --path . res://tests/test_runner.tscn      # 기대: 7427 통과 / 0 실패
+python tools/test.py all                                      # 기대: 모두 통과
 <godot> --path . res://tools/verify/perf_stress.tscn          # 기대: 종료 코드 0 (창 필요, 약 30초)
 ```
 
@@ -34,7 +36,7 @@ bash tools/check_scripts.sh <godot>                           # 기대: 통과
 
 ## 1. 먼저 처리할 것: 작은 일과 결정
 
-### 1-1. 린트 `ui-kit` 위반 4건 (사용자 결정 필요)
+### 1-1. (끝남) 린트 `ui-kit` 위반 4건 — 지금 린트 위반 0건
 
 - **무엇**: `art/ui/prompts.json` 과 `art/ui/kit_battle/kit.json` 의 `rampart` · `niche` · `niche_lit` · `gate` 를 쓰는 코드가 없다. 다른 세션이 설치 판을 새로 디자인하면서(`game/ui/hud/build_rail.gd` · `build_slot.gd` · `build_frame.gdshader` · `build_copy.gd`) 옛 테두리 그림을 더는 쓰지 않게 됐는데, 그 세션이 중간에 멈췄다.
 - **영향**: CI 의 첫 단계가 린트라서, 이대로 main 에 합치거나 PR 을 열면 CI 가 실패한다.
@@ -43,7 +45,7 @@ bash tools/check_scripts.sh <godot>                           # 기대: 통과
   - **디자인을 이어 가면**: 그 작업을 마칠 때 같이 정리한다. 그때까지 main 에 합치지 않는다.
 - **끝난 기준**: `python tools/lint.py` 의 위반이 0건.
 
-### 1-2. 노드 상한까지 여유가 1개뿐 (crowd.nodes 1099 / 1100)
+### 1-2. (끝남, 2026-12-23) 노드 상한 — 미리 지어 둔 타워는 `warm_nodes` 로 따로 센다
 
 - **왜 문제인가**: 상한 1100 은 노드가 1003 일 때 정했다. 그 뒤 `Battle.warm_tower_art` 가 덱의 타워를 숨긴 채 미리 지어 두는 `WarmTowers` 를 넣으면서 노드가 늘었고, 지금은 매번 1099 가 나온다. 그래서 덱에 특별 타워가 하나만 늘어도 몬스터 수와 상관없이 crowd 예산이 실패한다.
 - **먼저 확인**: `WarmTowers` 아래 노드 수를 세어서, 늘어난 약 96개가 정말 이것 때문인지 본다.
@@ -92,7 +94,7 @@ bash tools/check_scripts.sh <godot>                           # 기대: 통과
 
 ### 2-4. CI 에서 성능 예산 자동 검사 (사용자 확인 필요: CI 설정이 바뀌고 Actions 사용 시간이 든다)
 
-- **지금 상태**: CI(`.github/workflows/ci.yml`)는 헤드리스 테스트만 돌린다. `test_mass_kill_budget` 이 한 프레임에 하는 일의 수는 지키지만, 그리기 호출 · 노드 · 텍스처 MB 는 창이 있어야 잴 수 있다.
+- **지금 상태**: CI(`.github/workflows/ci.yml`)는 헤드리스 시험(`tools/test.py all`)만 돌린다. `test_mass_kill_budget` 이 한 프레임에 하는 일의 수는 지키지만, 그리기 호출 · 노드 · 텍스처 MB 는 창이 있어야 잴 수 있다.
 - **방법**: ubuntu 러너에 `xvfb` 와 Mesa 의 소프트웨어 Vulkan(lavapipe, `mesa-vulkan-drivers`) 을 설치하고, `xvfb-run ./godot --path . res://tools/verify/perf_stress.tscn -- --counts-only` 를 돌린다.
   - `--counts-only` 는 새로 만든다. ms 항목은 재기만 하고 예산 검사에서는 뺀다 (소프트웨어 GPU 라 ms 가 의미 없다).
   - 그리기 호출 · 텍스처 MB 는 실제 그래픽 카드와 다르게 나올 수 있다. 예를 들어 소프트웨어 Vulkan 이 BPTC 압축을 지원하지 않으면 텍스처가 풀려서 커진다. 그래서 CI 첫 실행 값으로 CI 전용 상한(`gate_ci`)을 따로 둔다.

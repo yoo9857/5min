@@ -4,7 +4,9 @@ extends RefCounted
 
 signal ready_requested
 
-const Art := preload("res://game/ui/hud/result_art.gd")
+const Art := preload("res://game/ui/gilt_frame.gd")
+const Plate := preload("res://game/ui/gilt_plate.gd")
+const Portrait := preload("res://game/ui/hud/result_portrait.gd")
 const GOLD := Color("ffe198")
 const MINT := Color("83ffe1")
 const WARM := Color("ffb591")
@@ -18,6 +20,7 @@ var _modal: HudModal
 var _receipt: Dictionary = {}
 var _victory := false
 var _payment: Label
+var _loot: RaidLoot
 var _record: Label
 var _coin: Control
 
@@ -32,40 +35,40 @@ func settle(receipt: Dictionary) -> void:
 		_show_payment()
 
 
-func show(victory: bool, summary: Dictionary) -> void:
+## 왼쪽에 큰 그림: 이기면 용사(hero), 지면 잿불룡
+func show(victory: bool, summary: Dictionary, hero := "") -> void:
 	_victory = victory
 	var outcome := str(summary.get("outcome", "victory" if victory else "timeout"))
 	var heading := "boss.result.win" if victory else ("boss.result.quit" if outcome == "quit" else "boss.result.loss")
 	_modal.open_result(T.t(heading),MINT if victory else WARM)
-	_modal.content.add_child(_overview(summary, outcome))
+	var sides := _modal.staged(Portrait.new(hero if victory else "", victory, MINT if victory else WARM), false)
+	sides[0].add_child(_overview(summary, outcome))
 	if TIPS.has(outcome):
-		_modal.content.add_child(_line(T.t(TIPS[outcome]), 22, TEXT))
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 10)
-	stats.add_child(HudModal.stat(T.t("boss.result.time"), EndlessPlan.clock(float(summary.get("survived_sec", 0)))))
+		sides[0].add_child(_line(T.t(TIPS[outcome]), 22, TEXT))
 	var ratio := clampf(float(summary.get("circle_ratio", 0)), 0.0, 1.0)
-	stats.add_child(HudModal.stat(T.t("battle.stone"), "%d%%" % roundi(100.0 * ratio)))
-	stats.add_child(HudModal.stat(T.t("boss.result.echoes"), "%d / %d" % [int(summary.get("echoes", 0)), int(summary.get("attempts", 0))], 31))
-	_modal.content.add_child(stats)
-	var pay := PanelContainer.new()
-	Art.mount(pay,GOLD,true)
+	var tall := not _modal.is_wide()
+	sides[0].add_child(Plate.tiles(sides[0].custom_minimum_size.x if tall else float(Art.WIDTH), [
+		{ "icon": "time", "title": T.t("boss.result.time"), "value": EndlessPlan.clock(float(summary.get("survived_sec", 0))) },
+		{ "icon": "stone", "title": T.t("battle.stone"), "value": "%d%%" % roundi(100.0 * ratio) },
+		{ "icon": "echo", "title": T.t("boss.result.echoes"), "value": "%d/%d" % [int(summary.get("echoes", 0)), int(summary.get("attempts", 0))] },
+	], tall))
+	var pay := Plate.board("total", Vector2(56, 12))
 	pay.add_child(_payment_panel())
-	_modal.content.add_child(pay)
-	var again := HudModal.button(T.t("boss.result.retry"), "retry", true)
-	Art.action(again,true,GOLD)
+	sides[1].add_child(pay)
+	var again := Plate.key(T.t("boss.result.retry"), true, "retry")
+	again.add_theme_font_size_override("font_size", 32)
 	again.pressed.connect(_modal.restart_requested.emit)
-	_modal.content.add_child(again)
+	sides[1].add_child(again)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 12)
-	var prepare := HudModal.button(T.t("boss.result.ready"))
-	Art.action(prepare,false,Art.BLUE,true)
+	var prepare := Plate.key(T.t("boss.result.ready"), false, "ready", 78)
 	prepare.pressed.connect(ready_requested.emit)
 	actions.add_child(prepare)
-	var camp := HudModal.button(T.t("boss.result.camp"))
-	Art.action(camp,false,Art.BLUE,true)
+	var camp := Plate.key(T.t("boss.result.camp"), false, "camp", 78)
 	camp.pressed.connect(_modal.lobby_requested.emit)
 	actions.add_child(camp)
-	_modal.content.add_child(actions)
+	camp.resized.connect(func() -> void: Plate.even([prepare, camp] as Array[Button], 28, 25, 18))
+	sides[1].add_child(actions)
 	_show_payment()
 
 
@@ -77,22 +80,11 @@ static func _line(text: String, px: int, color: Color) -> Label:
 	return label
 
 
-func _overview(summary: Dictionary, outcome: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var portrait := TextureRect.new()
-	portrait.texture = RaidDragonView.picture()
-	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.custom_minimum_size = Vector2(116, 116)
-	row.add_child(portrait)
+func _overview(summary: Dictionary, outcome: String) -> VBoxContainer:
 	var lines := VBoxContainer.new()
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_theme_constant_override("separation", 6)
-	row.add_child(lines)
 	var cause := T.t("boss.end." + outcome)
 	var phase := clampi(int(summary.get("phase", 1)), 1, 3)
 	var health := HudHeader.format_gold(ceili(maxf(0.0, float(summary.get("boss_hp", 0)))))
@@ -100,15 +92,15 @@ func _overview(summary: Dictionary, outcome: String) -> HBoxContainer:
 	var reason := _line(cause, 28, MINT if _victory else WARM)
 	var remaining := _line(T.t("boss.result.phase", [phase, health]), 21, UiTheme.TEXT_DIM)
 	for line: Label in [first, reason, remaining]:
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lines.add_child(line)
-	return row
+	return lines
 
 
 func _payment_panel() -> VBoxContainer:
 	var group := VBoxContainer.new()
-	group.add_theme_constant_override("separation", 4)
-	group.custom_minimum_size.y = 82.
+	group.add_theme_constant_override("separation", 0)
+	group.custom_minimum_size.y = 76.
 	group.alignment = BoxContainer.ALIGNMENT_CENTER
 	_record = _line(T.t("boss.result.record"), 24, MINT)
 	group.add_child(_record)
@@ -121,12 +113,20 @@ func _payment_panel() -> VBoxContainer:
 	row.add_child(_coin)
 	_payment = _line("", 25, GOLD)
 	row.add_child(_payment)
+	_loot = RaidLoot.new()
+	row.add_child(_loot)
 	return group
 
 
 func _show_payment() -> void:
 	var confirmed := bool(_receipt.get("ok", false))
 	var reward := maxi(0, int(_receipt.get("reward", 0))) if confirmed else 0
+	var newly_looted := not _loot.visible
+	_loot.tell(_receipt if confirmed else {})
+	_payment.visible = reward > 0 or not _loot.visible
+	if _loot.visible and newly_looted:
+		for icon: Control in _loot.icons():
+			Art.glint(icon, 30.0)
 	_record.visible = confirmed and _victory and bool(_receipt.get("new_record", false))
 	var newly_paid := reward > 0 and (_payment.text.is_empty() or not _coin.visible)
 	_coin.visible = reward > 0

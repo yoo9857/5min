@@ -32,7 +32,7 @@ func _ready() -> void:
 	Events.build_failed.connect(_note.bind("build_failed").unbind(1))
 	Events.hero_skill_fired.connect(_note.bind("skill").unbind(3))
 	Events.monster_killed.connect(_note.bind("kill").unbind(3))
-	Events.monster_hit.connect(_note.bind("hit").unbind(3))
+	Events.monster_hit.connect(_note.bind("hit").unbind(4))
 	Events.hero_attacked.connect(_note.bind("hero_attack").unbind(2))
 	Events.monster_attacked.connect(_note.bind("monster_attack").unbind(3))
 	Events.wave_started.connect(_note.bind("wave").unbind(1))

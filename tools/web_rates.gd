@@ -2,7 +2,7 @@
 ##   /rates/ (한국어 + 영어, PATH) · /ja/rates/ · /zh/rates/ (그 언어만, LOCALE_PAGES). 번체 /zh-hant/rates/ 는 tools/web_hant.py 가 간체에서 바꾼다.
 ## 「게임산업진흥에 관한 법률」: 확률형 아이템의 확률은 게임 안과 홈페이지에 공개한다 (일본 · 대만 · 홍콩도 그 나라 글로). 뽑기 표 · 시즌 · 천장을 고치면 다시 만든다:
 ##   <godot> --headless --path . res://tools/web_rates.tscn   그다음  python tools/web_hant.py
-## tests/test_runner.gd (test_legal) 가 지금 파일들이 html() · page() 와 같은지 본다 — 다시 안 만들면 테스트가 실패한다.
+## tests/suites/account.gd (test_legal) 가 지금 파일들이 html() · page() 와 같은지 본다 — 다시 안 만들면 테스트가 실패한다.
 class_name WebRates
 extends Node
 

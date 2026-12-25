@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bggmt2fr184na"
-path="res://.godot/imported/star_off.png-27ffca1a7452eb1dd968b8fb9e62e8ff.ctex"
+path.bptc="res://.godot/imported/star_off.png-27ffca1a7452eb1dd968b8fb9e62e8ff.bptc.ctex"
+path.astc="res://.godot/imported/star_off.png-27ffca1a7452eb1dd968b8fb9e62e8ff.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/story/star_off.png"
-dest_files=["res://.godot/imported/star_off.png-27ffca1a7452eb1dd968b8fb9e62e8ff.ctex"]
+dest_files=["res://.godot/imported/star_off.png-27ffca1a7452eb1dd968b8fb9e62e8ff.bptc.ctex", "res://.godot/imported/star_off.png-27ffca1a7452eb1dd968b8fb9e62e8ff.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

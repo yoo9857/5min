@@ -10,6 +10,8 @@ const INK := Color("090f20")
 const Action := preload("res://game/app/pages/summon_action.gd")
 const Trim := preload("res://game/app/pages/summon_trim.gd")
 
+## 낮은 화면에서 둘이 나란히 선 칸의 폭: 이보다 좁으면 글이 그림 위까지 쓴다
+const NARROW := 420.0
 var pool := ""
 var _hero := false
 var _featured := ""
@@ -23,6 +25,14 @@ var _button: Button
 var _up: Label
 var _pity: Label
 var _track: ProgressBar
+var _title: Label
+var _info := VBoxContainer.new()
+## 가로로 긴 칸(가로 화면): 단조 · 발굴도 용사 칸처럼 왼쪽 글, 오른쪽 그림
+var _broad := false
+var roomy := false:
+	set(value):
+		roomy = value
+		_lay()
 
 
 func setup(button: Button, id: String) -> void:
@@ -37,34 +47,44 @@ func setup(button: Button, id: String) -> void:
 	title.add_theme_constant_override("outline_size", 5)
 	title.add_theme_color_override("font_outline_color", Color("0a0d1fde"))
 	ShopSkin.fit(title, title_px)
-	if _hero:
-		ShopSkin.place(self, title, 28, 2, 314, 52, Rect2())
-	else:
-		ShopSkin.place(self, title, 17, 10, -84, 54, Rect2(0, 0, 1, 0))
-	var info := VBoxContainer.new()
-	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", 1)
-	if _hero:
-		ShopSkin.place(self, info, 30, 46, 309, -Trim.LINK_HEIGHT - 15, Rect2(0, 0, 0, 1))
-	else:
-		ShopSkin.place(self, info, 19, -Trim.LINK_HEIGHT - 78, -19, -Trim.LINK_HEIGHT - 15, Rect2(0, 1, 1, 0))
+	_title = title
+	add_child(title)
+	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	_info.add_theme_constant_override("separation", 1)
+	add_child(_info)
 	_up = ShopSkin.text("", 20)
 	_up.resized.connect(_fit_pickup)
-	info.add_child(_up)
+	_info.add_child(_up)
 	_pity = ShopSkin.text("", 19, ShopSkin.MUTED)
 	ShopSkin.fit(_pity, 19)
-	info.add_child(_pity)
+	_info.add_child(_pity)
 	_track = ProgressBar.new()
 	_track.show_percentage = false
 	_track.custom_minimum_size.y = 5
 	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_track.add_theme_stylebox_override("background", UiTheme.box(Color("090f1d"), Color.TRANSPARENT, 0, 0, 3))
 	_track.add_theme_stylebox_override("fill", UiTheme.box(_tone, Color.TRANSPARENT, 0, 0, 3))
-	info.add_child(_track)
+	_info.add_child(_track)
 	_action = Action.new(button, Action.Role.CARD if _hero else Action.Role.PAIR)
-	var x := 21 if _hero else 18
-	ShopSkin.place(self, _action, x, -Trim.LINK_HEIGHT - 12, x + Trim.LINK_WIDTH, -12, Rect2(0, 1, 0, 0))
+	add_child(_action)
+	resized.connect(_lay)
+	_lay()
+
+
+func _lay() -> void:
+	_broad = not _hero and size.x > size.y * 1.8
+	var x := 21 if _hero or _broad else 18
+	if _hero or _broad:
+		var reach := minf(314.0, size.x * (0.56 if size.x > NARROW else 0.75)) if size.x > 0 else 314.0
+		var head := 8 if roomy else 2
+		ShopSkin.pin(_title, 28, head, reach, head + 50, Rect2())
+		ShopSkin.pin(_info, 30, head + 44, reach - 5, -Trim.LINK_HEIGHT - 15, Rect2(0, 0, 0, 1))
+	else:
+		ShopSkin.pin(_title, 17, 10, -84, 54, Rect2(0, 0, 1, 0))
+		ShopSkin.pin(_info, 19, -Trim.LINK_HEIGHT - 78, -19, -Trim.LINK_HEIGHT - 15, Rect2(0, 1, 1, 0))
+	ShopSkin.pin(_action, x, -Trim.LINK_HEIGHT - 12, x + Trim.LINK_WIDTH, -12, Rect2(0, 1, 0, 0))
+	queue_redraw()
 
 
 func _fit_pickup() -> void:
@@ -128,7 +148,7 @@ func _draw() -> void:
 	_draw_art(fill, dusk)
 	if hover:
 		_plate(fill, 10, Color("fff8bc20"), Color.TRANSPARENT)
-	var spot := Vector2(size.x - 44, size.y - 45) if _hero else Vector2(size.x - 41, 40)
+	var spot := Vector2(size.x - 44, size.y - 45) if _hero or _broad else Vector2(size.x - 41, 40)
 	_medallion(spot, rim)
 	if pressed:
 		_plate(fill, 10, Color("000d2740"), Color("000d2760"))
@@ -171,6 +191,8 @@ func _lineup(r: Rect2) -> void:
 		draw_line(a, d, INK, 5, true)
 		draw_line(a, d, GOLD, 1.8, true)
 		draw_texture_rect(STAR, Rect2(a.lerp(d, 0.17 + i * 0.24) - Vector2(18, 12), Vector2(36, 24)), false, LIGHT)
+	if roomy:
+		SummonSkin.vignette(self, Rect2(r.position + Vector2(w * 0.16, 0), Vector2(w * 0.23 + 1, h)), Color(INK, 0), INK, true)
 	SummonSkin.vignette(self, Rect2(r.position + Vector2(w * 0.39, 0), Vector2(w * 0.14, h)), INK, Color(INK, 0), true)
 	_plate(Rect2(r.position + Vector2(0, h * 0.57), Vector2(w, h * 0.43)), 10, Color(INK, 0), Color(INK, 0.69))
 	draw_texture_rect(GLOW, Rect2(3, 0, 363, 170), false, Color(_tone, 0.13))
@@ -192,7 +214,7 @@ func _draw_art(r: Rect2, dusk: Color) -> void:
 	for v: Vector2 in points:
 		uv.append((start + (v - target.position) / target.size * span) / full)
 	draw_polygon(points, PackedColorArray([Color.WHITE]), uv, _painting)
-	if _hero:
+	if _hero or _broad:
 		var a := Vector2(target.position.x - 2, r.position.y)
 		var b := Vector2(r.position.x + r.size.x * 0.61, r.end.y)
 		draw_polygon(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]),

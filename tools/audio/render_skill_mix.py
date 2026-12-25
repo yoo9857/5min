@@ -13,25 +13,14 @@ from sfx_audit import RATE, ROOT, SPEC, OUT, check_file, lufs
 
 DEST = ROOT / "art/audio/skill_mix"
 # Contact in ms, resonant body (Hz), decay (ms), gain below source, detail.
-# The four targeted strikes are immediate. Others swell into the expanding shape.
+# The other skills (rock, fire, ice, thorns, void, the roars) carry their own body since 2026-12-23 and are used as generated.
 SCORES = {
     "whirl":       (50, 196, 64, -4, "spin"),
-    "earth_slam":  (45,  98, 93, -7, "stone"),
-    "fireball":    ( 3, 147, 74, -6, "fire"),
-    "meteor":      ( 6, 110, 99, -4, "stone"),
     "ring_shot":   (46, 294, 45, -6, "spin"),
-    "star_rain":   (56, 440, 92, -2, "stars"),
-    "frost_nova":  (53, 294, 78, -4, "ice"),
-    "chill_touch": (43, 392, 52, -3, "ice"),
-    "second_wind": (65, 349,100, -6, "rise"),
     "prayer":      (76, 262,140, -5, "rise"),
-    "battle_cry":  (49, 196, 77, -4, "drum"),
-    "bloodlust":   (61, 147, 52, -4, "pulse"),
     "holy_light":  (64, 440,110, -5, "rise"),
     "lightning":   ( 1, 147, 49, -3, "arc"),
-    "thorns":      (49, 262, 44, -3, "wood"),
     "shadow_step": ( 3, 196, 42, -4, "spin"),
-    "void_burst":  (59, 110,100, -4, "reverse"),
 }
 
 

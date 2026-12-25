@@ -25,6 +25,8 @@ const LAYER_HEAD := 1.0
 const LAYER_GRIP_OVER := 1.25
 const LAYER_OVER := 1.5
 const LAYER_FRONT := 2.5
+## 손잡이를 감싼 손가락: 앞모습에서는 무기보다도 앞
+const LAYER_FINGERS := 2.75
 
 
 ## 긴 장비도 보통 한 장으로 그린다. 몸에 가려지는 자루가 있을 때만 두 번째 영역을 켠다.
@@ -53,11 +55,7 @@ static func frame_at(rig: Dictionary, keys: Array, index: int, progress: float, 
 		var phase: Array = key["windup"] if step < 0 else arm["release"]
 		var offset := maxi(0, step)
 		var t := lerpf(phase[offset], phase[offset + 1], progress)
-		var motion: Dictionary
-		if key.has("slash"):
-			motion = _slash(frames, keys, index, progress, start, end, rest, arm)
-		else:
-			motion = _cast(key, first, start, hit, end, rest, t, arm)
+		var motion := _cast(key, first, start, hit, end, rest, t, arm)
 		var lateral := sin(deg_to_rad(_bearing(hit, float(arm["bias"]))))
 		var drive := float(arm.get("weight", 1.0))
 		var lean := -t * t * (1.0 - t) if step < 0 else t * pow(1.0 - t, 3.0) * float(arm["return_ratio"])
@@ -66,6 +64,10 @@ static func frame_at(rig: Dictionary, keys: Array, index: int, progress: float, 
 	if not rig.has("anchors") or key.is_empty() or index + 1 >= keys.size():
 		return key
 	var following: Dictionary = frames.get(str(keys[index + 1]), {})
+	if key.has("sway"):
+		var held_cel := key.duplicate()
+		held_cel["deg"] = float(key["deg"]) + float(key["sway"]) * smoothstep(0.0, 1.0, progress)
+		return held_cel
 	if following.get("main") != key["main"] or following.get("weapon_flip") != key.get("weapon_flip"):
 		return key
 	var pose := key.duplicate()
@@ -99,83 +101,7 @@ static func _drive(a: Vector4, b: Vector4, t: float) -> Vector4:
 	return pose
 
 
-## 베기 준비 → 타격 → 마무리. 각속도 접선은 원화 재생 시간에 비례해 적중 시점 양쪽에서 이어진다.
-static func _slash(frames: Dictionary, keys: Array, index: int, t: float, entry: Dictionary, resume: Dictionary, rest: Dictionary, arm: Dictionary) -> Dictionary:
-	var bias := float(arm["bias"])
-	var key: Dictionary = frames[str(keys[index])]
-	var guard: Dictionary = frames[str(keys[1])]
-	var hit: Dictionary = frames[str(keys[2])]
-	var finish: Dictionary = frames[str(keys[3])]
-	var turning := index < 2 and _opposite_side(entry, rest, bias)
-	var chop := guard.has("forearm")
-	var ready := HeroArm.joint_key(arm, guard, guard)
-	if index == 0 and (not turning or chop):
-		var pose := swing(key, entry, guard, t, bias)
-		var start := HeroArm.joint_key(arm, key, entry, turning)
-		var joints := _drive(start, ready, t)
-		if turning:
-			joints = _turn_pose(pose, joints, t, arm)
-			pose["turn_amount"] = t * 0.70
-			pose["deg"] = lerpf(_bearing(entry, bias), _bearing(guard, bias), _travel(t)) + float(key["deg"]) - _bearing(key, bias)
-		return HeroArm.articulate(arm, pose, joints)
-	var through := HeroArm.joint_key(arm, finish, finish)
-	if index >= 3:
-		var span: Array = key["recovery"]
-		var u := t if keys.size() == 4 else lerpf(span[0], span[1], t)
-		var pose := swing(key, finish, resume, u, bias)
-		var reverse := _opposite_side(resume, rest, bias)
-		if not reverse or chop:
-			pose["deg"] = lerpf(_bearing(finish, bias), _bearing(resume, bias), _travel(u)) + float(key["deg"]) - _bearing(key, bias)
-		var end := HeroArm.joint_key(arm, frames[str(keys.front())], resume, reverse)
-		var joints := _drive(through, end, u)
-		var lift := float(key.get("return_lift", 0.0)) * _arc(u)
-		if reverse:
-			joints = _turn_pose(pose, joints, 1.0 - u, arm)
-		else:
-			joints.y -= lift * 0.50
-			joints.w -= lift * 0.010
-		return HeroArm.articulate(arm, pose, joints)
-	var weight := float(key["slash"])
-	var next: Dictionary = hit if index < 2 else finish
-	var source := key
-	var contact := HeroArm.joint_key(arm, hit, hit)
-	var start := ready if index < 2 else contact
-	if chop:
-		return _elbow_swing(arm, key, start, contact if index < 2 else through, through.w - ready.w, index < 2, t)
-	if turning:
-		var span: Array = key["windup"]
-		t = lerpf(span[0], span[1], t)
-		weight = float(guard["slash"]) / (1.0 - float(guard["windup"][0]))
-		source = entry
-		start = HeroArm.joint_key(arm, frames[str(keys.front())], entry, true)
-	var pose := swing(key, source, next, t, bias)
-	if turning:
-		var from := _bearing(entry, bias)
-		var to := _bearing(hit, bias)
-		if absf(to - _reference(entry, bias)) > 225.0:
-			from += signf(to) * 360.0
-		var low := (to - from) * to < 0.0
-		var sweep := _travel(minf(1.0, t * 1.44)) if low else _travel(t)
-		pose["deg"] = lerpf(from, to, sweep) + float(key["deg"]) - _bearing(key, bias)
-	var tangent := (t * t * (t - 1.0) if index < 2 else t * (1.0 - t) * (1.0 - t)) * weight
-	var joints := _drive(start, contact if index < 2 else through, t) + (through - ready) * tangent
-	if turning:
-		joints = _turn_pose(pose, joints, t, arm)
-	pose["deg"] += (_bearing(finish, bias) - _bearing(guard, bias)) * tangent * 1.35
-	return HeroArm.articulate(arm, pose, joints)
-
-
-## 적중 전후의 회전 속도를 잇고 팔꿈치 중심의 회전량을 주먹과 날에 똑같이 적용한다.
-static func _elbow_swing(arm: Dictionary, key: Dictionary, start: Vector4, end: Vector4, arc: float, approach: bool, t: float) -> Dictionary:
-	var pose := key.duplicate()
-	var tangent := t * t * (t - 1.0) if approach else t * (1.0 - t) * (1.0 - t)
-	var joints := start.lerp(end, smoothstep(0.0, 1.0, t))
-	joints.w += arc * tangent * float(key["slash"]) * 1.35
-	pose["deg"] += rad_to_deg(joints.w - start.w) * (-1.0 if key["left"] else 1.0)
-	return HeroArm.articulate(arm, pose, joints)
-
-
-## 찌르기·시전·위쪽 공격. 몸 그림이 바뀌는 중에도 같은 시간축에서 회전한다.
+## 찌르기·시전. 몸 그림이 바뀌는 중에도 같은 시간축에서 회전한다.
 static func _cast(key: Dictionary, first: Dictionary, entry: Dictionary, hit: Dictionary, resume: Dictionary, rest: Dictionary, t: float, arm: Dictionary) -> Dictionary:
 	var prepare := key.has("windup")
 	var bias := float(arm["bias"])
@@ -230,11 +156,11 @@ static func redirect(arm: Dictionary, key: Dictionary, source: Dictionary, end: 
 	var reverse := bool(end["socket"]["left"]) != bool(key["left"])
 	var final := HeroArm.joint_key(arm, end["socket"], end, reverse)
 	var joints := _drive(source["joints"], final, t)
-	var wrist := vec(pose["main"], Vector2.ZERO)
+	var wrist := JsonIO.vec2(pose["main"], Vector2.ZERO)
 	pose["reverse"] = bool(source.get("reverse", false)) if t < 0.5 else reverse
 	pose["depth"] = float(source.get("depth", 0.0)) * (1.0 - _travel(t))
 	HeroArm.articulate(arm, pose, joints)
-	var shift := wrist - vec(pose["main"], Vector2.ZERO)
+	var shift := wrist - JsonIO.vec2(pose["main"], Vector2.ZERO)
 	joints.x += shift.x
 	joints.y += shift.y
 	return HeroArm.articulate(arm, pose, joints)
@@ -253,7 +179,7 @@ static func _reference(pose: Dictionary, bias: float) -> float:
 static func swing(key: Dictionary, a: Dictionary, b: Dictionary, progress: float, bias: float) -> Dictionary:
 	var t := clampf(progress, 0.0, 1.0)
 	var k := _travel(t)
-	var hand := vec(a["main"], Vector2.ZERO).lerp(vec(b["main"], Vector2.ZERO), k)
+	var hand := JsonIO.vec2(a["main"], Vector2.ZERO).lerp(JsonIO.vec2(b["main"], Vector2.ZERO), k)
 	var angle := _bearing(a, bias)
 	var ref := _reference(b, bias) - _reference(a, bias)
 	var turn := _bearing(b, bias) - angle + wrapf(ref, -180.0, 180.0) - ref
@@ -274,8 +200,16 @@ static func scale_of(held: Dictionary, type_def: Dictionary, weapon_def: Diction
 	return frame_h * maxf(ratio, 0.01) / length
 
 
+## 등을 보이는가 (11 · 12 · 1시로 갈 때). facing = HeroWings.direction (화면 방향, 위가 -y)
+static func shows_back(facing: Vector2) -> bool:
+	return facing.y < -0.3
+
+
 ## 무기 토막(solve 의 pieces 하나)의 겹. rig_frame 은 그 프레임 (head.fist_over 를 본다)
-static func layer_of(piece: Dictionary, rig_frame: Dictionary) -> float:
+## 등을 보이면 무기는 몸 앞쪽 = 카메라 반대편이라, 그림마다 적힌 앞뒤와 상관없이 몸과 날개 뒤에 그린다
+static func layer_of(piece: Dictionary, rig_frame: Dictionary, facing := Vector2.DOWN) -> float:
+	if shows_back(facing):
+		return LAYER_BACK
 	if str(piece.get("part", "")) == "grip":
 		if rig_frame.get("arm_back", false):
 			return LAYER_BACK
@@ -319,13 +253,13 @@ static func solve(rig_frame: Dictionary, fist: float, held: Dictionary, s: float
 
 
 static func _place_weapon(rig_frame: Dictionary, fist: float, held: Dictionary, s: float, frame_size: Vector2, flip: bool, deg_add: float) -> Dictionary:
-	var main := vec(rig_frame.get("main"), frame_size * 0.5)
+	var main := JsonIO.vec2(rig_frame.get("main"), frame_size * 0.5)
 	var deg := float(rig_frame.get("deg", 0.0)) + deg_add
-	var size := vec(held.get("size"), Vector2.ONE)
-	var grip := vec(held.get("grip"), size * 0.5)
+	var size := JsonIO.vec2(held.get("size"), Vector2.ONE)
+	var grip := JsonIO.vec2(held.get("grip"), size * 0.5)
 	if held.has("portrait_weapon"):
 		var weapon_flip := bool(rig_frame.get("weapon_flip", false))
-		var tip_px := _mirror(vec(held["tip"], grip), size, weapon_flip)
+		var tip_px := _mirror(JsonIO.vec2(held["tip"], grip), size, weapon_flip)
 		grip = _mirror(grip, size, weapon_flip)
 		var angle := -deg if flip else deg
 		var behind := bool(rig_frame.get("behind", not bool(held.get("front", false))))
@@ -345,7 +279,7 @@ static func _place_weapon(rig_frame: Dictionary, fist: float, held: Dictionary, 
 				"tip": _mirror(place(tip_px, main, grip, deg, s), frame_size, flip),
 				"blade": _mirror(place(grip.move_toward(tip_px, fist * 0.5), main, grip, deg, s), frame_size, flip),
 				"center": c, "grip": _mirror(main, frame_size, flip), "deg": angle, "flip": weapon_flip != flip, "back": behind }
-	var span := vec(rig_frame.get("fist"), Vector2.ONE * maxf(0.0, fist) * 0.5)
+	var span := JsonIO.vec2(rig_frame.get("fist"), Vector2.ONE * maxf(0.0, fist) * 0.5)
 	var cut_a := clampf(grip.y - maxf(0.0, span.x) / s, 0.0, size.y)
 	var cut_b := clampf(grip.y + maxf(0.0, span.y) / s, cut_a, size.y)
 	var bands := { "grip": Vector2(cut_a, cut_b), "head": Vector2(0.0, cut_a), "tail": Vector2(cut_b, size.y) }
@@ -369,15 +303,29 @@ static func _place_weapon(rig_frame: Dictionary, fist: float, held: Dictionary, 
 	}
 
 
+## 무기 위에 덮는 손가락 조각 (팔까지 한 장으로 그린 근접 용사, hero_motion/swings.cjs). 뒷모습은 몸이 통째로 무기를 가리므로 조각이 없다.
+## 돌려줌: { region: Rect2(fingers.png 의 px), center: Vector2(프레임 px) } — 없으면 빈 사전
+static func fingers_of(rig: Dictionary, rig_frame: Dictionary, frame_size: Vector2, flip: bool) -> Dictionary:
+	if not rig_frame.has("fingers") or not rig.has("fingers"):
+		return {}
+	var place_at: Array = rig_frame["fingers"]
+	var sheet: Dictionary = rig["fingers"]
+	var slot := int(place_at[0])
+	var cell := int(sheet["size"])
+	var columns := int(sheet["columns"])
+	var spot := Vector2(slot % columns, floori(float(slot) / columns)) * cell
+	return { "region": Rect2(spot, Vector2.ONE * cell), "center": _mirror(Vector2(float(place_at[1]), float(place_at[2])), frame_size, flip) }
+
+
 ## 머리 겹 자리 (몸 · 얼굴 · 무기 세 겹의 얼굴): 대표 머리 그림의 목 자리(anchor)를 그 프레임의 목(main)에, deg 만큼 돌리고 scale 배.
 ## head_frame: rig frames.N.head { variant, main, deg, scale }, head_meta: rig heads[variant] { file, anchor, size }.
 ## 돌려줌: { variant, center: 머리 그림 가운데의 프레임 px, deg, scale } — flip 이면 좌우 반전 (그림은 flip_h)
 static func head_place(head_frame: Dictionary, head_meta: Dictionary, frame_size: Vector2, flip: bool) -> Dictionary:
 	if head_frame.is_empty() or head_meta.is_empty():
 		return {}
-	var size := vec(head_meta.get("size"), Vector2.ONE)
-	var anchor := vec(head_meta.get("anchor"), size * 0.5)
-	var main := vec(head_frame.get("main"), frame_size * 0.5)
+	var size := JsonIO.vec2(head_meta.get("size"), Vector2.ONE)
+	var anchor := JsonIO.vec2(head_meta.get("anchor"), size * 0.5)
+	var main := JsonIO.vec2(head_frame.get("main"), frame_size * 0.5)
 	var deg := float(head_frame.get("deg", 0.0))
 	var scale := float(head_frame.get("scale", 1.0))
 	var c := place(size * 0.5, main, anchor, deg, scale)
@@ -389,11 +337,25 @@ static func place(p: Vector2, main: Vector2, grip: Vector2, deg: float, s: float
 	return main + ((p - grip) * s).rotated(deg_to_rad(deg))
 
 
-static func vec(v: Variant, fallback: Vector2) -> Vector2:
-	if v is Array and (v as Array).size() >= 2:
-		return Vector2(float(v[0]), float(v[1]))
-	return fallback
-
-
 static func _mirror(p: Vector2, frame_size: Vector2, flip: bool) -> Vector2:
 	return Vector2(frame_size.x - p.x, p.y) if flip else p
+
+
+## 화면 방향 v(x 오른쪽, y 아래 = 월드 x · z)의 동작 그림 이름. 돌려줌 { anim, flip, alt, alt_flip }:
+## anim = 그 방향을 직접 그린 그림, alt = 없을 때 반대쪽 그림을 뒤집어 대신 (뒤집으면 무기 든 손이 바뀌므로 직접 그린 쪽이 먼저).
+## 둘 다 없으면 호출하는 쪽이 기본 그림(↘, 접미사 없는 이름)으로
+static func dir_anims(base: StringName, v: Vector2) -> Dictionary:
+	var sector := posmod(roundi(atan2(v.y, v.x) / (PI / 4.0)), 8)
+	var table: Array = [["right", "right", false], ["", "", false], ["down", "down", false], ["down_left", "", true],
+			["left", "right", true], ["up_left", "up_right", true], ["up", "up", false], ["up_right", "up_right", false]]
+	var row: Array = table[sector]
+	return { "anim": _dir_name(base, row[0]), "flip": false, "alt": _dir_name(base, row[1]), "alt_flip": bool(row[2]) }
+
+
+static func _dir_name(base: StringName, suffix: String) -> StringName:
+	return base if suffix == "" else StringName("%s_%s" % [base, suffix])
+
+
+## 방향만 다른 같은 동작인가 (run · run_up_right)
+static func same_motion(a: StringName, b: StringName) -> bool:
+	return str(a).get_slice("_", 0) == str(b).get_slice("_", 0)

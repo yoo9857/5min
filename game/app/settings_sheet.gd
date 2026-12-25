@@ -2,6 +2,9 @@
 class_name SettingsSheet
 extends ColorRect
 
+## [새 소식] (NewsSheet 가 듣는다)
+signal news_requested
+signal book_requested
 signal notice_requested(text: String)
 signal progress_changed
 signal account_requested
@@ -13,6 +16,10 @@ const Opt := preload("res://game/ui/option_skin.gd")
 const Portrait := preload("res://game/app/pages/collection_art.gd")
 const Coupon := preload("res://game/app/coupon_panel.gd")
 const NicknameRules := preload("res://game/net/nickname_rules.gd")
+## 모든 탭이 같은 높이를 쓴다: 탭을 바꿔도 창의 크기와 탭 자리가 그대로다. 더 긴 탭(VIP)은 안에서 넘긴다
+const PAGE_HEIGHT := 696.0
+## 전투 2배속 줄이 보이는 사람은 그만큼 더
+const PERK_HEIGHT := 76.0
 const TAB_KEYS := ["settings.game", "settings.profile", "coupon.tab", "settings.help"]
 enum Page { GAME, PROFILE, COUPON, HELP }
 
@@ -27,6 +34,7 @@ var _speed: ToggleSwitch
 var _speed_row: HBoxContainer
 var _session_ready := false
 var _scroll: SideSkin.Body
+var _content: VBoxContainer
 var _box: VBoxContainer
 var _avatar: TextureRect
 var _face_mask: Panel
@@ -71,14 +79,14 @@ func _ready() -> void:
 	for idx: int in TAB_KEYS.size():
 		var tab := Opt.action(T.t(TAB_KEYS[idx]), 96, false, idx, true)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.size_flags_stretch_ratio = [1.0, 1.0, 0.85, 1.24][idx]
 		tab.accessibility_name = tab.text
 		tab.pressed.connect(_select.bind(idx))
 		tab.visible = idx != Page.COUPON or Coupon.available()
 		tabs.add_child(tab)
 		_tabs.append(tab)
-	var content := Opt.scroll(outer, 920)
-	content.custom_minimum_size.y = 574
+	tabs.sort_children.connect(Opt.even.bind(_tabs))
+	var content := Opt.scroll(outer, PAGE_HEIGHT)
+	_content = content
 	_scroll = content.get_meta("scroll")
 	for idx: int in TAB_KEYS.size():
 		_box = VBoxContainer.new()
@@ -195,13 +203,13 @@ func _group(key: String) -> VBoxContainer:
 func _build_game() -> void:
 	Opt.audio(_group("settings.audio"))
 	var battle := _group("settings.battle")
-	var rate := Opt.row(battle, "fps", Opt.Mark.DISPLAY)
+	var rate := Opt.row(battle, "fps", Opt.Mark.FRAMES)
 	var picks := _line(6)
 	picks.custom_minimum_size.x = 344
 	picks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rate.add_child(picks)
 	for choice: String in FrameRate.CHOICES:
-		var pick := Opt.action(T.t("settings.fps_auto") if choice == FrameRate.AUTO else choice, 60, choice == Profile.setting("fps"))
+		var pick := Opt.action(T.t("settings.fps_auto") if choice == FrameRate.AUTO else choice, Opt.FIELD, choice == Profile.setting("fps"))
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		picks.add_child(pick)
 		pick.pressed.connect(func() -> void:
@@ -215,12 +223,13 @@ func _build_game() -> void:
 	battle.add_child(hint)
 	Opt.toggle(battle, "damage_numbers", Opt.Mark.DAMAGE)
 	Opt.toggle(battle, "skill_timer", Opt.Mark.TIMER)
-	Opt.toggle(battle, "landscape", Opt.Mark.DISPLAY).toggled.connect(ScreenMode.apply)
+	Opt.toggle(battle, "calm_fx", Opt.Mark.STONE)
+	Opt.toggle(battle, "landscape", Opt.Mark.ROTATE).toggled.connect(ScreenMode.apply)
 	_speed_row = Opt.row(battle, "battle_speed_x2", Opt.Mark.SPEED)
 	_speed = Opt.add_switch(_speed_row, "battle_speed_x2")
 	_speed.toggled.connect(func(_value: bool) -> void: refresh_perks())
 	if DevReload.enabled:
-		var dev := Opt.toggle(_group("settings.dev"), "dev_mode", Opt.Mark.TOWER)
+		var dev := Opt.toggle(_group("settings.dev"), "dev_mode", Opt.Mark.TOOLS)
 		dev.toggled.connect(func(_value: bool) -> void: progress_changed.emit())
 
 
@@ -246,6 +255,8 @@ func refresh_perks() -> void:
 	var enabled := Profile.has_perk("speed_x2")
 	var fast := bool(Profile.setting("battle_speed_x2"))
 	_speed_row.visible = enabled
+	_scroll.target = PAGE_HEIGHT + (PERK_HEIGHT if enabled else 0.0)
+	_content.custom_minimum_size.y = _scroll.target
 	_speed.on = fast
 	if _vip == null and member:
 		_vip = VipPass.new()
@@ -258,13 +269,31 @@ func refresh_perks() -> void:
 
 
 func _build_help() -> void:
+	var book := Opt.action(T.t("guide.open"), Opt.FIELD, true)
+	book.pressed.connect(func() -> void:
+		Sfx.play("click")
+		close_sheet()
+		book_requested.emit())
+	_box.add_child(book)
+	if Backend.live != null:
+		var news := Opt.action(T.t("news.title"), Opt.FIELD, true)
+		news.pressed.connect(func() -> void:
+			Sfx.play("click")
+			close_sheet()
+			news_requested.emit())
+		_box.add_child(news)
+	var out := _line(10)
+	for go: Button in [Community.button(Opt.FIELD), Community.site_button(Opt.FIELD)]:
+		if go != null:
+			out.add_child(go)
+	_box.add_child(out)
 	var langs := GridContainer.new()
 	langs.columns = 2
 	langs.add_theme_constant_override("h_separation", 10)
 	langs.add_theme_constant_override("v_separation", 8)
 	_group("settings.language").add_child(langs)
 	for code: String in GameDB.locales():
-		var pick := Opt.action(T.t("lang." + code), 66, code == Profile.language())
+		var pick := Opt.action(T.t("lang." + code), Opt.FIELD, code == Profile.language())
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pick.add_theme_font_override("font", UiTheme.font_for(code))
 		pick.pressed.connect(_set_language.bind(code))
@@ -276,7 +305,7 @@ func _build_help() -> void:
 	links.add_theme_constant_override("v_separation", 8)
 	legal.add_child(links)
 	for page: String in Legal.PAGES:
-		var link := Opt.action(T.t("legal." + page), 66)
+		var link := Opt.action(T.t("legal." + page), Opt.FIELD)
 		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		link.pressed.connect(Legal.open.bind(page))
 		links.add_child(link)
@@ -344,7 +373,7 @@ func _build_profile() -> void:
 	nickname_edit.placeholder_text = T.t("profile.default_name")
 	nickname_edit.accessibility_name = T.t("settings.nickname")
 	nickname_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nickname_edit.custom_minimum_size.y = 68
+	nickname_edit.custom_minimum_size.y = Opt.FIELD
 	nickname_edit.clear_button_enabled = true
 	nickname_edit.add_theme_font_size_override("font_size", 26)
 	Opt.input(nickname_edit)
@@ -354,12 +383,12 @@ func _build_profile() -> void:
 	_count = Opt.ink("", 21, true)
 	_count.custom_minimum_size.x = 60
 	row.add_child(_count)
-	_undo = Opt.action(T.t("settings.revert"), 66)
+	_undo = Opt.action(T.t("settings.revert"), Opt.FIELD)
 	_undo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_undo.custom_minimum_size.x = 130
 	_undo.pressed.connect(_restore_name)
 	row.add_child(_undo)
-	_save = Opt.action(T.t("settings.nickname_save"), 66, true)
+	_save = Opt.action(T.t("settings.nickname_save"), Opt.FIELD, true)
 	_save.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_save.custom_minimum_size.x = 110
 	_save.pressed.connect(save_nickname)
@@ -369,11 +398,11 @@ func _build_profile() -> void:
 	_detail = _label("", 21)
 	_detail.custom_minimum_size.y = 58
 	session.add_child(_detail)
-	_retry = Opt.action(T.t("invite.retry"), 60)
+	_retry = Opt.action(T.t("invite.retry"), Opt.FIELD)
 	_retry.pressed.connect(refresh_session)
 	session.add_child(_retry)
 	if Backend.is_online():
-		_manage = Opt.action(T.t("settings.account_manage"), 66, true)
+		_manage = Opt.action(T.t("settings.account_manage"), Opt.FIELD, true)
 		_manage.pressed.connect(_open_account)
 		session.add_child(_manage)
 	_danger = _warning_button()

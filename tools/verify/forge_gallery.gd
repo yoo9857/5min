@@ -51,12 +51,16 @@ func _run() -> void:
 	await _photo("done")
 	_cuts["recommend"] = _frames
 	await _record(18)
+	_page._preset_button.pressed.emit()
+	await _settle(3)
 	await _press(_page._auto,"auto_down")
 	_check(_page._assembly._cascade>=0. and not _page._assembly.is_busy(),"recommend input")
 	await _record(38)
 	_check(_page._assembly._cascade<0. and _page._assembly._equipped==Profile.hero_parts(_page.hero_id),"recommend settled")
 	await _record(150)
 	await _recipes()
+	_page._filter_button.pressed.emit()
+	await _settle(3)
 	await _press(_page._chips.epic,"epic_down")
 	await _settle(5)
 	_check(_page._rarity=="epic","rank chosen")
@@ -82,6 +86,7 @@ func _run() -> void:
 
 
 func _press(button: Button, label: String) -> void:
+	_check(button.is_visible_in_tree(),"visible "+label)
 	var bounds := button.get_global_rect()
 	_check(button.has_meta("no_click_fx") and not button.has_meta("click_fx"),"clear caption "+label)
 	for down: bool in [true,false]:
@@ -179,35 +184,31 @@ func _record(count: int) -> void:
 func _tiers() -> void:
 	var sample := SubViewport.new()
 	sample.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	sample.size = Vector2i(1144,364)
+	sample.size = Vector2i(1400,480)
 	add_child(sample)
 	sample.canvas_transform = Transform2D.IDENTITY.scaled(Vector2.ONE*2)
 	var bg := ColorRect.new()
-	bg.size = Vector2(572,182)
+	bg.size = Vector2(700,240)
 	bg.color = Color("0b1226")
 	sample.add_child(bg)
 	var tex := TowerArt.texture("weapon_crossbow",1)
-	var x := 12.
+	var at := Vector2(12.,10.)
 	for rank: String in ["common","rare","epic","legend"]:
 		var cell := Button.new()
 		cell.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		cell.position = Vector2(x,10)
-		cell.size = Vector2(131,131)
+		cell.position = at
+		cell.size = Vector2(331,90)
 		bg.add_child(cell)
 		cell.flat = true
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var item := {"equipped":false,"locked":false,"combo":false,"delta":5.4,"rarity":rank,"name":TowerPage.part_name("weapon_crossbow")}
-		cell.draw.connect(Forge.cell.bind(cell,item,tex,T.t("tower.badge.on")))
-		var label := UiTheme.label(TowerPage.rarity_name(rank),20,Forge.RANK[rank])
-		label.position = Vector2(x,146.)
-		label.size = Vector2(131.,29.)
-		bg.add_child(label)
-		x += 139.
+		var item := {"equipped":false,"locked":false,"combo":false,"delta":5.4,"rarity":rank,"role":"","name":TowerPage.part_name("weapon_crossbow")}
+		cell.draw.connect(Forge.cell.bind(cell,item,tex,T.t("tower.badge.on"),true))
+		at = Vector2(355.,at.y) if at.x<100. else Vector2(12.,at.y+110.)
 	await _settle(4)
 	await RenderingServer.frame_post_draw
 	var png := sample.get_texture().get_image()
 	_check(png.save_png(_dir+"tiers.png")==OK,"tiers")
-	_check(png.get_pixel(3,3).v<0.28 and png.get_pixel(75,50).v>0.28,"grade sample rendered")
+	_check(png.get_pixel(3,3).v<0.28 and png.get_pixel(120,110).v>0.28,"grade sample rendered")
 	sample.queue_free()
 
 

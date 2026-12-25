@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 region;
@@ -41,10 +42,10 @@ void fragment() {
 	vec2 q = (uv - center) * axis;
 	float r = length(q);
 	float a = atan(q.y, q.x);
-	vec4 arch = texture(atlas, region.xy + region.zw * clamp(uv, 0.002, 0.998), -0.35);
+	vec4 arch = LINEAR4(texture(atlas, region.xy + region.zw * clamp(uv, 0.002, 0.998), -0.35));
 	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { arch.a = 0.0; }
 	float red = smoothstep(0.012, 0.12, arch.r - max(arch.g, arch.b));
-	vec3 light = mix(shade.rgb, sun.rgb, 1.0 - clamp(uv.y, 0.0, 1.0));
+	vec3 light = mix(LINEAR4(shade).rgb, LINEAR4(sun).rgb, 1.0 - clamp(uv.y, 0.0, 1.0));
 	vec3 paint = arch.rgb * mix(vec3(1.0), light, 0.54) * clamp(power, 0.49, 1.06);
 	if (scorched) {
 		float moss = smoothstep(0.01, 0.095, arch.g - max(arch.r*0.81, arch.b));
@@ -57,7 +58,7 @@ void fragment() {
 	float spin = clock + 1.4 * r + 0.08 * sin(3.0 * a + 1.8 * t + r * 12.0);
 	vec2 whorl = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * q;
 	vec2 sample_pos = center + whorl / axis;
-	vec3 swirl = texture(atlas, region.xy + region.zw * clamp(sample_pos, 0.0, 1.0), -0.3).rgb;
+	vec3 swirl = LINEAR4(texture(atlas, region.xy + region.zw * clamp(sample_pos, 0.0, 1.0), -0.3)).rgb;
 	float cavity = 1.0 - smoothstep(0.215, 0.276, r);
 	float edge = (1.0 - smoothstep(0.26, 0.32, r)) * red;
 	float ribbon = pow(0.5 + 0.5 * sin(3.0 * a + 32.0 * r + 3.5 * t), 5.0);
@@ -92,4 +93,5 @@ void fragment() {
 	float veil = mix(0.63, 0.88, max(cavity, edge));
 	veil *= 1.0 - 0.64 * smoothstep(0.84, 0.99, uv.y);
 	ALPHA = max(alpha * (1.0 - clearance * veil), shine);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

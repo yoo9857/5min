@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform vec2 offset;
 uniform float half_size;
@@ -52,9 +53,10 @@ void fragment() {
 		float dist = abs(length(point) - radius);
 		float thin = 1.0 - smoothstep(0.012, 0.065, dist);
 		float segment = smoothstep(-0.63, -0.21, cos(atan(point.y,point.x)*40.0));
-		ink = mix(coverage.rgb,vec3(1.0),0.35);
+		ink = mix(LINEAR4(coverage).rgb,vec3(1.0),0.35);
 		alpha = segment * thin * 0.67;
 	}
 	ALBEDO = ink;
 	ALPHA = min(1.0, alpha);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

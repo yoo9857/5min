@@ -1,5 +1,5 @@
 ## 용사 능력치 합치기 (HeroWeapons.combine · HeroLoadout): 최종 = (기본 + 덧셈 합) × 곱셈 곱.
-## 붙는 순서와 상관없는지, 화면(HeroLoadout.stats)과 전투 용사(HeroLoadout.apply 뒤 Player.stats)가 모든 용사 · 여러 무기 · 강화 단계에서 같은지,
+## 붙는 순서와 상관없는지, 화면(HeroLoadout.stats)과 전투 용사(SkillRunner.equip 뒤 Player.stats)가 모든 용사 · 여러 무기 · 강화 단계에서 같은지,
 ## 투사체 · 관통이 정수인지, 강화가 오를수록 공격력이 줄지 않는지.
 extends RefCounted
 
@@ -30,6 +30,11 @@ func _order(check: Callable) -> void:
 	check.call(float(a["pierce"]) == 1.0 and float(a["projectile_count"]) == 1.0, "능력치: 관통 · 투사체는 정수")
 
 
+## 강화 단계만 바꾸고 세이브 파일은 쓰지 않는다 (조합이 수백 가지라 매번 저장하면 시험 시간의 절반이 디스크 쓰기다)
+func _set_level(pool: String, item: String, value: int) -> void:
+	Profile._enhance_book("levels", pool)[item] = value
+
+
 ## 무기마다 보정이 다른 것(곱 · 덧 · 투사체 · 관통 · 간격)을 골라 모든 용사에게 끼워 본다
 func _battle_matches_screen(check: Callable, root: Node) -> void:
 	var weapons: Array[String] = []
@@ -47,13 +52,13 @@ func _battle_matches_screen(check: Callable, root: Node) -> void:
 	for cid: String in GameDB.classes:
 		for wid: String in weapons:
 			for lv: Array in LEVELS:
-				Profile.set_enhance_level("character", cid, int(lv[0]))
-				Profile.set_enhance_level("weapon", wid, int(lv[1]))
+				_set_level("character", cid, int(lv[0]))
+				_set_level("weapon", wid, int(lv[1]))
 				var want := HeroLoadout.stats(cid, wid)
 				var player := Player.new()
 				root.add_child(player)
 				player.setup(cid, GameDB.get_class_def(cid), null, Rect2(-10, -10, 20, 20), 0.0)
-				var runner := HeroLoadout.apply(player, cid, wid)
+				var runner := SkillRunner.equip(player, cid, wid)
 				tried += 1
 				for stat: String in want:
 					if absf(float(want[stat]) - float(player.stats[stat])) > 0.001 and worst == "":
@@ -61,9 +66,9 @@ func _battle_matches_screen(check: Callable, root: Node) -> void:
 				runner.free()
 				player.free()
 	for cid: String in GameDB.classes:
-		Profile.set_enhance_level("character", cid, int(saved[cid]))
+		_set_level("character", cid, int(saved[cid]))
 	for wid: String in weapons:
-		Profile.set_enhance_level("weapon", wid, int(saved["w:" + wid]))
+		_set_level("weapon", wid, int(saved["w:" + wid]))
 	check.call(worst == "" and tried > 0, "능력치: 화면 = 전투 (용사 %d × 무기 %d × 강화 %d = %d 조합) %s" % [GameDB.classes.size(), weapons.size(), LEVELS.size(), tried, worst])
 
 
@@ -74,12 +79,12 @@ func _levels_grow(check: Callable) -> void:
 		var keep := Profile.enhance_level("character", cid)
 		var last := 0.0
 		for lv: int in 11:
-			Profile.set_enhance_level("character", cid, lv)
+			_set_level("character", cid, lv)
 			var dmg := float(HeroLoadout.stats(cid, wid)["damage"])
 			if dmg + 0.0001 < last and shrink == "":
 				shrink = "%s +%d" % [cid, lv]
 			last = dmg
-		Profile.set_enhance_level("character", cid, keep)
+		_set_level("character", cid, keep)
 	check.call(shrink == "", "능력치: 용사 강화가 오를수록 공격력이 줄지 않는다 %s" % shrink)
 
 
@@ -138,9 +143,10 @@ func _passive_resonance(check: Callable, root: Node) -> void:
 	var base := HeroWeapons.base_stats(GameDB.classes["mage"])
 	var both := HeroLoadout.stats("mage", "inferno_core")
 	var bonus := float(HeroSkills.resonance_bonus(GameDB.skills["multishot"])[0]["value"])
-	var want_damage := float(base["damage"]) * 1.45 * bonus
+	var forge := float(HeroWeapons.combine({ "damage": 1.0, "attack_interval": 1.0, "projectile_count": 1.0, "pierce": 0.0, "move_speed": 1.0, "crit_chance": 0.0, "guard": 0.0, "skill_rate": 1.0 }, HeroWeapons.mods(GameDB.weapons["inferno_core"]))["damage"])
+	var want_damage := float(base["damage"]) * forge * bonus
 	check.call(float(both["projectile_count"]) == float(base["projectile_count"]) + 1.0 + 1.0 and is_equal_approx(float(both["damage"]), want_damage),
-			"패시브 공명: 마법사 + 겁화의 핵 = 무기 +1 · 갈래 사격 한 번 +1 (투사체 %d), 공격력 × 무기 1.45 × 보너스 %.2f = %.1f" % [both["projectile_count"], bonus, both["damage"]])
+			"패시브 공명: 마법사 + 겁화의 핵 = 무기 +1 · 갈래 사격 한 번 +1 (투사체 %d), 공격력 × 무기 %.2f × 보너스 %.2f = %.1f" % [both["projectile_count"], forge, bonus, both["damage"]])
 	Profile.set_enhance_level("character", "mage", keep_h)
 	Profile.set_enhance_level("weapon", "inferno_core", keep_w)
 	var player := Player.new()

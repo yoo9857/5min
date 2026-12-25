@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dr40w6vifr7c7"
-path="res://.godot/imported/seraph_wand.png-eb5aa4e01eafa8b1a8255d3c3ac6ad37.ctex"
+path.bptc="res://.godot/imported/seraph_wand.png-eb5aa4e01eafa8b1a8255d3c3ac6ad37.bptc.ctex"
+path.astc="res://.godot/imported/seraph_wand.png-eb5aa4e01eafa8b1a8255d3c3ac6ad37.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/seraph_wand.png"
-dest_files=["res://.godot/imported/seraph_wand.png-eb5aa4e01eafa8b1a8255d3c3ac6ad37.ctex"]
+dest_files=["res://.godot/imported/seraph_wand.png-eb5aa4e01eafa8b1a8255d3c3ac6ad37.bptc.ctex", "res://.godot/imported/seraph_wand.png-eb5aa4e01eafa8b1a8255d3c3ac6ad37.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

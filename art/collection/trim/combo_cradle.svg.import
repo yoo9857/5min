@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvlrmjq0on7q5"
-path="res://.godot/imported/combo_cradle.svg-aac7cf5acfea379d709797616343bdab.ctex"
+path.bptc="res://.godot/imported/combo_cradle.svg-aac7cf5acfea379d709797616343bdab.bptc.ctex"
+path.astc="res://.godot/imported/combo_cradle.svg-aac7cf5acfea379d709797616343bdab.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/trim/combo_cradle.svg"
-dest_files=["res://.godot/imported/combo_cradle.svg-aac7cf5acfea379d709797616343bdab.ctex"]
+dest_files=["res://.godot/imported/combo_cradle.svg-aac7cf5acfea379d709797616343bdab.bptc.ctex", "res://.godot/imported/combo_cradle.svg-aac7cf5acfea379d709797616343bdab.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

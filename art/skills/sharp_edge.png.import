@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvacsay5qj2g2"
-path="res://.godot/imported/sharp_edge.png-6e2a06d5b3675c293d36efccb7ed3e1f.ctex"
+path.bptc="res://.godot/imported/sharp_edge.png-6e2a06d5b3675c293d36efccb7ed3e1f.bptc.ctex"
+path.astc="res://.godot/imported/sharp_edge.png-6e2a06d5b3675c293d36efccb7ed3e1f.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/sharp_edge.png"
-dest_files=["res://.godot/imported/sharp_edge.png-6e2a06d5b3675c293d36efccb7ed3e1f.ctex"]
+dest_files=["res://.godot/imported/sharp_edge.png-6e2a06d5b3675c293d36efccb7ed3e1f.bptc.ctex", "res://.godot/imported/sharp_edge.png-6e2a06d5b3675c293d36efccb7ed3e1f.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

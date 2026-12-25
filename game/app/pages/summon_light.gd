@@ -3,10 +3,10 @@
 extends RefCounted
 
 const HOT := Color(1.0, 0.98, 0.85)
-const ICE := Color(0.33, 0.76, 1.0)
-const PRISM: Array[Color] = [Color(1.0, 0.39, 0.43), Color(1.0, 0.79, 0.24), Color(0.29, 1.0, 0.86), Color(0.51, 0.5, 1.0), Color(1.0, 0.48, 0.89)]
 const TRAIL := 36
 const DIR := "res://art/gacha/"
+## 결이 있는 충격 고리 (빛나는 줄의 반지름 = 그림의 0.86, tools/art/bake_summon.py)
+const RING := preload("res://art/gacha/shock_ring.png")
 
 var _canvas: Control
 var _dot := _texture("spark_dot")
@@ -53,6 +53,16 @@ func flare(at: Vector2, side: float, color: Color) -> void:
 	_light(_star, at, Vector2.ONE * side, color.lightened(0.58))
 
 
+## 한쪽으로 뻗으며 사라지는 부드러운 빛줄기
+func beam(from: Vector2, way: Vector2, reach: float, width: float, color: Color) -> void:
+	if _dot == null or color.a <= 0.001:
+		return
+	var full := Vector2(_dot.get_size())
+	_canvas.draw_set_transform(from, way.angle(), Vector2.ONE)
+	_canvas.draw_texture_rect_region(_dot, Rect2(0.0, -width * 0.5, reach, width), Rect2(full.x * 0.5, 0.0, full.x * 0.5, full.y), color)
+	_canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _spin(tex: Texture2D, at: Vector2, turn: float, radius: float, color: Color) -> void:
 	if tex == null or color.a <= 0.001:
 		return
@@ -85,35 +95,6 @@ func dust(clock: float, tint: Color, amount: float) -> void:
 			flare(at, m.w * (1.0 + pulse), color)
 		else:
 			glow(at, m.w * 0.75, color)
-
-
-## 서로 다른 깊이에서 같은 중심을 겨냥하는 빛줄기. 꼬리는 이전 시각의 위치를 다시 투영한다.
-func spiral(origin: Vector2, target: Vector2, radius: float, progress: float, tint: Color, prism: bool) -> void:
-	var strands := 5 if prism else 3
-	for i: int in strands:
-		var points := PackedVector2Array()
-		var colors := PackedColorArray()
-		var color := PRISM[i] if prism else (ICE if i == 0 else tint)
-		var alpha := smoothstep(0.0, 0.14, progress) * (1.0 - smoothstep(0.8, 1.0, progress))
-		if alpha <= 0.0:
-			return
-		for j: int in TRAIL:
-			var u := float(j) / (TRAIL - 1)
-			var p := progress - 0.31 * (1.0 - u)
-			var theta := TAU * (float(i) / strands + 1.32 * p + 0.24 * p * p)
-			var height := smoothstep(0.0, 0.93, p)
-			var r := radius * (1.0 - smoothstep(0.43, 0.96, p))
-			var depth := sin(theta)
-			var point := origin.lerp(target, height) + Vector2(cos(theta), 0.31 * depth) * r
-			points.append(point)
-			colors.append(Color(color, alpha * u * u * (0.7 + depth * 0.25)))
-		for width: float in [30.0, 10.0, 3.0]:
-			var band := colors.duplicate()
-			for j: int in TRAIL:
-				var c := band[j]
-				band[j] = Color(c.lightened(0.83 if width < 4.0 else 0.12), c.a * 3.0 / width)
-			_canvas.draw_polyline_colors(points, band, width, true)
-		flare(points[TRAIL - 1], 152.0, Color(color, alpha))
 
 
 ## 시전 순간의 별 궤적. 깊이가 앞쪽인 구간만 용사 위에 그린다.
@@ -150,15 +131,14 @@ func burst(at: Vector2, radius: float, k: float, tint: Color) -> void:
 	var fade := 1.0 - k
 	var r := radius * (1.0 - fade * fade)
 	if r > 2.0:
-		_canvas.draw_arc(at, r, 0.0, TAU, 96, Color(tint, fade * 0.2), 24.0 * fade, true)
-		_canvas.draw_arc(at, r, 0.0, TAU, 96, Color(HOT, fade * 0.88), 4.0 * fade, true)
-		_canvas.draw_arc(at, r * 0.91, 0.0, TAU, 96, Color(tint, fade * 0.65), 1.4, true)
+		_spin(RING, at, 0.0, r / 0.86, Color(tint.lightened(0.55), fade))
+		_spin(RING, at, 2.4, r / 1.12, Color(tint, fade * 0.7))
 	var peak := fade * fade
 	rays(at, k, radius * 1.4, Color(tint, fade))
 	column(at, 40.0 + 420.0 * peak, Color(tint, peak))
 	_light(_star, at, Vector2(2200.0, 900.0) * (0.5 + k), Color(HOT, peak))
 	glow(at, 1250.0, Color(HOT, peak))
-	_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), Color(tint.lightened(0.8), 0.38 * peak * peak))
+	glow(at, _canvas.size.length() * 1.25, Color(tint.lightened(0.15), 0.6 * peak * Calm.light()))
 
 
 func sparks(at: Vector2, elapsed: float, tint: Color, legend: bool) -> void:

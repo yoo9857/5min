@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 #include "res://game/entities/hero_reveal.gdshaderinc"
 
@@ -66,4 +67,5 @@ void fragment() {
 		}
 	}
 	ALBEDO = paint;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

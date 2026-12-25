@@ -28,12 +28,10 @@ const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const BossSheet := preload("res://game/app/boss_sheet.gd")
+const Top := preload("res://game/app/lobby_top.gd")
 const LobbyRail := preload("res://game/ui/lobby_rail.gd")
 const VipPass := preload("res://game/app/vip_pass.gd")
 const Portrait := preload("res://game/app/pages/collection_art.gd")
-const CHIP_ICON := 44.0
-const CHIP_PAD_X := 4.0
-const CHIP_WIDTH := 179.0
 ## 설정 창이 페이지 안의 겹쳐 그린 것(용사 그림의 무기 · 모자 층)보다 위에 오게
 const OVERLAY_Z := 100
 
@@ -55,6 +53,10 @@ var _shop_page: ShopPage
 var _page_host: Control
 var _settings: SettingsSheet
 var _ranking: RankingSheet
+var _community: ColorRect  ## 이 넷은 처음 열 때 만든다
+var _elements: ElementSheet
+var _wings: ColorRect
+var _aura: ColorRect
 var _boss: BossSheet
 var _attendance: AttendanceSheet
 ## 처음 동의 창 (약관 버전에 아직 동의하지 않았으면 다른 창보다 먼저)
@@ -79,6 +81,7 @@ var _notice_t := 0.0
 var _badge_day := ""
 var _day_tick := 1.0
 var _return_mission: Callable
+var leaving := preload("res://game/app/leave_game.gd").new()
 var _refresh_after_batch := false
 ## 서버 요청이 busy_hint_sec 넘게 걸리면 보이는 '연결 중' 한 줄
 var _busy_hint: Label
@@ -172,6 +175,9 @@ func _mount_rewards() -> void:
 	_mail.visible = false
 	_mail.z_index = OVERLAY_Z
 	_mail.notice_requested.connect(_side_notice.bind(_mail))
+	_mail.wings_gained.connect(func() -> void:
+		open_wings()
+		_wings.unveil())
 	_mail.claimed.connect(func() -> void:
 		_refresh_wallet()
 		_refresh_attendance_dot())
@@ -202,7 +208,7 @@ func _mount_session() -> void:
 	consent.login_requested.connect(_account.link)
 	add_child(consent)
 	_busy_hint = UiTheme.label(T.t("net.connecting"), UiTheme.SMALL_SIZE, UiTheme.TEXT)
-	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if ScreenMode.landscape(self) else Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 100)
 	_busy_hint.offset_top = float(_safe["top"]) + TOP_BAR_HEIGHT + 6
 	_busy_hint.add_theme_constant_override("outline_size", 6)
 	_busy_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -245,7 +251,7 @@ func _enter_home() -> void:
 	_battle_page.celebrate(str(_params.get("cleared", "")))
 	select_tab(str(_params.get("tab", HOME_TAB)), false)
 	_refresh_gacha_badge()
-	click_fx = ClickFx.attach(self)
+	click_fx = ClickFx.attach(self, true)
 
 
 func _process(delta: float) -> void:
@@ -305,6 +311,8 @@ func attendance_open() -> bool:
 func _refresh_attendance_dot() -> void:
 	_badge_day = Gacha.today()
 	_battle_page.refresh_badges()
+	if _shop_page.earn != null:
+		_shop_page.earn.refresh()
 
 
 func open_daily() -> void:
@@ -329,6 +337,30 @@ func open_mail() -> void:
 
 func mail_open() -> bool:
 	return _mail.visible
+
+
+func open_community() -> void:
+	_community = _raise_sheet(_community, CommunitySheet)
+
+
+## 속성표 (타워 탭의 속성 이름표). element = 처음에 고를 속성
+func open_elements(element := "") -> void:
+	_elements = _raise_sheet(_elements, ElementSheet)
+	_elements.pick(element)
+
+
+func open_wings() -> void:
+	_wings = _raise_sheet(_wings, WingSheet)
+
+
+## 드물게 여는 창은 처음 열 때 만든다
+func _raise_sheet(sheet: ColorRect, kind: GDScript) -> ColorRect:
+	if sheet == null:
+		sheet = kind.new()
+		add_child(sheet)
+	sheet.z_index = OVERLAY_Z
+	sheet.show()
+	return sheet
 
 
 func open_invite() -> void:
@@ -483,7 +515,7 @@ func _build_top_bar() -> void:
 	ShopSkin.place(self, rail, -1, -1, 1, float(_safe["top"]) + TOP_BAR_HEIGHT, Rect2(0, 0, 1, 0))
 	_top_row = HBoxContainer.new()
 	var bar := _top_row
-	bar.add_theme_constant_override("separation", 8)
+	bar.add_theme_constant_override("separation", Top.GAP)
 	var y := float(_safe["top"]) + 12
 	ShopSkin.place(self, bar, 16, y, -16, y + TOP_BAR_HEIGHT - 24, Rect2(0, 0, 1, 0))
 	_profile_button = LobbyButton.new()
@@ -518,15 +550,11 @@ func _build_top_bar() -> void:
 	_profile_button.move_child(_progress_label, -1)
 	ShopSkin.place(_vip_tag, VipPass.Glint.new(true), 0, 0, 0, 0)
 	_refresh_vip()
-	_coin_label = _currency_chip(bar, "coin")
-	_gem_label = _currency_chip(bar, "gem")
-	var gear := LobbyButton.new()
-	gear.custom_minimum_size = Vector2(68, 60)
-	gear.display(LobbyButton.Face.SETTINGS)
-	gear.accessibility_name = T.t("top.settings")
-	gear.tooltip_text = T.t("top.settings")
-	gear.pressed.connect(func() -> void: _settings.visible = true)
-	bar.add_child(gear)
+	_chip_rows.assign([Top.chip(self, bar, "coin"), Top.chip(self, bar, "gem")])
+	_coin_label = _chip_rows[0].get_child(1)
+	_gem_label = _chip_rows[1].get_child(1)
+	Top.tool(bar, LobbyButton.Face.COMMUNITY, "community.title", open_community)
+	Top.tool(bar, LobbyButton.Face.SETTINGS, "top.settings", func() -> void: _settings.visible = true)
 
 
 func _refresh_name() -> void:
@@ -547,33 +575,6 @@ func _fit_name() -> void:
 		px -= 1
 	if _progress_label.get_theme_font_size("font_size") != px:
 		_progress_label.add_theme_font_size_override("font_size", px)
-
-
-func _currency_chip(bar: HBoxContainer, kind: String) -> Label:
-	var chip := LobbyButton.new()
-	chip.display(LobbyButton.Face.COIN if kind == "coin" else LobbyButton.Face.GEM)
-	chip.pressed.connect(open_currency_shop.bind(kind))
-	chip.custom_minimum_size = Vector2(CHIP_WIDTH, 60)
-	bar.add_child(chip)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(chip, row, CHIP_PAD_X, 0, -CHIP_PAD_X, -2)
-	var icon := IconView.create(kind, CHIP_ICON, Color.WHITE, false)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(icon)
-	var amount := UiTheme.label("0", 22, ShopSkin.IVORY)
-	amount.add_theme_constant_override("outline_size", 3)
-	amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	amount.clip_text = true
-	row.add_child(amount)
-	var plus := Control.new()
-	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plus.custom_minimum_size.x = 41
-	row.add_child(plus)
-	_chip_rows.append(row)
-	_wallet_buttons[kind] = chip
-	return amount
 
 
 func _refresh_wallet() -> void:
@@ -718,7 +719,7 @@ func show_notice(text: String) -> void:
 
 ## 로비 위에 창이 열려 있나
 func overlay_open() -> bool:
-	return _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible
+	return _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible or [_community, _elements, _wings, _aura].any(func(sheet: Control) -> bool: return sheet != null and sheet.visible)
 
 
 func notice_anchor() -> float:
@@ -739,7 +740,7 @@ func _close_side_menu() -> bool:
 	if _settings != null and _settings.visible:
 		_settings.close_sheet()
 		return true
-	for sheet: Control in [_invite, _mail, _events, _daily, _attendance, _boss, _ranking]:
+	for sheet: Control in [_community, _elements, _wings, _aura, _invite, _mail, _events, _daily, _attendance, _boss, _ranking]:
 		if sheet != null and sheet.visible:
 			sheet.hide()
 			return true
@@ -749,20 +750,30 @@ func _close_side_menu() -> bool:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and _close_side_menu():
+	if event.is_action_pressed("ui_cancel"):
+		go_back()
 		get_viewport().set_input_as_handled()
 
 
-## 안드로이드 뒤로 가기: 맨 앞에 열린 창부터 닫는다.
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_WM_GO_BACK_REQUEST or _settings == null:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+
+
+## 안드로이드 뒤로 가기 · PC 의 Esc: 맨 앞에 열린 창부터 닫고, 전투 탭으로 돌아가고, 더 돌아갈 곳이 없으면 두 번 눌러 게임을 끝낸다
+## (엔진이 뒤로 가기에 바로 꺼지지 않게 project.godot 의 quit_on_go_back 을 꺼 둔다)
+func go_back() -> void:
+	if _settings == null:
 		return
-	if _close_side_menu():
+	var shut := not Backend.gate.is_empty()
+	if not shut and (entry.close_news() or _close_side_menu()):
 		return
-	if _character_page != null and _character_page.art_open():
+	if not shut and _character_page != null and _character_page.art_open():
 		_character_page.close_art()
-	elif _tab != HOME_TAB:
+	elif not shut and _tab != HOME_TAB:
 		select_tab(HOME_TAB)
+	elif leaving.again(NOTICE_SEC):
+		show_notice(T.t("lobby.leave_again"))
 
 
 ## 프로필 칩 글: 닉네임만
@@ -787,14 +798,3 @@ func _refresh_vip() -> void:
 	_refresh_name()
 	if _settings != null:
 		_settings.refresh_perks()
-
-
-static func progress_text() -> String:
-	var chapter := str((GameDB.stages.get(Profile.current_stage(), {}) as Dictionary).get("chapter", ""))
-	var ids := GameDB.stage_ids(chapter)
-	var cleared := 0
-	for id: String in ids:
-		if Profile.stage_stars(id) > 0:
-			cleared += 1
-	return T.t("story.progress", [cleared, ids.size()])
-

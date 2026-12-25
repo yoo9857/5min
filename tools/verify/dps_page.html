@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5분만 버텨! DPS 장부</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f4;--card:#fff;--ink:#191919;--sub:#666;--line:#e4e4e0;--s1:#257de0;--s2:#f47230;--pick:#191919;--heat:37,125,224}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--sub:#9c9c9c;--line:#333;--s1:#338ced;--s2:#e76624;--pick:#efefef;--heat:51,140,237}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:28px 20px 60px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 2px}p{margin:0;color:var(--sub);font-size:13.5px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:16px}.card{background:var(--card);border-radius:10px;padding:18px;min-width:0}
+.eq{margin-top:14px;font-size:16px;font-weight:600}.eq span{color:var(--sub);font-weight:400;font-size:13.5px;display:block}
+.bar{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:16px 0 0}label{font-size:13.5px;color:var(--sub);display:flex;gap:8px;align-items:center}
+select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.scroll{overflow:auto;max-height:660px;margin-top:12px}table{border-collapse:separate;border-spacing:2px;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th{font-weight:500;color:var(--sub);text-align:center;position:sticky;top:0;background:var(--card);padding:2px}td{text-align:center;padding:4px 3px;border-radius:3px}
+td.n,th.n{text-align:left;white-space:nowrap;padding-right:8px}tr.row{cursor:pointer}tr.row:hover td.n,tr.on td.n{text-decoration:underline;font-weight:700}
+tr.row:focus-visible{outline:2px solid var(--pick)}
+.r{display:grid;grid-template-columns:150px minmax(0,1fr) 116px;gap:10px;align-items:center;padding:4px 0;font-size:13.5px}.r small{display:block;color:var(--sub);font-size:12px;line-height:1.2}
+.t{display:flex;gap:2px;height:16px}.t i{display:block;height:16px;background:var(--s1)}.t i:last-child{border-radius:0 4px 4px 0}.t i.b{background:var(--s2)}
+.v{font-variant-numeric:tabular-nums;font-weight:600}.v small{font-weight:400}.key{display:flex;gap:16px;font-size:13px;color:var(--sub);margin:8px 0}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--s1);margin-right:6px}.key .b{background:var(--s2)}
+.cols{display:flex;align-items:flex-end;gap:6px;height:190px;border-bottom:1px solid var(--line);margin-top:26px}.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;height:100%}.cols i{display:block;width:100%;max-width:24px;background:var(--s1);border-radius:4px 4px 0 0}
+.ax{display:flex;gap:6px;font-size:12px;color:var(--sub)}.ax span{flex:1;text-align:center}h3{font-size:14px;margin:20px 0 4px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.r{grid-template-columns:112px minmax(0,1fr) 88px}}
+.w{display:grid;grid-template-columns:190px minmax(0,1fr) 120px 150px;gap:12px;align-items:center;padding:5px 0;font-size:13.5px}.w small{display:block;color:var(--sub);font-size:12px;line-height:1.2}
+.rail{position:relative;height:16px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}.rail i{position:absolute;top:4px;height:8px;background:var(--s1);border-radius:4px}.rail b{position:absolute;top:-4px;height:24px;border-left:1.5px dashed var(--sub)}
+.wide{margin-top:16px}@media(max-width:900px){.w{grid-template-columns:110px minmax(0,1fr) 84px 92px}}
+</style></head><body><main>
+<h1>DPS 장부</h1><p id="made"></p>
+<div class="card" style="margin-top:16px"><h2>피해 공식</h2>
+<div class="eq">한 번의 피해 = 공격력 × 치명타 기댓값 × 속성 배수 × 장갑 배수<span>DPS = 한 번의 피해 ÷ 공격 간격. 배수끼리는 모두 곱하고, 속성은 약점 1.4 · 불리 0.7</span></div>
+<div class="eq">용사 공격력 = (기본 + 덧셈 합) × 곱셈 곱<span>치명타 기댓값 = 1 + 확률 × (배율 − 1). 기술 피해 = 공격력 × 기술 계수 × (1 + 강화 증가분) × 속성 배수</span></div></div>
+<div class="grid"><section class="card"><h2>스테이지가 요구하는 DPS</h2><p>30초마다 수호석에 닿는 마물 체력 ÷ 30. 진할수록 높고, 줄을 누르면 오른쪽에 자세히 나온다. 보스는 뺐다.</p>
+<div class="bar"><label>챕터 <select id="chapter"></select></label></div><div class="scroll"><table id="heat"></table></div></section>
+<section class="card" id="one"></section></div>
+<div class="bar"><label>때릴 상대 <select id="foe"></select></label><label>뭉친 마릿수 <select id="crowd"></select></label><label>용사 · 무기 강화 <select id="level"></select></label></div>
+<div class="grid"><section class="card"><h2>타워 DPS</h2><p>보급 카드 없이 60초 평균. 오른쪽 작은 글씨는 100골드어치의 DPS. 특별 타워는 조합 보너스가 켜진 13가지.</p><div id="towers" style="margin-top:10px"></div></section>
+<section class="card"><h2>용사 DPS</h2><p>처음 무기로 적 하나를 계속 때릴 때. 자동 기술에는 공격 속도를 올려 더 때린 몫(함성)도 들어간다. 뭉친 마릿수는 타워에만 적용된다.</p><div class="key"><span><i></i>기본 공격</span><span><i class="b"></i>자동 기술</span></div><div id="heroes"></div></section></div>
+<div class="bar"><label>강화하는 것 <select id="up"></select></label><label>표시 <select id="show"></select></label><label>마릿수 <select id="pack"></select></label></div>
+<section class="card wide"><h2>캐릭터별 레벨 상승</h2><p>처음 무기, 상성 없음. 갑자기 뛰는 칸은 +3에서 두 번째 기술이 열리는 단계다. 4마리는 공격이 모두 닿았을 때의 가장 큰 값.</p><div class="scroll"><table id="grow"></table></div></section>
+<div class="bar"><label>캐릭터 <select id="who"></select></label></div>
+<section class="card wide"><h2>무기별 DPS 상승 범위</h2><p>막대는 +0에서 +10까지의 DPS (용사와 무기를 같이 강화). 점선은 처음 무기의 +0. 오른쪽은 같은 강화 단계의 처음 무기보다 얼마나 센지.</p><div id="arms" style="margin-top:10px"></div></section>
+</main><script>
+const D=/*DATA*/null,$=id=>document.getElementById(id),f=n=>n>=100?Math.round(n).toLocaleString():n.toFixed(1),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
+$('made').textContent=D.made+' 표 기준 · 다시 만들기: python tools/balance.py dps'
+const opt=(id,list,cb)=>{$(id).innerHTML=list.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');$(id).onchange=cb}
+let on=0;const top_=Math.max(...D.stages.flatMap(s=>s.need)),clock=i=>Math.floor(i/2)+':'+(i%2?'30':'00')
+const chapters=[...new Set(D.stages.map(s=>s.code.split('-')[0]))]
+function heat(){const c=+$('chapter').value;let h='<tr><th class="n">스테이지</th>'+D.stages[0].need.map((_,i)=>`<th>${clock(i)}</th>`).join('')+'<th>평균</th></tr>'
+D.stages.forEach((s,k)=>{if(c&&s.code.split('-')[0]!==chapters[c-1])return
+h+=`<tr class="row${k===on?' on':''}" tabindex="0" data-k="${k}"><td class="n">${s.code} ${esc(s.name)}</td>`+s.need.map((v,i)=>{const a=.06+.94*v/top_;return `<td title="${s.code} ${clock(i)}부터 30초: ${f(v)}" style="background:rgba(var(--heat),${a.toFixed(2)});${a>.62?'color:#fff':''}">${Math.round(v)}</td>`}).join('')+`<td>${Math.round(s.need.reduce((a,b)=>a+b)/s.need.length)}</td></tr>`})
+$('heat').innerHTML=h;$('heat').querySelectorAll('.row').forEach(r=>{const go=()=>{on=+r.dataset.k;heat();one()};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter'){go();$('heat').querySelector('.on').focus()}}})}
+function one(){const s=D.stages[on],m=Math.max(...s.need),w=Math.max(1.3,...s.ways.map(x=>x[1]))
+$('one').innerHTML=`<h2>${s.code} ${esc(s.name)}</h2><p>골드 ${Math.round(s.gold).toLocaleString()} · 보스 체력 ${s.boss_hp?Math.round(s.boss_hp).toLocaleString():'없음'}</p>
+<h3>시간대마다 필요한 DPS</h3><div class="cols">${s.need.map((v,i)=>`<div title="${clock(i)}부터 30초: ${f(v)}">${v===m?f(v):''}<i style="height:${v/m*88}%"></i></div>`).join('')}</div><div class="ax">${s.need.map((_,i)=>`<span>${clock(i)}</span>`).join('')}</div>
+<h3>이 판의 마물 전체에 통하는 배수</h3>${s.ways.map(([n,v])=>`<div class="r"><div>${esc(n)}</div><div class="t"><i style="width:${v/w*100}%"></i></div><div class="v">×${v.toFixed(2)}</div></div>`).join('')}`}
+function power(){const q=+$('foe').value,c=+$('crowd').value,l=+$('level').value,note=x=>`<small>${esc(x)}</small>`
+const T=D.towers.map(t=>[t,t.dps[c][q]]),m=Math.max(...T.map(x=>x[1]));$('towers').innerHTML=T.map(([t,v])=>`<div class="r"><div>${esc(t.name)}${note(t.note)}</div><div class="t"><i style="width:${v/m*100}%"></i></div><div class="v">${f(v)}${note(f(v/t.cost*100)+' / 100골드')}</div></div>`).join('')
+const H=D.heroes.map(h=>[h,h.dps[l][q]]),n=Math.max(...H.map(x=>x[1][0]+x[1][1]));$('heroes').innerHTML=H.map(([h,[a,b]])=>`<div class="r" title="기본 공격 ${f(a)} · 자동 기술 ${f(b)}"><div>${esc(h.name)}${note(h.note)}</div><div class="t"><i style="width:${a/n*98}%"></i>${b?`<i class="b" style="width:${b/n*98}%"></i>`:''}</div><div class="v">${f(a+b)}${note('기술 '+f(b))}</div></div>`).join('')}
+opt('chapter',['전체',...chapters.map(c=>c+'장')],heat);opt('foe',D.foes.map(x=>x.name+' ('+x.note+')'),power);opt('crowd',D.crowds.map(x=>x+'마리'),power);opt('level',D.levels.map(x=>'+'+x),power);heat();one();power()
+const pct=x=>(x>=0?'+':'−')+Math.abs(Math.round(x*100))+'%',RAR={common:'일반',rare:'희귀',epic:'영웅',legend:'전설'}
+function grow(){const u=+$('up').value,m=+$('show').value,c=+$('pack').value,R=D.growth.map((g,i)=>[D.heroes[i].name,g[u][c]])
+const step=d=>d.map((v,i)=>i?v/d[i-1]-1:0),cell=d=>m===0?d:m===1?step(d):d.map(v=>v/d[0]-1),top=Math.max(...R.flatMap(r=>cell(r[1])))
+$('grow').innerHTML='<tr><th class="n">캐릭터</th>'+R[0][1].map((_,i)=>`<th>+${i}</th>`).join('')+'<th>+0 → +10</th><th>한 단계 상승 범위</th></tr>'+R.map(([n,d])=>{const s=step(d).slice(1)
+return `<tr><td class="n">${esc(n)}</td>`+cell(d).map((v,i)=>{const a=.06+.94*v/top;return `<td title="${esc(n)} +${i}: DPS ${f(d[i])}${i?', 앞 단계보다 '+pct(s[i-1]):''}" style="background:rgba(var(--heat),${a.toFixed(2)});${a>.62?'color:#fff':''}">${m===0?f(v):i?pct(v):'기준'}</td>`}).join('')+`<td>×${(d[10]/d[0]).toFixed(2)}</td><td>${pct(Math.min(...s))} ~ ${pct(Math.max(...s))}</td></tr>`}).join('')}
+function arms(){const c=+$('pack').value,L=D.arms[+$('who').value],o=L[0].dps[c],m=Math.max(...L.map(w=>w.dps[c][10])),k=['common','rare','epic','legend']
+$('arms').innerHTML=[L[0],...L.slice(1).sort((a,b)=>k.indexOf(a.rarity)-k.indexOf(b.rarity)||a.dps[c][5]-b.dps[c][5])].map((w,i)=>{const d=w.dps[c],r=d.map((v,j)=>v/o[j]-1)
+return `<div class="w" title="+0 ${f(d[0])} · +3 ${f(d[3])} · +5 ${f(d[5])} · +10 ${f(d[10])}"><div>${esc(w.name)}<small>${i?RAR[w.rarity]:'처음 무기'}</small></div><div class="rail"><i style="left:${d[0]/m*100}%;width:${(d[10]-d[0])/m*100}%"></i><b style="left:${o[0]/m*100}%"></b></div><div class="v">${f(d[0])} → ${f(d[10])}<small>×${(d[10]/d[0]).toFixed(2)}</small></div><div class="v">${i?pct(Math.min(...r))+' ~ '+pct(Math.max(...r)):'기준'}</div></div>`}).join('')}
+opt('up',['용사 + 무기','용사만','무기만'],grow);opt('show',['DPS','앞 단계보다 오른 폭','+0부터 오른 폭'],grow);opt('pack',D.crowds.map(x=>x+'마리'),()=>{grow();arms()});opt('who',D.heroes.map(h=>h.name),arms);grow();arms()
+</script></body></html>

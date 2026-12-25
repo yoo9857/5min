@@ -296,10 +296,14 @@ static func stage(c: Control) -> void:
 		var x := 29 + fposmod(63.3*i,stage_w-49)
 		var y := 26 + fposmod(i*131.5,h-70)
 		c.draw_texture_rect(COMET,Rect2(x-6,y-6,12,12),false,Color("ffeea6b2"))
+	rim(c)
+
+
+static func rim(c: Control) -> void:
 	var frame := StoryArt.tex("frame_map")
 	if frame != null:
 		var corner := float(StoryArt.meta("frame_map").get("corner",198))
-		Trim._skin(c,frame,r,Vector2.ONE * corner,0.22,Color.WHITE)
+		Trim._skin(c,frame,Rect2(Vector2.ZERO,c.size),Vector2.ONE * corner,0.22,Color.WHITE)
 
 
 static func seal(c: Control, pos: Vector2, locked: bool) -> void:
@@ -337,8 +341,8 @@ static func stamp(c: Control, txt: String, r: Rect2, px: int, color: Color, pape
 static func role(part: Dictionary) -> String:
 	if TowerPage.ATTACK_KEYS.has(part.get("attack","")):
 		return T.t(TowerPage.ATTACK_KEYS[part.attack])
-	if TowerPage.ELEMENT_KEYS.has(part.get("element","")):
-		return T.t(TowerPage.ELEMENT_KEYS[part.element])
+	if str(part.get("element","")) != "":
+		return Affinity.name_of(str(part.element))
 	var mods := TowerCraft.parse_mods(str(part.get("mods","")))
 	if mods.is_empty():
 		return ""
@@ -537,6 +541,18 @@ static func tag(txt: String, color: Color) -> Label:
 	return label
 
 
+## 속성 이름표: 메달 + 이름, 속성의 색. pressed 를 주면 눌리는 이름표 (속성표 열기)
+static func element_tag(id: String, pressed := Callable()) -> Label:
+	var badge := ElementMedal.pin(tag(Affinity.name_of(id),Affinity.color(id)),id,TowerPage.TAG_FONT+4.0)
+	if pressed.is_valid():
+		badge.mouse_filter = Control.MOUSE_FILTER_STOP
+		badge.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+				Sfx.play("click")
+				pressed.call())
+	return badge
+
+
 static func wipe(container: Control) -> void:
 	for child: Node in container.get_children():
 		container.remove_child(child)
@@ -544,7 +560,7 @@ static func wipe(container: Control) -> void:
 
 
 ## 위쪽에는 현재 장착된 타워, 비교 판에는 교체로 바뀌는 특성만 표시한다.
-static func traits(container: HFlowContainer, after: Dictionary, before: Dictionary, compact := false) -> void:
+static func traits(container: Container, after: Dictionary, before: Dictionary, compact := false) -> void:
 	var equipped := before.is_empty()
 	if equipped:
 		before = after

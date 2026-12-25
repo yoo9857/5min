@@ -36,6 +36,8 @@ var _clock := 0.0
 var _passage: MeshInstance3D
 var _charge := 0.0
 var _lit_rings := 0
+## 보스가 남아 있으면 다섯째 고리가 켜져도 귀환문은 닫혀 있다 (Showdown)
+var sealed := false
 var _flare := 0.0
 var _pulse_t := 0.0
 var _impact := 0.0
@@ -157,7 +159,7 @@ func set_charge(progress: float) -> void:
 		_flare = 1.0
 	_lit_rings = rings
 	if _passage != null:
-		_passage.visible = _lit_rings == RINGS
+		_passage.visible = _lit_rings == RINGS and not sealed
 	if _ward != null:
 		_ward.set_shader_parameter("charge", _charge)
 		_ward.set_shader_parameter("flare", _flare)

@@ -3,6 +3,8 @@ class_name RankingSheet
 extends ColorRect
 
 const Art := preload("res://game/ui/ranking_art.gd")
+const CLOCK := preload("res://art/ui/battle/icon_time.png")
+const STAR := preload("res://art/story/star_on.png")
 const SideSkin := preload("res://game/ui/side_skin.gd")
 const Portrait := preload("res://game/app/pages/collection_art.gd")
 const StoryShortcut := preload("res://game/app/pages/story_shortcut.gd")
@@ -56,11 +58,6 @@ var _ask := 0
 func _ready() -> void:
 	var box := SideSkin.mount(self,"ranking",T.t("ranking.title"))
 	_column = box
-	var frame := get_meta("side_frame") as SideSkin.Frame
-	frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	frame.decoration = Art.Hall.frame
-	Art.Hall.JewelClose.new(get_meta("side_close") as Button)
-	frame.set_meta("title_half",frame.caption.get_minimum_size().x*0.5+28.)
 	_space = box.get_meta("space") as Control
 	_space.resized.connect(_fit_window)
 	_fit_window()
@@ -160,7 +157,7 @@ func _fit_window() -> void:
 	var frame := get_meta("side_frame") as Control
 	var ideal := 1240.
 	if _compact and _body!=null:
-		ideal = 156.+_column.get_combined_minimum_size().y+_body.get_combined_minimum_size().y
+		ideal = 168.+_column.get_combined_minimum_size().y+_body.get_combined_minimum_size().y
 	frame.custom_minimum_size.y = clampf(_space.size.y-38.,600.,ideal)
 
 
@@ -246,15 +243,19 @@ func _jump_to_row() -> void:
 	if _jump.to_top:
 		_scroll.scroll_vertical = 0
 	else:
-		var relative := _target.get_global_rect().get_center().y-_scroll.global_position.y
-		_scroll.scroll_vertical += roundi(relative-_scroll.size.y*0.5)
+		_scroll.scroll_vertical += roundi(_target_at()-_scroll.size.y*0.5)
 	_refresh_jump.call_deferred()
+
+
+## 내 줄의 가운데가 목록 칸에서 얼마나 아래인가 (가로에서는 창이 커져 있어 목록의 좌표로 되돌린다)
+func _target_at() -> float:
+	return (_scroll.get_global_transform().affine_inverse()*_target.get_global_rect().get_center()).y
 
 
 func _update_jump(value: float) -> void:
 	if not is_instance_valid(_target) or not _dock.visible:
 		return
-	var center := _target.get_global_rect().get_center().y-_scroll.global_position.y
+	var center := _target_at()
 	var inside := center>=Art.STEP*0.4 and center<_scroll.size.y-Art.STEP*0.4
 	var up := value>0. and inside
 	_jump.to_top = up
@@ -282,7 +283,7 @@ func _records() -> PanelContainer:
 	_nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_nickname.add_theme_color_override("font_color",Color("311804"))
 	_nickname.add_theme_constant_override("outline_size",0)
-	ShopSkin.place(_portrait, _nickname, 9, -43, -9, -7, Rect2(0, 1, 1, 0))
+	ShopSkin.place(_portrait, _nickname, 9, -37, -9, -4, Rect2(0, 1, 1, 0))
 	var stats := VBoxContainer.new()
 	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -599,16 +600,16 @@ func _board_row(entry: Dictionary,podium: bool) -> Control:
 	if podium:
 		var tint: Color = Art.MEDALS[place-1]
 		strip.draw.connect(Art.podium.bind(strip,place,mine))
-		var span: float = Art.MEDAL_SIZES[place-1]
-		var face_width := span*0.57
+		var span: float = Art.CREST_SIZES[place-1]
+		var face_width: float = Art.FACE_SIZES[place-1]
 		var face := _face(str(entry.get("class_id","")),mine,face_width,place)
 		var half := face_width*0.5
-		var y := span*0.48
+		var y: float = Art.FACE_AT[place-1]
 		ShopSkin.place(strip,face,-half,y-half,half,y+half,Rect2(0.5,0,0,0))
 		Art.insignia(strip,place)
 		var medal := UiTheme.label(str(place),24 if place==1 else 22,Art.WHITE)
 		medal.add_theme_constant_override("outline_size",4)
-		var center := span*0.817
+		var center: float = y+(Art.CREST_PLATE[place-1]-Art.CREST_HOLE[place-1])*span
 		ShopSkin.place(strip,medal,-27.,center-16.,27.,center+16.,Rect2(0.5,0,0,0))
 		var who := ShopSkin.text(nickname,23,tone,HORIZONTAL_ALIGNMENT_CENTER)
 		who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -669,13 +670,8 @@ func _detail(entry: Dictionary) -> String:
 
 
 func _unit_icon() -> Control:
-	if _mode == "endless" or _mode == "boss":
-		var clock_face := Control.new()
-		clock_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		clock_face.draw.connect(Art.chronometer.bind(clock_face))
-		return clock_face
 	var star := TextureRect.new()
-	star.texture = preload("res://art/story/star_on.png")
+	star.texture = CLOCK if _mode == "endless" or _mode == "boss" else STAR
 	star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	star.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

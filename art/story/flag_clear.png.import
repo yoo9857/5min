@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2sq673uwfvdh"
-path="res://.godot/imported/flag_clear.png-ddc147963de3543151b53d896df1ed3e.ctex"
+path.bptc="res://.godot/imported/flag_clear.png-ddc147963de3543151b53d896df1ed3e.bptc.ctex"
+path.astc="res://.godot/imported/flag_clear.png-ddc147963de3543151b53d896df1ed3e.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/story/flag_clear.png"
-dest_files=["res://.godot/imported/flag_clear.png-ddc147963de3543151b53d896df1ed3e.ctex"]
+dest_files=["res://.godot/imported/flag_clear.png-ddc147963de3543151b53d896df1ed3e.bptc.ctex", "res://.godot/imported/flag_clear.png-ddc147963de3543151b53d896df1ed3e.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

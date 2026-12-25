@@ -101,9 +101,9 @@ func _init() -> void:
 	_quad.custom_aabb = AABB(Vector3(-11, -11, -11), Vector3.ONE * 22)
 	_skin.shader = SKIN
 	var call_index := int(_meta.clips.recover.first)
-	var jaw_cell := _cell(call_index)
+	var jaw_cell := _cell(_meta, _sheets, call_index)
 	var atlas_scale := Vector2(jaw_cell.z / float(_meta.cell[0]), jaw_cell.w / float(_meta.cell[1]))
-	_skin.set_shader_parameter("roar_sheet", _sheets[call_index / _capacity()])
+	_skin.set_shader_parameter("roar_sheet", _sheets[_page(_meta, call_index)])
 	_skin.set_shader_parameter("past_sheet", _sheets[0])
 	_skin.set_shader_parameter("roar_uv", Vector4(jaw_cell.x, jaw_cell.y, atlas_scale.x, atlas_scale.y))
 	_quad.material_override = _skin
@@ -320,8 +320,7 @@ func _draw_cut() -> void:
 	var index := int(clip.first)
 	if _cell_index != index:
 		_cell_index = index
-		_skin.set_shader_parameter("sheet", _entry_sheets[index / _capacity()])
-		_skin.set_shader_parameter("cell", _cell(index))
+		_place(_entry, _entry_sheets, index)
 	var chest: Array = clip.chest
 	var jaw: Array = clip.mouth
 	_skin.set_shader_parameter("roar", 0.0)
@@ -346,8 +345,8 @@ func _begin_transition(want: String, at: float) -> void:
 		return
 	_from_jaw = _joint("mouth")
 	_from_chest = _joint("chest")
-	_skin.set_shader_parameter("past_sheet", _sheets[_cell_index / _capacity()])
-	for key: String in ["shape", "drift", "cell", "flap", "settle", "shoulders", "spots"]:
+	_skin.set_shader_parameter("past_sheet", _sheets[_page(_meta, _cell_index)])
+	for key: String in ["shape", "drift", "cell", "clip", "flap", "settle", "shoulders", "spots"]:
 		_skin.set_shader_parameter("past_" + key, _skin.get_shader_parameter(key))
 	_skin.set_shader_parameter("past_motion", Vector2(at, _fold))
 	_quad.mesh = rig
@@ -445,18 +444,27 @@ func _show(index: int) -> void:
 	if _cell_index == index:
 		return
 	_cell_index = index
-	_skin.set_shader_parameter("sheet", _sheets[index / _capacity()])
-	_skin.set_shader_parameter("cell", _cell(index))
+	_place(_meta, _sheets, index)
 
 
-static func _capacity() -> int:
-	return int(_meta.grid[0]) * int(_meta.grid[1])
+func _place(meta: Dictionary, pages: Array[Texture2D], index: int) -> void:
+	var r: Array = meta.rects[index]
+	var full := pages[int(r[0])].get_size()
+	_skin.set_shader_parameter("sheet", pages[int(r[0])])
+	_skin.set_shader_parameter("cell", _cell(meta, pages, index))
+	_skin.set_shader_parameter("clip", Vector4(float(r[1]) / full.x, float(r[2]) / full.y, float(r[1] + r[3]) / full.x, float(r[2] + r[4]) / full.y))
 
 
-static func _cell(index: int) -> Vector4:
-	var grid := Vector2i(int(_meta.grid[0]), int(_meta.grid[1]))
-	var slot := index % _capacity()
-	return Vector4(float(slot % grid.x) / grid.x, float(slot / grid.x) / grid.y, 1.0 / grid.x, 1.0 / grid.y)
+## 컷이 든 묶음 번호. 묶음은 컷의 빈 여백을 잘라 붙인 것이다 (tools/art/pack_sheets.py): rects[컷] = [묶음, x, y, 너비, 높이, 칸 안에서의 x, y]
+static func _page(meta: Dictionary, index: int) -> int:
+	return int(meta.rects[index][0])
+
+
+## 자르기 전 칸이 묶음에서 놓였을 자리 (시작 uv, 크기 uv). 잘린 밖은 셰이더가 clip 으로 가린다
+static func _cell(meta: Dictionary, pages: Array[Texture2D], index: int) -> Vector4:
+	var r: Array = meta.rects[index]
+	var full := pages[int(r[0])].get_size()
+	return Vector4(float(r[1] - r[5]) / full.x, float(r[2] - r[6]) / full.y, float(meta.cell[0]) / full.x, float(meta.cell[1]) / full.y)
 
 
 ## 지금 보이는 컷에서 한 점의 자리 (발 기준점에서의 컷 px, 아래 +).

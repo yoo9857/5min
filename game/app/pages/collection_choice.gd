@@ -5,9 +5,11 @@ const GLOW := preload("res://art/gacha/spark_dot.png")
 const STAR := preload("res://art/gacha/spark_star.png")
 const STATS := preload("res://art/collection/trim/stats.svg")
 const SKILLS := preload("res://art/collection/trim/skills.svg")
+const Album := preload("res://game/app/pages/collection_album.gd")
 const GOLD := Color("ffd582")
 const LIGHT := Color("fff6c8")
 const INK := Color("291935")
+const TIGHT := 124.0
 
 var _key := ""
 var _filter := false
@@ -16,12 +18,20 @@ var _on := false
 var _label: Label
 var _burst: Tween
 var _phase := 1.0
+## 책 위(가로 화면): 금속 판 대신 잉크 선 · 남색 물감
+var paper := false:
+	set(value):
+		paper = value
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if value else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+		if _label != null:
+			highlight(_on, false)
 
 
 func setup(key: String, sort_menu := false) -> void:
 	_key = key
 	_sort = sort_menu
 	_filter = _sort or key in ["collection.all", "collection.owned"]
+	ClickFx.sounds(self, "paper_open" if _sort else "pen_tick")
 	focus_mode = Control.FOCUS_NONE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for state: String in ["normal", "pressed", "hover", "focus"]:
@@ -30,7 +40,8 @@ func setup(key: String, sort_menu := false) -> void:
 	_label = ShopSkin.text(T.t(key), 22, LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
 	_label.add_theme_constant_override("outline_size", 3)
 	ShopSkin.place(self, _label, 9 if _sort else 38 if _filter else 49, 1, -36 if _sort else -10, -2)
-	ShopSkin.fit(_label, 22, 17)
+	ShopSkin.fit(_label, 22, 17 if _sort else 15)
+	resized.connect(_seat)
 
 
 func sort_caption(key: String) -> void:
@@ -48,6 +59,10 @@ func highlight(on: bool, animate: bool) -> void:
 	var color := Color("502812") if _filter and on else LIGHT if on else Color("d2dfed")
 	_label.add_theme_color_override("font_color", color)
 	_label.add_theme_constant_override("outline_size", 0 if _filter and on else 3)
+	if paper:
+		_label.add_theme_color_override("font_color", LIGHT if on else Album.INK)
+		_label.add_theme_constant_override("outline_size", 0)
+	_seat()
 	if _burst != null:
 		_burst.kill()
 	_phase = 1.0
@@ -57,6 +72,14 @@ func highlight(on: bool, animate: bool) -> void:
 	queue_redraw()
 
 
+## 책 위의 단추가 좁으면(4:3 화면의 긴 영어) 아이콘을 줄여 글자 자리를 낸다
+func _seat() -> void:
+	if _sort:
+		return
+	_label.offset_left = (38 if size.x < TIGHT else 51) if paper else 38 if _filter else 49
+	_label.offset_right = (-9 if size.x < TIGHT else -14) if paper else -10
+
+
 func _shine(fraction: float) -> void:
 	_phase = fraction
 	queue_redraw()
@@ -64,6 +87,9 @@ func _shine(fraction: float) -> void:
 
 func _draw() -> void:
 	if size.x < 60 or size.y < 35:
+		return
+	if paper:
+		_draw_strip()
 		return
 	var light := _filter and _on
 	var sunken := get_draw_mode() == BaseButton.DRAW_PRESSED
@@ -103,6 +129,16 @@ func _draw() -> void:
 		var x := lerpf(16.0, size.x - 17, _phase)
 		var r := 8.0 + 15.0 * sin(PI * _phase)
 		draw_texture_rect(STAR, Rect2(x - r, 3 - r, 2 * r, 2 * r), false, LIGHT)
+
+
+func _draw_strip() -> void:
+	var down := get_draw_mode() == BaseButton.DRAW_PRESSED
+	Album.strip(self, Rect2(0, 1 if down else 0, size.x, size.y), _on, is_hovered())
+	if _sort:
+		_triangle(Vector2(size.x - 23, size.y * 0.5 - 4), 6.5, GOLD if _on else Album.FAINT)
+		return
+	var side := minf(size.y - 13.0, 26.0 if size.x < TIGHT else 34.0)
+	Album.emblem(self, _key, Rect2(10 if size.x < TIGHT else 15, (size.y - side) * 0.5, side, side))
 
 
 func _band(rect: Rect2, top: Color, bottom: Color, cut: float) -> void:

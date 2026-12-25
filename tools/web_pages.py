@@ -49,6 +49,10 @@ FOOT = {
 }
 TOKUSHOHO = '<a href="/ja/tokushoho/">特定商取引法に基づく表記</a>'
 SEO_BLOCK = re.compile(r"<!-- seo -->.*?<!-- /seo -->\n", re.S)
+# 공식 계정: store/social/profiles.json 의 주소가 채워진 것만 바닥글과 구조화 데이터(sameAs)에 (docs/COMMUNITY.md 「소셜 계정」)
+SOCIAL_NAME = {"discord": "Discord", "x": "X", "instagram": "Instagram", "threads": "Threads", "facebook": "Facebook"}
+SOCIAL = {k: v["url"] for k, v in json.loads((ROOT / "store/social/profiles.json").read_text(encoding="utf-8"))["accounts"].items() if v["url"]}
+SOCIAL_BLOCK = re.compile(r"(<!-- social -->).*?(<!-- /social -->)", re.S)
 
 
 def load(lang: str) -> dict:
@@ -130,11 +134,12 @@ def seo_block(html: str, lang: str) -> str:
     graph = [
         {"@type": "WebSite", "@id": SITE + "/#website", "url": url, "name": name, "inLanguage": HREFLANG[lang],
          "alternateName": [n for l, n in names.items() if l != lang] + ["5defense"], "publisher": {"@id": SITE + "/#org"}},
-        {"@type": "Organization", "@id": SITE + "/#org", "name": COMPANY, "url": SITE + "/", "logo": SITE + "/img/icon-512.png"},
+        {"@type": "Organization", "@id": SITE + "/#org", "name": COMPANY, "url": SITE + "/", "logo": SITE + "/img/icon-512.png",
+         "sameAs": list(SOCIAL.values())},
         {"@type": "VideoGame", "@id": SITE + "/#game", "name": name, "alternateName": [n for l, n in names.items() if l != lang] + list(STORE_NAME.values()),
          "url": url, "description": desc, "image": SITE + OG_IMAGE[lang], "genre": GENRE[lang],
          "gamePlatform": ["iOS", "Android"], "operatingSystem": "iOS, Android", "applicationCategory": "Game",
-         "playMode": "SinglePlayer", "isAccessibleForFree": True, "inLanguage": [HREFLANG[l] for l in LANGS],
+         "playMode": "SinglePlayer", "isAccessibleForFree": True, "inLanguage": [HREFLANG[l] for l in LANGS], "sameAs": list(SOCIAL.values()),
          "author": {"@id": SITE + "/#org"}, "publisher": {"@id": SITE + "/#org"}},
         {"@type": "FAQPage", "@id": url + "#faq", "inLanguage": HREFLANG[lang], "mainEntity": faq},
     ]
@@ -149,6 +154,7 @@ def seo_block(html: str, lang: str) -> str:
               '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
               f'<meta property="og:image:alt" content="{name}">',
               f'<meta name="twitter:image" content="{SITE}{OG_IMAGE[lang]}">',
+              *([f'<meta name="twitter:site" content="@{SOCIAL["x"].rsplit("/", 1)[1]}">'] if "x" in SOCIAL else []),
               f'<script type="application/ld+json">{ld}</script>']
     return "<!-- seo -->\n" + "\n".join(lines) + "\n<!-- /seo -->\n"
 
@@ -160,6 +166,7 @@ def page(lang: str) -> str:
     html = re.sub(r'(<a href="[^"]*" hreflang="[^"]*" lang="[^"]*" data-lang="(\w+)")( aria-current="true")?',
                   lambda m: m.group(1) + (' aria-current="true"' if m.group(2) == lang else ""), html)
     html = SEO_BLOCK.sub(lambda _: seo_block(html, lang), html, count=1)
+    html = SOCIAL_BLOCK.sub(lambda m: m.group(1) + "".join(f'<a href="{SOCIAL[k]}" rel="me noopener">{SOCIAL_NAME[k]}</a>' for k in SOCIAL_NAME if k in SOCIAL) + m.group(2), html, count=1)
     if lang in FOOT:
         for old, new in FOOT[lang].items():
             html = re.sub(rf'(<a href="){re.escape(old)}(" data-i18n="nav\.\w+">)', lambda m: m.group(1) + new + m.group(2), html, count=1)

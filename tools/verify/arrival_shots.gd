@@ -36,6 +36,7 @@ func _ready() -> void:
 	Profile.data = Profile.DEFAULTS.duplicate(true)
 	Profile.unlock_all = true
 	Profile.set_setting("language","ko")
+	Profile.set_setting("landscape","wide" in OS.get_cmdline_user_args())
 	Profile.select_class("priest")
 	var stars := {}
 	for id: String in GameDB.stage_ids():

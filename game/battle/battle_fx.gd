@@ -9,22 +9,37 @@ const RESONANCE_COLOR := Color("ffd75a")
 const RESONANCE_FONT := 1.2
 const HIT_TEXT_COLOR := Color("fff7df")
 const CRIT_TEXT_COLOR := Color("ff983c")
+## 상성: 약점을 찌른 숫자는 금빛으로 크게, 안 통한 숫자는 잿빛으로 작게
+const STRONG_TEXT_COLOR := Color("ffe45c")
+const DULL_TEXT_COLOR := Color("aab2c4")
 const HURT_COLOR := Color("ff6057")
 const OUTLINE_COLOR := Color("291722")
 const BURST_FALLBACK_COLOR := Color(0.9, 0.9, 0.85)
-const HURT_SEC := 0.28
 const MAX_BARS := 14
 const TEXT_ROWS := [0, -1, 1, -2, 2, -3, 3]
 
+const STONE_LIGHT := "holy_light"
+const STONE_REACH := 7.5
 const SKILL_FX := preload("res://game/battle/skill_fx.gd")
 const CAMERA_KICK := preload("res://game/battle/camera_kick.gd")
-const SKILL_PLASMA := preload("res://game/battle/skill_plasma.gd")
+const HERO_FX := preload("res://game/battle/hero_fx.gd")
+const FOE_FX := preload("res://game/battle/foe_fx.gd")
+const TOWER_FX := preload("res://game/battle/tower_fx.gd")
 var skill_fx := SKILL_FX.new()
-## 기술 · 기본 공격의 불길 · 연기 · 불티 (잿불룡의 불과 같은 방식)
-var plasma := SKILL_PLASMA.new()
+## 기술의 장면 (data/config/skill_fx.json) · 기본 공격의 불길 · 불티 (잿불룡의 불과 같은 방식)
+var plasma := HERO_FX.new()
+## 마물의 타격 효과 (data/config/foe_fx.json). 겨울 고개는 같은 역할도 종마다 모습이 달라 stage_id 로 가린다
+var foes := FOE_FX.new()
+## 타워 공격의 장면 (data/config/tower_fx.json)
+var towers := TOWER_FX.new()
+var stage_id := ""
 ## 타격 순간의 화면 흔들림 (balance fx.shake)
 var kick := CAMERA_KICK.new()
-var raid_dragon: RaidDragon
+var raid_dragon: RaidDragon:
+	set(value):
+		raid_dragon = value
+		plasma.duel = value != null
+		towers.beds.veil = plasma.beds.veil
 var _overlay := Node2D.new()
 var _texts: Array[Label] = []
 var _text_runs: Array[Dictionary] = []
@@ -33,8 +48,6 @@ var _bursts: Array[CPUParticles3D] = []
 var _next_burst := 0
 var _cfg: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
-var _hurt := 0.0
-var _incoming := Vector2.RIGHT
 var _hero_gap := 0.3
 var _showing_marks := false
 var _punch_cooldown := 0.0
@@ -42,11 +55,14 @@ var _heavy_this_frame := false
 var _impacts_this_frame := 0
 ## 이번 프레임에 띄운 피해 숫자 수 (한 프레임에 너무 많이 뜨지 않게)
 var _shown_this_frame := 0
+var _edge_wait := 0.0
 ## 이번 프레임에 띄운 치명타 숫자 수. 치명타는 보통 숫자 한도와 따로 세어 밀리지 않지만, 범위 스킬이 수십 마리에 치명타를 내면
 ## 글자 배치가 프레임을 멈추므로 (치명타 30개 = 이 PC 에서 8ms) 따로 한도를 둔다
 var _crits_this_frame := 0
 ## 이번 프레임에 파편 · 골드 글자를 띄운 쓰러짐 수. 넘친 쓰러짐의 골드는 _spill_gold 에 모아 다음 프레임에 한 줄로
 var _kills_this_frame := 0
+## 방금 속성으로 흩어진 자리: 거기서는 마물 색 연기와 파편을 겹치지 않는다
+var _fell_at := Vector3.INF
 var _spill_gold := 0
 var _spill_at := Vector3.ZERO
 var staged := false
@@ -57,7 +73,7 @@ func _ready() -> void:
 	_hero_gap = float(GameDB.bal("ui.head_bar_gap", _hero_gap))
 	if not staged:
 		skill_fx.setup(self)
-		plasma.setup(self)
+		prepare_scenes()
 	kick.setup(_cfg.get("shake", {}))
 	add_child(_overlay)
 	_overlay.draw.connect(_draw_marks)
@@ -79,14 +95,32 @@ func _ready() -> void:
 	Events.monster_hit.connect(_on_monster_hit)
 	Events.monster_impact.connect(_on_monster_impact)
 	Events.monster_killed.connect(_on_monster_killed)
+	Events.monster_fell.connect(_on_monster_fell)
+	Events.ground_shook.connect(_on_ground_shook)
 	Events.hero_skill_charging.connect(_on_skill_charging)
 	Events.hero_skill_fired.connect(_on_skill_fired)
+	Events.showdown_started.connect(func(_id: String) -> void: _on_stone_light())
+	Events.showdown_won.connect(_on_stone_light)
 	Events.hero_skill_pulsed.connect(_on_skill_pulsed)
 	Events.hero_blow_landed.connect(_on_blow)
 	Events.hero_finisher_fired.connect(_on_finisher_fired)
+	Events.hero_stomped.connect(_on_stomp)
 	Events.hero_volley_fired.connect(_on_volley)
 	Events.monster_attacked.connect(_on_foe_swing)
+	Events.monster_winding.connect(_on_foe_winding)
 	Events.player_hurt.connect(_on_player_hurt)
+
+
+## 기술 · 마물 · 타워의 장면을 그릴 준비. 전투를 바로 열면 _ready 가, 로비에서 출전하면 FieldEntry 가 부른다: 새 묶음은 여기에만 더한다
+func prepare_scenes() -> void:
+	plasma.setup(self)
+	foes.setup(self)
+	towers.setup(self)
+	Events.tower_fired.connect(towers.fired)
+	Events.tower_struck.connect(towers.struck)
+	Events.tower_shone.connect(towers.shine)
+	Events.tower_breathed.connect(towers.breathe)
+	Events.tower_touched.connect(towers.touch)
 
 
 func _make_burst() -> CPUParticles3D:
@@ -129,17 +163,20 @@ func _process(delta: float) -> void:
 	if _spill_gold > 0:
 		_show_gold(_spill_gold, _spill_at)
 		_spill_gold = 0
-	_hurt = maxf(0.0, _hurt - delta)
 	_punch_cooldown = maxf(0.0, _punch_cooldown - delta)
+	_edge_wait = maxf(0.0, _edge_wait - delta)
 	_heavy_this_frame = false
 	_impacts_this_frame = 0
-	var marks := _hurt > 0.0 or get_tree().has_group(Monster.WOUNDED_GROUP)
+	var marks := get_tree().has_group(Monster.WOUNDED_GROUP)
 	if marks or _showing_marks:
 		_overlay.queue_redraw()
 	_showing_marks = marks
 	var cam := get_viewport().get_camera_3d()
 	kick.tick(delta, cam)
-	plasma.tick(delta, cam, get_tree().get_first_node_in_group("players") as Player)
+	var hero := get_tree().get_first_node_in_group("players") as Player
+	plasma.tick(delta, cam, hero)
+	foes.tick(delta, cam, hero)
+	towers.tick(delta, cam, hero)
 	var protected := _protected_bounds(cam)
 	for i: int in _texts.size():
 		var run: Dictionary = _text_runs[i]
@@ -177,9 +214,17 @@ func _place_text(i: int, cam: Camera3D, k: float, protected: Array[Rect2]) -> vo
 		label.modulate.a *= 1.0 - smoothstep(0.0, 0.55, overlap / bounds.get_area())
 
 
+## 땅의 높이를 넘긴다: 기술과 타워가 바꾼 땅이 비탈을 따라 눕는다
+func use_ground(layout: MapLayout) -> void:
+	plasma.beds.layout = layout
+	towers.beds.layout = layout
+
+
 func finish() -> void:
 	skill_fx.clear()
 	plasma.clear()
+	foes.clear()
+	towers.clear()
 	kick.release(get_viewport().get_camera_3d())
 	_overlay.hide()
 
@@ -193,8 +238,27 @@ func shown_texts() -> int:
 	return n
 
 
+## 마물마다 제 타격 효과. 무리가 한꺼번에 때려 다 그릴 수 없을 때는 작은 자국만 남긴다. 화면 밖의 정예 · 보스는 화면을 흔들지 않는다
 func _on_foe_swing(id: String, from: Vector3, target: Vector3) -> void:
-	skill_fx.contact(id, from, target)
+	var key := GameDB.FROST.look(stage_id, id)
+	var at := foes.strike(key, from, target)
+	if not at.is_finite():
+		skill_fx.contact(id, from, target, foes.spec_of(key).get("hue", HIT_TEXT_COLOR))
+		return
+	var spec := foes.spec_of(key)
+	if spec.has("flash"):
+		skill_fx.flash(at, spec["hue"], float(spec["flash"]))
+	if spec.has("kick") and _on_screen(at):
+		kick.add(float(spec["kick"]), _axis(target - from))
+
+
+func _on_foe_winding(id: String, unit: Node3D, way: Vector3, sec: float) -> void:
+	foes.gather(GameDB.FROST.look(stage_id, id), unit, way, sec)
+
+
+func _on_screen(at: Vector3) -> bool:
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and not cam.is_position_behind(at) and get_viewport().get_visible_rect().has_point(cam.unproject_position(at))
 
 
 func _on_monster_impact(at: Vector3, push: Vector3, hue: Color, crit: bool, force: float) -> void:
@@ -213,7 +277,7 @@ func _on_monster_impact(at: Vector3, push: Vector3, hue: Color, crit: bool, forc
 	skill_fx.shock(at, hue, _axis(push), 0.44 + 0.5 * weight, 0.15 + 0.07 * weight, true)
 
 
-func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
+func _on_monster_hit(at: Vector3, amount: float, crit: bool, edge := 1.0) -> void:
 	if not bool(Profile.setting("damage_numbers")):
 		return
 	if crit:
@@ -226,8 +290,14 @@ func _on_monster_hit(at: Vector3, amount: float, crit: bool) -> void:
 	var spread := float(_cfg.get("text_spread", 0.35))
 	var from := at + Vector3(_rng.randf_range(-spread, spread), float(_cfg.get("text_height", 1.4)) * 1.42, 0.0)
 	var boss := is_instance_valid(raid_dragon) and at.is_equal_approx(raid_dragon.global_position)
-	_show_text(str(maxi(1, roundi(amount))) + ("!" if crit else ""), from, CRIT_TEXT_COLOR if crit else HIT_TEXT_COLOR,
-			int(_cfg.get("crit_font", 64)) if crit else int(_cfg.get("hit_font", 40)), float(_cfg.get("crit_pop", 1.8)) if crit else float(_cfg.get("hit_pop", 1.3)), boss)
+	var strong := edge >= float(_cfg.get("edge_strong", 1.3))
+	var dull := edge <= float(_cfg.get("edge_dull", 0.65))
+	var color := CRIT_TEXT_COLOR if crit else (STRONG_TEXT_COLOR if strong else (DULL_TEXT_COLOR if dull else HIT_TEXT_COLOR))
+	var font := float(_cfg.get("crit_font", 64)) if crit else float(_cfg.get("hit_font", 40)) * (float(_cfg.get("strong_size", 1.0)) if strong else (float(_cfg.get("dull_size", 1.0)) if dull else 1.0))
+	_show_text(str(maxi(1, roundi(amount))) + ("!" if crit else ""), from, color, int(font), float(_cfg.get("crit_pop", 1.8)) if crit else float(_cfg.get("hit_pop", 1.3)), boss)
+	if (strong or dull) and _edge_wait <= 0.0:
+		_edge_wait = float(_cfg.get("edge_word_sec", 1.0))
+		_show_text(T.t("element.hit_strong" if strong else "element.hit_clang"), from + Vector3.UP * 0.5, color, int(font), float(_cfg.get("hit_pop", 1.3)))
 
 
 ## 한 프레임에 kill_per_frame 마리까지만 파편 · 골드 글자. 필살기로 수십 마리가 한꺼번에 쓰러지면 글자 배치가 프레임을 멈춘다
@@ -240,16 +310,24 @@ func _on_monster_killed(monster_id: String, at: Vector3, gold: int) -> void:
 		return
 	var burst := _bursts[_next_burst % _bursts.size()] if not _bursts.is_empty() else null
 	_next_burst += 1
-	var def: Dictionary = GameDB.monsters.get(monster_id, {})
+	var def: Dictionary = GameDB.monsters.get(GameDB.FROST.role_id(monster_id), {})
 	var tone := Visuals.parse_color(def.get("color"), BURST_FALLBACK_COLOR).lightened(0.2)
-	if burst != null:
+	var plain := not at.is_equal_approx(_fell_at)
+	_fell_at = Vector3.INF
+	if burst != null and plain:
 		burst.global_position = at + Vector3.UP * 0.5
 		burst.scale = Vector3.ONE
 		burst.color = tone
 		burst.restart()
-	plasma.puff(at, tone, 0.55 + float(def.get("radius", 0.5)) * 1.1)
+	if plain:
+		plasma.puff(at, tone, 0.55 + float(def.get("radius", 0.5)) * 1.1)
 	if gold > 0:
 		_show_gold(gold, at)
+
+
+func _on_monster_fell(fate: StringName, at: Vector3, height: float, push: Vector3) -> void:
+	_fell_at = at
+	plasma.fell(fate, at, height, push)
 
 
 ## 리허설 (전투 시작, RehearsalStage): 치명타 · 처치 · 기술 그림을 at 에 한 번씩 — 셰이더 준비와 큰 글자 모양 그리기를 미리 끝낸다.
@@ -262,8 +340,12 @@ func rehearse(at: Vector3, monster_id: String, skill_id: String) -> void:
 	if skill_id != "":
 		_on_skill_charging(skill_id, 0.1)
 		_on_skill_fired(skill_id, at, 2.0)
+		_on_skill_pulsed(skill_id, at, 2.0, false)
 		_on_skill_pulsed(skill_id, at, 2.0, true)
 	_on_blow(at, Vector3.RIGHT, HIT_TEXT_COLOR, 2.0)
+	foes.rehearse(at)
+	towers.rehearse(at)
+	plasma.rehearse(at)
 	_punch_cooldown = 0.0
 	_heavy_this_frame = false
 	_impacts_this_frame = 0
@@ -302,11 +384,19 @@ func _on_skill_fired(skill_id: String, at: Vector3, radius: float) -> void:
 	var spec: Array = SKILL_FX.CAST[skill_id]
 	var tip := hero.cast_origin() if hero != null and hero.is_inside_tree() else at + Vector3.UP
 	var reach := radius if radius > 0.0 else float(spec[3])
-	plasma.cast(int(spec[0]), at, reach, spec[1], hero, tip, lead)
-	if not SKILL_FX.STYLE.INKED.has(int(spec[0])):
-		plasma.halo(at, reach, spec[1], float(spec[2]) * 0.9 + lead, null)
+	plasma.cast(skill_id, at, reach, spec[1], hero, tip, lead)
 	if lead <= 0.0:
 		_impact(skill_id, at, radius, SkillRunner.main_pulse(skill_id) == 0, false)
+
+
+## 수호석의 빛이 전장을 쓴다 (Showdown): 빛의 심판과 같은 빛이 수호석에서 솟고, 마물은 빛이 닿는 차례로 사라진다
+func _on_stone_light() -> void:
+	var stone := get_tree().get_first_node_in_group("circle") as Node3D
+	if stone == null:
+		return
+	var hue := skill_fx.cast(STONE_LIGHT, stone.global_position, STONE_REACH)
+	plasma.cast(STONE_LIGHT, stone.global_position, STONE_REACH, hue, null, stone.global_position + Vector3.UP * 2.0, 0.0)
+	_impact(STONE_LIGHT, stone.global_position, STONE_REACH, true, false)
 
 
 ## 여러 번 나눠 때리는 스킬의 둘째 타격부터: 지면 충격파를 한 번 더 보내고 결정타면 크게 흔든다
@@ -314,7 +404,7 @@ func _on_skill_pulsed(skill_id: String, at: Vector3, radius: float, main: bool) 
 	if not SKILL_FX.CAST.has(skill_id):
 		return
 	var spec: Array = SKILL_FX.CAST[skill_id]
-	plasma.pulse(int(spec[0]), at, radius if radius > 0.0 else float(spec[3]), spec[1], main)
+	plasma.pulse(skill_id, at, radius if radius > 0.0 else float(spec[3]), spec[1], get_tree().get_first_node_in_group("players") as Player, main)
 	_impact(skill_id, at, radius, main, true)
 
 
@@ -328,13 +418,16 @@ func _impact(skill_id: String, at: Vector3, radius: float, main: bool, echo: boo
 	if main or echo:
 		skill_fx.flare(at)
 	if main:
+		plasma.wash(skill_id, at, reach, hue)
+		if not is_instance_valid(raid_dragon):
+			kick.draw_in(maxf(weight, float(plasma.spec_of(skill_id).get("zoom", 0.0))), plasma.held(skill_id))
 		if SKILL_FX.STYLE.INKED.has(int(SKILL_FX.CAST[skill_id][0])):
 			plasma.light_cuts(at + _screen_up() * 0.7, 1.2 + reach * 0.35 * weight)
 		else:
 			skill_fx.flash(at + _screen_up() * 0.7, hue, 0.9 + reach * 0.55 * weight)
 
 
-## 시전 준비: 용사 발밑에 마법진이 써지고 둘레에서 빛줄기가 솟는다. 표적에 떨어지는 기술(strike)은 작은 시전 마법진만
+## 시전 준비: 용사 발밑에 마법진이 써지고 둘레의 빛이 무기 끝으로 모여든다. 표적에 떨어지는 기술(strike)은 작은 시전 마법진만
 func _on_skill_charging(skill_id: String, lead: float) -> void:
 	var hero := get_tree().get_first_node_in_group("players") as Player
 	if hero == null or not SKILL_FX.CAST.has(skill_id):
@@ -346,17 +439,24 @@ func _on_skill_charging(skill_id: String, lead: float) -> void:
 	if SkillRunner.resonant_in(get_tree(), skill_id):
 		size *= float(GameDB.bal("hero_skills.resonance.reach", 1.0))
 	skill_fx.charge(skill_id, hero, size, lead)
-	plasma.halo(hero.global_position, size, spec[1], lead + 0.3, hero)
+	plasma.charge(hero, spec[1], lead)
+	plasma.darken(skill_id, hero.global_position, maxf(size, float(spec[3])), spec[1], lead)
 
 
 ## 둘레 사격: 흩어져 나가는 탄마다 불꽃 꼬리가 따라간다
 func _on_volley(skill_id: String, origin: Vector3, count: int, gap: float, speed: float, reach: float) -> void:
-	plasma.volley(origin, count, gap, speed, reach, SKILL_FX.STYLE.color_of(skill_id) if SKILL_FX.CAST.has(skill_id) else HIT_TEXT_COLOR)
+	plasma.volley(origin, count, gap, speed, reach, SKILL_FX.STYLE.color_of(skill_id) if SKILL_FX.CAST.has(skill_id) else HIT_TEXT_COLOR,
+			bool(plasma.spec_of(skill_id).get("star", false)))
 
 
 ## 마무리 일격이 나가는 순간: 무기 끝에서 표적까지 기운의 칼날 (근접) 또는 꼬리를 끄는 불덩이 (지팡이 · 완드)
 func _on_finisher_fired(from: Vector3, to: Vector3, sec: float, hue: Color, melee: bool) -> void:
 	plasma.finisher(from, to, sec, hue, melee)
+
+
+## 온몸으로 베며 앞발을 구른 자리: 흙먼지와 잔돌이 튀고, 마무리 일격은 땅이 갈라진다
+func _on_stomp(foot: Vector3, direction: Vector3, heavy: bool) -> void:
+	plasma.stomp(foot, direction, heavy, not GameDB.FROST.species(stage_id, "slime").is_empty())
 
 
 ## 용사의 탄이 닿은 자리마다 불혀와 불티. 마무리 일격(power > 1)이면 날아간 방향으로 화면이 살짝 밀린다
@@ -518,41 +618,27 @@ func _text_slot(anchor: Vector2, span: Vector2, rise: float, path: Array[Rect2],
 	return best
 
 
+## 가까이 박힌 돌만 화면을 울린다: 먼 것은 소리와 빛으로만 안다
+func _on_ground_shook(at: Vector3, force: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var off := Vector2(at.x - cam.global_position.x, at.z - cam.global_position.z + cam.global_position.y * 0.9)
+		kick.add(force * clampf(1.25 - off.length() / 13.0, 0.0, 1.0), Vector2(off.x, 1.0))
+
+
 func _on_player_hurt(hero: Player, loss: float, push: Vector3) -> void:
-	_hurt = HURT_SEC
 	var axis := _axis(push)
-	_incoming = Vector2(-axis.x, axis.y).normalized() if axis.length_squared() > 0.001 else Vector2.RIGHT
 	kick.add(float((_cfg.get("shake", {}) as Dictionary).get("hurt", 0.0)), axis)
 	var chest := hero.global_position + _screen_up() * 0.95
 	skill_fx.flash(chest, HURT_COLOR, 0.88)
 	skill_fx.shock(chest, HURT_COLOR, axis, 1.24, 0.24)
+	plasma.hit(chest, push, HURT_COLOR, 0.5)
 	if bool(Profile.setting("damage_numbers")):
-		var left := _incoming.x > 0.0
+		var left := axis.x <= 0.0
 		if is_instance_valid(raid_dragon):
 			left = hero.global_position.x > raid_dragon.global_position.x
 		var at := hero.head_bar_point(0.0) + Vector3.RIGHT * (-1.36 if left else 1.36)
 		_show_text("-%d" % maxi(1, roundi(loss)), at, HURT_COLOR, int(_cfg.get("hit_font", 40)), float(_cfg.get("hit_pop", 1.3)))
-
-
-## 공격이 들어온 쪽에서 번지는 파편. 얼굴과 머리 위 체력 막대를 비운다.
-func _hurt_shards(center: Vector2, length_px: float) -> void:
-	var t := 1.0 - _hurt / HURT_SEC
-	var light := 1.0 - smoothstep(0.15, 0.98, t)
-	if light < 0.08:
-		return
-	var out := t * (2.0 - t)
-	for i: int in 7:
-		var angle := (i - 3) * 0.37 + 0.11 * sin(i * 2.47)
-		var dir := _incoming.rotated(angle)
-		var seed := fposmod(float(i) * 0.618 + 0.33, 1.0)
-		var radius := length_px * (0.24 + (0.32 + seed * 0.28) * out)
-		var tip := center + dir * radius + Vector2.DOWN * length_px * (0.08 + 0.15 * t * t)
-		var extent := (0.07 + 0.16 * seed) * length_px * light
-		var base := tip - dir * extent
-		var mid := tip.lerp(base, 0.62)
-		var side := dir.orthogonal() * (0.012 + 0.02 * seed) * length_px * light
-		_overlay.draw_colored_polygon(PackedVector2Array([base, mid - side, tip, mid + side]), Color(HURT_COLOR, light))
-		_overlay.draw_line(mid, tip, Color(HIT_TEXT_COLOR, light), 1.6, true)
 
 
 ## 한꺼번에 맞아도 한 화면에 그릴 수 있는 막대만 표시한다. 용사와 수호석의 보석은 비워 둔다.
@@ -564,11 +650,7 @@ func _draw_marks() -> void:
 	var stone := _stone_bounds(cam)
 	var used: Array[Rect2] = []
 	if hero != null and not cam.is_position_behind(hero.global_position):
-		var head := cam.unproject_position(hero.head_bar_point(_hero_gap))
 		used.append(_player_bounds(cam))
-		if _hurt > 0.0:
-			var feet := cam.unproject_position(hero.global_position)
-			_hurt_shards(feet.lerp(head, 0.40), head.distance_to(feet))
 	var viewport := get_viewport().get_visible_rect()
 	for monster: Monster in get_tree().get_nodes_in_group(Monster.WOUNDED_GROUP):
 		if used.size() >= MAX_BARS:

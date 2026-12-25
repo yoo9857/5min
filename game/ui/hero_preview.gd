@@ -5,6 +5,7 @@
 class_name HeroPreview
 extends Control
 
+const AnimLength := preload("res://core/anim_length.gd")
 const FILL := 0.9
 ## 프레임은 몸 둘레에 무기 자리까지 넓게 잡혀 있어서, 상자 너비보다 이만큼 넓게 맞춘다 (무기는 상자 밖으로 조금 나가도 된다)
 const WIDE := 1.3
@@ -29,6 +30,8 @@ var _over_tex: Dictionary = {}
 var _weapon_root: Node2D
 var _pieces: Dictionary = {}
 var _arm: Array[Sprite2D] = []
+## 손잡이를 감싼 손가락 (무기 앞)
+var _fingers: Sprite2D
 var _entry: Dictionary = {}
 var _glow: Sprite2D
 var _burst: Sprite2D
@@ -57,6 +60,10 @@ var portrait_only := false
 ## 상세 설명 왼쪽에서는 뻗은 무기까지 들어갈 공간을 남긴다.
 var detail_view := false
 var _content_h := 1.0
+var _wings: WingLight2D
+## 보여 줄 오로라 단계 (용사, 무기). -1 = 지금 단계 그대로 (AuraSheet 의 미리보기)
+var aura_view := Vector2i(-1, -1)
+var aura: AuraLight2D
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -87,6 +94,8 @@ func _ready() -> void:
 	_body.frame_changed.connect(_update_layers)
 	_body.animation_changed.connect(_update_layers)
 	resized.connect(_fit)
+	Events.wings_changed.connect(_dress)
+	Events.aura_changed.connect(_dress)
 	if class_id != "":
 		show_hero(class_id, weapon_id)
 
@@ -98,6 +107,7 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 	if _stage == null:
 		return
 	_clear_weapon()
+	_dress()
 	_once_t = 0.0
 	_head_tex.clear()
 	_over_tex.clear()
@@ -130,6 +140,15 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 			link.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			_stage.add_child(link)
 			_arm.append(link)
+	var grasp: Dictionary = (look["rig"] as Dictionary).get("fingers", {})
+	if not grasp.is_empty():
+		_fingers = Sprite2D.new()
+		_fingers.texture = HeroLook.body_texture(look, str(grasp["file"]))
+		_fingers.scale = Vector2.ONE * float(grasp["scale"])
+		_fingers.region_enabled = true
+		_fingers.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_fingers.z_index = _z(EquipPose.LAYER_FINGERS)
+		_stage.add_child(_fingers)
 	var heads: Dictionary = (look["rig"] as Dictionary).get("heads", {})
 	for variant: String in heads:
 		var tex := HeroLook.body_texture(look, str((heads[variant] as Dictionary).get("file", "")))
@@ -158,6 +177,26 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 		_weapon_root.add_child(_burst)
 	_fit()
 	_update_layers()
+	_dress()
+
+
+## 날개를 접어 감춰 둔다 / 놓으면 터지듯 펼친다 (날개 창의 공개 연출)
+func hold_wings(on: bool) -> void:
+	if _wings != null:
+		_wings.motion.hold(on)
+
+
+## 등의 빛 날개 (HeroWings) 와 오로라 (Aura): 용사 · 날개 · 단계가 바뀌면 다시 단다
+func _dress(_id := "") -> void:
+	if aura != null:
+		aura.drop()
+	aura = null
+	if not look.is_empty() and not _portrait.visible:
+		var steps := Vector2i(Aura.step("character", class_id), Aura.step("weapon", str(look["weapon_id"])))
+		aura = AuraLight2D.attach(self, aura_view.x if aura_view.x >= 0 else steps.x, aura_view.y if aura_view.y >= 0 else steps.y)
+	if _wings != null:
+		_wings.drop()
+	_wings = WingLight2D.attach(self) if not look.is_empty() and not _portrait.visible else null
 
 
 func has_weapon() -> bool:
@@ -191,7 +230,7 @@ func travel(dir: Vector2) -> void:
 	var moving := dir.length_squared() > 0.001
 	if moving:
 		_view = dir
-	var view := HeroRig.dir_anims(&"run" if moving else &"idle", _view)
+	var view := EquipPose.dir_anims(&"run" if moving else &"idle", _view)
 	var direct := _body.sprite_frames.has_animation(view["anim"])
 	var anim: StringName = view["anim"] if direct else view["alt"]
 	if anim == &"idle":
@@ -203,7 +242,7 @@ func travel(dir: Vector2) -> void:
 		return
 	var frame := _body.frame
 	var progress := _body.frame_progress
-	var keep := moving and HeroRig._same_motion(_body.animation, anim)
+	var keep := moving and EquipPose.same_motion(_body.animation, anim)
 	_body.flip_h = _flip
 	_body.play(anim)
 	if keep:
@@ -215,9 +254,9 @@ func travel(dir: Vector2) -> void:
 func play_attack() -> void:
 	if _body.sprite_frames == null:
 		return
-	var view := HeroRig.dir_anims(&"attack", _view)
+	var view := EquipPose.dir_anims(&"attack", _view)
 	var anim: StringName = view["anim"] if _body.sprite_frames.has_animation(view["anim"]) else view["alt"]
-	_play_once(anim, _anim_length(anim))
+	_play_once(anim, AnimLength.of(_body.sprite_frames, anim))
 
 
 ## 장착 연출: 무기가 위에서 돌며 떨어져 손에 꽂히고, 착용 샷(pose, 없으면 attack) 자세 + 빛 번짐 + 살짝 출렁임
@@ -267,16 +306,6 @@ func _play_once(anim: StringName, sec: float) -> void:
 	_update_layers()
 
 
-func _anim_length(anim: StringName) -> float:
-	var frames := _body.sprite_frames
-	if frames == null or not frames.has_animation(anim):
-		return 0.0
-	var total := 0.0
-	for i: int in frames.get_frame_count(anim):
-		total += frames.get_frame_duration(anim, i)
-	return total / maxf(0.01, frames.get_animation_speed(anim))
-
-
 func _gui_input(event: InputEvent) -> void:
 	var tap := event is InputEventMouseButton and (event as InputEventMouseButton).pressed
 	if tap or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed):
@@ -294,6 +323,10 @@ func _clear_weapon() -> void:
 		link.hide()
 		link.queue_free()
 	_arm.clear()
+	if _fingers != null:
+		_fingers.hide()
+		_fingers.queue_free()
+		_fingers = null
 	_entry = {}
 	_pieces.clear()
 	_glow = null
@@ -361,6 +394,7 @@ func _update_layers() -> void:
 	_update_head(frame)
 	_update_arm(frame)
 	_update_weapon(frame)
+	_update_fingers(frame)
 
 
 func _update_head(frame: Dictionary) -> void:
@@ -401,6 +435,17 @@ func _update_arm(frame: Dictionary) -> void:
 		sprite.scale = Vector2(link["scale"], 1.0)
 
 
+func _update_fingers(frame: Dictionary) -> void:
+	if _fingers == null:
+		return
+	var grasp := EquipPose.fingers_of(look["rig"], frame, _frame_size, _flip)
+	_fingers.visible = not grasp.is_empty() and has_weapon()
+	if _fingers.visible:
+		_fingers.region_rect = grasp["region"]
+		_fingers.flip_h = _flip
+		_fingers.position = grasp["center"]
+
+
 func _update_weapon(frame: Dictionary) -> void:
 	if _pieces.is_empty():
 		return
@@ -414,6 +459,7 @@ func _update_weapon(frame: Dictionary) -> void:
 	var orientation := projection * Transform2D(deg_to_rad(float(_pose["deg"])), Vector2.ZERO)
 	_weapon_root.position = grip + Vector2(0.0, -DROP_PX * _drop)
 	_weapon_root.rotation = -TAU * DROP_TURNS * _drop
+	var way := HeroWings.direction(String(_body.animation), _flip)
 	for part: String in _pieces:
 		(_pieces[part] as Sprite2D).visible = false
 	for piece: Dictionary in _pose["pieces"]:
@@ -424,7 +470,7 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.flip_h = _pose["flip"]
 		s.transform = orientation.scaled_local(Vector2.ONE * _wscale)
 		s.position = (piece["center"] as Vector2) - grip
-		s.z_index = _z(EquipPose.layer_of(piece, frame))
+		s.z_index = _z(EquipPose.layer_of(piece, frame, way))
 	for glow: Sprite2D in [_glow, _burst]:
 		if glow == null:
 			continue
@@ -446,3 +492,7 @@ func _process(delta: float) -> void:
 		var pulse := 0.8 + 0.2 * sin(_t * _glow_speed * TAU)
 		_glow.modulate = Color(_glow_color.r, _glow_color.g, _glow_color.b, clampf(_glow_strength * pulse + _shot_boost * 0.8, 0.0, 1.0))
 	_update_layers()
+	if aura != null and is_visible_in_tree():
+		aura.follow(self, delta)
+	if _wings != null and is_visible_in_tree():
+		_wings.follow(self, delta)

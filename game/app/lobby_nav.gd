@@ -133,6 +133,8 @@ func _layout() -> void:
 
 
 func select(id: String, animate: bool) -> void:
+	if animate and id != _active:
+		Sfx.play("page_turn")
 	if animate and id == _active and _elapsed < LIFT:
 		_press(id, false)
 		return

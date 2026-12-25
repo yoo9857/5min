@@ -3,7 +3,15 @@ extends RefCounted
 
 enum Step { WATER, PORTALS, SETS, FOREST, DETAILS, MESHES, SHADOWS, MARKS, PASS, DONE }
 
+const CAMP := preload("res://game/battle/war_camp.gd")
+const SCENES := preload("res://game/battle/stage_scenes.gd")
+const FIELD := preload("res://game/battle/war_field.gd")
+const WIND := preload("res://game/battle/war_wind.gd")
+const MIST := preload("res://game/battle/war_mist.gd")
 var step := Step.WATER
+var _camp: CAMP
+## 이야기 전장의 장면 (stories.json 에 적힌 맵만)
+var _scenes: SCENES
 
 
 func advance(field: MapView) -> bool:
@@ -16,18 +24,31 @@ func advance(field: MapView) -> bool:
 		Step.PORTALS:
 			field._add_portals(layout)
 		Step.SETS:
-			for s: Array in MapView.PROP_SETS:
-				field._sets.append(field._load_prop_set(s[0],s[1]))
+			var set_id := str(layout.terrain.get("set",MapView.DEFAULT_TERRAIN_SET))
+			field._scenery = MapView.SET.scenery(set_id)
+			field._props.read(MapView.SET.props(set_id))
+			if not SCENES.story(layout.map_id).is_empty():
+				_scenes = SCENES.new()
+				field._props.read(SCENES.props())
 		Step.FOREST:
-			if field._has_set(MapView.FOREST_SET):
+			if layout.terrain.has("war"):
+				_camp = CAMP.new()
+				_camp.plant(field,layout)
+			if field._props.has(MapView.FOREST_SET):
 				field._plant_props(MapView.extent_of(layout))
 		Step.DETAILS:
-			if field._has_set(MapView.DETAIL_SET):
+			if _camp != null:
+				_camp.settle()
+				field._props.light(_camp.fires)
+			if field._props.has(MapView.DETAIL_SET):
 				field._plant_details()
+			if _scenes != null:
+				_scenes.plant(field,layout)
+				field._props.light(_scenes.fires)
 		Step.MESHES:
-			field._build_prop_meshes()
+			field._props.build(field,layout,field._instances,field._scenery.get("alive",[MapView.FOREST_SET,MapView.DETAIL_SET]))
 		Step.SHADOWS:
-			field._shadows.bake(field)
+			field._shadows.bake(field,layout,field._props.lit if _camp != null else Callable())
 		Step.MARKS:
 			if not layout.terrain.get("landmarks",[]).is_empty():
 				var marks := preload("res://game/battle/stage_landmarks.gd").new()
@@ -36,7 +57,34 @@ func advance(field: MapView) -> bool:
 		Step.PASS:
 			if layout.terrain.has("winter"):
 				preload("res://game/battle/pass_sites.gd").new().build(field,layout)
+			if _camp != null:
+				var fires := FIELD.new()
+				field.add_child(fires)
+				fires.build(layout,_camp.fires,_camp.falls)
+				_camp.lines.build(field,layout)
+			else:
+				_breathe(field,layout)
 		Step.DONE:
 			return true
 	step = (int(step)+1) as Step
 	return step == Step.DONE
+
+
+## 이야기 전장의 숨: 장면의 모닥불과 등불, 낮은 안개, 골렘의 발자국, 숲바람 · 눈보라
+func _breathe(field: MapView,layout: MapLayout) -> void:
+	var story := SCENES.story(layout.map_id)
+	if _scenes != null and not _scenes.fires.is_empty():
+		var fires := FIELD.new()
+		field.add_child(fires)
+		fires.build(layout,_scenes.fires)
+	if story.has("mist") and not RenderScale.light:
+		var mist := MIST.new()
+		field.add_child(mist)
+		mist.build(layout,story["mist"])
+	if story.has("steps"):
+		var steps := preload("res://game/battle/giant_steps.gd").new()
+		field.add_child(steps)
+		steps.build(layout,str(story["steps"]))
+	var wind := WIND.new()
+	field.add_child(wind)
+	wind.build(SCENES.breeze(layout))

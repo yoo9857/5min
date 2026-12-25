@@ -1,0 +1,38 @@
+{
+	"_comment": "밸런스 목표 (docs/BALANCE.md). stages: hp_k = 5분 안에 닿는 부하의 체력 합(천, 보스 빼고), gold = 그 부하의 골드, stone = 보통 선수가 남길 수호석 % 범위, level = 보통 선수의 용사 · 무기 강화, win = 이겨야 하는 판의 비율(없으면 전부). rules: 표만 보고 가릴 수 있는 규칙의 숫자. players: 기준 선수 (towers: wise = 설치 칸의 상성 화살표를 보고 고른다, hero = 보지 않는다. level 이 없으면 스테이지의 것). endless: 무한 모드에서 선수마다의 강화 · 끝나야 하는 고리의 범위 (skill: smart = 지은 타워에 이로운 카드를 고르고 특별 타워 셋을 골라 짓고 틈에 미리 간다, parts = 특별 타워 1 · 2 · 3 의 조합)",
+	"rules": {"hp_tolerance": 0.12, "gold_tolerance": 0.12, "first_gold": 10, "arrive_by": 288, "first_boss": 7, "spike": 2.6, "spike_floor": 4000, "spike_from_window": 3, "hunt_max": [0, 60, 230, 330], "differ": 0.18, "face_lead": 1.15, "skipped": 0.01},
+	"players": {
+		"typical": {"hero": "mage", "weapon": "skull_staff", "towers": "wise"},
+		"beginner": {"hero": "swordsman", "weapon": "", "towers": "hero", "level": 0},
+		"legend": {"hero": "pyromancer", "weapon": "inferno_core", "towers": "wise"}
+	},
+	"endless": {
+		"players": {
+			"beginner": {"level": 0, "ring": [7, 11]},
+			"typical": {"level": 3, "ring": [7, 11]},
+			"legend": {"level": 6, "skill": "smart", "parts": "thunder_volley,lionheart,daybreak", "ring": [16, 22]}
+		}
+	},
+	"stages": {
+		"forest_1": {"hp_k": 32, "gold": 999, "stone": [70, 95], "level": 0},
+		"forest_2": {"hp_k": 43, "gold": 996, "stone": [60, 86], "level": 1},
+		"forest_3": {"hp_k": 47, "gold": 1045, "stone": [50, 78], "level": 2},
+		"forest_4": {"hp_k": 50, "gold": 1047, "stone": [42, 70], "level": 3},
+		"forest_5": {"hp_k": 60, "gold": 1086, "stone": [20, 48], "level": 3, "win": 0.66},
+		"forest_6": {"hp_k": 54, "gold": 1093, "stone": [42, 70], "level": 3},
+		"forest_7": {"hp_k": 62, "gold": 1147, "stone": [35, 62], "level": 3},
+		"forest_8": {"hp_k": 69, "gold": 1136, "stone": [30, 58], "level": 3},
+		"forest_9": {"hp_k": 77, "gold": 1192, "stone": [25, 52], "level": 3},
+		"forest_10": {"hp_k": 83, "gold": 1238, "stone": [10, 38], "level": 3, "win": 0.66},
+		"pass_1": {"hp_k": 86, "gold": 1287, "stone": [40, 68], "level": 4},
+		"pass_2": {"hp_k": 92, "gold": 1293, "stone": [35, 62], "level": 4},
+		"pass_3": {"hp_k": 97, "gold": 1302, "stone": [32, 60], "level": 4},
+		"pass_4": {"hp_k": 101, "gold": 1311, "stone": [30, 56], "level": 4},
+		"pass_5": {"hp_k": 96, "gold": 1325, "stone": [12, 40], "level": 4, "win": 0.66},
+		"pass_6": {"hp_k": 98, "gold": 1334, "stone": [35, 62], "level": 5},
+		"pass_7": {"hp_k": 100, "gold": 1343, "stone": [28, 55], "level": 5},
+		"pass_8": {"hp_k": 102, "gold": 1353, "stone": [25, 52], "level": 5},
+		"pass_9": {"hp_k": 106, "gold": 1358, "stone": [20, 48], "level": 5},
+		"pass_10": {"hp_k": 106, "gold": 1380, "stone": [8, 34], "level": 5, "win": 0.66}
+	}
+}

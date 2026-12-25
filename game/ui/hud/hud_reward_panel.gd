@@ -9,22 +9,24 @@ signal busy_changed(on: bool)
 
 enum AdState { NONE, READY, WATCHING, CLAIMING, DONE, CLOSED }
 
-const Art := preload("res://game/ui/hud/result_art.gd")
+const Art := preload("res://game/ui/gilt_frame.gd")
+const Plate := preload("res://game/ui/gilt_plate.gd")
 const AdRewardRules := preload("res://game/net/ad_reward_rules.gd")
-const SWEEP := preload("res://game/ui/hud/reward_sweep.gdshader")
-const ROW_HEIGHT := 43.0
+const ROW_HEIGHT := 46.0
+const TOTAL_HEIGHT := 88.0
+const TOTAL_PAD := Vector2(50, 6)
 const ROW_FONT := 24
 const AMOUNT_FONT := 30
-const TOTAL_FONT := 40
+const TOTAL_FONT := 44
 const ROW_ICON := 30.0
 const ROW_PAD := 16
 const BUTTON_HEIGHT := 88.0
 const BUTTON_TITLE_FONTS: Array[int] = [30, 28, 26, 24, 22]
 const BUTTON_SUB_FONT := 22
-const BUTTON_ICON := 40.0
-const BUTTON_ICON_LEFT := 26.0
-const BUTTON_TEXT_LEFT := 66.0
-const BUTTON_RADIUS := 17
+const BUTTON_ICON := 52.0
+const BUTTON_ICON_LEFT := 62.0
+const BUTTON_TEXT_LEFT := 116.0
+const BUTTON_TEXT_RIGHT := 64.0
 const NOTE_FONT := 20
 const ROW_IN_SEC := 0.22
 const ROW_GAP_SEC := 0.18
@@ -51,18 +53,20 @@ var _revealed := false
 var _watched := false
 var _ad_title: Label
 var _ad_sub: Label
-var _ad_icon: IconView
+var _ad_icon: TextureRect
 var _action := VBoxContainer.new()
 var _tw: Tween
 var _single := false
+var _width := 0.0
 var _chest := TextureRect.new()
 
 
 ## rewards = [{ title, amount }] (0 인 것은 빼고 준다)
-func _init(rewards: Array[Dictionary]) -> void:
+func _init(rewards: Array[Dictionary], width := float(Art.WIDTH)) -> void:
+	_width = width
 	_single = rewards.size()==1
 	add_theme_constant_override("separation", 7)
-	var head := HudModal.divider(T.t("reward.heading"))
+	var head := Plate.heading(T.t("reward.heading"))
 	add_child(head)
 	_tag = HudKit.label("", HudModal.MODAL_NOTE_FONT)
 	_tag.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
@@ -70,7 +74,6 @@ func _init(rewards: Array[Dictionary]) -> void:
 	_tag.add_theme_stylebox_override("normal",UiTheme.box(Color("58370d"),Art.GOLD,1,4,8))
 	head.add_child(_tag)
 	head.move_child(_tag, 2)
-	head.custom_minimum_size.y = 40
 	for reward: Dictionary in rewards:
 		_rows.append(_row(str(reward["title"]), int(reward["amount"]), false))
 	if _rows.size() >= 2:
@@ -95,7 +98,7 @@ func _ready() -> void:
 	_chest.custom_minimum_size = Vector2(89,77)
 	_chest.texture = StoryArt.tex("chest_closed")
 	_action.add_child(_chest)
-	Art.chest_trim(_chest)
+	Plate.pedestal(_chest)
 	_build_ad_button()
 	_action.add_child(note)
 	_reveal()
@@ -104,22 +107,21 @@ func _ready() -> void:
 
 
 func _row(title: String, amount: int, total: bool) -> Dictionary:
-	var box := PanelContainer.new()
 	var big := total or _single
-	box.custom_minimum_size = Vector2(0,78.0 if big else ROW_HEIGHT)
-	if big:
-		Art.mount(box,Art.GOLD,true)
-	else:
+	var box := Plate.board("total", TOTAL_PAD) if big else PanelContainer.new()
+	box.custom_minimum_size = Vector2(0, TOTAL_HEIGHT if big else ROW_HEIGHT)
+	if not big:
 		var skin := StyleBoxEmpty.new()
 		skin.content_margin_left = ROW_PAD
 		skin.content_margin_right = ROW_PAD
 		box.add_theme_stylebox_override("panel",skin)
+		Plate.strip(box)
 	box.modulate.a = 0.0
 	add_child(box)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 10)
 	box.add_child(line)
-	var icon_px := 44. if big else ROW_ICON
+	var icon_px := 54. if big else ROW_ICON
 	var icon := IconView.create("coin",icon_px,HudKit.GOLD_COLOR,big)
 	icon.custom_minimum_size = Vector2.ONE*icon_px
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -255,14 +257,14 @@ func _refresh_ad() -> void:
 	var jackpot := AdRewardRules.is_jackpot(mult)
 	var vip := vip_free()
 	_ad_title.text = T.t("ad.vip", [mult]) if vip else (T.t("ad.jackpot", [mult]) if jackpot else T.t("ad.double", [mult]))
-	_fit(_ad_title, BUTTON_TITLE_FONTS, Art.WIDTH - BUTTON_TEXT_LEFT * 2.0)
+	_fit(_ad_title, BUTTON_TITLE_FONTS, _width - BUTTON_TEXT_LEFT - BUTTON_TEXT_RIGHT)
 	_ad_sub.text = T.t("ad.bonus", [HudHeader.format_gold(AdRewardRules.bonus(int(_offer["base"]), mult))])
 	_style_button(jackpot)
 	var parts: Array[String] = [T.t("ad.vip_note") if vip else T.t("ad.note")]
 	if bool(GameDB.bal("ad_reward.show_odds", true)):
 		parts.append(T.t("ad.odds", [int(GameDB.bal("ad_reward.jackpot_mult", 3)), percent(float(GameDB.bal("ad_reward.jackpot_chance", 0.0)))]))
 	_say(" · ".join(parts), UiTheme.TEXT_DIM)
-	_place_icon("gift" if vip else "play", UiTheme.GOLD if jackpot else UiTheme.TEXT)
+	_place_icon("gift" if vip else "ad")
 	_chest.hide()
 	_action.show()
 	ad_button.visible = true
@@ -279,7 +281,6 @@ func _build_ad_button() -> void:
 	ad_button.custom_minimum_size = Vector2(0, BUTTON_HEIGHT)
 	ad_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ad_button.focus_mode = Control.FOCUS_NONE
-	ad_button.clip_contents = true
 	ad_button.visible = false
 	ad_button.pressed.connect(func() -> void: Sfx.play("click"))
 	ad_button.pressed.connect(_on_ad_pressed)
@@ -287,7 +288,7 @@ func _build_ad_button() -> void:
 	var lines := VBoxContainer.new()
 	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lines.offset_left = BUTTON_TEXT_LEFT
-	lines.offset_right = -BUTTON_TEXT_LEFT
+	lines.offset_right = -BUTTON_TEXT_RIGHT
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.add_theme_constant_override("separation", 0)
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -299,35 +300,24 @@ func _build_ad_button() -> void:
 	lines.add_child(_ad_sub)
 
 
-## 단추 왼쪽 그림: 광고 = 재생, VIP(광고 없음) = 선물
-func _place_icon(kind: String, tint: Color) -> void:
+## 단추 왼쪽 그림: 광고 = 영상, VIP(광고 없음) = 선물
+func _place_icon(kind: String) -> void:
 	if _ad_icon != null:
 		_ad_icon.queue_free()
-	_ad_icon = IconView.create(kind, BUTTON_ICON, tint, false)
+	_ad_icon = Plate.picture(Plate.MARKS[kind], Vector2.ONE * BUTTON_ICON)
+	ad_button.add_child(_ad_icon)
 	_ad_icon.anchor_top = 0.5
 	_ad_icon.anchor_bottom = 0.5
 	_ad_icon.offset_left = BUTTON_ICON_LEFT
 	_ad_icon.offset_right = BUTTON_ICON_LEFT + BUTTON_ICON
-	_ad_icon.offset_top = -BUTTON_ICON * 0.5
-	_ad_icon.offset_bottom = BUTTON_ICON * 0.5
-	ad_button.add_child(_ad_icon)
+	_ad_icon.offset_top = -BUTTON_ICON * 0.5 - 1.0
+	_ad_icon.offset_bottom = BUTTON_ICON * 0.5 - 1.0
 
 
 func _style_button(jackpot: bool) -> void:
-	for key: String in ["normal","hover","pressed","disabled","focus"]:
-		ad_button.add_theme_stylebox_override(key,StyleBoxEmpty.new())
-	Art.offer(ad_button,jackpot)
+	Plate.dress(ad_button, "ruby" if jackpot else "teal", 1.0, 0.5)
 	if jackpot:
 		_ad_title.add_theme_color_override("font_color", UiTheme.GOLD)
-		var sweep := ColorRect.new()
-		sweep.set_anchors_preset(Control.PRESET_FULL_RECT)
-		sweep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var mat := ShaderMaterial.new()
-		mat.shader = SWEEP
-		mat.set_shader_parameter("box_size", Vector2(Art.WIDTH, BUTTON_HEIGHT))
-		mat.set_shader_parameter("radius", float(BUTTON_RADIUS))
-		sweep.material = mat
-		ad_button.add_child(sweep)
 
 
 ## 확률 → 퍼센트 글자: 0.1 → "10", 0.025 → "2.5"

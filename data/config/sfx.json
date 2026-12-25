@@ -1,8 +1,9 @@
 {
-	"_comment": "효과음 목록. 소리는 ElevenLabs 로 만든 소리(art/audio/sfx_prompts.json → python tools/audio/gen_sfx_eleven.py, 규칙 docs/SOUND.md) 또는 recipe 합성음(python tools/audio/gen_sfx.py) → art/audio/sfx/<이름>.wav (<이름>_2.wav … 는 번갈아 트는 후보). 게임(game/audio/sfx.gd, autoload Sfx)이 이 목록을 읽어 Sfx.play(\"이름\") 으로 튼다. volume_db = 크기, min_gap_sec = 같은 소리를 다시 틀 수 있는 최소 간격(수십 마리가 한꺼번에 맞아도 시끄럽지 않게), pitch_jitter = 틀 때마다 높낮이를 ±이만큼 흔듦. atk_<무기 종류 id> = 용사가 그 무기로 칠 때(Events.hero_attacked), kill_<몬스터 id> = 그 몬스터가 쓰러질 때 (없으면 kill), skill_<스킬 id> = 그 스킬이 터질 때(Events.hero_skill_fired) — 린트 sfx 가 weapon_types.csv · monsters.csv 와 맞춰 본다. recipe: wave(sine · square · saw · triangle), from → to(Hz, 미끄러짐), sec, noise(잡음 섞는 비율 0..1), notes([[Hz, 초], …] 가 있으면 음을 차례로, 0Hz = 쉼), lowpass(Hz, 0 = 끔). 목록 · 파일 · 코드에서 쓰는 이름이 어긋나면 tools/lint.py 의 sfx 규칙이 잡는다.",
+	"_comment": "효과음 목록. 소리는 ElevenLabs 로 만든 소리(art/audio/sfx_prompts.json → python tools/audio/gen_sfx_eleven.py, 규칙 docs/SOUND.md) 또는 recipe 합성음(python tools/audio/gen_sfx.py) → art/audio/sfx/<이름>.wav (<이름>_2.wav … 는 번갈아 트는 후보). 게임(game/audio/sfx.gd, autoload Sfx)이 이 목록을 읽어 Sfx.play(\"이름\") 으로 튼다. volume_db = 크기, min_gap_sec = 같은 소리를 다시 틀 수 있는 최소 간격(수십 마리가 한꺼번에 맞아도 시끄럽지 않게), pitch_jitter = 틀 때마다 높낮이를 ±이만큼 흔듦. atk_<무기 종류 id> = 용사가 그 무기로 칠 때(Events.hero_attacked), kill_<몬스터 id> = 그 몬스터가 쓰러질 때 (없으면 kill), skill_<스킬 id> = 그 스킬이 터질 때(Events.hero_skill_fired), fell_<속성> = 그 속성으로 쓰러질 때 (fell_as = 제 소리 없이 다른 속성의 소리를 쓰는 속성), tower_<속성> · burst_<속성> = 그 속성의 몸체로 조립한 타워가 쏠 때 · 터질 때 (TowerFx) — 린트 sfx 가 weapon_types.csv · monsters.csv 와 맞춰 본다. recipe: wave(sine · square · saw · triangle), from → to(Hz, 미끄러짐), sec, noise(잡음 섞는 비율 0..1), notes([[Hz, 초], …] 가 있으면 음을 차례로, 0Hz = 쉼), lowpass(Hz, 0 = 끔). 목록 · 파일 · 코드에서 쓰는 이름이 어긋나면 tools/lint.py 의 sfx 규칙이 잡는다.",
 	"_layers": "소환 효과음은 sec 초 동안 여러 악기(voice)를 겹친다. at 초부터 hz 음을 step 초 간격으로 연주(0 = 화음). gain = 상대 크기, rise = 차오르는 시간, decay = 이후 여운이 잦아드는 시간. pan = 좌우 위치(-1..1), spread = 음마다 엇갈리는 좌우 폭, room = 성소 잔향의 양, quiet_sec = 끝에 남길 정적(전체 sec 안에 포함).",
 	"dir": "res://art/audio/sfx/",
 	"voices": 10,
+	"fell_as": { "sun": "burn" },
 	"sounds": {
 		"hit":        { "volume_db": -4.5, "min_gap_sec": 0.07, "pitch_jitter": 0.15, "recipe": { "wave": "square", "from": 240, "to": 110, "sec": 0.07, "noise": 0.45, "lowpass": 3200 } },
 		"cannon_fire": { "volume_db": -9, "min_gap_sec": 0.12, "pitch_jitter": 0.09, "recipe": {
@@ -34,6 +35,14 @@
 		"kill":       { "volume_db": -7, "min_gap_sec": 0.08, "pitch_jitter": 0.12, "recipe": { "wave": "sine", "from": 540, "to": 130, "sec": 0.17, "noise": 0.3, "lowpass": 4200 } },
 		"build":      { "volume_db": -3, "min_gap_sec": 0.1, "pitch_jitter": 0.0, "recipe": { "wave": "triangle", "notes": [[196, 0.06], [294, 0.06], [392, 0.16]], "noise": 0.2, "lowpass": 3600 } },
 		"deny":       { "volume_db": -4, "min_gap_sec": 0.4, "pitch_jitter": 0.0, "recipe": { "wave": "square", "from": 190, "to": 140, "sec": 0.16, "noise": 0.05, "lowpass": 1800 } },
+		"page_turn": { "volume_db": -5.5, "min_gap_sec": 0.12, "pitch_jitter": 0.05 },
+		"page_pick": { "volume_db": -7.5, "min_gap_sec": 0.05, "pitch_jitter": 0.05 },
+		"paper_open": { "volume_db": -7.5, "min_gap_sec": 0.1, "pitch_jitter": 0.04 },
+		"ink_bloom": { "volume_db": -10.5, "min_gap_sec": 0.15, "pitch_jitter": 0.05 },
+		"pen_tick": { "volume_db": -9, "min_gap_sec": 0.04, "pitch_jitter": 0.04 },
+		"seal_stamp": { "volume_db": -1.5, "min_gap_sec": 0.2, "pitch_jitter": 0.02 },
+		"part_lift":  { "volume_db": -9.5, "min_gap_sec": 0.2, "pitch_jitter": 0.04 },
+		"part_join":  { "volume_db": -2.5, "min_gap_sec": 0.05, "pitch_jitter": 0.05 },
 		"click":      { "volume_db": -8.5, "min_gap_sec": 0.03, "pitch_jitter": 0.04, "recipe": { "wave": "sine", "from": 920, "to": 680, "sec": 0.045, "noise": 0.08, "lowpass": 0 } },
 		"warn":       { "volume_db": -1, "min_gap_sec": 1.0, "pitch_jitter": 0.0, "recipe": { "wave": "square", "notes": [[440, 0.11], [0, 0.05], [440, 0.11], [0, 0.05], [587, 0.2]], "noise": 0.0, "lowpass": 2600 } },
 		"boss":       { "volume_db": -6, "min_gap_sec": 2.0, "pitch_jitter": 0.0, "recipe": { "wave": "saw", "from": 120, "to": 62, "sec": 0.9, "noise": 0.25, "lowpass": 900 } },
@@ -113,52 +122,59 @@
 		"skill_star_rain": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_frost_nova": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_chill_touch": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
-		"skill_second_wind": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
+		"skill_second_wind": { "volume_db": -4, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_prayer": { "volume_db": -5.5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
-		"skill_battle_cry": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
-		"skill_bloodlust": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
+		"skill_battle_cry": { "volume_db": -4, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
+		"skill_bloodlust": { "volume_db": -4, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_holy_light": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_lightning": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_thorns": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_shadow_step": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
 		"skill_void_burst": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
-		"skill_ink_flick": { "volume_db": -1.5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
-		"skill_ink_brush": { "volume_db": -5, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
+		"skill_ink_flick": { "volume_db": -2, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
+		"skill_ink_brush": { "volume_db": -4, "min_gap_sec": 0.5, "pitch_jitter": 0.03 },
+		"land_whirl": { "volume_db": -4, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_earth_slam": { "volume_db": -1, "min_gap_sec": 0.4, "pitch_jitter": 0.03, "follow": true },
+		"land_fireball": { "volume_db": -2.5, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"war_far": { "volume_db": -21, "min_gap_sec": 0.8, "pitch_jitter": 0.1 },
+		"war_near": { "volume_db": -14, "min_gap_sec": 0.8, "pitch_jitter": 0.08 },
+		"war_fly": { "volume_db": -16, "min_gap_sec": 0.5, "pitch_jitter": 0.1 },
+		"land_meteor": { "volume_db": -3, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_frost_nova": { "volume_db": -2, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_holy_light": { "volume_db": -1, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_lightning": { "volume_db": -4, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_thorns": { "volume_db": -1, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_shadow_step": { "volume_db": -4, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_void_burst": { "volume_db": -3, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_ink_flick": { "volume_db": -3, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"land_ink_brush": { "volume_db": -1.5, "min_gap_sec": 0.4, "pitch_jitter": 0.03 },
+		"fell_burn": { "volume_db": -8, "min_gap_sec": 0.09, "pitch_jitter": 0.08 },
+		"fell_freeze": { "volume_db": -3, "min_gap_sec": 0.09, "pitch_jitter": 0.08 },
+		"fell_shock": { "volume_db": -8, "min_gap_sec": 0.09, "pitch_jitter": 0.08 },
+		"fell_void": { "volume_db": -7.5, "min_gap_sec": 0.09, "pitch_jitter": 0.08 },
+		"fell_ink": { "volume_db": -8, "min_gap_sec": 0.09, "pitch_jitter": 0.08 },
+		"fell_holy": { "volume_db": -8, "min_gap_sec": 0.09, "pitch_jitter": 0.08 },
 		"resonance": { "volume_db": -7, "min_gap_sec": 0.3, "pitch_jitter": 0.0 },
+		"tower_fire": { "volume_db": -11, "min_gap_sec": 0.12, "pitch_jitter": 0.08 },
+		"tower_frost": { "volume_db": -11, "min_gap_sec": 0.12, "pitch_jitter": 0.08 },
+		"tower_storm": { "volume_db": -12, "min_gap_sec": 0.3, "pitch_jitter": 0.08 },
+		"tower_tide": { "volume_db": -7.5, "min_gap_sec": 0.12, "pitch_jitter": 0.08 },
+		"tower_shade": { "volume_db": -11, "min_gap_sec": 0.12, "pitch_jitter": 0.08 },
+		"tower_grove": { "volume_db": -7.5, "min_gap_sec": 0.12, "pitch_jitter": 0.08 },
+		"tower_sun": { "volume_db": -13, "min_gap_sec": 0.12, "pitch_jitter": 0.08 },
+		"burst_fire": { "volume_db": -9, "min_gap_sec": 0.15, "pitch_jitter": 0.07 },
+		"burst_frost": { "volume_db": -1, "min_gap_sec": 0.15, "pitch_jitter": 0.07 },
+		"burst_storm": { "volume_db": -7.5, "min_gap_sec": 0.15, "pitch_jitter": 0.07 },
+		"burst_tide": { "volume_db": -1, "min_gap_sec": 0.15, "pitch_jitter": 0.07 },
+		"burst_shade": { "volume_db": -9, "min_gap_sec": 0.15, "pitch_jitter": 0.07 },
+		"burst_grove": { "volume_db": -5.5, "min_gap_sec": 0.15, "pitch_jitter": 0.07 },
+		"burst_sun": { "volume_db": -1.5, "min_gap_sec": 0.45, "pitch_jitter": 0.07 },
 		"laser_beam": { "volume_db": -11, "min_gap_sec": 0.15, "pitch_jitter": 0.05 },
-		"foe_slime": { "volume_db": -13, "min_gap_sec": 0.34, "pitch_jitter": 0.11, "recipe": {
-			"sec": 0.18, "room": 0.035, "layers": [
-				{ "voice": "bubble", "hz": [196], "gain": 0.8, "rise": 0.003, "decay": 0.101 },
-				{ "voice": "air", "hz": [1200], "gain": 0.27, "rise": 0.002, "decay": 0.07 },
-				{ "voice": "bubble", "hz": [349], "gain": 0.41, "at": 0.045, "rise": 0.004, "decay": 0.08 }
-			]
-		} },
-		"foe_goblin": { "volume_db": -13, "min_gap_sec": 0.28, "pitch_jitter": 0.09, "recipe": {
-			"sec": 0.16, "room": 0.052, "layers": [
-				{ "voice": "wood", "hz": [392, 294], "gain": 0.56, "step": 0.015, "rise": 0.0015, "decay": 0.092 },
-				{ "voice": "air", "hz": [1950, 950], "gain": 0.25, "step": 0.008, "rise": 0.003, "decay": 0.06 }
-			]
-		} },
-		"foe_bat": { "volume_db": -13, "min_gap_sec": 0.29, "pitch_jitter": 0.11, "recipe": {
-			"sec": 0.17, "room": 0.056, "layers": [
-				{ "voice": "air", "hz": [2450, 1350, 980], "gain": 0.46, "step": 0.014, "rise": 0.007, "decay": 0.061, "spread": 0.44 },
-				{ "voice": "wood", "hz": [698], "gain": 0.19, "at": 0.006, "rise": 0.002, "decay": 0.056 }
-			]
-		} },
-		"foe_orc_elite": { "volume_db": -10, "min_gap_sec": 0.45, "pitch_jitter": 0.055, "recipe": {
-			"sec": 0.33, "room": 0.115, "layers": [
-				{ "voice": "wood", "hz": [175, 262], "gain": 0.77, "step": 0.003, "rise": 0.002, "decay": 0.19 },
-				{ "voice": "air", "hz": [620, 1480], "gain": 0.32, "step": 0.006, "rise": 0.003, "decay": 0.114 },
-				{ "voice": "drum", "hz": [98], "gain": 0.60, "at": 0.024, "rise": 0.006, "decay": 0.24 }
-			]
-		} },
-		"foe_golem_boss": { "volume_db": -8, "min_gap_sec": 0.6, "pitch_jitter": 0.033, "recipe": {
-			"sec": 0.54, "room": 0.18, "layers": [
-				{ "voice": "drum", "hz": [87, 147], "gain": 1.0, "step": 0.009, "rise": 0.003, "decay": 0.41 },
-				{ "voice": "air", "hz": [850, 400], "gain": 0.42, "step": 0.033, "rise": 0.002, "decay": 0.25, "spread": 0.22 },
-				{ "voice": "wood", "hz": [294, 220, 175], "gain": 0.64, "at": 0.038, "step": 0.041, "rise": 0.001, "decay": 0.16, "spread": 0.32 }
-			]
-		} },
+		"foe_slime": { "volume_db": -11.5, "min_gap_sec": 0.34, "pitch_jitter": 0.11 },
+		"foe_goblin": { "volume_db": -15.5, "min_gap_sec": 0.28, "pitch_jitter": 0.09 },
+		"foe_bat": { "volume_db": -8.5, "min_gap_sec": 0.29, "pitch_jitter": 0.11 },
+		"foe_orc_elite": { "volume_db": -7, "min_gap_sec": 0.45, "pitch_jitter": 0.055 },
+		"foe_golem_boss": { "volume_db": -4, "min_gap_sec": 0.6, "pitch_jitter": 0.033 },
 		"vo_skill_swordsman": { "volume_db": -6, "min_gap_sec": 6.0, "pitch_jitter": 0.0 },
 		"vo_hurt_swordsman": { "volume_db": -8, "min_gap_sec": 2.5, "pitch_jitter": 0.0 },
 		"vo_down_swordsman": { "volume_db": -4, "min_gap_sec": 3.0, "pitch_jitter": 0.0 },
@@ -266,6 +282,84 @@
 				{ "voice": "strings", "hz": [392.0, 493.88], "gain": 0.34, "at": 0.46, "rise": 0.16, "step": 0.17, "decay": 1.9, "spread": 0.2 },
 				{ "voice": "strings", "hz": [98.0, 196.0, 293.66], "gain": 0.22, "rise": 0.5, "decay": 2.2, "spread": 0.4 },
 				{ "voice": "glass", "hz": [784.0, 1174.66, 1568.0], "gain": 0.22, "at": 0.7, "step": 0.14, "decay": 1.2, "spread": 0.5 }
+			]
+		} },
+		"foe_thorn_snail": { "volume_db": -11.5, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_axe_mantis": { "volume_db": -10.5, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_lantern_jelly": { "volume_db": -14, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_iron_pangolin": { "volume_db": -7, "min_gap_sec": 0.45, "pitch_jitter": 0.055 },
+		"foe_rose_hydra": { "volume_db": -2.5, "min_gap_sec": 0.6, "pitch_jitter": 0.03 },
+		"foe_frost_slime": { "volume_db": -10, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_hare": { "volume_db": -12, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_owl": { "volume_db": -14, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_crab": { "volume_db": -5.5, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_boar": { "volume_db": -7, "min_gap_sec": 0.45, "pitch_jitter": 0.055 },
+		"foe_wisp": { "volume_db": -13.5, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_kobold": { "volume_db": -3, "min_gap_sec": 0.3, "pitch_jitter": 0.1 },
+		"foe_turtle": { "volume_db": -5, "min_gap_sec": 0.45, "pitch_jitter": 0.055 },
+		"foe_yeti": { "volume_db": -7.5, "min_gap_sec": 0.45, "pitch_jitter": 0.055 },
+		"foe_belfry": { "volume_db": -3, "min_gap_sec": 0.6, "pitch_jitter": 0.03 },
+		"rise_golem_boss": { "volume_db": -10, "min_gap_sec": 0.6, "pitch_jitter": 0.03 },
+		"rise_rose_hydra": { "volume_db": -7.5, "min_gap_sec": 0.6, "pitch_jitter": 0.03 },
+		"rise_belfry": { "volume_db": -2.5, "min_gap_sec": 0.6, "pitch_jitter": 0.03 },
+		"kill_thorn_snail": { "volume_db": -1, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_axe_mantis": { "volume_db": -9, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_lantern_jelly": { "volume_db": -1, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_iron_pangolin": { "volume_db": -4.5, "min_gap_sec": 0.2, "pitch_jitter": 0.05 },
+		"kill_rose_hydra": { "volume_db": -2, "min_gap_sec": 2.0, "pitch_jitter": 0.0 },
+		"kill_frost_slime": { "volume_db": -6.5, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_hare": { "volume_db": -6.5, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_owl": { "volume_db": -6, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_crab": { "volume_db": -4, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_boar": { "volume_db": -6.5, "min_gap_sec": 0.2, "pitch_jitter": 0.05 },
+		"kill_wisp": { "volume_db": -9.5, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_kobold": { "volume_db": -1, "min_gap_sec": 0.07, "pitch_jitter": 0.08 },
+		"kill_turtle": { "volume_db": -7, "min_gap_sec": 0.2, "pitch_jitter": 0.05 },
+		"kill_yeti": { "volume_db": -7, "min_gap_sec": 0.2, "pitch_jitter": 0.05 },
+		"kill_belfry": { "volume_db": -2, "min_gap_sec": 2.0, "pitch_jitter": 0.0 },
+		"gacha_beat": { "volume_db": -1, "min_gap_sec": 0.1, "pitch_jitter": 0.0, "recipe": {
+			"sec": 0.62, "room": 0.10, "layers": [
+				{ "voice": "drum", "hz": [52], "gain": 1.0, "decay": 0.26 },
+				{ "voice": "drum", "hz": [46], "gain": 0.78, "at": 0.17, "decay": 0.34 },
+				{ "voice": "drum", "hz": [98], "gain": 0.16, "decay": 0.09 }
+			]
+		} },
+		"gacha_chain": { "volume_db": -1, "min_gap_sec": 0.1, "pitch_jitter": 0.02, "recipe": {
+			"sec": 0.95, "room": 0.17, "layers": [
+				{ "voice": "drum", "hz": [82.41], "gain": 1.1, "decay": 0.34 },
+				{ "voice": "air", "hz": [4200, 1500], "gain": 0.34, "step": 0.012, "decay": 0.16, "spread": 0.3 },
+				{ "voice": "bell", "hz": [1244.51, 1661.22, 2489.02], "gain": 0.30, "step": 0.009, "decay": 0.42, "spread": 0.35 },
+				{ "voice": "wood", "hz": [622.25, 932.33], "gain": 0.42, "step": 0.018, "decay": 0.12, "spread": 0.25 },
+				{ "voice": "glass", "hz": [2793.83, 3322.44, 2489.02, 3729.31, 2959.96], "gain": 0.16, "at": 0.11, "step": 0.067, "decay": 0.2, "spread": 0.62 }
+			]
+		} },
+		"gacha_rise": { "volume_db": -9, "min_gap_sec": 0.1, "pitch_jitter": 0.0, "recipe": {
+			"sec": 1.15, "room": 0.24, "layers": [
+				{ "voice": "strings", "hz": [220, 329.63, 440], "gain": 0.26, "rise": 0.05, "decay": 0.95, "spread": 0.5 },
+				{ "voice": "glass", "hz": [880, 1108.73, 1318.51, 1760, 2217.46], "gain": 0.5, "at": 0.03, "step": 0.055, "decay": 0.85, "spread": 0.55 },
+				{ "voice": "air", "hz": [2600, 6800], "gain": 0.12, "step": 0.08, "rise": 0.05, "decay": 0.5, "spread": 0.6 }
+			]
+		} },
+		"gacha_hush": { "volume_db": -2.5, "min_gap_sec": 0.3, "pitch_jitter": 0.0, "recipe": {
+			"sec": 1.7, "room": 0.34, "layers": [
+				{ "voice": "drum", "hz": [36.71], "gain": 1.1, "decay": 1.1 },
+				{ "voice": "air", "hz": [900, 260], "gain": 0.16, "step": 0.03, "decay": 0.42, "spread": 0.5 },
+				{ "voice": "strings", "hz": [73.42, 77.78], "gain": 0.12, "at": 0.3, "rise": 1.1, "decay": 1.2, "spread": 0.4 }
+			]
+		} },
+		"gacha_crack": { "volume_db": -1.5, "min_gap_sec": 0.2, "pitch_jitter": 0.0, "recipe": {
+			"sec": 0.72, "room": 0.2, "layers": [
+				{ "voice": "glass", "hz": [2349.32, 3135.96, 2637.02, 3951.07, 3520, 4698.64, 4186.01, 5587.65], "gain": 0.34, "step": 0.041, "decay": 0.13, "spread": 0.7 },
+				{ "voice": "wood", "hz": [1174.66, 1567.98, 1318.51, 1975.53], "gain": 0.36, "step": 0.083, "decay": 0.07, "spread": 0.4 },
+				{ "voice": "air", "hz": [3400, 7200], "gain": 0.16, "step": 0.1, "rise": 0.24, "decay": 0.4, "spread": 0.55 },
+				{ "voice": "strings", "hz": [146.83, 220], "gain": 0.2, "rise": 0.34, "decay": 0.5, "spread": 0.4 }
+			]
+		} },
+		"gacha_tense": { "volume_db": -6.5, "min_gap_sec": 0.3, "pitch_jitter": 0.0, "recipe": {
+			"sec": 1.15, "room": 0.2, "layers": [
+				{ "voice": "drum", "hz": [58.27, 58.27, 61.74, 65.41], "gain": 0.62, "step": 0.23, "decay": 0.22 },
+				{ "voice": "strings", "hz": [146.83, 155.56, 220], "gain": 0.24, "rise": 0.85, "decay": 0.9, "spread": 0.5 },
+				{ "voice": "air", "hz": [520, 2100, 5200], "gain": 0.13, "step": 0.2, "rise": 0.5, "decay": 0.8, "spread": 0.6 }
 			]
 		} }
 	}

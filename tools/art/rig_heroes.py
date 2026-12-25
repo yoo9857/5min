@@ -1202,12 +1202,29 @@ def merge_attacks(cls: str, meta: dict, rig: dict, out_dir: Path) -> None:
         print(f"   공격 {direction} → {name} {numbers[0]}~{numbers[-1]} ({len(numbers)}장, 타격 {atk['hit']}번째)")
 
 
+def orphan_anims(cls: str) -> list[str]:
+    """몸 세트에는 있지만 다시 만들 원본(달리기 · 공격 세트, motion_sheets.json)이 없는 동작 이름"""
+    meta_path, plan_path = SPRITES / f"{cls}_body" / f"{cls}_body.json", RAW / f"{cls}_body" / "motion_sheets.json"
+    if not meta_path.exists():
+        return []
+    made = {f"run_{p.parent.name}" for p in run_sets(cls)} | {f"attack_{p.parent.name}" for p in attack_sets(cls)}
+    if plan_path.exists():
+        made |= {clip for clips in json.loads(plan_path.read_text(encoding="utf-8"))["sheets"].values() for clip in clips}
+    anims = json.loads(meta_path.read_text(encoding="utf-8"))["anims"]
+    return sorted(k for k, v in anims.items() if k.split("_")[0] in ("run", "attack")
+                  and min(v["frames"]) >= RUN_BASE and (k if "_" in k else k + "_down_right") not in made)
+
+
 def process(cls: str) -> None:
     from rig_sources import MOTION_HEROES
     if cls in MOTION_HEROES:
         from build_hero_motion import build
         build([cls])
         return
+    lost = orphan_anims(cls)
+    if lost:
+        sys.exit(f"{cls}: {', '.join(lost)} 의 원본 낱장은 정리했고 몸 세트에 있는 그림이 마지막 원본이다. 다시 만들면 그 동작이 사라진다 "
+                 f"→ 달리기 · 공격 시트만 다시 구울 때는 python tools/art/build_hero_motion.py {cls}")
     frames = frame_paths(cls)
     st = starter_of(cls)
     entry, held = st["entry"], held_rgba(st["entry"])

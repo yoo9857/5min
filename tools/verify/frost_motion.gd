@@ -11,6 +11,7 @@ const INK := Color("f5f5e8")
 const TEAL := Color("8de7d9")
 const GOLD := Color("ffcc7d")
 const FOREST := ["slime","goblin","bat","orc_elite","golem_boss","thorn_snail","axe_mantis","lantern_jelly","iron_pangolin","rose_hydra"]
+const RETREAT := 42
 var _forest := false
 var _dir := "res://evidence/chapter2/foes/"
 var _screen: SubViewport
@@ -24,6 +25,7 @@ var _heading := 0
 var _tick := 0
 var _hits := 0
 var _cells := {}
+var _slots := {}
 var _rows: Array = []
 
 
@@ -40,7 +42,7 @@ func _ready() -> void:
 	if _forest:
 		_dir = "res://evidence/chapter1/motion/"
 		_walk = 180
-		_ticks = _walk+42
+		_ticks = _walk+RETREAT+30
 	elif "regression" in OS.get_cmdline_user_args():
 		_dir = "res://evidence/chapter1/motion/winter/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir+"frames"))
@@ -112,6 +114,8 @@ func _ready() -> void:
 		if _forest and not render:
 			_check_pursuit(mob,unit.key)
 			_rows.back()["plants"] = _check_plants(mob,unit.key)
+			if unit.key in ["orc_elite","golem_boss"]:
+				_rows.back()["restarts"] = _check_restarts(mob,unit.key)
 		mob.on_despawn()
 		mob.spawn(unit.id,GameDB.get_monster(unit.id),Vector3.ZERO,1.0)
 		if not mob._motion is Monster.FOREST_MOTION or mob._sprite.material_override != null or mob._visual_id != unit.id:
@@ -121,6 +125,8 @@ func _ready() -> void:
 	var waves := _march_check() if _forest and not render else 0
 	var report := {"issues":_issues,"errors":GameLog.error_count-before,"hits":_hits,"poses":_cells.size(),"waves":waves,
 			"actors":_rows,"duration":_ticks,"fps":60,"contact":_walk}
+	if _forest:
+		report["restart"] = _walk+RETREAT
 	if render or not _forest:
 		report.erase("waves")
 	var report_name := "motion" if render else "checks"
@@ -134,6 +140,15 @@ func _ready() -> void:
 	get_tree().quit(0 if _issues.is_empty() and report.errors == 0 else 1)
 
 
+## 왼쪽을 보는 그림이 따로 있는 마물(골렘)은 그 이름으로, 나머지는 옆 그림을 뒤집어 확인한다.
+func _dir_of(sprite: SpriteVisual,h: int) -> String:
+	return "left" if h==2 and sprite.sprite_frames.has_animation(&"stride_left") else ORIENT[h]
+
+
+func _mirrored(sprite: SpriteVisual,h: int) -> bool:
+	return h==2 and not sprite.sprite_frames.has_animation(&"stride_left")
+
+
 ## 공격 직후 목표가 뒤로 빠진 상황. 타격 방향을 지킨 뒤 지체 없이 보행으로 돌아가야 한다.
 func _check_plants(mob: Monster,key: String) -> Array:
 	var samples := []
@@ -145,13 +160,43 @@ func _check_plants(mob: Monster,key: String) -> Array:
 			motion.face(HEADINGS[h],true,motion._lead*0.78)
 			motion.advance(sprite,0.,1.,1.)
 			var index := (k+2)%4 if h==2 and motion._footed else k
-			if sprite.animation!=StringName("plant_"+ORIENT[h]) or sprite.frame!=index or sprite.flip_h!=(h==2):
+			if sprite.animation!=StringName("plant_"+_dir_of(sprite,h)) or sprite.frame!=index or sprite.flip_h!=_mirrored(sprite,h):
 				_issues.append("%s plant %d %d" % [key,h,k])
 				continue
 			var tex := sprite.sprite_frames.get_frame_texture(sprite.animation,sprite.frame) as AtlasTexture
-			_cells[key+str(tex.region.position)] = true
+			_cells[_mark(tex)] = true
 			samples.append(_snapshot(mob)[0])
 	return samples
+
+
+## 즉시 추격·회수 중 추격·제자리 대기 후 출발. 양발과 반전 방향을 따로 검증한다.
+func _check_restarts(mob: Monster,key: String) -> Array:
+	var samples := {}
+	var sprite := mob._sprite
+	for h: int in 4:
+		var facing: Vector2 = HEADINGS[h]
+		var vec := Vector3(facing.x,0,facing.y)
+		for foot: int in 2:
+			for escape: int in [3,10,48]:
+				mob._motion._gait = 0.5*foot
+				var seen := []
+				var start := 3*((1-foot) if h==2 else foot)
+				for tick: int in range(escape+40):
+					mob._swing_age = tick*STEP
+					mob._swing(vec,1.,STEP,tick>=escape)
+					if sprite.animation==StringName("stride_"+_dir_of(sprite,h)):
+						break
+					if sprite.animation==StringName("resume_"+_dir_of(sprite,h)):
+						if tick<escape or sprite.flip_h!=_mirrored(sprite,h):
+							_issues.append(key+" early step")
+						if seen.is_empty() or seen.back()!=sprite.frame:
+							seen.append(sprite.frame)
+						var tex := sprite.sprite_frames.get_frame_texture(sprite.animation,sprite.frame) as AtlasTexture
+						_cells[_mark(tex)] = true
+						samples[_snapshot(mob)[0]] = true
+				if seen!=[start,start+1,start+2] or sprite.animation!=StringName("stride_"+_dir_of(sprite,h)):
+					_issues.append("%s restart %d %d %d %s" % [key,h,foot,escape,seen])
+	return samples.keys()
 
 
 func _check_pursuit(mob: Monster,key: String) -> void:
@@ -165,7 +210,7 @@ func _check_pursuit(mob: Monster,key: String) -> void:
 		_issues.append(key+" early turn")
 	mob._swing_age = 0.21
 	mob._swing(Vector3.LEFT,1.,STEP,true)
-	if not sprite.flip_h or sprite.animation not in [&"walk_side",&"stride_side"]:
+	if sprite.flip_h!=_mirrored(sprite,2) or sprite.animation not in [&"walk_side",&"stride_side",&"resume_side",&"stride_left",&"resume_left"]:
 		_issues.append(key+" late pursuit")
 	if sprite.offset.x<0. or mob.global_position!=pos:
 		_issues.append(key+" reversed impact")
@@ -183,9 +228,9 @@ func _check_release(mob: Monster,key: String,escape: int) -> void:
 	for tick: int in range(1,escape+12):
 		mob._swing_age = tick*STEP
 		mob._swing(Vector3.LEFT if tick>=escape else Vector3.RIGHT,1.,STEP,tick>=escape)
-		if sprite.animation==&"stride_side":
+		if sprite.animation in [&"stride_side",&"resume_side",&"stride_left",&"resume_left"]:
 			var near_idle := sprite.sprite_frames.get_frame_count(&"attack_side")-2
-			if not sprite.flip_h or last<near_idle or returns.size()<3:
+			if sprite.flip_h!=_mirrored(sprite,2) or last<near_idle or returns.size()<3:
 				_issues.append("%s skipped return %d %s" % [key,escape,returns.keys()])
 			return
 		if sprite.animation!=&"attack_side" or sprite.frame<last or sprite.flip_h:
@@ -229,8 +274,8 @@ func _march_check() -> int:
 		var cap := WaveSpawner.new()
 		add_child(cap)
 		cap.setup(march,pools,map,2,0.,300.,{})
-		cap._spawn_one(march[0].monster,0.,march[0].gate)
-		cap._spawn_one(boss_entry.monster,boss_entry.start,boss_entry.gate)
+		cap.call_one({ "monster": march[0].monster }, 0., march[0].gate)
+		cap.call_one({ "monster": boss_entry.monster }, boss_entry.start, boss_entry.gate)
 		if cap.alive_count()!=2 or pools[boss_entry.monster].active_count()!=1:
 			_issues.append(stage+" missing boss")
 		for pool: ObjectPool in pools.values():
@@ -288,12 +333,14 @@ func _drive(unit: Dictionary) -> void:
 		mob._retarget_cd = 5.0
 		mob._attack_cd = 0.0
 		mob._swing_age = 1.0
+	if _forest and _tick == _walk+RETREAT:
+		target.position += vec*4.
 	var old := mob.global_position
 	var previous := target.damage
 	mob._physics_process(STEP)
 	var sprite := mob._sprite
-	var expected := ORIENT[_heading] as String
-	var same := str(sprite.animation).ends_with("_"+expected) and sprite.flip_h==(_heading==2)
+	var expected := _dir_of(sprite,_heading)
+	var same := str(sprite.animation).ends_with("_"+expected) and sprite.flip_h==_mirrored(sprite,_heading)
 	if not same and _issues.size()<8:
 		_issues.append("%s %d %s" % [unit.key,_tick,sprite.animation])
 	var impact := target.damage>previous
@@ -306,19 +353,31 @@ func _drive(unit: Dictionary) -> void:
 		_issues.append(unit.key+" stalled")
 	var tex := sprite.sprite_frames.get_frame_texture(sprite.animation,sprite.frame) as AtlasTexture
 	if tex != null:
-		_cells[unit.key+str(tex.region.position)] = true
+		_cells[_mark(tex)] = true
 	elif _issues.size()<8:
 		_issues.append(unit.key+" missing cell")
+
+
+func _mark(tex: AtlasTexture) -> String:
+	return tex.atlas.resource_path+str(tex.region.position)
+
+
+## 기본 시트에서 몇 번 칸인가. PC 에서 두 배 시트를 읽는 마물도 컷 번호는 같다
+func _slot(mob: Monster) -> int:
+	var id := mob._visual_id
+	if not _slots.has(id):
+		_slots[id] = JSON.parse_string(FileAccess.get_file_as_string("res://art/sprites/"+id+"/"+id.get_file()+".json")).atlas.cells
+	var cut: int = SpriteVisual.frames_of(id).indices[String(mob._sprite.animation)][mob._sprite.frame]
+	return int(_slots[id][str(cut)])
 
 
 func _snapshot(mob: Monster) -> Array:
 	var s := mob._sprite
 	var tex := s.sprite_frames.get_frame_texture(s.animation,s.frame) as AtlasTexture
-	var ij := Vector2i((tex.region.position/tex.region.size).round())
-	var f := float(tex.region.size.y)*s.pixel_size/mob.visual_height
-	var anchor := Vector2(s.offset.x,s.offset.y-tex.region.size.y*0.5)/tex.region.size.y
-	var columns := roundi(tex.atlas.get_width()/tex.region.size.x)
-	return [ij.x+columns*ij.y,int(s.flip_h),snappedf(f*s.scale.x,0.0001),snappedf(f*s.scale.y,0.0001),snappedf(anchor.x,0.0001),snappedf(anchor.y,0.0001)]
+	var tall := float(tex.get_height())
+	var f := tall*s.pixel_size/mob.visual_height
+	var anchor := Vector2(s.offset.x,s.offset.y-tall*0.5)/tall
+	return [_slot(mob),int(s.flip_h),snappedf(f*s.scale.x,0.0001),snappedf(f*s.scale.y,0.0001),snappedf(anchor.x,0.0001),snappedf(anchor.y,0.0001)]
 
 
 func _write(at: Vector2, value: String, size: int, color: Color, width := -1.0) -> void:
@@ -334,7 +393,7 @@ func _draw_board() -> void:
 		var active := h==_heading
 		_board.draw_rect(Rect2(at,Vector2(139,57)),Color("285068") if active else Color("142b40"))
 		_write(at+Vector2(0,38),CAPTIONS[h],27,TEAL if active else Color("82a1ac"),139)
-	var hit := _tick>=_walk
+	var hit := _tick>=_walk and (not _forest or _tick<_walk+RETREAT)
 	_write(Vector2(1424,82),"타격" if hit else "이동",30,GOLD if hit else TEAL,126)
 	for i: int in _entries.size():
 		var unit: Dictionary = _entries[i]

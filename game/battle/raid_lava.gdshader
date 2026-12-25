@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform sampler2D lattice : filter_linear, repeat_enable;
 uniform sampler2D basalt : source_color, filter_linear_mipmap, repeat_enable;
@@ -20,7 +21,7 @@ void fragment() {
 	float veins = texture(lattice, (at+drift*1.22+0.33*n)*0.014).r;
 	vec2 uv = at+drift+0.33*vec2(veins,n);
 	float scoria = texture(lattice, (uv+0.28*veins)*0.038).r;
-	vec3 plate = texture(basalt,uv*0.17 + vec2(n,scoria)*0.012).rgb;
+	vec3 plate = LINEAR4(texture(basalt,uv*0.17 + vec2(n,scoria)*0.012)).rgb;
 	float v = dot(plate,vec3(0.29,0.48,0.23));
 	float fissure = 1.0-smoothstep(0.036,0.126,v);
 	float flux = veins*0.27 + n*0.31 + scoria*0.11 + fissure*0.45;
@@ -37,4 +38,5 @@ void fragment() {
 	color += vec3(1.39,0.53,0.047)*seam*smoothstep(0.23,0.73,flux);
 	vec3 molten = color * (0.302 + 0.132*beat.z + beat.y*0.036);
 	ALBEDO = mix(cooled,molten,bank)*(1.0-0.81*dawn);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

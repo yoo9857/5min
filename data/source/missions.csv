@@ -4,8 +4,8 @@ id,order,event,goal,coins,gems,tickets,points
 # goal: 채울 수. coins · gems · tickets(뽑기권 pool:장수): 보상. points: 미션 점수 → 점수 상자 (balance.json missions.chests)
 attend,1,attendance,1,1000,0,,10
 battles,2,battle,3,3000,0,,20
-win,3,win,1,0,20,,20
+win,3,win,1,0,10,,20
 kills,4,kills,300,3000,0,,20
-gold,5,gold,500,0,10,,10
+gold,5,gold,500,0,5,,10
 pulls,6,pull,3,2000,0,,15
 enhance,7,enhance,2,2000,0,,15

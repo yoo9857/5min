@@ -37,5 +37,5 @@ async function template(hero,dirs,name,poses){
   await template('mage',groups[r],'pass'+r,[['idle',0],...run,['attack',0],['attack',1]]);
  }
  const run=[0,2,4,6].map(i=>['run',i]);
- await template('swordsman',groups[0],'main0',[['idle',0],...run,['attack',0],['attack',2]]);
+ await template('swordsman',groups[0],'main0',[['idle',0],...run]);
 })()

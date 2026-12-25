@@ -67,10 +67,12 @@ async function verify(id){
  const meta=read(folder+(base?id+'_body':id)+'.json');
  const sheet=base?read(folder+'stride.json'):meta;
  const poses=base?sheet.poses:read(folder+'rig.json').frames;
- const {file,cell:[w,h],columns,cells}=sheet.atlas;
+ const {file,cell:[w,h],columns,cells,rects}=sheet.atlas;
  const source=await loadImage(folder+file);
- const c=createCanvas(source.width,source.height).getContext('2d');
- c.drawImage(source,0,0);
+ // Sheets are trimmed and repacked (tools/art/pack_sheets.py). Put every cell back on the grid first.
+ const c=createCanvas(rects?columns*w:source.width,rects?Math.ceil(rects.length/columns)*h:source.height).getContext('2d');
+ if(rects)rects.forEach((r,i)=>r&&c.drawImage(source,r[0],r[1],r[2],r[3],i%columns*w+r[4],Math.floor(i/columns)*h+r[5],r[2],r[3]));
+ else c.drawImage(source,0,0);
  const summary={minBorder:Infinity,worstGrip:0,maxIsland:0,spill:0,maxGripJump:0};
  const hashes=new Set(),stances=new Set(),checked=new Set();
  for(const [k,slot] of Object.entries(cells)){

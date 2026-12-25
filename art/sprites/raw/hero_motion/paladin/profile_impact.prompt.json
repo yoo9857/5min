@@ -1,8 +1,0 @@
-{
-  "referenced_image_paths": [
-    "art/sprites/raw/hero_motion/paladin/axes.png",
-    "art/sprites/portraits/paladin.png"
-  ],
-  "transparent_background": false,
-  "prompt": "Use case: identity-preserve. Isolate and correct the two rightmost sprites of rows 3 and 4 in the reference sheet, the mature female sun paladin punching to screen LEFT, and the same paladin punching to screen RIGHT, strict side profile, identical chibi costume. Exactly TWO FULL BODY characters in the resulting wide 2:1 image, side by side in a SINGLE HORIZONTAL ROW. One on the left facing fully toward the left edge, the one on the right facing fully toward the right edge. Heroically lunging forward with the forward arm held straight out at shoulder height, EMPTY CLOSED FIST. The free arm is BENT, elbow back and the other CLOSED FIST tucked closely against the hip. Anatomical correction: Exactly TWO arms and TWO clenched empty fists per person, no third hand, no ghost limb. Separate the two characters, keep whitespace around both. Preserve the proportions, palette, gold sun breastplate, gold-trim white armor, short blonde bob hair, cute determined open mouth and bold dark warm ink outlines of the other frames of this female paladin. Both feet and both entire arms and her crown wisp must be visible. Same proportions and costume as the provided sprite art. Uniform pure #00FF00 green background. No weapons, shields, elements of the template, FX, text, shadows or visual noise."
-}

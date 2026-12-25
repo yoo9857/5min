@@ -3,14 +3,22 @@ extends Control
 
 const Glyph := preload("res://game/app/pages/collection_glyph.gd")
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
+const Album := preload("res://game/app/pages/collection_album.gd")
+const BADGE := preload("res://art/collection/trim/enhance.svg")
 const BASE := Color("0e1932")
 const SHORT := Color("84222c")
+## 좁은 책(스팀 덱 16:10) · 긴 영어에서는 망치 그림보다 글자가 먼저다: 이 크기로 못 들어가면 망치를 뺀다
+const READABLE := 21
 
+var paper := false
 var title: Label
 var cost: Label
 var dupes: Label
 var _coins: Panel
+## 두 번째 재료: +10 까지는 같은 물건, +11 부터는 용의 발톱
 var _copies: Panel
+var _cards := Glyph.new()
+var _claw := IconView.create("claw", 30, Color.WHITE, false)
 var _resting := false
 var _badge: TextureRect
 
@@ -18,7 +26,7 @@ var _badge: TextureRect
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge = TextureRect.new()
-	_badge.texture = preload("res://art/collection/trim/enhance.svg")
+	_badge.texture = BADGE
 	_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -32,9 +40,9 @@ func _ready() -> void:
 	ShopSkin.place(_coins, coin, 6, -15, 36, 15, Rect2(0, 0.5, 0, 0))
 	cost = _amount(_coins, 37)
 	_copies = _capsule()
-	var cards := Glyph.new()
-	cards.key = "copies"
-	ShopSkin.place(_copies, cards, 5, -13, 31, 13, Rect2(0, 0.5, 0, 0))
+	_cards.key = "copies"
+	ShopSkin.place(_copies, _cards, 5, -13, 31, 13, Rect2(0, 0.5, 0, 0))
+	ShopSkin.place(_copies, _claw, 2, -15, 32, 15, Rect2(0, 0.5, 0, 0))
 	dupes = _amount(_copies, 31)
 	resized.connect(_layout)
 
@@ -56,7 +64,10 @@ func _amount(parent: Panel, x: int) -> Label:
 func display(button: LobbyButton, id: String, level: int, pool: String) -> void:
 	var locked := not Profile.has(pool, id)
 	_resting = locked or level >= Enhance.max_level()
-	var need := Enhance.dupes_needed(pool, id)
+	var claws := Enhance.claws_needed(pool, id)
+	var need := claws if claws > 0 else Enhance.dupes_needed(pool, id)
+	_claw.visible = claws > 0
+	_cards.visible = claws <= 0
 	_coins.visible = not _resting
 	_copies.visible = not _resting and need > 0
 	button.display(LobbyButton.Face.LOCKED if _resting else LobbyButton.Face.ENHANCE)
@@ -64,6 +75,10 @@ func display(button: LobbyButton, id: String, level: int, pool: String) -> void:
 	var current := T.t("enhance.level", [level])
 	button.tooltip_text = ""
 	dupes.text = ""
+	## 종이 띠로 바뀌는 쉬는 단추(최대 · 미보유)의 글은 잉크로
+	var ink := paper and _resting
+	title.add_theme_color_override("font_color", Album.INK if ink else ShopSkin.IVORY)
+	title.add_theme_constant_override("outline_size", 0 if ink else 4)
 	if _resting:
 		title.text = T.t("collection.unowned") if locked else "%s  %s" % [T.t("enhance.max"), current]
 		cost.text = ""
@@ -71,20 +86,42 @@ func display(button: LobbyButton, id: String, level: int, pool: String) -> void:
 	else:
 		var next := T.t("enhance.level", [level + 1])
 		var price := Enhance.cost(pool, id)
-		title.text = "%s %s" % [T.t("enhance.button"), next if need > 0 else current + "→" + next]
+		title.text = "%s %s" % [T.t("enhance.button"), next if need > 0 or paper else current + "→" + next]
 		cost.text = str(price)
 		button.accessibility_name = title.text + ", " + T.t("shop.coins", [cost.text])
 		_color(_coins, Profile.currency("coins") < price)
 		if need > 0:
-			var have := Enhance.dupes_have(pool, id)
+			var have := Profile.currency("claws") if claws > 0 else Enhance.dupes_have(pool, id)
 			dupes.text = "%d/%d" % [have, need]
 			_color(_copies, have < need)
-			button.tooltip_text = T.t("weapon.copies" if pool == "weapon" else "collection.copies", [have, need])
+			button.tooltip_text = "%s %s" % [T.t("item.claw"), dupes.text] if claws > 0 else T.t("weapon.copies" if pool == "weapon" else "collection.copies", [have, need])
 			button.accessibility_name += ", " + button.tooltip_text
 	_layout()
 
 
+## 책 위(가로 도감): 붉은 물감 가격표. 모자라면 글자를 붉게 — 판 색은 그대로라 단추가 차분하다
+func print_on(on: bool) -> void:
+	paper = on
+	_badge.texture = BADGE
+	if on:
+		_badge.texture = Album.gilt("enhance")
+	_badge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if on else CanvasItem.TEXTURE_FILTER_LINEAR
+	offset_left = 46.0 if on else 16.0
+	offset_right = -48.0 if on else -17.0
+	for panel: Panel in [_coins, _copies]:
+		panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if on else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+		var box: StyleBox = Album.plate_box(Album.PILL, Vector2.ZERO)
+		if not on:
+			box = UiTheme.box(BASE, Color("bd7631"), 2, 0, 17)
+		panel.add_theme_stylebox_override("panel", box)
+	cost.add_theme_color_override("font_color", ShopSkin.IVORY)
+	dupes.add_theme_color_override("font_color", ShopSkin.IVORY)
+
+
 func _color(panel: Panel, short: bool) -> void:
+	if paper:
+		(cost if panel == _coins else dupes).add_theme_color_override("font_color", Color("ffb09a") if short else ShopSkin.IVORY)
+		return
 	var box := panel.get_theme_stylebox("panel") as StyleBoxFlat
 	box.bg_color = SHORT if short else BASE
 	box.border_color = Color("ff8060") if short else Color("86c5ea")
@@ -96,13 +133,18 @@ func _layout() -> void:
 	var right := size.x
 	var left := 0.0
 	if not _resting:
-		left = 45.0 if _badge.visible else 0.0
 		if _copies.visible:
 			right = _place_cost(_copies, dupes, right, 78, 21) - 3
 		right = _place_cost(_coins, cost, right, 96, 23) - 4
+		_badge.visible = not _copies.visible and (not paper or right - 45.0 > _need(READABLE))
+		left = 45.0 if _badge.visible else 0.0
 	title.offset_left = left
 	title.offset_right = right - size.x
 	_fit(title, 30, right - left)
+
+
+func _need(px: int) -> float:
+	return title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0
 
 
 func _place_cost(panel: Panel, label: Label, right: float, width: float, px: int) -> float:

@@ -8,6 +8,7 @@ const TAG := "Map"
 const GATE_ALL := "all"
 const GATE_RANDOM := "random"
 const PASS_TERRAIN := preload("res://game/battle/pass_terrain.gd")
+const RowBands := preload("res://core/row_bands.gd")
 
 var map_id := ""
 var map_name := ""
@@ -21,6 +22,10 @@ var road_phase := 0
 var main_scale := 1.1
 var side_scale := 0.72
 var gates: Dictionary = {}
+## 관문 이름의 글자 키 앞에 붙는 말 (맵 json gate_prefix)
+var gate_prefix := ""
+## 안쪽 고리 길 위로 초침이 도는 시계판의 반지름 (x · z, 무한 모드 전장. 없으면 0)
+var dial_radius := Vector2.ZERO
 var nodes: Dictionary = {}
 var core_node := ""
 ## 길: [{ from, to, points: PackedVector2Array(from → to 곡선), length, main(관문 → 마법진 최단 길에 드는 큰길인가) }]
@@ -31,6 +36,8 @@ var _dist: Dictionary = {}
 var terrain: Dictionary = {}
 var lighting: Dictionary = {}
 var _hills: Array[Vector4] = []
+var _ponds: Array[Vector4] = []
+var _fords: Array[Vector4] = []
 var _roll := FastNoiseLite.new()
 var _river_pts := PackedVector2Array()
 var _bridge_cache: Array[Dictionary] = []
@@ -60,6 +67,8 @@ static func from_dict(d: Dictionary, p_map_id := "", defer_height := false) -> M
 	var raw_terrain: Variant = d.get("terrain", {})
 	m.terrain = raw_terrain if raw_terrain is Dictionary else {}
 	m._hills = m.circles("hills")
+	m._ponds = m.circles("ponds")
+	m._fords = m.circles("fords")
 	m.map_name = str(d.get("name", ""))
 	m.half_size = _vec2(d.get("half_size"), m.half_size)
 	var cam: Variant = d.get("camera_range")
@@ -74,6 +83,8 @@ static func from_dict(d: Dictionary, p_map_id := "", defer_height := false) -> M
 		m.main_scale = clampf(float((scale as Dictionary).get("main", m.main_scale)), 0.2, 2.0)
 		m.side_scale = clampf(float((scale as Dictionary).get("side", m.side_scale)), 0.2, 2.0)
 	m._load_network(d)
+	m.gate_prefix = str(d.get("gate_prefix", ""))
+	m.dial_radius = _vec2((d.get("dial", {}) as Dictionary).get("radius"), Vector2.ZERO)
 	m._load_gates(d.get("gates", {}))
 	m._mark_main_roads()
 	m._roll.seed = 7
@@ -96,7 +107,7 @@ func tone(key: String, fallback: Color) -> Color:
 
 
 func snowbound() -> bool:
-	return lighting.get("motes", "") == "snow"
+	return str(lighting.get("motes", "")) in ["snow", "ashfall"]
 
 
 func _load_network(d: Dictionary) -> void:
@@ -157,7 +168,7 @@ func _load_gates(raw_gates: Variant) -> void:
 		if not _dist.has(node):
 			GameLog.error(TAG, "관문 '%s' 의 노드 '%s' 가 없거나 마법진까지 길이 이어지지 않음" % [id, node])
 			continue
-		gates[id] = { "name": str(g.get("name", id)), "common": bool(g.get("common", true)), "node": node }
+		gates[id] = { "name": str(g.get("name", id)), "common": bool(g.get("common", true)), "rift": bool(g.get("rift", false)), "node": node }
 
 
 ## 관문 → 마법진 경로 하나 (곡선 점 목록). 갈림목마다 마법진에 가까워지는 길 중에서 고르되, 그 길로 가면 남는 거리가 짧을수록 자주 고른다.
@@ -167,8 +178,9 @@ func route(gate_id: String, rng: RandomNumberGenerator) -> PackedVector2Array:
 
 ## 몬스터 한 마리가 실제로 걷는 줄: 경로를 옆으로 side(-1..1) × 그 구간의 걷는 반폭만큼 민다.
 ## 큰길은 넓게, 샛길은 좁게 — 그려진 흙길 밖(풀밭)으로 벗어나지 않는다.
-func march(gate_id: String, rng: RandomNumberGenerator, side: float) -> PackedVector2Array:
-	var walk := _walk(gate_id, rng)
+## main_road = 갈림목마다 가장 짧은 큰길로 (이야기 보스: 돌아가는 샛길은 두 배나 길어 5분 안에 닿지 못했다)
+func march(gate_id: String, rng: RandomNumberGenerator, side: float, main_road := false) -> PackedVector2Array:
+	var walk := _walk(gate_id, rng, main_road)
 	var src: PackedVector2Array = walk["points"]
 	var halves: PackedFloat32Array = walk["halves"]
 	var out := PackedVector2Array()
@@ -191,7 +203,7 @@ func road_open(edge: Dictionary) -> bool:
 	return road_phase == 0 or edge.phases.is_empty() or road_phase in edge.phases
 
 
-func _walk(gate_id: String, rng: RandomNumberGenerator) -> Dictionary:
+func _walk(gate_id: String, rng: RandomNumberGenerator, main_road := false) -> Dictionary:
 	var out := PackedVector2Array()
 	var halves := PackedFloat32Array()
 	if not gates.has(gate_id):
@@ -211,7 +223,7 @@ func _walk(gate_id: String, rng: RandomNumberGenerator) -> Dictionary:
 				weights.append(1.0 / (remaining * remaining))
 		if options.is_empty():
 			break
-		var link := options[_pick_weighted(weights, rng)]
+		var link := options[weights.find(weights.max()) if main_road else _pick_weighted(weights, rng)]
 		var pts: PackedVector2Array = edges[link["edge"]]["points"]
 		if link["reversed"]:
 			pts = pts.duplicate()
@@ -230,6 +242,8 @@ func _walk(gate_id: String, rng: RandomNumberGenerator) -> Dictionary:
 ## 큰길 표시: 관문마다 마법진까지 가장 짧은 길에 든 길 (tools/art/map_guide.py 의 main_roads 와 같은 규칙)
 func _mark_main_roads() -> void:
 	for id: String in gates:
+		if bool(gates[id]["rift"]):
+			continue
 		var cur: String = gates[id]["node"]
 		for step: int in nodes.size():
 			if cur == core_node or not _dist.has(cur):
@@ -400,10 +414,10 @@ func _raw_height(p: Vector2, river_dist := INF) -> float:
 	if river_dist < INF:
 		var d := river_dist
 		cut = RIVER_DEPTH * (1.0 - smoothstep(river_width() * 0.5 - 0.2, river_width() * 0.5 + BANK_SLOPE, d))
-	for c: Vector4 in circles("ponds"):
+	for c: Vector4 in _ponds:
 		var d := p.distance_to(Vector2(c.x, c.y))
 		cut = maxf(cut, POND_DEPTH * (1.0 - smoothstep(c.z - 0.2, c.z + BANK_SLOPE, d)))
-	for c: Vector4 in circles("fords"):
+	for c: Vector4 in _fords:
 		if p.distance_to(Vector2(c.x, c.y)) < c.z:
 			cut = minf(cut, FORD_DEPTH)
 	if cut > 0.0:
@@ -429,18 +443,22 @@ func _build_height_grid(extent: Vector2) -> void:
 				var c := _height_origin + Vector2(x, z) * HEIGHT_CELL
 				var k := z * _height_size.x + x
 				river_dist[k] = minf(river_dist[k], c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)))
-	_height_grid = PackedFloat32Array()
-	_height_grid.resize(count)
-	for z: int in _height_size.y:
-		for x: int in _height_size.x:
-			var k := z * _height_size.x + x
-			_height_grid[k] = _raw_height(_height_origin + Vector2(x, z) * HEIGHT_CELL, river_dist[k])
+	_height_grid = RowBands.floats(_height_size.y, _raw_rows.bind(river_dist))
 	if terrain.has("winter"):
 		PASS_TERRAIN.carve(terrain.winter.ridges, _height_grid, _height_origin, _height_size, HEIGHT_CELL)
 	_bake_terraces()
 	_bed_grid = _height_grid.duplicate()
 	_bridge_cache = _measure_bridges()
 	_bake_bridges()
+
+
+func _raw_rows(from: int, to: int, river_dist: PackedFloat32Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize((to - from) * _height_size.x)
+	for z: int in range(from, to):
+		for x: int in _height_size.x:
+			out[(z - from) * _height_size.x + x] = _raw_height(_height_origin + Vector2(x, z) * HEIGHT_CELL, river_dist[z * _height_size.x + x])
+	return out
 
 
 ## 평탄부는 지면과 보행에 공통으로 굽는다. 비탈 바깥은 기존 물길과 둑 높이를 유지한다.
@@ -510,6 +528,20 @@ func resolve(key: String, rng: RandomNumberGenerator) -> Array[String]:
 
 func gate_name(id: String) -> String:
 	return gates[id]["name"] if gates.has(id) else id
+
+
+## 관문 이름의 글자 키 (gate.<이것>.name)
+func gate_text(id: String) -> String:
+	return (gate_prefix if gate_prefix != "" else "pass_" if snowbound() else "") + id
+
+
+## 시공의 틈이 열리는 자리 (무한 모드 전장). 관문 석문은 서지 않는다
+func rift_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for id: String in gates:
+		if bool(gates[id]["rift"]):
+			ids.append(id)
+	return ids
 
 
 func gate_position(id: String) -> Vector2:

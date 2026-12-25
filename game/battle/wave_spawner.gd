@@ -10,6 +10,7 @@ var _pools: Dictionary = {}
 var _layout: MapLayout
 var _max_monsters := 200
 var _reserved_boss := ""
+var _stage_id := ""
 ## 동시 등장 상한으로 생략된 개체 수. 한 판 단위의 부하·밸런스 검증에 쓴다.
 var skipped_at_cap := 0
 var _hp_scale := 1.0
@@ -24,6 +25,8 @@ var _warn_sec := 4.0
 var _lane_spread := 0.9
 var _aggro_radius := 4.0
 var _rng := RandomNumberGenerator.new()
+## 태어난 몸에 덧입힐 것 (무한 모드: NightWatch). func(몬스터, 시간표 줄)
+var dresser := Callable()
 
 
 func setup(entries: Array, pools: Dictionary, layout: MapLayout, max_monsters: int, hp_scale: float, duration: float,
@@ -32,7 +35,7 @@ func setup(entries: Array, pools: Dictionary, layout: MapLayout, max_monsters: i
 	_layout = layout
 	_reserved_boss = ""
 	for entry: Dictionary in entries:
-		if GameDB.monsters.get(entry.monster,{}).get("is_boss",false):
+		if GameDB.monsters.get(GameDB.FROST.role_id(str(entry.monster)),{}).get("is_boss",false):
 			_reserved_boss = str(entry.monster)
 			break
 	_max_monsters = max_monsters
@@ -48,6 +51,7 @@ func setup(entries: Array, pools: Dictionary, layout: MapLayout, max_monsters: i
 
 ## 시간표를 더한다 (무한 모드가 고리마다 다음 고리를). 줄에 hp · rate 가 있으면 그 줄만 체력 · 빠르기 배수
 func append(entries: Array) -> void:
+	_entries = _entries.filter(func(e: Dictionary) -> bool: return not e["_done"])
 	for e: Dictionary in entries:
 		var copy: Dictionary = e.duplicate()
 		copy["_next"] = float(e["start"])
@@ -63,7 +67,8 @@ func pending_entries() -> int:
 
 
 ## 스테이지 난이도 (stages.csv hp_mul · rate_mul)
-func set_stage(hp_mul: float, rate_mul: float, pressure: Dictionary = {}) -> void:
+func set_stage(hp_mul: float, rate_mul: float, pressure: Dictionary = {}, stage_id := "") -> void:
+	_stage_id = stage_id
 	_hp_mul = maxf(0.1, hp_mul)
 	_rate_mul = maxf(0.2, rate_mul)
 	_opening_share = clampf(float(pressure.get("opening_share", 1.0)), 0.0, 1.0)
@@ -95,20 +100,19 @@ func update(elapsed: float) -> void:
 		var gates: Array = e["_gates"]
 		for i: int in int(e["count"]):
 			if not gates.is_empty():
-				_spawn_one(e["monster"], elapsed, gates[_rng.randi_range(0, gates.size() - 1)], float(e.get("hp", 1.0)))
+				call_one(e, elapsed, gates[_rng.randi_range(0, gates.size() - 1)])
 		if e.get("once", false):
 			e["_done"] = true
 		else:
 			e["_next"] += interval_at(e, float(e["_next"]))
 
 
-## 첫 추격대가 정예와 겹치는 전장만 초반 간격을 벌리고 시간표의 정상 간격으로 복귀한다.
+## ramp 가 1보다 작은 줄은 그 비율의 빠르기로 시작해 끝날 때 적힌 간격이 된다 (점점 몰려온다).
 func interval_at(entry: Dictionary, at: float) -> float:
 	var rate := _rate_mul * float(entry.get("rate", 1.0))
-	var intro := float(entry.get("intro_seconds", 0.0))
-	if intro > 0.0:
-		var t := smoothstep(0.0, intro, at - float(entry.start))
-		rate *= lerpf(float(entry.intro_rate), 1.0, t)
+	var ramp := float(entry.get("ramp", 1.0))
+	if ramp < 1.0:
+		rate *= lerpf(ramp, 1.0, smoothstep(float(entry.start), float(entry.end), at))
 	return float(entry.interval) / maxf(0.01, rate)
 
 
@@ -134,30 +138,51 @@ func _warn(e: Dictionary, elapsed: float) -> void:
 	var warnings: Array[Dictionary] = []
 	for id: String in ids:
 		var p := _layout.gate_position(id)
-		warnings.append({ "id": id, "name": _layout.gate_name(id), "text_id": "pass_" + id if _layout.snowbound() else id,
+		warnings.append({ "id": id, "name": _layout.gate_name(id), "text_id": _layout.gate_text(id),
 				"position": Vector3(p.x, _layout.height_at(p), p.y) })
 	Events.gate_warning.emit(warnings, maxf(0.0, float(e["start"]) - elapsed))
 
 
-func _spawn_one(monster_id: String, elapsed: float, gate_id: String, entry_hp: float = 1.0) -> void:
+## 관문에서 한 마리를 세운다 (시간표 · 틈의 문지기). entry = 시간표 한 줄 { monster, hp, main_road … }. 상한 · 길이 없으면 null
+func call_one(entry: Dictionary, elapsed: float, gate_id: String) -> Monster:
+	var monster_id := str(entry["monster"])
 	var leave_slot := not _reserved_boss.is_empty() and monster_id != _reserved_boss
 	if alive_count() >= _max_monsters - int(leave_slot):
 		skipped_at_cap += 1
 		GameLog.warn_once("cap", TAG, "동시 몬스터 상한(%d) 도달 — 일부 생성 생략" % _max_monsters)
-		return
+		return null
 	var pool: ObjectPool = _pools.get(monster_id)
 	if pool == null:
 		GameLog.warn_once("nopool:" + monster_id, TAG, "'%s' 풀 없음" % monster_id)
-		return
-	var path := _layout.march(gate_id, _rng, _rng.randf_range(-1.0, 1.0) * _lane_spread)
+		return null
+	var path := _layout.march(gate_id, _rng, _rng.randf_range(-1.0, 1.0) * _lane_spread, bool(entry.get("main_road", false)))
 	if path.is_empty():
-		return
+		return null
 	var m := pool.acquire() as Monster
 	if m == null:
-		return
+		return null
 	if monster_id == _reserved_boss:
 		_reserved_boss = ""
 	var start := path[0]
-	m.spawn(monster_id, GameDB.get_monster(monster_id), Vector3(start.x, _layout.height_at(start), start.y), spawn_health(monster_id, elapsed) * entry_hp,
+	m.spawn(monster_id, GameDB.keeper_def(monster_id) if entry.get("keeper", false) else GameDB.foe_def(_stage_id, monster_id),
+			Vector3(start.x, _layout.height_at(start), start.y), spawn_health(monster_id, elapsed) * float(entry.get("hp", 1.0)),
 			path, _aggro_radius, _layout)
+	if dresser.is_valid():
+		dresser.call(m, entry)
 	Events.gate_spawned.emit(gate_id)
+	return m
+
+
+## 쓰러진 자리에서 작은 조각을 세운다 (분열). 골드 없이 남은 길을 이어 걷는다
+func spawn_shard(from: Dictionary) -> Monster:
+	var id := str(from["id"])
+	var pool: ObjectPool = _pools.get(id)
+	var path: PackedVector2Array = from["path"]
+	if pool == null or path.is_empty() or alive_count() >= _max_monsters:
+		return null
+	var m := pool.acquire() as Monster
+	if m == null:
+		return null
+	var def := GameDB.shard_def(_stage_id, id)
+	m.spawn(id, def, Vector3(path[0].x, _layout.height_at(path[0]), path[0].y), float(from["hp"]) / maxf(1.0, float(def["max_hp"])), path, _aggro_radius, _layout)
+	return m

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duigtaol6i16m"
-path="res://.godot/imported/void_burst.png-302a829608ff31f1a10521e20247441a.ctex"
+path.bptc="res://.godot/imported/void_burst.png-302a829608ff31f1a10521e20247441a.bptc.ctex"
+path.astc="res://.godot/imported/void_burst.png-302a829608ff31f1a10521e20247441a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/void_burst.png"
-dest_files=["res://.godot/imported/void_burst.png-302a829608ff31f1a10521e20247441a.ctex"]
+dest_files=["res://.godot/imported/void_burst.png-302a829608ff31f1a10521e20247441a.bptc.ctex", "res://.godot/imported/void_burst.png-302a829608ff31f1a10521e20247441a.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

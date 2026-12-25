@@ -49,7 +49,7 @@
 		],
 		"sit": 55,
 		"center_x": 160.0,
-		"top": 352,
+		"top": 367,
 		"rune": 250,
 		"front": "body_fire_front.png"
 	},
@@ -64,7 +64,7 @@
 		],
 		"sit": 53,
 		"center_x": 175.0,
-		"top": 317,
+		"top": 333,
 		"rune": 232,
 		"front": "body_frost_front.png"
 	},
@@ -79,7 +79,7 @@
 		],
 		"sit": 52,
 		"center_x": 161.0,
-		"top": 321,
+		"top": 335,
 		"rune": 232,
 		"front": "body_storm_front.png"
 	},
@@ -415,7 +415,7 @@
 		"center_x": 177.5,
 		"rune": 138,
 		"front": "body_belfry_front.png",
-		"top": 325
+		"top": 349
 	},
 	"body_lion": {
 		"slot": "body",
@@ -430,7 +430,7 @@
 		"center_x": 165.5,
 		"rune": 138,
 		"front": "body_lion_front.png",
-		"top": 325
+		"top": 350
 	},
 	"body_coral": {
 		"slot": "body",
@@ -445,7 +445,7 @@
 		"center_x": 171,
 		"rune": 138,
 		"front": "body_coral_front.png",
-		"top": 325
+		"top": 346
 	},
 	"body_moon": {
 		"slot": "body",
@@ -460,7 +460,7 @@
 		"center_x": 159,
 		"rune": 138,
 		"front": "body_moon_front.png",
-		"top": 325
+		"top": 348
 	},
 	"body_elder": {
 		"slot": "body",
@@ -475,7 +475,7 @@
 		"center_x": 170.5,
 		"rune": 138,
 		"front": "body_elder_front.png",
-		"top": 325
+		"top": 349
 	},
 	"body_scarab": {
 		"slot": "body",
@@ -490,7 +490,7 @@
 		"center_x": 161,
 		"rune": 138,
 		"front": "body_scarab_front.png",
-		"top": 325
+		"top": 349
 	},
 	"body_clock": {
 		"slot": "body",
@@ -505,7 +505,7 @@
 		"center_x": 163.5,
 		"rune": 138,
 		"front": "body_clock_front.png",
-		"top": 325
+		"top": 353
 	},
 	"body_amber": {
 		"slot": "body",
@@ -520,7 +520,7 @@
 		"center_x": 170.5,
 		"rune": 138,
 		"front": "body_amber_front.png",
-		"top": 325
+		"top": 348
 	},
 	"body_briar": {
 		"slot": "body",
@@ -535,7 +535,7 @@
 		"center_x": 165,
 		"rune": 138,
 		"front": "body_briar_front.png",
-		"top": 325
+		"top": 349
 	},
 	"body_orbit": {
 		"slot": "body",
@@ -550,7 +550,7 @@
 		"center_x": 178,
 		"rune": 138,
 		"front": "body_orbit_front.png",
-		"top": 325
+		"top": 357
 	},
 	"rune_wing": {
 		"slot": "rune",

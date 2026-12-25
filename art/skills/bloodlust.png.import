@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtx47lqbxj1mq"
-path="res://.godot/imported/bloodlust.png-f1cf90d06567959f464d9194d82b6960.ctex"
+path.bptc="res://.godot/imported/bloodlust.png-f1cf90d06567959f464d9194d82b6960.bptc.ctex"
+path.astc="res://.godot/imported/bloodlust.png-f1cf90d06567959f464d9194d82b6960.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/bloodlust.png"
-dest_files=["res://.godot/imported/bloodlust.png-f1cf90d06567959f464d9194d82b6960.ctex"]
+dest_files=["res://.godot/imported/bloodlust.png-f1cf90d06567959f464d9194d82b6960.bptc.ctex", "res://.godot/imported/bloodlust.png-f1cf90d06567959f464d9194d82b6960.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

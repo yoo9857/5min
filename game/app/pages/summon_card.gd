@@ -5,6 +5,12 @@ const Trim := preload("res://game/ui/side_trim.gd")
 const DISC := preload("res://art/gacha/circle_outer.png")
 const SkinArt := preload("res://game/app/pages/summon_skin.gd")
 const BEAM := preload("res://art/gacha/rays_stage.png")
+const BACK_RIM := preload("res://art/gacha/card_rim.png")
+const BACK_RIM_PAD := 48.0
+const BACK_CORNER := 0.2
+const BACK_DISC := 0.23
+## 앞면 틀의 빛 (9분할, 1 단위 = 2 점: 여백 18 · 모서리 16 단위, tools/art/bake_summon.py)
+const FACE_RIM := preload("res://art/gacha/face_rim.png")
 const INK := Color("070b1c")
 const PEARL := Color("fff6ce")
 const MARKS := preload("res://art/gacha/card_marks.svg")
@@ -42,6 +48,9 @@ class Inscription:
 
 
 static var _print: ShaderMaterial
+static var _add: CanvasItemMaterial
+static var _rim: StyleBoxTexture
+var _light := Control.new()
 var _icon := Sprite2D.new()
 var _mount := preload("res://game/app/pages/summon_relics.gd").new()
 var _ink := Control.new()
@@ -127,15 +136,21 @@ static func _split_title(font: Font, title: String) -> PackedStringArray:
 	return PackedStringArray([title.left(split), title.substr(split + 1)])
 
 
-## 긴 화면에서 뒷면 가운데 별을 원형으로 유지하고 위아래 천의 길이만 늘린다.
-static func back(c: Control, box: Rect2, tex: Texture2D) -> void:
-	var extent := tex.get_size()
-	var mid := box.size.x * extent.y / extent.x * 0.62
-	var pad := (box.size.y - mid) * 0.5
-	var edge := extent.y * 0.19
-	c.draw_texture_rect_region(tex, Rect2(box.position, Vector2(box.size.x, pad)), Rect2(0, 0, extent.x, edge))
-	c.draw_texture_rect_region(tex, Rect2(box.position.x, -mid * 0.5, box.size.x, mid), Rect2(0, edge, extent.x, extent.y - edge * 2))
-	c.draw_texture_rect_region(tex, Rect2(box.position.x, mid * 0.5, box.size.x, pad), Rect2(0, extent.y - edge, extent.x, edge))
+## 뒷면은 모서리 장식과 가운데 별을 제 비율로 두고 그 사이의 곧은 띠만 늘린다 (gacha_foil.gdshader 와 같은 자리).
+## margin = 카드 바깥으로 더 있는 여백(그림의 점): 외곽을 따라가는 빛(BACK_RIM)도 같은 방법으로 늘려 어긋나지 않는다
+static func back(c: Control, box: Rect2, tex: Texture2D, margin := 0.0, tone := Color.WHITE) -> void:
+	var full := tex.get_size()
+	var tall := full.y - margin * 2.0
+	var unit := box.size.x / (full.x - margin * 2.0)
+	var half := box.size.y * 0.5
+	var corner := half - tall * BACK_CORNER * unit
+	var disc := tall * BACK_DISC * unit
+	var from: Array[float] = [0.0, margin + tall * BACK_CORNER, margin + tall * (0.5 - BACK_DISC), margin + tall * (0.5 + BACK_DISC), full.y - margin - tall * BACK_CORNER, full.y]
+	var to: Array[float] = [-half - margin * unit, -corner, -disc, disc, corner, half + margin * unit]
+	var left := box.position.x - margin * unit
+	var middle := box.get_center().y
+	for i: int in 5:
+		c.draw_texture_rect_region(tex, Rect2(left, middle + to[i], full.x * unit, to[i + 1] - to[i]), Rect2(0.0, from[i], full.x, from[i + 1] - from[i]), tone)
 
 
 func _init() -> void:
@@ -146,10 +161,21 @@ func _init() -> void:
 	if _print == null:
 		_print = ShaderMaterial.new()
 		_print.shader = preload("res://game/app/pages/summon_item.gdshader")
+		_add = CanvasItemMaterial.new()
+		_add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_rim = StyleBoxTexture.new()
+		_rim.texture = FACE_RIM
+		_rim.set_texture_margin_all(68.0)
+		_rim.set_expand_margin_all(36.0)
+	_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_light.material = _add
+	_light.draw.connect(_draw_light)
+	_light.hide()
 	_icon.material = _print
 	add_child(_icon)
 	add_child(_mount)
 	add_child(_ink)
+	add_child(_light)
 	hide()
 
 
@@ -170,6 +196,7 @@ func bind(got: Dictionary, extent: Vector2, divider: float, solo: bool, font: Fo
 	_owned = int(_got.get("count", 1))
 	_set_marks()
 	_ink.queue_redraw()
+	_light.queue_redraw()
 	queue_redraw()
 
 
@@ -178,6 +205,18 @@ func present(at: Vector2, stretch: Vector2, include_art: bool) -> void:
 	scale = stretch
 	_icon.visible = include_art
 	show()
+
+
+## 틀을 따라 도는 빛의 세기. 카드에 붙어 있어 튀어 오를 때도 외곽과 어긋나지 않는다
+func gleam(power: float) -> void:
+	_light.visible = power > 0.01
+	_light.modulate = Color(RIMS[str(_got.rarity)][1].lightened(0.3), power)
+
+
+func _draw_light() -> void:
+	var unit := (1.88 if _solo else 1.0) * 0.5
+	_light.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
+	_light.draw_style_box(_rim, Rect2(_slot.position / unit, _slot.size / unit))
 
 
 func _draw() -> void:
@@ -193,8 +232,7 @@ func _draw() -> void:
 	var r := _slot
 	var inner := r.grow(-5.6 * k)
 	var a := inner.position
-	var shadow := Rect2(r.position + Vector2(0, 2.5) * k, r.size)
-	Trim.band(self, shadow, 8 * k, Color(INK, 0.84), Color(INK, 0.96))
+	Trim._shadow(self, r.grow(-3.0 * k), roundi(6 * k), roundi(9 * k), 0.34)
 	Trim.band(self, r.grow(-2.5 * k), 9 * k, INK, fill)
 	var center := Vector2(0, lerpf(a.y, _line, 0.54))
 	var w := inner.size.x

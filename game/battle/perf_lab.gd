@@ -211,7 +211,7 @@ func _ground_steps(groups: Dictionary) -> Array[Dictionary]:
 	var original := GroundMesh.shader(PackedStringArray())
 	var edits := {
 		"ground: scene light off": [["ALBEDO = c * scene_light(n, normalize(CAMERA_POSITION_WORLD - world_pos));", "ALBEDO = c;"]],
-		"ground: notile one sample": [["vec3 cb = textureGrad(s, uv + offb, gx, gy).rgb;", "vec3 cb = ca;"]],
+		"ground: notile one sample": [["vec3 cb = LINEAR4(textureGrad(s, uv + offb, gx, gy)).rgb;", "vec3 cb = ca;"]],
 		"ground: no decals": [["if (has_decals) {", "if (false) {"]],
 		"ground: no stamps": [["uniform int stamp_count = 0;", "const int stamp_count = 0;"]],
 		"ground: no noise": [["float noise(vec2 p) {", "float noise(vec2 p) {\n\treturn 0.5;"]],

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // beat = seconds, broken seals, pulse, incoming breath. All stop with the raid.
 uniform vec4 beat;
@@ -73,7 +74,7 @@ void fragment() {
 			socket.y = 0.823 + (uv.y-0.787)*1.10;
 		}
 		vec2 cut = (socket-vec2(0.485,0.257))/vec2(0.173,0.251);
-		vec4 base = texture(atlas,shrine.xy+clamp(socket,vec2(0.002),vec2(0.997))*shrine.zw,-0.64);
+		vec4 base = LINEAR4(texture(atlas,shrine.xy+clamp(socket,vec2(0.002),vec2(0.997))*shrine.zw,-0.64));
 		float metal = step(0.43,base.a)*step(0.0,socket.y)*step(1.0,abs(cut.x)+abs(cut.y));
 		float edge_dist = abs(uv.x-pivot.x);
 		float width = uv.y < 0.787 ? 0.252 + 0.036*sin(33.0*(uv.y-0.656)) : 0.30 + 0.055*smoothstep(0.787,0.89,uv.y);
@@ -116,7 +117,7 @@ void fragment() {
 		} else if (edge < 1.0 && abs(q.y) < 1.0) {
 			u = clamp(u,0.0,1.0);
 			vec2 mineral_uv = vec2(0.482,0.267)+vec2((u-0.5)*0.265*half_width,q.y*0.218);
-			vec3 pigment = texture(atlas,shrine.xy+mineral_uv*shrine.zw,-0.63).rgb;
+			vec3 pigment = LINEAR4(texture(atlas,shrine.xy+mineral_uv*shrine.zw,-0.63)).rgb;
 			float shine = max(0.0,cos(normal+0.64));
 			float ridge = 1.0-smoothstep(0.0,0.135,min(u,1.0-u));
 			float flare = pow(shine,24.0)*(1.0-smoothstep(0.01,0.21,abs(q.y+0.38-u*0.36)));
@@ -131,7 +132,7 @@ void fragment() {
 	} else if (kind == 1) {
 		float r = length(UV-0.5);
 		if (r > 0.5 || r < 0.34) { discard; }
-		vec4 src = texture(atlas,seal.xy + UV * seal.zw,-0.45);
+		vec4 src = LINEAR4(texture(atlas,seal.xy + UV * seal.zw,-0.45));
 		if (src.a < 0.42) { discard; }
 		float enamel = smoothstep(0.001,0.018,src.g-src.r);
 		paint = mix(src.rgb * vec3(0.74,0.62,0.71), gem * src.g * (0.52 + 0.85*power), enamel);
@@ -144,4 +145,5 @@ void fragment() {
 	float d = length(at.xz-seat.xz);
 	float wave = max(0.,1. - abs(d - 12. * (1.-beat.z)) * 0.56);
 	ALBEDO = paint + vec3(1.,0.54,0.16) * wave * beat.z * (kind == 0 ? 0.072 : 0.53);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

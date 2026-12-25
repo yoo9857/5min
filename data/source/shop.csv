@@ -5,9 +5,9 @@ id,order,kind,pay,price,coins,gems,bonus,perks,items,tickets,once,color,badge
 # coins · gems: 주는 양. bonus: 덤으로 더 주는 보석(재화 카드에 +보너스로 따로 보임). perks: 평생 혜택 ; 구분 (no_ads 광고 제거 · speed_x2 전투 2배속)
 # items: 함께 주는 뽑기 물건 pool:id ; 구분 (gacha.csv 에 있는 것). once: 한 번만. badge: 카드 모서리 띠 (texts.csv shop.badge.<badge>)
 # tickets: 뽑기권 pool:장수 ; 구분 (pool = character · weapon · part). 뽑기권이 있으면 그 종류 뽑기에 재화 대신 먼저 쓴다 (Gacha.pull)
-vip,1,vip,krw,19000,0,0,0,no_ads;speed_x2,,,true,#ffc24a,best
-starter,2,package,krw,5500,30000,300,0,,weapon:obsidian_greatsword,,true,#5fd0ff,first
-all_in_one,3,package,krw,33000,150000,2000,0,no_ads;speed_x2,character:paladin;weapon:dawn_saber;part:rune_crit,,true,#ff6a8a,value
+vip,1,vip,krw,14900,0,0,0,no_ads;speed_x2,,,true,#ffc24a,best
+starter,2,package,krw,3900,30000,300,0,,weapon:obsidian_greatsword,,true,#5fd0ff,first
+all_in_one,3,package,krw,19900,150000,2000,0,,character:paladin;weapon:dawn_saber;part:rune_crit,,true,#ff6a8a,value
 gems_60,10,currency,krw,1200,0,60,0,,,,false,#d58cff,
 gems_300,11,currency,krw,5900,0,300,30,,,,false,#d58cff,
 gems_650,12,currency,krw,11900,0,650,100,,,,false,#d58cff,popular
@@ -17,9 +17,8 @@ gems_6500,15,currency,krw,99000,0,6500,2000,,,,false,#d58cff,value
 coins_10k,20,currency,gems,50,10000,0,0,,,,false,#ffc24a,
 coins_55k,21,currency,gems,250,55000,0,0,,,,false,#ffc24a,
 coins_120k,22,currency,gems,500,120000,0,0,,,,false,#ffc24a,popular
-hero_bundle,30,special,krw,14900,0,0,0,,character:knight;character:lancer;character:priest;character:druid,,true,#7fd0ff,bundle
+hero_bundle,30,special,krw,4900,0,0,0,,character:knight;character:lancer;character:priest;character:druid,,true,#7fd0ff,bundle
 hero_tickets,31,special,krw,9900,0,0,0,,,character:10,false,#ffb347,popular
-weapon_tickets,32,special,krw,9900,0,0,0,,,weapon:10,false,#c58cff,
-part_tickets,33,special,krw,6900,0,0,0,,,part:10,false,#7fe08a,
+weapon_tickets,32,special,krw,7900,0,0,0,,,weapon:10,false,#c58cff,
 gold_chest,34,special,krw,4900,200000,0,0,,,,false,#ffd84a,
 ruby_chest,35,special,krw,19900,50000,1200,300,,,,false,#ff5a6a,value

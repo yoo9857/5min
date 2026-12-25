@@ -1,6 +1,7 @@
 ## 게임에 넣은 아틀라스와 보행 순서를 그대로 펼쳐 발과 날개의 대칭을 비교한다.
 extends SceneTree
 
+const CELLS := preload("res://tools/art/sheet_cells.gd")
 const ART := "res://art/sprites/frost/"
 const OUT := "res://evidence/chapter2/foes/"
 
@@ -19,8 +20,7 @@ func _initialize() -> void:
 			var frames: Array = data.anims["walk_"+view].frames
 			for i: int in 6:
 				var id := int(frames[i])
-				var rect := Rect2i(Vector2i(id%4,id/4)*size,size)
-				var frame := page.get_region(rect)
+				var frame := CELLS.cell(page,data.atlas,id)
 				var scale := minf(223.0/size.x,198.0/size.y)
 				frame.resize(roundi(size.x*scale),roundi(size.y*scale),Image.INTERPOLATE_LANCZOS)
 				var cell := Vector2i(i*240,row*210)

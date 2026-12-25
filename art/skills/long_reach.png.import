@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clv835f6o7u4i"
-path="res://.godot/imported/long_reach.png-2c19b2b17e4d20d25efb9defa8064a55.ctex"
+path.bptc="res://.godot/imported/long_reach.png-2c19b2b17e4d20d25efb9defa8064a55.bptc.ctex"
+path.astc="res://.godot/imported/long_reach.png-2c19b2b17e4d20d25efb9defa8064a55.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/long_reach.png"
-dest_files=["res://.godot/imported/long_reach.png-2c19b2b17e4d20d25efb9defa8064a55.ctex"]
+dest_files=["res://.godot/imported/long_reach.png-2c19b2b17e4d20d25efb9defa8064a55.bptc.ctex", "res://.godot/imported/long_reach.png-2c19b2b17e4d20d25efb9defa8064a55.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

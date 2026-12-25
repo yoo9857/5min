@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0wmtvvxefdxn"
-path="res://.godot/imported/rays_wide.png-07dce802d6f20d0f535216a3cd111dca.ctex"
+path.bptc="res://.godot/imported/rays_wide.png-07dce802d6f20d0f535216a3cd111dca.bptc.ctex"
+path.astc="res://.godot/imported/rays_wide.png-07dce802d6f20d0f535216a3cd111dca.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/gacha/rays_wide.png"
-dest_files=["res://.godot/imported/rays_wide.png-07dce802d6f20d0f535216a3cd111dca.ctex"]
+dest_files=["res://.godot/imported/rays_wide.png-07dce802d6f20d0f535216a3cd111dca.bptc.ctex", "res://.godot/imported/rays_wide.png-07dce802d6f20d0f535216a3cd111dca.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

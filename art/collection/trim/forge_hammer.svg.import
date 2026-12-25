@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btvg4q5tpf2hn"
-path="res://.godot/imported/forge_hammer.svg-734677f868e0ca45cd2a61b41bbc4def.ctex"
+path.bptc="res://.godot/imported/forge_hammer.svg-734677f868e0ca45cd2a61b41bbc4def.bptc.ctex"
+path.astc="res://.godot/imported/forge_hammer.svg-734677f868e0ca45cd2a61b41bbc4def.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/trim/forge_hammer.svg"
-dest_files=["res://.godot/imported/forge_hammer.svg-734677f868e0ca45cd2a61b41bbc4def.ctex"]
+dest_files=["res://.godot/imported/forge_hammer.svg-734677f868e0ca45cd2a61b41bbc4def.bptc.ctex", "res://.godot/imported/forge_hammer.svg-734677f868e0ca45cd2a61b41bbc4def.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

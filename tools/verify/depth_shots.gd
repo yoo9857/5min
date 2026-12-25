@@ -42,7 +42,7 @@ func _run() -> void:
 		var a: Vector3 = trees[0]
 		var b: Vector3 = trees[1]
 		_place(hero, battle._layout, Vector2(a.x, a.z - BEHIND_TREE))
-		battle._spawner._spawn_one("goblin", 0.0, str(GameDB.map_layout.common_gate_ids()[0]))
+		battle._spawner.call_one({ "monster": "goblin" }, 0.0, str(GameDB.map_layout.common_gate_ids()[0]))
 		var goblin := get_tree().get_nodes_in_group("monsters").back() as Monster
 		goblin.set_physics_process(false)
 		goblin.global_position = Vector3(b.x, battle._layout.height_at(Vector2(b.x, b.z - BEHIND_TREE)), b.z - BEHIND_TREE)

@@ -1,0 +1,4 @@
+id,name,core,tone,rim,reach
+# 용사 등의 빛 날개 (game/progression/hero_wings.gd). 능력치는 없다. 그림 없이 셰이더로 그리므로 새 날개는 한 줄이면 된다
+# core: 결 한가운데의 뜨거운 빛 / tone: 빛의 몸통 색 / rim: 가장자리 · 끝 색. reach: 크기 (1 = 황금 날개)
+golden_wings,황금 날개,#FFF6CF,#FFC53A,#E8791A,1.12

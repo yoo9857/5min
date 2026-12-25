@@ -108,4 +108,9 @@ static func prepare(battle: Battle) -> void:
 	battle._fx.rehearse(aim, first, skills[0] if not skills.is_empty() else "")
 	for i: int in range(1, skills.size()):
 		battle._fx.rehearse(aim, first, skills[i])
-	battle._players[0].rehearse_shot(aim)
+	var hero: Player = battle._players[0]
+	hero.rehearse_shot(aim)
+	if hero._sprite != null and hero._sprite.swings_whole():
+		var double := HeroRig.create(hero.class_id, "", 1.0)
+		stage.place(double, battle._world, Vector3(1.0, 0.0, 0.0))
+		double.attack(0.12, Vector2.RIGHT)

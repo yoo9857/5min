@@ -8,6 +8,8 @@ class_name GroundMesh
 extends RefCounted
 
 const SHADER_PATH := "res://game/battle/ground.gdshader"
+const RowBands := preload("res://core/row_bands.gd")
+const Background := preload("res://core/background.gd")
 const CHUNK := 12.0
 ## ground.gdshader 가 언덕 바위를 그리는 높이 (world_pos.y > 이 값) — 조각의 가장 높은 꼭짓점이 이 아래면 그 부분을 뺀다
 const HILL_FROM_Y := 0.5
@@ -15,6 +17,7 @@ const HILL_FROM_Y := 0.5
 const SINK := 0.05
 const NO_HILLS := "#define GROUND_NO_HILLS"
 const NO_STAMPS := "#define GROUND_NO_STAMPS"
+const LITE := "#define GROUND_LITE"
 
 static var _shaders: Dictionary = {}
 
@@ -30,7 +33,7 @@ var deferred := false
 
 func assemble() -> void:
 	if deferred and not _chunks.is_empty():
-		_worker = WorkerThreadPool.add_task(_write_chunks,false,"Ground vertices")
+		_worker = Background.run(_write_chunks,"Ground vertices")
 
 
 func _write_chunks() -> void:
@@ -70,17 +73,22 @@ func sample_field() -> void:
 func sample(rect: Rect2, cell: float) -> void:
 	var nx := maxi(1, int(ceil(rect.size.x / cell)))
 	var nz := maxi(1, int(ceil(rect.size.y / cell)))
-	var heights := PackedFloat32Array()
-	heights.resize((nx + 1) * (nz + 1))
-	for iz: int in nz + 1:
-		for ix: int in nx + 1:
-			heights[iz * (nx + 1) + ix] = _layout.ground_height_at(_point(rect, nx, nz, ix, iz)) - SINK
-	var normals := _normals(rect, nx, nz, heights)
+	var heights := RowBands.floats(nz + 1, _height_rows.bind(rect, nx, nz))
+	var normals := RowBands.vectors(nz + 1, _normal_rows.bind(rect, nx, nz, heights))
 	_samples[rect] = {
 		"cell":cell, "nx":nx, "nz":nz, "heights":heights, "normals":normals,
 		"road":MapLayout.PASS_TERRAIN.road_uv(_layout,rect,nx,nz),
 		"junction":MapLayout.PASS_TERRAIN.junction_uv(_layout,rect,nx,nz)
 	}
+
+
+func _height_rows(from: int, to: int, rect: Rect2, nx: int, nz: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize((to - from) * (nx + 1))
+	for iz: int in range(from, to):
+		for ix: int in nx + 1:
+			out[(iz - from) * (nx + 1) + ix] = _layout.ground_height_at(_point(rect, nx, nz, ix, iz)) - SINK
+	return out
 
 
 func add(rect: Rect2, mat: ShaderMaterial, cell: float) -> void:
@@ -105,7 +113,7 @@ func finish(parent: Node3D) -> void:
 
 func commit_one(parent: Node3D) -> bool:
 	if _worker>=0:
-		WorkerThreadPool.wait_for_task_completion(_worker)
+		Background.join(_worker)
 		_worker = -1
 	_chunks.clear()
 	if _parts.is_empty():
@@ -121,11 +129,13 @@ func commit_one(parent: Node3D) -> bool:
 
 
 ## 격자 꼭짓점마다 법선: 한 판을 칸마다 삼각형 둘(a b c · b d c)로 풀어 generate_normals 에 맡긴다 (인덱스 없이 넣으면 순서가
-## 그대로 남아 칸 q 의 a = 6q, b = 6q+1, c = 6q+2, d = 6q+4 번째). 예전에 한 판 메시로 만들던 법선과 같다
-func _normals(rect: Rect2, nx: int, nz: int, heights: PackedFloat32Array) -> PackedVector3Array:
+## 그대로 남아 칸 q 의 a = 6q, b = 6q+1, c = 6q+2, d = 6q+4 번째). 예전에 한 판 메시로 만들던 법선과 같다.
+## 줄 묶음마다 위아래로 맞닿은 칸까지 넣어 푼다 → 묶음 경계의 법선도 한 번에 푼 것과 같다
+static func _normal_rows(from: int, to: int, rect: Rect2, nx: int, nz: int, heights: PackedFloat32Array) -> PackedVector3Array:
+	var first := maxi(0, mini(from, nz - 1) - 1)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for iz: int in nz:
+	for iz: int in range(first, mini(nz, to)):
 		for ix: int in nx:
 			var a := _vertex(rect, nx, nz, heights, ix, iz)
 			var b := _vertex(rect, nx, nz, heights, ix + 1, iz)
@@ -136,12 +146,12 @@ func _normals(rect: Rect2, nx: int, nz: int, heights: PackedFloat32Array) -> Pac
 	st.generate_normals()
 	var flat: PackedVector3Array = st.commit_to_arrays()[Mesh.ARRAY_NORMAL]
 	var out := PackedVector3Array()
-	out.resize((nx + 1) * (nz + 1))
-	for iz: int in nz + 1:
+	out.resize((to - from) * (nx + 1))
+	for iz: int in range(from, to):
 		for ix: int in nx + 1:
 			var qx := mini(ix, nx - 1)
 			var qz := mini(iz, nz - 1)
-			out[iz * (nx + 1) + ix] = flat[6 * (qz * nx + qx) + [0, 1, 2, 4][(ix - qx) + 2 * (iz - qz)]]
+			out[(iz - from) * (nx + 1) + ix] = flat[6 * ((qz - first) * nx + qx) + [0, 1, 2, 4][(ix - qx) + 2 * (iz - qz)]]
 	return out
 
 
@@ -231,12 +241,25 @@ func _variant(mat: ShaderMaterial, hills: bool, stamps: bool) -> ShaderMaterial:
 			lines.append(NO_HILLS)
 		if not stamps:
 			lines.append(NO_STAMPS)
+		if RenderScale.light:
+			lines.append(LITE)
 		var copy := mat.duplicate() as ShaderMaterial
 		copy.shader = shader(lines)
+		copy.set_meta(&"defines", lines)
 		if _layout.terrain.has("winter"):
 			copy.set_shader_parameter("pass_style",MapLayout.PASS_TERRAIN.material_index(_layout.terrain))
 		_variants[key] = copy
 	return _variants[key]
+
+
+## 전투 도중 느린 기기로 드러났을 때 (RenderScale.lightened): 이미 깔린 바닥도 가벼운 사본으로. 재질 값은 그대로 이어진다
+func lighten() -> void:
+	for copy: ShaderMaterial in _variants.values():
+		var lines: PackedStringArray = copy.get_meta(&"defines")
+		if not lines.has(LITE):
+			lines.append(LITE)
+			copy.set_meta(&"defines", lines)
+			copy.shader = shader(lines)
 
 
 ## defines 를 shader_type 줄 다음에 넣은 바닥 셰이더. 같은 조합은 한 번만 만들어 전투가 바뀌어도 다시 쓴다

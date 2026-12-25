@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled, depth_draw_never;
+#include "res://core/screen_color.gdshaderinc"
 uniform sampler2D lattice : filter_linear, repeat_enable;
 uniform vec3 state;
 varying float life;
@@ -21,7 +22,10 @@ void vertex() {
 		life = 0.88+0.12*sin(3.6*state.x+VERTEX.z*3.2)+0.26*state.y;
 		VERTEX += mat3(INV_VIEW_MATRIX)*vec3(UV2,0.14);
 	} else {
-		VERTEX += INV_VIEW_MATRIX[0].xyz * UV2.x + vec3(0.0,UV2.y,0.0);
+		// 먼 연기는 바위 판(raid_crags)과 같은 기울기로 눕힌다: 똑바로 세우면 누운 바위 판을 가로질러 만나는 선이 네모나게 잘려 보인다
+		float lift = smoothstep(10.0,14.0,max(abs(VERTEX.x), VERTEX.z));
+		vec3 lean = normalize(mix(vec3(0.0,1.0,0.0), INV_VIEW_MATRIX[1].xyz, (0.16 + lift * 0.54) * (1.0 - COLOR.g)));
+		VERTEX += INV_VIEW_MATRIX[0].xyz * UV2.x + lean * UV2.y;
 	}
 }
 
@@ -61,4 +65,5 @@ void fragment() {
 		ALBEDO += burn * vec3(3.6,1.20,0.07);
 		ALPHA = mask * min(1.0, burn + smoothstep(0.29,0.64,smoke) * mix(0.81,0.55,close)) * smoothstep(0.,0.09,y);
 	}
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

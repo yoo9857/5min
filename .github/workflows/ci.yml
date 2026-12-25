@@ -28,9 +28,6 @@ jobs:
       - name: 프로젝트 임포트
         run: timeout 300 ./godot --headless --path . --import || true
 
-      - name: 스크립트 엄격 컴파일 검사
-        run: bash tools/check_scripts.sh ./godot
-
       - name: 데이터 빌드 (CSV → JSON)
         run: ./godot --headless --path . --script res://tools/build_data.gd
 
@@ -39,9 +36,6 @@ jobs:
           git diff --exit-code data/generated/ || \
             (echo "::error::data/generated 가 최신이 아닙니다. 로컬에서 데이터 빌드 후 커밋하세요." && exit 1)
 
-      - name: 테스트
-        run: timeout 300 ./godot --headless --path . res://tests/test_runner.tscn
-
       - name: Node 준비 (게임 서버)
         uses: actions/setup-node@v4
         with:
@@ -49,12 +43,26 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
 
-      - name: 게임 서버 설치 · 타입 검사 · 테스트 (메모리 PostgreSQL)
+      - name: 게임 서버 설치 · 타입 검사
         working-directory: server
         run: |
           npm ci
           npm run typecheck
-          npm test
+
+      - name: 시험 전부 (컴파일 · 게임 영역 · 서버)
+        run: timeout 1200 python3 tools/test.py all --godot ./godot
+
+      - name: 배포 구성 (이미지 · compose · Caddyfile 이 진짜 도커에서 읽히나)
+        run: |
+          docker build -q -f server/Dockerfile --build-arg RELEASE=ci -t 5min-api:ci .
+          cd server/deploy && cp .env.example .env && BLUE_TAG=ci docker compose --profile api config -q
+          docker run --rm -e DOMAIN=api.example.com -e WEB_DOMAIN=example.com -v "$PWD/caddy:/etc/caddy:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          rm .env
+
+      - name: 무중단 배포 예행연습 (진짜 PostgreSQL · Caddy, 손님이 요청하는 동안 바꿔 끼운다)
+        run: |
+          docker create --name caddy-bin caddy:2 && docker cp caddy-bin:/usr/bin/caddy ./caddy-bin && docker rm caddy-bin
+          cd server && timeout 180 node scripts/rehearse.ts --caddy "$PWD/../caddy-bin" --pg "$(ls -d /usr/lib/postgresql/*/bin | tail -1)"
 
       - name: 게임 ↔ 서버 끝까지 검사
         run: timeout 300 python3 tools/verify/server_e2e.py --godot ./godot

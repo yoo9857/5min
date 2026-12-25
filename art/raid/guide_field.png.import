@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dw3ynhuywvdww"
-path="res://.godot/imported/guide_field.png-c82f64f1ca29675c42e584f59f7a9f9f.ctex"
+path.bptc="res://.godot/imported/guide_field.png-c82f64f1ca29675c42e584f59f7a9f9f.bptc.ctex"
+path.astc="res://.godot/imported/guide_field.png-c82f64f1ca29675c42e584f59f7a9f9f.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/raid/guide_field.png"
-dest_files=["res://.godot/imported/guide_field.png-c82f64f1ca29675c42e584f59f7a9f9f.ctex"]
+dest_files=["res://.godot/imported/guide_field.png-c82f64f1ca29675c42e584f59f7a9f9f.bptc.ctex", "res://.godot/imported/guide_field.png-c82f64f1ca29675c42e584f59f7a9f9f.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.94
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

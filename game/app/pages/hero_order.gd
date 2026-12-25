@@ -5,12 +5,16 @@ signal chosen(key: String)
 
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const Choice := preload("res://game/app/pages/collection_choice.gd")
+const Slip := preload("res://game/app/pages/collection_slip.gd")
 const KEYS := ["collection.by_active", "weapon.by_rarity", "weapon.by_level", "weapon.by_name", "weapon.by_attack", "collection.by_hp"]
 
 var button := Choice.new()
 var key: String = KEYS[0]
 var options := GridContainer.new()
+## 가로 화면의 목록: 책에 끼운 종이 쪽지
+var slip := Slip.new()
 var _panel := ShopSkin.panel(Color("121a32"), ShopSkin.GOLD, 14, 2)
+var _shade := ColorRect.new()
 
 
 func _init() -> void:
@@ -20,10 +24,10 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var shade := ColorRect.new()
-	shade.color = Color("070b1d87")
-	shade.gui_input.connect(_outside)
-	ShopSkin.place(self, shade, 0, 0, 0, 0)
+	_shade.gui_input.connect(_outside)
+	ShopSkin.place(self, _shade, 0, 0, 0, 0)
+	add_child(slip)
+	slip.chosen.connect(select)
 	add_child(_panel)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	options.columns = 2
@@ -44,10 +48,17 @@ func _outside(event: InputEvent) -> void:
 
 
 func open() -> void:
+	_panel.visible = not button.paper
+	_shade.color = Color("2b140830") if button.paper else Color("070b1d87")
+	if button.paper:
+		show()
+		set_process_input(true)
+		slip.offer(KEYS, key, get_global_transform().affine_inverse() * button.get_global_rect(), size.y - Slip.Album.BOTTOM)
+		return
 	for i: int in KEYS.size():
 		var item: LobbyButton = options.get_child(i)
 		item.display(LobbyButton.Face.DEPLOY if KEYS[i] == key else LobbyButton.Face.LOCKED, T.t(KEYS[i]))
-	var at := button.global_position - global_position
+	var at := get_global_transform().affine_inverse() * button.global_position
 	_panel.size = options.get_combined_minimum_size() + Vector2(20, 20)
 	_panel.position.x = at.x + button.size.x - _panel.size.x
 	_panel.position.y = at.y - _panel.size.y - 5 if at.y + button.size.y + _panel.size.y > size.y else at.y + button.size.y + 5
@@ -57,6 +68,7 @@ func open() -> void:
 
 func close() -> void:
 	hide()
+	slip.hide()
 	set_process_input(false)
 
 

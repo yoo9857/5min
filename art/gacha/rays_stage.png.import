@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://by4hicb5luttt"
-path="res://.godot/imported/rays_stage.png-17536974216d18e1dc8521e0adb20031.ctex"
+path.bptc="res://.godot/imported/rays_stage.png-17536974216d18e1dc8521e0adb20031.bptc.ctex"
+path.astc="res://.godot/imported/rays_stage.png-17536974216d18e1dc8521e0adb20031.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/gacha/rays_stage.png"
-dest_files=["res://.godot/imported/rays_stage.png-17536974216d18e1dc8521e0adb20031.ctex"]
+dest_files=["res://.godot/imported/rays_stage.png-17536974216d18e1dc8521e0adb20031.bptc.ctex", "res://.godot/imported/rays_stage.png-17536974216d18e1dc8521e0adb20031.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -7,13 +7,15 @@
 ## 레이드에서는 마지막 타격과 같은 시각에 처리하도록 전투 시계가 직접 advance를 호출한다.
 ## 피해 · 둔화 스킬은 balance hero_skills.pulses 의 시간표대로 여러 번 나눠 때린다 (총 피해는 같다). 둘째 타격부터는 Events.hero_skill_pulsed.
 ## 공명 필살기: 용사와 무기가 같은 자동 스킬을 가지면 둘을 하나로 합친다 — 같은 순간 두 번 터져 피해 · 연출 · 소리가 겹치던 것을
-## 한 번에 hero_skills.resonance.power 배 위력 · reach 배 범위로 (총 피해는 같다). 강화 단계는 둘 중 높은 쪽.
+## 한 번에 hero_skills.resonance.power 배 위력 · reach 배 범위로 (총 피해는 같다: 용사 몫 1 + 무기 몫 weapon_power). 강화 단계는 둘 중 높은 쪽.
 class_name SkillRunner
 extends Node
 
 const STYLE := preload("res://game/battle/skill_style.gd")
 const WINDUP := 0.28
 const TAG := "SkillRunner"
+## 결정타 전의 타격이 마물을 중심으로 끌어당기는 기술 (그림만, 판정 자리는 그대로)
+const PULLING := "void_burst"
 
 var player: Player
 var _runs: Array[Dictionary] = []
@@ -21,6 +23,17 @@ var _frenzy_left := 0.0
 var _frenzy_mul := 1.0
 ## 아직 떨어지지 않은 뒤따르는 타격 · 둘레 사격의 남은 발 (advance 가 시간이 되면 처리한다)
 var _pulses: Array[Dictionary] = []
+
+
+## 출전 용사에게 최종 능력치(HeroLoadout.stats, 로비 화면과 같은 값)와 자동 스킬을 붙인다 (전투 시작 때 한 번, 부르는 쪽이 add_child)
+static func equip(hero: Player, class_id: String, weapon_id: String) -> SkillRunner:
+	var final := HeroLoadout.stats(class_id, weapon_id)
+	for stat: String in final:
+		if hero.stats.has(stat):
+			hero.apply_modifier(stat, "add", float(final[stat]) - float(hero.stats[stat]))
+	var runner := SkillRunner.new()
+	runner.setup(hero, HeroLoadout.skills_of(class_id, weapon_id))
+	return runner
 
 
 ## 용사에게 붙인다. skills = HeroSkills.of(...) 를 합친 것 (열린 자동 스킬만 쓴다)
@@ -217,7 +230,7 @@ func fire(run: Dictionary) -> bool:
 	var def: Dictionary = run["def"]
 	var k := HeroSkills.scale(def, int(run["level"]))
 	var twin: Dictionary = GameDB.bal("hero_skills.resonance", {}) if bool(run.get("resonance", false)) else {}
-	var power := float(twin.get("power", 1.0))
+	var power := HeroSkills.power_of(def, str(run.get("from", "character")), bool(run.get("resonance", false)))
 	var value := float(def["value"]) * k * (1.0 if str(def["effect"]) in ["frost", "frenzy"] else power)
 	var radius := float(def.get("radius", 0.0)) * float(twin.get("reach", 1.0))
 	var at := player.global_position
@@ -287,38 +300,21 @@ func _land(pulse: Dictionary) -> void:
 	var hue: Color = pulse["hue"]
 	var main := bool(pulse["main"])
 	var slow: Vector2 = pulse["slow"]
-	var push := lerpf(0.9, 2.0, weight(id)) if main else 0.6
+	var push := lerpf(0.9, 2.0, weight(id)) if main else (-1.0 if id == PULLING else 0.6)
+	var fate := STYLE.fate_of(id)
 	for m: Monster in _monsters_in(at, radius):
 		if slow.x > 0.0:
-			m.apply_slow(slow.x, slow.y)
+			m.apply_slow(minf(slow.x * m.match_up(Affinity.skill_element(id), ""), UpgradeSystem.MAX_SLOW), slow.y)
 			m.react_frost(at, hue)
 		else:
-			m.take_damage(float(pulse["amount"]), player, main, hue, at, push)
+			m.take_damage(float(pulse["amount"]), player, main, hue, at, push, fate, m.match_up(Affinity.skill_element(id), ""))
 	if not bool(pulse["first"]):
 		Events.hero_skill_pulsed.emit(id, at, radius, main)
 
 
 func _monsters_in(at: Vector3, radius: float) -> Array[Monster]:
-	var out: Array[Monster] = []
-	var r2 := radius * radius
-	for node: Node in get_tree().get_nodes_in_group("monsters"):
-		var m := node as Monster
-		if m != null and m.is_alive() and MapLayout.ground_distance_squared(at, m.global_position) <= r2:
-			out.append(m)
-	return out
+	return Foes.within(get_tree(), at, radius)
 
 
 func _nearest(at: Vector3, max_range: float) -> Monster:
-	var best: Monster = null
-	var best_d := max_range * max_range
-	for node: Node in get_tree().get_nodes_in_group("monsters"):
-		var m := node as Monster
-		if m == null or not m.is_alive():
-			continue
-		var d := MapLayout.ground_distance_squared(at, m.global_position)
-		if d <= max_range * max_range and m.raid_priority:
-			return m
-		if d <= best_d:
-			best_d = d
-			best = m
-	return best
+	return Foes.nearest(get_tree(), at, max_range)

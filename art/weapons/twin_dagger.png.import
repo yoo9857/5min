@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct7xd46eav0on"
-path="res://.godot/imported/twin_dagger.png-1fef65019ccb07e54f8af9939d3d6464.ctex"
+path.bptc="res://.godot/imported/twin_dagger.png-1fef65019ccb07e54f8af9939d3d6464.bptc.ctex"
+path.astc="res://.godot/imported/twin_dagger.png-1fef65019ccb07e54f8af9939d3d6464.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/twin_dagger.png"
-dest_files=["res://.godot/imported/twin_dagger.png-1fef65019ccb07e54f8af9939d3d6464.ctex"]
+dest_files=["res://.godot/imported/twin_dagger.png-1fef65019ccb07e54f8af9939d3d6464.bptc.ctex", "res://.godot/imported/twin_dagger.png-1fef65019ccb07e54f8af9939d3d6464.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

@@ -37,6 +37,8 @@ var raid: RaidDirector
 var speed_cap := INF
 ## 무한 모드: 지금 켜진 고리 (1 부터)
 var ring := 1
+## 무한 모드의 진행 (고리 · 시공의 틈 · 적응 · 변이). 이야기 · 보스 모드에서는 null
+var night: NightWatch
 
 var _world: Node3D
 var _circle: MagicCircle
@@ -54,13 +56,17 @@ var _gifted := false
 var _route_params: Dictionary = {}
 var _upgrades: UpgradeSystem
 var _hud: Hud
-## 용사 · 무기의 자동 스킬 (HeroLoadout.apply)
+## 보스가 나오기 전에 읽어 둔 약점 메달 (warm_monster_art)
+var _boss_medals: Array[Texture2D] = []
+## 용사 · 무기의 자동 스킬 (SkillRunner.equip)
 var _skills: SkillRunner
 var _projectile_pool: ObjectPool
 var _monster_pools: Dictionary = {}
 var _pause_on_upgrade := true
 var _wallet: Wallet
 var _builder: TowerBuilder
+var _clearing: TowerClearing
+var showdown: Showdown
 var _ghost: BuildGhost
 ## 이번 판 출전 덱의 히어로 타워 정의 (id → 조립된 def)
 var _hero_defs: Dictionary = {}
@@ -107,7 +113,7 @@ func _ready() -> void:
 
 
 func _load_hud() -> bool:
-	duration = float(GameDB.bal("battle_duration_sec", 300.0))
+	duration = float(GameDB.bal("boss.duration_sec" if raid != null else "battle_duration_sec", 300.0))
 	Engine.time_scale = speed_scale()
 	_hud = Hud.new()
 	_hud.endless = endless()
@@ -161,14 +167,14 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	if endless():
-		_tick_endless()
+		night.tick(delta)
 	else:
-		var remaining := maxf(0.0, duration - elapsed)
+		var remaining := duration - elapsed
 		_circle.set_charge(elapsed / maxf(duration, 0.01))
 		Events.time_changed.emit(remaining, duration)
-		if remaining <= 0.0:
+		if remaining <= 0.0 and not showdown.holds(delta):
 			_spawner.update(elapsed)
-			_end(true, T.t("battle.stone_ready"))
+			_end(true, T.t("battle.stone_ready" if showdown.step == Showdown.Step.QUIET else "battle.boss_down"))
 			return
 	_spawner.update(elapsed)
 	if _supplies.update(elapsed) > 0:
@@ -178,17 +184,11 @@ func _process(delta: float) -> void:
 	_update_hero_reveal()
 
 
-## 무한 모드 한 프레임: 고리가 바뀌면 그다음 고리 시간표를 스포너에 미리 (관문 예고가 고리 시작 전에 뜨게).
-## 마법진의 빛 고리는 게임 고리 하나에 하나씩 켜지고 다섯 개(보스 주기)마다 처음부터 — 끝까지 차지 않아 귀환문은 열리지 않는다
-func _tick_endless() -> void:
-	var now := EndlessPlan.ring_at(elapsed)
-	if now > ring:
-		ring = now
-		_spawner.append(EndlessPlan.entries(ring + 1))
-		Events.ring_started.emit(ring)
-	var cycle := EndlessPlan.ring_sec() * float(MagicCircle.RINGS)
-	_circle.set_charge(minf(ENDLESS_CHARGE_MAX, fmod(elapsed, cycle) / cycle))
-	Events.endless_changed.emit(elapsed, ring, EndlessPlan.ring_left(elapsed))
+## 닫은 틈의 보상 (NightWatch)
+func reward_rift(gold: int, cards: int) -> void:
+	_wallet.add(gold)
+	_supplies.pending += cards
+	_offer_upgrade.call_deferred()
 
 
 ## 광장에서는 수호석과 용사를 함께 담고, 멀어지면 용사에게 초점을 돌린다.
@@ -240,15 +240,15 @@ func _load_pools() -> void:
 	var opening := 24 if stage_id.begins_with("forest_") else 40
 	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, opening)
 	for id: String in ids:
-		var spec := GameDB.get_monster(id)
-		var batch := 10
+		var spec := GameDB.get_monster(GameDB.FROST.role_id(id))
+		var batch := 4 if endless() else 10
 		if stage_id.begins_with("forest_"):
 			if spec.get("is_boss",false):
 				batch = 1
 			elif spec.get("is_elite",false):
 				batch = 3
 		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, batch)
-	warm_monster_art(ids)
+	warm_monster_art(ids, NightWatch.early_faces() if endless() else ids.size())
 
 
 func _load_player() -> void:
@@ -261,7 +261,7 @@ func _load_player() -> void:
 	player.setup(class_id, GameDB.get_class_def(class_id), _projectile_pool,
 			_layout.move_bounds(), float(GameDB.bal("player_invuln_sec", 0.4)), HeroLook.worn(class_id, ""), _layout)
 	_players.append(player)
-	_skills = HeroLoadout.apply(player, class_id, Profile.worn_weapon(class_id))
+	_skills = SkillRunner.equip(player, class_id, Profile.worn_weapon(class_id))
 	add_child(_skills)
 
 
@@ -274,14 +274,19 @@ func _load_waves() -> void:
 	elif endless():
 		_spawner.setup(EndlessPlan.entries(1), _monster_pools, _layout, max_monsters, 0.0, duration, GameDB.bal("march", {}))
 		_spawner.append(EndlessPlan.entries(2))
+		night = NightWatch.new(self)
+		add_child(night)
+		_spawner.dresser = night.dress
+		_hud.watch(night)
 	else:
 		_spawner.setup(_hud.header.use_stage(stage_id), _monster_pools, _layout, max_monsters,
 				float(GameDB.bal("hp_scale_per_5min", 1.0)), duration, GameDB.bal("march", {}))
 	if stage_id != "":
 		var stage: Dictionary = GameDB.stages[stage_id]
-		_spawner.set_stage(float(stage["hp_mul"]), float(stage["rate_mul"]), GameDB.bal("story_pressure", {}))
+		_spawner.set_stage(float(stage["hp_mul"]), float(stage["rate_mul"]), GameDB.bal("story_pressure", {}), stage_id)
 		_hud.show_stage_title(stage_id)
 
+	showdown = Showdown.new(self)
 	_supplies = SupplySchedule.new(EndlessPlan.supply_times() if endless() else GameDB.bal("supply.at_sec", []), raid == null and bool(GameDB.bal("supply.on_boss_kill", true)))
 	_upgrades = UpgradeSystem.new(GameDB.upgrades)
 	_pause_on_upgrade = bool(GameDB.bal("supply.pause", true))
@@ -295,6 +300,8 @@ func _activate() -> void:
 	Events.circle_destroyed.connect(_on_circle_destroyed)
 
 	_change_state(State.RUNNING)
+	add_child(preload("res://game/battle/battle_keys.gd").new(self))
+	BattleTips.attach(self, FirstSteps.attach(self))
 	GameLog.info(TAG, "전투 시작: %s" % _class_id)
 
 
@@ -307,7 +314,8 @@ func _prepare_deck() -> Array:
 	_wallet = Wallet.new(int(raid.cfg.start_gold) if raid != null else int(GameDB.bal("economy.start_gold", 0)))
 	var placement: Dictionary = GameDB.bal("placement", {})
 	_layout.configure_placement(placement)
-	_builder = TowerBuilder.new(raid.placement if raid != null else _layout.placement_block, float(placement.get("min_gap", 2.2)))
+	_clearing = TowerClearing.new(_world, _cam, raid.placement if raid != null else _layout.placement_block)
+	_builder = TowerBuilder.new(_clearing.block, float(placement.get("min_gap", 2.2)))
 	_ghost = BuildGhost.new()
 	_world.add_child(_ghost)
 	_ghost.setup(float(placement.get("footprint", 1.6)), _layout)
@@ -342,21 +350,15 @@ func request_build(tower_id: String) -> bool:
 	_world.add_child(tower)
 	tower.position = Vector3(at.x, _layout.height_at(at), at.y)
 	tower.setup(def, _tower_stats(tower_id), _layout, _circle.canopy_in_front(tower.global_position, _cam))
+	_clearing.open(tower)
 	_towers.append(tower)
 	Events.tower_built.emit(tower_id, _towers.size() - 1)
 	return true
 
 
-## 출전 덱의 기본 타워: kind = basic 을 order 순으로 deck.basic_slots 개
+## 출전 덱의 기본 타워 (GameDB.basic_deck)
 static func deck_basic() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for id: String in GameDB.towers:
-		var def: Dictionary = (GameDB.towers[id] as Dictionary).duplicate()
-		if str(def.get("kind", "")) == "basic":
-			def["id"] = id
-			out.append(def)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("order", 99)) < int(b.get("order", 99)))
-	return out.slice(0, int(GameDB.bal("deck.basic_slots", 5)))
+	return GameDB.basic_deck()
 
 
 func _tower_stats(tower_id: String) -> Dictionary:
@@ -427,15 +429,21 @@ func _make_pool(p_name: String, factory: Callable, max_size: int, prewarm: int) 
 	return pool
 
 
-## 처음 나오는 순간의 멈칫 두 가지를 전투 시작으로 옮긴다: 몬스터 그림 읽기(종류마다 7~20ms — 보스가 처음 나오는 장면)와
-## 몬스터 그림판이 처음 트리에 들어갈 때의 셰이더 준비(16ms). 그림은 읽어 캐시하고, 숨긴 그림판 하나를 넣었다 뺀다 (docs/PERFORMANCE.md).
-func warm_monster_art(ids: Array) -> void:
+## 처음 나오는 순간의 멈칫을 전투 시작으로 옮긴다: 몬스터 그림 읽기(종류마다 7~20ms — 보스가 처음 나오는 장면) ·
+## 보스 체력 줄의 약점 메달 읽기(7ms) · 몬스터 그림판이 처음 트리에 들어갈 때의 셰이더 준비(16ms). 그림은 읽어 캐시하고, 숨긴 그림판 하나를 넣었다 뺀다 (docs/PERFORMANCE.md).
+## early = 앞에서 몇 종만 지금 읽나 (무한 모드는 첫 고리들의 종만, 나머지는 NightWatch 가 뒤에서)
+func warm_monster_art(ids: Array, early := 99) -> void:
 	var art: Array[String] = []
 	for id: Variant in ids:
 		art.append(GameDB.FROST.sprite(stage_id,str(id)))
 	SpriteVisual.keep_monster_art(art)
-	for key: String in art:
+	for key: String in art.slice(0, early):
 		SpriteVisual.frames_of(key)
+	for id: Variant in ids.slice(0, early):
+		var foe := GameDB.foe_def(stage_id, str(id))
+		if raid == null and foe.get("is_boss", false):
+			for weak: String in Affinity.losses(str(foe.get("element", ""))):
+				_boss_medals.append(Affinity.medal(weak))
 	for alpha: float in [1.0, 0.5]:
 		var probe := SpriteVisual.create(GameDB.FROST.sprite(stage_id,str(ids[0])), 1.0) if not ids.is_empty() else null
 		if probe != null:
@@ -460,7 +468,7 @@ func warm_tower_art(defs: Array) -> void:
 
 
 func _wave_monster_ids() -> Array:
-	return raid.monster_ids() if raid != null else GameDB.wave_ids(stage_id,endless())
+	return raid.monster_ids() if raid != null else NightWatch.faces() if endless() else GameDB.wave_ids(stage_id)
 
 
 func _on_monster_killed(id: String, _pos: Vector3, gold: int) -> void:
@@ -468,7 +476,7 @@ func _on_monster_killed(id: String, _pos: Vector3, gold: int) -> void:
 		return
 	kills += 1
 	_wallet.add(gold)
-	if _supplies.on_kill(GameDB.monsters.get(id, {})) > 0 and state == State.RUNNING:
+	if showdown.step == Showdown.Step.QUIET and _supplies.on_kill(GameDB.monsters.get(GameDB.FROST.role_id(id), {})) > 0 and state == State.RUNNING:
 		_offer_upgrade()
 
 
@@ -512,13 +520,13 @@ func _on_circle_destroyed() -> void:
 
 
 func _end(victory: bool, reason: String) -> void:
-	if state == State.ENDED:
+	if state == State.ENDED or (not victory and showdown != null and showdown.step == Showdown.Step.WON):
 		return
 	_change_state(State.ENDED)
 	get_tree().paused = true
 	var summary := {
 		"mode": mode,
-		"survived_sec": elapsed if endless() else minf(elapsed, duration),
+		"survived_sec": elapsed if endless() else minf(elapsed, duration), "finish_sec": elapsed,
 		"kills": kills,
 		"gold": _wallet.gold if _wallet else 0,
 		"gold_earned": _wallet.earned if _wallet else 0,
@@ -534,10 +542,14 @@ func _end(victory: bool, reason: String) -> void:
 		_cleared = stage_id if victory else ""
 	if endless():
 		summary["ring"] = ring
+		summary["rifts_sealed"] = night.sealed
+		summary["rifts_missed"] = night.missed
 		summary["best_before"] = Profile.endless_best_sec()
 		summary["new_record"] = elapsed > Profile.endless_best_sec()
 	GameLog.info(TAG, "전투 종료 victory=%s %s" % [victory, str(summary)])
 	Backend.report_battle(stage_id, victory, summary, _on_reported)
+	if not victory and stage_id != "" and raid == null and Guide.live():
+		summary["advice"] = DefeatCoach.read(self)
 	if raid == null and victory and _circle != null and _circle.passage_open():
 		_hud.visible = false
 		_fx.finish()

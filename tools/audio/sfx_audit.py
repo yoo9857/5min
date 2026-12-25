@@ -36,9 +36,9 @@ PHONE_BAND = (400.0, 9000.0)
 PHONE_LOSS_MAX = 15.0
 VARIANT_SPREAD_MAX = 2.0
 ## 누른 순간 들려야 하는 소리 (시작 15ms)
-FAST = re.compile(r"^(click|hit|crit|deny|hurt|atk_.*|kill.*|gacha_card|arrow_whoosh)$")
-## 일부러 차오르는 소리 (출전 신호음: 마법진이 켜지며 화면이 넘어가는 1초 동안 커진다) — 시작 늦음을 보지 않는다
-SWELL = re.compile(r"^(sortie)$")
+FAST = re.compile(r"^(click|page_pick|pen_tick|seal_stamp|hit|crit|deny|hurt|atk_.*|kill.*|gacha_card|arrow_whoosh)$")
+## 일부러 차오르는 소리 (출전 신호음: 마법진이 켜지며 화면이 넘어가는 1초 동안 커진다 · 공허 폭발: 검은 구가 0.6초 동안 빨아들인다) — 시작 늦음을 보지 않는다
+SWELL = re.compile(r"^(sortie|skill_void_burst|skill_ink_brush|fell_void|war_fly)$")
 ## 자주 나는 소리 · 큰 사건 (크기 순서 검사)
 FREQUENT = re.compile(r"^(hit|atk_.*|kill_slime|kill_goblin|kill_bat|kill|arrow_whoosh|click)$")
 EVENTS = re.compile(r"^(warn|boss|win|lose|gacha_legend|kill_golem_boss)$")

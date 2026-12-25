@@ -11,11 +11,19 @@
 		},
 		"classes": {
 			"rows": 14,
-			"source_md5": "bfa82d2c69129449f157a0017559ecab"
+			"source_md5": "f4fdb44d0ff8b549f221c7ff9bd25f71"
+		},
+		"elements": {
+			"rows": 14,
+			"source_md5": "1f076c4b7636361094e4471031e113a7"
+		},
+		"endless_rifts": {
+			"rows": 5,
+			"source_md5": "a86a243128fcf7b7867703abdc3a9859"
 		},
 		"endless_waves": {
-			"rows": 11,
-			"source_md5": "8896f687cf4e787e52e3ad6d21c4b875"
+			"rows": 44,
+			"source_md5": "eb9f9ebed6fadb6164412463eb84172c"
 		},
 		"event_login": {
 			"rows": 7,
@@ -29,6 +37,10 @@
 			"rows": 3,
 			"source_md5": "8f040bd90c0589f9eab5e3697d9ad34f"
 		},
+		"frost_foes": {
+			"rows": 10,
+			"source_md5": "7f2d6380a1558db302f7694178ed46f2"
+		},
 		"gacha": {
 			"rows": 102,
 			"source_md5": "71f1b955f003c8787108b16c295f8492"
@@ -38,44 +50,52 @@
 			"source_md5": "e965e925973b88a6041043b9687a2a36"
 		},
 		"hero_towers": {
-			"rows": 1,
-			"source_md5": "6f5e7acd9d14eb5afc8aa9695bc5c691"
+			"rows": 3,
+			"source_md5": "3308b0dbcae6f12c67309003d99e9462"
+		},
+		"hides": {
+			"rows": 5,
+			"source_md5": "f18cedee01d8a6535d88644430a90b51"
 		},
 		"missions": {
 			"rows": 7,
-			"source_md5": "ff226f0c0cad17bccb9175d54ef5d7de"
+			"source_md5": "46962d0cc7c0f9e0b0083238576fe3ae"
 		},
 		"monsters": {
 			"rows": 10,
-			"source_md5": "1080a21dacd5bef5d22b700618390114"
+			"source_md5": "1ee7fa1fd77f49b41265e33e3fab5cf8"
 		},
 		"part_sets": {
 			"rows": 13,
-			"source_md5": "a33685cbc6a2db19ad7fe2d4edf878c5"
+			"source_md5": "7ba2092cbd0831a54c5148b9de3dd8a5"
 		},
 		"shop": {
-			"rows": 18,
-			"source_md5": "c26cbb6efaf2ea6a1431718406be1da7"
+			"rows": 17,
+			"source_md5": "4c865b978a492b8a2e385e788579aed2"
 		},
 		"skills": {
 			"rows": 26,
-			"source_md5": "9d27bef8d500ecbe29862400016739a3"
+			"source_md5": "e6b25e0a17823017ff278a4884f2fe56"
+		},
+		"stage_waves": {
+			"rows": 193,
+			"source_md5": "35a6b49be660c11cd1b76bdfebffe112"
 		},
 		"stages": {
 			"rows": 20,
-			"source_md5": "8c0d7193a37ce26b7fc62e38ec27ab35"
+			"source_md5": "2e5e71cf1ce6e86cb11dfe6885d5ab0d"
 		},
 		"texts": {
-			"rows": 1305,
-			"source_md5": "9bc4e561d9b55cea2edaba9c7da164ff"
+			"rows": 1666,
+			"source_md5": "e18ad836add288b4722761be37191c18"
 		},
 		"tower_parts": {
 			"rows": 52,
-			"source_md5": "19ac3f0f80ce1d114b85342e783064f3"
+			"source_md5": "8293e0828521efa23b716a2c008c3d6c"
 		},
 		"towers": {
 			"rows": 5,
-			"source_md5": "b94a70da0f3d989cd241247523c44c43"
+			"source_md5": "e5dcf259b35560ea251bc6c81ec564ad"
 		},
 		"upgrades": {
 			"rows": 14,
@@ -87,11 +107,15 @@
 		},
 		"weapon_types": {
 			"rows": 7,
-			"source_md5": "163b99542abc841b64c064c62d9d711b"
+			"source_md5": "fc6ed11dba89a5e91cd632d8954665ce"
 		},
 		"weapons": {
 			"rows": 38,
-			"source_md5": "8ba478892fbd5e13fcef26bb6b262f3e"
+			"source_md5": "9af6c6e9761220918d243e25ab7abf52"
+		},
+		"wings": {
+			"rows": 1,
+			"source_md5": "03a0749f474dc9122a439338f75fba90"
 		}
 	}
 }

@@ -67,6 +67,10 @@ def stride_md5(cls: str) -> str:
     files.extend(d / f"frame_{n:02d}.png" for n in poses)
     files.extend(ROOT / "tools/art/hero_motion" / (x + ".cjs")
                  for x in ("stride", "base", "sheets", "directions", "sleeves", "attack", "base_arms"))
+    motion = RAW / "hero_motion" / cls
+    if (motion / "swings.json").is_file():  # 온몸으로 그린 공격 (base_swings.cjs)
+        files.extend(sorted((*motion.glob("swing_*.png"), motion / "swings.json", *motion.glob("grip*.*"))))
+        files.extend(ROOT / "tools/art/hero_motion" / (x + ".cjs") for x in ("base_swings", "swings", "grips"))
     return hashlib.md5(b"".join(_material(path) for path in files)).hexdigest()
 
 
@@ -87,8 +91,7 @@ def sources_md5(cls: str) -> str:
         files.append(SPRITES / "portraits" / "standard.json")
         motion = RAW / "hero_motion" / cls
         files.extend(motion / f for f in ("registration.json", *motion_sheets(motion)))
-        if (motion / "profile_impact.png").exists():
-            files.append(motion / "profile_impact.png")
+        files.extend(sorted(p for p in (*motion.glob("swing_*.png"), motion / "swings.json", *motion.glob("grip_*.png"), motion / "grips.json") if p.exists()))
         files.extend(sorted((ROOT / "tools/art/hero_motion").glob("*.cjs")))
         files.extend(sorted((ROOT / "tools/art/hero_motion").glob("*.json")))
     sheets = raw / "motion_sheets.json"

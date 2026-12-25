@@ -220,7 +220,7 @@ func _paint_card(b: Button, recipe: Dictionary) -> void:
 
 func refresh(reset := false) -> void:
 	progress()
-	compact(page.size.y < 840.)
+	compact(page.tight())
 	_header.visible = not _discovered.is_empty()
 	ready_only.visible = _header.visible
 	_empty.text = T.t("tower.book_none" if _header.visible else "tower.book_empty")
@@ -354,6 +354,9 @@ func present(id: String) -> void:
 	if not rows.has(id):
 		refresh()
 	if not rows.has(id):
+		return
+	if page.wide:
+		page.leaf.pick_recipe(id)
 		return
 	Sfx.play("click")
 	_resume_part = page.picked_part() if page.is_sheet_open() else ""

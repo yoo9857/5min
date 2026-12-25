@@ -5,10 +5,16 @@ const Light := preload("res://game/app/pages/summon_light.gd")
 const Card := preload("res://game/app/pages/summon_card.gd")
 const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const Trim := preload("res://game/ui/side_trim.gd")
+const Background := preload("res://core/background.gd")
 const GOLD := Color("ffbc42")
 const HOT := Color("fff9cd")
 const INK := Color("06091d")
 const FIRE := Color("f16b14")
+## 전설 틀의 금속 안쪽까지의 거리. 뒤의 그림은 이 안에만 그린다
+const INSIDE := 24.0
+## 찰나의 한 컷이 사라지는 시간 · 몰려드는 어둠의 갈래 수
+const SNAP_SEC := 0.075
+const WEDGES := 46
 
 
 var art: Dictionary = {}
@@ -20,7 +26,7 @@ func prepare(id: String) -> void:
 		return
 	art[id] = SummonSkin.portrait(id)
 	var path := SummonSkin.Art.ROOT + id + ".png"
-	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+	if ResourceLoader.exists(path) and Background.read(path, "Texture2D") == OK:
 		_requests[id] = path
 
 
@@ -71,25 +77,6 @@ static func bounce(t: float) -> float:
 	return 0.14 * sin(v * 32.0) * exp(-v * 10) * (1.0 - smoothstep(0.23, 0.36, v))
 
 
-## 마지막 1/6 구간에 배경과 카드의 빛을 한 점으로 모은다.
-static func focus(c: Control, light: Light, at: Vector2, phase: float, tint: Color) -> void:
-	var k := smoothstep(0.74, 0.96, phase)
-	if k <= 0:
-		return
-	var pull := pow(1.0 - k, 2.0)
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(INK, 0.97 * k))
-	var radius := c.size.x * (0.053 + 0.61 * pull)
-	for i: int in 12:
-		var angle := TAU * (i + 0.42 * k) / 12.0
-		var point := at + Vector2.from_angle(angle) * radius
-		var tail := Vector2.from_angle(angle) * (24.0 + pull * 150)
-		c.draw_line(point, point + tail, Color(tint, 0.66 * k), 1.5, true)
-		light.glow(point, 21, Color(HOT, k))
-	Trim._halo(c, at.x, at.y, 840 * k, 26.0, Color(tint, k))
-	Trim._halo(c, at.x, at.y, 590 * k, 4.0, Color(HOT, k))
-	light.flare(at, 160.0 + pull * 350.0, Color(HOT, k))
-
-
 ## 금속 파편은 폭발 좌표에서 초기 속도로 발사하고 중력으로 휘어진다. 중심부는 초상을 위해 비워 둔다.
 static func _shards(c: Control, light: Light, origin: Vector2, t: float, alpha: float) -> void:
 	if t < 0 or t > 1.6:
@@ -106,6 +93,8 @@ static func _shards(c: Control, light: Light, origin: Vector2, t: float, alpha: 
 		var axis := (v + Vector2.DOWN * 910 * t).normalized().rotated(t * 6.0 * side)
 		var h := axis * (6.0 + seed * 18) * fade
 		var w := axis.orthogonal() * (1.4 + 4.4 * seed) * (0.2 + absf(cos(17 * t + i)))
+		if h.length() * w.length() < 0.5:
+			continue
 		var gleam := Color(HOT, fade)
 		var amber := Color(FIRE, fade)
 		c.draw_polygon(PackedVector2Array([p - h, p + w, p + h * 0.6, p - w]), PackedColorArray([amber, gleam, gleam, amber]))
@@ -113,22 +102,43 @@ static func _shards(c: Control, light: Light, origin: Vector2, t: float, alpha: 
 			light.flare(p, 80 * fade, Color(GOLD, fade))
 
 
-static func break_seal(c: Control, light: Light, t: float, tint: Color, alpha: float) -> void:
+## 정체가 드러나는 찰나의 한 컷: 배경이 등급의 빛으로 가득 차고 가장자리에서 어둠이 몰려든다 (주인공은 그 앞에 검은 그림자로 선다).
+## 「흔들림 · 번쩍임 줄이기」면 그리지 않는다
+static func snap(c: Control, light: Light, at: Vector2, tint: Color, k: float) -> void:
+	if k <= 0.0 or Calm.light() < 1.0:
+		return
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(tint.lerp(HOT, 0.12), k))
+	light.glow(at, c.size.length() * 1.1, Color(HOT, k))
+	var points := PackedVector2Array()
+	var colors := PackedColorArray()
+	var reach := c.size.length()
+	var room := minf(c.size.x, c.size.y) * 0.36
+	for i: int in WEDGES:
+		var seed := fposmod(i * 0.618034, 1.0)
+		var angle := TAU * (i + 0.7 * seed) / WEDGES
+		var tip := room * (1.0 + 0.9 * fposmod(i * 0.381966, 1.0))
+		var spread := TAU / WEDGES * (0.14 + 0.36 * seed)
+		points.append_array(PackedVector2Array([at + Vector2.from_angle(angle) * tip, at + Vector2.from_angle(angle - spread) * reach, at + Vector2.from_angle(angle + spread) * reach]))
+		for corner: int in 3:
+			colors.append(Color(tint.darkened(0.88), k))
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), PackedInt32Array(range(points.size())), points, colors)
+
+
+## width = 무대 폭
+static func break_seal(c: Control, light: Light, t: float, tint: Color, alpha: float, width: float) -> void:
 	var at := c.size * Vector2(0.5, 0.42)
-	if t > 0.22:
-		_matte(c, smoothstep(0.22, 0.61, t) * alpha)
-	if t < 0.23:
-		var phase := t / 0.23
-		light.burst(at, c.size.x * 1.12, phase, tint)
+	if t >= SNAP_SEC * 0.6 and t < 0.27:
+		var phase := (t - SNAP_SEC * 0.6) / (0.27 - SNAP_SEC * 0.6)
+		light.burst(at, width * 1.12, phase, tint)
 		Trim._halo(c, at.x, at.y, 2200, 94, Color(HOT, 1.0 - phase))
-	_shards(c, light, at, t, alpha)
+	_shards(c, light, at, t - SNAP_SEC, alpha)
 	var impact := t - 0.64
 	if impact < 0.0 or impact >= 0.49:
 		return
 	var k := impact / 0.49
-	var floor_at := Vector2(at.x, c.size.y * 0.36 + minf(c.size.x * 0.51, c.size.y * 0.286) * 0.8)
+	var floor_at := Vector2(at.x, c.size.y * 0.36 + minf(width * 0.51, c.size.y * 0.286) * 0.8)
 	var power := (1.0 - k) * alpha
-	var r := (1.0 - pow(1 - k, 3)) * c.size.x * 0.76
+	var r := (1.0 - pow(1 - k, 3)) * width * 0.76
 	c.draw_set_transform(floor_at, 0.0, Vector2(1.0, 0.15))
 	c.draw_arc(Vector2.ZERO, r, 0, TAU, 84, Color(GOLD, power * 0.42), 31 * power, true)
 	c.draw_arc(Vector2.ZERO, r, 0, TAU, 84, Color(HOT, power), 6 * power, true)
@@ -138,25 +148,12 @@ static func break_seal(c: Control, light: Light, t: float, tint: Color, alpha: f
 		light.flare(floor_at + Vector2(side * r, 0), 176, Color(HOT, power))
 
 
-static func _matte(c: Control, amount: float) -> void:
-	var dark := Color(SummonSkin.NIGHT, 0.94 * amount)
-	var transparent := Color(dark, 0.0)
-	var h := c.size.y * 0.715 + 55
-	c.draw_rect(Rect2(0, 0, c.size.x, 17), dark)
-	for side: int in [0, 1]:
-		var x := (c.size.x - 12) * side
-		c.draw_rect(Rect2(x, 17, 12, h - 17), dark)
-		SummonSkin.vignette(c, Rect2(x, h, 12, 65), dark, transparent)
-		var corner := Vector2(x + (12 if side == 0 else 0), 17)
-		c.draw_colored_polygon(PackedVector2Array([corner, corner + Vector2(26 if side == 0 else -26, 0), corner + Vector2(0, 26)]), dark)
-
-
-## 도감 원화와 살아 있는 초상을 서로 다른 속도로 배치한다. 무기에는 중앙 후광만 남긴다.
-static func panorama(c: Control, light: Light, tex: Texture2D, id: String, center: Vector2, t: float, alpha: float) -> void:
+## 도감 원화(room 에)와 살아 있는 초상을 서로 다른 속도로 배치한다. 무기에는 중앙 후광만 남긴다.
+static func panorama(c: Control, light: Light, tex: Texture2D, id: String, center: Vector2, t: float, alpha: float, room: Rect2) -> void:
 	var k := smoothstep(0.21, 0.69, t) * smoothstep(0.38, 1.0, alpha)
 	if k <= 0.0:
 		return
-	var extent := c.size * Vector2(1.0, 0.66)
+	var extent := room.size
 	light.glow(center, 1430, Color(FIRE, 0.65 * k))
 	if tex != null:
 		var drift := smoothstep(0.24, 2.24, t)
@@ -174,7 +171,7 @@ static func panorama(c: Control, light: Light, tex: Texture2D, id: String, cente
 				var colors := PackedColorArray()
 				for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]:
 					var p := Vector2(u[x + d.x], v[y + d.y])
-					points.append(p * extent)
+					points.append(room.position + p * extent)
 					uv.append((start + p * crop) / full)
 					var fade := 0.0 if p.y == 1.0 else 0.12 if p.y == 0.0 else 0.94
 					colors.append(Color(Color.WHITE, 0.0 if p.x == 0.0 else k * fade))
@@ -224,30 +221,29 @@ static func caption(c: Control, light: Light, mid: Vector2, elapsed: float, item
 		light.flare(to, 90.0, Color(tint, alpha))
 
 
+## 앞면 틀이 빛나는 세기: 열릴 때 번쩍하고, 영웅 · 전설은 그 뒤로도 은은하게 숨쉰다
+static func rim_light(age: float, rank: int, clock: float) -> float:
+	if age < 0.0:
+		return 0.0
+	var flash := pow(maxf(0.0, 1.0 - age / (0.75 if rank > 1 else 0.42)), 1.6)
+	var rest: float = [0.0, 0.0, 0.3, 0.44][rank] * (0.74 + 0.26 * sin(clock * 2.1)) * smoothstep(0.0, 0.5, age)
+	return maxf(flash, rest)
+
+
 ## 안착 당시의 에너지와 대기 중 테두리를 흐르는 빛은 분리한다.
-static func land(c: Control, light: Light, slot: Rect2, age: float, rank: int, index: int, divider: float) -> void:
+static func land(light: Light, slot: Rect2, age: float, rank: int, index: int, divider: float) -> void:
 	var color: Color = Card.RIMS[Gacha.RARITY_RANK[rank]][1]
 	var high := rank > 1
-	var k := age / (0.56 if high else 0.32)
-	if k < 1.0:
-		var at := slot.get_center()
-		var fade := 1.0 - k
-		var extent := slot.size * (0.43 + 0.19 * (1.0 - fade * fade))
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-			var tip := at + extent * corner
-			var path := PackedVector2Array([tip - Vector2(corner.x * 29, 0), tip - Vector2(corner.x * 12, 0),
-					tip - Vector2(0, corner.y * 12), tip - Vector2(0, corner.y * 27)])
-			c.draw_polyline(path, Color(color.lightened(0.52), fade), 3.0 * fade, true)
-			light.flare(tip - corner * 6.0, (125.0 if high else 52.0) * fade, Color(color, fade))
-		if rank == 3:
-			light.glow(at, slot.size.y * 1.7, Color(GOLD, 0.62 * fade * fade))
+	if rank == 3 and age < 0.56:
+		light.glow(slot.get_center(), slot.size.y * 1.5, Color(GOLD, 0.45 * pow(1.0 - age / 0.56, 2.0)))
 	if not high:
 		return
 	var interval := 3.6 if rank == 3 else 5.4
 	var phase := age if age < 1.2 else fposmod(age + index * 0.16, interval)
 	if phase >= 1.2:
 		return
-	var rim := slot.size.x * 0.455
+	var rim := slot.size.x * 0.49
+	var spark := slot.size.x * 0.3
 	var fall := smoothstep(0.02, 0.71, phase)
 	var meet := smoothstep(0.63, 0.98, phase)
 	var power := sin(PI * minf(1.0, phase)) * (0.86 if rank == 3 else 0.55)
@@ -255,7 +251,7 @@ static func land(c: Control, light: Light, slot: Rect2, age: float, rank: int, i
 	if power > 0.001:
 		for side: int in [-1, 1]:
 			var p := Vector2(gem.x + side * rim * (1.0 - meet), lerpf(slot.position.y + 9, gem.y, fall))
-			light.flare(p, 64, Color(color, power))
+			light.flare(p, spark, Color(color, power))
 	var flash := 1.0 - smoothstep(0.0, 0.21, absf(phase - 0.955))
 	if flash > 0.001:
-		light.flare(gem, (96 if rank == 3 else 65) * flash, Color(color, flash * 0.86))
+		light.flare(gem, spark * (1.6 if rank == 3 else 1.1) * flash, Color(color, flash * 0.86))

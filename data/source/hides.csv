@@ -1,0 +1,7 @@
+﻿id,name,order,color,pierce,slash,crush,magic
+# 몬스터 몸의 단단함 × 때리는 방식 = 피해 배수 (docs/DESIGN_ELEMENTS.md). 방식: pierce 찌르기(화살 · 창 · 단검) / slash 베기(검 · 도끼) / crush 부수기(캐논 · 망치) / magic 마법(레이저 · 지팡이 · 완드). 타워는 attack, 용사는 weapon_types.csv strike 가 정한다
+soft,말랑한 몸,1,#9be07a,1,1.15,1.0,1.0
+shell,단단한 껍질,2,#e0a35a,0.7,0.8,1.1,1.1
+plate,갑옷,3,#b9c2d0,0.7,0.7,1.0,1.2
+stone,돌 몸,4,#a7937c,0.6,0.6,1.3,0.9
+air,나는 몸,5,#8fdcff,1.2,1.0,0.7,1.0

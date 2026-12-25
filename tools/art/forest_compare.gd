@@ -1,6 +1,8 @@
 ## 축소한 전투 시트와 실제 원화 분리 지점을 비교하는 제작용 보드.
 extends SceneTree
 
+const CELLS := preload("res://tools/art/sheet_cells.gd")
+
 const ROOT := "res://evidence/chapter1/motion/"
 const PATH := "res://art/sprites/"
 const KEYS := ["thorn_snail","lantern_jelly"]
@@ -56,7 +58,7 @@ func _trio() -> void:
 				var zoom: Array = [data.anims["walk_"+dir].frames[-1],data.anims["load_"+dir].frames[2],data.anims["attack_"+dir].frames[0],data.anims["attack_"+dir].frames[2]]
 				for n: int in 4:
 					var index := int(zoom[n])
-					var tile := atlas.get_region(Rect2i(Vector2i(index%4,index/4)*cell,cell))
+					var tile := CELLS.cell(atlas,data.atlas,index)
 					var crop := tile.get_used_rect()
 					tile = tile.get_region(crop)
 					var factor := 280./maxf(crop.size.x,crop.size.y)
@@ -69,7 +71,7 @@ func _trio() -> void:
 					seq = data.anims["load_"+dir].frames+data.anims["attack_"+dir].frames
 				for j: int in mini(seq.size(),12):
 					var k := int(seq[j])
-					var pic := atlas.get_region(Rect2i(Vector2i(k%4,k/4)*cell,cell))
+					var pic := CELLS.cell(atlas,data.atlas,k)
 					var scale := minf(130./cell.x,148./cell.y)
 					pic.resize(roundi(cell.x*scale),roundi(cell.y*scale),Image.INTERPOLATE_LANCZOS)
 					var pos := Vector2i(j*130+65-pic.get_width()/2,(i*2+row)*150+147-pic.get_height())
@@ -102,7 +104,6 @@ func _cast() -> void:
 			var atlas := Image.load_from_file(folder+"moves.png")
 			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder+keys[i]+".json"))
 			var cell := Vector2i(data.frame_w,data.frame_h)
-			var cols: int = data.atlas.columns
 			var seq: Array
 			if mode=="walk":
 				seq = data.anims.get("stride_side",data.anims.walk_side).frames
@@ -111,7 +112,7 @@ func _cast() -> void:
 			var factor := minf(143./cell.x,150./cell.y)
 			for n: int in mini(10,seq.size()):
 				var index: int = seq[n]
-				var tile := atlas.get_region(Rect2i(Vector2i(index%cols,index/cols)*cell,cell))
+				var tile := CELLS.cell(atlas,data.atlas,index)
 				tile.resize(roundi(cell.x*factor),roundi(cell.y*factor),Image.INTERPOLATE_LANCZOS)
 				board.blend_rect(tile,Rect2i(Vector2i.ZERO,tile.get_size()),Vector2i(144*n+72-tile.get_width()/2,152*i+150-tile.get_height()))
 		board.save_png(ROOT+"cast_"+mode+".png")
@@ -152,7 +153,7 @@ func _sheet() -> void:
 					k = int(wind[i+1] if i<4 else strike[i-4])
 				else:
 					k = int(seq[i*seq.size()/6] if i<6 else (wind[2] if i==6 else strike[0 if i==7 else 2]))
-				var pic := atlas.get_region(Rect2i(Vector2i(k%4,k/4)*cell,cell))
+				var pic := CELLS.cell(atlas,metadata.atlas,k)
 				var scale := minf(155./cell.x,149./cell.y)
 				pic.resize(roundi(cell.x*scale),roundi(cell.y*scale),Image.INTERPOLATE_LANCZOS)
 				var size := pic.get_size()

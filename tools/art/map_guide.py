@@ -91,8 +91,8 @@ def roads(map_def):
 
 
 def gate_roads(map_def):
-    """관문 노드에서 시작하는 길 (관문 밖으로 길을 이어 그리기 위해)"""
-    gate_nodes = {g["node"] for g in map_def["gates"].values()}
+    """관문 노드에서 시작하는 길 (관문 밖으로 길을 이어 그리기 위해). 틈(rift)은 맵 안쪽 갈림길이라 뺀다"""
+    gate_nodes = {g["node"] for g in map_def["gates"].values() if not g.get("rift")}
     return [path for r, path in zip(map_def["roads"], roads(map_def)) if r["from"] in gate_nodes]
 
 
@@ -155,6 +155,8 @@ def main_roads(map_def):
         adj.setdefault(r["to"], []).append((r["from"], k))
     out = set()
     for g in map_def["gates"].values():
+        if g.get("rift"):
+            continue
         best = {g["node"]: (0.0, [])}
         todo = [g["node"]]
         while todo:

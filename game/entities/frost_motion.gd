@@ -32,6 +32,10 @@ func _init(key: String,height: float) -> void:
 		_drive = 0.085
 
 
+func lead() -> float:
+	return _load
+
+
 ## 종탑 골렘은 한 걸음에 한 번씩 체중을 싣는다. 첫 접촉 직후 무릎이 충격을 받고, 다음 발을 뗄 때 어깨가 올라간다.
 func advance(sprite: SpriteVisual,delta: float,speed: float,since: float) -> Vector3:
 	_age += delta

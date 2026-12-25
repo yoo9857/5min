@@ -14,6 +14,11 @@ const Trim := preload("res://game/app/pages/shop_trim.gd")
 
 static func place(parent: Control, child: Control, left: float, top: float, right: float, bottom: float, anchors := Rect2(0, 0, 1, 1)) -> void:
 	parent.add_child(child)
+	pin(child, left, top, right, bottom, anchors)
+
+
+## 이미 놓은 것의 자리만 바꾼다 (화면을 돌릴 때)
+static func pin(child: Control, left: float, top: float, right: float, bottom: float, anchors := Rect2(0, 0, 1, 1)) -> void:
 	child.anchor_left = anchors.position.x
 	child.anchor_top = anchors.position.y
 	child.anchor_right = anchors.end.x
@@ -116,6 +121,29 @@ static func badge(caption: String, primary: bool = true) -> PanelContainer:
 	label.clip_text = false
 	tab.add_child(label)
 	return tab
+
+
+## 재화 그림과 수량을 한 줄로. { 아이콘 이름: 수량 } — 0 은 건너뛴다
+static func amounts(purse: Dictionary) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 7)
+	for coin: String in purse:
+		var amount := int(purse[coin])
+		if amount <= 0:
+			continue
+		if line.get_child_count() > 0:
+			var gap := Control.new()
+			gap.custom_minimum_size.x = 7
+			line.add_child(gap)
+		var token := IconView.create(coin, 28, Color.WHITE, false)
+		token.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(token)
+		var label := text(ShopPage.grouped(amount), 23, IVORY)
+		label.clip_text = false
+		line.add_child(label)
+	return line
 
 
 static func action(button: Button, font_size: int = 26, secondary: bool = false) -> void:

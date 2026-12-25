@@ -54,7 +54,7 @@ for hero in HEROES:
     photo(f"art/collection/{hero}.png", f"img/heroes/card-{hero}", [420, 840], 840)
     JOBS.append((f"art/collection/cards/{hero}.jpg", f"img/heroes/thumb-{hero}-{{w}}.webp", [204], False))
 
-SOUNDS = [("art/audio/music/lobby.ogg", "audio/theme.mp3", 40)]
+SOUNDS = [("art/audio/raw/music/lobby.ogg", "audio/theme.mp3", 40)]
 
 
 def stale(src: Path, dst: Path, force: bool) -> bool:

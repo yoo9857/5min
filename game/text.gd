@@ -34,7 +34,8 @@ static func data(table: String, id: String, field: String, fallback: String) -> 
 
 ## 전투 기록과 보상에는 원래 적 ID를 쓰고 지역 이름만 도감·전투에서 함께 바꾼다.
 static func foe(stage_id: String, id: String) -> String:
-	var name := data("monster", id, "name", str(GameDB.monsters.get(id, {}).get("name", id)))
-	if GameDB.stages.get(stage_id, {}).get("chapter", "") == "pass":
+	var role := GameDB.FROST.role_id(id)
+	var name := data("monster", role, "name", str(GameDB.monsters.get(role, {}).get("name", role)))
+	if role != id or GameDB.stages.get(stage_id, {}).get("chapter", "") == "pass":
 		return data("pass_foe", GameDB.FROST.species(stage_id,id), "name", name)
 	return name

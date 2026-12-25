@@ -59,8 +59,15 @@ func _ready() -> void:
 		_face = GachaPage.price_face(enhance_button, true)
 
 
+func print_price(on: bool) -> void:
+	if _price != null and _price.paper != on:
+		_price.print_on(on)
+		if _item != "":
+			show_item(_pool, _item)
+
+
 func _on_currency(key: String, _amount: int) -> void:
-	if key == "coins" and not _waiting and is_visible_in_tree():
+	if key in ["coins", "claws"] and not _waiting and is_visible_in_tree():
 		refresh()
 
 
@@ -135,12 +142,12 @@ func _on_enhanced(result: Dictionary, pool: String, item: String) -> void:
 					_pop()
 				notice_requested.emit(T.t("enhance.done", [Enhance.level(pool, item)]))
 			enhanced.emit(pool, item, Enhance.level(pool, item))
-		Enhance.ERR_COINS, Enhance.ERR_DUPES:
+		Enhance.ERR_COINS, Enhance.ERR_DUPES, Enhance.ERR_CLAWS:
 			Sfx.play("deny")
 			if collection_mode:
 				materials_short.emit(item, why)
 			else:
-				notice_requested.emit(T.t("enhance.short_coins" if why == Enhance.ERR_COINS else "enhance.short_dupes"))
+				notice_requested.emit(Enhance.claws_text(pool, item) if why == Enhance.ERR_CLAWS else T.t("enhance.short_coins" if why == Enhance.ERR_COINS else "enhance.short_dupes"))
 		Enhance.ERR_MAX, Enhance.ERR_LOCKED:
 			Sfx.play("deny")
 		_:

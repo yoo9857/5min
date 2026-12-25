@@ -25,7 +25,7 @@ data/source/texts.csv ──(데이터 빌드 tools/build_data.gd + schema.json)
 | 실행 | `game/text.gd` (`T`) · `game/game_db.gd` | 키 → 지금 언어 글자, 빈 칸 대신하기, 값 끼우기 |
 | 글꼴 | `game/ui/ui_theme.gd` `font_for` · `art/fonts/` | Jua(한글 · 라틴) + 일본어 M PLUS Rounded 1c + 중국어 ZCOOL KuaiLe (모두 SIL OFL) |
 | 관리 도구 | `tools/texts.py` | `status` · `check` · `sync` · `export` · `import` |
-| 자동 검사 | `tools/lint.py` `texts` · `i18n`, `tests/test_runner.gd` | 아래 4장 |
+| 자동 검사 | `tools/lint.py` `texts` · `i18n`, `tests/suites/lobby.gd` · `story.gd` | 아래 4장 |
 
 **키 이름 규칙**: `묶음.이름` 소문자 · 숫자 · `_` (예: `story.start`). 묶음 = 화면이나 기능(`nav` `settings` `story` `result` …).
 데이터 표의 글자는 `<표 묶음>.<id>.<칸>` — 지금 `chapter.<id>.name|title|synopsis`, `stage.<id>.name|synopsis`.

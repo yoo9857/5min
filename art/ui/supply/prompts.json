@@ -1,0 +1,19 @@
+{
+  "_comment": "보급 카드 그림 (카드마다 한 장). python tools/art/gen_supply.py generate | process. 시트 한 장에 여러 칸을 그리고 칸 순서(왼쪽 → 오른쪽, 위 → 아래)대로 잘라 art/ui/supply/<보급 카드 id>.png 로 굽는다. id 는 data/source 의 보급 카드 표와 같다.",
+  "style_ref": "art/ui/supply/raw/_towers.png",
+  "sheets": {
+    "towers": {
+      "grid": [4, 2],
+      "aspect": "landscape",
+      "beams": { "laser_range": [0.13, 0.2] },
+      "cells": ["arrow_dmg", "arrow_rate", "cannon_dmg", "cannon_blast", "laser_ramp", "laser_range", "ice_slow", "ice_range"],
+      "prompt": "EXACTLY EIGHT reward-card emblems in a strict 4 columns by 2 rows grid, each a rich detailed object with a strong unique silhouette, painted exactly like the towers in the reference (same stone, wood, worn gold, same dark outline, same shading). TOP ROW from left to right: (1) one huge razor-sharp steel arrowhead with a red-feathered shaft behind it, a bright glint on the edge; (2) a drawn wooden crossbow bow with a tight golden string and three arrows fanned out, ready to fire quickly; (3) a fat wooden gunpowder keg with iron hoops and a lit sparking fuse, a black cannonball leaning on it; (4) a black iron cannonball bursting through a big round orange-yellow explosion cloud with flying stone chips. BOTTOM ROW from left to right: (5) a tall pink magic crystal in a golden claw holder, overcharged, with pink-white lightning arcs around it; (6) a round pink-tinted glass lens in an ornate golden ring on a short stand, a thin beam of pink light passing through it; (7) a big pale-blue snowflake made of thick ice crystal, with a frozen iron shackle and short chain hanging from it; (8) a frosty blue crystal ball sitting on a small snowy stone pedestal with icy wind swirling around it in a wide ring."
+    },
+    "runes": {
+      "grid": [3, 2],
+      "aspect": "landscape",
+      "cells": ["heal_up", "all_rate", "rune_chain", "rune_splash", "rune_crit", "rune_ice_spike"],
+      "prompt": "EXACTLY SIX reward-card emblems in a strict 3 columns by 2 rows grid, each a rich detailed object with a strong unique silhouette, painted exactly like the towers in the reference (same stone, wood, worn gold, same dark outline, same shading). TOP ROW from left to right: (1) an ornate golden chalice overflowing with softly glowing pale-blue holy water, a small golden leaf crest on it, warm light sparkles above (no green anywhere on it); (2) a crossed steel hammer and wrench in front of a big worn-gold cogwheel, a red ribbon tied at the bottom; (3) a RUNE STONE: a chunky round slab of dark violet stone with a worn-gold rim, and on it a deep-carved glowing violet symbol of three linked chain rings with a lightning spark jumping between them. BOTTOM ROW from left to right: (4) a RUNE STONE: a chunky eight-pointed star-shaped slab of dark violet stone with a worn-gold rim, and on it a deep-carved glowing orange-red bursting explosion symbol with small stone chips flying off; (5) a RUNE STONE: a chunky tall shield-shaped slab of dark violet stone with a worn-gold rim, and on it a deep-carved glowing golden dagger striking the centre of a target circle; (6) a RUNE STONE: a chunky hexagonal slab of dark violet stone with a worn-gold rim, and on it sharp pale-blue ice spikes growing outward from a deep-carved glowing blue snowflake. The four rune stones clearly belong to one family but each has its own outline shape and glow colour."
+    }
+  }
+}

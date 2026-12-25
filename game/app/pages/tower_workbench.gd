@@ -15,15 +15,14 @@ static func _build_bench(page: TowerPage) -> void:
 	page._column.add_child(page._bench)
 	page._bench.clip_contents = true
 	page._bench.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	page._bench.draw.connect(Forge.stage.bind(page._bench))
 	page._bench.resized.connect(page._bench.queue_redraw)
 	ShopSkin.place(page._bench,page._dial,10,0,10,0,Rect2(0,0,0.42,1))
 	ShopSkin.place(page._bench,page._stage,10,9,10,-27,Rect2(0,0,0.42,1))
-	page._assembly = TowerAssembly.new()
+	page._assembly = preload("res://game/ui/tower_hoist.gd").new()
 	ShopSkin.place(page._stage,page._assembly,0,0,0,0)
 	ShopSkin.place(page._stage,page._guide,0,0,0,0)
 	page._guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page._guide.draw.connect(page._draw_guide)
+	page._guide.draw.connect(TowerPage.Layout.guide.bind(page))
 	page._stage.gui_input.connect(page._tap_tower)
 	page._tap_hint = ShopSkin.text(T.t("tower.book_touch"),17,TowerPage.CAPTION_COLOR,HORIZONTAL_ALIGNMENT_CENTER)
 	page._tap_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -33,7 +32,6 @@ static func _build_bench(page: TowerPage) -> void:
 	Forge.set_strip(page._set_badge)
 	ShopSkin.place(page._bench,page._set_badge,20,-46,0,-12,Rect2(0,1,0.42,0))
 	page._info.alignment = BoxContainer.ALIGNMENT_CENTER
-	page._info.minimum_size_changed.connect(page._fit_bench)
 	ShopSkin.place(page._bench,page._info,12,11,-23,-11,Rect2(0.42,0,0.58,1))
 	var hero: Dictionary = GameDB.hero_towers[page.hero_id]
 	var title := HBoxContainer.new()
@@ -106,7 +104,7 @@ static func _build_bench(page: TowerPage) -> void:
 		if page.undo():
 			Sfx.play("click"))
 	page._tools.add_child(page._undo)
-	for i: int in Profile.PRESETS:
+	for i: int in GameDB.hero_towers.size():
 		var preset := Forge.chip(T.t("tower.preset",[i+1]))
 		preset.custom_minimum_size = Vector2(212,60)
 		preset.pressed.connect(func() -> void:
@@ -121,6 +119,7 @@ static func _build_bench(page: TowerPage) -> void:
 	page._auto.accessibility_name = T.t("tower.auto")
 	page._preset_choices.add_child(page._auto)
 	page._slots.add_theme_constant_override("separation",7)
+	page._slots.sort_children.connect(page._guide.queue_redraw)
 	page._column.add_child(page._slot_strip)
 	ShopSkin.place(page._slot_strip,page._slots,0,0,0,0)
 	for slot: String in TowerCraft.SLOTS:
@@ -282,7 +281,9 @@ static func _build_grid(page: TowerPage) -> void:
 		return TowerArt.texture(art_id, 1 if str((GameDB.tower_parts.get(art_id, {}) as Dictionary).get("slot", "")) == "weapon" else 0)
 	page._grid.combo_text = T.t("tower.badge.combo")
 	page._grid.equipped_text = T.t("tower.badge.on")
-	page._grid.picked.connect(page.open_sheet)
+	page._grid.picked.connect(func(id: String) -> void:
+		if not (page.wide and page.leaf.again(id)):
+			page.open_sheet(id))
 	scroll.add_child(page._grid)
 	scroll.get_v_scroll_bar().value_changed.connect(page._grid.on_scrolled)
 	scroll.resized.connect(page._grid._layout)

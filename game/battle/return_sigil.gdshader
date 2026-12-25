@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 uniform sampler2D glyph : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 region;
@@ -16,7 +17,7 @@ float cast_shadow(vec2 p) {
 	vec2 uv = vec2(0.5 + (p.x - 0.34*p.y)*0.47, 0.91 - p.y*0.76);
 	uv.x += 0.013 * sin(1.40*TIME + p.x*3.4) * (1.0 - uv.y);
 	vec2 safe = clamp(uv, 0.035, 0.965);
-	float pigment = textureLod(glyph, canopy.xy + canopy.zw * safe, 3.8).a;
+	float pigment = LINEAR4(textureLod(glyph, canopy.xy + canopy.zw * safe, 3.8)).a;
 	return pigment * (1.0-smoothstep(0.0,0.072,length(uv-safe))) * (1.0-smoothstep(1.12,1.32,length(p)));
 }
 
@@ -35,12 +36,12 @@ void fragment() {
 	float contact = 1.0-smoothstep(0.86,0.99,length(p-vec2(0.018,0.049)));
 	float shade = clamp(0.27*shadow + 0.46*contact + 0.25*herb,0.0,0.82);
 
-	vec4 tile = texture(glyph, region.xy + region.zw * clamp(0.5+p/1.67,0.0,1.0), -0.43);
+	vec4 tile = LINEAR4(texture(glyph, region.xy + region.zw * clamp(0.5+p/1.67,0.0,1.0), -0.43));
 	float mask = tile.a * (1.0-smoothstep(0.812,0.848,r));
 	float jewel = smoothstep(0.075,0.32,min(tile.g, tile.b)-tile.r);
 	float sweep = pow(max(0.0,cos(2.0*a-TIME*1.36)),16.0);
 	vec3 paint = tile.rgb * (0.67 + 0.15*sweep + 0.13*charge);
-	paint = mix(paint, magic.rgb * (0.18 + tile.g * (0.97+breath*0.44+sweep)), jewel);
+	paint = mix(paint, LINEAR4(magic).rgb * (0.18 + tile.g * (0.97+breath*0.44+sweep)), jewel);
 	vec3 floor_base = raid ? vec3(0.014,0.006,0.012) : vec3(0.012,0.032,0.028);
 	vec3 ink = mix(floor_base,paint,mask);
 	// Dark groove between two rings of chased brass. The inner enamel records health.
@@ -51,9 +52,9 @@ void fragment() {
 	ink = mix(ink,brass,bevel);
 	float arc = 1.0 - smoothstep(0.006,0.014+aa,channel);
 	float active = 1.0 - smoothstep(health,health+0.003,turn);
-	vec3 water = mix(vec3(0.012,0.022,0.026),magic.rgb * (0.44 + 0.23*breath + 0.53*sweep) + 0.036,active);
+	vec3 water = mix(vec3(0.012,0.022,0.026),LINEAR4(magic).rgb * (0.44 + 0.23*breath + 0.53*sweep) + 0.036,active);
 	ink = mix(ink,water,arc);
-	ink += magic.rgb * (active*0.16*exp(-channel*31.0));
+	ink += LINEAR4(magic).rgb * (active*0.16*exp(-channel*31.0));
 	if (raid) {
 		vec3 ember_tone = ink*vec3(1.12,0.49,0.42)+vec3(0.028,0.006,0.004);
 		float jewel_keep = smoothstep(0.06,0.32,jewel)*0.76;
@@ -78,4 +79,5 @@ void fragment() {
 	float plate = 1.0 - smoothstep(0.889-aa,0.891+aa,r);
 	ALBEDO = mix(raid ? vec3(0.010,0.004,0.009) : vec3(0.008,0.025,0.022),ink,plate);
 	ALPHA = mix(shade,1.0,plate);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

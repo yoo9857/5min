@@ -2,7 +2,7 @@
 	"_comment": "lint file-size (docs/QUALITY.md): game/ · core/ 의 .gd 는 limit 줄까지. 이미 넘은 파일은 지금 줄 수까지만 — 더 늘지 못한다. 나눠서 줄면 숫자를 낮추고, limit 아래가 되면 지운다.",
 	"limit": 800,
 	"files": {
-		"game/app/profile.gd": 1012,
-		"game/entities/hero_rig.gd": 979
+		"game/app/profile.gd": 1011,
+		"game/entities/hero_rig.gd": 948
 	}
 }

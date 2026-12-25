@@ -96,7 +96,7 @@ export async function mergeInto(q: Queryable, fromId: string, intoId: string, no
 	const args = [fromId, intoId];
 	// 지갑: 더하고, 장부도 본 계정으로 옮긴다 (장부 합 = 지갑이 그대로 맞게). 합친 자리는 0 짜리 줄로 표시
 	await q.query(
-		`UPDATE wallets i SET coins = i.coins + f.coins, gems = i.gems + f.gems, updated_at = $3
+		`UPDATE wallets i SET coins = i.coins + f.coins, gems = i.gems + f.gems, claws = i.claws + f.claws, scales = i.scales + f.scales, updated_at = $3
 		 FROM wallets f WHERE i.player_id = $2 AND f.player_id = $1`,
 		[...args, now],
 	);
@@ -104,12 +104,13 @@ export async function mergeInto(q: Queryable, fromId: string, intoId: string, no
 	await q.query("INSERT INTO ledger (player_id, coins, gems, reason, ref) VALUES ($1, 0, 0, 'merge', $2)", [intoId, fromId]);
 	// 보유: 수는 더하고, 강화 단계는 높은 쪽 (그쪽이 쓴 중복을 남긴다 = 낮은 쪽에 쓴 중복은 돌려받는다)
 	await q.query(
-		`INSERT INTO inventory (player_id, pool, item, count, level, spent_dupes)
-		 SELECT $2, pool, item, count, level, spent_dupes FROM inventory WHERE player_id = $1
+		`INSERT INTO inventory (player_id, pool, item, count, level, spent_dupes, aura)
+		 SELECT $2, pool, item, count, level, spent_dupes, aura FROM inventory WHERE player_id = $1
 		 ON CONFLICT (player_id, pool, item) DO UPDATE SET
 		   count = inventory.count + EXCLUDED.count,
 		   spent_dupes = CASE WHEN EXCLUDED.level > inventory.level THEN EXCLUDED.spent_dupes ELSE inventory.spent_dupes END,
-		   level = GREATEST(inventory.level, EXCLUDED.level)`,
+		   level = GREATEST(inventory.level, EXCLUDED.level),
+		   aura = GREATEST(inventory.aura, EXCLUDED.aura)`,
 		args,
 	);
 	// 뽑기: 천장은 높은 쪽 · 뽑기권은 더함 · 오늘 무료는 본 계정 것 (본 계정에 없던 종류는 아직 안 쓴 것으로)

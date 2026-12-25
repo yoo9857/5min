@@ -1,6 +1,6 @@
 // 게임 데이터: 클라이언트와 같은 파일(data/generated/*.json · data/config/balance.json)을 읽는다.
 // 표를 고치는 곳은 data/source/*.csv 하나뿐 → 빌드하면 게임과 서버가 같은 확률 · 가격 · 보상을 쓴다.
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type Row = Record<string, unknown>;
@@ -23,6 +23,10 @@ export interface GameData {
 	eventLogin: Row[];
 	/** 상품 이름 (texts.json shop.<id>.name 의 한국어) — 운영 대시보드가 보여 준다 */
 	shopNames: Record<string, string>;
+	/** 게임에도 그대로 보낼 수 있는 표 묶음 (파일 이름 → 글 그대로, src/live.ts) */
+	files: Record<string, string>;
+	/** 이 서버와 같은 때의 게임 버전 (project.godot config/version) */
+	app: string;
 }
 
 function readJson(dir: string, file: string): unknown {
@@ -48,7 +52,20 @@ export function loadGameData(root: string): GameData {
 		eventMissions: readJson(gen, "event_missions.json") as Row[],
 		eventLogin: (readJson(gen, "event_login.json") as Row[]).sort((a, b) => Number(a.day) - Number(b.day)),
 		shopNames: shopNames(readJson(gen, "texts.json") as Record<string, Row>),
+		files: liveFiles(root, gen),
+		app: gameVersion(root),
 	};
+}
+
+function liveFiles(root: string, gen: string): Record<string, string> {
+	const out: Record<string, string> = { "balance.json": readFileSync(join(root, "data", "config", "balance.json"), "utf-8") };
+	for (const name of readdirSync(gen).filter((f) => f.endsWith(".json") && f !== "manifest.json")) out[name] = readFileSync(join(gen, name), "utf-8");
+	return out;
+}
+
+function gameVersion(root: string): string {
+	const path = join(root, "project.godot");
+	return existsSync(path) ? (/^config\/version="([0-9.]+)/m.exec(readFileSync(path, "utf-8"))?.[1] ?? "") : "";
 }
 
 function shopNames(texts: Record<string, Row>): Record<string, string> {

@@ -152,7 +152,7 @@ func _banner() -> void:
 	var title := ShopSkin.text(T.t("coupon.title"), 35, Color("ffeaab"))
 	ShopSkin.place(panel, title, 26, 17, 320, 82, Rect2())
 	ShopSkin.fit(title, 35)
-	website = Opt.action(T.t("coupon.website"), 64, true)
+	website = Opt.action(T.t("coupon.website"), Opt.FIELD, true)
 	website.pressed.connect(_open_site)
 	ShopSkin.place(panel, website, 23, 87, 265, 151, Rect2())
 	_spark = TextureRect.new()
@@ -176,14 +176,7 @@ func play_highlight() -> void:
 
 
 func _input_card() -> void:
-	var ticket := Opt.Plate.new(16)
-	add_child(ticket)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	ticket.add_child(box)
-	var title := Opt.ink(T.t("coupon.code"), 26, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	box.add_child(title)
+	var box := Opt.group(self, "coupon.code")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
@@ -192,14 +185,14 @@ func _input_card() -> void:
 	code_edit.max_length = max_length()
 	code_edit.placeholder_text = T.t("coupon.placeholder")
 	code_edit.accessibility_name = T.t("coupon.code")
-	code_edit.custom_minimum_size.y = 74
+	code_edit.custom_minimum_size.y = Opt.FIELD
 	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	code_edit.add_theme_font_size_override("font_size", 27)
 	Opt.input(code_edit)
 	code_edit.text_changed.connect(_changed)
 	code_edit.text_submitted.connect(func(_text: String) -> void: redeem())
 	row.add_child(code_edit)
-	paste = Opt.action(T.t("invite.paste"), 72)
+	paste = Opt.action(T.t("invite.paste"), Opt.FIELD)
 	paste.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	paste.custom_minimum_size.x = 158
 	paste.pressed.connect(func() -> void: _paste(DisplayServer.clipboard_get()))
@@ -216,7 +209,7 @@ func _input_card() -> void:
 	status.custom_minimum_size.y = 58
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(status)
-	mail_button = Opt.action(T.t("mail.title"), 58)
+	mail_button = Opt.action(T.t("mail.title"), Opt.FIELD)
 	mail_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mail_button.custom_minimum_size.x = 150
 	mail_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER

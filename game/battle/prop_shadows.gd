@@ -17,14 +17,27 @@ func add(layout: MapLayout, p: Vector2, rise: float, width: float, kind: float) 
 	_shadow_types.append(Color(kind, 0.5 + 0.5 * sin(p.x * 0.37 + p.y * 0.29), 0.0, 0.0))
 
 
-func bake(root: Node3D) -> void:
+## 달이 왼쪽 위에서 든다: 그림자는 오른쪽 아래로 눕는다
+const MOON := Vector2(0.62, 0.40)
+## 불탄 땅의 그늘 (선형). 숲의 푸른 그늘을 그대로 쓰면 갈색 흙에 초록 얼룩이 진다
+const SOOT := Vector3(0.013, 0.008, 0.017)
+
+
+## lit(자리) → 곁의 불빛 (PropBatches.lit). 주어지면 큰 소품마다 달과 불의 반대쪽으로 눕는 그림자를 하나씩 더 깐다
+func bake(root: Node3D, layout: MapLayout = null, lit := Callable()) -> void:
 	if _shadows.is_empty():
 		return
+	if lit.is_valid():
+		for i: int in _shadows.size():
+			if _shadow_types[i].r >= 0.0:
+				_cast(layout, _shadows[i], lit)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(1.0, 1.0)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://game/battle/prop_billboard_shadow.gdshader")
 	mat.render_priority = -9
+	if lit.is_valid():
+		mat.set_shader_parameter("tone", SOOT)
 	plane.material = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -36,7 +49,24 @@ func bake(root: Node3D) -> void:
 		mm.set_instance_custom_data(i, _shadow_types[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
+	mm.set_meta(TowerClearing.SHADES, _shadows.duplicate())
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
 	_shadows.clear()
 	_shadow_types.clear()
+
+
+## 눕는 그림자 한 줄기: x 축 = 빛의 반대쪽으로 뻗은 길이, 끝으로 갈수록 옅다. 불 가까이에서는 길고 짙고 불꽃을 따라 떨린다
+func _cast(layout: MapLayout, spot: Transform3D, lit: Callable) -> void:
+	var at := Vector2(spot.origin.x, spot.origin.z)
+	var width := spot.basis.x.x
+	var glow: Vector3 = lit.call(at)
+	var way := MOON - Vector2(glow.x, glow.y) * 2.2
+	if way.length() < 0.2:
+		return
+	var near := clampf(glow.z, 0.0, 1.0)
+	var run := way.normalized() * width * (0.95 + 0.75 * near)
+	var wide := Vector2(-run.y, run.x).normalized() * width * 0.62
+	var tip := layout.ground_height_at(at + run) - layout.ground_height_at(at)
+	_shadows.append(Transform3D(Basis(Vector3(run.x, tip, run.y), Vector3.UP, Vector3(wide.x, 0.0, wide.y)), spot.origin))
+	_shadow_types.append(Color(2.0, fposmod(at.x * 0.31 + at.y * 0.17, 1.0), 0.52 + 0.34 * near, near))

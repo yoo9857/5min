@@ -4,9 +4,12 @@ extends Button
 
 const GLOW := preload("res://art/gacha/spark_dot.png")
 const STAR := preload("res://art/gacha/spark_star.png")
+const Album := preload("res://game/app/pages/collection_album.gd")
 const GOLD := Color("ffcf61")
 const LIGHT := Color("fff6c2")
 const DARK := Color("0a0b1c")
+## 책 위에서 장착 · 강화 표가 무기를 가리지 않게 그림이 비켜서는 폭
+const ASIDE := 14.0
 ## 공명 표시: 없음 / 강화하면 공명 (흐린 고리) / 지금 공명 (금 고리 + 별)
 enum Resonance { NONE, LATER, NOW }
 
@@ -19,10 +22,38 @@ var _damage: Label
 var _locked := false
 var _current := false
 var _resonance := Resonance.NONE
+var _grade := "common"
+## 책 위(가로 화면): 등급 색을 칠한 판 대신 잉크로 그린 표본 칸, 등급은 봉인
+var paper := false:
+	set(value):
+		if paper == value:
+			return
+		paper = value
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if value else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+		ShopSkin.pin(_rank, -50 if value else -54, 9 if value else 4, -9 if value else -8, 30 if value else 29, Rect2(1, 0, 0, 0))
+		ShopSkin.pin(_tag, 9 if value else 5, 9 if value else 5, 60 if value else 58, 31 if value else 29, Rect2())
+		var flag: StyleBox = Album.label_box(Album.LABEL, 7, 7)
+		var level: StyleBox = Album.label_box(Album.TAG, 7, 7)
+		if not value:
+			flag = UiTheme.box(Color("a42328"), LIGHT, 1, 0, 5)
+			level = StyleBoxEmpty.new()
+		_tag.add_theme_stylebox_override("normal", flag)
+		_rank.add_theme_stylebox_override("normal", level)
+		_rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if value else HORIZONTAL_ALIGNMENT_RIGHT
+		_rank.add_theme_font_size_override("font_size", 15 if value else 20)
+		_rank.add_theme_constant_override("outline_size", 0 if value else 5)
+		_tag.add_theme_font_size_override("font_size", 15 if value else 16)
+		_caption.offset_top = -29 if value else -33
+		_caption.offset_bottom = -1 if value else -4
+		_caption.offset_left = 1 if value else 5
+		_caption.offset_right = -1 if value else -5
+		_ink()
+		queue_redraw()
 
 
-func setup(title: String, picture: Texture2D, tone: Color) -> void:
+func setup(title: String, picture: Texture2D, tone: Color, grade: String) -> void:
 	_art = picture
+	_grade = grade
 	_tone = tone
 	focus_mode = Control.FOCUS_NONE
 	custom_minimum_size.y = 120
@@ -34,7 +65,7 @@ func setup(title: String, picture: Texture2D, tone: Color) -> void:
 	_caption.add_theme_constant_override("outline_size", 3)
 	_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ShopSkin.place(self, _caption, 5, -33, -5, -4, Rect2(0, 1, 1, 0))
-	ShopSkin.fit(_caption, 18, 14)
+	ShopSkin.fit(_caption, 18, 12)
 	_tag = ShopSkin.text(T.t("weapon.tag"), 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_tag.add_theme_stylebox_override("normal", UiTheme.box(Color("a42328"), LIGHT, 1, 0, 5))
 	ShopSkin.place(self, _tag, 5, 5, 58, 29, Rect2())
@@ -77,8 +108,7 @@ func update_state(current: bool, equipped: bool, owned: bool, level: int) -> voi
 	_tag.visible = equipped
 	_rank.visible = owned and level > 0
 	_rank.text = T.t("enhance.level", [level]) if _rank.visible else ""
-	_caption.add_theme_color_override("font_color", Color("49230d") if current else ShopSkin.IVORY if owned else Color("c0cada"))
-	_caption.add_theme_constant_override("outline_size", 0 if current else 3)
+	_ink()
 	accessibility_name = _caption.text + " " + _rank.text
 	if equipped or _locked:
 		accessibility_name += " " + T.t("weapon.worn" if equipped else "collection.unowned")
@@ -87,8 +117,47 @@ func update_state(current: bool, equipped: bool, owned: bool, level: int) -> voi
 	queue_redraw()
 
 
+func _ink() -> void:
+	var tone := Color("49230d") if _current else Color("c0cada") if _locked else ShopSkin.IVORY
+	if paper:
+		tone = Color("9a2020") if _current else Album.FAINT if _locked else Album.INK
+	_caption.add_theme_color_override("font_color", tone)
+	_caption.add_theme_constant_override("outline_size", 0 if _current or paper else 3)
+
+
+func _draw_specimen() -> void:
+	var room := Rect2(Album.PAD, Album.PAD, size.x - Album.PAD * 2.0, size.y - Album.PAD - Album.CAPTION)
+	if _current:
+		Album.gild(self, room)
+	else:
+		Album.specimen(self, room)
+	if _art:
+		var fit := room.grow(-5)
+		var extent := _art.get_size() * minf(fit.size.x / _art.get_width(), fit.size.y / _art.get_height()) * (0.94 if button_pressed else 1.0)
+		var aside := (ASIDE if _tag.visible else 0.0) - (ASIDE if _rank.visible else 0.0)
+		var pic := Rect2(room.get_center() - extent * 0.5 + Vector2(aside, 0), extent)
+		draw_texture_rect(_art, Rect2(pic.position + Vector2(1.5, 2.5), extent), false, Color("4a240e4d"))
+		draw_texture_rect(_art, pic, false, Color("6a5540b0") if _locked else Color.WHITE)
+	Album.seal(self, Rect2(room.end - Vector2(29, 29), Vector2.ONE * 25), _grade)
+	if _resonance != Resonance.NONE:
+		draw_texture_rect(Album.gilt("resonance"), Rect2(room.position.x + 3, room.end.y - 31, 30, 30), false, Color("d9a24a") if _resonance == Resonance.NOW else Color("a08a6c80"))
+	if _locked:
+		_draw_lock()
+
+
+func _draw_lock() -> void:
+	draw_arc(Vector2(21, 18), 5, PI, TAU, 12, DARK, 6, true)
+	draw_rect(Rect2(11, 17, 20, 16), DARK)
+	draw_arc(Vector2(21, 18), 5, PI, TAU, 12, Color("dfebff"), 2.5, true)
+	draw_rect(Rect2(13, 19, 16, 12), Color("dfebff"))
+	draw_rect(Rect2(20, 22, 3, 6), DARK)
+
+
 func _draw() -> void:
 	if size.x < 30:
+		return
+	if paper:
+		_draw_specimen()
 		return
 	var box := Rect2(Vector2.ZERO, size)
 	var hover := get_draw_mode() == BaseButton.DRAW_HOVER
@@ -118,11 +187,7 @@ func _draw() -> void:
 	if _resonance != Resonance.NONE:
 		_draw_resonance(Vector2(22, size.y - 47))
 	if _locked:
-		draw_arc(Vector2(21, 18), 5, PI, TAU, 12, DARK, 6, true)
-		draw_rect(Rect2(11, 17, 20, 16), DARK)
-		draw_arc(Vector2(21, 18), 5, PI, TAU, 12, Color("dfebff"), 2.5, true)
-		draw_rect(Rect2(13, 19, 16, 12), Color("dfebff"))
-		draw_rect(Rect2(20, 22, 3, 6), DARK)
+		_draw_lock()
 	if _current:
 		draw_line(Vector2(12, 2), Vector2(size.x - 12, 2), LIGHT, 2)
 		draw_texture_rect(STAR, Rect2(size.x - 27, -6, 30, 30), false, LIGHT)

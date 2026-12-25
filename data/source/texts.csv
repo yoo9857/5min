@@ -11,11 +11,12 @@ nav.tower,타워,Towers,タワー,防御塔,하단 탭
 nav.battle,전투,Battle,バトル,战斗,하단 탭
 nav.weapon,무기,Weapons,武器,武器,하단 탭
 nav.gacha,상점,Shop,ショップ,商店,하단 탭
+lobby.leave_again,한 번 더 누르면 게임을 끝내요,Press again to quit the game,もう一度押すとゲームを終了します,再按一次退出游戏,로비 첫 화면에서 뒤로 가기 · Esc 를 한 번 눌렀을 때
 top.settings,설정,Settings,設定,设置,상단 단추
 settings.title,설정,Settings,設定,设置,설정 창 제목
 settings.game,게임 설정,Game,ゲーム,游戏设置,설정 탭
 settings.profile,내 계정,Profile,アカウント,我的账号,설정 탭
-settings.help,언어 · 지원,Language & help,言語・ヘルプ,语言与帮助,설정 탭
+settings.help,언어 · 지원,Support,サポート,语言与帮助,설정 탭
 coupon.tab,쿠폰,Coupon,クーポン,兑换码,설정 탭
 coupon.title,공식 쿠폰,Official coupons,公式クーポン,官方兑换码,홈페이지 쿠폰 배너
 coupon.website,홈페이지 열기,Visit website,公式サイトへ,前往官网,공식 홈페이지 쿠폰 위치
@@ -60,6 +61,7 @@ settings.fps,화면 프레임,Frame rate,フレームレート,帧率,"자동 ·
 settings.fps_auto,자동,Auto,自動,自动,화면 프레임 고르기 단추 — 기기에 맞춰
 settings.damage_numbers,피해 숫자 표시,Show damage numbers,ダメージ数値を表示,显示伤害数字,
 settings.skill_timer,스킬 타이머,Skill timer,スキルタイマー,技能计时,
+settings.calm_fx,흔들림 · 번쩍임 줄이기,Reduce shake & flashes,揺れ・点滅をおさえる,减少晃动与闪光,설정 켜기/끄기 줄 (짧게)
 settings.landscape,가로 화면,Landscape mode,横画面,横屏模式,설정 켜기/끄기 줄 (짧게)
 hud.resonance_tag,공명,Resonance,共鳴,共鸣,"전투 스킬 칸: 용사와 무기가 같은 스킬이라 하나로 합쳐진 공명 필살기 표시"
 skill.resonance_name,공명 · %s,Resonance · %s,共鳴・%s,共鸣・%s,"공명 필살기가 터질 때 머리 위 이름. %s = 스킬 이름"
@@ -78,12 +80,16 @@ story.start,%s 출전!,Start %s,%s 出撃！,%s 出战！,%s = 스테이지 번�
 story.preparing,준비 중,Coming soon,準備中,敬请期待,닫힌 챕터의 출전 단추
 story.chapter_soon,준비 중인 이야기,Story coming soon,準備中の物語,故事筹备中,스테이지가 없는 챕터의 지도 가운데 글
 story.chapter_locked,앞 이야기를 끝내면 열려요,Finish the previous chapter to unlock,前の章をクリアすると解放されます,通关上一章后开启,닫힌 챕터의 지도 가운데 글
+demo.chapter,정식 버전에서 이어지는 이야기예요,This story continues in the full version,続きは製品版で楽しめます,后续故事请在正式版中体验,스팀 체험판: 첫 챕터 뒤 챕터의 지도 가운데 글
+demo.full,정식 버전에서 계속!,Continue in the full game!,製品版でつづきへ！,前往正式版继续！,스팀 체험판: 출전 단추 자리 (누르면 정식판 상점)
 story.plot,줄거리,Story,あらすじ,剧情,작은 단추 (짧게)
 story.stage,스테이지,Stage,ステージ,关卡,작은 단추 (짧게)
 story.hero_tab,용사 이야기,Hero Story,勇者の物語,勇者故事,출전 용사의 소개와 대사를 여는 탭
 story.danger,위협,Threat,脅威,威胁,대표 몬스터 아래의 스테이지 위협도
 story.chapter_tag, %d장 , Ch. %d , 第%d章 , 第%d章 ,%d = 챕터 번호. 작은 꼬리표 (앞뒤 빈칸 유지)
 story.first_reward,첫 클리어 보상  +%d 코인,First clear reward  +%d coins,初回クリア報酬  +%d コイン,首次通关奖励  +%d 金币,%d = 코인 수
+story.win_boss,보스까지 쓰러뜨리기,Beat the boss to win,ボスも倒すと勝ち,击倒首领才算胜利,"스테이지 카드의 이기는 법 (짧게, 뒤에 첫 클리어 보상이 붙는다)"
+story.modes_open,긴 밤과 보스 모드가 열렸어요!,The Long Night and Boss mode are open!,長い夜とボス戦が開いたよ！,漫漫长夜和首领战已开启！,1-10 을 처음 깬 뒤 로비의 알림 띠
 story.retry_stars,클리어 완료 · 별 3개에 도전!,Cleared - go for 3 stars!,クリア済み・星3つに挑戦！,已通关 · 挑战三星！,
 story.perfect,완벽 클리어!,Perfect clear!,パーフェクトクリア！,完美通关！,
 story.stars_total,모은 별  %d / %d,Stars  %d / %d,集めた星  %d / %d,已获得星星  %d / %d,"%d = 모은 별, 전체 별"
@@ -95,6 +101,11 @@ battle.speed_name,전투 속도 %d배,Battle speed %dx,バトル速度 %d倍,战
 battle.defend,온빛 수호석을 지켜라!,Defend the Hearthlight Stone!,灯火の守護石を守れ！,守住暖光守护石！,전투 시작 목표
 battle.stone_lost,온빛 수호석이 깨졌다...,The Hearthlight Stone shattered...,灯火の守護石が砕けた…,暖光守护石碎了……,수호석 체력이 다했을 때의 패배 사유
 battle.stone_ready,차원결계 완성!,Barrier complete!,次元結界が完成！,次元结界已完成！,다섯 번째 고리가 켜지면 표시
+battle.boss_down,보스를 쓰러뜨렸다! 차원결계 완성!,Boss defeated! Barrier complete!,ボスを倒した！次元結界が完成！,击败首领！次元结界已完成！,5분을 버티고 보스까지 쓰러뜨렸을 때의 띠 · 결과 문구
+battle.showdown,마지막 결전 · %s,Final Showdown · %s,最後の決戦 · %s,最后决战 · %s,5:00 에 보스가 살아 있을 때의 띠 제목. %s = 보스 이름
+battle.showdown_note,작은 마물은 빛에 쓸려 갔어요. 보스를 쓰러뜨리면 이겨요!,The light swept the small ones away. Beat the boss to win!,小さな魔物は光に消えたよ。ボスを倒せば勝ち！,小怪已被光芒扫清，击倒首领就赢了！,마지막 결전 띠의 부제 (짧게)
+battle.showdown_goal,보스를 쓰러뜨려요!,Beat the boss!,ボスを倒そう！,击倒首领！,마지막 결전 동안 다음 적 알약 자리의 목표 (아주 짧게)
+battle.goal_boss,5분을 버티고 보스까지 쓰러뜨려요!,"Hold for 5 minutes, then beat the boss!",5分守りきって、ボスも倒そう！,坚守5分钟，并击倒首领！,보스까지 잡아야 이기는 판의 시작 띠 부제
 supply.title,보급 도착!,Supplies arrived!,補給到着！,补给送达！,전투 중 보급 창 제목
 wave.slimes,슬라임이 몰려온다!,Slimes incoming!,スライムが押し寄せる！,史莱姆来袭！,첫 웨이브
 wave.goblins,고블린 무리 등장!,Goblins incoming!,ゴブリンの群れだ！,哥布林成群来袭！,웨이브
@@ -129,7 +140,7 @@ wave.jellies,등불해파리가 몰려온다!,Lantern Jellies drift in!,灯り�
 wave.armor,철갑천산갑이 굴러온다!,Iron Pangolins roll in!,鉄甲センザンコウが転がってくる！,铁甲穿山甲滚来了！,숲
 supply.choose,카드를 고르세요,Choose a card,カードを選んでください,请选择一张卡牌,보급 카드 선택 안내
 supply.auto,자동 선택,Auto-pick,自動選択,自动选择,시간 만료 시 받게 될 첫 카드에 붙이는 짧은 표식
-supply.countdown,%d초 후 첫 카드를 자동 선택해요,First card auto-picked in %ds,%d秒後に一番上のカードを自動選択,%d秒后自动选择第一张卡牌,%d = 자동 선택까지 남은 초
+supply.countdown,%d초 후 첫 카드를 자동 선택해요,First card auto-picked in %ds,%d秒後に最初のカードを自動選択,%d秒后自动选择第一张卡牌,%d = 자동 선택까지 남은 초
 result.clear,%s 클리어!,%s Clear!,%s クリア！,%s 通关！,%s = 스테이지 번호. 결과 창 제목
 result.star_goal,수호석 체력 %d%%  ·  별 %d개는 %d%% 이상,Stone HP %d%%  ·  %d stars at %d%% or more,守護石のHP %d%%  ·  星%dつは%d%%以上,守护石生命值 %d%%  ·  %d星需达到%d%%,"%d = 수호석 체력 비율, 목표 별 수, 그 별에 필요한 최소 비율"
 result.first_reward,첫 클리어 보상  +%s 코인,First clear reward  +%s coins,初回クリア報酬  +%s コイン,首次通关奖励  +%s 金币,%s = 코인 수 (천 단위 표기 포함)
@@ -146,7 +157,7 @@ chapter.castle.name,잿빛 성,The Ashen Castle,灰色の城,灰烬城堡,
 chapter.castle.title,꺼진 마법진의 주인,Master of the Dead Circles,消えた魔法陣の主,熄灭魔法阵的主人,
 chapter.castle.synopsis,"고개 아래로 불 꺼진 성이 보인다. 누가 귀환 마법진을 망가뜨렸는지, 답은 저 안에 있다.",Below the pass stands a castle with no lights. Whoever broke the return circles is inside.,峠の下に明かりの消えた城が見える。誰が帰還の魔法陣を壊したのか、答えはあの中にある。,山口下方是一座没有灯火的城堡。是谁破坏了回归魔法阵，答案就在里面。,
 stage.forest_1.name,깨어나는 마법진,The Waking Circle,目覚める魔法陣,苏醒的魔法阵,스테이지 이름 (카드 제목 한 줄)
-stage.forest_1.synopsis,생명나무 뿌리가 감싼 온빛 수호석이 반짝인다. 그 빛을 따라 슬라임이 몰려온다!,The Hearthlight Stone glows among the roots of the Tree of Life. Slimes swarm toward its light!,命の木の根に包まれた灯火の守護石が輝く。光に引かれてスライムが押し寄せる！,生命之树的根须环抱着暖光守护石。石头一亮，史莱姆就循光涌来！,스테이지 시나리오 (카드 2~3줄)
+stage.forest_1.synopsis,안개가 길을 지웠다. 선생님도 사라졌다. 그때 생명나무 뿌리에서 온빛 수호석이 반짝인다!,Fog hides the road. Teacher is gone. Then a Hearthlight Stone glows in the Tree of Life's roots!,霧が道を消し、先生もいない。その時、命の木の根元で灯火の守護石が光った！,雾吞没了路，老师也不见了。这时，生命之树下的暖光守护石亮了！,스테이지 시나리오 (카드 2~3줄)
 stage.forest_2.name,슬라임 늪,Slime Swamp,スライムの沼,史莱姆沼泽,스테이지 이름 (카드 제목 한 줄)
 stage.forest_2.synopsis,"1분에 하나씩, 다섯 고리가 다 켜질 때까지 늪에서 쏟아지는 슬라임을 막자!",One ring lights up each minute. Hold off the swamp slimes until all five glow!,1分ごとに輪が一つずつ灯る。五つとも光るまで沼からわき出すスライムを食い止めよう！,每分钟点亮一道光环。挡住沼泽里涌出的史莱姆，直到五道光环全部亮起！,스테이지 시나리오 (카드 2~3줄)
 stage.forest_3.name,고블린의 북소리,Goblin Drums,ゴブリンの太鼓,哥布林的战鼓,스테이지 이름 (카드 제목 한 줄)
@@ -179,11 +190,74 @@ stage.pass_6.synopsis,젖은 장갑 안에서 선생님의 쪽지가 나왔다. 
 stage.pass_7.name,등불 마을,Lantern Village,灯の村,灯火村,스테이지 이름
 stage.pass_7.synopsis,산 아래 네바의 집에도 축제 등이 켜졌다. 네바는 고개 위를 가리켰다. “다 같이 가는 거잖아.”,A festival lamp lights up at Neva's home below. She points uphill. “We go together.”,家の灯を背にネヴァは言う。「みんなで行くんでしょ」,山下涅瓦家也点起节灯。她指着山顶说：“说好一起走的呀。”,스테이지 시나리오
 stage.pass_8.name,마렌의 종탑,Maren's Belfry,マレンの鐘楼,玛伦的钟楼,스테이지 이름
-stage.pass_8.synopsis,"벨라가 얼어붙은 종에 귀를 댄다. “안에서 누가 두드려.” 다섯 번씩, 쉬었다가 또 다섯 번.","Bella listens to the frozen bell. “Someone's knocking inside.” Five knocks, a pause, then five more.",ベラが凍った鐘を聴く。「中から五回、また五回！」,贝拉把耳朵贴在冰封的大钟上。“里面有人在敲。”五下，停一停，又是五下。,스테이지 시나리오
+stage.pass_8.synopsis,"60년 전 얼어붙은 종에 벨라가 귀를 댄다. “안에서 누가 두드려.” 다섯 번씩, 쉬었다가 또 다섯 번.","The bell froze sixty years ago. Bella listens. “Someone's knocking.” Five knocks, then five more.",六十年前に凍った鐘に、ベラが耳を当てる。「誰か叩いてる」五回、休んでまた五回。,贝拉贴着六十年前冻住的钟。“里面有人在敲。”五下，停一停，又五下。,스테이지 시나리오
 stage.pass_9.name,돌아옴의 등,The Lamp of Return,帰還の灯,归途之灯,스테이지 이름
 stage.pass_9.synopsis,네바와 엘린이 두 손으로 유리등을 감싼다. 서리가 녹자 열두 사람의 그림자가 한 길로 이어진다.,"Neva and Elin cup the glass lamp. As the frost melts, twelve shadows stretch into one path.",ネヴァとエリンが灯の霜を解く。十二の影が道になる。,涅瓦和艾琳捧住玻璃灯。霜雪融化，十二个人的影子连成一条路。,스테이지 시나리오
 stage.pass_10.name,서리 골렘,The Frost Golem,霜のゴーレム,冰霜魔像,스테이지 이름
-stage.pass_10.synopsis,서리 골렘의 가슴에도 다섯 고리 문장이 있다. 미아가 두 번째 마법진을 읽는다. “길 끝에 성이 있어!”,Five rings mark the golem's chest. Mia reads the second circle. “The path ends at a castle!”,胸に五つの輪。ミアが魔法陣を読む。「道の先にお城が！」,魔像胸前也有五环。米娅喊道：“路的尽头是座城堡！”,스테이지 시나리오
+stage.pass_10.synopsis,서리 골렘의 가슴에도 다섯 고리 문장이 있다. 어깨에 쌓인 것은 눈이 아니라 재다. 어디서 온 걸까?,"Five rings mark the golem's chest. Its shoulders hold ash, not snow. Where did it come from?",霜のゴーレムの胸にも五つの輪。肩に積もるのは雪ではなく灰。どこから来た？,冰霜魔像的胸前也有五环。肩上积的不是雪，是灰。它从哪里来？,스테이지 시나리오
+story.scene_open,이기면 이야기가 이어져요,Win to continue the story,勝つと物語が続きます,获胜后故事继续,줄거리 탭: 아직 못 깬 스테이지의 아래 줄
+story.scene_next,다음 이야기  %s,Next story  %s,次の物語  %s,下一段故事  %s,줄거리 탭: 깬 스테이지의 아래 줄. %s = 다음 스테이지 번호 (1-4)
+story.scene_end,이야기는 다음 장으로,The story goes on in the next chapter,物語は次の章へ,故事将在下一章继续,줄거리 탭: 마지막 스테이지를 깬 뒤의 아래 줄
+tale.forest_1.scene,미아: 고리가 다섯 개야. 하나에 1분이래.|리오: 그럼 5분이네. 5분만 버티면 돼!,Mia: Five rings. One minute each.|Rio: So five minutes. We just hold out!,ミア「輪が五つ。一つで1分だって」|リオ「じゃあ5分だ。5分だけ耐えよう！」,米娅：一共五个环，一个一分钟。|里奥：那就是五分钟，撑住就行！,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_1.after,먼저 달려간 리오가 되돌아왔다.|리오: 너 안 오면 안 가. 혼자는 무섭더라.,"Rio ran ahead, then came back.|Rio: Not without you. It's scary alone.",先に走ったリオが戻ってきた。|リオ「一緒じゃなきゃ行かない。一人は怖いや」,先跑出去的里奥又折了回来。|里奥：你不走我也不走，一个人好可怕。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_1.diary,추수가 싫어서 제일 늦게 가려고 했다. 그런데 갈림길에서 제일 먼저 집 쪽을 봤다.,"He hates harvest and meant to go home last. At the crossroads, he looked toward home first.",収穫がいやで最後に帰るつもりだった。なのに分かれ道で真っ先に家の方を見た。,他讨厌秋收，本想最后一个回家。可在岔路口，他第一个望向了家的方向。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_2.scene,"피아: 늪이잖아. 내 새 신발!|비요: 저 초록색, 먹을 수 있을까?",Pia: A swamp? My new shoes!|Bjo: That green stuff... can we eat it?,ピア「沼じゃない。新しい靴なのに！」|ビヨ「あの緑のやつ、食えるかな？」,皮娅：是沼泽！我的新鞋！|比约：那个绿绿的，能吃吗？,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_2.after,솔라: 다들 잘 자.|피아: 지금 슬라임한테 인사한 거야?,"Sola: Sleep well, everyone.|Pia: Did you just say that to the slimes?",ソラ「みんな、おやすみ」|ピア「今の、スライムに言ったの？」,索拉：大家晚安。|皮娅：你是在跟史莱姆说话吗？,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_2.diary,"떠나기 전 화로에 장작을 두 배로 넣었다. 불이 꺼질 리 없지만, 혹시 몰라서.","Before leaving, she stacked double the firewood. The fire would never go out. But just in case.",旅立つ前、炉に薪を倍くべた。消えるはずはないけれど、念のために。,出发前，她往炉子里添了双倍的柴。火不可能会灭，只是以防万一。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_3.scene,"세라: 쉿. 북쪽이야. 둥, 둥, 딱.|솔라: 꼭 한 번 쉬어. 대답을 기다리나 봐.","Sera: Shh. From the north. Boom, boom, tak.|Sola: It always pauses. Like it wants an answer.",セラ「しっ。北だ。ドン、ドン、カッ」|ソラ「必ず一拍休むの。返事を待ってるみたい」,塞拉：嘘，北边。咚，咚，嗒。|索拉：总会停一拍，像在等人回答。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_3.after,솔라가 떨어진 북채를 북 위에 올려 두었다.|솔라: 잃어버리면 찾을 거잖아.,Sola set the fallen drumstick back on the drum.|Sola: Someone will come looking for it.,ソラは落ちたばちを太鼓の上に戻した。|ソラ「なくしたら、きっと探すでしょ」,索拉把掉落的鼓槌放回鼓上。|索拉：弄丢了的话，会有人找的。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_3.diary,"수련원을 떠나던 날, 마지막으로 종을 한 번 쳤다. 남은 사람도 떠난 사람도 잘 자라고.","On her last day at the academy, she rang the bell once. Good night to all who stay and all who go.",修練院を出る日、最後に一度だけ鐘を鳴らした。残る人も旅立つ人も、おやすみと。,离开修炼院那天，她最后敲了一次钟，向留下的人和离开的人道晚安。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_4.scene,미아: 벽에 문장이 있어. 우리 마법진이랑 똑같아!|카이: ...고개 숙여. 척후다.,Mia: A crest on the wall. It matches our circle!|Kai: ...Heads down. A scout.,ミア「壁に紋章がある。魔法陣と同じだ！」|カイ「…頭を下げろ。斥候だ」,米娅：墙上有纹章，和魔法阵一样！|凯：……低头，有斥候。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_4.after,미아: 선생님 지팡이 자국이야! 여길 지나셨어.|카이: ...우리보다 먼저. 말도 없이.,Mia: Teacher's staff marks! She came this way.|Kai: ...Before us. Without a word.,ミア「先生の杖の跡だ！ ここを通ったんだ」|カイ「…先に行ったのか。何も言わずに」,米娅：是老师的手杖印！她来过这里。|凯：……比我们先走，也没说一声。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_4.diary,갈림길에서 카이는 어느 쪽도 보지 않았다. 신발 끈만 아주 오래 묶었다.,"At the crossroads, Kai looked down no road at all. He just took a long time tying his shoes.",分かれ道で、カイはどの道も見なかった。ただ靴ひもを、ずいぶん長く結んでいた。,在岔路口，凯哪条路都没看，只是系了很久很久的鞋带。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_5.scene,"리오: 크다. 저렇게까지 클 필요가 있나?|테오: 저 사람, 우리 아버지랑 똑같이 서 있어.",Rio: He's huge. Does he need to be that huge?|Theo: He stands just like my father.,リオ「でかい。あんなにでかい必要ある？」|テオ「あの人、父さんと同じ立ち方だ」,里奥：好大！有必要长那么大吗？|提奥：他站着的样子，和我爸一样。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_5.after,오크는 쓰러지면서도 방패를 세워 두었다.|테오: 자리를 뜬 게 아니야. 지키는 거야.,"Even as he fell, the orc kept his shield upright.|Theo: He never left his post. He's guarding it.",オークは倒れても盾を立てたままだった。|テオ「持ち場を離れてない。守ってるんだ」,兽人倒下时，仍把盾牌立着。|提奥：他没有离开岗位，他在守着。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_5.diary,문지기는 맨 마지막에 들어온다. 아버지의 말대로 테오는 늘 맨 뒤에서 걷는다.,A gatekeeper comes in last. Theo lives by his father's words and always walks at the back.,門番は最後に入るもの。父の言葉どおり、テオはいつも一番後ろを歩く。,守门人最后一个进门。提奥记着父亲的话，总是走在队伍最后。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_6.scene,"비요: 고기 냄새다! 야영지야!|피아: 오크 야영지거든, 이 바보야!","Bjo: I smell meat! A camp!|Pia: An ORC camp, you dummy!",ビヨ「肉のにおい！ 野営地だ！」|ピア「オークの野営地よ、おばか！」,比约：是肉香！有营地！|皮娅：那是兽人营地，笨蛋！,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_6.after,비요: 한 입만 먹었어. 미안하다고도 했어.|피아: 누구한테? 자고 있는 오크한테?,Bjo: Just one bite. I even said sorry.|Pia: To whom? The sleeping orc?,ビヨ「一口だけ。ちゃんと謝ったぞ」|ピア「誰に？ 寝てるオークに？」,比约：我只吃了一口，还道歉了。|皮娅：跟谁？跟睡着的兽人？,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_6.diary,도시락은 갈림길에서 다 먹었다. 작별 인사가 너무 길어서 그랬다고 한다.,"He finished his lunch at the crossroads. The goodbyes ran too long, he says.",弁当は分かれ道で食べ終えた。お別れが長すぎたせいだ、と言っている。,便当在岔路口就吃光了。他说，都怪道别的时间太长。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_7.scene,엘린: 불을 끄지 마. 누가 보고 올지 몰라.|네바: 박쥐가 보고 오잖아.,Elin: Keep the fire lit. Someone may see it.|Neva: The bats see it.,エリン「火を消さないで。誰かが見て来るかも」|ネヴァ「コウモリが見て来てるわ」,艾琳：别灭火，也许会有人看见。|涅瓦：蝙蝠看见了。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_7.after,"네바: 이거 둘러. 난 안 추우니까.|엘린: 네바, 이가 떨리는데.","Neva: Wear this. I'm not cold.|Elin: Neva, your teeth are chattering.",ネヴァ「これ巻いて。私は寒くないから」|エリン「ネヴァ、歯が鳴ってるよ」,涅瓦：围上这个，我不冷。|艾琳：涅瓦，你牙齿在打颤。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_7.diary,배낭에 담요가 네 장 더 들어 있다. 누군가는 꼭 안 챙겨 오니까.,There are four extra blankets in her pack. Someone always forgets theirs.,かばんには毛布が四枚余分に入っている。誰かが必ず忘れてくるから。,她的背包里多带了四条毯子，因为总有人会忘记带。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_8.scene,모스: 옛날엔 다들 이 길로 집에 갔대.|녹스: 고목이 진짜 그렇게 말했어?,Moss: Everyone used to go home this way.|Nox: Did the old tree really say that?,モス「昔はみんなこの道で帰ったんだって」|ノクス「古木が本当にそう言ったの？」,莫斯：从前大家都走这条路回家。|诺克斯：老树真这么说的？,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_8.after,미아: 돌을 지키던 골렘은 지금 어디 있어?|모스: ...고목이 대답을 안 해. 처음이야.,Mia: So where is that guardian golem now?|Moss: ...The tree won't answer. That's a first.,ミア「石を守ってたゴーレムは、今どこ？」|モス「…古木が答えない。初めてだ」,米娅：守护石头的魔像现在在哪？|莫斯：……老树不回答，这是头一回。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_8.diary,나무마다 인사하느라 숲을 나오는 데 한나절이 걸렸다. 어깨의 콩은 한참 전에 잠들었다.,"He said goodbye to every tree. It took half a day. Bean, on his shoulder, fell asleep long ago.",木の一本一本に挨拶して、森を出るのに半日かかった。肩の豆はとっくに寝ている。,他和每棵树道别，走出森林花了半天。肩上的豆豆早就睡着了。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_9.scene,세라: 발자국 하나에 우리 셋이 들어가.|리오: 하하. 우리랑 같은 방향이네. 하하하.,Sera: Three of us fit in one footprint.|Rio: Ha ha. It's going our way. Ha ha ha.,セラ「足跡一つに三人入る」|リオ「ははは。同じ方向だね。はははは」,塞拉：一个脚印能装下我们三个。|里奥：哈哈，和我们同路呢，哈哈哈。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_9.after,세라: 쓰러진 골렘이 없어졌어. 발자국만 남았어.|미아: 일어나서 마법진으로 간 거야!,Sera: The golem we felled is gone. Only prints.|Mia: It got up and went for the circle!,セラ「倒したゴーレムがいない。足跡だけだ」|ミア「起き上がって魔法陣へ行ったのよ！」,塞拉：倒下的魔像不见了，只剩脚印。|米娅：它爬起来去魔法阵了！,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_9.diary,다들 우는 동안 세라는 바람을 봤다. 북쪽이 이상했다. 말했지만 아무도 듣지 못했다.,"While the others cried, Sera watched the wind. Something was wrong up north. No one heard her say so.",みんなが泣く間、セラは風を見ていた。北がおかしい。そう言ったが、誰にも聞こえなかった。,大家哭的时候，塞拉在看风。北边不对劲。她说了，却没人听见。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.forest_10.scene,리오: 저것만 넘으면 집이다. 집이야. 진짜야.|테오: 리오. 숨 쉬어.,"Rio: Past that, home. It's home. It really is.|Theo: Rio. Breathe.",リオ「あれを越えたら家だ。家だよ。本当に」|テオ「リオ、息をして」,里奥：过了它就到家了，真的，到家了。|提奥：里奥，先喘口气。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.forest_10.after,"테오: 열하나, 나까지 열둘. 다 탔어.|빛이 갈라지고, 맞잡은 손이 하나씩 놓쳤다.","Theo: Eleven, and me. Twelve. All aboard.|The light split. One by one, their hands slipped.",テオ「十一、僕で十二。全員乗った」|光が分かれ、つないだ手が一つずつ離れた。,提奥：十一个，加我十二个。齐了。|光芒散开，牵着的手一只只松脱了。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.forest_10.diary,짐의 절반이 책이다. 할머니가 책장 사이마다 말린 약초를 끼워 주었다.,Half her luggage is books. Her grandmother tucked dried herbs between the pages.,荷物の半分は本だ。おばあちゃんがページの間に薬草をはさんでくれた。,她的行李一半是书。奶奶在书页间夹了晒干的草药。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_1.scene,리오: 방금까지 가을이었잖아. 왜 눈이 와?|미아: 낙엽이 눈에 묻혔어. 한 달은 지났나 봐.,Rio: It was autumn a second ago. Why the snow?|Mia: Leaves under the snow. A month has passed.,リオ「さっきまで秋だったのに。なんで雪？」|ミア「落ち葉が雪の下に。一か月は経ってる」,里奥：刚才还是秋天，怎么下雪了？|米娅：落叶埋在雪下，过了一个月吧。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_1.after,리오: 눈이 많네. 밀은 없네. 추수는 안 하겠네.|미아: 응. 계속 말해. 듣고 있어.,Rio: Lots of snow. No wheat. No harvest then.|Mia: Mm. Keep talking. I'm listening.,リオ「雪だらけ。麦はない。収穫もないね」|ミア「うん。話してて。聞いてるから」,里奥：好多雪，没有麦子，不用秋收了。|米娅：嗯，继续说，我听着呢。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_1.diary,리오는 겁이 나면 말이 많아진다. 조용해지면 집의 등불이 꺼졌을까 봐 무섭다.,"Rio talks more when he is scared. In the quiet, he fears the lamp at home has gone out.",リオは怖いと口数が増える。静かだと、家の灯りが消えた気がして怖いのだ。,里奥一害怕话就多。一安静下来，他就怕家里的灯已经灭了。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_2.scene,미아: 목도리 코가 하나 빠졌어. 네바가 뜬 거야.|리오: 그럼 네바가 여기 있었던 거네!,Mia: A dropped stitch. Neva knitted this scarf.|Rio: Then Neva was here!,ミア「編み目が一つ抜けてる。ネヴァのだ」|リオ「じゃあネヴァはここにいたんだ！」,米娅：漏了一针，是涅瓦织的围巾。|里奥：那涅瓦来过这里！,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_2.after,눈 속에서 작은 등이 켜졌다.|미아: 우리 오라고 누가 켜 둔 거야.,A small lamp lit up beneath the snow.|Mia: Someone left it on for us.,雪の中で小さな灯りがともった。|ミア「私たちのために、つけておいたんだ」,雪里亮起了一盏小灯。|米娅：是有人为我们留的。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_2.diary,길 잃은 아이라고 놀림받기 싫어서 지도를 전부 외웠다. 안개 앞에서는 소용이 없었다.,"Tired of being teased as the lost girl, she memorized every map. Against the fog, none of them helped.",迷子とからかわれるのがいやで、地図を全部覚えた。霧の前では役に立たなかった。,她不想被叫作迷路的孩子，背下了所有地图。可在雾面前，全都没用。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_3.scene,리오: 그릇이 열두 개야. 우리 숫자랑 같아.|미아: 우리가 올 걸 아는 사람이 있어.,Rio: Twelve bowls. Same as us.|Mia: Someone knew we were coming.,リオ「器が十二個。僕らと同じ数だ」|ミア「私たちが来ると知ってた人がいる」,里奥：十二只碗，和我们人数一样。|米娅：有人知道我们会来。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_3.after,벽의 글: 열하루 동안 종을 쳤다. 모두 돌아왔다.|리오: 우리도 하자. 한 명도 빠짐없이.,On the wall: The bell rang eleven days. All came home.|Rio: Let's do that too. Every last one of us.,壁の文字「十一日鐘を鳴らした。全員戻った」|リオ「僕らもやろう。一人も欠けずに」,墙上写着：敲钟十一天，所有人都回来了。|里奥：我们也要做到，一个都不能少。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_3.diary,서고의 장부에는 빈칸이 많다. 떠난 이름은 있는데 돌아온 이름이 없다. 로웬은 오늘도 먹을 간다.,"The ledger is full of blanks: names that left, none that returned. Rowen grinds fresh ink again today.",書庫の帳簿は空欄だらけ。発った名はあるのに、戻った名がない。ロウェンは今日も墨をする。,书库的名册有许多空格，有离开的名字，却没有归来的。罗温今天也在磨墨。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_4.scene,"미아: 거꾸로 그리면 오는 길이 돼. 아마도.|리오: 아마도? 좋아, 이름을 부를게. 크게!",Mia: Draw it backward and it calls. Probably.|Rio: Probably? Fine. I'll shout their names!,ミア「逆に描けば呼ぶ道になる。たぶん」|リオ「たぶん？ よし、名前を呼ぶよ。大声で！」,米娅：倒着画就能召唤。大概吧。|里奥：大概？好，我来大声喊名字！,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_4.after,"리오: 늦었잖아. 진짜, 진짜 늦었잖아.|테오: 미안. 마지막에 탔거든.","Rio: You're late. You're really, really late.|Theo: Sorry. I was last to board.",リオ「遅いよ。本当に、本当に遅いよ」|テオ「ごめん。最後に乗ったから」,里奥：你来晚了，真的，真的好晚。|提奥：抱歉，我是最后上来的。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_4.diary,사실 테오는 앞에 서는 게 무섭다. 맨 뒤에 있으면 아무도 얼굴을 보지 못하니까.,"The truth is, Theo is afraid to stand in front. At the back, no one can see his face.",本当は、テオは前に立つのが怖い。一番後ろなら、誰にも顔を見られないから。,其实提奥害怕站在前面。走在最后，就没人看得见他的表情。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_5.scene,피아: 얼음을 녹이면서 갈게!|비요: 다리를 녹이면 어떡해!,Pia: I'll melt a path to you!|Bjo: Don't melt the bridge!,ピア「氷を溶かしながら行くわ！」|ビヨ「橋を溶かしてどうする！」,皮娅：我一路把冰融化过去！|比约：你把桥融了怎么办！,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_5.after,"녹스: 다들 무사하네. 나 안 보고 싶었어?|피아: 하나도. ...왜 이제 와, 바보야.","Nox: All safe, I see. Miss me?|Pia: Not a bit. ...What took you so long, dummy?",ノクス「みんな無事だね。寂しかった？」|ピア「全然。…遅いのよ、ばか」,诺克斯：都平安啊，有没有想我？|皮娅：才没有。……怎么才来，笨蛋。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_5.diary,금지된 책을 몰래 가져왔다. 펴 보니 선생님의 책갈피가 끼워져 있었다. 다 알고 계셨다.,He sneaked out a forbidden book. Inside was his teacher's bookmark. She had known all along.,禁じられた本をこっそり持ち出した。開くと先生のしおりがあった。全部知っていたのだ。,他偷偷带出了禁书。翻开一看，里面夹着老师的书签。原来她什么都知道。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_6.scene,엘린: 장갑 안에 쪽지가 있어. 선생님 글씨야!|녹스: 오지 말란 말은 없네. 우릴 너무 잘 알아.,Elin: A note in the glove. It's Teacher's writing!|Nox: She didn't say stay away. She knows us.,エリン「手袋に手紙が。先生の字だよ！」|ノクス「来るなとは書いてない。よく分かってる」,艾琳：手套里有纸条，是老师的字！|诺克斯：没写别来，她太了解我们了。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_6.after,솔라: 그릇 열두 개도 선생님이 두고 가신 거야.|카이: ...그럼 지금 혼자라는 거잖아.,Sola: She left those twelve bowls for us too.|Kai: ...So she's all alone right now.,ソラ「十二個の器も、先生が置いてくれたの」|カイ「…じゃあ、今は一人ってことか」,索拉：那十二只碗，也是老师留下的。|凯：……那她现在是一个人。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_6.diary,야영지의 불은 늘 카이가 밤새 지킨다. 누가 물으면 잠이 안 온다고만 한다.,"Kai always tends the campfire through the night. If anyone asks, he says he can't sleep.",野営地の火は、いつもカイが夜通し守る。聞かれると、眠れないだけだと言う。,营地的火总是凯整夜守着。有人问起，他只说睡不着。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_7.scene,"테오: 세라, 모스까지... 열둘. 다 왔어.|모스: 새도 세 줘. 콩까지 열셋!","Theo: Sera, Moss... twelve. Everyone is here.|Moss: Count my bird too! Bean makes thirteen!",テオ「セラ、モス…十二。全員そろった」|モス「鳥も数えて。マメで十三！」,提奥：塞拉、莫斯……十二个，齐了。|莫斯：豆豆也算上，十三个！,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_7.after,엘린: 문 앞에 목도리가 열두 개 있었어.|네바: ...엄마는 꼭 다 세고 있다니까.,Elin: Twelve scarves were waiting at the door.|Neva: ...Mom always counts everyone.,エリン「戸口にマフラーが十二本あったよ」|ネヴァ「…母さんは、いつも全員数えてるの」,艾琳：门口放着十二条围巾。|涅瓦：……妈妈总是把每个人都算上。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_7.diary,배웅은 필요 없다고 했다. 그러고는 밤새 친구들의 목도리를 떴다. 코가 하나씩 빠져 있다.,"She said she needed no farewell, then knitted scarves for her friends all night. Each has a dropped stitch.",見送りはいらないと言った。そして夜通し皆のマフラーを編んだ。どれも一目抜けている。,她说不需要送别，却连夜给朋友们织了围巾。每条都漏了一针。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_8.scene,"벨라: 길 잃었니? 종소리 따라오면... 아, 얼었지.|녹스: 이상한 누나다.","Bella: Lost? Just follow the bell... oh, it's frozen.|Nox: What a strange lady.",ベラ「迷子？ 鐘の音を…あ、凍ってるんだった」|ノクス「変なお姉さんだ」,贝拉：迷路了？跟着钟声……啊，冻住了。|诺克斯：好奇怪的姐姐。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_8.after,미아: 얼음 소리가 아니야. 누가 대답을 기다려.|벨라: ...60년 동안이나?,Mia: That's not ice. Someone wants an answer.|Bella: ...For sixty years?,ミア「氷じゃない。誰かが返事を待ってる」|ベラ「…六十年も？」,米娅：不是冰，是有人在等回答。|贝拉：……等了六十年？,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_8.diary,종탑에 혼자 산다. 심심하면 큰 종에게 말을 건다. 종은 한 번도 대답한 적이 없다. 오늘까지는.,She lives alone in the belfry and chats with the great bell. It has never once answered. Until today.,鐘楼に一人で暮らし、退屈すると大鐘に話しかける。返事は一度もなかった。今日までは。,她独自住在钟楼，无聊时就和大钟说话。大钟从没回答过，直到今天。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_9.scene,피아: 불씨가 얼었네. 내가 녹일게!|네바: 불로 하면 깨져. 손으로 해야 해.,Pia: The spark is frozen. I'll melt it!|Neva: Fire would crack it. Use your hands.,ピア「火種が凍ってる。私が溶かす！」|ネヴァ「火だと割れる。手で温めるの」,皮娅：火种冻住了，我来融化！|涅瓦：用火会裂，要用手捂。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_9.after,"엘린: 네바, 손이 이렇게 따뜻했어?|네바: ...소문내지 마.","Elin: Neva, were your hands always this warm?|Neva: ...Don't tell anyone.",エリン「ネヴァの手、こんなに温かかったの？」|ネヴァ「…言いふらさないで」,艾琳：涅瓦，你的手原来这么暖？|涅瓦：……不许说出去。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_9.diary,"열 살 겨울, 대피소의 불을 지키다 잠들었다. 그날 길손 하나가 오지 않았다. 아직도 기다린다.","The winter she was ten, she fell asleep tending the shelter fire. One traveler never came. She still waits.",十歳の冬、避難所の火の番で眠ってしまった。その日、旅人が一人来なかった。今も待っている。,十岁那年冬天，她守着避难所的火睡着了。那天有位旅人没来，她至今还在等。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
+tale.pass_10.scene,솔라: 부수러 온 얼굴이 아니야. 슬퍼 보여.|리오: 5분만 버티자. 그다음에 물어보자.,Sola: It doesn't look angry. It looks sad.|Rio: Hold out five minutes. Then we'll ask.,ソラ「壊しに来た顔じゃない。悲しそう」|リオ「5分耐えよう。それから聞いてみよう」,索拉：它不像来破坏的，看起来很难过。|里奥：先撑五分钟，然后再问它。,"줄거리 탭, 깨기 전 장면. | = 줄바꿈 (두 줄)"
+tale.pass_10.after,미아: 모든 길이 저기로 가. 불 꺼진 성이야.|리오: 가자. 선생님 데리러.,Mia: Every road leads there. The dark castle.|Rio: Let's go. Let's bring Teacher back.,ミア「道は全部あそこへ続く。灯の消えた城」|リオ「行こう。先生を迎えに」,米娅：所有的路都通向那里，熄灯的城堡。|里奥：走吧，去接老师。,"줄거리 탭, 깬 뒤 장면. | = 줄바꿈 (두 줄)"
+tale.pass_10.diary,솔라도 화가 난다. 화가 날수록 목소리가 작아진다. 그걸 아는 건 녹스뿐이다.,"Sola gets angry too. The angrier she is, the softer she speaks. Only Nox has noticed.",ソラだって怒る。怒るほど声が小さくなる。それを知っているのはノクスだけだ。,索拉也会生气，越生气声音越小。知道这件事的只有诺克斯。,용사 이야기 탭: 이 스테이지 주인공의 이야기 (stages.csv hero)
 story.unlock_after,%s 클리어 시 개방,Clear %s to unlock,%sクリアで解放,通关%s后开启,직전 장의 마지막 스테이지 번호
 pass_foe.slime.name,눈 슬라임,Snow Slime,雪スライム,雪史莱姆,설원
 pass_foe.hare.name,설산토끼,Snow Hare,雪山ウサギ,雪山兔,설원
@@ -236,7 +310,9 @@ set.frost_beam.name,빙결 광선,Freezing Beam,氷結ビーム,冰结光束,데
 set.frost_beam.desc,얼어붙은 적을 광선이 빠르게 녹임,The beam quickly melts frozen enemies,凍った敵をビームがすばやく溶かす,光束迅速融化被冻结的敌人,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 set.thunder_volley.name,천둥 연사,Thunder Volley,雷の連射,雷霆连射,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 set.thunder_volley.desc,번개 화살이 줄줄이 튐,Lightning bolts chain one after another,雷の矢が次々と飛ぶ,闪电箭接连弹射,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
-hero_tower.guardian.name,수호자의 탑,Guardian's Tower,守護者の塔,守护者之塔,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+hero_tower.guardian.name,수호자의 탑 1,Guardian's Tower 1,守護者の塔 1,守护者之塔 1,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+hero_tower.guardian_2.name,수호자의 탑 2,Guardian's Tower 2,守護者の塔 2,守护者之塔 2,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
+hero_tower.guardian_3.name,수호자의 탑 3,Guardian's Tower 3,守護者の塔 3,守护者之塔 3,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 tower.none,히어로 타워가 없어요,No hero tower yet,ヒーロータワーがありません,还没有英雄塔,타워 탭이 비었을 때
 tower.slot.base,받침,Base,土台,底座,"부위 이름 (탭 · 꼬리표, 짧게)"
 tower.slot.body,몸체,Body,本体,塔身,부위 이름
@@ -251,9 +327,6 @@ tower.attack.splash,범위 폭발,Splash,範囲爆発,范围爆炸,공격 방식
 tower.attack.beam,광선,Beam,ビーム,光束,공격 방식
 tower.attack.heal,회복,Heal,回復,治疗,공격 방식
 tower.attack.slow,둔화,Slow,鈍化,减速,공격 방식
-tower.element.fire,화염,Fire,炎,火焰,속성
-tower.element.frost,서리,Frost,氷,冰霜,속성
-tower.element.storm,폭풍,Storm,嵐,风暴,속성
 tower.stat.dps,초당 피해,DPS,秒間ダメージ,每秒伤害,능력치 이름 (좁은 칸)
 tower.stat.damage,공격력,Damage,攻撃力,攻击力,능력치 이름
 tower.stat.rate,초당 공격,Attacks/s,秒間攻撃,每秒攻击,능력치 이름
@@ -334,7 +407,11 @@ tower.sheet.equip,장착,Equip,装備する,装备,상세 판의 큰 단추
 tower.sheet.equipped,장착 중,Equipped,装備中,已装备,상세 판의 큰 단추 (이미 낀 부품)
 tower.sheet.close,닫기,Close,閉じる,关闭,상세 판 단추
 tower.sheet.forms,조합 완성: %s,Completes combo: %s,コンボ完成: %s,可完成组合: %s,%s = 조합 이름
-tower.preset,세트 %d,Set %d,セット%d,方案%d,%d = 조립 세트 번호 (1~3). 작은 알약 단추
+tower.preset,특별 %d,Special %d,特別 %d,特别 %d,%d = 특별 타워 번호 (1~3). 작은 알약 단추 · 전투의 설치 칸과 같은 이름
+tower.assemble,조립,Assemble,組み立てる,组装,도면에 매달린 부품을 탑에 끼우는 큰 단추 (가로 화면)
+tower.drag_hint,끌어다 도면에 놓거나 한 번 더 누르면 조립돼요,"Drag a part onto the plan, or press it again",図面へドラッグするか、もう一度押すと組み立てます,拖到图纸上，或再点一次即可组装,부품 이름 아래의 작은 안내 (가로 화면)
+tower.trial,시험 전투,Test battle,試し戦い,试战,들보 아래의 작은 글: 누르면 지금 탑이 도면 위의 몬스터와 싸운다 (가로 화면 · 짧게)
+tower.trial_count,%d마리,%d down,%d体,%d只,시험 전투가 끝나고 도면에 적는 쓰러뜨린 수 (짧게)
 tower.auto,추천 장착,Auto equip,おすすめ装備,推荐装备,가진 부품으로 초당 피해가 가장 높게 맞추는 단추
 tower.combo_title,조합 완성!,COMBO COMPLETE!,コンボ完成！,组合完成！,"조합 완성 연출의 작은 제목 (띠 위쪽, 그 아래 조합 이름이 크게 찍힌다)"
 gacha.pool.character,캐릭터,Heroes,キャラ,角色,뽑기 탭 위쪽의 종류 칸 (짧게)
@@ -366,7 +443,7 @@ gacha.short.gems,보석이 모자라요,Not enough gems,ジェムが足りませ
 gacha.result.ok,확인,OK,OK,确定,뽑기 결과 화면의 단추
 gacha.result.again,한 번 더,Again,もう一度,再来一次,뽑기 결과 화면의 단추 (아래 줄에 값이 붙는다)
 gacha.result.again_many,%d회 더 뽑기,%d More Pulls,もう%d回引く,再抽%d次,%d = 다시 뽑을 횟수
-gacha.skip,화면을 누르면 건너뛰어요,Tap to skip,タップでスキップ,点击跳过,뽑기 연출 중 화면 아래 안내
+gacha.skip,건너뛰기,Skip,スキップ,跳过,뽑기 연출 오른쪽 위 단추 (짧게)
 gacha.close,닫기,Close,閉じる,关闭,확률 표 닫기 단추
 class.swordsman.name,검사,Swordsman,剣士,剑士,용사 이름 (classes.csv)
 collection.roster,용사 도감,Heroes,勇者図鑑,勇者图鉴,캐릭터 목록 이름
@@ -428,7 +505,7 @@ gacha.season.next,다음 시즌 · %s · %d일 뒤,Next season · %s · in %d da
 gacha.pickup,PICK UP,PICK UP,PICK UP,UP,이번 시즌에 확률이 오른 물건의 딱지 (아주 짧게)
 gacha.pickup.line,확률 UP · %s,Rate UP · %s,確率UP · %s,概率UP · %s,%s = 확률이 오른 물건 이름 (뽑기 목록 줄 · 무대)
 gacha.rates.pickup,%s: 이번 시즌 확률 %s배,%s: rate x%s this season,%s: 今シーズン確率%s倍,%s: 本赛季概率%s倍,확률 표 아래 설명. 첫 %s = 물건 이름 · 둘째 %s = 배수 (3)
-gacha.tap,눌러서 소환,Tap to summon,タップで召喚,点击召唤,뽑기 연출 처음에 마법진 아래에 나오는 안내 (짧게)
+gacha.tap,눌러서 사슬 끊기,Tap to break the chain,タップで鎖を断つ,点击斩断锁链,뽑기 연출: 별을 묶은 사슬 셋 가운데 첫째. 별 아래에 나온다 (짧게)
 season.harvest.name,수확의 달,Harvest Moon,収穫の月,丰收之月,뽑기 시즌 이름
 season.harvest.sub,황금 들판의 용사들,Heroes of the golden fields,黄金の野の勇者たち,金色原野的勇者,뽑기 시즌 한 줄 설명
 season.frost.name,서리 축제,Frost Festival,霜の祭典,霜雪祭典,뽑기 시즌 이름
@@ -647,7 +724,7 @@ shop.vip.desc,광고는 영원히 OFF! 혜택은 평생 ON!,Ads off forever. Per
 shop.starter.name,스타터 패키지,Starter Pack,スターターパック,新手礼包,상품 이름
 shop.starter.desc,처음 시작하는 용사에게 딱 한 번!,"Just once, for brand-new heroes!",はじめての勇者に一度だけ！,新手勇者限购一次！,상품 설명 한 줄
 shop.all_in_one.name,올인원 패키지,All-in-One Pack,オールインワンパック,全能礼包,상품 이름
-shop.all_in_one.desc,VIP 혜택에 영웅 · 전설 무기까지 한 번에!,VIP perks plus a hero and a legendary weapon!,VIP特典に英雄・伝説武器までまとめて！,VIP特权加英雄与传说武器一次拿下！,상품 설명 한 줄
+shop.all_in_one.desc,영웅 용사에 전설 무기까지 한 번에!,An epic hero and a legendary weapon at once!,英雄勇者に伝説武器までまとめて！,英雄勇者加传说武器一次拿下！,상품 설명 한 줄
 shop.perk.no_ads,평생 광고 제거 · 추가 보상 바로,No ads forever · instant bonus,広告永久削除・報酬即受取,永久去广告·额外奖励直接领,혜택 줄 · 광고 보상(결과 화면 2배)도 광고 없이 받는다 (ad_reward.vip_free)
 shop.perk.speed_x2,평생 전투 2배속,2x battle speed forever,バトル2倍速 永久,终身战斗2倍速,혜택 줄
 shop.gems,보석 %s,%s Gems,ジェム %s,宝石 %s,%s = 쉼표 찍은 개수
@@ -690,6 +767,16 @@ shop.total,총 %s,Total %s,合計 %s,共 %s,보너스를 포함한 보석 총량
 shop.review,구매 확인,Confirm purchase,購入の確認,确认购买,구매 확인창 제목
 shop.head.gems,보석 충전,Buy gems,ジェム購入,购买宝石,[재화] 묶음 제목
 shop.head.coins,코인 교환,Exchange gems for coins,コイン交換,宝石兑换金币,[재화] 묶음 제목
+shop.earn.head,보석 모으기,Earn gems,ジェムを集める,获取宝石,스팀판 [재화] 묶음 제목 (보석을 팔지 않는다)
+shop.earn.sub,게임을 하면 쌓여요,Earned by playing,遊ぶほどたまります,游玩即可获得,그 제목 오른쪽 작은 글
+shop.earn.ready,받을 보상이 있어요!,Reward ready!,受け取れます！,有奖励可领取！,보석 모으기 카드 (지금 받을 수 있을 때)
+shop.earn.days,%d일 동안,over %d days,%d日間で,%d天内,"보석 양 옆 (짧게). %d = 출석 표의 날 수"
+shop.earn.daily,매일,every day,毎日,每天,보석 양 옆 (짧게)
+shop.earn.left,남았어요,left,残り,剩余,보석 양 옆 (짧게) — 이벤트에서 아직 받을 수 있는 보석
+shop.earn.tomorrow,내일 또 받을 수 있어요,Come back tomorrow,明日また受け取れます,明天可再次领取,출석을 이미 받은 날
+shop.earn.today,오늘 %d / %d 완료,%d / %d done today,今日 %d / %d 達成,今日完成 %d / %d,"%d = 끝낸 일일 미션 수, 전체"
+shop.tab.gacha.note,용사 · 무기 · 부품,Heroes & gear,勇者・武器・部品,勇者·武器·部件,스팀판 가로 화면의 세로 탭 아래 작은 글
+shop.tab.currency.note,보석 · 코인,Gems and coins,ジェム・コイン,宝石·金币,스팀판 가로 화면의 세로 탭 아래 작은 글
 shop.bonus,+%s 보너스,+%s bonus,+%s ボーナス,+%s 奖励,%s = 덤 보석 수
 shop.price_gems,보석 %s,%s Gems,ジェム %s,宝石 %s,%s = 보석 값 (구매 단추)
 shop.no_gems,보석이 모자라요,Not enough gems,ジェムが足りません,宝石不足,보석으로 사는 상품을 살 때 모자라면
@@ -701,8 +788,6 @@ shop.hero_tickets.name,용사 소환권 10장,Hero Summon x10,勇者召喚券 10
 shop.hero_tickets.desc,[뽑기]의 용사 소환에 보석 대신 쓸 수 있어요,Use instead of gems for Hero Summons,勇者召喚でジェムの代わりに使えます,可代替宝石用于勇者召唤,스페셜 상품 설명
 shop.weapon_tickets.name,무기 단조권 10장,Weapon Forge x10,武器鍛造券 10枚,武器锻造券 10张,스페셜 상품 이름
 shop.weapon_tickets.desc,[뽑기]의 무기 단조에 재화 대신 쓸 수 있어요,Use instead of currency for Weapon Forge,武器鍛造で通貨の代わりに使えます,可代替货币用于武器锻造,스페셜 상품 설명
-shop.part_tickets.name,재료 발굴권 10장,Part Dig x10,素材発掘券 10枚,材料挖掘券 10张,스페셜 상품 이름
-shop.part_tickets.desc,[뽑기]의 재료 발굴에 재화 대신 쓸 수 있어요,Use instead of currency for Part Digs,素材発掘で通貨の代わりに使えます,可代替货币用于材料挖掘,스페셜 상품 설명
 shop.gold_chest.name,골드 상자,Gold Chest,ゴールド箱,金币宝箱,스페셜 상품 이름
 shop.gold_chest.desc,강화에 넉넉한 코인 한 상자,A chest of coins for upgrades,強化用のコインがたっぷり,满满一箱强化用金币,스페셜 상품 설명
 shop.ruby_chest.name,붉은 보석 상자,Ruby Chest,赤い宝石箱,红宝石宝箱,스페셜 상품 이름 (보석 = 빨간 재화)
@@ -718,6 +803,13 @@ ranking.empty,아직 순위에 오른 용사가 없어요,No one on the board ye
 ranking.row,%d위  %s,#%d  %s,%d位  %s,第%d名  %s,"%d = 순위, %s = 닉네임 (랭킹 한 줄 왼쪽)"
 ranking.me,내 순위  %d위,My rank  #%d,自分の順位  %d位,我的排名  第%d名,%d = 내 순위
 net.connecting,서버와 연결 중...,Connecting...,接続中...,连接中...,서버 요청이 조금 오래 걸릴 때 로비 위에 잠깐
+gate.maintenance.title,서버 점검 중이에요,Under maintenance,メンテナンス中です,服务器维护中,점검 창 제목
+gate.maintenance.body,더 좋은 모험을 준비하고 있어요. 점검이 끝나면 저절로 이어져요. 방금 끝낸 판의 기록은 안전하게 남아 있어요.,We're getting the next adventure ready. The game will continue on its own when we're done. Your latest battle is safely saved.,もっと楽しい冒険を準備しています。終わると自動で再開します。さっきの戦いの記録は安全に残っています。,我们正在准备更精彩的冒险。维护结束后会自动继续。刚才的战斗记录已安全保存。,점검 창 본문
+gate.until,예상 종료 %s,Expected to end at %s,終了予定 %s,预计 %s 结束,%s = 이 기기의 시각 (14:30 또는 12/24 14:30)
+gate.again,다시 연결하기,Try again,もう一度接続する,重新连接,점검 창 단추
+gate.update.title,새 버전이 나왔어요,Update available,新しいバージョンがあります,有新版本了,옛 버전 창 제목
+gate.update.body,새 모험과 고친 내용이 담겼어요. 업데이트하면 지금까지의 기록 그대로 이어서 할 수 있어요.,It has new adventures and fixes. Update to keep playing right where you left off.,新しい冒険と修正が入っています。更新すると今までの記録のまま続きから遊べます。,包含新的冒险和修复内容。更新后可以从现在的进度继续游玩。,옛 버전 창 본문
+gate.update.go,업데이트하러 가기,Update now,アップデートする,前往更新,스토어를 여는 단추
 settings.dev,개발자,Developer,開発者,开发者,설정 묶음 제목 — dev_run 으로 켠 개발 실행에서만 보임
 settings.dev_mode,개발자 모드 (챕터 · 스테이지 모두 열기),Developer mode (unlock all chapters & stages),開発者モード（全章・全ステージ解放）,开发者模式（解锁全部章节与关卡）,설정 줄 — 개발 실행에서만
 settings.nickname,닉네임,Nickname,ニックネーム,昵称,설정 줄 (최대 8글자 입력 칸 + 저장)
@@ -758,10 +850,6 @@ mission.kills.name,몬스터 %d마리 쓰러뜨리기,Defeat %d monsters,モン�
 mission.gold.name,전투에서 골드 %d 모으기,Earn %d gold in battle,バトルでゴールドを%d集める,在战斗中获得%d金币,%d = 골드
 mission.pulls.name,뽑기 %d번 하기,Summon %d times,ガチャを%d回引く,抽取%d次,%d = 뽑기 수
 mission.enhance.name,강화 %d번 하기,Enhance %d times,強化を%d回する,强化%d次,%d = 강화 수
-tower.element.tide,물결,Tide,潮,潮汐,속성
-tower.element.shade,그림자,Shade,影,暗影,속성
-tower.element.grove,숲,Grove,森,森林,속성
-tower.element.sun,햇살,Sun,陽光,阳光,속성
 part.base_bamboo.name,청죽 단,Jade Bamboo,青竹の台,青竹台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.base_bamboo.desc,사거리를 줄여 더 자주 공격,Faster attacks at shorter range,射程を縮めて連射,缩短射程，提高攻速,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
 part.base_bellows.name,풀무 단,Bellows Forge,ふいごの台,风箱台,데이터 표의 글자 (부품 · 조합 · 히어로 타워)
@@ -892,6 +980,15 @@ mail.claim_all,모두 받기,Claim all,すべて受け取る,全部领取,우편
 mail.claimed,받음,Claimed,受取済,已领取,받은 우편의 단추 (짧게)
 mail.days_left,D-%d,D-%d,D-%d,D-%d,%d = 우편이 사라지기까지 남은 날
 mail.today,오늘까지,Today,今日まで,今天到期,오늘 사라지는 우편
+mail.keep,기한 없음,No expiry,期限なし,永久有效,사라지지 않는 우편 (남은 날 자리에)
+mail.early.title,얼리 억세스 특전,Early Access Gift,アーリーアクセス特典,抢先体验特典,얼리 억세스 특전 우편 제목
+mail.early.body,일찍 함께해 주셔서 고마워요! 날개는 캐릭터 화면에서 달고 뗄 수 있어요.,Thank you for joining us early! Put the wings on or take them off from the Heroes screen.,早くから遊んでくれてありがとう！翼はキャラ画面で付け外しできます。,感谢您抢先加入！翅膀可在角色界面装上或取下。,얼리 억세스 특전 우편 본문
+wings.title,날개,Wings,翼,翅膀,날개 창 제목 · 캐릭터 탭의 날개 단추
+wings.limited,%s · 얼리 억세스 한정,%s · Early Access Exclusive,%s · アーリーアクセス限定,%s · 抢先体验限定,날개 창 이름표 (%s = 날개 이름)
+wings.note,모든 용사가 함께 달아요. 능력치는 달라지지 않아요.,Every hero wears them. They do not change any stats.,すべての勇者に付きます。能力値は変わりません。,所有勇者共同佩戴，不影响属性。,날개 창 설명
+wings.wear,%s 달기,Put on %s,%sを付ける,装上%s,%s = 날개 이름
+wings.take_off,%s 떼기,Take off %s,%sを外す,取下%s,%s = 날개 이름
+wing.golden_wings.name,황금 날개,Golden Wings,黄金の翼,黄金之翼,날개 이름 (wings.csv)
 mail.got,우편 보상! %s,Mail reward! %s,メール報酬！%s,邮件奖励！%s,%s = 받은 보상 한 줄
 mail.got_all,모두 받았어요! %s,All claimed! %s,すべて受け取りました！%s,全部领取！%s,%s = 받은 보상 합
 mail.nothing,보상 없음,No reward,報酬なし,无奖励,보상이 없는 우편 (공지)
@@ -945,6 +1042,7 @@ endless.best,내 최고 %s · 고리 %d,Best %s · Ring %d,自己ベスト %s ·
 endless.result_title,긴 밤 · 고리 %d,The Long Night · Ring %d,長い夜 · リング %d,漫漫长夜 · 第%d环,%d = 다다른 고리 (결과 제목)
 endless.pause_status,버틴 시간 %s · 고리 %d,Survived %s · Ring %d,耐えた時間 %s · リング %d,坚持 %s · 第%d环,"%s = 시간, %d = 고리 (일시정지)"
 endless.locked,%s 를 깨면 긴 밤이 열려요,Clear %s to unlock The Long Night,%s をクリアすると長い夜が開きます,通关 %s 后开启漫漫长夜,%s = 열리는 스테이지 번호 (예 1-10)
+guide.tip.endless,끝이 없는 밤이에요. 1분마다 적이 단단해져요. 시공의 틈이 열리면 문지기를 쓰러뜨려 닫아요!,"A night without end. Foes grow tougher every minute. When a time rift opens, defeat its keeper to close it!",終わらない夜だよ。1分ごとに敵が硬くなる。時空の裂け目が開いたら番人を倒して閉じよう！,这是没有尽头的夜晚。敌人每分钟都会变强。时空裂隙开启时，击败守门者将其关闭！,긴 밤을 처음 시작할 때 전투 도움말
 result.time,버틴 시간,Survived,耐えた時間,坚持时间,결과 화면 기록 칸 이름
 result.kills,처치,Kills,撃破,击倒,결과 화면 기록 칸 이름
 result.gold,번 골드,Gold earned,獲得ゴールド,获得金币,결과 화면 기록 칸 이름
@@ -989,7 +1087,9 @@ build.cannon.title,캐논,Cannon,大砲,加农炮,설치 칸의 짧은 이름
 build.laser.title,레이저,Laser,レーザー,激光,설치 칸의 짧은 이름
 build.ice.title,얼음,Ice,氷,冰霜,설치 칸의 짧은 이름
 build.heal.title,회복,Heal,回復,治疗,설치 칸의 짧은 이름
-build.guardian.title,수호자,Guardian,守護者,守护者,특별 타워 설치 칸의 짧은 이름
+build.guardian.title,특별 1,Special 1,特別 1,特别 1,특별 타워 설치 칸의 짧은 이름
+build.guardian_2.title,특별 2,Special 2,特別 2,特别 2,특별 타워 설치 칸의 짧은 이름
+build.guardian_3.title,특별 3,Special 3,特別 3,特别 3,특별 타워 설치 칸의 짧은 이름
 build.swap_basic,일반%s타워,Basic%sTowers,通常%sタワー,普通%s防御塔,묶음 교체 단추. %s = 줄바꿈
 build.swap_special,특별%s타워,Special%sTowers,特別%sタワー,特殊%s防御塔,묶음 교체 단추. %s = 줄바꿈
 build.empty,빈 칸,Empty,空き,空位,비어 있는 특별 타워 칸
@@ -999,6 +1099,16 @@ build.splash,범위,Splash,範囲,范围,설치 안내의 짧은 공격 방식
 build.attack,공격,Attack,攻撃,攻击,설치 안내의 기본 공격 방식
 build.power,%s %s,%s %s,%s %s,%s %s,공격 방식 또는 회복과 적용된 위력
 build.info,%s · %s · 사거리 %s · 한 번 더 누르면 설치,%s · %s · Range %s · Tap to build,%s・%s・射程 %s・再タップで設置,%s · %s · 射程 %s · 再次点击建造,설치 안내 한 줄. %s = 타워 이름 · 위력 · 사거리 순서
+guide.move,화면을 끌면 용사가 움직여요!,Drag anywhere to move your hero!,画面をドラッグすると勇者が動くよ！,拖动屏幕就能移动勇者！,첫 판 안내 1 (손가락)
+guide.move_keys,W A S D 키로 용사를 움직여요!,Move your hero with W A S D!,W A S D キーで勇者を動かそう！,用 W A S D 键移动勇者！,첫 판 안내 1 (키보드)
+guide.move_pad,왼쪽 스틱으로 용사를 움직여요!,Move your hero with the left stick!,左スティックで勇者を動かそう！,用左摇杆移动勇者！,첫 판 안내 1 (게임패드)
+guide.fight,몬스터에게 다가가면 저절로 싸워요. 쓰러뜨려 골드를 모아요!,Get close to monsters and your hero fights on their own. Beat them to earn gold!,モンスターに近づくと自動で戦うよ。倒してゴールドを集めよう！,靠近怪物就会自动战斗。打倒它们来收集金币！,첫 판 안내 2
+guide.build,골드가 모였어요! 빛나는 타워 칸을 눌러 봐요,You have enough gold! Tap the glowing tower,ゴールドがたまったよ！光っているタワーを押してみよう,金币够了！点一下发光的防御塔,첫 판 안내 3: 아직 고르지 않았을 때
+guide.build_again,한 번 더 누르면 용사가 선 자리에 지어요!,Tap it again to build where your hero stands!,もう一度押すと勇者の立っている場所に建つよ！,再点一次就会建在勇者脚下！,첫 판 안내 3: 타워를 고른 뒤
+guide.build_pad,골드가 모였어요! RB 로 타워를 고르고 A 로 지어요,You have enough gold! Pick a tower with RB and build it with A,ゴールドがたまったよ！RB でタワーを選んで A で建てよう,金币够了！用 RB 选择防御塔，按 A 建造,첫 판 안내 3 (게임패드)
+guide.build_off,골드가 모였어요! 길 옆 풀밭으로 나가면 타워를 지을 수 있어요,You have enough gold! Step onto the grass beside the path to build a tower,ゴールドがたまったよ！道の横の草地に出るとタワーを建てられるよ,金币够了！走到路边的草地上就能建造防御塔,첫 판 안내 3: 서 있는 자리에 못 지을 때
+guide.guard,잘했어요! 이제 수호석을 5분 동안 지키면 승리예요,Well done! Now protect the Hearthlight Stone for 5 minutes to win,いいね！あとは守護石を5分間守れば勝ちだよ,做得好！接下来守住守护石5分钟就能获胜,첫 판 안내 4
+pad.help,RB 타워 고르기 · A 짓기 · X 묶음 바꾸기,RB pick tower · A build · X swap set,RB タワー選択 · A 建てる · X セット切替,RB 选塔 · A 建造 · X 切换组合,패드를 처음 쓸 때 안내 띠 (짧게)
 build.unknown,알 수 없는 타워,Unknown tower,不明なタワー,未知防御塔,타워 설치 실패
 build.blocked,여기에는 지을 수 없어요,You can't build here,ここには建てられません,此处无法建造,타워 설치 실패
 build.too_close,다른 타워와 너무 가까워요,Too close to another tower,他のタワーに近すぎます,离其他防御塔太近,타워 설치 실패
@@ -1135,7 +1245,7 @@ mail.acknowledge,확인,Read,確認,查看,보상 없는 우편 읽기
 ranking.connect,서버에 연결하면 다른 용사들의 순위를 볼 수 있어요.,Connect to the server to see how you rank among other heroes.,サーバーに接続すると他の勇者の順位を確認できます。,连接服务器即可查看其他勇士的排名。,로컬 모드 랭킹 안내
 side.reload,다시 불러오기,Reload,再読み込み,重新加载,목록을 다시 불러오는 단추
 side.ready,받을 보상 %d개,%d rewards available,受取可能な報酬 %d件,可领取奖励 %d份,지금 받을 수 있는 보상 수
-boss.name,잿불룡,Ember Dragon,残火竜,余烬龙,보스 이름
+boss.name,잿불룡,Ember Dragon,残火竜,余余烬龙,보스 이름
 boss.map,메아리 골짜기,Echo Hollow,こだまの谷,回声谷,레이드 맵
 boss.intro.skip,화면을 누르면 건너뛰어요,Tap to skip,タップでスキップ,点击跳过,용 등장 장면 건너뛰기 안내
 boss.error.entry,레이드 입장을 확인하지 못했어요,Could not start the raid,レイドを開始できませんでした,未能开始挑战,입장 실패
@@ -1163,7 +1273,7 @@ boss.cue.nova,폭발 · 용에게서 멀리! · %d초,Blast · Back away! · %ds
 boss.cue.ring,불고리 · 용 곁으로! · %d초,Fire ring · Move in! · %ds,炎の輪 · 竜のそばへ！ · %d秒,火环 · 靠近巨龙！ · %d秒,고리 안
 boss.cue.cinder,비늘 파편 · 원 밖으로! · %d초,Shards · Step out! · %ds,鱗の破片 · 円の外へ！ · %d秒,鳞片碎屑 · 离开圆圈！ · %d秒,비늘 파괴 뒤
 boss.cue.rest,비늘 파괴 · 다음 단계까지 %d초,Scales broken · Next in %ds,鱗を破壊 · 次まで%d秒,鳞甲击破 · 下阶段倒计时%d秒,다음
-boss.end.victory,잿불룡을 쓰러뜨렸어요,Ember Dragon defeated,残火竜を倒した,已击败余烬龙,승리
+boss.end.victory,잿불룡을 쓰러뜨렸어요,Ember Dragon defeated,残火竜を倒した,已击败余余烬龙,승리
 boss.end.hero,용사가 쓰러졌어요,Your hero fell,勇者が倒れた,勇者倒下了,패배
 boss.end.stone,수호석이 꺼졌어요,The stone went dark,守護石が消えた,守护石熄灭了,패배
 boss.end.timeout,시간이 다 됐어요,Time is up,時間切れ,时间到了,패배
@@ -1305,3 +1415,255 @@ collection.guard,받는 피해 감소,Damage taken down,被ダメージ軽減,�
 collection.skill_rate,스킬 충전,Skill charge,スキルチャージ,技能充能,능력치 이름 (패시브 공명 보너스)
 collection.shot_speed,탄속,Shot speed,弾速,弹速,능력치 이름 (패시브 공명 보너스)
 collection.resonance_bonus,공명 보너스: %s,Resonance bonus: %s,共鳴ボーナス: %s,共鸣加成: %s,%s = 보너스 효과 (패시브 공명)
+news.title,새 소식,News,お知らせ,最新消息,공지 창 제목 · 설정의 단추
+news.ok,확인,OK,OK,确定,공지 창 닫기
+news.empty,지금은 새 소식이 없어요.,No news right now.,今は新しいお知らせはありません。,目前没有新消息。,공지가 하나도 없을 때
+community.discord,디스코드 참여하기,Join our Discord,公式Discordに参加,加入官方 Discord,공식 커뮤니티 창 · 설정 → 언어 · 지원 · 새 소식 창의 단추 (디스코드 초대를 연다)
+community.title,공식 커뮤니티,Community,公式コミュニティ,官方社区,로비 위 막대의 지구본 단추와 그 창의 제목
+community.discord.title,공식 디스코드,Official Discord,公式Discord,官方 Discord,공식 커뮤니티 창의 카드 제목
+community.discord.body,공략을 나누고 함께 버틸 동료를 만나요.,Share tips and find friends to hold out with.,攻略を話して、一緒に耐える仲間に会おう。,分享攻略，结识一起坚守的伙伴。,공식 커뮤니티 창의 카드 설명 (한 줄)
+community.site,홈페이지 열기,Visit website,サイトを開く,打开官网,공식 커뮤니티 창 · 설정의 단추 (기기 브라우저로 5defense.com 을 연다)
+community.site.title,공식 홈페이지,Official Website,公式サイト,官方网站,공식 커뮤니티 창의 카드 제목
+community.site.body,게임 소개와 뽑기 확률을 볼 수 있어요.,See the game guide and drop rates.,ゲーム紹介と提供割合を確認できます。,查看游戏介绍与概率公示。,공식 커뮤니티 창의 카드 설명 (한 줄)
+news.shut.title,점검 예정이에요,Maintenance scheduled,メンテナンス予定,即将维护,점검 예고 카드 제목
+news.shut.body,점검 시간: %s. 점검 동안에는 게임을 할 수 없어요. 하던 판의 기록은 안전하게 남아요.,Maintenance: %s. You won't be able to play during this time. Any battle in progress is saved safely.,メンテナンス時間: %s。この間はゲームをプレイできません。途中のバトルの記録は安全に残ります。,维护时间：%s。维护期间无法进行游戏。正在进行的战斗记录会安全保留。,%s = 이 기기의 시각 (14:30 ~ 15:00)
+live.soon,%d분 뒤에 점검이 시작돼요,Maintenance starts in %d min,あと%d分でメンテナンスが始まります,%d分钟后开始维护,로비 아래 알림. %d = 남은 분
+live.applied,새로운 내용이 적용됐어요!,The latest update is ready!,最新の内容が適用されました！,最新内容已生效！,데이터 패치를 갈아 끼운 뒤 로비 알림
+live.outdated,가격이나 확률이 새로 바뀌었어요. 새 내용을 받은 뒤 다시 눌러 주세요.,Prices or rates have changed. Please try again after the new info loads.,価格や確率が変わりました。新しい内容を読み込んだあと、もう一度お試しください。,价格或概率已更新。请在加载新内容后重试。,뽑기 · 강화 · 구매를 눌렀는데 서버의 표가 바뀌었을 때
+live.need_app,새 버전으로 업데이트하면 이용할 수 있어요.,Please update to the latest version to do this.,最新バージョンにアップデートするとご利用いただけます。,更新到最新版本后即可使用。,서버의 표를 이 앱이 읽을 수 없을 때
+# 수련원 공책 (docs/ONBOARDING.md): 할 일 이름 guide.step.* · 지금 할 말 guide.say.* · 해낸 뒤 guide.<수업>.done · 전투 한 줄 guide.tip.* · 공책 guide.book.*
+guide.name,수련원 공책,Academy Notebook,修練院ノート,修炼院笔记,수련원 공책 (처음 온 사람 안내): 창 제목
+guide.open,수련원 공책 (게임 안내),Academy Notebook (How to Play),修練院ノート（遊び方）,修炼院笔记（玩法说明）,설정 → 언어 · 지원의 단추
+guide.tip,도움말,Tip,ヒント,提示,전투 도움말 띠의 딱지
+guide.begin,해 볼래요!,Let's try!,やってみる！,试试看！,수업을 시작하는 단추
+guide.later,나중에,Later,あとで,以后再说,쪽지를 접는 단추
+guide.ok,알겠어요,Got it,わかった,知道了,읽기만 하는 쪽지를 닫는 단추
+guide.back,이전,Back,前へ,上一页,공책 창 넘기기
+guide.forward,다음,Next,次へ,下一页,공책 창 넘기기
+guide.again,처음부터 다시 배우기,Start the lessons over,最初から学び直す,从头再学一遍,공책 창 아래 단추
+guide.again_done,다시 하나씩 알려 드릴게요!,We will go through them again!,もう一度ひとつずつ案内します！,会再一条条告诉你！,위 단추를 누른 뒤
+guide.finished,%s 수업 끝!,%s: done!,%s 完了！,%s 完成！,도장을 찍는 쪽지의 제목. %s = 수업 이름
+guide.all_done,모든 수업을 마쳤어요!,All lessons complete!,すべてのレッスンが終わったよ！,所有课程都完成了！,마지막 수업 뒤
+guide.state.done,다 배웠어요,Learned,学習済み,已学会,공책 창: 그 장의 상태
+guide.state.now,지금 배울 차례예요,Up next,次に学ぶよ,接下来要学,공책 창: 그 장의 상태
+guide.state.wait,앞 수업을 마치면 열려요,Finish the lesson before this first,前のレッスンのあとに始まるよ,完成前一课后开启,공책 창: 그 장의 상태
+guide.state.battle,전투에서 배워요,Learned in battle,バトルで学ぶよ,在战斗中学习,공책 창: 그 장의 상태
+guide.state.soon,전투를 %d번 더 하면 열려요,Opens after %d more battles,あと%d回戦うと始まるよ,再战斗%d次后开启,공책 창: 그 장의 상태. %d = 남은 전투 수
+guide.step.start,출전 누르기,Tap Start,出撃を押す,点击出战,할 일 목록 (짧게)
+guide.step.mail,우편함에서 선물 받기,Collect your mail gift,メールの贈り物を受け取る,领取邮箱礼物,할 일 목록 (짧게)
+guide.step.go_character,캐릭터 방으로 가기,Go to Heroes,キャラの部屋へ行く,前往角色页面,할 일 목록 (짧게)
+guide.step.enhance,강화 누르기,Tap Enhance,強化を押す,点击强化,할 일 목록 (짧게)
+guide.step.go_gacha,상점으로 가기,Go to the Shop,ショップへ行く,前往商店,할 일 목록 (짧게)
+guide.step.pull_character,무료로 용사 소환하기,Summon a hero for free,無料で勇者を召喚する,免费召唤勇者,할 일 목록 (짧게)
+guide.step.pull_weapon,무료로 무기 뽑기,Pull a weapon for free,無料で武器を引く,免费抽取武器,할 일 목록 (짧게)
+guide.step.go_weapon,무기 방으로 가기,Go to Weapons,武器の部屋へ行く,前往武器页面,할 일 목록 (짧게)
+guide.step.equip,장착 누르기,Tap Equip,装備を押す,点击装备,할 일 목록 (짧게)
+guide.step.pair,짝이 되는 무기 장착하기,Equip the matching weapon,相性の合う武器を装備する,装备配对的武器,할 일 목록 (짧게)
+guide.step.pull_part,무료로 타워 부품 뽑기,Pull a tower part for free,無料でタワーの部品を引く,免费抽取塔部件,할 일 목록 (짧게)
+guide.step.go_tower,타워 방으로 가기,Go to Towers,タワーの部屋へ行く,前往防御塔页面,할 일 목록 (짧게)
+guide.step.sets,세트 목록 열기,Open the set list,セット一覧を開く,打开套装列表,할 일 목록 (짧게)
+guide.step.craft,추천 장착 누르기,Tap Auto equip,おすすめ装備を押す,点击推荐装备,할 일 목록 (짧게)
+guide.say.start,여기를 눌러 첫 번째 밤으로 떠나요!,Tap here and set out into the first night!,ここを押して最初の夜へ出発！,点这里，向第一个夜晚出发！,누를 곳을 비추며 하는 말
+guide.say.mail,우편함에 선물이 와 있어요. 먼저 코인을 받아요!,A gift is waiting in your mail. Collect the coins first!,メールに贈り物が届いているよ。先にコインを受け取ろう！,邮箱里有礼物。先去领取金币！,누를 곳을 비추며 하는 말
+guide.say.go_character,캐릭터 방에서 용사를 키울 수 있어요,You can train heroes in the Heroes room,キャラの部屋で勇者を育てられるよ,在角色页面可以培养勇者,누를 곳을 비추며 하는 말
+guide.say.enhance,강화를 눌러요! 공격력과 체력이 올라요,Tap Enhance! Attack and health go up,強化を押そう！攻撃力と体力が上がるよ,点击强化！攻击和生命都会提升,누를 곳을 비추며 하는 말
+guide.say.go_gacha,상점에서 하루에 한 번 무료로 뽑을 수 있어요,The shop gives you a free pull every day,ショップでは1日1回無料で引けるよ,商店每天可以免费抽取一次,누를 곳을 비추며 하는 말
+guide.say.pull_character,오늘의 무료 소환이에요. 어떤 용사가 올까요?,Your free summon for today. Who will come?,今日の無料召喚だよ。どんな勇者が来るかな？,今天的免费召唤。会来哪位勇者呢？,누를 곳을 비추며 하는 말
+guide.say.pull_weapon,무기도 하루에 한 번 무료예요. 먼저 하나 뽑아요!,Weapons have a free pull every day too. Get one first!,武器も1日1回無料だよ。まずひとつ引こう！,武器每天也能免费抽一次。先抽一把吧！,누를 곳을 비추며 하는 말
+guide.say.go_weapon,무기 방으로 가서 용사에게 들려 줘요,Go to the Weapons room and arm your hero,武器の部屋へ行って勇者に持たせよう,去武器页面给勇者装备吧,누를 곳을 비추며 하는 말
+guide.say.equip,장착을 눌러요! 능력치가 이만큼 바뀌어요,Tap Equip! Your stats change this much,装備を押そう！能力がこれだけ変わるよ,点击装备！属性会这样变化,누를 곳을 비추며 하는 말
+guide.say.pair,금빛 고리가 짝이라는 표시예요. 장착해 봐요!,The golden ring marks a match. Equip it!,金色の輪が相性の印だよ。装備してみよう！,金色光环就是配对的标记。装备试试！,누를 곳을 비추며 하는 말
+guide.say.pull_part,타워 부품도 하루에 한 번 무료예요!,Tower parts have a free pull every day too!,タワーの部品も1日1回無料だよ！,塔部件每天也能免费抽一次！,누를 곳을 비추며 하는 말
+guide.say.go_tower,타워 방에서 부품을 끼울 수 있어요,You can fit parts in the Towers room,タワーの部屋で部品をはめられるよ,在防御塔页面可以装上部件,누를 곳을 비추며 하는 말
+guide.say.sets,세트 목록을 열면 추천 장착이 있어요,Open the set list to find Auto equip,セット一覧の中におすすめ装備があるよ,打开套装列表就能看到推荐装备,누를 곳을 비추며 하는 말
+guide.say.craft,가진 부품 가운데 가장 센 것으로 맞춰 줘요!,It fits the strongest parts you own!,持っている中で一番強い部品にしてくれるよ！,会自动换上你拥有的最强部件！,누를 곳을 비추며 하는 말
+guide.fight.done,잘 다녀왔어요!,Welcome back!,おかえりなさい！,欢迎回来！,도장을 찍으며 하는 말
+guide.enhance.done,강해졌어요! 무기도 똑같이 강화할 수 있어요.,Stronger already! Weapons can be enhanced the same way.,強くなったね！武器も同じように強化できるよ。,变强了！武器也可以这样强化。,도장을 찍으며 하는 말
+guide.summon.done,같은 용사가 또 와도 좋아요. 높은 강화에 쓰여요.,Doubles are welcome. They are used for higher enhancements.,同じ勇者がまた来ても大丈夫。高い強化に使えるよ。,重复的勇者也很好，可用于更高的强化。,도장을 찍으며 하는 말
+guide.weapon.done,무기에 든 기술은 싸울 때 저절로 터져요.,Weapon skills go off on their own in battle.,武器に宿るスキルは戦うと自動で発動するよ。,武器的技能会在战斗中自动发动。,도장을 찍으며 하는 말
+guide.resonance.done,전투에서 금빛 고리를 두른 기술 칸을 찾아봐요.,Look for the skill with a golden ring in battle.,バトルで金色の輪のスキルを探してみて。,战斗中找找带金色光环的技能吧。,도장을 찍으며 하는 말
+guide.craft.done,부품끼리 잘 맞으면 숨은 조합도 나와요.,Some parts match and reveal hidden combos.,相性の良い部品をそろえると隠しコンボも出るよ。,部件搭配得当会出现隐藏组合。,도장을 찍으며 하는 말
+guide.stars.done,이제 혼자서도 멀리 갈 수 있어요!,Now you can go far on your own!,もう一人でも遠くまで行けるね！,现在你一个人也能走很远了！,도장을 찍으며 하는 말
+guide.tip.supply,"고른 카드는 지은 타워에도, 앞으로 지을 타워에도 효과가 있어요!",Your card boosts towers you have built and those you build next!,選んだカードは建てたタワーにも、これから建てるタワーにも効くよ！,选中的卡对已建和之后建的塔都有效！,전투 안 수업
+guide.tip.mix,"떼에는 캐논, 단단한 적에는 레이저, 빠른 적에는 얼음 타워!","Cannon for crowds, Laser for tough foes, Ice for fast ones!",群れにはキャノン、硬い敵にはレーザー、速い敵には氷タワー！,成群用加农，坚硬用激光，敏捷用寒冰塔！,전투 안 수업
+guide.tip.gate,금빛 화살표가 적이 나올 문이에요. 그 길목에 먼저 지어요!,The golden arrow marks the gate enemies will use. Build there first!,金色の矢印は敵が出る門だよ。その道に先に建てよう！,金色箭头指着敌人要来的门。先在那里建塔！,전투 도움말
+guide.tip.special,골드가 넉넉해요! 비싸지만 훨씬 센 특별 타워를 지어 봐요,Gold to spare! Try a Special Tower. It costs more but hits much harder,ゴールドがたっぷり！高いけどずっと強い特別タワーを建てよう,金币很充足！试试虽贵但强得多的特殊塔,전투 도움말: 특별 타워 교체 단추를 가리킨다
+guide.tip.hunted,나를 쫓는 적은 빙 돌며 피해요. 공격은 저절로 해요!,Circle around enemies that chase you. Your hero attacks on their own!,追ってくる敵はぐるっと回ってよけよう。攻撃は自動だよ！,被敌人追赶时绕圈躲开，勇者会自动攻击！,전투 도움말: 처음 맞았을 때
+guide.tip.skill,칸이 다 차면 기술이 저절로 터져요!,"When the slot fills up, the skill goes off on its own!",枠がいっぱいになるとスキルが自動で発動するよ！,格子满了，技能就会自动发动！,전투 도움말: 기술 칸을 가리킨다
+guide.tip.boss,보스가 큰길로 걸어와요. 수호석에 닿기 전에 화력을 모아요!,The boss is on the main road. Gather your firepower before it reaches the stone!,ボスが大通りを歩いてくるよ。守護石に着く前に火力を集めよう！,首领正沿大路走来。在它碰到守护石之前集中火力！,전투 도움말
+guide.tip.finish,이번 판은 5분을 버티고 보스까지 쓰러뜨려야 이겨요. 골드를 보스에게 쓸 타워로 남겨 둬요!,This time you must hold for 5 minutes and beat the boss. Save some gold for towers to face it!,今回は5分守って、ボスも倒すと勝ち。ボス用のタワーのゴールドを残しておこう！,这一关要坚守5分钟并击倒首领才算赢。留些金币建对付首领的塔！,전투 도움말: 보스까지 잡아야 이기는 첫 판에서 보스가 나올 때
+guide.tip.keys,"숫자 1~5 로 타워를 고르고 한 번 더 누르면 지어요. Tab 은 특별 타워, Esc 는 잠깐 멈춤이에요!","Press 1-5 to pick a tower and press again to build. Tab swaps to Special Towers, Esc pauses!",数字1〜5でタワーを選び、もう一度押すと建つよ。Tabで特別タワー、Escで一時停止！,按 1~5 选塔，再按一次建造。Tab 切换特殊塔，Esc 暂停！,전투 도움말: 키보드로 하는 사람에게 (PC 만)
+guide.book.fight.title,전투,Battle,バトル,战斗,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.fight.body,용사는 가까운 적을 저절로 공격해요. 골드를 모으며 5분 동안 수호석을 지키면 이겨요. 수호석이 깨지거나 용사가 쓰러지면 져요!,Your hero attacks nearby enemies on their own. Collect gold and guard the Hearthlight Stone for 5 minutes to win. You lose if the stone breaks or your hero falls!,勇者は近くの敵を自動で攻撃するよ。ゴールドを集め、守護石を5分間守れば勝ち。守護石が砕けるか、勇者が倒れると負け！,勇者会自动攻击附近的敌人。收集金币，守住守护石5分钟就能获胜。守护石碎裂或勇者倒下就输了！,수련원 공책 (처음 온 사람 안내)
+guide.book.build.title,타워 짓기,Building Towers,タワーを建てる,建造防御塔,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.build.body,"타워 칸을 한 번 누르면 사거리가 보이고, 한 번 더 누르면 용사 자리에 지어요. 길과 물 위에는 지을 수 없어요.","Tap a tower once to see its range, and again to build where your hero stands. You cannot build on roads or water.",タワーを1回押すと射程が見え、もう1回押すと勇者の場所に建つよ。道と水の上には建てられない。,点一次塔可查看射程，再点一次就建在勇者脚下。道路和水面上不能建造。,수련원 공책 (처음 온 사람 안내)
+guide.book.supply.title,보급 카드,Supply Cards,補給カード,补给卡,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.supply.body,싸우는 동안 보급이 오면 세 장 가운데 하나를 골라요. 이미 지은 타워에도 바로 효과가 있어요.,"When supplies arrive in battle, pick one of three cards. It also boosts towers you have already built.",戦いの途中で補給が届いたら、3枚から1枚を選ぼう。もう建てたタワーにもすぐ効くよ。,战斗中补给到来时，从三张卡中选一张。对已建的塔也立即生效。,수련원 공책 (처음 온 사람 안내)
+guide.book.mix.title,타워 고르기,Choosing Towers,タワーの選び方,选择防御塔,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.mix.body,"떼로 오면 캐논, 단단한 적은 레이저, 빠른 적은 얼음 타워가 좋아요. 회복 타워는 용사와 수호석을 고쳐요.","Cannon breaks crowds, Laser melts tough foes, Ice slows the fast ones. Heal mends your hero and the stone.",群れにはキャノン、硬い敵にはレーザー、速い敵には氷タワー。回復タワーは勇者と守護石を治すよ。,成群用加农塔，坚硬用激光塔，敏捷用寒冰塔。治疗塔会恢复勇者和守护石。,수련원 공책 (처음 온 사람 안내)
+guide.book.enhance.title,강화,Enhance,強化,强化,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.enhance.body,"코인으로 용사와 무기를 강하게 해요. 코인은 전투와 출석, 일일 미션에서 모아요. +%d이 되면 두 번째 기술이 열려요!","Spend coins to strengthen heroes and weapons. Earn coins from battles, attendance and daily missions. At +%d, a second skill unlocks!",コインで勇者と武器を強くするよ。コインはバトル、出席、デイリーミッションで集めよう。+%dで2つ目のスキルが解放！,用金币强化勇者和武器。金币可从战斗、签到和每日任务获得。到+%d会解锁第二个技能！,수련원 공책 (처음 온 사람 안내). %d = 강화 단계
+guide.book.summon.title,용사 소환,Hero Summon,勇者召喚,勇者召唤,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.summon.body,용사 · 무기 · 타워 부품을 하루에 한 번씩 무료로 뽑아요. 새 용사를 만나 볼까요?,"Heroes, weapons and tower parts each have a free pull every day. Ready to meet a new hero?",勇者・武器・タワーの部品を1日1回ずつ無料で引けるよ。新しい勇者に会いに行こう！,勇者、武器、塔部件每天各可免费抽取一次。去认识新的勇者吧！,수련원 공책 (처음 온 사람 안내)
+guide.book.weapon.title,무기,Weapons,武器,武器,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.weapon.body,어떤 용사든 어떤 무기나 들 수 있어요. 무기마다 능력치와 기술이 달라요.,Any hero can carry any weapon. Each one has its own stats and skills.,どの勇者でもどの武器でも持てるよ。武器ごとに能力とスキルが違うよ。,任何勇者都能使用任何武器。每把武器的属性和技能都不同。,수련원 공책 (처음 온 사람 안내)
+guide.book.resonance.title,공명,Resonance,共鳴,共鸣,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.resonance.body,용사와 무기가 같은 기술을 가지면 하나로 합쳐져 더 크게 터져요. 무기 카드의 금빛 고리를 찾아봐요!,"When hero and weapon share a skill, the two merge into one bigger blast. Look for the golden ring on weapon cards!",勇者と武器が同じスキルを持つと、ひとつになって大きく発動するよ。武器カードの金色の輪を探そう！,勇者和武器拥有相同技能时，会合为一体，威力更大。找找武器卡上的金色光环吧！,수련원 공책 (처음 온 사람 안내)
+guide.book.craft.title,특별 타워,Special Towers,特別タワー,特殊塔,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.craft.body,받침 · 몸체 · 무기 · 룬 네 부품으로 만들어요. 부품을 바꾸면 나만의 타워가 돼요!,"Built from four parts: base, body, weapon and rune. Swap parts to make a tower of your own!",土台・本体・武器・ルーンの4つで作るよ。部品を替えれば自分だけのタワーに！,由底座、塔身、武器、符文四个部件组成。更换部件，打造属于你的塔！,수련원 공책 (처음 온 사람 안내)
+guide.book.stars.title,별 셋에 도전,Aim for Three Stars,星3つに挑戦,挑战三星,수련원 공책 (처음 온 사람 안내): 수업 이름
+guide.book.stars.body,"이기면 별 하나, 수호석을 %s 넘게 지키면 둘, %s 넘게 지키면 셋이에요. 강해져서 다시 도전해요!",Win for one star. Keep the stone above %s for two and above %s for three. Come back stronger!,勝つと星1つ。守護石を%s以上守れば2つ、%s以上なら3つ。強くなってまた挑戦しよう！,获胜得一颗星，守护石保持%s以上得两颗，%s以上得三颗。变强后再来挑战！,수련원 공책 (처음 온 사람 안내). %s = 비율
+guide.try,해 보기,Try it,やってみる,试一试,공책 창: 이 수업을 지금 하기
+guide.graduate.title,수련원 수료!,Graduation!,修練院 修了！,修炼院结业！,열 수업을 모두 마친 창의 제목
+guide.graduate.body,"%s, 열 가지 수업을 모두 마쳤어요! 이제 혼자서도 멀리 갈 수 있어요. 막히면 언제든 공책을 펴 봐요!","%s, you finished all ten lessons! Now you can go far on your own. Open the notebook whenever you get stuck!",%s、10のレッスンを全部終えたよ！もう一人でも遠くまで行けるね。困ったらいつでもノートを開いてね！,%s，十节课全部完成了！现在你一个人也能走很远。遇到困难随时翻开笔记吧！,열 수업을 모두 마친 창. %s = 닉네임
+guide.coach.title,%s의 한마디,A word from %s,%sのひとこと,%s的建议,졌을 때 결과 창의 조언 딱지. %s = 안내하는 친구 이름
+guide.coach.gold,골드가 %d이나 남았어요. 다음에는 아끼지 말고 타워를 더 지어요!,"You still had %d gold. Next time, spend it on more towers!",ゴールドが%dも残っていたよ。次は惜しまずタワーを建てよう！,还剩%d金币呢。下次别舍不得，多建几座塔！,졌을 때의 조언. %d = 남은 골드
+guide.coach.few,타워가 모자랐어요. 적이 오는 길목마다 하나씩 더 세워요!,You needed more towers. Put one more on every road the enemies use!,タワーが足りなかったよ。敵が来る道ごとにもう1基建てよう！,塔不够多。在敌人经过的每条路边再多建一座吧！,졌을 때의 조언: 지은 타워가 적었다
+guide.coach.hunted,용사가 쓰러졌어요. 쫓아오는 적은 빙 돌며 피하고 타워 곁에서 싸워요!,Your hero fell. Circle around chasers and fight next to your towers!,勇者が倒れちゃった。追ってくる敵はぐるっとよけて、タワーのそばで戦おう！,勇者倒下了。绕圈躲开追兵，在塔旁边战斗吧！,졌을 때의 조언
+guide.coach.special,특별 타워를 아직 안 지었어요. 비싸지만 훨씬 세요!,You have not built a Special Tower yet. It costs more but hits much harder!,特別タワーをまだ建てていないよ。高いけどずっと強いよ！,你还没建特殊塔。虽然贵，但强得多！,졌을 때의 조언
+guide.coach.mix,"한 가지 타워만 지었어요. 떼에는 캐논, 단단한 적에는 레이저를 섞어요!",You built only one kind of tower. Mix in Cannon for crowds and Laser for tough foes!,1種類のタワーだけだったよ。群れにはキャノン、硬い敵にはレーザーを混ぜよう！,只建了一种塔。混搭加农对付成群，激光对付坚硬的敌人！,졌을 때의 조언
+guide.coach.boss,보스는 큰길로 와요. 보스가 나오기 전에 그 길에 화력을 모아요!,The boss takes the main road. Gather your firepower there before it appears!,ボスは大通りから来るよ。出てくる前にその道に火力を集めよう！,首领会走大路。在它出现前，把火力集中到那条路上！,졌을 때의 조언
+guide.coach.showdown,5분은 버텼어요! 보스가 오는 큰길에 초록 화살표가 뜬 타워를 몰아 지으면 이겨요!,You held for 5 minutes! Line the boss road with green-arrow towers and you will win!,5分は守れたよ！ボスが来る大通りに緑の矢印のタワーを集めれば勝てる！,你已经守住了5分钟！在首领走的大路上多建带绿色箭头的塔就能赢！,졌을 때의 조언: 5분은 버텼지만 보스에게 졌을 때
+guide.coach.match,타워 공격이 많이 튕겼어요. 초록 화살표가 뜬 타워를 지으면 훨씬 잘 통해요!,Many tower shots bounced off. Build towers with a green arrow to hit much harder!,タワーの攻撃がたくさん弾かれたよ。緑の矢印のタワーを建てるとよく効くよ！,防御塔的攻击大多被弹开了。建造带绿色箭头的塔会有效得多！,졌을 때의 조언: 남은 마물에게 타워들이 잘 안 통했다
+guide.coach.enhance,코인이 모였어요! 로비에서 용사나 무기를 강화하고 다시 도전해요!,You have enough coins! Enhance your hero or weapon in the lobby and try again!,コインがたまったよ！ロビーで勇者か武器を強化して、もう一度挑戦しよう！,金币够了！回大厅强化勇者或武器，再来挑战吧！,졌을 때의 조언
+guide.coach.close,정말 아까웠어요! %d초만 더 버티면 이겨요. 한 번만 더 해 봐요!,So close! Just %d more seconds and you win. Give it one more try!,本当に惜しかった！あと%d秒で勝てたよ。もう一回やってみよう！,太可惜了！再坚持%d秒就赢了。再试一次吧！,졌을 때의 조언. %d = 남았던 초
+guide.coach.cards,보급 카드는 가장 많이 지은 타워의 것을 골라요. 그게 가장 세져요!,Pick supply cards for the tower you built the most. That gives the biggest boost!,補給カードは一番たくさん建てたタワーのものを選ぼう。それが一番強くなるよ！,补给卡选你建得最多的那种塔，提升最大！,졌을 때의 조언
+gacha.strike,한 번 더!,Once more!,もう一回！,再来一次！,뽑기 연출: 첫 사슬이 끊긴 뒤
+gacha.last,마지막 하나!,Last one!,最後の一本！,最后一条！,뽑기 연출: 사슬이 하나 남았을 때
+element.fire.name,불,Fire,火,火,속성 이름 (아주 짧게)
+element.frost.name,얼음,Ice,氷,冰,속성 이름 (아주 짧게)
+element.wind.name,바람,Wind,風,风,속성 이름 (아주 짧게)
+element.earth.name,땅,Earth,地,地,속성 이름 (아주 짧게)
+element.storm.name,번개,Lightning,雷,雷,속성 이름 (아주 짧게)
+element.tide.name,물,Water,水,水,속성 이름 (아주 짧게)
+element.steel.name,강철,Steel,鋼,钢,속성 이름 (아주 짧게)
+element.grove.name,숲,Forest,森,森,속성 이름 (아주 짧게)
+element.star.name,별,Star,星,星,속성 이름 (아주 짧게)
+element.time.name,시간,Time,時,时,속성 이름 (아주 짧게)
+element.sun.name,빛,Light,光,光,속성 이름 (아주 짧게)
+element.shade.name,어둠,Dark,闇,暗,속성 이름 (아주 짧게)
+element.fire.over.frost,녹여요,melts it,溶かす,融化它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.fire.over.grove,태워요,burns it,燃やす,烧掉它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.tide.over.fire,꺼뜨려요,puts it out,消す,浇灭它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.frost.over.wind,멎게 해요,stills it,止める,让它停下,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.frost.over.tide,얼려요,freezes it,凍らせる,冻住它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.storm.over.tide,타고 흘러요,runs through it,伝わる,顺着流过,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.storm.over.steel,꿰뚫어요,surges through it,つらぬく,贯穿它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.earth.over.storm,흘려보내요,grounds it,逃がす,把它导走,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.earth.over.fire,덮어 꺼요,smothers it,おおい消す,盖灭它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.wind.over.storm,구름을 흩어요,scatters its clouds,雲を散らす,吹散乌云,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.steel.over.grove,베어요,cuts it,切りたおす,砍断它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.steel.over.frost,깨뜨려요,shatters it,くだく,击碎它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.grove.over.wind,막아서요,blocks it,さえぎる,挡住它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.grove.over.star,하늘을 가려요,hides the sky,空をかくす,遮住天空,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.star.over.shade,밤을 밝혀요,lights the night,夜を照らす,照亮夜晚,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.star.over.time,시간을 넘어요,outlives it,時をこえる,超越时间,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.time.over.steel,녹슬게 해요,rusts it,さびさせる,让它生锈,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.time.over.sun,해를 저물게 해요,brings the sunset,日を沈める,让太阳落山,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.sun.over.shade,몰아내요,drives it away,追いはらう,驱散它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+element.shade.over.sun,삼켜요,swallows it,のみこむ,吞没它,"속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)"
+hide.soft.name,말랑한 몸,Soft body,やわらかい体,柔软身体,몬스터 몸의 단단함 (짧게)
+hide.shell.name,단단한 껍질,Hard shell,かたい殻,坚硬外壳,몬스터 몸의 단단함 (짧게)
+hide.plate.name,갑옷,Armor,よろい,铠甲,몬스터 몸의 단단함 (짧게)
+hide.stone.name,돌 몸,Stone body,石の体,岩石身体,몬스터 몸의 단단함 (짧게)
+hide.air.name,나는 몸,Flying,飛ぶ体,飞行,몬스터 몸의 단단함 (짧게)
+element.title,속성표,Element Chart,属性表,属性表,속성표 창 제목 · 여는 단추
+element.weak,약점,Weak to,弱点,弱点,약점 메달 앞 (아주 짧게)
+element.beats,강해요,Strong against,有利,克制,속성 카드: 이기는 속성 줄 이름
+element.loses,약해요,Weak against,不利,被克制,속성 카드: 지는 속성 줄 이름
+element.towers,이 속성 타워,Towers,この属性のタワー,该属性的塔,속성 카드: 타워 줄 이름
+element.foes,이 속성 몬스터,Monsters,この属性の魔物,该属性的怪物,속성 카드: 몬스터 줄 이름
+element.hit_strong,약점!,Weak!,弱点！,弱点！,약점을 찔렀을 때 몬스터 위에 뜨는 말 (아주 짧게)
+element.hit_clang,팅!,Clang!,カン！,叮！,"돌 · 껍질 · 갑옷이 화살을 튕겨 냈을 때 (소리 흉내, 아주 짧게)"
+element.help,메달을 누르면 무엇에 강하고 약한지 보여요. 약점을 찌르면 피해가 %s배예요!,Tap a medal to see its matchups. Hitting a weakness deals %sx damage!,メダルを押すと相性が見えるよ。弱点をつくとダメージ%s倍！,点击徽章查看克制关系。击中弱点造成%s倍伤害！,속성표 창 아래 한 줄. %s = 배수
+strike.pierce,찌르기,Pierce,突き,穿刺,때리는 방식: 화살 · 창 · 단검 (짧게)
+strike.slash,베기,Slash,斬り,斩击,때리는 방식: 검 · 도끼 (짧게)
+strike.crush,부수기,Crush,打撃,粉碎,때리는 방식: 캐논 · 망치 (짧게)
+strike.magic,마법,Magic,魔法,魔法,때리는 방식: 레이저 · 지팡이 · 완드 (짧게)
+strike.attack,%s 공격,%s attack,%s攻撃,%s攻击,용사 화면: 기본 공격이 때리는 방식 (%s = strike.*)
+element.mist.name,안개,Mist,霧,雾,속성 이름 (아주 짧게)
+element.sound.name,소리,Sound,音,声,속성 이름 (아주 짧게)
+element.wind.over.mist,흩어 버려요,blows it away,吹きはらう,吹散它,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.sun.over.mist,걷어 내요,clears it up,晴らす,驱散它,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.mist.over.earth,길을 지워요,hides the road,道をかくす,抹去道路,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.mist.over.star,별을 가려요,veils the stars,星をかくす,遮住星星,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.tide.over.sound,먹먹하게 해요,muffles it,くぐもらせる,让它变闷,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.shade.over.sound,고요히 삼켜요,swallows it whole,静けさにのむ,无声吞没,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.sound.over.time,멈춘 때를 깨워요,wakes it up,時を起こす,唤醒时间,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.sound.over.earth,산을 울려요,shakes the hills,山をゆらす,震动大地,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)
+element.fire.lore,불꽃 대장간의 화덕에서 태어난 빛,Born in the hearth of the Flame Forge,炎の鍛冶場の炉で生まれた光,诞生于火焰锻造厂炉膛的光,속성 카드 아래 한 줄 이야기
+element.frost.lore,얼어붙은 고개가 지켜 온 차가운 빛,The cold light kept by the Frozen Pass,凍てつく峠が守ってきた光,冰封山口守护的冷光,속성 카드 아래 한 줄 이야기
+element.wind.lore,길잡이의 깃발을 흔들던 바람,The wind that waved the guides' banners,道しるべの旗をゆらした風,吹动引路人旗帜的风,속성 카드 아래 한 줄 이야기
+element.storm.lore,폭풍 전선의 먹구름이 품은 빛,Light held in the Storm Front's clouds,嵐の前線の雲が抱く光,风暴前线乌云怀抱的光,속성 카드 아래 한 줄 이야기
+element.tide.lore,강과 옛 나루를 흐르는 빛,Light flowing by river and old ferry,川と古い渡し場を流れる光,流过河流与旧渡口的光,속성 카드 아래 한 줄 이야기
+element.sound.lore,길 잃은 이를 부르던 북과 종,Drums and bells that called the lost home,迷い人を呼んだ太鼓と鐘,呼唤迷途者的鼓与钟,속성 카드 아래 한 줄 이야기
+element.time.lore,별등 수련원의 큰 시계가 새기는 빛,Marked by the great clock of the academy,修練院の大時計が刻む光,修炼院大钟刻下的光,속성 카드 아래 한 줄 이야기
+element.steel.lore,문겨레가 지켜 온 방패의 빛,The shield-light of the Gate Kin,門の民が守る盾の光,门之民守护的盾之光,속성 카드 아래 한 줄 이야기
+element.grove.lore,생명나무 뿌리에서 돋은 빛,Light sprung from the Life Tree's roots,命の木の根から芽ばえた光,从生命树根萌发的光,속성 카드 아래 한 줄 이야기
+element.star.lore,별빛 서고의 책장에 잠든 빛,Light asleep in the Starlight Archive,星明かりの書庫に眠る光,沉睡在星光书库的光,속성 카드 아래 한 줄 이야기
+element.shade.lore,해가 진 뒤 길을 덮는 고요,The hush that falls when the sun sets,日が沈んだあとの静けさ,日落之后的寂静,속성 카드 아래 한 줄 이야기
+element.sun.lore,온빛 수호석에 처음 켜진 빛,The first light of the guardian stone,守護石に最初にともった光,守护石最初点亮的光,속성 카드 아래 한 줄 이야기
+element.mist.lore,길과 이름을 지우는 잿안개,The ash mist that erases roads and names,道と名前を消す灰の霧,抹去道路与名字的灰雾,속성 카드 아래 한 줄 이야기
+element.earth.lore,길잡이회가 다져 놓은 옛길의 빛,Light of the old roads the guides laid,案内人がならした古道の光,引路会铺就的古道之光,속성 카드 아래 한 줄 이야기
+guide.tip.match,초록 화살표가 뜬 타워는 다음 적에게 잘 통해요. 빨간 화살표는 잘 안 통해요!,Towers with a green arrow hit the next foe hard. A red arrow means they will struggle!,緑の矢印のタワーは次の敵によく効くよ。赤い矢印は効きにくいよ！,带绿色箭头的塔对下一波敌人很有效。红色箭头表示效果不佳！,전투 도움말: 설치 칸의 상성 화살표
+gate.night_north.name,첫 별의 고개,First Star Pass,一番星の峠,初星山口,긴 밤 전장 관문
+gate.night_east.name,달 지는 벼랑,Moonset Cliff,月沈みの崖,月落崖,긴 밤 전장 관문
+gate.night_south.name,멈춘 분수대,Still Fountain,止まった噴水,静止喷泉,긴 밤 전장 관문
+gate.night_southwest.name,꿈꾸는 갈대밭,Dreaming Reeds,夢見る葦原,梦中苇原,긴 밤 전장 관문
+gate.night_west.name,그믐 숲길,Dark-Moon Trail,新月の森道,晦月林道,긴 밤 전장 관문
+gate.night_rift_1.name,첫째 봉인,First Seal,第一の封印,第一封印,시공의 틈이 열리는 자리
+gate.night_rift_2.name,둘째 봉인,Second Seal,第二の封印,第二封印,시공의 틈이 열리는 자리
+gate.night_rift_3.name,셋째 봉인,Third Seal,第三の封印,第三封印,시공의 틈이 열리는 자리
+gate.night_rift_4.name,넷째 봉인,Fourth Seal,第四の封印,第四封印,시공의 틈이 열리는 자리
+gate.night_rift_5.name,다섯째 봉인,Fifth Seal,第五の封印,第五封印,시공의 틈이 열리는 자리
+night.world.frost.name,얼어붙은 시대,Frozen Age,凍てつく時代,冰封时代,틈 너머의 시대 (서리)
+night.world.mist.name,안개의 시대,Age of Mist,霧の時代,迷雾时代,틈 너머의 시대 (안개)
+night.world.ember.name,잿불의 시대,Age of Embers,残り火の時代,余烬时代,틈 너머의 시대 (불)
+night.world.mirror.name,거울숲의 시대,Mirrorwood Age,鏡の森の時代,镜林时代,틈 너머의 시대 (숲)
+night.world.bell.name,멈춘 종의 시대,Age of the Still Bell,止まった鐘の時代,静钟时代,틈 너머의 시대 (시간)
+night.power,마물 체력 %s배  ·  방어력 %d,Foe health x%s  ·  Armor %d,魔物の体力 %s倍  ·  防御力 %d,魔物生命 %s倍  ·  防御 %d,고리가 바뀔 때 띠의 부제 (%s = 1.6)
+night.stir,땅이 갈라진다...,The ground is cracking...,大地が裂けていく...,大地正在裂开...,틈이 열리기 몇 초 전
+night.open,%s의 틈이 열렸다!,A rift to the %s opens!,%sの裂け目が開いた！,通往%s的裂隙开启！,%s = 시대 이름
+night.open_note,문지기를 쓰러뜨려 닫으세요,Defeat the keeper to close it,番人を倒して閉じよう,击败守门者将其关闭,틈이 열린 띠의 부제
+night.sealed,틈을 닫았다!,Rift sealed!,裂け目を閉じた！,裂隙已关闭！,문지기를 쓰러뜨렸을 때
+night.sealed_note,골드 +%d  ·  보급 카드,Gold +%d  ·  Supply card,ゴールド +%d  ·  補給カード,金币 +%d  ·  补给卡,%d = 받은 골드
+night.scarred,밤에 상처가 남았다 · %s,The night is scarred · %s,夜に傷が残った · %s,黑夜留下伤痕 · %s,"틈을 놓쳤을 때, %s = 변이 이름"
+night.healed,상처가 아물었다 · %s,A scar has healed · %s,傷が癒えた · %s,伤痕已愈合 · %s,같은 시대의 틈을 닫아 변이가 줄었을 때
+night.healed_note,마물이 조금 약해졌어요,Foes grow a little weaker,魔物が少し弱くなった,魔物稍微变弱了,변이가 줄었을 때 부제
+night.trait.tough.name,단단함,Toughness,硬化,坚硬,변이 이름
+night.trait.tough.note,모든 마물이 더 단단해져요,All foes grow tougher,すべての魔物が硬くなる,所有魔物变得更坚硬,변이 설명
+night.trait.mend.name,재생,Regrowth,再生,再生,변이 이름
+night.trait.mend.note,맞지 않는 동안 상처가 아물어요,Foes heal while not being hit,攻撃されない間に回復する,未受击时会恢复生命,변이 설명
+night.trait.rush.name,돌진,Rush,突進,突进,변이 이름
+night.trait.rush.note,때때로 한꺼번에 내달려요,Foes break into sudden sprints,ときどき一気に駆け出す,时而突然冲刺,변이 설명
+night.trait.split.name,분열,Splitting,分裂,分裂,변이 이름
+night.trait.split.note,쓰러지면 작게 갈라져 나와요,Fallen foes may split in two,倒れると小さく分かれる,倒下后会分裂成小体,변이 설명
+night.trait.quick.name,빠름,Haste,加速,迅捷,변이 이름
+night.trait.quick.note,모든 마물의 걸음이 빨라져요,All foes move faster,すべての魔物が速くなる,所有魔物移动更快,변이 설명
+night.hardened,밤이 %s에 익숙해졌다,The night has grown used to %s,夜が%sに慣れてきた,黑夜已适应%s,%s = 화살 · 칼날 · 포탄 · 마법 빛
+night.hardened_note,다른 공격을 섞으면 다시 잘 통해요,Mix in other attacks to break through,ほかの攻撃を混ぜると効きが戻る,混用其他攻击即可恢复效果,적응 띠의 부제
+night.strike.pierce,화살,arrows,矢,箭矢,때리는 방식의 쉬운 이름
+night.strike.slash,칼날,blades,刃,刀刃,때리는 방식의 쉬운 이름
+night.strike.crush,포탄,cannon fire,砲弾,炮弹,때리는 방식의 쉬운 이름
+night.strike.magic,마법 빛,magic light,魔法の光,魔法之光,때리는 방식의 쉬운 이름
+night.wave.snow,눈길이 이어졌다!,The snow roads connect!,雪の道がつながった！,雪路相连了！,설원의 마물이 처음 나올 때
+night.wave.hares,설산토끼가 뛰어든다!,Snow hares leap in!,雪うさぎが飛び込む！,雪兔跃入战场！,설원 토끼 무리
+night.wave.owls,밤하늘에 부엉이 떼!,Owls fill the night sky!,夜空にフクロウの群れ！,夜空中的猫头鹰群！,설원 부엉이 무리
+night.result,닫은 틈 %d  ·  놓친 틈 %d,Rifts sealed %d  ·  missed %d,閉じた裂け目 %d  ·  逃した %d,关闭裂隙 %d  ·  错过 %d,무한 모드 결과 한 줄
+item.claw,용의 발톱,Dragon claw,竜の爪,龙爪,잿불룡을 이기면 얻는 재화 (+11 강화에 쓴다)
+item.scale,용의 비늘,Dragon scale,竜の鱗,龙鳞,잿불룡을 이기면 얻는 재화 (오로라에 쓴다)
+enhance.short_claws,용의 발톱 %d개 부족 · 잿불룡에게서,Need %d more dragon claws (Ember Dragon),竜の爪があと%d個必要 (残火竜から),还需%d个龙爪（来自余烬龙）,+11 부터의 강화에 모자란 용의 발톱
+boss.ready.left,재료 오늘 %d/%d번 남음,Materials left today %d/%d,素材 本日あと%d/%d回,今日材料剩余%d/%d次,이길 때마다 받는 발톱 · 비늘 · 보석: 남은 번수 / 하루 번수
+aura.title,오로라,Aura,オーロラ,极光,오로라 창 제목 · 용사와 무기 탭의 단추
+aura.hero,용사 오로라,Hero aura,勇者のオーロラ,勇者极光,오로라 창 첫 줄
+aura.weapon,무기 오로라,Weapon aura,武器のオーロラ,武器极光,오로라 창 둘째 줄
+aura.now,지금,Now,現在,当前,오로라 창 미리보기 단추: 지금 모습
+aura.step,%d단계,Step %d,%d段階,%d阶,오로라 단계 (단추 · 미리보기)
+aura.effect,공격력 · 체력 +%d%%,Attack · HP +%d%%,攻撃力 · HP +%d%%,攻击 · 生命 +%d%%,지금 단계의 효과
+aura.effect_next,공격력 · 체력 +%d%%  ·  다음 +%d%%,Attack · HP +%d%%  ·  next +%d%%,攻撃力 · HP +%d%%  ·  次は +%d%%,攻击 · 生命 +%d%%  ·  下一阶 +%d%%,지금 효과 · 다음 단계의 효과
+aura.raise,%d단계 올리기,Raise to %d,%d段階へ,升至%d阶,오로라 올리기 단추 (%d = 다음 단계)
+aura.max,최고 단계,Max step,最大段階,已满阶,더 올릴 수 없을 때
+aura.locked,아직 없음,Not owned,未所持,未拥有,가지지 않은 용사 · 무기
+aura.done,오로라 %d단계!,Aura step %d!,オーロラ%d段階！,极光%d阶！,한 단계 오른 순간
+aura.short_scales,용의 비늘 %d개 부족,Need %d more dragon scales,竜の鱗があと%d個必要,还需%d个龙鳞,비늘이 모자랄 때
+aura.source,잿불룡을 이기면 용의 발톱 · 비늘을 얻어요 (하루 %d번),Beat the Ember Dragon for claws and scales (%d a day),残火竜に勝つと竜の爪と鱗がもらえます (1日%d回),击败余烬龙可获得龙爪和龙鳞（每日%d次）,오로라 창 아래 안내

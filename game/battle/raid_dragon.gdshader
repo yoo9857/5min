@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
 // 잿불룡의 온몸 자세 컷 한 칸을 카메라에 평행한 판에 그린다 (RaidDragon). 판은 발 기준점이 원점이고 단위는 컷 px.
 uniform sampler2D sheet : source_color, filter_linear, repeat_disable;
@@ -8,6 +9,7 @@ uniform vec4 roar_uv;
 uniform float roar;
 uniform float fold;
 uniform vec4 cell; // 묶음 안의 칸: 시작 uv, 크기 uv
+uniform vec4 clip = vec4(0.0, 0.0, 1.0, 1.0); // 여백을 자르고 남은 그림: 시작 uv, 끝 uv. 밖은 옆 컷이라 가린다
 uniform vec4 frame; // 컷 한 픽셀의 월드 거리 (가로, 세로), 시각, 카메라 쪽으로 당기는 거리
 uniform vec4 shape; // 좌우 뒤집기, 가로 늘이기, 세로 늘이기, 기울기
 uniform vec2 shoulders;
@@ -24,6 +26,7 @@ varying vec2 px;
 uniform float progress = 1.0;
 uniform sampler2D past_sheet : source_color, filter_linear, repeat_disable;
 uniform vec4 past_cell;
+uniform vec4 past_clip = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 past_shape;
 uniform vec4 past_drift;
 uniform vec4 past_flap;
@@ -104,10 +107,17 @@ float spot(vec2 p, vec2 radius) {
 	return max(0.0, 1.0 - dot(q, q));
 }
 
+float inside(vec2 at, vec4 box) {
+	vec2 hold = step(box.xy, at) * step(at, box.zw);
+	return hold.x * hold.y;
+}
+
 void fragment() {
-	vec4 s = texture(sheet, UV);
+	vec4 s = LINEAR4(texture(sheet, UV));
+	s.a *= inside(UV, clip);
 	if (progress < 1.0) {
-		vec4 prev = texture(past_sheet, prior_uv);
+		vec4 prev = LINEAR4(texture(past_sheet, prior_uv));
+		prev.a *= inside(prior_uv, past_clip);
 		// 뿔, 눈, 위턱, 가슴의 앞뒤가 바뀌는 시점이 다르다.
 		float sail = smoothstep(115.0,270.0,abs(px.x));
 		float height = clamp((px.y-spots.w)/125.0,-1.0,1.0);
@@ -123,7 +133,7 @@ void fragment() {
 	vec3 c = s.rgb;
 	vec2 heart = px - spots.xy;
 	float halo = spot(heart, vec2(46.0, 42.0));
-	c += phase * pulse.x * (spot(heart, vec2(13.5, 17.0)) * 2.2 + halo * halo);
+	c += LINEAR4(phase) * pulse.x * (spot(heart, vec2(13.5, 17.0)) * 2.2 + halo * halo);
 	float hit_power = pulse.z;
 	float hit_radius = 12.0 + 81.0 * (1.0 - hit_power * hit_power);
 	float ridge = 1.0 - smoothstep(1.5, 10.0, abs(length(heart*vec2(.84,1.12)) - hit_radius));
@@ -141,7 +151,7 @@ void fragment() {
 			float lip = 30.0 - 9.0*smoothstep(24.0,54.0,source.y);
 			mask *= 1.0-smoothstep(lip-4.0,lip+4.0,abs(source.x));
 			vec2 jaw_uv = roar_uv.xy + (vec2(434.0,306.0)+source)*roar_uv.zw;
-			c = mix(c,texture(roar_sheet,jaw_uv).rgb,mask*smoothstep(0.0,0.28,roar));
+			c = mix(c,LINEAR4(texture(roar_sheet,jaw_uv)).rgb,mask*smoothstep(0.0,0.28,roar));
 		}
 		mouth.y += 24.0*roar;
 	}
@@ -154,4 +164,5 @@ void fragment() {
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(1.07, 0.97, 0.94), pulse.w * 0.54);
 	c += pulse.z * pulse.z * vec3(0.098, 0.043, 0.017);
 	ALBEDO = mix(c * (1.0 - entry.y), vec3(1.0), entry.x);
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

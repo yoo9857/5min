@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdhq07dy4ihc1"
-path="res://.godot/imported/pool_part.jpg-cac8db3e153a81db8fac5c48a30cd2cc.ctex"
+path.bptc="res://.godot/imported/pool_part.jpg-cac8db3e153a81db8fac5c48a30cd2cc.bptc.ctex"
+path.astc="res://.godot/imported/pool_part.jpg-cac8db3e153a81db8fac5c48a30cd2cc.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/gacha/pool_part.jpg"
-dest_files=["res://.godot/imported/pool_part.jpg-cac8db3e153a81db8fac5c48a30cd2cc.ctex"]
+dest_files=["res://.godot/imported/pool_part.jpg-cac8db3e153a81db8fac5c48a30cd2cc.bptc.ctex", "res://.godot/imported/pool_part.jpg-cac8db3e153a81db8fac5c48a30cd2cc.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

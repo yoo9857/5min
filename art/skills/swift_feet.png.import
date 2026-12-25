@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dh2ic0t3n30pn"
-path="res://.godot/imported/swift_feet.png-936f2b1b9b886c811774bc2b81fab7e4.ctex"
+path.bptc="res://.godot/imported/swift_feet.png-936f2b1b9b886c811774bc2b81fab7e4.bptc.ctex"
+path.astc="res://.godot/imported/swift_feet.png-936f2b1b9b886c811774bc2b81fab7e4.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/skills/swift_feet.png"
-dest_files=["res://.godot/imported/swift_feet.png-936f2b1b9b886c811774bc2b81fab7e4.ctex"]
+dest_files=["res://.godot/imported/swift_feet.png-936f2b1b9b886c811774bc2b81fab7e4.bptc.ctex", "res://.godot/imported/swift_feet.png-936f2b1b9b886c811774bc2b81fab7e4.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

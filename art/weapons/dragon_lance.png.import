@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pncyselhdpcs"
-path="res://.godot/imported/dragon_lance.png-478b88ff7ac679f2a2e6a83d1bbc941a.ctex"
+path.bptc="res://.godot/imported/dragon_lance.png-478b88ff7ac679f2a2e6a83d1bbc941a.bptc.ctex"
+path.astc="res://.godot/imported/dragon_lance.png-478b88ff7ac679f2a2e6a83d1bbc941a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/weapons/dragon_lance.png"
-dest_files=["res://.godot/imported/dragon_lance.png-478b88ff7ac679f2a2e6a83d1bbc941a.ctex"]
+dest_files=["res://.godot/imported/dragon_lance.png-478b88ff7ac679f2a2e6a83d1bbc941a.bptc.ctex", "res://.godot/imported/dragon_lance.png-478b88ff7ac679f2a2e6a83d1bbc941a.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

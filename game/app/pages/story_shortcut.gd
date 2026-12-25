@@ -1,6 +1,8 @@
 ## 지도 옆 바로 가기. 숫자는 지금 누를 수 있는 보상 수다. 잠금과 수령 완료는 별도 표식으로 구분한다.
 extends Button
 
+enum Shape { MAP, RAIL, BANNER }
+const Look := preload("res://game/app/pages/shortcut_look.gd")
 const FACES := preload("res://art/raid/seal.png")
 const RING := preload("res://art/ui/kit_battle/ring.png")
 static var ART := {
@@ -28,6 +30,12 @@ const MAX_HEIGHT := 118.0
 var has_reward: bool:
 	get:
 		return _count > 0
+## 세로 = 지도 옆 단추, 가로 = 오른쪽 막대 칸 · 도전 배너 (배치가 정한다). unit = 페이지를 키운 배율, notes · view = 배너의 둘째 줄 후보(긴 것부터)와 풍경
+var shape := Shape.MAP
+var unit := 1.0
+var notes: Array[String] = []
+var view: Texture2D
+var _id := ""
 var _count := 0
 var _status := ""
 var _art: Texture2D
@@ -44,6 +52,7 @@ var _lift := 0.0:
 
 
 func _init(id: String) -> void:
+	_id = id
 	_art = ART[id]
 	_boss = id == "boss"
 	_wide = id in ["invite", "endless", "mail"]
@@ -128,6 +137,12 @@ func _draw() -> void:
 		return
 	var down := get_draw_mode() == BaseButton.DRAW_PRESSED
 	var active := down or get_draw_mode() == BaseButton.DRAW_HOVER
+	if shape == Shape.RAIL:
+		Look.cell(self, _art, _wide, _count, _status, active, down, unit)
+		return
+	if shape == Shape.BANNER:
+		_emblem(Look.banner(self, _id, view, notes, _status == "locked", active, down), active, down)
+		return
 	var lift := -1.0 if down else _lift
 	var compact := size.y < 92
 	var marked := has_reward or not _status.is_empty()
@@ -159,6 +174,16 @@ func _draw() -> void:
 		draw_texture_rect(SHADE, Rect2(x - 19, plaque.position.y, 38, plaque.size.y), false, Color(Color.WHITE, sin(_glint * PI)))
 	if marked:
 		_mark(Vector2(size.x - 12, top + 17 - lift * 2), compact)
+
+
+func _emblem(box: Rect2, active: bool, down: bool) -> void:
+	var at := box.get_center()
+	if _boss:
+		_dragon(at, box.size.y * 0.98, active, down)
+		return
+	var span := Vector2.ONE * box.size.y * (1.04 if _wide else 0.9)
+	draw_texture_rect(_art, Rect2(at - span * 0.5 + Vector2(0, 3), span), false, Color("0a0716c0"))
+	draw_texture_rect(_art, Rect2(at - span * 0.5, span), false, Color("a7a3bd") if _status == "locked" else Color.WHITE)
 
 
 static func dragon_face(index: int) -> AtlasTexture:

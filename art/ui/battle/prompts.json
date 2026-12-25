@@ -1,0 +1,204 @@
+{
+  "_comment": "가로 화면 전투 HUD 전용 그림. python tools/art/gen_supply.py generate | process. turret.png 은 생성이 아니라 tools/art/bake_turret.py 가 성벽 원화에서 오려 굽는다.",
+  "style_ref": "art/ui/raw/battle/rampart.png",
+  "pieces": {
+    "purse": {
+      "use": "설치 판 오른쪽 끝의 금고 칸 바탕 (위 = 도는 동전 자리, 아래 = 골드 숫자 자리). game/ui/hud/hud_build_bar.gd",
+      "aspect": "portrait",
+      "size": [
+        280,
+        416
+      ],
+      "prompt": "A tall narrow CASTLE TREASURY ALCOVE, about two units wide and three units tall, seen straight from the front. A thick arched frame of the same grey castle stone blocks as the reference with a worn-gold inner trim line. The upper two thirds inside the arch is an EMPTY dark blue-black vault opening with a soft warm golden glow from below (nothing floating in it: the game draws its own spinning coin there). At the foot of the opening a low heap of shiny gold coins spreads from side to side with two or three small red and blue gems. Below the heap, filling the whole bottom quarter, is one wide BLANK dark iron plaque with a worn-gold rim and small rivets, completely empty, for a number the game writes. The outer silhouette is a clean upright rounded-top rectangle, the bottom edge is flat."
+    },
+    "close": {
+      "use": "로비 창의 닫기 단추 (game/ui/side_skin.gd)",
+      "aspect": "square",
+      "size": [
+        160,
+        160
+      ],
+      "style_ref": "art/ui/battle/raw/result_buttons.png",
+      "prompt": "ONE single round CLOSE button for a fantasy game window, seen perfectly flat from the front, perfectly round, made by the same goldsmith as the reference's buttons: a smooth raised rounded worn warm-gold rim of even thickness, two tiny soft curling gold leaves hugging the rim at the lower left and lower right only, a thin dark brown outline. Inside the rim a plump glossy RUBY-RED enamel dome, exactly the red of the reference's bottom button, with a broad soft highlight along the upper third and a darker lower edge. In the exact centre one thick, chunky, rounded X carved from pale ivory-cream with soft warm shading and a thin dark brown outline, about half as wide as the button. No spikes, no facets, no other symbol, no letters."
+    }
+  },
+  "sheets": {
+    "result_trim": {
+      "use": "모든 창(전투의 결과 · 일시정지 · 정보, 로비 창)의 테두리 장식: 왼쪽 위 모서리 · 옆 테 가운데 · 아래 가운데 (game/ui/gilt_rails.gd 가 좌우 · 위아래로 뒤집어 쓴다). 푸른 보석은 결과 색(승리 · 패배 · 무한)으로 물든다",
+      "aspect": "landscape",
+      "grid": [
+        3,
+        1
+      ],
+      "style_ref": "art/ui/battle/raw/_trim_ref.png",
+      "cells": [
+        "result_corner",
+        "result_side",
+        "result_foot"
+      ],
+      "prompt": "EXACTLY THREE separate ornaments for the border of ONE elegant window frame, side by side in one row of 3 equal columns, all made by the same goldsmith: hand-painted worn warm gold, soft rounded relief, gentle highlights, thin dark brown outline, exactly the gold-leaf look of the reference's corner ornaments. The language of all three is ORGANIC AND FLOWING: curling acanthus leaves, small feathers and thin vine tendrils that grow out of the frame's rail and taper back into it. Absolutely no spikes, no star points, no zigzags, no hard triangular facets, no crystals shards, no emblem, no hourglass, no symbol. LEFT COLUMN: the TOP-LEFT CORNER ornament of the frame, an L shape: a small smooth oval pale-blue gem sits exactly at the outer corner in a simple gold setting, one spray of curling leaves flows to the right along the top edge and an equal spray flows down along the left edge, both ending in a thin fine tip; the inside of the L is empty. MIDDLE COLUMN: the ornament for the MIDDLE OF THE LEFT VERTICAL RAIL, tall and slim (about 1 unit wide and 4 units tall), perfectly symmetrical top to bottom: one small smooth oval pale-blue gem in a simple gold setting in the centre, two or three soft leaves folding around it on each side, and one long slender leaf-and-vine stem growing straight up and another straight down, each getting thinner until it ends in a fine tip that would melt into a thin gold line. RIGHT COLUMN: the ornament for the MIDDLE OF THE BOTTOM RAIL, wide and low (about 4 units wide and 1 unit tall), perfectly symmetrical left to right: the same small oval pale-blue gem in the centre, soft leaves folding around it and one long slender stem growing left and one growing right, each ending in a fine thin tip.",
+      "tight": true
+    },
+    "result_buttons": {
+      "use": "결과 창의 버튼 네 가지: 주요(금) · 일반(남색) · 광고 보고 받기(청록) · 잭팟(자주). 왼쪽 · 오른쪽 끝은 그대로 두고 가운데만 늘인다 (game/ui/gilt_plate.gd)",
+      "aspect": "landscape",
+      "grid": [
+        1,
+        4
+      ],
+      "style_ref": "art/ui/battle/raw/result_trim.png",
+      "tight": true,
+      "cells": [
+        "btn_gold",
+        "btn_blue",
+        "btn_teal",
+        "btn_ruby"
+      ],
+      "prompt": "EXACTLY FOUR blank wide game BUTTONS stacked in ONE column of 4 equal rows, one button per row, all four with the identical silhouette and size: each about 6 units wide and 1 unit tall, filling about 88 percent of the image width, seen perfectly flat from the front, perfectly symmetrical left to right. all made by the same goldsmith as the reference's ornaments: hand-painted worn warm gold with soft rounded relief, gentle highlights and a thin dark brown outline, organic curling acanthus leaves. Absolutely no spikes, no diamonds, no star points, no hard triangular facets, no crystal shards, no thin straight sci-fi lines, no letters, no icons, no symbols. Every button is a thick juicy physical plate you want to press: a softly rounded rectangle with a smooth raised rounded GOLD RIM of even thickness all the way around, inside it a plump glossy enamel face with a broad soft highlight along the upper third, a gentle darker lower edge and a slightly visible thick darker underside along the bottom that gives it height. At the far left end and the far right end ONLY, a small cluster of two or three curling gold leaves wraps around the end of the rim and slightly overlaps the enamel, reaching inward no further than half a button height. The whole middle between the two ends is completely plain and perfectly uniform from left to right (it will be stretched): no ornament, no pattern, no gem, no text there. The enamel colours from top row to bottom row: ROW 1 = warm honey gold to amber, bright and inviting, with a rim one step deeper so it stays readable. ROW 2 = deep royal sapphire blue to midnight navy, calm. ROW 3 = deep ocean teal-blue, clearly BLUE-leaning cyan and never green. ROW 4 = rich ruby crimson to deep wine, festive.",
+      "caps": {
+        "btn_gold": 216,
+        "btn_blue": 216,
+        "btn_teal": 216,
+        "btn_ruby": 216
+      }
+    },
+    "result_plaques": {
+      "use": "결과 창의 숫자 칸: 기록 칸 · 합계 칸(제목 띠도 이 모양에 결과 색 바탕) · 보상 머리글 띠 (game/ui/gilt_plate.gd). 모서리는 그대로 두고 가운데만 늘인다",
+      "aspect": "landscape",
+      "grid": [
+        1,
+        3
+      ],
+      "style_ref": "art/ui/battle/raw/result_trim.png",
+      "tight": true,
+      "cells": [
+        "plaque_stat",
+        "plaque_total",
+        "plaque_title"
+      ],
+      "prompt": "EXACTLY THREE blank wide PLAQUES stacked in ONE column of 3 equal rows, one per row, seen perfectly flat from the front, each perfectly symmetrical left to right, each filling about 85 percent of the image width. all made by the same goldsmith as the reference's ornaments: hand-painted worn warm gold with soft rounded relief, gentle highlights and a thin dark brown outline, organic curling acanthus leaves. Absolutely no spikes, no diamonds, no star points, no hard triangular facets, no crystal shards, no thin straight sci-fi lines, no letters, no icons, no symbols. They are quiet recessed tablets on which a game writes numbers, NOT buttons: the inside face is sunk behind the rim with a soft inner shadow under the top edge and is completely plain and uniform, no text, no pattern, no gem in the middle. ROW 1, the RECORD TABLET: about 5 units wide and 1 unit tall, a softly rounded rectangle, a slim rounded gold rim, face of deep midnight-blue velvet, one tiny single curling gold leaf tucked in each of the four corners. ROW 2, the TREASURE TABLET: about 6 units wide and 1 unit tall, richer: a thicker double gold rim, face of very dark warm chocolate-brown lacquer with a faint warm golden glow rising from the lower edge, a small spray of two or three curling gold leaves wrapping the left end and the right end of the rim only, reaching inward no further than half a tablet height; the long middle stays plain. ROW 3, the TITLE CARTOUCHE: about 6 units wide and 1 unit tall, a noble name plate whose two ends swell into soft rounded scroll shapes: a smooth raised gold rim, face of deep midnight-blue enamel with a soft sheen, at each end a spray of flowing gold acanthus leaves growing outward to the side and ending in one fine tapering tip, with one small smooth oval pale-blue gem in a simple gold setting where the leaves meet the plate.",
+      "caps": {
+        "plaque_stat": 136,
+        "plaque_total": 156,
+        "plaque_title": 372
+      },
+      "hollow": {
+        "plaque_name": "plaque_total"
+      }
+    },
+    "result_icons": {
+      "use": "결과 창 기록 칸의 그림: 버틴 시간 · 처치 · 수호석 · 반사",
+      "aspect": "landscape",
+      "grid": [
+        4,
+        1
+      ],
+      "style_ref": "art/ui/supply/raw/_towers.png",
+      "size": 160,
+      "cells": [
+        "icon_time",
+        "icon_kills",
+        "icon_stone",
+        "icon_echo"
+      ],
+      "prompt": "EXACTLY FOUR small game icons side by side in ONE row of 4 equal columns, same visual size, chunky and simple enough to read at 40 pixels, hand-painted with a thick dark outline, warm worn gold and rich colours like the reference. COLUMN 1: a round golden pocket stopwatch with a crown button on top, a cream dial and two dark hands (no numbers). COLUMN 2: two crossed short steel swords with golden hilts in front of a small round defeated green-grey stone goblin mask with crossed-out sleepy eyes, comical, not gory. COLUMN 3: a glowing teal-blue heart-shaped guardian crystal held by two small curling tree roots. COLUMN 4: a round golden hand mirror shield with a polished pale-blue glass, bouncing one bright orange flame off its face."
+    },
+    "result_marks": {
+      "use": "결과 창 버튼 안의 그림: 계속 · 다시 · 로비 · 광고 보기 · VIP 선물 · 준비 · 야영지 (여덟째 칸은 쓰지 않는다)",
+      "aspect": "landscape",
+      "grid": [
+        4,
+        2
+      ],
+      "style_ref": "art/ui/battle/raw/result_icons.png",
+      "size": 128,
+      "cells": [
+        "mark_play",
+        "mark_retry",
+        "mark_home",
+        "mark_ad",
+        "mark_gift",
+        "mark_ready",
+        "mark_camp"
+      ],
+      "prompt": "EXACTLY EIGHT small button symbols in a neat grid of 4 equal columns and 2 equal rows, all the same visual size, all painted by the same hand as the reference: chunky, rounded, hand-painted, thick dark brown outline, very simple silhouettes that read at 36 pixels on BOTH a golden button and a royal blue button. Main material: pale ivory-cream carved and polished, with soft warm shading and small warm-gold accents. ROW 1: (1) a plump rounded PLAY triangle pointing right. (2) a thick RETRY arrow: one circular arrow turning counter-clockwise with one big arrowhead. (3) a cosy little HOUSE seen from the front, ivory walls, golden roof, dark round door. (4) a MOVIE CLAPPER board in ivory and gold with a small play triangle on its face. ROW 2: (5) a GIFT BOX, ivory with a red ribbon and bow. (6) an adventurer's leather BACKPACK with a rolled ivory blanket on top. (7) a small ivory TENT with a golden flag and a dark opening. (8) a golden five-pointed star."
+    },
+    "lobby_keys": {
+      "use": "로비 창의 작은 단추 · 탭: 켜짐 · 주요(금) · 보통(남색) · 되돌릴 수 없는 일(붉은색). 네 모서리는 그대로 두고 가운데만 늘인다 (game/ui/gilt_plate.gd)",
+      "aspect": "landscape",
+      "grid": [
+        1,
+        3
+      ],
+      "style_ref": "art/ui/battle/raw/result_plaques.png",
+      "tight": true,
+      "cells": [
+        "key_gold",
+        "key_blue",
+        "key_ruby"
+      ],
+      "prompt": "EXACTLY THREE blank wide game KEYS stacked in ONE column of 3 equal rows, one per row, all three with the identical silhouette and size, each about 5 units wide and 1 unit tall, filling about 85 percent of the image width, seen perfectly flat from the front, perfectly symmetrical left to right. They are the PRESSABLE sisters of the reference's TOP tablet: exactly the same softly rounded rectangle, the same slim rounded worn warm-gold rim of even thickness, the same one tiny single curling gold leaf tucked in each of the four corners, the same thin dark brown outline, hand-painted. The difference: the face is RAISED, not sunk: a plump glossy enamel cushion with a broad soft highlight along the upper third, a gentle darker lower edge and a slightly visible thicker darker underside along the bottom. The whole middle is completely plain and perfectly uniform from left to right (it will be stretched): no ornament, no pattern, no gem, no text, no icon. No spikes, no diamonds, no facets, no crystal shards, no leaf sprays at the ends. The faces from top row to bottom row: ROW 1 = warm honey gold to amber, bright and inviting, clearly lighter than its rim. ROW 2 = clear royal sapphire blue, one step lighter and more lively than the reference tablet's midnight blue. ROW 3 = rich ruby crimson to deep wine.",
+      "caps": {
+        "key_gold": 136,
+        "key_blue": 136,
+        "key_ruby": 136
+      }
+    },
+    "lobby_marks": {
+      "use": "로비 창 · 일시정지 창의 그림표: 게임 설정(조절 막대) · 내 계정(투구) · 쿠폰 · 언어(지구본) · 톱니바퀴 · 소리 · 진동 · 화면 프레임 (game/ui/option_skin.gd)",
+      "aspect": "landscape",
+      "grid": [
+        4,
+        2
+      ],
+      "style_ref": "art/ui/battle/raw/result_icons.png",
+      "size": 160,
+      "cells": [
+        "opt_game",
+        "opt_account",
+        "opt_coupon",
+        "opt_language",
+        "opt_gear",
+        "opt_sound",
+        "opt_vibrate",
+        "opt_frames"
+      ],
+      "prompt": "EXACTLY EIGHT small game menu icons in a neat grid of 4 equal columns and 2 equal rows, all painted by the same hand as the reference: chunky, rounded, soft-edged, hand-painted storybook look with a thick dark brown outline, warm worn gold, polished wood, cream parchment and ONE rich accent colour each, gentle highlights. Every object is plump and friendly with rounded corners. Absolutely no spikes, no crystal facets, no thin lines, no flat vector look, no chrome, no letters, no numbers. Each is ONE solid object that reads at 40 pixels on BOTH a golden button and a dark navy panel, so keep silhouettes big and simple. Same visual size, each centred in its own cell with clear empty space around it, nothing touching a neighbour. ROW 1: (1) a small wooden control board with THREE thick horizontal golden slider rails, each with one plump round knob at a different place (knobs teal, red, cream). (2) a cosy rounded knight's helmet in warm steel with a gold brim, a short red plume and a simple dark visor slit, three-quarter front view. (3) ONE plump golden-orange paper ticket tilted a little, with round notched ends and one embossed cream star in the middle. (4) a round blue-and-green toy globe held in a curved golden desk stand. ROW 2: (5) ONE thick golden gear wheel with EIGHT short fat rounded teeth and a smooth round sky-blue glass dome in the centre. (6) a short golden brass horn loudspeaker pointing right with TWO thick curved cream sound waves. (7) a rounded cream-and-gold hand phone standing upright, tilted a little, with one thick curved shake mark on each side. (8) a little wooden-framed picture screen on a short foot, its glass showing a tiny green hill and blue sky, with three thick cream speed streaks flying off its left side."
+    },
+    "lobby_marks_b": {
+      "use": "로비 창 · 일시정지 창의 그림표 둘째 장: 가로 화면 · 피해 숫자 · 스킬 타이머 · 2배속 · 개발 도구 · 조작 구슬(막대 · 켜고 끄기) (game/ui/option_skin.gd)",
+      "aspect": "landscape",
+      "grid": [
+        4,
+        2
+      ],
+      "style_ref": "art/ui/battle/raw/result_icons.png",
+      "size": 160,
+      "cells": [
+        "opt_rotate",
+        "opt_damage",
+        "opt_timer",
+        "opt_speed",
+        "opt_tools",
+        "opt_bead"
+      ],
+      "prompt": "EXACTLY EIGHT small game menu icons in a neat grid of 4 equal columns and 2 equal rows, all painted by the same hand as the reference: chunky, rounded, soft-edged, hand-painted storybook look with a thick dark brown outline, warm worn gold, polished wood, cream parchment and ONE rich accent colour each, gentle highlights. Every object is plump and friendly with rounded corners. Absolutely no spikes, no crystal facets, no thin lines, no flat vector look, no chrome, no letters, no numbers. Each is ONE solid object that reads at 40 pixels on BOTH a golden button and a dark navy panel, so keep silhouettes big and simple. Same visual size, each centred in its own cell with clear empty space around it, nothing touching a neighbour. ROW 1: (1) a rounded cream-and-gold hand phone lying SIDEWAYS (landscape), with one thick curved golden arrow turning around it from the upper left to the upper right. (2) a short plump steel sword with a golden hilt striking down onto a soft rounded orange-red impact burst with six fat rounded petals. (3) a round golden pocket stopwatch with a crown button, its cream dial one quarter filled with sky blue, one thick dark hand. (4) a small brown leather winged boot, side view facing right, with one fluffy cream wing at the heel. ROW 2: (5) a stubby wooden-handled hammer crossed with a golden wrench. (6) ONE perfectly round smooth sky-blue glass marble seen straight from the front, set in a slim even round golden ring, one soft highlight at the upper left, nothing else. (7) a plump golden star with rounded points. (8) a small closed brown leather book with a golden clasp."
+    },
+    "rank_crests": {
+      "use": "랭킹 1 · 2 · 3위의 얼굴을 두르는 월계관 테: 금 · 은 · 동. 가운데 구멍에 얼굴이, 아래 이름표에 순위 숫자가 들어간다 (game/ui/ranking_art.gd)",
+      "aspect": "landscape",
+      "grid": [
+        3,
+        1
+      ],
+      "style_ref": "art/ui/battle/raw/result_trim.png",
+      "size": 420,
+      "cells": [
+        "crest_gold",
+        "crest_silver",
+        "crest_bronze"
+      ],
+      "prompt": "EXACTLY THREE round award PORTRAIT FRAMES side by side in one row of 3 equal columns, all three with the IDENTICAL shape, size and layout, seen perfectly flat from the front and perfectly symmetrical left to right, made by the same goldsmith as the reference's ornaments: hand-painted soft rounded relief, gentle highlights, thin dark brown outline, ORGANIC AND FLOWING. Absolutely no spikes, no star points, no feathers like blades, no hard triangular facets, no crystal shards, no letters, no numbers, no face. Each frame: a smooth round ring of even thickness around a PERFECTLY ROUND EMPTY HOLE about 58 percent as wide as the whole frame; the hole is filled with the same flat background green as outside. Two generous laurel branches with plump rounded leaves hug the ring from the bottom up both sides and curl softly inward at the top. At the very top centre one small oval gem in a curling leaf setting. At the bottom centre, overlapping the ring, one small BLANK rounded shield-shaped tablet with a dark smooth face, completely empty, for a number the game writes, with a short soft ribbon tail on each side. COLUMN 1: warm worn GOLD, ruby-red gem and ribbon, dark wine-red tablet face; it alone also wears a tiny soft rounded golden crown above the gem. COLUMN 2: cool polished SILVER, sky-blue gem and ribbon, dark navy tablet face, no crown. COLUMN 3: warm COPPER-BRONZE, amber gem and brown-orange ribbon, dark brown tablet face, no crown."
+    }
+  }
+}

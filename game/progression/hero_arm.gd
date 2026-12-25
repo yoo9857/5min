@@ -5,15 +5,12 @@ extends RefCounted
 const LINKS: Array[String] = ["sleeve", "glove"]
 
 
-## 내려치기 키는 고정한 팔꿈치와 아래팔 각도를 그대로 쓴다. 나머지 키는 역기구학으로 푼다.
-## x,y는 어깨, z,w는 바깥쪽을 기준으로 한
+## 손 자리에서 거꾸로 팔꿈치를 푼다(역기구학). x,y는 어깨, z,w는 바깥쪽을 기준으로 한
 ## 위팔과 아래팔의 절대각이다. 방향 전환 때 팔꿈치는 아래, 주먹은 위를 지나간다.
 static func joint_key(arm: Dictionary, body: Dictionary, target: Dictionary, reverse := false) -> Vector4:
 	var socket: Dictionary = target.get("socket", body) if reverse else body
-	var origin := EquipPose.vec(socket["shoulder"], Vector2.ZERO)
-	if body.has("forearm") and not reverse:
-		return Vector4(origin.x, origin.y, 0.0, deg_to_rad(float(body["forearm"])))
-	var hand := EquipPose.vec(target["main"], Vector2.ZERO)
+	var origin := JsonIO.vec2(socket["shoulder"], Vector2.ZERO)
+	var hand := JsonIO.vec2(target["main"], Vector2.ZERO)
 	var upper := link_length(arm["sleeve"])
 	var lower := link_length(arm["glove"])
 	var reach := upper + lower
@@ -45,8 +42,8 @@ static func articulate(arm: Dictionary, frame: Dictionary, joints: Vector4) -> D
 static func solve(arm: Dictionary, frame: Dictionary, size: Vector2, flip: bool) -> Array[Dictionary]:
 	if not frame.has("shoulder"):
 		return []
-	var origin := EquipPose.vec(frame["shoulder"], Vector2.ZERO)
-	var hand := EquipPose.vec(frame["main"], Vector2.ZERO)
+	var origin := JsonIO.vec2(frame["shoulder"], Vector2.ZERO)
+	var hand := JsonIO.vec2(frame["main"], Vector2.ZERO)
 	var left := bool(frame["left"]) != bool(frame.get("reverse", false))
 	var elbow: Vector2 = frame["elbow"]
 	if flip:
@@ -66,7 +63,7 @@ static func link_length(meta: Dictionary) -> float:
 static func _link(meta: Dictionary, start: Vector2, end: Vector2, mirror: bool, layer: float) -> Dictionary:
 	var axis := end - start
 	var ratio := maxf(0.01, axis.length() / link_length(meta))
-	var offset := EquipPose.vec(meta["size"], Vector2.ZERO) * 0.5 - EquipPose.vec(meta["start"], Vector2.ZERO)
+	var offset := JsonIO.vec2(meta["size"], Vector2.ZERO) * 0.5 - JsonIO.vec2(meta["start"], Vector2.ZERO)
 	offset.x *= ratio
 	if mirror:
 		offset.y = -offset.y

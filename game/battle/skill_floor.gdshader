@@ -1,12 +1,14 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://core/screen_color.gdshaderinc"
 
-// One world-aligned plane per cast, submitted behind the characters.
+// One world-aligned plane per cast, submitted behind the characters. The depth test stays on, so the rock or ice a skill
+// throws up, grass and props stand in front of the circle instead of being painted over by it.
 // Every skill stands on the hero's magic circle: rims, a belt of rune strokes, a trimmed middle band and an inner
 // figure with a heart, drawn as glowing lines whose bands turn against each other. The figure, the trim and the
 // heart are the skill's own (design). Nothing runs outward
 // across the ground: the circle is written in while the hero winds up (mode 30), burns while the skill lasts
-// and dims out. Blades, fissures, vines and the void's whirl are laid over it.
+// and dims out. What the skill throws up from it (rock, ice, fire, wind) is drawn by hero_fx.gd, standing in the world.
 uniform float clock;
 uniform sampler2D lattice : filter_linear, repeat_enable;
 varying flat vec4 fx;
@@ -309,7 +311,7 @@ void fragment() {
 	int style=m>=30 ? int(fx.w+.5) : m;
 	// Rowen's brush circle is written by the cast itself (the ink circle is the first act of 一筆), not before it
 	float etch=m==30 ? clamp(t,0.,1.) : (m==18 ? smoothstep(0.,.33,t) : 1.);
-	float presence=m==30 ? smoothstep(0.,.1,t) : (m==31 ? (1.-t)*(1.-t) : smoothstep(0.,.06,t)*(1.-smoothstep(.58,1.,t)));
+	float presence=m==30 ? smoothstep(0.,.1,t) : (m==31 ? (1.-t)*(1.-t) : smoothstep(0.,.06,t)*(1.-smoothstep(.3,.92,t)));
 	bool inked=style==17 || style==18;
 	vec2 pc=p;
 	if(inked) { pc+=(vec2(vnoise(p*3.5+seed*4.),vnoise(p*3.5+vec2(7.1,2.3)+seed*4.))-.5)*.045; }
@@ -337,80 +339,9 @@ void fragment() {
 		seal_weight=clamp(dens*.95+art.z*.4,0.,1.)*(m==30 ? smoothstep(0.,.1,t) : smoothstep(0.,.05,t))*(m==17 ? 0. : 1.);
 	}
 
-	// Marks laid over the circle. They grow from the centre and fade; none of them carries a rim of its own.
+	// Ink laid over the circle (Rowen).
 	vec3 mark_color=vec3(0.);
 	float mark_weight=0.;
-	if(m==0 || m==15 || m==1 || m==2 || m==3 || m==13 || m==14 || m==16) {
-		float sweep=1.-pow(1.-smoothstep(0.,.49,t),2.45);
-		float wave=.16+.84*sweep;
-		float fade=1.-smoothstep(.46,1.,t);
-		float light=0.;
-		float glow=0.;
-		float shade=0.;
-		vec3 ink=hue;
-		vec3 dark=mix(vec3(.009,.004,.022),hue*.115,.58);
-		if(m==0 || m==15) {
-			// Two rising blades. Their sharp ends run ahead of the trailing ink.
-			float start=fx.w-.66+5.6*(1.-pow(1.-t,2.7));
-			float f=fract((a-start)/PI+.08);
-			float axis=.39+.54*f+.045*sin(PI*f);
-			float blade=sin(PI*pow(f,1.7));
-			float h=r-axis;
-			light=pen(h,.078*blade,aa)*(.35+f)*smoothstep(.01,.14,f);
-			light+=pen(h-.086*blade,.010,aa)*f;
-			light+=pen(h+.155*blade,.013,aa)*blade;
-			shade=.76*pen(h+.036,.135*blade,.025);
-			float cut=sin(17.*a+14.*r-12.*t)+.44*sin(35.*a-18.*r+11.*t);
-			glow+=.71*pen(h,.13,.19)*blade;
-			light+=pen(h+.19*blade+.021*cut,.022,aa)*blade*smoothstep(-.82,.2,cut);
-			shade+=pen(h+.10*blade,.076*blade,.095)*blade*.37;
-			if(m==15){ ink=mix(hue,vec3(1.,.03,.36),f); }
-		} else if(m==1 || m==2 || m==3 || m==13) {
-			// Jagged fissures split in two. A dark scar remains after the shock.
-			float n=m==13 ? 7. : 11.;
-			float sector=(a/TAU+.5)*n+seed;
-			float rnd=hash(floor(sector)+seed);
-			float z=(fract(sector)-.5)*r;
-			float kink=.042*sin(r*28.+rnd*10.)+.024*sin(52.*r+seed*8.)+.05*sin(14.*r);
-			float fissure=abs(z-kink);
-			fissure=min(fissure,abs(z+kink*.53+(r-.52)*.58)+.011);
-			float size=(.024+.032*rnd)*(1.-r*.79);
-			float outer=.75+.23*rnd;
-			float mask=1.-smoothstep(min(outer,wave)-.14,min(outer,wave),r);
-			light=pen(fissure,size*.74,aa)*mask*(1.12-.93*t);
-			shade=(.50+.42*pen(fissure,size+.05,aa))*mask;
-			glow+=mask*(.09+.65*pen(fissure,size*1.0,.046))*(1.-t);
-			if(m==2 || m==3) {
-				glow+=.44*mask;
-				ink=mix(hue,vec3(1.,.38,.014),smoothstep(.0,.78,r));
-			} else if(m==1) {
-				shade+=.34*mask;
-				ink=mix(vec3(.32,.049,.01),hue,.32+.41*pen(fissure,.027,.044));
-			}
-		} else if(m==14) {
-			vec2 q=fold(p,a+.65*r+.46*t,9.);
-			float stem=abs(q.y+.049*sin(q.x*9.));
-			float leaf=abs(q.y)-.32*abs(sin(r*9.))*(.54-.35*r);
-			float grow=1.-smoothstep(wave-.18,wave,r);
-			shade=grow*(.26+.64*pen(stem,.082,aa));
-			light=grow*(.96*pen(stem,.019,aa)+.69*pen(leaf,.035,aa));
-			glow+=grow*pen(stem,.06,.14)*.43;
-		} else if(m==16) {
-			float f=fract(a/TAU*3.+r*1.26+t*1.73);
-			float width=.045+.075*sin(PI*r);
-			shade=1.-smoothstep(.44,1.,r);
-			glow+=.44*pow(max(f,.001),4.)+.72*pen(r-.61,.035,.13);
-			light=pen(f-.76,width,.052)*smoothstep(.07,.60,r)*(1.-smoothstep(.70,1.,r));
-			light+=pen(r-.59-.04*sin(a*5.+t*6.),.015,aa);
-			ink=mix(vec3(.096,.019,.54),hue,f);
-			glow*=smoothstep(.11,.29,r);
-		}
-		float bound=(1.-smoothstep(.99,1.09,r));
-		vec3 color=mix(dark,ink*1.16,clamp(.25*light+1.6*glow,0.,1.));
-		color=mix(color,ink*1.85+vec3(.63,.69,.82),smoothstep(.23,1.05,light));
-		mark_weight=clamp(max(shade,glow+light)*bound,0.,1.)*fade;
-		mark_color=color;
-	}
 	if(m==17 || m==18) {
 		// Ink on the ground (Rowen): dark wash that bleeds and never glows.
 		vec3 inkc=vec3(.02,.016,.036);
@@ -480,4 +411,5 @@ void fragment() {
 	float cover=mark_weight+seal_weight*(1.-mark_weight);
 	ALBEDO=(mark_color*mark_weight+seal_color*seal_weight*(1.-mark_weight))/max(.0001,cover);
 	ALPHA=min(.96,cover)*strength;
+	ALBEDO = TO_SCREEN(ALBEDO);
 }

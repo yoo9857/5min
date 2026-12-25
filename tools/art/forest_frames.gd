@@ -1,4 +1,4 @@
-## 챕터 1 원화는 원본 그대로 보존하고, 전투용 프레임은 오프라인으로 묶는다.
+## 챕터 1 원화는 원본 그대로 보존하고, 전투용 프레임은 오프라인으로 묶는다. 그 뒤에 python tools/art/pack_sheets.py (여백 자르기). 골렘은 golem_rig.py 가 큰 원화로 따로 만든다
 extends SceneTree
 
 const Rig := preload("res://tools/art/forest_guard.gd")
@@ -16,7 +16,7 @@ const RAW := "res://art/sprites/raw/forest/"
 const OUT := "res://art/sprites/"
 const PROOF := "res://evidence/chapter1/motion/"
 const EXTRA := ["thorn_snail","axe_mantis","lantern_jelly","iron_pangolin","rose_hydra"]
-const NAMES := ["goblin","orc_elite","golem_boss","slime","bat"]+EXTRA
+const NAMES := ["goblin","orc_elite","slime","bat"]+EXTRA
 const PAINT := preload("res://tools/art/forest_palette.gd")
 
 
@@ -69,7 +69,7 @@ func guide(id: String,parts: Array[Image]) -> void:
 
 
 const METRICS := {
-	"goblin":[184,128,109,212],"orc_elite":[260,180,146,220],"golem_boss":[264,204,184,216],
+	"goblin":[184,128,109,212],"orc_elite":[260,180,146,220],
 	"bat":[180,136,94,172],"slime":[132,108,72,151],
 	"thorn_snail":[144,136,104,191],"axe_mantis":[180,140,118,225],"lantern_jelly":[156,136,104,188],
 	"iron_pangolin":[216,164,126,173],"rose_hydra":[284,224,180,216]
@@ -193,7 +193,7 @@ func _build(id: String) -> bool:
 	var marsh := Marsh.new(id,parts) if id in POND else null
 	var anims := {}
 	for row: int in 3:
-		var steps := (36 if row==0 else 18) if id=="golem_boss" else 12
+		var steps := 12
 		var idle := row*6
 		var dir: String = DIRS[row]
 		# 마지막 보폭의 어느 지점에서 멈춰도 같은 쪽 다리로 체중을 받는다.
@@ -230,11 +230,15 @@ func _build(id: String) -> bool:
 			anims["stride_"+dir] = {"frames":stride,"fps":steps,"loop":true}
 			if not _check_feet(id,dir,steps,rig.contacts):
 				return false
-			if row==0 and id=="golem_boss":
-				print("visible rear ",rig.far_visible)
-				if rig.far_visible.size()!=steps or rig.far_visible.min()==0:
-					printerr(id," rear leg hidden")
-					return false
+			if id=="orc_elite":
+				# 두 지지발 각각 보행 주기의 첫 1/12 동안 보폭과 팔 흔들림을 함께 늘린다.
+				var resume := []
+				for foot: int in 2:
+					for k: int in 3:
+						var phase := 0.5*foot+(k+0.5)/36.
+						resume.append(parts.size())
+						parts.append(rig.pose(row,phase,[0.18,0.49,0.80][k]))
+				anims["resume_"+dir] = {"frames":resume,"fps":steps,"loop":false}
 			rig.bake_attack(row,dir,parts,anims,idle)
 			anims["idle_"+dir] = {"frames":[idle],"fps":8,"loop":true}
 			anims["walk_"+dir] = {"frames":range(row*6,row*6+6),"fps":12,"loop":true}

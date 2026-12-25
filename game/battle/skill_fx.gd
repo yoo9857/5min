@@ -1,4 +1,4 @@
-## 전투 중 MultiMesh로 지면 문양, 공중 타격, 흩날리는 파편을 그린다.
+## 전투 중 MultiMesh로 지면의 마법진과 공중의 짧은 빛(적중 · 치명타 · 섬광)을 그린다. 기술의 장면은 HeroFx 가 맡는다.
 ## 마법 종류, 시간, 난수, 방향을 INSTANCE_CUSTOM으로 보낸다. 피해와 이동에는 관여하지 않는다.
 extends RefCounted
 
@@ -11,14 +11,13 @@ const HIT_CAP := 22
 const SEAL_CAP := 4
 const SEAL_MODE := 30
 const SEAL_FADE := 0.3
+## 터진 뒤 마법진의 진하기. 준비할 때(1)보다 옅어야 그 위에 솟은 바위 · 얼음 · 불길이 주인공이 된다 (먹 기술은 바닥의 획이 주인공이라 그대로)
+const FLOOR_GLOW := 0.5
 const FLASH_MODE := 51
 const SHOCK_MODE := 27
-const MOTES := 18
-const MOTES_OFFSET := 32
 const ATTACK_OFFSET := 20
 const STYLE := preload("res://game/battle/skill_style.gd")
 const CAST := STYLE.CAST
-const STACK := preload("res://game/battle/spell_stack.gd")
 const STRIKES := {
 	"slime": [0, Color("d1ff5b"), 0.56],
 	"goblin": [1, Color("ffb449"), 0.76],
@@ -32,7 +31,6 @@ const STRIKES := {
 	"rose_hydra": [4, Color("ff3a79"), 1.79]
 }
 
-var _stacks := STACK.new()
 var _floor: MultiMesh
 var _air: MultiMesh
 var _casts: Array[Dictionary] = []
@@ -48,12 +46,7 @@ var _active := false
 
 
 func setup(root: Node3D) -> void:
-	prepare_stack(root)
 	prepare_layers(root)
-
-
-func prepare_stack(root: Node3D) -> void:
-	_stacks.setup(root, CAP)
 
 
 func prepare_layers(root: Node3D) -> void:
@@ -62,7 +55,7 @@ func prepare_layers(root: Node3D) -> void:
 	_floor_mat.set_shader_parameter("lattice", NoiseLattice.texture())
 	var face := QuadMesh.new()
 	face.size = Vector2(2,2)
-	_air = _batch(root, face, AIR_SHADER, CAP * (MOTES + 3) + HIT_CAP, 7)
+	_air = _batch(root, face, AIR_SHADER, HIT_CAP, 7)
 
 
 func _batch(root: Node3D, shape: PrimitiveMesh, shader: Shader, capacity: int, priority: int) -> MultiMesh:
@@ -93,17 +86,11 @@ func cast(id: String, at: Vector3, radius: float, hero: Player = null, lead := 0
 			_seals.remove_at(i)
 		else:
 			seal["let_go"] = 0.0
-	var tip := at
-	var point := at + Vector3.UP * .85
 	var aim := 0.0
 	if hero != null and hero.is_inside_tree():
-		tip = hero.cast_origin()
-		var cam := hero.get_viewport().get_camera_3d()
-		if cam != null:
-			point = at + cam.global_basis.y * .83
 		var to := at - hero.global_position
 		if to.length_squared() < 0.01:
-			to = tip - at
+			to = hero.cast_origin() - at
 		aim = atan2(to.z, to.x)
 		hero.cast_release(hue, id)
 	for hit: Dictionary in _hits:
@@ -111,7 +98,7 @@ func cast(id: String, at: Vector3, radius: float, hero: Player = null, lead := 0
 			hit["tint"] = hue.srgb_to_linear()
 			var radial: Vector3 = hit["at"] - at
 			hit["angle"] = atan2(-.74*radial.z,radial.x) if radial.length_squared() > .01 else -aim
-	_casts.append({ "tip": tip, "point": point, "aim": aim, "spec": fx, "at": at, "follow": hero if follow else null, "size": radius if radius > 0.0 else float(fx[3]),
+	_casts.append({ "aim": aim, "spec": fx, "at": at, "follow": hero if follow else null, "size": radius if radius > 0.0 else float(fx[3]),
 			"age": -maxf(0.0, lead), "seed": _rng.randf(), "tint": hue.srgb_to_linear(), "flash": 1.0 })
 	return hue.lightened(0.54)
 
@@ -138,7 +125,8 @@ func flare(at: Vector3) -> void:
 			run["flash"] = 1.0
 
 
-func contact(id: String, origin: Vector3, target: Vector3) -> void:
+## hue 를 주면 그 색으로 (겨울 마물은 숲 마물과 몸짓은 같아도 색이 다르다)
+func contact(id: String, origin: Vector3, target: Vector3, tone := Color.TRANSPARENT) -> void:
 	if not STRIKES.has(id):
 		return
 	var spec: Array = STRIKES[id]
@@ -153,14 +141,14 @@ func contact(id: String, origin: Vector3, target: Vector3) -> void:
 		_hits.pop_front()
 	_contacts += 1
 	var aim := target - origin
-	var hue: Color = spec[1]
+	var hue: Color = spec[1] if tone.a <= 0.0 else tone
 	_hits.append({ "mode": ATTACK_OFFSET + int(spec[0]), "age": 0.0, "life": 0.48 if boss else 0.22,
 			"angle": atan2(-aim.z * 0.72, aim.x), "size": spec[2], "at": at, "tint": hue.srgb_to_linear() })
 
 
 ## 큰 타격의 한두 프레임짜리 빛
 func flash(at: Vector3, hue: Color, size: float) -> void:
-	_mark(FLASH_MODE, at, size, 0.17, hue.lightened(0.35))
+	_mark(FLASH_MODE, at, size * Calm.light(), 0.17, hue.lightened(0.35))
 
 
 func shock(at: Vector3, hue: Color, axis: Vector2, size: float, life: float, ambient := false) -> void:
@@ -179,8 +167,8 @@ func critical(at: Vector3, hue := Color("ffac41")) -> void:
 	if _criticals >= 4 or _hits.size() >= HIT_CAP:
 		return
 	_criticals += 1
-	_hits.append({ "mode": 25, "age": 0.0, "life": 0.21, "angle": _rng.randf()*TAU,
-			"size": 0.68, "at": at, "tint": hue.srgb_to_linear() })
+	_hits.append({ "mode": 25, "age": 0.0, "life": 0.27, "angle": _rng.randf()*TAU,
+			"size": 1.05, "at": at, "tint": hue.srgb_to_linear() })
 
 
 func tick(delta: float) -> void:
@@ -191,7 +179,6 @@ func tick(delta: float) -> void:
 	_clock += delta
 	_floor_mat.set_shader_parameter("clock", _clock)
 	_cursor = 0
-	_stacks.begin()
 	var floors := 0
 	for i: int in range(_casts.size()-1, -1, -1):
 		var run := _casts[i]
@@ -214,24 +201,10 @@ func tick(delta: float) -> void:
 		var scale := radius * 1.35
 		_floor.set_instance_transform(floors, Transform3D(Basis.from_scale(Vector3(scale,1,scale)), at + Vector3.UP*0.075))
 		_floor.set_instance_custom_data(floors, Color(mode,t,seed,run["aim"]))
-		var glare := 1.0 + 0.9 * float(run["flash"])
+		var glare := 1.0 + 0.45 * float(run["flash"])
 		run["flash"] = maxf(0.0, float(run["flash"]) - delta * 4.0)
-		_floor.set_instance_color(floors, Color(tint.r * glare, tint.g * glare, tint.b * glare, STYLE.floor_strength(mode)))
+		_floor.set_instance_color(floors, Color(tint.r * glare, tint.g * glare, tint.b * glare, 1.0 if mode in STYLE.INKED else FLOOR_GLOW))
 		floors += 1
-		var hide := STYLE.hidden(mode)
-		if hide & STYLE.STACK == 0:
-			_stacks.draw(mode, at, radius, t, seed, tint, run["aim"])
-		if hide & STYLE.AIR == 0:
-			_quad(at, spec[4], spec[5], tint, Color(mode,t,seed,run["aim"]))
-		var age := float(run["age"])-delta
-		if age < .30:
-			var tip: Vector3 = run["tip"]
-			var point: Vector3 = run["point"]
-			if mode in [2,3,13,15] and tip.distance_squared_to(point) > .10:
-				_link(tip, point, tint, Color(64+mode,age/.30,seed,0))
-			_quad(tip,.72,.72,tint,Color(60,age/.30,seed,0))
-		if hide & STYLE.MOTES == 0:
-			_scatter(mode, at, radius, t, seed, tint)
 	for i: int in range(_seals.size()-1, -1, -1):
 		var seal := _seals[i]
 		seal["age"] += delta
@@ -262,21 +235,9 @@ func tick(delta: float) -> void:
 			continue
 		hit["age"] += delta
 		_quad(hit["at"], hit["size"], hit["size"], hit["tint"], Color(hit["mode"], t, 0, hit["angle"]))
-	_stacks.submit()
 	_floor.visible_instance_count = floors
 	_air.visible_instance_count = _cursor
 	_active = _cursor > 0 or floors > 0
-
-
-## 시작점과 끝점을 같은 카메라로 투영해 무기 끝과 피격점을 한 획으로 잇는다.
-func _link(tip: Vector3, target: Vector3, tint: Color, params: Color) -> void:
-	var half := (target - tip)*.5
-	var ortho := half.cross(Vector3.UP if absf(half.normalized().y) < .98 else Vector3.RIGHT).normalized()
-	var basis := Basis(half,ortho,half.cross(ortho).normalized())
-	_air.set_instance_transform(_cursor, Transform3D(basis,tip+half))
-	_air.set_instance_color(_cursor,tint)
-	_air.set_instance_custom_data(_cursor,params)
-	_cursor += 1
 
 
 func _quad(at: Vector3, sx: float, sy: float, tint: Color, params: Color) -> void:
@@ -286,36 +247,7 @@ func _quad(at: Vector3, sx: float, sy: float, tint: Color, params: Color) -> voi
 	_cursor += 1
 
 
-## 조각은 지면에서 솟아 중력으로 떨어진다. 회복·기도는 가벼운 빛으로 떠오르고 공허는 안으로 빨아들인다.
-func _scatter(mode: int, at: Vector3, radius: float, t: float, seed: float, tint: Color) -> void:
-	var lift := mode in [5,8,9,10,11,12]
-	for j: int in MOTES:
-		var u := fposmod(seed + float(j) * 0.618034, 1.0)
-		var v := fposmod(seed * 3.0 + float(j) * 0.36472, 1.0)
-		var k := (t - 0.19 * v) / (0.6 + 0.21 * u)
-		if k <= 0.0 or k >= 1.0:
-			continue
-		var a := float(j) * TAU / MOTES + seed * TAU + v * 0.24
-		var distance := (0.26 + 0.67 * v) * radius
-		var height := (0.64 + 2.3 * u) * k * (1.0 - k) * 3.6
-		if lift:
-			height = k * (2.0 + 2.6 * u)
-			a += k * 1.1
-		elif mode == 16:
-			distance *= 1.0 - k
-			a += 3.4 * k
-		elif mode != 6 and mode != 14:
-			distance *= 1.0 - pow(1.0-k, 3.0)
-		else:
-			height *= 0.56
-		var size := (0.10 + 0.13 * u) * (1.0 - k * k)
-		var p := at + Vector3(cos(a)*distance,height+0.16,sin(a)*distance)
-		_quad(p, size, size, tint, Color(MOTES_OFFSET + mode,k,u,a))
-
-
 func clear() -> void:
-	_stacks.begin()
-	_stacks.submit()
 	_casts.clear()
 	_hits.clear()
 	_seals.clear()

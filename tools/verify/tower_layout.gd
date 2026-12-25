@@ -271,7 +271,7 @@ func _exercise(lang: String) -> void:
 	_check(_page._auto._caption.get_rect().end.x<_page._auto.size.x-16.,"recommend text margin")
 	_tap(_page._presets[1])
 	await _settle()
-	_check(Profile.preset_index(_page.hero_id)==1,"set")
+	_check(_page.preset_index()==1,"set")
 	_tap(_page._preset_button)
 	await _settle()
 	_tap(_page._auto)

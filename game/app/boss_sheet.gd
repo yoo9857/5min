@@ -4,6 +4,7 @@ extends ColorRect
 signal edit_requested(tab: String)
 signal launch_requested
 
+const RaidRules := preload("res://game/net/raid_rules.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
 const Portrait := preload("res://game/app/pages/collection_art.gd")
 const Board := preload("res://game/app/boss_board.gd")
@@ -17,6 +18,8 @@ var returning := false
 var launch_button: Button
 var edit_buttons := {}
 var reward: Label
+## 이길 때마다 받는 발톱 · 비늘 · 보석 (오늘 남은 번수가 있을 때)
+var loot: RaidLoot
 var best: Label
 var details: Label
 var _items := {}
@@ -28,7 +31,7 @@ var _steps: Array[Button] = []
 
 
 func _ready() -> void:
-	var box := SideSkin.mount(self, "boss", T.t("boss.map"))
+	var box := SideSkin.mount(self, "boss", T.t("boss.map"), true, BossTrim.EMBER)
 	color = Color("100613d9")
 	_frame = get_meta("side_frame")
 	_spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,13 +207,15 @@ func _records() -> PanelContainer:
 	row.add_child(_coin)
 	reward = UiTheme.label("", 28, ShopSkin.IVORY)
 	row.add_child(reward)
-	var gap := ColorRect.new()
-	gap.color = Color("efbb6e80")
-	gap.custom_minimum_size.x = 2
-	row.add_child(gap)
-	row.add_child(UiTheme.label(T.t("boss.ready.best"), 21, ShopSkin.GOLD))
+	loot = RaidLoot.new()
+	row.add_child(loot)
+	var second := HBoxContainer.new()
+	second.alignment = BoxContainer.ALIGNMENT_CENTER
+	second.add_theme_constant_override("separation", 10)
+	stack.add_child(second)
+	second.add_child(UiTheme.label(T.t("boss.ready.best"), 21, ShopSkin.GOLD))
 	best = UiTheme.label("", 26, ShopSkin.IVORY)
-	row.add_child(best)
+	second.add_child(best)
 	details = ShopSkin.text("", 20, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	stack.add_child(details)
 	ShopSkin.fit(details,20)
@@ -220,9 +225,6 @@ func _records() -> PanelContainer:
 func open() -> void:
 	var entrance := not returning
 	var intro := entrance and Profile.raid_best_ms() == 0
-	if not _frame.decoration.is_valid():
-		_frame.decoration = BossTrim.paint.bind(RaidDragonView.picture())
-		_frame.queue_redraw()
 	returning = false
 	show()
 	board.prepare(intro)
@@ -272,7 +274,7 @@ func refresh() -> void:
 	_weapon.texture = WeaponPage.art(weapon) if weapon != "" else null
 	_items.character.text = Gacha.item_name("character", hero)
 	_items.weapon.text = Gacha.item_name("weapon", weapon)
-	_items.tower.text = T.t("boss.ready.deck", [Battle.deck_basic().size(), Profile.hero_deck().size()])
+	_items.tower.text = T.t("boss.ready.deck", [GameDB.basic_deck().size(), Profile.hero_deck().size()])
 	for key: String in _items:
 		var label: Label = _items[key]
 		_fit_item(label)
@@ -282,8 +284,11 @@ func refresh() -> void:
 	var amount := Profile.raid_reward()
 	var ms := Profile.raid_best_ms()
 	best.text = "—" if pending or ms <= 0 else EndlessPlan.clock(ms / 1000.0) + ".%03d" % (ms % 1000)
+	var left := RaidRules.clears_left(Profile.data["raid"], RaidRules.today(), GameDB.bal("boss", {}))
+	loot.tell(GameDB.bal("boss.clear_reward", {}) if left > 0 and not pending else {})
 	reward.text = "—" if pending else str(amount)
-	_coin.visible = not pending
+	reward.visible = pending or amount > 0 or left <= 0
+	_coin.visible = not pending and reward.visible
 	reward.add_theme_color_override("font_color",ShopSkin.GOLD)
 	var first := int(GameDB.bal("boss.first_coins", 0))
 	var daily := int(GameDB.bal("boss.daily_coins", 0))
@@ -295,6 +300,8 @@ func refresh() -> void:
 		details.text = T.t("boss.ready.daily", [daily])
 	else:
 		details.text = T.t("boss.ready.first", [first, maxi(0, amount - first)])
+	if not pending and left > 0:
+		details.text = (details.text + "  ·  " if amount > 0 else "") + T.t("boss.ready.left", [left, int(GameDB.bal("boss.clears_per_day", 0))])
 	_replay.visible = board.layout != null
 	var reason := ""
 	if board.layout == null:

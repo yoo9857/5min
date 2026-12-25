@@ -281,6 +281,7 @@ func _number_column(txt: String, px: int, color: Color) -> Label:
 func present(part_id: String) -> void:
 	var part: Dictionary = GameDB.tower_parts[part_id]
 	picked = part_id
+	_page._grid.choose(part_id)
 	var ids := _page._grid.item_ids()
 	var index := ids.find(part_id)
 	previous.visible = index >= 0 and ids.size() > 1
@@ -306,48 +307,20 @@ func present(part_id: String) -> void:
 		_tags.add_child(Forge.tag(T.t("collection.unowned"),Color("ffba9b")))
 	if TowerPage.ATTACK_KEYS.has(str(part.get("attack",""))):
 		_tags.add_child(Forge.tag(T.t(TowerPage.ATTACK_KEYS[part.attack]),TowerPage.TAG_PLAIN))
-	if TowerPage.ELEMENT_KEYS.has(str(part.get("element",""))):
-		_tags.add_child(Forge.tag(T.t(TowerPage.ELEMENT_KEYS[part.element]),TowerPage.ELEMENT_COLORS[part.element]))
+	if str(part.get("element","")) != "":
+		_tags.add_child(Forge.element_tag(str(part.element)))
 	_desc.text = TowerPage.part_desc(part_id)
 	var definition := _page._def_with(TowerPage._with_part(equipped,slot,part_id))
 	var now := _page.stats_with(equipped)
 	var after := _page._stats(definition)
-	var combo := TowerPage.combo_name(definition)
-	var current := _page._def_with(equipped)
-	var old := TowerPage.combo_name(current)
-	combo_label.text = ""
-	_combo_detail.text = ""
-	_recipe = ""
-	_other_set = ""
-	if slot in ["body","weapon"]:
-		for match_set: Dictionary in GameDB.part_sets:
-			if match_set[slot] == part_id and Profile.recipe_known(match_set.id):
-				_other_set = match_set.id
-				break
+	var state := bond(_page, part_id)
+	combo_label.text = state.text
+	_combo_detail.text = state.detail
+	_recipe = state.recipe
+	_other_set = state.other
+	_losing = state.losing
+	_effect_tint = state.tint
 	_pair.visible = not _other_set.is_empty()
-	_losing = false
-	_effect_tint = Forge.GOLD
-	if combo != "" and slot in ["body","weapon"] and Profile.recipe_known(definition.set_id):
-		_recipe = definition.set_id
-		combo_label.text = T.t("tower.combo" if on else "tower.sheet.forms",[combo])
-		_combo_detail.text = T.data("set",_recipe,"desc","")
-		if Forge.Effects.SETS.has(_recipe):
-			_effect_tint = Forge.Effects.SETS[_recipe][2]
-	elif current.set_id != definition.set_id and old != "":
-		_recipe = current.set_id
-		_losing = true
-		combo_label.text = T.t("tower.lost_combo",[old])
-		if _other_set != "":
-			_combo_detail.text = _page._book.rows[_other_set].name
-		_effect_tint = Color("ffa08b")
-	elif slot in ["body","weapon"]:
-		_effect_tint = TowerPage.CAPTION_COLOR
-		if _other_set != "":
-			var recipe: Dictionary = _page._book.rows[_other_set].recipe
-			_recipe = recipe.id
-			var other := "body" if slot == "weapon" else "weapon"
-			combo_label.text = T.t("tower.match",[TowerPage.part_name(recipe[other])])
-			_combo_detail.text = T.data("set",_recipe,"name",recipe.name)
 	combo_label.visible = combo_label.text != ""
 	_combo_band.visible = combo_label.visible
 	_combo_detail.visible = not _combo_detail.text.is_empty()
@@ -379,8 +352,48 @@ func present(part_id: String) -> void:
 		_anim.tween_property(self,"modulate:a",1.,0.16)
 
 
+## 이 부품이 조합을 완성하나 · 푸나 · 어떤 짝이 있나 (찾아낸 조합만 말한다). recipe = 문장, other = 이 부품이 드는 조합
+static func bond(page: TowerPage, part_id: String) -> Dictionary:
+	var out := { "recipe": "", "other": "", "text": "", "detail": "", "losing": false, "tint": Forge.GOLD }
+	var slot := str(GameDB.tower_parts[part_id].slot)
+	var worn := Profile.hero_parts(page.hero_id)
+	var current := page._def_with(worn)
+	var after := page._def_with(TowerPage._with_part(worn, slot, part_id))
+	var combo := TowerPage.combo_name(after)
+	var old := TowerPage.combo_name(current)
+	var paired := slot in ["body", "weapon"]
+	var mate: Dictionary = {}
+	if paired:
+		for entry: Dictionary in GameDB.part_sets:
+			if entry[slot] == part_id and Profile.recipe_known(entry.id):
+				mate = entry
+				out.other = entry.id
+				break
+	if combo != "" and paired and Profile.recipe_known(after.set_id):
+		out.recipe = after.set_id
+		out.text = T.t("tower.combo" if worn[slot] == part_id else "tower.sheet.forms", [combo])
+		out.detail = T.data("set", out.recipe, "desc", "")
+		if Forge.Effects.SETS.has(out.recipe):
+			out.tint = Forge.Effects.SETS[out.recipe][2]
+	elif current.set_id != after.set_id and old != "":
+		out.recipe = current.set_id
+		out.losing = true
+		out.text = T.t("tower.lost_combo", [old])
+		if out.other != "":
+			out.detail = T.data("set", mate.id, "name", mate.name)
+		out.tint = Color("ffa08b")
+	elif paired:
+		out.tint = TowerPage.CAPTION_COLOR
+		if out.other != "":
+			out.recipe = mate.id
+			out.text = T.t("tower.match", [TowerPage.part_name(mate["body" if slot == "weapon" else "weapon"])])
+			out.detail = T.data("set", mate.id, "name", mate.name)
+	return out
+
+
 func dismiss() -> void:
 	picked = ""
+	_page._grid.choose("")
 	if _anim != null:
 		_anim.kill()
 		_anim = null

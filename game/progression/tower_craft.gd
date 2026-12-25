@@ -32,6 +32,7 @@ static func compute(hero: Dictionary, equipped: Dictionary, parts: Dictionary, s
 		"slow_ratio": 0.0, "slow_sec": float(hero.get("slow_sec", 0.0)), "extra_targets": 0.0, "splash": 0.0, "crit_chance": 0.0,
 		"ramp": 0.0, "heal": 0.0, "attack": "single", "element": "", "set_id": "", "set_name": "",
 	}
+	var mods: Array[Dictionary] = []
 	for slot: String in SLOTS:
 		var part: Dictionary = parts.get(str(equipped.get(slot, "")), {})
 		if part.is_empty():
@@ -40,12 +41,13 @@ static func compute(hero: Dictionary, equipped: Dictionary, parts: Dictionary, s
 			s["attack"] = str(part["attack"])
 		if slot == "body":
 			s["element"] = str(part.get("element", ""))
-		_apply(s, parse_mods(str(part.get("mods", ""))))
+		mods.append_array(parse_mods(str(part.get("mods", ""))))
 	for set_def: Dictionary in sets:
 		if str(equipped.get("body", "")) == str(set_def.get("body", "")) and str(equipped.get("weapon", "")) == str(set_def.get("weapon", "")):
-			_apply(s, parse_mods(str(set_def.get("mods", ""))))
+			mods.append_array(parse_mods(str(set_def.get("mods", ""))))
 			s["set_id"] = str(set_def.get("id", ""))
 			s["set_name"] = str(set_def.get("name", ""))
+	_apply(s, mods)
 	return s
 
 
@@ -59,7 +61,10 @@ static func tower_def(hero_id: String, hero: Dictionary, equipped: Dictionary, p
 	return def
 
 
+## 용사(HeroWeapons.combine)와 같은 규칙: (기본 + 모든 덧셈) × 모든 곱셈 — 부품을 끼운 칸의 순서와 상관없다
 static func _apply(s: Dictionary, mods: Array[Dictionary]) -> void:
-	for m: Dictionary in mods:
-		var stat: String = m["stat"]
-		s[stat] = float(s[stat]) * float(m["value"]) if m["op"] == "mul" else float(s[stat]) + float(m["value"])
+	for op: String in ["add", "mul"]:
+		for m: Dictionary in mods:
+			if m["op"] == op:
+				var stat: String = m["stat"]
+				s[stat] = float(s[stat]) * float(m["value"]) if op == "mul" else float(s[stat]) + float(m["value"])

@@ -1,32 +1,32 @@
-﻿id,name,kind,trigger,every,effect,value,per_level,radius,duration,mods,resonance,desc
+﻿id,name,kind,trigger,every,effect,value,per_level,radius,duration,mods,resonance,desc,element
 # 무기 · 용사 스킬 (docs/DESIGN.md 무기 · 용사 스킬). kind: passive = 늘 붙는 능력치 보정(mods) / auto = 전투 중 저절로 발동
 # resonance: 패시브 공명 보너스 (용사와 무기가 같은 패시브면 하나로 합쳐 효과 폭 × balance hero_skills.resonance.passive + 이 보정). stat: 용사 능력치 + crit_chance(치명타 확률) · guard(받는 피해 감소 비율) · skill_rate(스킬 충전 속도 배율)
 # trigger: always(패시브) · attacks(공격 every 번마다) · cooldown(every 초마다) · low_hp(체력이 every 비율 아래로 떨어지면, balance hero_skills.low_hp_lock_sec 에 한 번)
 # effect: stat(mods) · nova(주변 radius 에 공격력×value 피해) · volley(둘레로 value 발) · heal(최대 체력×value 회복) · frost(radius 안을 value 비율로 duration 초 둔화) · frenzy(duration 초 동안 공격 간격×(1−value)) · strike(가장 가까운 적과 그 주변 radius 에 공격력×value)
 # per_level: 강화 1단계마다 수치(value, mods 의 보정 폭)가 이만큼 비율로 커진다
-sharp_edge,예리함,passive,always,0,stat,0,0.08,0,0,damage*1.08,crit_chance+0.1,공격력이 오른다
-thick_skin,강철 피부,passive,always,0,stat,0,0.08,0,0,max_hp*1.12,guard+0.1,최대 체력이 오른다
-quick_hands,재빠른 손,passive,always,0,stat,0,0.06,0,0,attack_interval*0.92,skill_rate*1.15,공격이 빨라진다
-long_reach,긴 손,passive,always,0,stat,0,0.06,0,0,attack_range+0.5,projectile_speed*1.2,사거리가 늘어난다
-swift_feet,가벼운 발,passive,always,0,stat,0,0.05,0,0,move_speed*1.1,guard+0.06,이동이 빨라진다
-piercing,관통,passive,always,0,stat,0,0.0,0,0,pierce+1,damage*1.1,공격이 적을 하나 더 뚫는다
-multishot,갈래 사격,passive,always,0,stat,0,0.0,0,0,projectile_count+1,damage*1.12,한 번에 하나 더 쏜다
-whirl,회전 베기,auto,attacks,5,nova,1.6,0.12,3.2,0,,,5번째 공격마다 주변을 크게 벤다
-earth_slam,대지 강타,auto,cooldown,6,nova,2.4,0.12,3.8,0,,,6초마다 땅을 내리쳐 주변에 피해
-fireball,화염구,auto,attacks,4,strike,3.0,0.12,1.8,0,,,4번째 공격마다 가장 가까운 적에게 큰 불덩이
-meteor,유성,auto,cooldown,9,strike,6.0,0.12,3.0,0,,,9초마다 유성이 떨어져 넓게 피해
-ring_shot,원형 사격,auto,attacks,6,volley,8,0.1,0,0,,,6번째 공격마다 둘레로 여러 발
-star_rain,별비,auto,cooldown,7,volley,12,0.1,0,0,,,7초마다 별빛 탄을 사방으로
-frost_nova,서리 파동,auto,cooldown,8,frost,0.5,0.06,4.0,2.0,,,8초마다 주변 적을 느리게
-chill_touch,냉기 손길,auto,attacks,3,frost,0.4,0.06,2.4,1.5,,,3번째 공격마다 주변을 얼린다
-second_wind,재기,auto,low_hp,0.4,heal,0.3,0.1,0,0,,,체력이 40% 아래면 크게 회복 (20초에 한 번)
-prayer,기도,auto,cooldown,10,heal,0.15,0.1,0,0,,,10초마다 체력을 회복
-battle_cry,함성,auto,cooldown,12,frenzy,0.6,0.05,0,4.0,,,12초마다 4초간 공격이 빨라진다
-bloodlust,피의 갈망,auto,low_hp,0.5,frenzy,0.5,0.05,0,5.0,,,체력이 50% 아래면 5초간 광폭 (20초에 한 번)
-holy_light,성광,auto,attacks,6,nova,1.4,0.12,3.0,0,,,6번째 공격마다 빛이 터져 주변에 피해
-lightning,번개,auto,cooldown,5,strike,2.6,0.12,1.4,0,,,5초마다 가장 가까운 적에게 번개
-thorns,가시 덩굴,auto,cooldown,4,nova,0.9,0.12,2.2,0,,,4초마다 가시가 솟아 주변에 피해
-shadow_step,그림자 일격,auto,attacks,4,strike,2.2,0.12,1.0,0,,,4번째 공격마다 급소를 노린 일격
-void_burst,공허 폭발,auto,cooldown,8,nova,2.8,0.12,4.2,0,,,8초마다 공허가 터져 넓게 피해
-ink_flick,먹물 날리기,auto,attacks,4,strike,2.4,0.12,1.5,0,,,4번째 공격마다 펜촉에서 먹물 덩이를 날려 맞은 자리를 먹으로 덮는다
-ink_brush,일필휘지,auto,cooldown,8,nova,2.8,0.12,4.2,0,,,8초마다 둘레에 먹으로 큰 획을 그어 획이 지나는 적을 벤다
+sharp_edge,예리함,passive,always,0,stat,0,0.04,0,0,damage*1.08,crit_chance+0.1,공격력이 오른다,
+thick_skin,강철 피부,passive,always,0,stat,0,0.04,0,0,max_hp*1.12,guard+0.1,최대 체력이 오른다,
+quick_hands,재빠른 손,passive,always,0,stat,0,0.03,0,0,attack_interval*0.92,skill_rate*1.15,공격이 빨라진다,
+long_reach,긴 손,passive,always,0,stat,0,0.03,0,0,attack_range+0.5,projectile_speed*1.2,사거리가 늘어난다,
+swift_feet,가벼운 발,passive,always,0,stat,0,0.03,0,0,move_speed*1.1,guard+0.06,이동이 빨라진다,
+piercing,관통,passive,always,0,stat,0,0.0,0,0,pierce+1,damage*1.1,공격이 적을 하나 더 뚫는다,
+multishot,갈래 사격,passive,always,0,stat,0,0.0,0,0,projectile_count+1,damage*1.12,한 번에 하나 더 쏜다,
+whirl,회전 베기,auto,attacks,5,nova,1.1,0.03,3.2,0,,,5번째 공격마다 주변을 크게 벤다,
+earth_slam,대지 강타,auto,cooldown,6,nova,1.6,0.03,3.8,0,,,6초마다 땅을 내리쳐 주변에 피해,earth
+fireball,화염구,auto,attacks,4,strike,1.8,0.03,1.8,0,,,4번째 공격마다 가장 가까운 적에게 큰 불덩이,fire
+meteor,유성,auto,cooldown,9,strike,1.5,0.03,3.0,0,,,9초마다 유성이 떨어져 넓게 피해,fire
+ring_shot,원형 사격,auto,attacks,6,volley,8,0.03,0,0,,,6번째 공격마다 둘레로 여러 발,
+star_rain,별비,auto,cooldown,7,volley,12,0.03,0,0,,,7초마다 별빛 탄을 사방으로,star
+frost_nova,서리 파동,auto,cooldown,8,frost,0.5,0.06,4.0,2.0,,,8초마다 주변 적을 느리게,frost
+chill_touch,냉기 손길,auto,attacks,3,frost,0.4,0.06,2.4,1.5,,,3번째 공격마다 주변을 얼린다,frost
+second_wind,재기,auto,low_hp,0.4,heal,0.3,0.1,0,0,,,체력이 40% 아래면 크게 회복 (20초에 한 번),
+prayer,기도,auto,cooldown,10,heal,0.15,0.1,0,0,,,10초마다 체력을 회복,
+battle_cry,함성,auto,cooldown,12,frenzy,0.35,0.02,0,4.0,,,12초마다 4초간 공격이 빨라진다,
+bloodlust,피의 갈망,auto,low_hp,0.5,frenzy,0.4,0.02,0,5.0,,,체력이 50% 아래면 5초간 광폭 (20초에 한 번),
+holy_light,성광,auto,attacks,6,nova,1.0,0.03,3.0,0,,,6번째 공격마다 빛이 터져 주변에 피해,sun
+lightning,번개,auto,cooldown,5,strike,1.7,0.03,1.4,0,,,5초마다 가장 가까운 적에게 번개,storm
+thorns,가시 덩굴,auto,cooldown,4,nova,0.7,0.03,2.2,0,,,4초마다 가시가 솟아 주변에 피해,grove
+shadow_step,그림자 일격,auto,attacks,4,strike,1.5,0.03,1.0,0,,,4번째 공격마다 급소를 노린 일격,shade
+void_burst,공허 폭발,auto,cooldown,8,nova,1.9,0.03,4.2,0,,,8초마다 공허가 터져 넓게 피해,shade
+ink_flick,먹물 날리기,auto,attacks,4,strike,1.7,0.03,1.5,0,,,4번째 공격마다 펜촉에서 먹물 덩이를 날려 맞은 자리를 먹으로 덮는다,shade
+ink_brush,일필휘지,auto,cooldown,8,nova,1.8,0.03,4.2,0,,,8초마다 둘레에 먹으로 큰 획을 그어 획이 지나는 적을 벤다,shade

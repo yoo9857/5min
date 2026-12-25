@@ -1,7 +1,7 @@
 ## 스토어(Google Play) 스크린샷 장면 8개를 한 언어로 찍는다 (캡션 · 틀 합성은 docs/STORE_ASSETS.md).
 ## 화면이 필요하므로 --headless 없이, 모니터에 들어가는 9:16 창으로:
-##   godot --path . --resolution 792x1408 res://tools/verify/store_shots.tscn -- --lang=ko
-## 결과: evidence/store_<언어>_<날짜_시각>/ (01_start · 02_fight · 03_cards · 04_boss · 05_tower · 06_legend · 07_endless · 08_enhance .png, summary.json)
+##   godot --path . --resolution 792x1408 res://tools/verify/store_shots.tscn -- --lang=ko [--only=boss,legend]
+## 결과: evidence/store_<언어>_<날짜_시각>/ (01_start · 02_fight · 03_cards · 04_boss · 05_tower · 06_legend · 07_endless · 08_enhance · 09_frost .png, summary.json). 종료 코드 = 어긋난 수
 ## 장면 만들기는 hud_shots · combat_shots · story_shots · gacha_shots · endless_run 과 같다.
 extends Node
 
@@ -10,16 +10,22 @@ const SPOT_GAP := 3.5
 const ROAD_REACH := 3.5
 const MONSTERS_PER_GATE := 7
 const STEPS_FROM_CORE := 4
+const FROST_STAGE := "pass_7"
+const WALLET := { "coins": 12500, "gems": 860 }
 const ENDLESS_SPEED := 6.0
 const ENDLESS_BANNER_SEC := 62.0
 ## 골렘은 아래쪽 관문 길로, 마법진에서 이만큼 떨어진 자리에 (북쪽이면 「보스 등장!」 띠에 가린다)
 const BOSS_GATE := "south"
-const BOSS_STEPS_FROM_CORE := 2
-## 「보스 등장!」 띠가 사라진 뒤에 찍는다
-const BOSS_WAIT_SEC := 3.2
+const BOSS_STEPS_FROM_CORE := 5
+## 「보스 등장!」 띠가 떠 있고 골렘이 아직 수호석을 가리지 않을 때
+const BOSS_SEC := 0.7
+## 무리를 이만큼 뒤에 세우고, 타워 설치 띠가 사라질 때까지 싸우게 둔 뒤 찍는다
+const CROWD_BACK := 5
+const CROWD_SEC := 3.2
 
 var _dir := ""
 var _lang := "ko"
+var _only := PackedStringArray()
 var _shots: Array[String] = []
 var _problems: Array[String] = []
 var _errors_before := 0
@@ -33,6 +39,8 @@ func _run() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--lang="):
 			_lang = arg.trim_prefix("--lang=")
+		elif arg.begins_with("--only="):
+			_only = arg.trim_prefix("--only=").split(",")
 	_dir = "res://evidence/store_%s_%s/" % [_lang, Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count
@@ -40,19 +48,18 @@ func _run() -> void:
 	Profile.open("user://verify_store.json")
 	Profile.set_setting("language", _lang)
 	_expect(TranslationServer.get_locale().begins_with(_lang), "언어가 %s 로 바뀜" % _lang)
-	await _start_shot()
-	await _fight_shot()
-	await _cards_shot()
-	await _boss_shot()
-	await _lobby_shots()
-	await _legend_shot()
-	await _endless_shot()
+	Profile.data["wallet"] = WALLET.duplicate()
+	var scenes := { "start": _start_shot, "fight": _fight_shot, "cards": _cards_shot, "boss": _boss_shot,
+			"lobby": _lobby_shots, "legend": _legend_shot, "endless": _endless_shot, "frost": _frost_shot }
+	for scene: String in scenes:
+		if _only.is_empty() or scene in _only:
+			await (scenes[scene] as Callable).call()
 	var result := { "lang": _lang, "size": get_viewport().get_visible_rect().size, "shots": _shots, "problems": _problems,
 			"errors_logged": GameLog.error_count - _errors_before }
 	JsonIO.write(_dir + "summary.json", result, false)
 	GameLog.info("Verify", "스토어 장면 저장: %s  %s" % [ProjectSettings.globalize_path(_dir), JSON.stringify(result)])
 	get_tree().paused = false
-	get_tree().quit(0)
+	get_tree().quit(_problems.size())
 
 
 ## 1. 전투 시작 05:00 · "슬라임이 몰려온다!" (hud_shots play)
@@ -70,8 +77,8 @@ func _start_shot() -> void:
 ## 2. 타워 5개 + 관문마다 몬스터 무리가 마법진 앞에서 싸우는 순간 (combat_shots)
 func _fight_shot() -> void:
 	var battle := await _battle({ "class_id": "swordsman" })
-	_crowd(battle, false)
-	await _wait(2.4)
+	_crowd(battle, false, CROWD_BACK)
+	await _play(battle, CROWD_SEC)
 	await _shot("02_fight", 0.0)
 	await _close(battle)
 
@@ -89,7 +96,7 @@ func _cards_shot() -> void:
 func _boss_shot() -> void:
 	var battle := await _battle({ "class_id": "swordsman" })
 	_crowd(battle, true)
-	await _wait(BOSS_WAIT_SEC)
+	await _play(battle, BOSS_SEC)
 	await _shot("04_boss", 0.0)
 	await _close(battle)
 
@@ -115,8 +122,8 @@ func _legend_shot() -> void:
 	var legend: Array[Dictionary] = [{ "item": "pyromancer", "rarity": "legend", "new": true, "count": 1 }]
 	reveal.play("character", legend)
 	reveal.open()
-	var target: float = reveal._reveal_at[0] + reveal._cuts[0] * 0.59
-	var left := reveal.length() + 2.0
+	var target: float = reveal.plan.reveal_at[0] + reveal.plan.teases[0] + 1.35
+	var left: float = reveal.plan.done_at + 5.0
 	while reveal.is_playing() and reveal._t < target and left > 0.0:
 		await get_tree().process_frame
 		left -= get_process_delta_time()
@@ -127,7 +134,7 @@ func _legend_shot() -> void:
 	await _wait(0.2)
 
 
-## 7. 무한 모드 「긴 밤」 고리 2 띠 (endless_run ring2_banner)
+## 7. 무한 모드 「긴 밤」 고리 2: 띠가 사라진 뒤 타워와 무리가 맞붙은 순간
 func _endless_shot() -> void:
 	var battle := await _battle({ "class_id": "swordsman", "mode": EndlessPlan.MODE })
 	Engine.time_scale = ENDLESS_SPEED
@@ -136,35 +143,45 @@ func _endless_shot() -> void:
 		await get_tree().process_frame
 		real += get_process_delta_time() / ENDLESS_SPEED
 	_expect(battle.elapsed >= ENDLESS_BANNER_SEC, "무한 모드가 고리 2 까지 진행됨")
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await _snap("07_endless")
 	Engine.time_scale = 1.0
+	_crowd(battle, false, CROWD_BACK)
+	await _play(battle, CROWD_SEC)
+	await _snap("07_endless")
+	await _close(battle)
+
+
+## 9. 2장 설원에서 싸우는 순간
+func _frost_shot() -> void:
+	var battle := await _battle({ "class_id": "swordsman", "stage_id": FROST_STAGE })
+	_crowd(battle, false, CROWD_BACK)
+	await _play(battle, CROWD_SEC)
+	await _shot("09_frost", 0.0)
 	await _close(battle)
 
 
 ## combat_shots 와 같은 배치: 마법진 둘레에 타워 5개, 관문마다 몬스터 무리를 마법진 가까이에 둔다. boss 면 골렘을 맨 앞에.
-func _crowd(battle: Battle, boss: bool) -> void:
+func _crowd(battle: Battle, boss: bool, back := 0) -> void:
 	battle._wallet.add(2000)
 	var hero: Player = battle._players[0]
-	var spawn := hero.global_position
 	var ids: Array = GameDB.towers.keys()
-	var spots: Array[Vector2] = GameDB.map_layout.build_spots(Vector2.ZERO, TOWER_SPOTS, SPOT_GAP, ROAD_REACH)
+	var spots: Array[Vector2] = battle._layout.build_spots(Vector2.ZERO, TOWER_SPOTS + 1, SPOT_GAP, ROAD_REACH)
+	var stand: Vector2 = spots.pop_back()
 	for i: int in spots.size():
-		hero.global_position = Vector3(spots[i].x, GameDB.map_layout.height_at(spots[i]), spots[i].y)
+		hero.global_position = Vector3(spots[i].x, battle._layout.height_at(spots[i]), spots[i].y)
 		battle.request_build(ids[i % ids.size()])
-	hero.global_position = spawn
-	var kinds: Array = GameDB.monsters.keys().filter(func(id: String) -> bool: return not bool(GameDB.monsters[id].get("is_boss", false)))
-	var gates: Array = GameDB.map_layout.common_gate_ids()
+	# 마지막 자리는 비워 용사가 선다: 길 위에 서면 "지을 수 없어요" 안내가 함께 찍힌다
+	hero.global_position = Vector3(stand.x, battle._layout.height_at(stand), stand.y)
+	var kinds: Array = GameDB.monsters.keys().filter(func(id: String) -> bool: return battle._spawner._pools.has(id) and not bool(GameDB.monsters[id].get("is_boss", false)))
+	var gates: Array = battle._layout.common_gate_ids()
 	if boss:
-		battle._spawner._spawn_one("golem_boss", 0.0, BOSS_GATE if BOSS_GATE in gates else str(gates.back()))
+		battle._spawner.call_one({ "monster": "golem_boss" }, 0.0, BOSS_GATE if BOSS_GATE in gates else str(gates.back()))
 	for gate: String in gates:
 		for n: int in MONSTERS_PER_GATE:
-			battle._spawner._spawn_one(kinds[n % kinds.size()], 0.0, gate)
+			battle._spawner.call_one({ "monster": kinds[n % kinds.size()] }, 0.0, gate)
 	var row := 0
 	for node: Node in get_tree().get_nodes_in_group("monsters"):
 		var m: Monster = node
-		var near := BOSS_STEPS_FROM_CORE if bool(GameDB.monsters.get(m.monster_id, {}).get("is_boss", false)) else STEPS_FROM_CORE + (row % MONSTERS_PER_GATE)
+		var near := BOSS_STEPS_FROM_CORE if bool(GameDB.monsters.get(m.monster_id, {}).get("is_boss", false)) else STEPS_FROM_CORE + back + (row % MONSTERS_PER_GATE)
 		row += 1
 		var at := maxi(1, m._path.size() - near)
 		m._path_i = at
@@ -179,6 +196,13 @@ func _battle(params: Dictionary) -> Battle:
 	add_child(battle)
 	await _wait(0.5)
 	return battle
+
+
+## 전투 시계로 기다린다: 첫 화면 준비에 걸린 시간이 달라도 늘 같은 순간이 찍힌다
+func _play(battle: Battle, sec: float) -> void:
+	var until := battle.elapsed + sec
+	while battle.state == Battle.State.RUNNING and battle.elapsed < until:
+		await get_tree().process_frame
 
 
 func _close(battle: Battle) -> void:

@@ -1,0 +1,47 @@
+{
+ "_comment": "긴 밤 전쟁터의 배경 소리 지시문 (docs/SOUND.md, 트는 곳 game/audio/war_air.gd). tools/audio/gen_ambience.py plan → generate → process. sec = 생성 길이(1초 = 40 크레딧), takes = 후보 수. 만든 후보는 모두 겹으로 쓴다 (어떻게 쌓는지는 gen_ambience.py 머리글).",
+ "model": "eleven_text_to_sound_v3",
+ "influence": 0.55,
+ "style": "Natural cinematic field recording, clean and detailed, wide open space. No music, no voices, no animals, no insects.",
+ "sounds": {
+  "war_fire": {
+   "where": "불의 겹: 낮은 불길",
+   "sec": 12,
+   "takes": 1,
+   "prompt": "A big campfire of thick logs burning outdoors on a still night, heard from a few steps away: steady soft roar of flames, rich dry wood crackling the whole time, now and then a deep pop and fizzing embers. Even and constant from the first moment to the last, no fade."
+  },
+  "war_wind": {
+   "where": "바람의 겹: 밤바람",
+   "sec": 14,
+   "takes": 1,
+   "prompt": "Night wind over a wide empty battlefield: low steady wind slowly breathing, heavy torn cloth banners flapping lazily on wooden poles left and right, and a very faint deep rumble far beyond the hills. Even and constant from the first moment to the last, no fade, no whistling."
+  },
+  "war_gust": {
+   "where": "돌풍이 지날 때",
+   "sec": 4,
+   "takes": 3,
+   "prompt": "One strong gust of wind sweeps across an open field: it swells up quickly, dry grass rushes, torn cloth banners whip and snap hard in the middle, then it passes and dies away to silence. One-shot, starts and ends quiet, no whistling."
+  },
+  "war_crackle": {
+   "where": "불의 겹: 장작이 튀는 소리",
+   "sec": 10,
+   "takes": 2,
+   "style": "Close-up recording, crisp and detailed. No music, no voices, no water, no rain.",
+   "prompt": "Crackling campfire, close-up. Dry wood logs crackle, snap and pop loudly and continuously, lots of sharp irregular crackles, sizzling embers, a few deep wooden pops, warm flames fluttering softly."
+  },
+  "war_cloth": {
+   "where": "바람 · 돌풍의 겹: 찢긴 군기",
+   "sec": 8,
+   "takes": 1,
+   "style": "Close-up recording, crisp and detailed. No music, no voices, no water.",
+   "prompt": "A big heavy canvas flag on a wooden pole flapping in strong wind, close-up. The cloth flaps, flutters and snaps hard again and again, irregular rhythm, sometimes a loud whip crack of fabric."
+  },
+  "war_moan": {
+   "where": "바람의 겹: 울짱과 마른 풀 사이의 바람",
+   "sec": 10,
+   "takes": 1,
+   "style": "Close, detailed outdoor recording. No water, no music, no voices, no whistling.",
+   "prompt": "Strong wind at night blowing through a broken wooden palisade and dry dead grass: the wind moans low, clearly rises and falls, dry grass rustles, loose canvas and ropes tug and flap. Constant from the first moment to the last, no fade."
+  }
+ }
+}

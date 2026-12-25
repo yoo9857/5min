@@ -2,6 +2,8 @@ shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
+// motif 의 자리는 원본(art/collection/raw, 1254px)에서 잰 것이다. 화면에는 늘 절반보다 작게 나와서 게임에는 628px 로 줄인 그림을 넣는다
+const float DRAWN = 1254.;
 uniform sampler2D illustration : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 motif;
 uniform sampler2D plate : filter_linear, repeat_disable;
@@ -72,9 +74,9 @@ void fragment() {
 	if (radius<74.) {
 		vec2 offset = p*motif.z/(61.+0.8*sin(age*4.2)+glow*2.4);
 		float distance_px = max(abs(offset.x),abs(offset.y));
-		vec2 cell = (motif.xy+clamp(offset,vec2(-152.),vec2(152.)))/vec2(textureSize(illustration,0));
-		vec3 art = textureLod(illustration,cell,1.04).rgb;
-		vec3 haze = textureLod(illustration,cell,3.31).rgb;
+		vec2 cell = (motif.xy+clamp(offset,vec2(-152.),vec2(152.)))/DRAWN;
+		vec3 art = textureLod(illustration,cell,0.04).rgb;
+		vec3 haze = textureLod(illustration,cell,2.31).rgb;
 		float coverage = (1.-smoothstep(148.,154.,distance_px))*(1.-smoothstep(64.,74.,radius));
 		float reveal = 1.-smoothstep(-13.,12.,radius-open*86.);
 		float reflection = exp(-abs(p.y+0.42*p.x+78.-168.*age)*0.065);
