@@ -3,7 +3,7 @@
 
   python tools/lint.py          # 위반이 있으면 종료 코드 1
 """
-import csv, hashlib, json, re, sys
+import csv, hashlib, json, re, subprocess, sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -1273,6 +1273,31 @@ def lint_compat_color():
 
 
 ## Sprite3D 의 OPAQUE_PREPASS 는 Mobile 렌더러에서 깊이를 쓰지 않는다 → 앞에 선 그림을 뒤의 나무 · 용사가 덮는다 (몬스터 2026-12-17, 특별 타워 2026-12-23)
+# 글자 그대로 시작하는 짧은 식을 하나씩 찾는다 (한 식으로 묶으면 글자마다 모두 맞춰 보느라 열 배 느리다)
+SECRETS = [re.compile(p) for p in [
+    rb"AKIA[0-9A-Z]{16}", rb"AIza[0-9A-Za-z_-]{35}", rb"GOCSPX-[0-9A-Za-z_-]{20,}", rb"gh[pousr]_[0-9A-Za-z]{36}", rb"github_pat_[0-9A-Za-z_]{40,}",
+    rb"sk-[A-Za-z0-9_-]{32,}", rb"sk_[0-9a-f]{40,}", rb"xox[baprs]-[0-9A-Za-z-]{20,}", rb"/api/webhooks/[0-9]{10,}/[A-Za-z0-9_-]{20,}",
+    rb"-----BEGIN [A-Z ]*PRIVATE KEY-----", rb"(?<=[A-Za-z0-9]{23})\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}"]]
+SECRET_FILES = re.compile(r"(^|/)(\.env(\.(?!example$)[^/]*)?|id_(rsa|ed25519)|[^/]*\.(pem|p8|p12|jks|keystore))$")
+
+
+def lint_secrets():
+    """열쇠 · 비밀번호 · 웹훅 주소는 git 에 올리지 않는다 (한 번 올라가면 지워도 기록에 남는다). 값은 보이지 않는다"""
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return
+    for name in filter(None, listed.decode("utf-8", "replace").split("\0")):
+        path = ROOT / name
+        if SECRET_FILES.search(name):
+            report(path, 1, "secret", "열쇠 파일이다 → .gitignore 에 넣고 저장소 밖(~/.5min)에 둔다")
+        if path.suffix.lower() in {".png", ".jpg", ".ogg", ".wav", ".mp3", ".ttf", ".otf", ".woff2", ".webp", ".glb", ".import", ".uid", ".pdf"} or not path.is_file():
+            continue
+        text = path.read_bytes()
+        for found in (hit for secret in SECRETS for hit in secret.finditer(text)):
+            report(path, text.count(b"\n", 0, found.start()) + 1, "secret", "열쇠나 비밀번호로 보이는 값이 있다 → 저장소 밖에 두고, 이미 올렸으면 새로 발급한다")
+
+
 def lint_depth_prepass():
     for f in sorted((ROOT / "game").rglob("*.gd")):
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
@@ -1319,6 +1344,7 @@ def main():
     lint_fog_add()
     lint_shader_scope()
     lint_compat_color()
+    lint_secrets()
     for e in errors:
         print("✗ " + e)
     print(f"\n린트: 위반 {len(errors)}건" if errors else "린트 통과")

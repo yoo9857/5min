@@ -19,6 +19,11 @@
    `##` 문서 주석은 파일 머리말과 선언 바로 위에만.
 4. **증거 없이 병합 없음.** 게임 동작이 바뀌는 PR은 `tools/verify` 증거를 첨부한다.
 
+### main 을 지키는 순서
+1. 작업 가지(`feature/…`)에 커밋하고 올린다 → GitHub 검사(server · game)가 그 가지에서 돈다.
+2. 둘 다 통과한 커밋만 `main` 으로 앞으로만 옮긴다: `git push origin feature/…:main` (강제로 덮지 않는다. 거절되면 먼저 받아서 합친다).
+3. 운영 배포는 `main` 과 같은 커밋으로 한다.
+
 ## 시험 (`python tools/test.py`)
 | 언제 | 명령 | 도는 것 |
 |---|---|---|
@@ -37,6 +42,7 @@
 | 규칙 | 막는 것 |
 |---|---|
 | test-suites | 아무도 부르지 않는 `tests/*_checks.gd`, 바탕을 이어받지 않은 영역 파일, 벽시계로 기다리는 시험 |
+| secret | 열쇠 · 비밀번호 · 웹훅 주소 · 열쇠 파일이 저장소에 들어가는 것 (값은 출력하지 않고 자리만 알린다) |
 | no-comment / doc-placement | 일반 주석, 엉뚱한 위치의 문서 주석 |
 | core-isolation | 공용 `core/` 가 게임 코드를 참조 |
 | use-gamelog | print / push_error 직접 호출 |

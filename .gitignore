@@ -24,3 +24,13 @@ server/node_modules/
 server/.data/
 server/.env
 server/deploy/.env
+
+# 열쇠 · 비밀 값 (lint secret 이 한 번 더 막는다)
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
