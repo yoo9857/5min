@@ -150,6 +150,22 @@ export function shopPerks(row: Row): string[] {
 	return String(row.perks ?? "").split(";").map((s) => s.trim()).filter(Boolean);
 }
 
+/** 우편 · 쿠폰 · 초대가 주는 보상 한 묶음. 재화가 늘면 여기와 grantReward · 우편 표에 더한다 */
+export type Reward = {
+	coins: number;
+	gems: number;
+	claws: number;
+	scales: number;
+	tickets: string;
+	items: string;
+};
+
+export function rewardOf(row: Row): Reward {
+	const whole = (key: string) => Math.max(0, Math.floor(Number(row[key] ?? 0)) || 0);
+	const words = (key: string) => (typeof row[key] === "string" ? (row[key] as string) : "");
+	return { coins: whole("coins"), gems: whole("gems"), claws: whole("claws"), scales: whole("scales"), tickets: words("tickets"), items: words("items") };
+}
+
 export function shopItems(row: Row): [string, string][] {
 	return String(row.items ?? "")
 		.split(";")

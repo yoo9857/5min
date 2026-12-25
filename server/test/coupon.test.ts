@@ -73,7 +73,7 @@ describe("쿠폰 등록", () => {
 		const r = await redeem(me.token, "  ５ｍｉｎｈｅｒｏｅｓ ");
 		assert.equal(r.status, 200, JSON.stringify(r.body));
 		assert.equal(r.body.code, "5MIN-HEROES");
-		assert.deepEqual(r.body.reward, { coins: 0, gems: 300, tickets: "character:1", items: "" });
+		assert.deepEqual(r.body.reward, { coins: 0, gems: 300, claws: 0, scales: 0, tickets: "character:1", items: "" });
 		assert.equal(r.body.state.mail_unclaimed, before + 1, "보상은 우편으로 (응답의 state 에 새 우편 수)");
 		const mails = (await h.call("GET", "/v1/mail", me.token)).body.mails as Record<string, any>[];
 		const mail = mails.find((m) => m.kind === "coupon");

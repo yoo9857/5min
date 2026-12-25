@@ -44,6 +44,7 @@ def make_coupons(url: str) -> None:
 	at = lambda days: (now + datetime.timedelta(days=days)).isoformat()
 	admin(url, "/v1/admin/coupons", {"code": "E2E-LATER", "gems": 1, "starts_at": at(3), "ends_at": at(30)})
 	admin(url, "/v1/admin/coupons", {"code": "E2E-OLD", "gems": 1, "starts_at": at(-9), "ends_at": at(-1)})
+	admin(url, "/v1/admin/coupons", {"code": "E2E-DRAGON", "claws": 2, "scales": 5, "starts_at": at(-1), "ends_at": at(30)})
 
 
 def main() -> int:

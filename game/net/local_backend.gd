@@ -291,7 +291,7 @@ func claim_daily_chest(index: int, done: Callable) -> void:
 
 
 static func _reward(row: Dictionary) -> Dictionary:
-	return { "error": "", "coins": int(row.get("coins", 0)), "gems": int(row.get("gems", 0)), "tickets": GameDB.shop_tickets(row) }
+	return { "error": "", "tickets": GameDB.shop_tickets(row) }.merged(GameDB.reward_amounts(row))
 
 
 func claim_event_mission(event_id: String, mission_id: String, done: Callable) -> void:

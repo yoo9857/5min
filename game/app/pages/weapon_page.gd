@@ -98,9 +98,7 @@ func _ready() -> void:
 	resized.connect(_resize)
 	WidePage.follow(self, _fit_screen)
 	visibility_changed.connect(_visibility)
-	Profile.server_state_applied.connect(func() -> void:
-		if is_visible_in_tree():
-			refresh())
+	Profile.server_state_applied.connect(renew)
 	refresh()
 
 
@@ -452,6 +450,7 @@ func _show_detail() -> void:
 	var w: Dictionary = source[_viewing]
 	var rarity := str(w.get("rarity", "common"))
 	_shine()
+	Layout.AuraButton.tell(shelf)
 	_crest.display(rarity)
 	_grade.text = TowerPage.rarity_name(rarity)
 	_info.display(_hero, _worn, _viewing, _enhanced_name(_viewing), _enhanced_name(_worn), w)
@@ -475,6 +474,12 @@ func _show_detail() -> void:
 func _enhanced_name(id: String) -> String:
 	var level := Enhance.level("weapon", id)
 	return weapon_name(id) + ("  " + T.t("enhance.level", [level]) if level > 0 else "")
+
+
+## 밖에서 값이 바뀌었다 (서버 응답 · 오로라): 보이는 동안만 다시 그린다
+func renew() -> void:
+	if is_visible_in_tree():
+		refresh()
 
 
 func refresh() -> void:

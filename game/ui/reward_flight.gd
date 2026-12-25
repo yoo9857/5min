@@ -3,6 +3,7 @@ extends Control
 
 const COIN := preload("res://art/ui/icons/coin.png")
 const GEM := preload("res://art/ui/icons/gem.png")
+const DRAGON: Dictionary[String, Texture2D] = { "claws": preload("res://art/ui/icons/claw.png"), "scales": preload("res://art/ui/icons/scale.png") }
 const GIFT := preload("res://art/ui/shortcuts/event.png")
 const LETTER := preload("res://art/ui/shortcuts/mail.png")
 const GLOW := preload("res://art/gacha/spark_dot.png")
@@ -38,6 +39,9 @@ func start(sheet: Control, source: Vector2, reward: Dictionary, grand: bool, let
 			_pieces.append(COIN)
 		if int(reward.get("gems", 0)) > 0:
 			_pieces.append(GEM)
+		for key: String in DRAGON:
+			if int(reward.get(key, 0)) > 0:
+				_pieces.append(DRAGON[key])
 		if _pieces.is_empty() or _has_tickets(reward.get("tickets", "")):
 			_pieces.append(GIFT)
 	sheet.add_child(self)

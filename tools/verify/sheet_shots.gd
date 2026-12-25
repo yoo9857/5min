@@ -41,7 +41,7 @@ func _run() -> void:
 		Profile.ensure_welcome_mail()
 		Profile.add_local_mail("admin", { "ko": "점검 보상 안내", "en": "Maintenance reward", "ja": "メンテナンス報酬", "zh": "维护补偿" },
 				{ "ko": "점검 동안 기다려 주셔서 고마워요.", "en": "Thanks for waiting during maintenance!", "ja": "メンテナンス中お待ちいただきありがとうございます。", "zh": "感谢您在维护期间的耐心等待！" },
-				{ "gems": 300, "tickets": "weapon:2" })
+				{ "gems": 300, "claws": 2, "scales": 5, "tickets": "weapon:2" })
 		var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
 		lobby.enter({})
 		add_child(lobby)
@@ -161,8 +161,8 @@ func _account_shots(code: String) -> void:
 	sheet._fill({ "guest": false, "providers": ["test"], "transfer_code": true, "available": ["test"], "merge_ready_at": "" })
 	await _shot(code, "account_linked")
 	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": true, "can_merge": true, "must_merge": false, "merge_ready_at": "",
-			"mine": { "nickname": "", "stars": 6, "heroes": 2, "gems": 120, "last_seen": "2026-12-16", "paid": false },
-			"other": { "nickname": "Dawnstar", "stars": 41, "heroes": 9, "gems": 2350, "last_seen": "2026-12-01", "paid": true } })
+			"mine": { "nickname": "", "stars": 6, "heroes": 2, "gems": 120, "claws": 2, "scales": 5, "last_seen": "2026-12-16", "paid": false },
+			"other": { "nickname": "Dawnstar", "stars": 41, "heroes": 9, "gems": 2350, "claws": 14, "scales": 38, "last_seen": "2026-12-01", "paid": true } })
 	await _shot(code, "account_choose")
 	sheet.close_sheet()
 	lobby.queue_free()

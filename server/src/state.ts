@@ -226,8 +226,10 @@ export async function bumpDaily(q: Queryable, playerId: string, day: string, eve
 export async function grantReward(q: Queryable, data: GameData, playerId: string, reward: Row, reason: string, ref: string): Promise<Row> {
 	const coins = Number(reward.coins ?? 0);
 	const gems = Number(reward.gems ?? 0);
+	const claws = Number(reward.claws ?? 0);
+	const scales = Number(reward.scales ?? 0);
 	const tickets = shopTickets(reward);
-	await addCurrency(q, playerId, coins, gems, reason, ref);
+	await addCurrency(q, playerId, coins, gems, reason, ref, { claws, scales });
 	for (const [pool, n] of Object.entries(tickets)) {
 		const g = await gachaRow(q, playerId, pool);
 		await saveGachaRow(q, playerId, pool, { ...g, tickets: g.tickets + n });
@@ -238,6 +240,6 @@ export async function grantReward(q: Queryable, data: GameData, playerId: string
 		await gain(q, playerId, pool, item);
 		items.push(`${pool}:${item}`);
 	}
-	return { coins, gems, tickets, items };
+	return { coins, gems, claws, scales, tickets, items };
 }
 

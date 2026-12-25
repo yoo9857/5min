@@ -111,7 +111,7 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 		if (choice === "merge") {
 			if (!mine.guest) throw new ApiError(409, "not_guest");
 			if ((await mergeReadyAt(q, target, cooldown(), now())) !== null && !mine.paid) throw new ApiError(409, "merge_locked");
-			merged = { ...(await mergeInto(q, me, target, now())) };
+			merged = { ...(await mergeInto(q, data, me, target, now())) };
 		} else {
 			if (mine.guest && mine.paid) throw new ApiError(409, "must_merge");
 			await q.query("UPDATE devices SET player_id = $2 WHERE device_id = $1", [deviceId, target]);

@@ -618,10 +618,10 @@ func claim_attendance() -> Dictionary:
 	return row
 
 
-## 보상 한 묶음 지급: coins · gems · tickets(pool:장수) — 출석 · 일일 미션 · 점수 상자가 같이 쓴다
+## 보상 한 묶음 지급: 재화(CURRENCIES) · tickets(pool:장수) — 출석 · 일일 미션 · 점수 상자가 같이 쓴다
 func _grant_reward(row: Dictionary) -> void:
-	_add_currency("coins", int(row.get("coins", 0)))
-	_add_currency("gems", int(row.get("gems", 0)))
+	for key: String in CURRENCIES:
+		_add_currency(key, int(row.get(key, 0)))
 	var granted := GameDB.shop_tickets(row)
 	for pool: String in granted:
 		add_tickets(pool, int(granted[pool]))
@@ -857,9 +857,9 @@ func add_local_mail(kind: String, title: Dictionary, body: Dictionary, reward: D
 	var id := int(box.get("next_id", 1))
 	box["next_id"] = id + 1
 	var now := int(Time.get_unix_time_from_system())
-	(box["items"] as Array).append({ "id": id, "kind": kind, "title": title, "body": body, "coins": int(reward.get("coins", 0)), "gems": int(reward.get("gems", 0)),
+	(box["items"] as Array).append({ "id": id, "kind": kind, "title": title, "body": body,
 			"tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")), "created": now,
-			"expires": now + int(reward.get("expire_days", GameDB.bal("mail.expire_days", 30))) * 86400, "claimed": false })
+			"expires": now + int(reward.get("expire_days", GameDB.bal("mail.expire_days", 30))) * 86400, "claimed": false }.merged(GameDB.reward_amounts(reward)))
 	_count_local_mail()
 	save_now()
 	return id
@@ -882,19 +882,19 @@ func claim_local_mail(mail_id: int) -> Dictionary:
 			gain(str(pair[0]), str(pair[1]))
 		_count_local_mail()
 		save_now()
-		return { "error": "", "coins": int(m.get("coins", 0)), "gems": int(m.get("gems", 0)), "tickets": GameDB.shop_tickets(m), "items": str(m.get("items", "")), "count": 1 }
+		return { "error": "", "tickets": GameDB.shop_tickets(m), "items": str(m.get("items", "")), "count": 1 }.merged(GameDB.reward_amounts(m))
 	return { "error": "not_found" }
 
 
 func claim_all_local_mail() -> Dictionary:
-	var total := { "error": "", "coins": 0, "gems": 0, "tickets": {}, "items": "", "count": 0 }
+	var total := { "error": "", "tickets": {}, "items": "", "count": 0 }.merged(GameDB.reward_amounts({}))
 	for m: Dictionary in local_mails():
 		if bool(m.get("claimed", false)):
 			continue
 		var got := claim_local_mail(int(m["id"]))
 		if str(got["error"]) != "":
 			continue
-		for key: String in ["coins", "gems", "count"]:
+		for key: String in CURRENCIES + (["count"] as Array[String]):
 			total[key] = int(total[key]) + int(got[key])
 		var sum: Dictionary = total["tickets"]
 		for pool: Variant in got["tickets"]:

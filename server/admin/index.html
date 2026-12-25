@@ -231,6 +231,8 @@ tr.pick { background: #12232a !important; }
 						<label>무작위 앞글자<input name="prefix" placeholder="GIFT" maxlength="8" autocomplete="off"></label>
 						<label>코인<input name="coins" type="number" min="0" value="0"></label>
 						<label>보석<input name="gems" type="number" min="0" value="0"></label>
+						<label>용의 발톱<input name="claws" type="number" min="0" value="0"></label>
+						<label>용의 비늘<input name="scales" type="number" min="0" value="0"></label>
 						<label>뽑기권 (예: character:1)<input name="tickets" placeholder="character:1;weapon:1" autocomplete="off"></label>
 						<label>물건 (예: weapon:frost_staff)<input name="items" autocomplete="off"></label>
 						<label>시작 (이 컴퓨터 시각)<input name="starts_at" type="datetime-local" required></label>
@@ -489,7 +491,7 @@ tr.pick { background: #12232a !important; }
 	const COUPON_STATUS = { live: "받는 중", scheduled: "시작 전", ended: "끝남", sold_out: "다 나감", off: "꺼짐" };
 	const ERRORS = { exists: "같은 코드가 이미 있어요 (하이픈 · 대소문자만 달라도 같은 코드)", bad_request: "입력을 확인해 주세요", unauthorized: "열쇠가 맞지 않아요" };
 	const local = (iso) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
-	const reward = (c) => [c.coins ? `코인 ${int(c.coins)}` : "", c.gems ? `보석 ${int(c.gems)}` : "", c.tickets ? `뽑기권 ${c.tickets}` : "", c.items ? `물건 ${c.items}` : ""].filter(Boolean).join(" · ");
+	const reward = (c) => [c.coins ? `코인 ${int(c.coins)}` : "", c.gems ? `보석 ${int(c.gems)}` : "", c.claws ? `용의 발톱 ${int(c.claws)}` : "", c.scales ? `용의 비늘 ${int(c.scales)}` : "", c.tickets ? `뽑기권 ${c.tickets}` : "", c.items ? `물건 ${c.items}` : ""].filter(Boolean).join(" · ");
 	const couponApi = async (path, body) => {
 		const res = await fetch(path, { method: body ? "POST" : "GET", headers: { "x-admin-key": key(), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
 		const out = await res.json().catch(() => ({}));
@@ -522,7 +524,7 @@ tr.pick { background: #12232a !important; }
 		f.addEventListener("submit", async (e) => {
 			e.preventDefault();
 			const v = (n) => f[n].value.trim();
-			const body = { starts_at: new Date(v("starts_at")).toISOString(), ends_at: new Date(v("ends_at")).toISOString(), coins: Number(v("coins") || 0), gems: Number(v("gems") || 0) };
+			const body = { starts_at: new Date(v("starts_at")).toISOString(), ends_at: new Date(v("ends_at")).toISOString(), coins: Number(v("coins") || 0), gems: Number(v("gems") || 0), claws: Number(v("claws") || 0), scales: Number(v("scales") || 0) };
 			for (const n of ["tickets", "items", "note"]) if (v(n)) body[n] = v(n);
 			if (v("max_uses")) body.max_uses = Number(v("max_uses"));
 			if (v("code")) body.code = v("code"); else { body.count = Number(v("count") || 1); if (v("prefix")) body.prefix = v("prefix"); }

@@ -91,17 +91,60 @@ test("강화 +11 부터: 용의 발톱이 든다", async () => {
 	assert.equal((await h.call("GET", "/v1/state", token)).body.state.wallet.claws, 0);
 });
 
-test("계정 합치기: 발톱 · 비늘은 더하고 오로라는 높은 단계", async () => {
+test("계정 합치기: 발톱 · 비늘은 더하고 오로라는 높은 단계, 낮은 쪽에 쓴 재료는 돌려받는다", async () => {
 	const a = await hero(), b = await hero();
 	await give(a.playerId, 2, 3, 0);
 	await give(b.playerId, 5, 7, 0);
-	for (const [id, step] of [[a.playerId, 3], [b.playerId, 1]] as const) {
-		await h.db.query("INSERT INTO inventory (player_id, pool, item, count, aura) VALUES ($1, 'character', 'swordsman', 1, $2)", [id, step]);
-	}
+	const put = (id: string, item: string, level: number, aura: number) =>
+		h.db.query("INSERT INTO inventory (player_id, pool, item, count, level, aura) VALUES ($1, 'character', $2, 1, $3, $4)", [id, item, level, aura]);
+	// 검사: 둘 다 가짐 (+13 · 오로라 1 과 +12 · 오로라 2) · 마법사: 한쪽만 가짐 (돌려줄 것 없음)
+	await put(a.playerId, "swordsman", 13, 1);
+	await put(b.playerId, "swordsman", 12, 2);
+	await put(a.playerId, "mage", 11, 3);
+	const claws = (h.data.balance.enhance as { claws: Record<string, number> }).claws;
+	const scales = (h.data.balance.aura as { scales: number[] }).scales;
+	const before = async (id: string) => (await h.db.query<{ c: number; s: number }>("SELECT COALESCE(sum(claws), 0)::int AS c, COALESCE(sum(scales), 0)::int AS s FROM ledger WHERE player_id = $1", [id])).rows[0];
+	const books = [await before(a.playerId), await before(b.playerId)];
 	const state = await h.db.tx(async (q) => {
 		await lockPlayers(q, [a.playerId, b.playerId]);
-		await mergeInto(q, a.playerId, b.playerId, h.clock.now);
+		await mergeInto(q, h.data, a.playerId, b.playerId, h.clock.now);
 		return loadState(q, b.playerId, "2026-12-25", h.clock.now);
 	});
-	assert.deepEqual([state.wallet.claws, state.wallet.scales, state.enhance.aura.character.swordsman], [7, 10, 3]);
+	const back = [claws["11"] + claws["12"], scales[0]];
+	assert.deepEqual([state.wallet.claws, state.wallet.scales], [7 + back[0], 10 + back[1]]);
+	assert.deepEqual([state.enhance.levels.character, state.enhance.aura.character], [{ mage: 11, swordsman: 13 }, { mage: 3, swordsman: 2 }]);
+	const after = await before(b.playerId);
+	assert.deepEqual([after.c - books[0].c - books[1].c, after.s - books[0].s - books[1].s], back, "돌려준 재료도 장부에 남는다");
+});
+
+const admin = (path: string, payload: object) =>
+	h.app.inject({ method: "POST", url: path, headers: { "x-admin-key": "test-admin-key" }, payload }).then((r) => ({ status: r.statusCode, body: r.json() }));
+const purse = async (token: string) => {
+	const { claws, scales } = (await h.call("GET", "/v1/state", token)).body.state.wallet;
+	return [claws, scales];
+};
+
+test("우편: 용의 발톱 · 비늘을 한 사람에게도 모두에게도 보내고, 하나씩 또는 한꺼번에 받는다", async () => {
+	const p = await h.login();
+	const letter = { title: { ko: "보상" }, body: { ko: "기다려 줘서 고마워요" } };
+	assert.equal((await admin("/v1/admin/mail", { to: p.playerId, ...letter, claws: 2, scales: 5 })).status, 200);
+	const mail = (await h.call("GET", "/v1/mail", p.token)).body.mails.find((m: { kind: string }) => m.kind === "admin");
+	assert.deepEqual([mail.claws, mail.scales], [2, 5], "목록에 보인다");
+	const got = (await h.call("POST", "/v1/mail/claim", p.token, { request_id: requestId(), mail_id: mail.id })).body;
+	assert.deepEqual([got.claws, got.scales, await purse(p.token)], [2, 5, [2, 5]]);
+	await admin("/v1/admin/mail", { to: "all", ...letter, claws: 1, scales: 3 });
+	await admin("/v1/admin/mail", { to: p.playerId, ...letter, claws: 4 });
+	const all = (await h.call("POST", "/v1/mail/claim_all", p.token, { request_id: requestId() })).body;
+	assert.deepEqual([all.claws, all.scales, await purse(p.token)], [5, 3, [7, 8]]);
+});
+
+test("쿠폰: 용의 발톱 · 비늘만 든 쿠폰도 만들고 우편으로 받는다", async () => {
+	const p = await h.login();
+	const span = { starts_at: new Date(h.clock.now.getTime() - 1000).toISOString(), ends_at: new Date(h.clock.now.getTime() + 86400_000).toISOString() };
+	const made = await admin("/v1/admin/coupons", { code: "DRAGON-GIFT", ...span, claws: 3, scales: 6 });
+	assert.deepEqual([made.status, made.body.coupons?.[0]?.claws, made.body.coupons?.[0]?.scales], [200, 3, 6]);
+	const used = await h.call("POST", "/v1/coupon/redeem", p.token, { request_id: requestId(), code: "dragon gift" });
+	assert.deepEqual([used.status, used.body.reward.claws, used.body.reward.scales], [200, 3, 6]);
+	await h.call("POST", "/v1/mail/claim", p.token, { request_id: requestId(), mail_id: used.body.mail_id });
+	assert.deepEqual(await purse(p.token), [3, 6]);
 });

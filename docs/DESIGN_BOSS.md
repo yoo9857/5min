@@ -376,6 +376,8 @@ flowchart TD
   - 무기의 빛 = 날에서 번져 나와 위로 흩어지는 빛. 색은 무기마다의 `glow`(weapons.csv), 세기는 **강화 단계**(balance `equip.enhance_glow`: +5 부터 보이기 시작해 +15 에서 가장 짙다)에 무기 오로라를 더한다 (`AuraLook.power`). 전투의 무기 그림은 늘 그 용사의 기본 무기지만 빛은 장착한 무기를 따른다. 번짐은 미리 흐려 둔 작은 그림(`WeaponHalo`)에서 읽는다
   - 셰이더에 값을 더할 때: 포함 파일의 식 안 변수와 이름이 겹치면 식이 그 값을 읽어 버린다 → 무기 쪽 값은 `blade_` 로 시작한다
 - **오로라 창** (`AuraSheet`): 어두운 용의 둥지(`lair_stage.gdshader`)에 선 용사의 불빛이 단계만큼 둥지를 드러낸다. 메달(`aura_medal`)을 누르면 그 단계를 입어 보고, 올리면 비늘이 용사에게 스며든 뒤 빛이 터진다(`aura_rite`, 무대를 누르면 건너뛴다). 규칙은 이미 끝났고 연출이 끝날 때 새 단계를 알린다(`Events.aura_changed`)
+- **빨간 점**: 용사 · 무기 탭의 오로라 단추는 창을 열어 지금 바로 올릴 수 있을 때만 점이 뜬다 (`aura_button`). 단계가 오르면 `Events.aura_changed` 로 뒤쪽 탭의 능력치와 무기 빛도 바로 바뀐다
+- **우편 · 쿠폰으로도 보낼 수 있다** (`claws` · `scales`, 마이그레이션 021): 사고가 났을 때 되돌려 주는 길. 계정을 합치면 재료는 더하고, 둘 다 기른 것은 높은 단계만 남기고 낮은 쪽에 쓴 발톱 · 비늘은 돌려준다 (`merge.ts`)
 - **가진 재화가 보이는 곳** (`DragonPurse`): 용사 · 무기 탭의 오로라 단추 옆(누르면 잿불룡 창), 오로라 창, 잿불룡 준비 창. 받는 칸은 `RaidLoot` (결과 창은 하나씩 내려앉고 「보유 n」)
 - 서버: 이긴 번수는 `raid_grants` 의 `날짜#번호` 한 줄. 재료가 생기기 전에 시작한 판은 옛 규칙대로 정산한다(`raid_config` 에 값이 없으면 주지 않음). 장부(`ledger`)에 claws · scales 칸이 있다 (마이그레이션 020).
 - 확인: `tools/verify/aura_shots` (`-- lobby|battle [wide] [lang=ko]`), `skills.test_aura` · `modes` 의 레이드 보상 · `server/test/dragon.test.ts` · 게임과 서버를 이어서 `python tools/verify/server_e2e.py` (이겨서 받기 → +11 강화 → 오로라 → 다시 켜도 남기).

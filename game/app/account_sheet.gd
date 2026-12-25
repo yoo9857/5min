@@ -489,6 +489,9 @@ func _card(caption: String, s: Dictionary) -> Control:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		col.add_child(label)
+	var dragon := { "claws": int(s.get("claws", 0)), "scales": int(s.get("scales", 0)) }
+	if dragon["claws"] + dragon["scales"] > 0:
+		col.add_child(RewardUi.reward_line(dragon))
 	if bool(s.get("paid", false)):
 		col.add_child(UiTheme.label(T.t("account.summary.paid"), UiTheme.SMALL_SIZE - 2, UiTheme.GOLD))
 	return card

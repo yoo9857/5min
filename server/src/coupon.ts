@@ -8,7 +8,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
-import { bal, itemExists, shopItems, shopTickets, type GameData, type Row } from "./gamedata.ts";
+import { bal, itemExists, rewardOf, shopItems, shopTickets, type GameData, type Reward, type Row } from "./gamedata.ts";
 import { sendMail } from "./mail.ts";
 import * as gacha from "./rules/gacha.ts";
 import { body, num, randomCode, text } from "./util.ts";
@@ -22,13 +22,6 @@ export interface CouponContext {
 	adminKey: string;
 	sameSecret(given: unknown, secret: string): boolean;
 	mutate: Mutate;
-}
-
-export interface Reward {
-	coins: number;
-	gems: number;
-	tickets: string;
-	items: string;
 }
 
 /** 줄표처럼 보이는 글자 (NFKC 뒤에도 남는 것): ‐ ‑ ‒ – — ― − ー */
@@ -150,9 +143,9 @@ export function registerCoupon(app: FastifyInstance, ctx: CouponContext): void {
 			for (const code of codes) {
 				const row = (
 					await q.query<Row>(
-						`INSERT INTO coupons (code_key, code, coins, gems, tickets, items, starts_at, ends_at, max_uses, note, created_at)
-						 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (code_key) DO NOTHING RETURNING *`,
-						[couponKey(data, code), code, reward.coins, reward.gems, reward.tickets, reward.items, startsAt, endsAt, maxUses, note, now()],
+						`INSERT INTO coupons (code_key, code, coins, gems, claws, scales, tickets, items, starts_at, ends_at, max_uses, note, created_at)
+						 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (code_key) DO NOTHING RETURNING *`,
+						[couponKey(data, code), code, reward.coins, reward.gems, reward.claws, reward.scales, reward.tickets, reward.items, startsAt, endsAt, maxUses, note, now()],
 					)
 				).rows[0];
 				if (row === undefined) throw new ApiError(409, "exists", code);
@@ -215,26 +208,17 @@ export function registerCoupon(app: FastifyInstance, ctx: CouponContext): void {
 	}
 }
 
-function rewardOf(row: Row): Reward {
-	return {
-		coins: Math.max(0, Number(row.coins ?? 0) || 0),
-		gems: Math.max(0, Number(row.gems ?? 0) || 0),
-		tickets: typeof row.tickets === "string" ? row.tickets : "",
-		items: typeof row.items === "string" ? row.items : "",
-	};
-}
-
 /** 운영자가 넣은 보상: 정수 재화 · 있는 뽑기 표의 뽑기권 · 있는 물건만, 하나는 있어야 한다 (빈 쿠폰은 실수) */
 function checkedReward(data: GameData, b: Row): Reward {
 	const whole = (key: string) => (b[key] === undefined ? 0 : Math.floor(num(b, key, 0, 1e9)));
-	const reward = { coins: whole("coins"), gems: whole("gems"), tickets: b.tickets === undefined ? "" : text(b, "tickets").trim(), items: b.items === undefined ? "" : text(b, "items").trim() };
+	const reward = { coins: whole("coins"), gems: whole("gems"), claws: whole("claws"), scales: whole("scales"), tickets: b.tickets === undefined ? "" : text(b, "tickets").trim(), items: b.items === undefined ? "" : text(b, "items").trim() };
 	const items = shopItems(reward);
 	const tickets = shopTickets(reward);
 	for (const [pool, item] of items) if (!itemExists(data, pool, item)) throw new ApiError(400, "bad_request", `item ${pool}:${item}`);
 	for (const [pool, n] of Object.entries(tickets)) if (!gacha.isPool(pool) || n <= 0) throw new ApiError(400, "bad_request", `tickets ${pool}`);
 	if (reward.items !== "" && items.length !== reward.items.split(";").filter((s) => s.trim() !== "").length) throw new ApiError(400, "bad_request", "items");
 	if (reward.tickets !== "" && Object.keys(tickets).length === 0) throw new ApiError(400, "bad_request", "tickets");
-	if (reward.coins + reward.gems === 0 && items.length === 0 && Object.keys(tickets).length === 0) throw new ApiError(400, "bad_request", "empty reward");
+	if (reward.coins + reward.gems + reward.claws + reward.scales === 0 && items.length === 0 && Object.keys(tickets).length === 0) throw new ApiError(400, "bad_request", "empty reward");
 	return reward;
 }
 

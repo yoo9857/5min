@@ -206,6 +206,46 @@ func test_click_fx() -> void:
 
 ## 글로벌 운영 뼈대: 글자는 표에서 언어별로, 언어를 바꾸면 화면 글자가 바뀌고, 설정은 저장된다
 ## 로비의 단추는 누르면 소리가 난다. 책 화면(용사 · 무기 도감)은 종이 · 잉크 · 봉인 소리를 낸다
+## 용사 탭 = 능력치 숫자, 무기 탭 = 번져 나오는 빛의 재질
+func _page_look(page: Control) -> String:
+	if page is CharacterPage:
+		return " ".join((page as CharacterPage)._stats_labels.values().map(func(l: Label) -> String: return l.text))
+	var light := (page as WeaponPage).art_view._light.material as ShaderMaterial
+	return "빛 없음" if light == null else "빛 %d단계" % int(light.get_shader_parameter("blade_ember"))
+
+
+## 오로라 창에서 단계가 오르면 뒤에 있는 용사 · 무기 탭도 바로 바뀌고, 올릴 수 있을 때만 단추에 빨간 점이 뜬다
+func test_aura_spreads() -> void:
+	var ears := Profile.currency_changed.get_connections().size()
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	var mark := preload("res://game/app/pages/aura_button.gd")
+	var hero := Profile.selected_class()
+	var arm := Profile.worn_weapon(hero)
+	Profile._add_currency("scales", -Profile.currency("scales"))
+	Profile._add_currency("coins", 100000)
+	for tab: String in ["character", "weapon"]:
+		lobby.select_tab(tab)
+		var page: Control = lobby._weapon_page
+		if tab == "character":
+			page = lobby._character_page
+		page.call("view", hero if tab == "character" else arm)
+		await get_tree().process_frame
+		check(not mark._ready_to_raise(page), "오로라 단추: 비늘이 없으면 점이 없다 (%s)" % tab)
+		Profile._add_currency("scales", Aura.scales(tab, hero if tab == "character" else arm))
+		check(mark._ready_to_raise(page), "오로라 단추: 올릴 수 있으면 빨간 점 (%s)" % tab)
+		var before := _page_look(page)
+		check(Aura.run(tab, hero if tab == "character" else arm) == Aura.OK, "오로라: 한 단계 오름 (%s)" % tab)
+		Events.aura_changed.emit()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(_page_look(page) != before and not mark._ready_to_raise(page), "오로라: 뒤쪽 탭의 숫자 · 빛이 바로 바뀐다 (%s: %s → %s)" % [tab, before, _page_look(page)])
+	lobby.queue_free()
+	await get_tree().process_frame
+	check(Profile.currency_changed.get_connections().size() == ears, "오로라 단추: 로비를 닫으면 지갑을 듣던 연결도 모두 사라진다 (%d → %d)" % [ears, Profile.currency_changed.get_connections().size()])
+
+
 func test_press_sounds() -> void:
 	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
 	lobby.enter({})

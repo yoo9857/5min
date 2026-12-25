@@ -635,6 +635,14 @@ static func shop_perks(row: Dictionary) -> Array[String]:
 	return out
 
 
+## 보상 한 묶음(표의 줄 · 우편 · 서버 응답)의 재화만: { coins, gems, claws, scales } (JSON 숫자 → 정수)
+static func reward_amounts(row: Dictionary) -> Dictionary:
+	var out := {}
+	for key: String in ["coins", "gems", "claws", "scales"]:
+		out[key] = int(row.get(key, 0))
+	return out
+
+
 ## 뽑기권 { pool: 장수 }
 static func shop_tickets(row: Dictionary) -> Dictionary:
 	var out := {}

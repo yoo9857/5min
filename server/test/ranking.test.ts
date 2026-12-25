@@ -245,7 +245,7 @@ describe("계정 합치기 · 보스 기록 옮겨 담기", () => {
 		await h.db.query("UPDATE players SET rank_hidden = true WHERE id = $1", [guest.playerId]);
 		await h.db.tx(async (q) => {
 			await lockPlayers(q, [guest.playerId, main.playerId]);
-			await mergeInto(q, guest.playerId, main.playerId, h.clock.now);
+			await mergeInto(q, h.data, guest.playerId, main.playerId, h.clock.now);
 		});
 		const row = (await h.db.query<{ score: number; tiebreak: number; class_id: string }>(
 			"SELECT score, tiebreak, class_id FROM rankings WHERE board = 'endless_best' AND player_id = $1", [main.playerId])).rows[0];

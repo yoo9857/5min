@@ -204,7 +204,12 @@ func _run() -> void:
 	var coupon_none := await ask("redeem_coupon", ["NO-SUCH-CODE"])
 	check(str(coupon_again["error"]) == Backend.ERR_ALREADY and str(coupon_later["error"]) == "not_started" and str(coupon_old["error"]) == "expired"
 			and str(coupon_none["error"]) == "not_found", "쿠폰: 같은 계정 already (하이픈 없이 쳐도 같은 쿠폰) · 시작 전 · 끝남 · 없음")
+	var dragon_coupon := await ask("redeem_coupon", ["E2E-DRAGON"])
+	var listed := (await ask("mail_list", []))["mails"] as Array
+	check(int((dragon_coupon["reward"] as Dictionary)["claws"]) == 2 and listed.any(func(m: Dictionary) -> bool: return int(m["claws"]) == 2 and int(m["scales"]) == 5),
+			"쿠폰: 용의 발톱 · 비늘 쿠폰이 우편 목록에 재료로 보임")
 	var coupon_mail := await ask("claim_all_mail", [])
+	check(int(coupon_mail["claws"]) == 2 and Profile.currency("claws") == 2 and Profile.currency("scales") == 5, "우편: 받으면 용의 발톱 · 비늘이 지갑에 들어옴")
 	check(bool(coupon_mail["ok"]) and Profile.currency("gems") == gems_before_coupon + 300 and Profile.tickets("character") == tickets_before_coupon + 1 and Profile.mail_unclaimed() == 0,
 			"쿠폰: 우편에서 받으면 보석 · 뽑기권이 서버 값으로 (%d)" % Profile.currency("gems"))
 

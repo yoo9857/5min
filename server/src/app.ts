@@ -11,7 +11,7 @@ import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { appOf, registerGate } from "./gate.ts";
 import { registerLive, type DiscordNews } from "./live.ts";
-import { bal, itemExists, nextStage, openEvents, shopItems, shopPerks, shopTickets, stageCode, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
+import { bal, itemExists, nextStage, openEvents, rewardOf, shopItems, shopPerks, shopTickets, stageCode, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
 import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
 import { raidOperation, startRaid, reportRaid } from "./raid.ts";
@@ -356,8 +356,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		if (String(b.tickets ?? "").trim() !== "" && Object.keys(shopTickets(reward)).length === 0) throw new ApiError(400, "bad_request", "tickets");
 		if (to === "all") {
 			const { rows } = await db.query<{ id: number }>(
-				"INSERT INTO mail_broadcasts (title, body, coins, gems, tickets, items, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
-				[JSON.stringify(title), JSON.stringify(bodyText), reward.coins, reward.gems, reward.tickets, reward.items, now(), new Date(now().getTime() + days * 86400_000)],
+				"INSERT INTO mail_broadcasts (title, body, coins, gems, claws, scales, tickets, items, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+				[JSON.stringify(title), JSON.stringify(bodyText), reward.coins, reward.gems, reward.claws, reward.scales, reward.tickets, reward.items, now(), new Date(now().getTime() + days * 86400_000)],
 			);
 			return { broadcast_id: Number(rows[0].id) };
 		}
@@ -857,14 +857,6 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 const ENDLESS_MAX_SEC = 8 * 3600;
 
 /** 보상 칸만 골라낸다 (coins · gems · tickets · items) */
-function rewardOf(row: Row): { coins: number; gems: number; tickets: string; items: string } {
-	return {
-		coins: Math.max(0, Number(row.coins ?? 0) || 0),
-		gems: Math.max(0, Number(row.gems ?? 0) || 0),
-		tickets: typeof row.tickets === "string" ? row.tickets : "",
-		items: typeof row.items === "string" ? row.items : "",
-	};
-}
 
 /** 운영자가 쓴 우편 글: { ko, en, ja, zh } 중 하나 이상 (각 200자까지) */
 function langText(value: unknown): MailText {

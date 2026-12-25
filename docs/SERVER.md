@@ -71,16 +71,16 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | ★ `POST /event/claim` | `{ event_id, mission_id }` | `{ coins, gems, tickets }` — 미션 이벤트, 기간 동안 누적된 진행이 goal 이상이면 이벤트마다 한 번 (`closed` · `not_done` · `already`) |
 | ★ `POST /event/login` | `{ event_id }` | `{ day, coins, gems, tickets }` — 출석 이벤트, 기간 안에 하루 한 번씩 표 끝까지 (`closed` · `already`) |
 | ★ `POST /attendance/claim` | — | `{ day, coins, gems, tickets }` — 서버 날짜로 하루 한 번(`already`), 받은 날 수로 `attendance.csv` 를 차례로 (빠진 날은 처음으로 돌리지 않음, 다 돌면 1일) |
-| `GET /mail` | — | `{ mails: [{ id, kind, title, body, coins, gems, tickets, items, created_at, expires_at, claimed }] }` — 열 때 모두에게 보낸 우편의 내 몫을 만든다 |
-| ★ `POST /mail/claim` | `{ mail_id }` | `{ coins, gems, tickets, items }` (`already` · `expired` · `not_found`) |
-| ★ `POST /mail/claim_all` | — | `{ count, coins, gems, tickets, items }` |
+| `GET /mail` | — | `{ mails: [{ id, kind, title, body, coins, gems, claws, scales, tickets, items, created_at, expires_at, claimed }] }` — 열 때 모두에게 보낸 우편의 내 몫을 만든다 |
+| ★ `POST /mail/claim` | `{ mail_id }` | `{ coins, gems, claws, scales, tickets, items }` (`already` · `expired` · `not_found`) |
+| ★ `POST /mail/claim_all` | — | `{ count, coins, gems, claws, scales, tickets, items }` |
 | `GET /invite` | — | `{ code, friends, list, redeemed, can_redeem, redeem_until, max_friends, invitee, inviter, milestones: [{ friends, …보상, sent }] }` |
 | ★ `POST /invite/redeem` | `{ code }` | `{ inviter }` — 두 사람에게 보상 우편, 초대한 사람의 누적 단계 우편 (`not_found` · `self` · `already` · `expired` · `device_used`) |
-| ★ `POST /coupon/redeem` | `{ code }` | `{ code, reward: { coins, gems, tickets, items }, mail_id }` — 보상은 우편 한 통 (아래 "쿠폰"). `format` · `not_found` · `already` · `closed` · `not_started` · `expired` · `sold_out` · `too_many_tries` |
-| `POST /admin/coupons` | (x-admin-key) `{ code?, count?, prefix?, coins, gems, tickets, items, starts_at, ends_at, max_uses?, note? }` | `{ coupons: [...] }` — code 를 주면 그 코드 하나, 비우면 `count` 개를 무작위로 (`PREFIX-XXXX-XXXX-XXXX`). 같은 코드 `exists` |
+| ★ `POST /coupon/redeem` | `{ code }` | `{ code, reward: { coins, gems, claws, scales, tickets, items }, mail_id }` — 보상은 우편 한 통 (아래 "쿠폰"). `format` · `not_found` · `already` · `closed` · `not_started` · `expired` · `sold_out` · `too_many_tries` |
+| `POST /admin/coupons` | (x-admin-key) `{ code?, count?, prefix?, coins, gems, claws, scales, tickets, items, starts_at, ends_at, max_uses?, note? }` | `{ coupons: [...] }` — code 를 주면 그 코드 하나, 비우면 `count` 개를 무작위로 (`PREFIX-XXXX-XXXX-XXXX`). 같은 코드 `exists` |
 | `GET /admin/coupons` | (x-admin-key) | `{ coupons: [{ code, …보상, starts_at, ends_at, max_uses, uses, accounts, active, status, note }] }` — status = `live` · `scheduled` · `ended` · `sold_out` · `off` |
 | `POST /admin/coupons/update` | (x-admin-key) `{ code, active?, starts_at?, ends_at?, max_uses?, note? }` | `{ coupon }` — 끄기 · 켜기 · 기간 · 수량 · 메모 (보상은 바꾸지 않는다) |
-| `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
+| `POST /admin/mail` | 헤더 `x-admin-key`, `{ to: 플레이어 id · 초대 코드 · "all", title: { ko, en, ja, zh }, body, coins, gems, claws, scales, tickets, items, expire_days }` | `{ mail_id }` 또는 `{ broadcast_id }` — 운영자 우편 (`ADMIN_KEY` 가 없으면 꺼짐) |
 | `PUT /consent` | `{ terms_version }` | `{ terms }` — 약관 동의 기록 (`consents`: 버전마다 처음 받은 시각). 상태의 `terms` 가 이 기기에서 동의한 버전보다 옛것이면 게임이 한 번 보낸다. 서버의 `legal.terms_version` 보다 새 버전은 400 |
 | `PUT /profile` | `{ nickname?, loadout? }` | `{ state }` — 닉네임 금칙어(`balance.json nickname`)는 400 `nickname_banned` |
 | `GET /ranking?board=boss\|endless\|stars&period=week\|all&limit=` | — | `{ board, total, ends_in, top: [{ rank, nickname, score, tiebreak, class_id, me }], me: { …, hidden? } \| null, around, last_week }` — last_week = 이번 주 판에서 지난주 정산의 내 자리 { rank, total, tier, mailed } \| null, 보스 score = 경과 ms, 이번 주 = 서버 날짜 월요일 0시부터, 내가 limit 밖이면 around = 앞뒤 2명씩 (docs/RANKING.md). 옛 `board=endless_best` 도 받음 |
@@ -101,7 +101,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `GET /admin/stats?days&test&country` | (x-admin-key) | 운영 대시보드 숫자 — `/admin` 화면 (docs/SERVER_OPS.md "운영 대시보드") |
 | `POST /account/apple/notify` | `{ payload }` (Apple 이 보냄) | `{ ok }` — 동의 철회 · Apple 계정 삭제면 연결을 끊는다 |
 
-**state** (게임 `Profile.data` 와 같은 키): `wallet{coins,gems}` · `gacha{owned,pity,free,tickets}` · `enhance{levels,spent}` · `story{stars,chests}` · `shop{bought,perks}` · `attendance{count,last_day}` · `daily{day,progress,claimed,chests}` · `events{<id>:{progress,claimed,login}}` · `mail_unclaimed` · `stats` · `nickname` · `loadout` · `day`.
+**state** (게임 `Profile.data` 와 같은 키): `wallet{coins,gems,claws,scales}` · `gacha{owned,pity,free,tickets}` · `enhance{levels,spent,aura}` · `story{stars,chests}` · `shop{bought,perks}` · `attendance{count,last_day}` · `daily{day,progress,claimed,chests}` · `events{<id>:{progress,claimed,login}}` · `mail_unclaimed` · `stats` · `nickname` · `loadout` · `day`.
 
 ### 오류 코드 (`{ "error": code }`)
 
@@ -177,7 +177,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | 표 | 규칙 |
 |---|---|
 | 지갑 · 뽑기권 · 통계 · 무한 모드 판 수 · 보유 수 | 더함 (장부도 본 계정으로 옮기고 `merge` 표시 한 줄) |
-| 강화 단계 · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수 | 높은 쪽 (강화는 낮은 쪽에 쓴 중복을 돌려받는다 · 별 랭킹은 합친 별로 다시) |
+| 강화 · 오로라 단계 · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수 | 높은 쪽 (강화는 낮은 쪽에 쓴 중복 · 용의 발톱 · 비늘을 돌려받는다 · 별 랭킹은 합친 별로 다시) |
 | 별 상자 · 상점 혜택 · 구매 기록 · 초대 관계 · 기기 | 합침 (구매 기록의 5년 보관도 이어진다) |
 | 안 받은 우편 | 옮김 — 환영 선물 · 본 계정이 이미 가진 전체 우편 · 두 계정이 모두 받은 같은 첫 클리어 선물은 빼고 |
 | 약관 동의 기록 | 버전마다 먼저 동의한 시각 |

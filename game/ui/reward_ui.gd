@@ -15,6 +15,8 @@ const GEM := Color(0.95, 0.5, 1.0)
 const POINTS := Color(1.0, 0.78, 0.3)
 ## 금테 칸(받을 줄) 위의 그림 색 (금색 위 금색은 안 보인다)
 const ON_GOLD := Color(0.32, 0.18, 0.04)
+## 잿불룡 재료: [보상의 열쇠, 그림 · 글자 이름]
+const DRAGON: Array[Array] = [["claws", "claw"], ["scales", "scale"]]
 ## 뽑기권 그림: 뽑기 종류 → 아이콘 (하단 탭 그림과 같다)
 const TICKET_ICONS := { "character": "character", "weapon": "weapon", "part": "tower" }
 
@@ -26,6 +28,9 @@ static func parts(reward: Dictionary) -> Array[Array]:
 		out.append(["coin", UiTheme.GOLD, ShopPage.grouped(int(reward["coins"]))])
 	if int(reward.get("gems", 0)) > 0:
 		out.append(["gem", GEM, ShopPage.grouped(int(reward["gems"]))])
+	for pair: Array in DRAGON:
+		if int(reward.get(pair[0], 0)) > 0:
+			out.append([pair[1], UiTheme.ACCENT, ShopPage.grouped(int(reward[pair[0]]))])
 	var tickets := _tickets(reward)
 	for pool: Variant in tickets:
 		out.append([str(TICKET_ICONS.get(str(pool), "gacha")), UiTheme.GOLD, "x%d" % int(tickets[pool]), _ticket(str(pool), int(tickets[pool]))])
@@ -60,12 +65,22 @@ static func text(reward: Dictionary) -> String:
 		out.append(T.t("shop.coins", [ShopPage.grouped(int(reward["coins"]))]))
 	if int(reward.get("gems", 0)) > 0:
 		out.append(T.t("shop.gems", [ShopPage.grouped(int(reward["gems"]))]))
+	out.append_array(dragon_words(reward))
 	var tickets := _tickets(reward)
 	for pool: Variant in tickets:
 		out.append(_ticket(str(pool), int(tickets[pool])))
 	for pair: Array in _items(reward):
 		out.append(Gacha.item_name(str(pair[0]), str(pair[1])))
 	return " · ".join(out)
+
+
+## 용의 발톱 · 비늘: "용의 발톱 3" (없으면 빈 목록)
+static func dragon_words(reward: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for pair: Array in DRAGON:
+		if int(reward.get(pair[0], 0)) > 0:
+			out.append("%s %s" % [T.t("item." + str(pair[1])), ShopPage.grouped(int(reward[pair[0]]))])
+	return out
 
 
 static func _ticket(pool: String, count: int) -> String:

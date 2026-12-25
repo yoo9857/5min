@@ -189,7 +189,7 @@ test("계정 병합 후 최초·일일 지급 이력 합집합과 더 빠른 개
 	await report(main.token, await run(main.token));
 	await h.db.tx(async (q) => {
 		await lockPlayers(q, [guest.playerId, main.playerId]);
-		await mergeInto(q, guest.playerId, main.playerId, h.clock.now);
+		await mergeInto(q, h.data, guest.playerId, main.playerId, h.clock.now);
 	});
 	const after = (await report(main.token, await run(main.token))).body;
 	assert.equal(after.reward, 0);

@@ -225,7 +225,7 @@ describe("정산 (보스 · 밀린 주 · 계정 합치기)", () => {
 		assert.equal((await rankingMails(guest.playerId)).length, 2);
 		await h.db.tx(async (q) => {
 			await lockPlayers(q, [guest.playerId, main.playerId]);
-			await mergeInto(q, guest.playerId, main.playerId, h.clock.now);
+			await mergeInto(q, h.data, guest.playerId, main.playerId, h.clock.now);
 		});
 		const mails = await rankingMails(main.playerId);
 		assert.deepEqual(mails.map((m) => (m.title as { key: string }).key).sort(), ["mail.ranking.title.boss", "mail.ranking.title.endless"],

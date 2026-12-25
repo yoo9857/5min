@@ -289,6 +289,22 @@ func test_events() -> void:
 	Profile.save_now()
 
 
+func test_dragon_mail() -> void:
+	var saved: Dictionary = Profile.data.duplicate(true)
+	var box := {}
+	Profile.data["mail"] = { "items": [], "next_id": 1, "welcomed": true }
+	var had := [Profile.currency("claws"), Profile.currency("scales")]
+	var dragon := Profile.add_local_mail("admin", { "ko": "보상" }, { "ko": "내용" }, { "claws": 2, "scales": 5 })
+	Backend.claim_mail(dragon, func(r: Dictionary) -> void: box["r"] = r)
+	check(int((box["r"] as Dictionary)["claws"]) == 2 and Profile.currency("claws") == had[0] + 2 and Profile.currency("scales") == had[1] + 5, "우편함: 용의 발톱 · 비늘도 받는다")
+	Profile.add_local_mail("admin", { "ko": "보상" }, { "ko": "내용" }, { "scales": 1 })
+	Profile.add_local_mail("admin", { "ko": "보상" }, { "ko": "내용" }, { "scales": 3, "gems": 1 })
+	Backend.claim_all_mail(func(r: Dictionary) -> void: box["r"] = r)
+	check(int((box["r"] as Dictionary)["scales"]) == 4 and Profile.currency("scales") == had[1] + 9, "우편함: [모두 받기]는 비늘도 더해 알린다")
+	check(RewardUi.text({ "claws": 2, "scales": 5 }) == "용의 발톱 2 · 용의 비늘 5" and RewardUi.parts({ "claws": 2, "scales": 5 }).map(func(p: Array) -> String: return p[0]) == ["claw", "scale"], "보상 줄: 용의 발톱 · 비늘 그림과 글")
+	Profile.data = saved
+
+
 func test_mail_invite() -> void:
 	var saved: Dictionary = Profile.data.duplicate(true)
 	Profile.data["mail"] = { "items": [], "next_id": 1, "welcomed": false }

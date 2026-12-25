@@ -1,12 +1,15 @@
 // 계정 합치기 (docs/SERVER.md "계정 · 합치기"): 게스트의 진행을 본 계정에 붓고 게스트를 지운다. 항상 트랜잭션 안의 q 로, 두 계정을 잠근 뒤에.
 // 규칙 (표마다):
-//   더함    — 지갑(코인 · 보석, 장부도 옮김) · 뽑기권 · 통계(판 · 승 · 처치 · 골드) · 무한 모드 판 수 · 보유 수(겹치면 중복이 늘어 강화 재료)
-//   높은 쪽 — 강화 단계(낮은 쪽에 쓴 중복은 돌려받음) · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수
+//   더함    — 지갑(코인 · 보석 · 용의 발톱 · 비늘, 장부도 옮김) · 뽑기권 · 통계(판 · 승 · 처치 · 골드) · 무한 모드 판 수 · 보유 수(겹치면 중복이 늘어 강화 재료)
+//   높은 쪽 — 강화 · 오로라 단계(낮은 쪽에 쓴 중복 · 발톱 · 비늘은 돌려받음) · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수
 //   합침    — 별 상자 받은 기록 · 상점 혜택 · 현금 구매 기록(5년 보관도 이어짐) · 초대 관계 · 기기
 //   옮김    — 안 받은 우편 (환영 선물 · 본 계정이 이미 가진 전체 우편은 빼고)
 //   본 계정 것 — 출석 · 일일 미션 · 이벤트 · 하루 무료 뽑기 (하루 보상을 두 번 받지 않게) · 닉네임 · 장착 · 초대 코드 (비어 있으면 게스트 것)
 import type { Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
+import type { GameData } from "./gamedata.ts";
+import * as auraRule from "./rules/aura.ts";
+import * as enhance from "./rules/enhance.ts";
 
 export interface AccountFacts {
 	/** Apple · Google 도 인계 코드도 없다 = 이 기기를 잃으면 다시 찾을 수 없는 계정 */
@@ -24,6 +27,8 @@ export interface AccountSummary {
 	heroes: number;
 	coins: number;
 	gems: number;
+	claws: number;
+	scales: number;
 	plays: number;
 	paid: boolean;
 	created_at: string;
@@ -52,8 +57,9 @@ export async function accountFacts(q: Queryable, playerId: string): Promise<Acco
 
 export async function accountSummary(q: Queryable, playerId: string): Promise<AccountSummary> {
 	const row = (
-		await q.query<{ nickname: string; created_at: Date; last_seen: string; coins: number; gems: number; plays: number; stars: number; heroes: number; paid: number }>(
-			`SELECT p.nickname, p.created_at, p.last_seen, COALESCE(w.coins, 0) AS coins, COALESCE(w.gems, 0) AS gems, COALESCE(s.plays, 0)::int AS plays,
+		await q.query<{ nickname: string; created_at: Date; last_seen: string; coins: number; gems: number; claws: number; scales: number; plays: number; stars: number; heroes: number; paid: number }>(
+			`SELECT p.nickname, p.created_at, p.last_seen, COALESCE(w.coins, 0) AS coins, COALESCE(w.gems, 0) AS gems, COALESCE(w.claws, 0) AS claws, COALESCE(w.scales, 0) AS scales,
+			        COALESCE(s.plays, 0)::int AS plays,
 			        (SELECT COALESCE(sum(stars), 0)::int FROM story_stars WHERE player_id = p.id) AS stars,
 			        (SELECT count(*)::int FROM inventory WHERE player_id = p.id AND pool = 'character' AND count > 0) AS heroes,
 			        (SELECT count(*)::int FROM purchases WHERE player_id = p.id AND pay = 'krw') AS paid
@@ -68,6 +74,8 @@ export async function accountSummary(q: Queryable, playerId: string): Promise<Ac
 		heroes: Number(row.heroes),
 		coins: Number(row.coins),
 		gems: Number(row.gems),
+		claws: Number(row.claws),
+		scales: Number(row.scales),
 		plays: Number(row.plays),
 		paid: Number(row.paid) > 0,
 		created_at: new Date(row.created_at).toISOString(),
@@ -89,19 +97,34 @@ export async function mergeReadyAt(q: Queryable, intoId: string, cooldownDays: n
 	return ready.getTime() > now.getTime() ? ready : null;
 }
 
+/** 두 계정이 함께 가진 것은 높은 단계만 남는다 → 낮은 쪽에 들어간 용의 발톱 · 비늘 (돌려줄 몫) */
+async function dragonRefund(q: Queryable, data: GameData, fromId: string, intoId: string): Promise<{ claws: number; scales: number }> {
+	const { rows } = await q.query<{ level: number; aura: number }>(
+		`SELECT LEAST(f.level, i.level) AS level, LEAST(f.aura, i.aura) AS aura
+		 FROM inventory f JOIN inventory i ON i.player_id = $2 AND i.pool = f.pool AND i.item = f.item WHERE f.player_id = $1`,
+		[fromId, intoId],
+	);
+	const spent = (steps: number, price: (at: number) => number) => Array.from({ length: Number(steps) }, (_, at) => price(at)).reduce((a, b) => a + b, 0);
+	return {
+		claws: rows.reduce((sum, r) => sum + spent(r.level, (at) => enhance.clawsNeeded(data, at)), 0),
+		scales: rows.reduce((sum, r) => sum + spent(r.aura, (at) => auraRule.scales(data, at)), 0),
+	};
+}
+
 /** fromId(게스트)를 intoId(본 계정)에 붓고 fromId 를 지운다. 두 계정은 이미 잠겨 있어야 한다 */
-export async function mergeInto(q: Queryable, fromId: string, intoId: string, now: Date): Promise<AccountSummary> {
+export async function mergeInto(q: Queryable, data: GameData, fromId: string, intoId: string, now: Date): Promise<AccountSummary> {
 	if (fromId === intoId) throw new ApiError(409, "self");
 	const from = await accountSummary(q, fromId);
 	const args = [fromId, intoId];
-	// 지갑: 더하고, 장부도 본 계정으로 옮긴다 (장부 합 = 지갑이 그대로 맞게). 합친 자리는 0 짜리 줄로 표시
+	// 지갑: 더하고, 장부도 본 계정으로 옮긴다 (장부 합 = 지갑이 그대로 맞게). 합친 자리는 돌려준 재료만 적힌 줄로 표시
+	const back = await dragonRefund(q, data, fromId, intoId);
 	await q.query(
-		`UPDATE wallets i SET coins = i.coins + f.coins, gems = i.gems + f.gems, claws = i.claws + f.claws, scales = i.scales + f.scales, updated_at = $3
+		`UPDATE wallets i SET coins = i.coins + f.coins, gems = i.gems + f.gems, claws = i.claws + f.claws + $4, scales = i.scales + f.scales + $5, updated_at = $3
 		 FROM wallets f WHERE i.player_id = $2 AND f.player_id = $1`,
-		[...args, now],
+		[...args, now, back.claws, back.scales],
 	);
 	await q.query("UPDATE ledger SET player_id = $2 WHERE player_id = $1", args);
-	await q.query("INSERT INTO ledger (player_id, coins, gems, reason, ref) VALUES ($1, 0, 0, 'merge', $2)", [intoId, fromId]);
+	await q.query("INSERT INTO ledger (player_id, coins, gems, reason, ref, claws, scales) VALUES ($1, 0, 0, 'merge', $2, $3, $4)", [intoId, fromId, back.claws, back.scales]);
 	// 보유: 수는 더하고, 강화 단계는 높은 쪽 (그쪽이 쓴 중복을 남긴다 = 낮은 쪽에 쓴 중복은 돌려받는다)
 	await q.query(
 		`INSERT INTO inventory (player_id, pool, item, count, level, spent_dupes, aura)

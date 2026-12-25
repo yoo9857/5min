@@ -5,6 +5,7 @@ const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const WIDTH := 62.0
 const TALL := 74.0
 const GAP := 8.0
+const DOT := 8.0
 
 
 static func mount(page: Control, host: Control, on: bool) -> void:
@@ -20,7 +21,13 @@ static func mount(page: Control, host: Control, on: bool) -> void:
 		b.accessibility_name = b.tooltip_text
 		b.draw.connect(func() -> void:
 			if b.icon == null:
-				Shelf.Album.token(b, "aura"))
+				Shelf.Album.token(b, "aura")
+			if _ready_to_raise(page):
+				var at := Vector2(b.size.x - DOT, DOT)
+				b.draw_circle(at, DOT, Color("ffebbb"), true, -1.0, true)
+				b.draw_circle(at, DOT - 2.0, Color("ed3759"), true, -1.0, true))
+		Profile.currency_changed.connect(b.queue_redraw.unbind(2))
+		Profile.server_state_applied.connect(b.queue_redraw)
 		b.pressed.connect(_open.bind(page))
 		shelf.aura = b
 		host.add_child(b)
@@ -74,8 +81,24 @@ static func _raid(page: Control) -> void:
 
 
 static func _open(page: Control) -> void:
+	page.emit_signal("aura_requested", _pair(page)["character"], _pair(page)["weapon"])
+
+
+## 단추가 여는 창의 두 줄: 용사와 무기
+static func _pair(page: Control) -> Dictionary:
 	if page is CharacterPage:
 		var cls := (page as CharacterPage).viewing()
-		(page as CharacterPage).aura_requested.emit(cls, Profile.worn_weapon(cls))
-	elif page is WeaponPage:
-		(page as WeaponPage).aura_requested.emit(WeaponPage.target(), (page as WeaponPage).viewing())
+		return { "character": cls, "weapon": Profile.worn_weapon(cls) }
+	return { "character": WeaponPage.target(), "weapon": (page as WeaponPage).viewing() }
+
+
+## 창을 열면 지금 바로 올릴 수 있는 것이 있나 (빨간 점)
+static func _ready_to_raise(page: Control) -> bool:
+	var pair := _pair(page)
+	return Aura.POOLS.any(func(pool: String) -> bool: return Aura.check(pool, str(pair[pool])) == Aura.OK)
+
+
+## 보고 있는 것이 바뀌었다 → 빨간 점을 다시 본다
+static func tell(shelf: Shelf) -> void:
+	if shelf.aura != null:
+		shelf.aura.queue_redraw()

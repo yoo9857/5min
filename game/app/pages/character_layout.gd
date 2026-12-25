@@ -101,6 +101,7 @@ static func _bio(page: CharacterPage, on: bool) -> void:
 ## 소개 글: 세로의 그림 위에서는 문장마다 줄을 바꾸고, 책에서는 한 줄로 잇는다
 static func tell(page: CharacterPage, id: String) -> void:
 	Spread.expand(page.shelf, false)
+	AuraButton.tell(page.shelf)
 	page._detail_bio.text = _story(id, page.wide)
 	page._detail_bio.visible = page._detail_bio.text != ""
 	page._fit_copy()

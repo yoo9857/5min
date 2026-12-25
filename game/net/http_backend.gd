@@ -437,8 +437,8 @@ static func account_of(raw: Variant) -> Dictionary:
 ## '합칠까요?' 창의 계정 요약 (JSON 숫자 → 정수, 마지막 접속은 날짜만)
 static func summary_of(raw: Variant) -> Dictionary:
 	var a: Dictionary = raw if raw is Dictionary else {}
-	return { "nickname": str(a.get("nickname", "")), "stars": int(a.get("stars", 0)), "heroes": int(a.get("heroes", 0)), "coins": int(a.get("coins", 0)),
-			"gems": int(a.get("gems", 0)), "plays": int(a.get("plays", 0)), "paid": bool(a.get("paid", false)), "last_seen": str(a.get("last_seen", "")).left(10) }
+	return { "nickname": str(a.get("nickname", "")), "stars": int(a.get("stars", 0)), "heroes": int(a.get("heroes", 0)), "plays": int(a.get("plays", 0)),
+			"paid": bool(a.get("paid", false)), "last_seen": str(a.get("last_seen", "")).left(10) }.merged(GameDB.reward_amounts(a))
 
 
 static func _strings(raw: Variant) -> Array[String]:
@@ -470,14 +470,14 @@ func claim_event_login(event_id: String, done: Callable) -> void:
 	_mutate("/v1/event/login", { "event_id": event_id }, func(r: Dictionary) -> void: done.call(_reward(r)))
 
 
-## 보상 응답 → { error, coins, gems, tickets } (JSON 숫자 → 정수)
+## 보상 응답 → { error, 재화들, tickets } (JSON 숫자 → 정수)
 static func _reward(r: Dictionary) -> Dictionary:
 	var tickets := {}
 	var raw: Variant = r.get("tickets", {})
 	if raw is Dictionary:
 		for pool: Variant in raw:
 			tickets[str(pool)] = int((raw as Dictionary)[pool])
-	return { "error": str(r.get("error", "")), "coins": int(r.get("coins", 0)), "gems": int(r.get("gems", 0)), "tickets": tickets, "day": int(r.get("day", 0)) }
+	return { "error": str(r.get("error", "")), "tickets": tickets, "day": int(r.get("day", 0)) }.merged(GameDB.reward_amounts(r))
 
 
 func claim_attendance(done: Callable) -> void:
@@ -490,8 +490,8 @@ func mail_list(done: Callable) -> void:
 		for raw: Variant in r.get("mails", []):
 			var m: Dictionary = raw
 			mails.append({ "id": int(m.get("id", 0)), "kind": str(m.get("kind", "")), "title": m.get("title", {}), "body": m.get("body", {}),
-					"coins": int(m.get("coins", 0)), "gems": int(m.get("gems", 0)), "tickets": str(m.get("tickets", "")), "items": str(m.get("items", "")),
-					"created": unix_of(str(m.get("created_at", ""))), "expires": unix_of(str(m.get("expires_at", ""))), "claimed": bool(m.get("claimed", false)) })
+					"tickets": str(m.get("tickets", "")), "items": str(m.get("items", "")),
+					"created": unix_of(str(m.get("created_at", ""))), "expires": unix_of(str(m.get("expires_at", ""))), "claimed": bool(m.get("claimed", false)) }.merged(GameDB.reward_amounts(m)))
 		done.call({ "error": str(r.get("error", "")), "mails": mails }))
 
 
@@ -539,8 +539,7 @@ func redeem_coupon(code: String, done: Callable) -> void:
 			_coupon_requests.erase(slot)
 		var reward: Dictionary = r.get("reward") if r.get("reward") is Dictionary else {}
 		done.call({ "error": error, "code": str(r.get("code", code)), "mail_id": int(r.get("mail_id", 0)),
-				"reward": { "coins": int(reward.get("coins", 0)), "gems": int(reward.get("gems", 0)),
-					"tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")) } }))
+				"reward": { "tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")) }.merged(GameDB.reward_amounts(reward)) }))
 
 
 ## "2026-12-14T03:00:00.000Z" → 유닉스 초 (못 읽으면 0)
