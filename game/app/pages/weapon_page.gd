@@ -3,6 +3,7 @@ class_name WeaponPage
 extends Control
 
 signal aura_requested(cls: String, weapon: String)
+signal raid_requested
 signal weapon_equipped(class_id: String, weapon_id: String)
 signal summon_requested
 signal notice_requested(text: String)
@@ -439,13 +440,18 @@ func view(id: String) -> void:
 	_show_detail()
 
 
+## 전시대의 무기와 그 빛: 강화 단계 · 무기 오로라를 따라 번진다
+func _shine() -> void:
+	var ember := Aura.step("weapon", _viewing)
+	art_view.show_weapon((weapon_buttons[_viewing] as WeaponCard).artwork(), _color(_viewing), HeroLook.glow_of(source[_viewing])[0], AuraLook.power(Enhance.level("weapon", _viewing), ember), ember)
+
+
 func _show_detail() -> void:
 	if not source.has(_viewing):
 		return
 	var w: Dictionary = source[_viewing]
 	var rarity := str(w.get("rarity", "common"))
-	var card: WeaponCard = weapon_buttons[_viewing]
-	art_view.show_weapon(card.artwork(), _color(_viewing))
+	_shine()
 	_crest.display(rarity)
 	_grade.text = TowerPage.rarity_name(rarity)
 	_info.display(_hero, _worn, _viewing, _enhanced_name(_viewing), _enhanced_name(_worn), w)
@@ -526,6 +532,8 @@ func _on_enhanced(_pool: String, item: String, level: int) -> void:
 			skill_name = HeroSkills.skill_name(str(skill["id"]))
 			break
 	var attack := String.num(HeroLoadout.stats(_hero, item)["damage"], 1)
+	_shine()
+	art_view.bloom()
 	_enhance_fx.success(level, "", _before_attack + " → " + attack, skill_name)
 
 

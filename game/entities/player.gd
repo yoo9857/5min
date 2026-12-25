@@ -84,7 +84,9 @@ func setup(p_class_id: String, def: Dictionary, projectile_pool: ObjectPool, bou
 		_attack_fx.setup(self)
 	if _sprite != null:
 		add_child(_sprite)
-		AuraLight.attach(_sprite, Aura.step("character", p_class_id), Aura.step("weapon", str(_sprite.look.get("weapon_id", ""))))
+		var aura := AuraLight.attach(_sprite, Aura.step("character", p_class_id), Profile.worn_weapon(p_class_id))
+		if aura != null and aura.pool() != null:
+			add_child(aura.pool())
 		var wings := WingLight.attach(_sprite, HeroWings.worn())
 		if wings != null:
 			add_child(wings.pool(HeroWings.worn()))

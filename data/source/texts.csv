@@ -1323,6 +1323,7 @@ boss.result.pending,결과 확인 중,Checking results,結果を確認中,正在
 boss.result.unconfirmed,결과를 확인하지 못했어요,Results not confirmed,結果を確認できませんでした,未能确认结果,정산 실패
 boss.result.free,오늘 승리 보상은 이미 받았어요,Daily victory reward already claimed,本日の勝利報酬は獲得済みです,今日胜利奖励已领取,오늘 반복 승리
 boss.result.none,이번 도전 보상 없음,No reward this run,今回は報酬なし,本次挑战没有奖励,패배와 포기 정산
+boss.result.loot_done,오늘 받을 재료는 모두 받았어요 (하루 %d번),Today's materials are all claimed (%d a day),今日の素材はすべて受け取りました (1日%d回),今天的材料已全部领取（每日%d次）,이겼지만 오늘 재료를 받을 번수를 다 썼을 때 (결과 창)
 boss.result.retry,재도전,Retry,再挑戦,再次挑战,같은 조건으로 재시작
 boss.result.ready,준비로,Prepare,準備へ,返回准备,레이드 준비로 이동
 boss.result.camp,야영지,Camp,野営地へ,营地,로비로 이동
@@ -1652,18 +1653,18 @@ night.wave.owls,밤하늘에 부엉이 떼!,Owls fill the night sky!,夜空に�
 night.result,닫은 틈 %d  ·  놓친 틈 %d,Rifts sealed %d  ·  missed %d,閉じた裂け目 %d  ·  逃した %d,关闭裂隙 %d  ·  错过 %d,무한 모드 결과 한 줄
 item.claw,용의 발톱,Dragon claw,竜の爪,龙爪,잿불룡을 이기면 얻는 재화 (+11 강화에 쓴다)
 item.scale,용의 비늘,Dragon scale,竜の鱗,龙鳞,잿불룡을 이기면 얻는 재화 (오로라에 쓴다)
+item.held,보유 %d,Own %d,所持 %d,持有 %d,받은 재화 칸 아래: 이제 가진 수
 enhance.short_claws,용의 발톱 %d개 부족 · 잿불룡에게서,Need %d more dragon claws (Ember Dragon),竜の爪があと%d個必要 (残火竜から),还需%d个龙爪（来自余烬龙）,+11 부터의 강화에 모자란 용의 발톱
 boss.ready.left,재료 오늘 %d/%d번 남음,Materials left today %d/%d,素材 本日あと%d/%d回,今日材料剩余%d/%d次,이길 때마다 받는 발톱 · 비늘 · 보석: 남은 번수 / 하루 번수
-aura.title,오로라,Aura,オーロラ,极光,오로라 창 제목 · 용사와 무기 탭의 단추
-aura.hero,용사 오로라,Hero aura,勇者のオーロラ,勇者极光,오로라 창 첫 줄
-aura.weapon,무기 오로라,Weapon aura,武器のオーロラ,武器极光,오로라 창 둘째 줄
+aura.title,오로라,Aura,オーラ,光环,오로라 창 제목 · 용사와 무기 탭의 단추
+aura.hero,용사 오로라,Hero aura,勇者のオーラ,勇者光环,오로라 창 첫 줄
+aura.weapon,무기 오로라,Weapon aura,武器のオーラ,武器光环,오로라 창 둘째 줄
 aura.now,지금,Now,現在,当前,오로라 창 미리보기 단추: 지금 모습
 aura.step,%d단계,Step %d,%d段階,%d阶,오로라 단계 (단추 · 미리보기)
-aura.effect,공격력 · 체력 +%d%%,Attack · HP +%d%%,攻撃力 · HP +%d%%,攻击 · 生命 +%d%%,지금 단계의 효과
-aura.effect_next,공격력 · 체력 +%d%%  ·  다음 +%d%%,Attack · HP +%d%%  ·  next +%d%%,攻撃力 · HP +%d%%  ·  次は +%d%%,攻击 · 生命 +%d%%  ·  下一阶 +%d%%,지금 효과 · 다음 단계의 효과
+aura.stat,공격력 · 체력,Attack · HP,攻撃力 · HP,攻击 · 生命,오로라 창: 오르는 능력치 이름 (뒤에 +1% → +2%)
 aura.raise,%d단계 올리기,Raise to %d,%d段階へ,升至%d阶,오로라 올리기 단추 (%d = 다음 단계)
 aura.max,최고 단계,Max step,最大段階,已满阶,더 올릴 수 없을 때
 aura.locked,아직 없음,Not owned,未所持,未拥有,가지지 않은 용사 · 무기
-aura.done,오로라 %d단계!,Aura step %d!,オーロラ%d段階！,极光%d阶！,한 단계 오른 순간
+aura.done,오로라 %d단계!,Aura step %d!,オーラ%d段階！,光环%d阶！,한 단계 오른 순간
 aura.short_scales,용의 비늘 %d개 부족,Need %d more dragon scales,竜の鱗があと%d個必要,还需%d个龙鳞,비늘이 모자랄 때
-aura.source,잿불룡을 이기면 용의 발톱 · 비늘을 얻어요 (하루 %d번),Beat the Ember Dragon for claws and scales (%d a day),残火竜に勝つと竜の爪と鱗がもらえます (1日%d回),击败余烬龙可获得龙爪和龙鳞（每日%d次）,오로라 창 아래 안내
+aura.raid,잿불룡 도전  ·  오늘 %d번 남음,Fight the Ember Dragon  ·  %d left today,残火竜に挑む  ·  本日あと%d回,挑战余烬龙  ·  今日剩余%d次,오로라 창 아래 단추: 비늘을 얻으러 간다 (%d = 오늘 재료를 받을 수 있는 남은 번수)

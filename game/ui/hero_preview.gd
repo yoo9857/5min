@@ -192,8 +192,9 @@ func _dress(_id := "") -> void:
 		aura.drop()
 	aura = null
 	if not look.is_empty() and not _portrait.visible:
-		var steps := Vector2i(Aura.step("character", class_id), Aura.step("weapon", str(look["weapon_id"])))
-		aura = AuraLight2D.attach(self, aura_view.x if aura_view.x >= 0 else steps.x, aura_view.y if aura_view.y >= 0 else steps.y)
+		var held := weapon_id if weapon_id != "" else Profile.worn_weapon(class_id)
+		aura = AuraLight2D.attach(self, aura_view.x if aura_view.x >= 0 else Aura.step("character", class_id),
+				aura_view.y if aura_view.y >= 0 else Aura.step("weapon", held), held)
 	if _wings != null:
 		_wings.drop()
 	_wings = WingLight2D.attach(self) if not look.is_empty() and not _portrait.visible else null

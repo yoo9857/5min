@@ -439,5 +439,75 @@ func test_aura_light() -> void:
 	for i: int in 4:
 		preview.show_hero("mage" if i % 2 == 0 else "swordsman", "")
 		await get_tree().process_frame
-	check(once == 2 and count.call() == once, "오로라 빛: 용사를 바꿔도 장막 · 무기 빛은 하나씩 (%d → %d)" % [once, count.call()])
+	check(once == 2 and count.call() == once, "오로라 빛: 용사를 바꿔도 몸 · 무기 빛은 하나씩 (%d → %d)" % [once, count.call()])
+	var levels: Dictionary = Profile.data["enhance"]["levels"]
+	var kept := levels.duplicate(true)
+	levels["weapon"] = { "inferno_core": 15 }
+	preview.aura_view = Vector2i(0, 0)
+	preview.show_hero("mage", "inferno_core")
+	var glow: ShaderMaterial = preview.aura._edge.material if preview.aura != null and preview.aura._edge != null else null
+	var tone: Color = HeroLook.glow_of(GameDB.weapons["inferno_core"])[0]
+	check(glow != null and preview.aura._fire == null and (glow.get_shader_parameter("blade_tone") as Vector3).is_equal_approx(Vector3(tone.r, tone.g, tone.b)) and glow.get_shader_parameter("blade_halo") != null,
+			"강화의 빛: 오로라가 없어도 강화한 무기는 제 색으로 빛난다 (그림이 기본 무기여도 장착한 무기의 색)")
+	Profile.data["enhance"]["levels"] = kept
 	preview.queue_free()
+
+
+func test_glow_power() -> void:
+	var from := int(GameDB.bal("equip.enhance_glow.from", 5))
+	var last := 0.0
+	var climbs := true
+	for level: int in range(from, Enhance.max_level() + 1):
+		var now := AuraLook.power(level, 0)
+		climbs = climbs and now > last
+		last = now
+	check(AuraLook.power(from - 1, 0) == 0.0 and climbs and is_equal_approx(last, 1.0) and AuraLook.power(0, 1) > 0.0 and AuraLook.power(99, 3) <= 1.2,
+			"강화의 빛: +%d 부터 보이고 단계마다 짙어져 끝에서 1, 무기 오로라가 더해져도 1.2 까지" % from)
+
+
+func test_weapon_halo() -> void:
+	var path := "res://art/weapons/dawn_saber.png"
+	var first := WeaponHalo.of(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D, Vector2(0.2, 0.7), 0.26)
+	var kept := WeaponHalo._made.size()
+	var loaded := load(path) as Texture2D
+	WeaponHalo.of(loaded, Vector2(0.2, 0.7), 0.26)
+	var again := WeaponHalo.of(loaded, Vector2(0.2, 0.7), 0.26)
+	check(first != null and again == WeaponHalo.of(load(path) as Texture2D, Vector2(0.2, 0.7), 0.26) and WeaponHalo._made.size() <= kept + 1,
+			"무기 번짐: 같은 무기는 한 번만 만들고, 그림을 다시 읽어도 쌓이지 않는다")
+
+
+## 셰이더의 값 이름이 포함 파일의 식 안 변수와 겹치면, 식이 그 값을 읽어 빛이 꺼진다
+func test_light_names() -> void:
+	var shared := FileAccess.get_file_as_string("res://game/entities/aura_light.gdshaderinc")
+	var clash: Array[String] = []
+	for path: String in ["res://game/entities/aura_light.gdshader", "res://game/ui/aura_light_2d.gdshader", "res://game/ui/lair_stage.gdshader", "res://game/ui/aura_orb.gdshader"]:
+		for found: RegExMatch in RegEx.create_from_string("uniform \\w+ (\\w+)").search_all(FileAccess.get_file_as_string(path)):
+			if RegEx.create_from_string("(float|vec\\d|int|sampler2D) " + found.get_string(1) + "\\b").search(shared) != null:
+				clash.append(path.get_file() + ":" + found.get_string(1))
+	check(shared != "" and clash.is_empty(), "빛 셰이더: 값 이름이 함께 쓰는 식의 변수와 겹치지 않음 %s" % str(clash))
+
+
+func test_dragon_purse() -> void:
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	Profile.data["wallet"]["claws"] = 0
+	Profile.data["wallet"]["scales"] = 0
+	var story: Dictionary = (Profile.data["story"] as Dictionary).duplicate(true)
+	Profile.data["story"]["stars"] = {}
+	var purse := DragonPurse.new()
+	add_child(purse)
+	var hidden := not purse.visible
+	Profile.data["wallet"]["scales"] = 128
+	Profile.currency_changed.emit("scales", 128)
+	check(hidden and purse.visible and purse.accessibility_name.contains("128"), "재화 판: 잿불룡이 잠겨 있고 하나도 없으면 숨고, 하나라도 생기면 보인다 (%s)" % purse.accessibility_name)
+	purse.queue_free()
+	var loot := RaidLoot.new(true)
+	add_child(loot)
+	loot.expect()
+	var slots := loot.get_child_count()
+	loot.tell({ "claws": 1, "scales": 1, "gems": 10, "reward": 500 })
+	var three := loot.get_child_count()
+	loot.tell({ "reward": 500 })
+	check(slots == 3 and three == 3 and not loot.visible, "보상 칸: 기다리는 동안 빈 자리 셋, 받으면 셋, 오늘 몫을 다 받았으면 숨는다")
+	loot.queue_free()
+	Profile.data["wallet"] = wallet
+	Profile.data["story"] = story

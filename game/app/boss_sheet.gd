@@ -20,6 +20,7 @@ var edit_buttons := {}
 var reward: Label
 ## 이길 때마다 받는 발톱 · 비늘 · 보석 (오늘 남은 번수가 있을 때)
 var loot: RaidLoot
+var purse: DragonPurse
 var best: Label
 var details: Label
 var _items := {}
@@ -209,6 +210,11 @@ func _records() -> PanelContainer:
 	row.add_child(reward)
 	loot = RaidLoot.new()
 	row.add_child(loot)
+	purse = DragonPurse.new(DragonPurse.Look.FLAT)
+	purse.disabled = true
+	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	purse.position = Vector2(8, 8)
+	board.add_child(purse)
 	var second := HBoxContainer.new()
 	second.alignment = BoxContainer.ALIGNMENT_CENTER
 	second.add_theme_constant_override("separation", 10)

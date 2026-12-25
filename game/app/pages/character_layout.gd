@@ -57,8 +57,8 @@ static func seat(page: CharacterPage) -> void:
 	var level := page._level
 	if page.wide:
 		var winged := page.shelf.wings != null and page.shelf.wings.visible
-		AuraButton.seat(page.shelf.aura, true, ZOOM + 8.0 + (WING + 8.0 if winged else 0.0))
-		var aside := ZOOM + 14.0 + (WING + 8.0) * (2.0 if winged else 1.0)
+		AuraButton.seat(page.shelf, true, ZOOM + 8.0 + (WING + 8.0 if winged else 0.0))
+		var aside := ZOOM + 14.0 + (WING + 8.0 if winged else 0.0) + AuraButton.room(page.shelf)
 		Spread.headline(page.shelf, page._crest, page._grade, level, page._detail_bio, aside)
 		return
 	level.texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
@@ -163,7 +163,7 @@ static func _show_wings(page: CharacterPage) -> void:
 	if page.wide:
 		seat(page)
 	else:
-		AuraButton.seat(page.shelf.aura, false, 182.0 if page.shelf.wings.visible else 100.0)
+		AuraButton.seat(page.shelf, false, 182.0 if page.shelf.wings.visible else 100.0)
 
 
 ## 책 위의 작은 단추 [날개] · [원화 보기]: 고른 탭과 같은 남색 물감

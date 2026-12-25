@@ -75,6 +75,7 @@
 		"wings": { "_comment": "용사 등의 빛 날개 (game/progression/hero_wings.gd, 종류는 data/source/wings.csv): size = 크기 배율, tilt = 바깥쪽으로 눕힌 각도(도). 날개가 나는 자리는 data/config/wing_seats.json (tools/wing_marks.tscn 에서 선을 긋는다). 그 바탕이 되는 목 자리는 용사 그림에서 스스로 재고, 재기 어려운 그림만 적는다: neck = 목 높이(프레임 px), shift = 용사/동작 그림에서 등이 가운데보다 오른쪽으로 치우친 px", "size": 1.0, "tilt": 13, "neck": { "mage": 352 }, "shift": { "swordsman/idle_up": 48 } } },
 	"equip": { "_comment": "용사 무기 착용 (docs/DESIGN_HERO_EQUIP.md). layer_gap: 몸·무기 층 사이 거리(월드), max_length: 손에 든 무기 길이 상한(몸 높이 배수), rarity_glow: 등급별 무기 빛 세기, glow_pulse: 빛 맥동 속도, trail_sec: 휘두르기 궤적이 사라지는 시간, swing_sec: 온몸으로 베는 용사의 칼자국이 사라지는 시간, stomp_reach: 앞발을 구르는 자리까지(월드), trail_alpha: 궤적 진하기, shot_sec: 로비 착용 샷 길이, muzzle_drop_sec: 무기 끝에서 나간 탄이 제 높이로 내려오는 시간",
 		"layer_gap": 0.02, "max_length": 0.9, "rarity_glow": { "common": 0.0, "rare": 0.3, "epic": 0.55, "legend": 0.8 }, "glow_pulse": 2.2,
+		"enhance_glow": { "_comment": "무기에서 번져 나오는 빛 (AuraLook.power): 강화 from 부터 least 세기로 시작해 full 에서 1. 무기 오로라가 있으면 적어도 aura_least + 단계마다 aura_step", "from": 5, "full": 15, "least": 0.2, "aura_least": 0.35, "aura_step": 0.08 },
 		"trail_sec": 0.14, "swing_sec": 0.2, "stomp_reach": 0.4, "trail_alpha": 0.75, "shot_sec": 1.1, "muzzle_drop_sec": 0.18 },
 	"placement": { "_comment": "타워 자유 배치: footprint = 미리보기 판 한 변, min_gap = 타워끼리 최소 거리, *_margin = 길·물·광장·맵 가장자리에서 띄울 여유",
 		"footprint": 1.6, "min_gap": 2.2, "road_margin": 0.6, "water_margin": 0.5, "plaza_margin": 1.0, "bounds_margin": 1.5 },

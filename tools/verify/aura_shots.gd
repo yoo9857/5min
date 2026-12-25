@@ -11,6 +11,8 @@ var _dir := "res://evidence/aura_shots/"
 var _screen := SubViewport.new()
 var _hero := "bellkeeper"
 var _lang := "ko"
+var _weapon := ""
+var _quick := false
 var _shape := "tall"
 
 
@@ -29,6 +31,9 @@ func _run() -> void:
 			_hero = arg
 		if arg.begins_with("lang="):
 			_lang = arg.trim_prefix("lang=")
+		_quick = _quick or arg == "quick"
+		if arg.begins_with("weapon="):
+			_weapon = arg.trim_prefix("weapon=")
 	_shape = "wide" if "wide" in args else "tall"
 	Backend.use_mode(Backend.MODE_LOCAL)
 	Profile.open("user://verify_aura_%d.json" % OS.get_process_id())
@@ -37,6 +42,9 @@ func _run() -> void:
 	Profile.set_setting("language", _lang)
 	Profile.gain("character", _hero)
 	Profile.select_class(_hero)
+	if _weapon != "":
+		Profile.gain("weapon", _weapon)
+		Profile.equip_weapon(_hero, _weapon)
 	_screen.size = Vector2i(2276, 1280) if _shape == "wide" else Vector2i(720, 1280)
 	_screen.own_world_3d = true
 	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -61,14 +69,15 @@ func _snap(file: String) -> void:
 
 func _wear(step: int) -> void:
 	var weapon := Profile.worn_weapon(_hero)
+	Profile.data["enhance"]["levels"] = { "character": {}, "weapon": { weapon if weapon != "" else GameDB.starter_weapon(_hero): [0, 7, 11, 15][step] } }
 	Profile.data["enhance"]["aura"] = { "character": { _hero: step }, "weapon": { weapon if weapon != "" else GameDB.starter_weapon(_hero): step } }
 
 
 func _battle() -> void:
-	_screen.size = Vector2i(1280, 720) if _shape == "wide" else Vector2i(720, 1280)
-	var cell := Vector2i(300, 300)
+	_screen.size = (Vector2i(1280, 720) if _shape == "wide" else Vector2i(720, 1280)) * (2 if _quick else 1)
+	var cell := Vector2i(300, 300) * (2 if _quick else 1)
 	var sheet := Image.create_empty(cell.x * 6, cell.y * STAGES.size(), false, Image.FORMAT_RGB8)
-	for row: int in STAGES.size():
+	for row: int in (1 if _quick else STAGES.size()):
 		for step: int in range(1, Aura.max_step() + 1):
 			_wear(step)
 			var battle := (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
@@ -112,6 +121,10 @@ func _lobby() -> void:
 	sheet.rows["character"].button.pressed.emit()
 	await _wait(0.25)
 	_snap("3_raise")
+	await _wait(0.45)
+	_snap("3_scales")
+	await _wait(0.75)
+	_snap("3_bloom")
 	await _wait(1.0)
 	_snap("4_one")
 	for step: int in [2, 3]:
@@ -120,13 +133,22 @@ func _lobby() -> void:
 		_snap("5_look%d" % step)
 	sheet.hide()
 	Profile.set_enhance_level("character", _hero, 11)
-	Profile.set_enhance_level("weapon", GameDB.starter_weapon(_hero), 14)
+	Profile.set_enhance_level("weapon", Profile.worn_weapon(_hero), 14)
 	page.view(_hero)
 	await _wait(0.4)
 	_snap("6_claws")
 	lobby.select_tab("weapon", false)
 	await _wait(0.9)
 	_snap("7_weapon")
+	for level: int in [5, 9, 15]:
+		Profile.set_enhance_level("weapon", Profile.worn_weapon(_hero), level)
+		lobby._weapon_page._shine()
+		await _wait(0.5)
+		_snap("7_weapon_%d" % level)
+	lobby._weapon_page.art_view.bloom()
+	await _wait(0.3)
+	_snap("7_weapon_bloom")
+	Profile.set_enhance_level("weapon", Profile.worn_weapon(_hero), 14)
 	lobby._weapon_page.loadout.enhance_button.pressed.emit()
 	await _wait(0.5)
 	_snap("8_short")

@@ -110,6 +110,7 @@ static func _on_dev_reload(paths: PackedStringArray) -> void:
 		if p.begins_with("res://art/sprites/") or p.begins_with("res://art/weapons/"):
 			SpriteVisual.clear_cache()
 			HeroLook.clear_cache()
+			WeaponHalo.clear_cache()
 		if p.begins_with("res://art/parts/"):
 			TowerArt.clear_cache()
 		if p.begins_with("res://art/ui/"):

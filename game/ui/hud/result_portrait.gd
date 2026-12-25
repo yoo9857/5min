@@ -112,4 +112,6 @@ func _draw_sheen(area: Rect2) -> void:
 		var strip := PackedVector2Array([Vector2(x + lean - half, area.position.y), Vector2(x + lean + half, area.position.y),
 				Vector2(x + half, area.end.y), Vector2(x - half, area.end.y)])
 		for piece: PackedVector2Array in Geometry2D.intersect_polygons(strip, screen):
+			if Geometry2D.triangulate_polygon(piece).is_empty():
+				continue
 			_over.draw_colored_polygon(piece, Color(SHEEN, SHEEN.a * 0.25 * sin(_sheen * PI)))

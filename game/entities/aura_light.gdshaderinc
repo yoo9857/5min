@@ -1,107 +1,114 @@
-// 오로라 (Aura): 전투(3D)와 로비(2D)가 같은 식을 쓴다. 길이의 단위 = 용사의 키, q = 발밑이 (0, 0) · 위가 +y
-uniform float grade = 1.0; // 단계 1 ~ 3: 빛 자락이 늘고 높아지며 색이 더해진다
+// 오로라 (Aura) · 무기 빛: 전투(3D)와 로비(2D)가 같은 식을 쓴다. 길이의 단위 = 용사의 키.
+// 용사 = 스스로 빛나는 등불: 몸 둘레의 잔불 · 떠오르는 불티 (aura_fire) + 땅에 번지는 불빛 (aura_pool)
+// 이 파일을 쓰는 셰이더의 값 이름은 아래 식 안의 변수 이름과 겹치지 않게 한다 (겹치면 식이 그 값을 읽는다) → 무기 쪽은 blade_ 로 시작
+// 무기 = 날에서 번져 나와 위로 흩어지는 빛 (aura_blade). 번짐은 미리 흐려 둔 그림(WeaponHalo)에서 읽어 결이 남지 않는다
+uniform float grade = 1.0; // 용사의 단계 1 ~ 3
 uniform float clock = 0.0;
-uniform float flare = 0.0; // 공격 · 스킬의 순간
+uniform float flare = 0.0; // 공격 · 스킬 · 오르는 순간
 uniform float show = 1.0;
 uniform float gain = 1.0; // 전투는 화면 빛 번짐이 더해지므로 로비보다 낮춘다
 uniform float lean = 0.0; // 달릴 때 뒤로 눕는 만큼
-
-const vec3 AURA_TEAL = vec3(0.16, 1.00, 0.68);
-const vec3 AURA_SKY = vec3(0.20, 0.58, 1.00);
-const vec3 AURA_VIOLET = vec3(0.70, 0.30, 1.00);
-const vec3 AURA_ROSE = vec3(1.00, 0.38, 0.66);
-const vec3 AURA_GOLD = vec3(1.00, 0.80, 0.32);
 
 float aura_rand(float n) {
 	return fract(sin(n * 12.9898 + 4.137) * 43758.5453);
 }
 
-// 아래(0)에서 위(1)로 물드는 색
-vec3 aura_hue(float h) {
-	vec3 one = mix(AURA_TEAL, AURA_SKY, h);
-	vec3 two = mix(mix(AURA_TEAL, AURA_SKY, smoothstep(0.0, 0.5, h)), AURA_VIOLET, smoothstep(0.4, 0.9, h));
-	vec3 three = mix(mix(mix(AURA_GOLD, AURA_TEAL, smoothstep(0.02, 0.28, h)), AURA_VIOLET, smoothstep(0.34, 0.68, h)), AURA_ROSE, smoothstep(0.72, 1.0, h));
-	return grade < 1.5 ? one : grade < 2.5 ? two : three;
+// 칸마다의 난수. sin 을 쓰면 그래픽 칩의 반올림이 칸마다 달라 이음매가 보인다
+float aura_cell(vec2 slot) {
+	vec3 p = fract(vec3(slot.xyx) * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
 }
 
-// 천천히 떠오르는 빛 알갱이. scale = 칸 수
-float aura_motes(vec2 q, float scale, float rate) {
-	vec2 p = q * scale - vec2(0.0, clock * rate);
+float aura_mist(vec2 p) {
 	vec2 slot = floor(p);
-	float seed = aura_rand(slot.x * 7.0 + slot.y * 31.0);
-	vec2 at = vec2(0.25 + 0.5 * aura_rand(seed * 91.0), 0.25 + 0.5 * aura_rand(seed * 37.0));
-	float far = length(p - slot - at);
-	return step(0.66, seed) * (exp(-far * far * 420.0) * 0.9 + exp(-far * far * 46.0) * 0.26) * (0.6 + 0.4 * sin(clock * 3.0 + seed * 40.0));
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(aura_cell(slot), aura_cell(slot + vec2(1.0, 0.0)), f.x), mix(aura_cell(slot + vec2(0.0, 1.0)), aura_cell(slot + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// 용사 뒤에 선 빛의 장막 + 발밑의 고리 (곱해 둔 투명도)
-vec4 aura_veil(vec2 q) {
-	float rise = 0.74 + 0.19 * grade + 0.16 * flare;
-	float spread = 0.29 + 0.045 * grade;
-	int count = 3 + 2 * int(grade + 0.5);
-	float y = max(q.y, 0.0) / rise;
-	vec3 sum = vec3(0.0);
-	float body = 0.0;
-	for (int i = 0; i < 9; i++) {
+// 불의 색: 0 = 스러지는 끝, 1 = 심지. 단계 = 불씨 · 황금 불꽃 · 용의 불
+vec3 aura_heat(float h) {
+	vec3 edge = grade < 1.5 ? vec3(0.62, 0.17, 0.04) : grade < 2.5 ? vec3(0.80, 0.32, 0.05) : vec3(0.88, 0.20, 0.07);
+	vec3 body = grade < 1.5 ? vec3(1.00, 0.50, 0.16) : grade < 2.5 ? vec3(1.00, 0.68, 0.22) : vec3(1.00, 0.46, 0.14);
+	vec3 core = grade < 1.5 ? vec3(1.00, 0.84, 0.54) : grade < 2.5 ? vec3(1.00, 0.95, 0.70) : vec3(1.00, 0.93, 0.74);
+	return mix(mix(edge, body, smoothstep(0.0, 0.5, h)), core, smoothstep(0.5, 1.0, h));
+}
+
+// 촛불처럼 고르지 않게 흔들리는 밝기
+float aura_flicker() {
+	return 0.86 + 0.10 * aura_mist(vec2(clock * 3.1, 3.0)) + 0.08 * aura_mist(vec2(clock * 8.7, 9.0));
+}
+
+// 땅에 번지는 불빛. p = 발밑에서 잰 거리 (reach = 빛이 닿는 끝)
+vec4 aura_pool(vec2 p, float reach) {
+	float far = length(p) / (reach * (0.95 + 0.10 * aura_mist(p * 1.7 + vec2(clock * 0.5, -clock * 0.37))));
+	float fall = pow(max(0.0, 1.0 - far), 1.7) / (1.0 + 2.2 * far * far);
+	float dance = 0.80 + 0.20 * aura_mist(p * 3.2 - vec2(clock * 0.9, clock * 0.6));
+	float power = fall * dance * aura_flicker() * gain * show * (0.44 + 0.07 * grade) * (1.0 + 0.8 * flare);
+	return vec4(aura_heat(min(0.18 + fall * 0.42, 0.55)) * power, 0.0);
+}
+
+// 몸 둘레의 잔불과 불티. q = 발밑이 (0, 0) · 위가 +y
+vec4 aura_fire(vec2 q) {
+	float y = max(q.y, 0.0);
+	float x = q.x - lean * y * y;
+	vec2 heart = vec2(x / (0.40 + 0.05 * grade), (q.y - 0.42) / (0.56 + 0.05 * grade));
+	float halo = exp(-dot(heart, heart) * 2.1) * (0.30 + 0.05 * grade);
+	// 몸선을 타고 오르는 얇은 불길: 가까울수록 짙고, 올라가며 찢긴다
+	float tongue = aura_mist(vec2(x * 8.0 + 0.6 * sin(y * 7.0 - clock * 2.0), y * 4.2 - clock * 2.3)) * 0.62 + aura_mist(vec2(x * 17.0, y * 9.0 - clock * 3.9)) * 0.38;
+	float far = length(vec2(x / (0.33 + 0.02 * grade), (q.y - 0.40) / (0.56 + 0.07 * grade)));
+	float lick = smoothstep(0.30, 1.05, tongue + 0.62 - far * 0.72) * (1.0 - smoothstep(0.75, 1.35, far));
+	lick *= (0.14 + 0.10 * grade) * (0.45 + 0.85 * aura_mist(vec2(x * 11.0 + tongue, y * 2.8 - clock * 1.9)));
+	float heat = clamp(halo * 0.9 + lick * 0.9, 0.0, 0.72);
+	vec3 sum = aura_heat(heat) * (halo * aura_flicker() + lick);
+	// 불티: 저마다 다른 때에 떠올라 흔들리며 식는다
+	int count = 4 + 5 * int(grade + 0.5);
+	for (int i = 0; i < 19; i++) {
 		if (i >= count) {
 			break;
 		}
-		float own = aura_rand(float(i));
-		float middle = mix(-spread, spread, (float(i) + 0.5) / float(count)) * (1.0 + 0.30 * y);
-		float sway = sin(q.y * 4.2 - clock * (0.8 + own * 0.5) + own * 6.28) * 0.045 * (0.4 + y * 1.4) + sin(q.y * 9.0 - clock * 1.7 + own * 20.0) * 0.014;
-		float x = q.x - middle - sway - lean * y * y;
-		float d = x / (mix(0.040, 0.070, own) * (1.0 - 0.35 * y));
-		// 장막의 접힌 쪽은 또렷하고 반대쪽은 번진다
-		float fold = exp(-d * d * (d > 0.0 ? 1.7 : 0.42));
-		float top = 0.80 + 0.20 * sin(clock * (0.5 + own * 0.6) + own * 17.0);
-		float reach = smoothstep(-0.02, 0.10, q.y) * (1.0 - smoothstep(top * 0.30, top, y));
-		float threads = 0.70 + 0.30 * sin(x * 118.0 + own * 40.0 + sin(q.y * 6.0 - clock) * 1.5);
-		float lit = fold * reach * threads * (0.50 + 0.50 * own);
-		sum += aura_hue(clamp(y * 0.95 + (own - 0.5) * 0.22, 0.0, 1.0)) * lit;
-		body += lit;
+		float own = aura_rand(float(i) + 0.5);
+		float life = fract(clock * (0.26 + 0.20 * own) + own * 7.0);
+		vec2 at = vec2((aura_rand(float(i) * 3.1) - 0.5) * 0.82 + 0.055 * sin(clock * (1.6 + own) + own * 30.0) - lean * 1.1 * life, -0.02 + life * (0.72 + 0.44 * own));
+		float gap = length(q - at);
+		float glow = exp(-gap * gap * 5000.0) * 1.5 + exp(-gap * gap * 700.0) * 0.26;
+		sum += aura_heat(1.0 - life * 0.8) * glow * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.55, 1.0, life)) * (0.65 + 0.35 * sin(clock * 11.0 + own * 50.0));
 	}
-	float ground = length(q / vec2(0.36 + 0.03 * grade, 0.088));
-	// 땅에 번진 빛: 가운데는 옅고, 도는 물결 같은 가는 고리
-	float round_at = atan(q.y / 0.088, q.x / 0.4);
-	float flow = 0.62 + 0.38 * sin(round_at * 3.0 - clock * 1.6) * sin(round_at * 5.0 + clock * 0.9);
-	float ring = exp(-pow((ground - 0.96) * (ground > 0.96 ? 5.0 : 8.0), 2.0)) * (0.10 + 0.11 * grade) * flow + exp(-ground * ground * 2.2) * (0.05 + 0.05 * grade);
-	sum += aura_hue(0.05) * ring;
-	float motes = grade < 1.5 ? 0.0 : aura_motes(q, 8.0, 0.9) + (grade < 2.5 ? 0.0 : aura_motes(q + vec2(0.31, 0.0), 6.0, 1.5));
-	float room = (1.0 - smoothstep(0.24, 0.62, abs(q.x))) * smoothstep(0.02, 0.2, q.y) * (1.0 - smoothstep(0.55, 1.0, y));
-	sum += mix(aura_hue(clamp(y, 0.0, 1.0)), vec3(1.0), 0.35) * motes * room;
-	float edge = 1.0 - smoothstep(0.56, 0.74, abs(q.x));
-	float power = gain * show * edge * (0.78 + 0.10 * grade) * (1.0 + 0.55 * flare);
-	// 밝은 잔디 · 눈 위에서도 색이 보이게 뒤를 조금 어둡힌다
-	return vec4(sum * power, min(body * 0.42 + ring * 0.25, 0.55) * show * edge);
+	float edge = (1.0 - smoothstep(0.56, 0.74, abs(q.x))) * (1.0 - smoothstep(1.16, 1.42, q.y)) * smoothstep(-0.19, -0.03, q.y);
+	float power = gain * show * edge * (1.0 + 0.85 * flare);
+	return vec4(sum * power, min(halo * 0.30 + lick * 0.25, 0.4) * show * edge);
 }
 
-float aura_ink(sampler2D sheet, vec4 cell, vec2 at) {
-	vec2 inside = step(vec2(0.0), at) * step(at, vec2(1.0));
-	return texture(sheet, cell.xy + at * cell.zw).a * inside.x * inside.y;
-}
-
-// 무기를 감싼 빛. at = 무기 그림 안의 자리 (0 ~ 1, 밖은 넘친다), per = 용사 키 1 이 그림에서 얼마인가
-vec4 aura_edge(sampler2D sheet, vec4 cell, vec2 at, vec2 per) {
-	float ink = aura_ink(sheet, cell, at);
-	float near = 0.0;
-	float wide = 0.0;
-	float reach = 0.016 + 0.006 * grade + 0.008 * flare;
-	vec2 q = at / per;
-	for (int i = 0; i < 8; i++) {
-		float way = float(i) * 0.7853982 + 0.3;
-		vec2 dir = vec2(cos(way), sin(way)) * per;
-		near += aura_ink(sheet, cell, at + dir * reach * 0.55);
-		wide += aura_ink(sheet, cell, at + dir * reach * (1.45 + 0.35 * sin(q.x * 34.0 + q.y * 27.0 - clock * 3.4)));
+// 무기의 빛. at = 흐린 그림 안의 자리 (0 ~ 1), q = 무기 위의 자리 (용사 키), up = 무기에서 본 하늘 쪽, ink = 무기 그림의 진하기
+// blur = (가까운 · 중간 · 넓은 번짐), power = 강화의 세기 0 ~ 1, ember = 무기 오로라 단계
+vec4 aura_blade(sampler2D halo, vec2 at, vec2 q, vec2 scale, vec2 up, float ink, vec3 tone, float power, float ember) {
+	tone = pow(tone, vec3(1.7)); // 옅은 색은 더해지면 희게 뜬다 → 제 색을 짙게
+	float drift = aura_mist(q * 9.0 - up * clock * 0.55);
+	float curl = aura_mist(q * 21.0 - up * clock * 1.25 + 7.0);
+	vec2 warp = (vec2(drift, curl) - 0.5) * (0.030 + 0.045 * power);
+	vec3 still = texture(halo, at + warp * 0.35 * scale).rgb;
+	// 위로 흘러 흩어지는 빛: 아래쪽 번짐을 끌어 올려 읽는다
+	float low = texture(halo, at + (warp * 1.5 - up * 0.045) * scale).g;
+	float high = texture(halo, at + (warp * 2.6 - up * 0.105) * scale).b;
+	float wisp = low * smoothstep(0.15, 1.0, drift * 0.6 + curl * 0.4) * 0.95 + high * smoothstep(0.20, 1.05, drift) * 0.95;
+	float breath = 0.90 + 0.10 * sin(clock * 2.1);
+	float body = (still.r * 0.16 + still.g * 0.44 + still.b * 0.74) * breath;
+	float outside = 1.0 - ink * 0.62;
+	float light = (body * outside + wisp * (0.35 + 0.65 * power)) * (0.30 + 0.78 * power);
+	// 날을 타고 천천히 지나가는 윤
+	float slide = fract(clock * 0.17) * 2.4 - 0.7;
+	float sheen = exp(-pow((q.x + q.y) - slide, 2.0) * 90.0) * ink * (0.25 + 0.55 * power);
+	vec3 hue = mix(tone, vec3(1.0), clamp(still.r * 0.30 * power, 0.0, 0.5));
+	vec3 sum = hue * light + mix(tone, vec3(1.0), 0.6) * (sheen * 0.8 + ink * 0.05 * power * breath);
+	if (ember > 0.5) {
+		// 무기 오로라: 넓은 번짐 안에서 불티가 난다
+		vec2 p = q * 13.0 - up * clock * 1.5;
+		vec2 slot = floor(p);
+		float seed = aura_rand(slot.x * 7.0 + slot.y * 31.0);
+		float gap = length(p - slot - vec2(0.25 + 0.5 * aura_rand(seed * 91.0), 0.25 + 0.5 * aura_rand(seed * 37.0)));
+		sum += mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.95, 0.8), seed) * step(0.72 - 0.10 * ember, seed) * (exp(-gap * gap * 300.0) + exp(-gap * gap * 38.0) * 0.24) * smoothstep(0.02, 0.16, still.b + high) * (0.6 + 0.4 * sin(clock * 9.0 + seed * 40.0)) * 1.2;
+		sum += vec3(1.0, 0.45, 0.14) * (still.b * 0.20 + wisp * 0.24) * ember * 0.5;
 	}
-	near *= 0.125;
-	wide *= 0.125;
-	float flow = 0.5 + 0.5 * sin((q.x - q.y) * 9.0 - clock * 1.5);
-	float wave = 0.72 + 0.28 * sin((q.x + q.y) * 21.0 - clock * 3.1);
-	float halo = (near * 0.95 + wide * 0.75) * (1.0 - ink * 0.86);
-	vec3 hue = aura_hue(flow);
-	vec3 sum = hue * halo * wave * (0.72 + 0.20 * grade) + mix(hue, vec3(1.0), 0.6) * near * (1.0 - ink) * 0.35;
-	if (grade > 1.5) {
-		sum += mix(hue, vec3(1.0), 0.35) * aura_motes(q, 15.0, 1.6) * smoothstep(0.02, 0.2, wide) * (grade - 1.0) * 0.8;
-	}
-	return vec4(sum * gain * show * (1.0 + 0.6 * flare), halo * 0.38 * show);
+	return vec4(sum * gain * show * (1.0 + 0.7 * flare), min(still.g * 0.30 + wisp * 0.12, 0.4) * power * show);
 }

@@ -6,6 +6,7 @@ signal class_selected(class_id: String)
 signal summon_requested
 signal wings_requested
 signal aura_requested(cls: String, weapon: String)
+signal raid_requested
 signal notice_requested(text: String)
 
 const Artwork := preload("res://game/app/pages/collection_art.gd")

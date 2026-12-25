@@ -116,7 +116,7 @@ func _film_results() -> void:
 	var raid := {"mode":"boss","outcome":"victory","phase":3,"circle_ratio":.74,"survived_sec":213.0,"echoes":7,"attempts":9,"boss_hp":0.}
 	_end(true,"",raid,{})
 	await _wait(1.2)
-	_battle._hud.raid_receipt({"ok":true,"reward":1400,"new_record":true})
+	_battle._hud.raid_receipt({"ok":true,"reward":1400,"new_record":true,"claws":1,"scales":1,"gems":10})
 	await _wait(2.)
 
 
@@ -183,8 +183,9 @@ func _scenarios() -> void:
 	_end(true,"",raid,{})
 	await _shot("11_raid_pending",.28)
 	var pending := hud.modal.frame.get_global_rect()
-	hud.raid_receipt({"ok":true,"reward":1400,"new_record":true})
-	await _shot("12_raid_win",.72)
+	hud.raid_receipt({"ok":true,"reward":1400,"new_record":true,"claws":1,"scales":1,"gems":10})
+	await _shot("12_raid_landing",.42)
+	await _shot("12_raid_win",1.3)
 	_expect(pending.is_equal_approx(hud.modal.frame.get_global_rect()),"receipt moved frame")
 	hud.raid_receipt({"ok":true,"reward":0})
 	raid.outcome = "timeout"

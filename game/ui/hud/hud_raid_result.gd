@@ -21,6 +21,7 @@ var _receipt: Dictionary = {}
 var _victory := false
 var _payment: Label
 var _loot: RaidLoot
+var _all_got: Label
 var _record: Label
 var _coin: Control
 
@@ -55,6 +56,9 @@ func show(victory: bool, summary: Dictionary, hero := "") -> void:
 	var pay := Plate.board("total", Vector2(56, 12))
 	pay.add_child(_payment_panel())
 	sides[1].add_child(pay)
+	_loot = null
+	if victory:
+		sides[1].add_child(_loot_row())
 	var again := Plate.key(T.t("boss.result.retry"), true, "retry")
 	again.add_theme_font_size_override("font_size", 32)
 	again.pressed.connect(_modal.restart_requested.emit)
@@ -113,20 +117,40 @@ func _payment_panel() -> VBoxContainer:
 	row.add_child(_coin)
 	_payment = _line("", 25, GOLD)
 	row.add_child(_payment)
-	_loot = RaidLoot.new()
-	row.add_child(_loot)
 	return group
+
+
+## 재료 칸: 이기면 처음부터 자리를 잡아 두어, 영수증이 늦게 와도 창이 움직이지 않는다
+func _loot_row() -> Control:
+	var row := CenterContainer.new()
+	row.custom_minimum_size.y = RaidLoot.BIG.y
+	_loot = RaidLoot.new(true)
+	row.add_child(_loot)
+	_all_got = _line(T.t("boss.result.loot_done", [int(GameDB.bal("boss.clears_per_day", 0))]), 20, UiTheme.TEXT_DIM)
+	_all_got.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(_all_got)
+	return row
+
+
+## 영수증이 오기 전에는 빈 자리, 오면 하나씩 내려앉는다. 오늘 몫을 다 받았으면 그렇다고 적는다
+func _show_loot(confirmed: bool) -> void:
+	if not is_instance_valid(_loot):
+		return
+	if not confirmed:
+		_loot.expect()
+		_all_got.hide()
+		return
+	var waiting := _loot.waiting or not _loot.visible
+	_loot.tell(_receipt)
+	_all_got.visible = not _loot.visible
+	if waiting and _loot.visible:
+		_loot.land()
 
 
 func _show_payment() -> void:
 	var confirmed := bool(_receipt.get("ok", false))
 	var reward := maxi(0, int(_receipt.get("reward", 0))) if confirmed else 0
-	var newly_looted := not _loot.visible
-	_loot.tell(_receipt if confirmed else {})
-	_payment.visible = reward > 0 or not _loot.visible
-	if _loot.visible and newly_looted:
-		for icon: Control in _loot.icons():
-			Art.glint(icon, 30.0)
+	_show_loot(confirmed)
 	_record.visible = confirmed and _victory and bool(_receipt.get("new_record", false))
 	var newly_paid := reward > 0 and (_payment.text.is_empty() or not _coin.visible)
 	_coin.visible = reward > 0
