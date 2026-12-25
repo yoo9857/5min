@@ -1,9 +1,12 @@
 ## 화면 전환 때만 로비 탭과 보조 화면을 차례로 준비한다. 로비 단독 실행은 같은 순서로 한 번에 구성한다.
 extends RefCounted
 
+const Pouch := preload("res://game/app/lobby_pouch.gd")
+
 var staged := false
 var news: NewsSheet
 var guide: LobbyGuide
+var pouch: Pouch
 var _cursor := 0
 
 
@@ -22,6 +25,11 @@ func advance(host: Lobby) -> bool:
 	match index-Lobby.TABS.size():
 		0:
 			host._build_top_bar()
+			pouch = Pouch.new(host._top_row, host._wallet_buttons["coin"], host._wallet_buttons["gem"])
+			pouch.source_requested.connect(func(from: String) -> void:
+				if from == Materials.RAID:
+					host._boss.open())
+			host.add_child(pouch)
 			host._build_nav()
 			host._shop_page.mount_review(host,host._safe)
 		1:
@@ -42,9 +50,9 @@ func advance(host: Lobby) -> bool:
 	return false
 
 
-## 「새 소식」 · 「수련원 공책」 창이 열려 있었으면 닫는다 (뒤로 가기)
+## 「새 소식」 · 「수련원 공책」 창이나 재화 주머니가 열려 있었으면 닫는다 (뒤로 가기)
 func close_news() -> bool:
-	return (guide != null and guide.close_book()) or (news != null and news.close())
+	return (pouch != null and pouch.shut()) or (guide != null and guide.close_book()) or (news != null and news.close())
 
 
 func pages(host: Lobby) -> void:

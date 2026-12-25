@@ -246,6 +246,82 @@ func test_aura_spreads() -> void:
 	check(Profile.currency_changed.get_connections().size() == ears, "오로라 단추: 로비를 닫으면 지갑을 듣던 연결도 모두 사라진다 (%d → %d)" % [ears, Profile.currency_changed.get_connections().size()])
 
 
+## 상단의 재화 서랍: 붉은 보석 아래에서 펼쳐지고, 용사 · 무기 탭에는 재화 판이 없다
+func test_pouch() -> void:
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	Profile.data["wallet"]["claws"] = 3
+	Profile.data["wallet"]["scales"] = 12345
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var pouch := lobby.entry.pouch
+	var gem: Control = lobby._wallet_buttons["gem"]
+	var tab := pouch.handle.get_global_rect()
+	var bar := lobby._top_row.get_global_rect()
+	check(pouch.handle.visible and not pouch.opened and tab.position.x >= gem.get_global_rect().end.x and bar.grow(1.0).encloses(tab) and tab.size.y >= 44.0, "재화 서랍: 접힌 상자는 보석 칸 옆, 상단 막대 안에 들어 있어 아래 화면을 가리지 않는다 %s" % str(tab))
+	lobby.select_tab("weapon")
+	await get_tree().process_frame
+	pouch.handle.pressed.emit()
+	await pass_time(0.5)
+	var room := get_viewport().get_visible_rect()
+	var fits := true
+	for key: String in pouch.chips:
+		var chip := pouch.chips[key]
+		var line := chip.get_child(0) as HBoxContainer
+		fits = fits and room.encloses(chip.get_global_rect()) and line.size.x <= chip.size.x - 40.0 and BattlePage.text_need(line.get_child(1) as Label, false) <= (line.get_child(1) as Control).size.x + 1.0 and chip.accessibility_name.ends_with(str(Profile.currency(key)))
+	check(pouch.opened and pouch.chips.keys() == Materials.all().map(func(item: Dictionary) -> String: return str(item["id"])) and fits, "재화 서랍: 펼치면 재화마다 칩이 있고 화면 안에 들어간다")
+	var plate := Rect2((lobby._wallet_buttons["coin"] as Control).global_position, Vector2(pouch.Top.PLATE_WIDTH, pouch.Top.PLATE.y))
+	var sheet := pouch._fold.get_global_rect()
+	check(absf(sheet.position.x - plate.position.x) < 1.0 and is_equal_approx(sheet.size.x, plate.size.x) and absf(sheet.position.y - plate.end.y) < 6.0 and tab.end.x <= plate.end.x + 1.0, "재화 서랍: 펼친 판은 위 판과 폭이 같고 바로 이어진다 %s %s" % [str(sheet), str(plate)])
+	lobby.go_back()
+	check(not pouch.opened and lobby._tab == "weapon", "재화 서랍: 뒤로 가기는 주머니부터 접는다")
+	pouch.open()
+	(pouch.chips["claws"] as Button).pressed.emit()
+	check(not pouch.opened and lobby._boss.visible, "재화 서랍: 칩을 누르면 얻는 곳(잿불룡 창)이 열린다")
+	lobby.queue_free()
+	await get_tree().process_frame
+	Profile.data["wallet"] = wallet
+
+
+## 재화가 일곱으로 늘어도: 손잡이는 그대로이고, 칩이 겹치지 않고 화면 안에 다 내려온다. 아직 모르는 재화는 보이지 않는다
+func test_pouch_grows() -> void:
+	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
+	var lang: Variant = Profile.setting("language")
+	var rules := GameDB.balance["pouch"] as Dictionary
+	var kept: Array = rules["items"]
+	var many := kept.duplicate(true)
+	for i: int in 6:
+		var more := (kept[i % kept.size()] as Dictionary).duplicate(true)
+		more["id"] = "later_%d" % i
+		more["from"] = ""
+		many.append(more)
+		Profile.data["wallet"][more["id"]] = i * 1000
+	Profile.data["wallet"]["claws"] = 3
+	Profile.data["wallet"]["scales"] = 1
+	rules["items"] = many
+	for code: String in GameDB.locales():
+		Profile.set_setting("language", code)
+		var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+		add_child(lobby)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var pouch := lobby.entry.pouch
+		var closed := pouch.handle.size
+		pouch.handle.pressed.emit()
+		await pass_time(0.5)
+		var row := pouch.shown()
+		var neat := row.size() == 7 and not pouch.chips["later_0"].visible
+		for i: int in row.size():
+			neat = neat and pouch._fold.get_global_rect().encloses(row[i].get_global_rect()) and get_viewport().get_visible_rect().encloses(row[i].get_global_rect()) and (i == 0 or is_equal_approx(row[i].position.y - row[i - 1].position.y, pouch.STEP))
+		check(neat and closed.is_equal_approx(pouch.handle.size) and get_viewport().get_visible_rect().encloses(pouch.handle.get_global_rect()), "재화 서랍: 재화가 일곱이어도 %s 에서 가지런히 다 내려온다 (%d)" % [code, row.size()])
+		lobby.queue_free()
+		await get_tree().process_frame
+	rules["items"] = kept
+	Profile.data["wallet"] = wallet
+	Profile.set_setting("language", lang)
+
+
 func test_press_sounds() -> void:
 	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
 	lobby.enter({})
@@ -330,17 +406,23 @@ func test_texts_and_settings() -> void:
 			and lobby._progress_label.text == Lobby.badge_text(), "언어: 영어 로비의 출전 단추 '%s', 상단 진행 '%s'" % [lobby._battle_page.start_button.text, lobby._progress_label.text])
 	var chips_fit := true
 	var worst := ""
+	var cells := [lobby._wallet_buttons["coin"], lobby._wallet_buttons["gem"]]
+	for cell: Control in cells:
+		cell.custom_minimum_size.x = Lobby.Top.share(true)
+	lobby.entry.pouch.handle.show()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	for amount: int in [0, 9999, 61600, 999900, 12345678, 999999999]:
 		var text := Lobby._short_number(amount)
 		for row: HBoxContainer in lobby._chip_rows:
 			var number: Label = row.get_child(1)
 			number.text = text
 			var need := number.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, number.get_theme_font_size("font_size")).x
-			var room := row.size.x - (row.get_child(0) as Control).size.x - (row.get_child(2) as Control).size.x - 8.0
-			if need > room or row.size.x > (row.get_parent() as Control).size.x - Lobby.Top.CHIP_PAD_X * 2.0 + 0.5:
+			var room := number.size.x
+			if need > room or not (row.get_parent() as Control).get_global_rect().encloses(row.get_global_rect()):
 				chips_fit = false
 				worst = "%s (필요 %.0f / 자리 %.0f)" % [text, need, room]
-	check(chips_fit and lobby._chip_rows.size() == 2, "상단 재화 칩: 0 ~ 10억까지 숫자 · 아이콘 · + 가 테두리 안쪽에 들어감 %s" % worst)
+	check(chips_fit and lobby._chip_rows.size() == 2, "상단 재화 판: 상자 칸이 있어도 0 ~ 10억까지 숫자가 제 칸에 들어감 %s" % worst)
 	lobby.queue_free()
 	Profile.set_setting("language", "")
 	check(Profile.language() in codes, "언어: 안 골랐으면 기기 언어(지원할 때) 또는 영어")

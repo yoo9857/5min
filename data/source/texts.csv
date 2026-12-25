@@ -12,6 +12,7 @@ nav.battle,전투,Battle,バトル,战斗,하단 탭
 nav.weapon,무기,Weapons,武器,武器,하단 탭
 nav.gacha,상점,Shop,ショップ,商店,하단 탭
 lobby.leave_again,한 번 더 누르면 게임을 끝내요,Press again to quit the game,もう一度押すとゲームを終了します,再按一次退出游戏,로비 첫 화면에서 뒤로 가기 · Esc 를 한 번 눌렀을 때
+top.pouch,재화 주머니,Materials pouch,素材ポーチ,材料袋,상단 금테 판의 보물 상자 (소리로 읽는 글)
 top.settings,설정,Settings,設定,设置,상단 단추
 settings.title,설정,Settings,設定,设置,설정 창 제목
 settings.game,게임 설정,Game,ゲーム,游戏设置,설정 탭

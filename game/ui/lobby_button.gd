@@ -1,7 +1,7 @@
 ## 로비 상단과 용사 도감의 공통 금속 테두리. 눌러도 입력 영역은 고정한다.
 extends Button
 
-enum Face { PROFILE, COIN, GEM, SETTINGS, ENHANCE, DEPLOY, ACTIVE, LOCKED, SUMMON, COMMUNITY }
+enum Face { PROFILE, COIN, GEM, SETTINGS, ENHANCE, DEPLOY, ACTIVE, LOCKED, SUMMON, COMMUNITY, MATERIAL, BLESS }
 
 const Album := preload("res://game/app/pages/collection_album.gd")
 const GLOW := preload("res://art/gacha/spark_dot.png")
@@ -9,17 +9,20 @@ const STAR := preload("res://art/gacha/spark_star.png")
 const EDGE := Color("130e20")
 const LIGHT := Color("ffefb1")
 const GOLD := Color("f0b450")
+## 재화 칸의 빛
+const PURSES := { Face.COIN: Color("ffbf33"), Face.GEM: Color("ff5a51") }
 const PALETTE := {
 	Face.ENHANCE: [Color("227aba"), Color("16377a")],
 	Face.DEPLOY: [Color("ffdb65"), Color("df7714")],
 	Face.ACTIVE: [Color("20636a"), Color("103144")],
 	Face.LOCKED: [Color("424862"), Color("24263e")],
 	Face.SUMMON: [Color("ffdb65"), Color("df7714")],
+	Face.BLESS: [Color("54469f"), Color("1c1450")],
 }
 
 ## 책 위(가로 도감)의 글자색. 붉은 물감은 하나뿐 — 고르는 단추
 const PRINT := {
-	Face.ENHANCE: Color("fff3d6"), Face.DEPLOY: Color("fff3d6"), Face.SUMMON: Color("fff3d6"),
+	Face.ENHANCE: Color("fff3d6"), Face.DEPLOY: Color("fff3d6"), Face.SUMMON: Color("fff3d6"), Face.BLESS: Color("fff0c4"),
 	Face.ACTIVE: Color("4a2c17"), Face.LOCKED: Color("8b6238"),
 }
 
@@ -49,6 +52,9 @@ var paper := false:
 		_layout()
 		queue_redraw()
 var vip_badge: Control
+## 서랍의 재화 줄(Face.MATERIAL)의 빛 · 얻는 곳이 있으면 (+)
+var halo := GOLD
+var more := true
 var _face := Face.PROFILE
 var _caption: Label
 var _symbol: TextureRect
@@ -105,7 +111,7 @@ func _tint_caption() -> void:
 func _print(down: bool, hover: bool) -> void:
 	var plate := Rect2(0, 1.0 if down else 0.0, size.x, size.y)
 	var resting := _face == Face.ACTIVE or _face == Face.LOCKED
-	Album.bar(self, Album.SEPIA if resting else Album.NAVY if _face == Face.ENHANCE else Album.CRIMSON, plate, down and not resting, hover and not resting)
+	Album.bar(self, Album.SEPIA if resting else Album.NAVY if _face == Face.ENHANCE or _face == Face.BLESS else Album.CRIMSON, plate, down and not resting, hover and not resting)
 
 
 func _mark() -> void:
@@ -154,7 +160,7 @@ func _draw() -> void:
 	if _face == Face.PROFILE:
 		_profile(down, hover)
 		return
-	if _face == Face.COIN or _face == Face.GEM:
+	if PURSES.has(_face) or _face == Face.MATERIAL:
 		_currency(down, hover)
 		return
 	if _face == Face.SETTINGS or _face == Face.COMMUNITY:
@@ -211,33 +217,42 @@ func _profile(down: bool, hover: bool) -> void:
 	draw_texture_rect(STAR, Rect2(size.x - 55, -4, 27, 20), false, LIGHT)
 
 
+## 재화 칸 (금테는 lobby_top 의 판이 그린다): 그림 뒤의 빛 · 칸막이 · 지나가는 반짝임. 서랍의 줄은 (+) 까지
 func _currency(down: bool, hover: bool) -> void:
-	var gold := _face == Face.COIN
-	var tone := Color("ffbf33") if gold else Color("ff5a51")
-	var r := Rect2(16, 10, size.x - 17, size.y - 22)
-	var inner := Color("42243b") if not gold else Color("493728")
-	_band(Rect2(r.position + Vector2.DOWN * 2, r.size), 12, EDGE, Color("090a16"))
-	_band(r, 12, Color("ffdd97") if hover else Color("ce9655"), Color("805339"))
-	_band(r.grow(-1.7), 11, Color("070c1c"), inner)
-	_band(r.grow(-3.5), 10, Color("0a0d19") if down else Color("101831"), inner.lerp(Color("172541"), 0.72))
-	draw_line(Vector2(34, r.end.y - 1.5), Vector2(r.end.x - 14, r.end.y - 1.5), Color("fada9569"), 1, true)
-	draw_texture_rect(GLOW, Rect2(-9, 1, 67, size.y), false, Color(tone, 0.56))
-	var at := Vector2(size.x - 23, r.get_center().y)
-	draw_line(at + Vector2(-21, -12), at + Vector2(-21, 12), Color("c7a47766"), 1.0)
-	draw_circle(at, 15.7, EDGE, true, -1, true)
-	draw_circle(at, 14.4, Color("fbd47b"), true, -1, true)
-	draw_circle(at, 13.2, Color("773c18"), true, -1, true)
-	draw_circle(at - Vector2(0, 1), 12, Color("ffc249") if not down else Color("dc882c"), true, -1, true)
-	draw_arc(at - Vector2(0, 1), 11, -PI * 0.93, -PI * 0.07, 18, LIGHT, 1.2, true)
-	for axis: Vector2 in [Vector2.DOWN, Vector2.RIGHT]:
-		draw_line(at - axis * 7, at + axis * 7, Color("fff2ac"), 4.5, true)
-	for axis: Vector2 in [Vector2.DOWN, Vector2.RIGHT]:
-		draw_line(at + Vector2.UP - axis * 7, at + Vector2.UP + axis * 7, Color("58230d"), 4, true)
+	var own: Color = PURSES.get(_face, halo)
+	var line := _face == Face.MATERIAL
+	var tall := size.y if line else 56.0
+	if hover or down:
+		draw_texture_rect(GLOW, Rect2(-size.x * 0.1, -tall * 0.2, size.x * 1.2, tall * 1.4), false, Color(own, 0.34 if down else 0.22))
+	draw_texture_rect(GLOW, Rect2(-12, tall * 0.5 - 38, 92, 76), false, Color(own, 0.50))
+	if line and more:
+		plus(self, Vector2(size.x - 24, tall * 0.5), down, 0.92)
+	elif _face == Face.GEM:
+		thread(self, Vector2(-2, 11), Vector2(-2, tall - 11))
 	if _phase < 1.0:
-		var point := Vector2(lerpf(38, size.x - 42, _phase), r.position.y + 1)
+		var point := Vector2(lerpf(20, size.x - 16, _phase), tall * 0.5 - 20)
 		var shine := sin(_phase * PI)
-		draw_texture_rect(GLOW, Rect2(point - Vector2(46, 10), Vector2(92, 20)), false, Color(tone, shine))
+		draw_texture_rect(GLOW, Rect2(point - Vector2(60, 26), Vector2(120, 92)), false, Color(own, shine * 0.8))
 		draw_texture_rect(STAR, Rect2(point - Vector2(22, 22), Vector2(44, 44)), false, Color(Color.WHITE, shine))
+
+
+## 양 끝이 스러지는 금실 (칸막이 · 줄 사이)
+static func thread(c: Control, from: Vector2, to: Vector2) -> void:
+	var clear := Color(GOLD, 0.0)
+	c.draw_polyline_colors(PackedVector2Array([from, from.lerp(to, 0.5), to]), PackedColorArray([clear, Color(GOLD, 0.62), clear]), 1.4, true)
+
+
+## 더 얻는 자리의 금빛 동그라미와 (+). k = 크기
+static func plus(c: Control, at: Vector2, down: bool, k: float) -> void:
+	c.draw_set_transform(at, 0.0, Vector2.ONE * k)
+	c.draw_circle(Vector2.ZERO, 15.7, EDGE, true, -1, true)
+	c.draw_circle(Vector2.ZERO, 14.4, Color("fbd47b"), true, -1, true)
+	c.draw_circle(Vector2.ZERO, 13.2, Color("773c18"), true, -1, true)
+	c.draw_circle(Vector2.UP, 12, Color("ffc249") if not down else Color("dc882c"), true, -1, true)
+	c.draw_arc(Vector2.UP, 11, -PI * 0.93, -PI * 0.07, 18, LIGHT, 1.2, true)
+	for axis: Vector2 in [Vector2.DOWN, Vector2.RIGHT]:
+		c.draw_line(Vector2.UP - axis * 7, Vector2.UP + axis * 7, Color("58230d"), 4.4, true)
+	c.draw_set_transform(Vector2.ZERO)
 
 
 func flash() -> void:
