@@ -984,6 +984,8 @@ mail.today,오늘까지,Today,今日まで,今天到期,오늘 사라지는 우�
 mail.keep,기한 없음,No expiry,期限なし,永久有效,사라지지 않는 우편 (남은 날 자리에)
 mail.early.title,얼리 억세스 특전,Early Access Gift,アーリーアクセス特典,抢先体验特典,얼리 억세스 특전 우편 제목
 mail.early.body,일찍 함께해 주셔서 고마워요! 날개는 캐릭터 화면에서 달고 뗄 수 있어요.,Thank you for joining us early! Put the wings on or take them off from the Heroes screen.,早くから遊んでくれてありがとう！翼はキャラ画面で付け外しできます。,感谢您抢先加入！翅膀可在角色界面装上或取下。,얼리 억세스 특전 우편 본문
+mail.aura.title,무기 오로라 재료를 돌려드려요,Weapon aura materials returned,武器オーラの素材をお返しします,返还武器光环材料,무기 오로라를 없앤 뒤의 우편 제목
+mail.aura.body,무기 오로라가 모든 용사가 함께 받는 타격 축복으로 바뀌었어요. 쓰신 재료를 모두 돌려드려요.,Weapon auras are now one Strike Blessing shared by every hero. Everything you spent is returned.,武器オーラは、すべての勇者が受けられる打撃の祝福に変わりました。使った素材をすべてお返しします。,武器光环已改为所有勇者共享的打击祝福。已消耗的材料全部返还。,무기 오로라를 없앤 뒤의 우편 본문
 wings.title,날개,Wings,翼,翅膀,날개 창 제목 · 캐릭터 탭의 날개 단추
 wings.limited,%s · 얼리 억세스 한정,%s · Early Access Exclusive,%s · アーリーアクセス限定,%s · 抢先体验限定,날개 창 이름표 (%s = 날개 이름)
 wings.note,모든 용사가 함께 달아요. 능력치는 달라지지 않아요.,Every hero wears them. They do not change any stats.,すべての勇者に付きます。能力値は変わりません。,所有勇者共同佩戴，不影响属性。,날개 창 설명
@@ -1657,9 +1659,21 @@ item.scale,용의 비늘,Dragon scale,竜の鱗,龙鳞,잿불룡을 이기면 �
 item.held,보유 %d,Own %d,所持 %d,持有 %d,받은 재화 칸 아래: 이제 가진 수
 enhance.short_claws,용의 발톱 %d개 부족 · 잿불룡에게서,Need %d more dragon claws (Ember Dragon),竜の爪があと%d個必要 (残火竜から),还需%d个龙爪（来自余烬龙）,+11 부터의 강화에 모자란 용의 발톱
 boss.ready.left,재료 오늘 %d/%d번 남음,Materials left today %d/%d,素材 本日あと%d/%d回,今日材料剩余%d/%d次,이길 때마다 받는 발톱 · 비늘 · 보석: 남은 번수 / 하루 번수
+radiance.title,신의 축복,Divine Blessing,神の祝福,神之祝福,용사가 받는 빛(몸 오로라 · 타격 축복 · 날개)을 모은 창 제목 · 용사와 무기 탭의 큰 단추
+radiance.character,몸 오로라,Body aura,体のオーラ,身体光环,신의 축복 칸 이름 (짧게)
+radiance.strike,타격 축복,Strike Blessing,打撃の祝福,打击祝福,신의 축복 칸 이름 (짧게)
+radiance.wings,날개,Wings,翼,翅膀,신의 축복 칸 이름 (짧게)
+radiance.on,달았음,On,装着中,已佩戴,날개 칸의 상태 (소리로 읽는 글)
+radiance.off,뗐음,Off,未装着,未佩戴,날개 칸의 상태 (소리로 읽는 글)
+radiance.total,공격력 · 체력 +%s%%,Attack · HP +%s%%,攻撃力 · HP +%s%%,攻击 · 生命 +%s%%,신의 축복 창 위쪽: 오로라가 모두 합쳐 올리는 몫
+radiance.shared,모든 용사가 함께 달아요,Shared by all heroes,すべての勇者に付きます,所有勇者共同佩戴,날개 줄의 설명
+radiance.trial,%d단계 미리보기,Preview: step %d,%d段階プレビュー,%d阶预览,신의 축복 창: 아직 오르지 않은 단계를 입어 보는 중
+radiance.wear,달기,Put on,付ける,佩戴,날개 달기 단추
+radiance.take_off,떼기,Take off,外す,取下,날개 떼기 단추
 aura.title,오로라,Aura,オーラ,光环,오로라 창 제목 · 용사와 무기 탭의 단추
 aura.hero,용사 오로라,Hero aura,勇者のオーラ,勇者光环,오로라 창 첫 줄
-aura.weapon,무기 오로라,Weapon aura,武器のオーラ,武器光环,오로라 창 둘째 줄
+aura.strike,타격 축복,Strike Blessing,打撃の祝福,打击祝福,신의 축복 창 둘째 줄: 맞은 자리에서 신성한 불꽃이 터진다
+aura.everyone,모든 용사 · 모든 무기,All heroes · All weapons,すべての勇者 · 武器,所有勇者 · 所有武器,타격 축복을 함께 받는 것 (줄의 이름 자리)
 aura.now,지금,Now,現在,当前,오로라 창 미리보기 단추: 지금 모습
 aura.step,%d단계,Step %d,%d段階,%d阶,오로라 단계 (단추 · 미리보기)
 aura.stat,공격력 · 체력,Attack · HP,攻撃力 · HP,攻击 · 生命,오로라 창: 오르는 능력치 이름 (뒤에 +1% → +2%)
@@ -1667,5 +1681,6 @@ aura.raise,%d단계 올리기,Raise to %d,%d段階へ,升至%d阶,오로라 올�
 aura.max,최고 단계,Max step,最大段階,已满阶,더 올릴 수 없을 때
 aura.locked,아직 없음,Not owned,未所持,未拥有,가지지 않은 용사 · 무기
 aura.done,오로라 %d단계!,Aura step %d!,オーラ%d段階！,光环%d阶！,한 단계 오른 순간
+aura.done_strike,타격 축복 %d단계!,Strike Blessing step %d!,打撃の祝福%d段階！,打击祝福%d阶！,타격 축복이 한 단계 오른 순간
 aura.short_scales,용의 비늘 %d개 부족,Need %d more dragon scales,竜の鱗があと%d個必要,还需%d个龙鳞,비늘이 모자랄 때
 aura.raid,잿불룡 도전  ·  오늘 %d번 남음,Fight the Ember Dragon  ·  %d left today,残火竜に挑む  ·  本日あと%d回,挑战余烬龙  ·  今日剩余%d次,오로라 창 아래 단추: 비늘을 얻으러 간다 (%d = 오늘 재료를 받을 수 있는 남은 번수)

@@ -92,6 +92,14 @@ boss_reveal={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+hero_lamp={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+hero_lamp_hue={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 hero_reveal_shape={
 "type": "vec4",
 "value": Vector4(0.32, 0.12, 0.72, 0.35)

@@ -34,7 +34,9 @@ class Tile extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_age = LAND * 4.0
-		set_process(false)
+
+	func _ready() -> void:
+		set_process(_age < LAND * 4.0)
 
 	## wait 초 뒤에 내려앉는다
 	func land(wait: float) -> void:

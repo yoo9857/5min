@@ -33,7 +33,7 @@ var _glow := Color.WHITE
 var _t := 0.0
 var _equip_t := -1.0
 var _entrance := 1.0
-## 무기에서 번져 나오는 빛 (강화 단계 · 무기 오로라) 과 그 위의 무기
+## 무기에서 번져 나오는 빛 (강화 단계) 과 그 위의 무기
 var _light := MeshInstance2D.new()
 var _front := Control.new()
 var _whole := Vector2.ONE
@@ -62,11 +62,11 @@ func _sync() -> void:
 	set_process(is_visible_in_tree())
 
 
-## glow = 전시대의 등급 빛, tone · power · ember = 무기에서 번져 나오는 빛의 색 · 세기 (AuraLook.power) 와 무기 오로라 단계
-func show_weapon(tex: Texture2D, glow: Color, tone := Color.WHITE, power := 0.0, ember := 0) -> void:
+## glow = 전시대의 등급 빛, tone · power = 무기에서 번져 나오는 빛의 색 · 세기 (AuraLook.power)
+func show_weapon(tex: Texture2D, glow: Color, tone := Color.WHITE, power := 0.0) -> void:
 	if power > 0.0 and (tex != _tex or power != _power or _light.material == null):
 		_whole = tex.get_size() * REACH / maxf(tex.get_width(), tex.get_height())
-		_light.material = AuraLook.blade(LIGHT, tex, _whole, tone, power, ember)
+		_light.material = AuraLook.blade(LIGHT, tex, _whole, tone, power)
 		(_light.material as ShaderMaterial).set_shader_parameter("cover", 1.0 if standing else 0.0)
 	_power = power
 	_light.visible = power > 0.0
@@ -76,6 +76,26 @@ func show_weapon(tex: Texture2D, glow: Color, tone := Color.WHITE, power := 0.0,
 	_tex = tex
 	_glow = glow.lightened(0.22)
 	queue_redraw()
+
+
+## 무기가 지금 놓인 자리 (전역) 와 기울기. 강화 의식(enhance_rite)이 여기서 무기를 집어 간다
+func seat() -> Rect2:
+	if _tex == null:
+		return Rect2()
+	var pose := _pose()
+	var pic: Vector2 = pose[2]
+	return Rect2(global_position + (pose[0] as Vector2) - pic * 0.5, pic)
+
+
+func tilt() -> float:
+	return float(_pose()[1])
+
+
+## 의식이 도는 동안 전시대를 비운다
+func lend(out: bool) -> void:
+	_front.visible = not out
+	_light.visible = not out and _power > 0.0
+	_entrance = 1.0
 
 
 func texture() -> Texture2D:
@@ -88,8 +108,7 @@ func play_equip() -> void:
 
 ## 강화에 성공한 순간: 빛이 크게 번졌다가 가라앉는다
 func bloom() -> void:
-	_flare = 1.1
-	_equip_t = 0.0
+	_flare = 1.6
 
 
 func _process(delta: float) -> void:
@@ -127,6 +146,16 @@ func _draw() -> void:
 		draw_texture_rect(STAR if i % 4 == 0 else GLOW, Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2), false, Color(glow, sin(phase * PI)))
 
 
+## 지금의 [자리, 기울기, 그림 크기] (이 노드 안)
+func _pose() -> Array:
+	var floor_y := size.y * ground if standing else minf(size.y * 0.81, size.y - 98)
+	var pop := sin(PI * maxf(_equip_t, 0) / EQUIP_SEC)
+	var start := pow(1.0 - _entrance, 3)
+	var fit := minf((size.x * 1.1 if standing else size.x - 49) / _tex.get_width(), (floor_y - 48) * (0.86 if standing else 1.0) / _tex.get_height())
+	return [Vector2(size.x * (0.5 if standing else 0.48), (floor_y + 46) * 0.5 + sin(_t * 2.15) * 5 + 10 * start),
+			(UPRIGHT if standing else 0.0) + sin(_t * 1.3) * 0.027 - 0.08 * start, _tex.get_size() * fit * (1.0 + 0.095 * pop - 0.13 * start)]
+
+
 ## 무기와 그 둘레의 빛
 func _draw_weapon() -> void:
 	if size.x < 2.0 or size.y < 2.0 or _tex == null:
@@ -135,12 +164,10 @@ func _draw_weapon() -> void:
 	var center := Vector2(size.x * (0.5 if standing else 0.48), (floor_y + 46) * 0.5)
 	var span := minf(size.x, size.y) * 0.94
 	var pop := sin(PI * maxf(_equip_t, 0) / EQUIP_SEC)
-	var start := pow(1.0 - _entrance, 3)
-	var fit := minf((size.x * 1.1 if standing else size.x - 49) / _tex.get_width(), (floor_y - 48) * (0.86 if standing else 1.0) / _tex.get_height())
-	var tilt := UPRIGHT if standing else 0.0
-	var pic := _tex.get_size() * fit * (1.0 + 0.095 * pop - 0.13 * start)
-	var place := center + Vector2(0, sin(_t * 2.15) * 5 + 10 * start)
-	var turn := tilt + sin(_t * 1.3) * 0.027 - 0.08 * start
+	var pose := _pose()
+	var place: Vector2 = pose[0]
+	var turn: float = pose[1]
+	var pic: Vector2 = pose[2]
 	_shine(place, turn, pic)
 	_front.draw_set_transform(place, turn)
 	if _power <= 0.0 or standing:

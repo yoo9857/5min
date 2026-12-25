@@ -37,7 +37,7 @@ static func attach(hero: HeroPreview) -> WingLight2D:
 	for skin: Node2D in [hero._body, hero._head]:
 		var lit := Sprite2D.new()
 		lit.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		wings._kisses[skin] = WingKiss.new(skin, lit, id, KISS, 1.0)
+		wings._kisses[skin] = WingKiss.new(skin, lit, WingKiss.hues(id)[0], WingKiss.hues(id)[1], KISS, 1.0)
 	wings.scale = Vector2.ONE * hero._content_h / HeroWings.TALL
 	wings._depth = HeroWings.shoulder_depth(hero.class_id, hero.look["rig"], hero._body.sprite_frames, hero._frame_size)
 	wings.motion.unfold(HeroWings.direction(String(hero._body.animation), hero._flip))

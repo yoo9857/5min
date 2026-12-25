@@ -9,6 +9,8 @@ const TRAIL := preload("res://game/entities/hero_trail.gdshader")
 const OVER := 0.34
 ## 칼이 멈춘 뒤 앞쪽 끝이 뾰족하게 닫히는 길이 (지나온 길의 몫)
 const CLOSE := 0.55
+## 강화한 무기의 긴 궤적은 칼끝 쪽도 처음부터 이만큼 오므린다 (길이의 몫)
+const HORN := 0.52
 ## 꼬리가 뾰족하게 시작해 다 벌어지기까지 (지나온 길의 몫)
 const OPEN := 0.62
 
@@ -68,12 +70,12 @@ static func arc(rig: HeroRig, index: int) -> Array[Array]:
 
 
 ## 칼끝 쪽이 밝고 손 쪽으로 사라지는 띠
-static func draw(mesh: ImmediateMesh, points: Array[Dictionary], life: float, hue: Color, alpha: float) -> void:
+static func draw(mesh: ImmediateMesh, points: Array[Dictionary], life: float, hue: Color, alpha: float, blaze := 0.0) -> void:
 	var walked := PackedFloat32Array([0.0])
 	for i: int in range(1, points.size()):
 		walked.append(walked[i - 1] + (points[i]["a"] as Vector3).distance_to(points[i - 1]["a"]))
 	var total: float = walked[-1]
-	var shut := total * CLOSE * clampf(float(points[-1]["age"]) / life, 0.0, 1.0)
+	var shut := total * maxf(CLOSE * clampf(float(points[-1]["age"]) / life, 0.0, 1.0), HORN * blaze)
 	var light := hue.srgb_to_linear()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	mesh.surface_set_color(Color(light.r, light.g, light.b, alpha))
@@ -87,7 +89,7 @@ static func draw(mesh: ImmediateMesh, points: Array[Dictionary], life: float, hu
 			full = minf(full, (total - walked[i]) / shut)
 		mesh.surface_set_uv2(Vector2(walked[i], full))
 		mesh.surface_set_uv(Vector2(age, 1.0))
-		mesh.surface_add_vertex(tip + (tip - hand) * OVER)
+		mesh.surface_add_vertex(tip + (tip - hand) * (OVER + 0.30 * blaze))
 		mesh.surface_set_uv(Vector2(age, 0.0))
 		mesh.surface_add_vertex(hand)
 	mesh.surface_end()

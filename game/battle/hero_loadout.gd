@@ -12,7 +12,7 @@ static func stats(class_id: String, weapon_id: String) -> Dictionary:
 	mods.append_array(HeroSkills.level_mods("character", Profile.enhance_level("character", class_id)))
 	mods.append_array(HeroSkills.level_mods("weapon", Profile.enhance_level("weapon", weapon_id), Enhance.rarity("weapon", weapon_id)))
 	mods.append_array(Aura.mods("character", class_id))
-	mods.append_array(Aura.mods("weapon", weapon_id))
+	mods.append_array(Aura.mods(Aura.STRIKE, Aura.SHARED))
 	mods.append_array(HeroSkills.passive_set(skills_of(class_id, weapon_id)))
 	return HeroWeapons.combine(out, mods)
 

@@ -7,6 +7,8 @@ var _spell_force := 0.0
 var _rim_strength := 0.0
 var _hurt_time := 1.0
 var _push := Vector3.ZERO
+## 무기 강화의 세기 (AuraLook.power): 휘두른 빛이 넓고 짙어진다
+var blaze := 0.0
 
 
 func tint() -> Color:

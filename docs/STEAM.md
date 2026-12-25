@@ -21,7 +21,7 @@
 
 - 세이브마다 한 번, 사라지지 않는 우편으로 간다 (`game/app/early_gift.gd`, 내용 `balance.json early_access.mail`). 이미 하던 세이브도 다음에 켤 때 받는다.
 - **얼리 억세스가 끝나는 업데이트에서 `early_access.on` 을 `false` 로** 바꾼다 → 그 뒤에 시작한 사람에게는 가지 않고, 이미 받은 사람의 날개는 그대로다.
-- 날개는 캐릭터 탭의 날개 단추 → 「날개」 창에서 달고 뗀다. 만드는 법은 docs/DESIGN_HERO_EQUIP.md 12장.
+- 날개는 용사 · 무기 탭의 [신의 축복] 단추 → 「신의 축복」 창의 날개 칸에서 달고 뗀다 (처음 받는 순간의 연출만 `WingSheet`). 만드는 법은 docs/DESIGN_HERO_EQUIP.md 12장.
 
 ## 2. 체험판 만들기
 

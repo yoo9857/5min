@@ -432,6 +432,26 @@ func test_wing_seats() -> void:
 	check(narrow > 0.9 and lowest > -0.1, "날개: 돌아설 때 작아지지 않고 앞모습 쪽으로 돈다 (접힘 %.2f)" % narrow)
 
 
+## 날개: 어느 방향에서 어느 방향으로 바로 돌아서도 1초 안에 그쪽을 보고, 앞뒤가 맞는다 (정면 → 뒤에서 제자리를 맴돌아 날개가 몸 앞쪽에 나던 버그)
+func test_wing_turns() -> void:
+	var ways: Array[Vector2] = [Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0), Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1)]
+	var stuck := PackedStringArray()
+	for fps: int in [30, 60, 120]:
+		for from: Vector2 in ways:
+			for to: Vector2 in ways:
+				var motion := HeroWings.Motion.new(str(GameDB.wings.keys()[0]), WingLight2D.SHADER)
+				motion.unfold(from.normalized())
+				var dir := to.normalized()
+				for i: int in fps:
+					motion.step(1.0 / fps, dir, false, false)
+				var back := dir.y < -0.3
+				var side := absf(dir.y) <= 0.3
+				var fits := motion.over[0] == (back or (side and dir.x < 0.0)) and motion.over[1] == (back or (side and dir.x > 0.0))
+				if motion.facing.distance_to(dir) > 0.01 or not fits:
+					stuck.append("%d장 %s → %s" % [fps, from, to])
+	check(stuck.is_empty(), "날개: 여덟 방향 어디서 어디로 돌아서도 그쪽을 본다 (어긋남 %d) %s" % [stuck.size(), ", ".join(stuck.slice(0, 6))])
+
+
 ## 사람이 그은 어깨 선 (data/config/wing_seats.json): 이름이 맞고, 몸 안에 있고, 긋지 않은 방향 · 용사도 자리를 얻는다
 func test_wing_lines() -> void:
 	var heroes: Dictionary = WingSeats.data()["heroes"]

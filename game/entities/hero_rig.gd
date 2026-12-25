@@ -899,7 +899,7 @@ func _draw_trail(life: float) -> void:
 	_trail_mesh.clear_surfaces()
 	if _trail_pts.size() < 2:
 		return
-	HeroSwing.draw(_trail_mesh, _trail_pts, life, cast_fx.trail(swing_light if swing_light.a > 0.0 else _glow_color), _trail_alpha * _alpha)
+	HeroSwing.draw(_trail_mesh, _trail_pts, life, cast_fx.trail(swing_light if swing_light.a > 0.0 else _glow_color), _trail_alpha * _alpha, cast_fx.blaze)
 
 
 func _update_flash(delta: float) -> void:

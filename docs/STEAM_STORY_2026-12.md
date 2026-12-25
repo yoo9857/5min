@@ -1,7 +1,6 @@
 # 가격 · 스팀 · 이야기 (2026-12-23): 한 일과 이어서 할 일
 
-이어서 작업하는 세션은 여기부터 읽는다. 브랜치 `feature/hero-motion`, 마지막 커밋 `3de8cdb` (push 안 함, 원격보다 3개 앞).
-**`3de8cdb` 뒤의 작업은 전부 커밋하지 않은 상태다.** 작업 트리에는 다른 세션이 고치던 것도 섞여 있다 (6장).
+이어서 작업하는 세션은 여기부터 읽는다. 여기 적힌 작업은 모두 커밋되어 `main` 에 있다 (2026-12-25).
 
 ## 1. 이어서 할 일 (위에서부터)
 
@@ -12,7 +11,7 @@
 | 3 | 플레이 영상 (스팀 예고편) | **사용자가 요청함**, 시작 안 함. 넓어진 가로 화면으로 찍는다 (4장) |
 | 4 | 체험판 다시 내보내기 | 지금 `build/steam_demo/5min_demo.exe` 는 화면 거리 · 새 이야기를 넣기 **전** 것이다 |
 | 5 | 3~10장 줄거리와 새 라이벌 「지름길 상단」 승인받기 | **사용자 답 대기**. 2026-12-23 에 뼈대를 고쳤다 (3장 「이야기 다지기」). 정할 것은 [미정 사항](world/관리/미정%20사항.md) 9~12번. 승인 전에는 게임에 넣지 않는다 |
-| 6 | 커밋 | 사용자가 말할 때만. 범위는 6장 |
+| 6 | 커밋 | 끝남. 모두 `main` 에 있다 (2026-12-25) |
 | 7 | 사용자가 "몇 가지 고쳐야 한다"고 했다. 화면 거리 · 이야기 말고 더 있는지 묻기 | 물었고 답이 아직 없음 |
 
 ## 2. 정해진 것 / 안 정해진 것
@@ -83,19 +82,8 @@
 - 시험은 2026-12-23 에 영역별로 나눴다: `python tools/test.py` (docs/QUALITY.md 「시험」). 위 표의 옛 명령 대신 이것을 쓴다.
 - 「가로 → 세로: 상점 … 가 원래 자리로」가 가끔 실패하던 것은 배너의 반짝임(`shop_banner.gd` 의 `_shine`)이 스스로 자리를 옮겨서였다. 배치 문제가 아니라 검사에서 뺐다.
 
-## 6. 커밋할 때
+## 6. 서버 배포
 
-**이번 작업에서만 바뀐 새 파일**: `game/app/edition.gd` · `tests/edition_checks.gd` · `tests/tale_checks.gd` (각 `.uid`) · `tools/store/steam_assets.py` · `docs/STEAM.md` · 이 문서 · `docs/world/이야기/` 의 새 글 4개 · `docs/world/인물/지름길 상단.md` · `store/steam/`
-
-**이번 작업의 줄이 들어 있는 파일** (다른 세션의 줄이 섞였을 수 있다. `git diff` 로 덩어리마다 확인):
-- 데이터: `shop.csv` · `missions.csv` · `stages.csv` · `texts.csv` · `schema.json` · `balance.json`(섞임: ui · render) · `data/generated/*`
-- 코드: `profile.gd` · `game_db.gd` · `screen_mode.gd` · `field_entry.gd` · `local_backend.gd` · `battle_page.gd` · `stage_brief.gd` · `shop_page.gd`(섞임)
-- 테스트 · 도구: `tests/suites/*.gd` · `server/test/api.test.ts` · `server/test/admin.test.ts` · `pass_lobby_shots.gd` · `shop_layout_shots.gd`
-- 그 밖: `export_presets.cfg` · `CLAUDE.md` · `docs/LANDSCAPE_AND_STATS_2026-12.md` · `web/landing/**/rates/` · `docs/world/` 의 홈 · 4장 이후 구상 · 복선 관리표
-
-**다른 세션이 만든 아직 커밋 안 된 새 파일에 이번 작업이 한두 줄 들어간 것**: `game/app/pages/shop_layout.gd` (상점 칸 자리 · 재화 단) · `tests/wide_page_checks.gd` (탭 되돌리기 · 배너 반짝임 빼기). 이 둘은 가로 화면 작업의 다른 새 파일(`*_layout.gd`, `wide_split.gd`, `gilt_*`, `hud/*`)과 묶여 있어 따로 커밋하면 컴파일이 깨진다. 그 작업과 순서를 맞춘다.
-
-`game/app/pages/combo_fx.gd`, `tests/tmp_*`, `art/sprites/**`, 지워진 `lobby*.ogg` 와 `art/collection/trim/*.svg` 는 이번 작업이 아니다. 되돌리거나 함께 커밋하지 않는다.
 이야기 · 가격은 서버도 같은 데이터(`data/generated`)를 읽으므로, 출시 전에 서버 배포가 필요하다. 배포는 사용자가 말할 때만.
 
 ## 7. 출시까지 남은 큰 것

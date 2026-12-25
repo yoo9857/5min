@@ -63,17 +63,15 @@ func pages(host: Lobby) -> void:
 	host._character_page = CharacterPage.new()
 	host._character_page.class_selected.connect(host._select_class)
 	host._character_page.summon_requested.connect(summon.bind("character"))
-	host._character_page.wings_requested.connect(host.open_wings)
-	var aura := func(cls: String, weapon: String) -> void:
+	var aura := func(cls: String, weapon: String, slot: String) -> void:
 		var fresh := host._aura == null
 		host._aura = host._raise_sheet(host._aura, AuraSheet)
-		(host._aura as AuraSheet).present(cls, weapon)
+		(host._aura as AuraSheet).present(cls, weapon, slot)
 		if fresh:
 			(host._aura as AuraSheet).raid_requested.connect(func() -> void:
 				host._aura.hide()
 				host._boss.open())
 	host._character_page.aura_requested.connect(aura)
-	host._character_page.raid_requested.connect(func() -> void: host._boss.open())
 	Events.aura_changed.connect(host._character_page.refresh_look)
 	host._battle_page = BattlePage.new()
 	host._battle_page.start_requested.connect(host._on_start)
@@ -93,7 +91,6 @@ func pages(host: Lobby) -> void:
 	host._weapon_page.weapon_equipped.connect(host._on_weapon_equipped)
 	host._weapon_page.aura_requested.connect(aura)
 	Events.aura_changed.connect(host._weapon_page.renew)
-	host._weapon_page.raid_requested.connect(func() -> void: host._boss.open())
 	host._weapon_page.summon_requested.connect(summon.bind("weapon"))
 	host._shop_page = ShopPage.new()
 	for notice: Signal in [host._character_page.notice_requested, host._battle_page.notice_requested, host._weapon_page.notice_requested, host._shop_page.notice_requested]:

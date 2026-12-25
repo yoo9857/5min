@@ -14,14 +14,19 @@ var _shown: Texture2D
 var _flipped := false
 
 
+## 날개 id 의 두 빛 [몸통, 심지]
+static func hues(id: String) -> Array[Color]:
+	return [Color.from_string(str(GameDB.wings[id]["tone"]), Color.WHITE), Color.from_string(str(GameDB.wings[id]["core"]), Color.WHITE)]
+
+
 ## host 위에 skin (Sprite3D · Sprite2D) 을 얹는다: 자식이라 자리 · 기울기 · 보이기를 그대로 따른다. px = 그림 1 px 의 길이
-func _init(host: Node, skin: Node, id: String, shader: Shader, px: float) -> void:
+func _init(host: Node, skin: Node, tone: Color, hot: Color, shader: Shader, px: float) -> void:
 	_host = host
 	_skin = skin
 	_px = px
 	_mat.shader = shader
-	_mat.set_shader_parameter("glow", Color.from_string(str(GameDB.wings[id]["tone"]), Color.WHITE))
-	_mat.set_shader_parameter("hot", Color.from_string(str(GameDB.wings[id]["core"]), Color.WHITE))
+	_mat.set_shader_parameter("glow", tone)
+	_mat.set_shader_parameter("hot", hot)
 	skin.set("material_override" if skin is Sprite3D else "material", _mat)
 	host.add_child(skin)
 

@@ -79,6 +79,10 @@ def lint_sources():
                 report(f, n, "no-await",
                        "게임 로직의 await 금지(일시정지·씬 재시작 중 깨어나 엉뚱한 상태를 건드림). 상태 머신으로 처리하라.")
 
+            if func == "_init" and re.search(r"\bset_(physics_)?process\s*\(\s*false\s*\)", code):
+                report(f, n, "init-process",
+                       "_init 에서 끈 처리는 트리에 들어갈 때 엔진이 다시 켠다(아무도 부르지 않은 연출이 저절로 한 번 돈다) → _ready 에서 꺼라.")
+
             if re.search(r"get_node\s*\(|\$[A-Za-z\"]|get_parent\s*\(", code):
                 report(f, n, "no-node-path",
                        "경로로 노드 찾기 금지(구조가 바뀌면 조용히 깨짐). setup() 인자로 넘기거나 Events/그룹을 써라.")

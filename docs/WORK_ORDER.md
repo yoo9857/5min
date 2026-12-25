@@ -1,6 +1,6 @@
 # 작업지시서: 다음에 이어 할 일
 
-작성 2026-12-15 · 브랜치 `feature/hero-motion` (마지막 커밋 `6275d43` 다음).
+작성 2026-12-15 (커밋 `6275d43` 다음).
 이어서 작업하는 세션은 위에서부터 차례로 진행한다. 끝난 항목은 이 문서에서 지우고, 결과는 docs/PERFORMANCE.md §4 에 "전 → 후" 로 남긴다.
 배경 (원칙 · 도구 · 예산 · 측정 기록): docs/PERFORMANCE.md. HUD 조각 구조: docs/HUD_LAYOUT.md 「코드 나눔」.
 
@@ -11,7 +11,7 @@
 ## 0. 시작할 때 (10분)
 
 ```bash
-git switch feature/hero-motion && git pull
+git switch main && git pull                                   # 일을 시작할 때 feature/<하는 일> 을 딴다 (docs/QUALITY.md)
 <godot> --headless --path . --import
 python tools/lint.py                                          # 기대: 위반 4건 (1-1) + i18n 안내 한 줄 (1-3)
 bash tools/check_scripts.sh <godot>                           # 기대: 통과

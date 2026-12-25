@@ -44,7 +44,6 @@ func _init() -> void:
 	_count.visible = false
 	add_child(_count)
 	resized.connect(_place)
-	set_process(false)
 
 
 ## 그림이 없으면 false (칸은 비어 있다)

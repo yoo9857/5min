@@ -33,6 +33,9 @@ func _init() -> void:
 	var mix := ShaderMaterial.new()
 	mix.shader = preload("res://game/ui/light_mix.gdshader")
 	material = mix
+
+
+func _ready() -> void:
 	set_process(false)
 
 

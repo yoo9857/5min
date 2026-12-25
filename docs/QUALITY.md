@@ -19,10 +19,13 @@
    `##` 문서 주석은 파일 머리말과 선언 바로 위에만.
 4. **증거 없이 병합 없음.** 게임 동작이 바뀌는 PR은 `tools/verify` 증거를 첨부한다.
 
-### main 을 지키는 순서
-1. 작업 가지(`feature/…`)에 커밋하고 올린다 → GitHub 검사(server · game)가 그 가지에서 돈다.
-2. 둘 다 통과한 커밋만 `main` 으로 앞으로만 옮긴다: `git push origin feature/…:main` (강제로 덮지 않는다. 거절되면 먼저 받아서 합친다).
-3. 운영 배포는 `main` 과 같은 커밋으로 한다.
+### 가지와 main 을 지키는 순서
+늘 있는 가지는 `main` 하나다. 나머지는 일이 끝나면 없어진다.
+1. 일 하나 = 가지 하나: `main` 에서 `feature/<하는 일>` 을 따고 (예: `feature/strike-blessing`), 그 일만 담는다. 이름이 하는 일과 달라졌으면 새 가지를 딴다.
+2. 하루를 넘기기 전에 **주제마다 나눠** 커밋하고 올린다 → GitHub 검사(server · game)가 그 가지에서 돈다.
+3. 둘 다 통과한 커밋만 `main` 으로 앞으로만 옮긴다: `git push origin feature/…:main` (강제로 덮지 않는다. 거절되면 먼저 받아서 합친다).
+4. 합쳤으면 바로 지운다: `git switch main && git pull && git branch -d feature/… && git push origin --delete feature/…` (`-d` 는 합쳐지지 않은 가지를 지우지 않는다).
+5. 운영 배포는 `main` 과 같은 커밋으로 한다. 운영 서버가 아직 쓰는 가지(`release/…`)는 서버를 `main` 으로 올린 뒤에 지운다 — 지금은 `release/consent-clear-gift` 하나 (docs/UPDATES.md).
 
 ## 시험 (`python tools/test.py`)
 | 언제 | 명령 | 도는 것 |
@@ -49,6 +52,7 @@
 | pool-release | 풀링 엔티티의 queue_free |
 | no-adhoc-timer | create_timer / Timer.new 남발 (GC·끊김) |
 | no-await | 게임 로직의 await (일시정지·재시작 중 오동작) |
+| init-process | `_init` 에서 `set_process(false)` (트리에 들어갈 때 엔진이 다시 켠다 → 부르지 않은 연출이 저절로 돈다) |
 | no-node-path | get_node / $경로 / get_parent (구조 변경 시 조용히 깨짐) |
 | typed-var | 타입 없는 변수 |
 | state-transition | 전투 상태를 `_change_state()` 밖에서 대입 |

@@ -9,6 +9,12 @@ const BASE := Color("0e1932")
 const SHORT := Color("84222c")
 ## 좁은 책(스팀 덱 16:10) · 긴 영어에서는 망치 그림보다 글자가 먼저다: 이 크기로 못 들어가면 망치를 뺀다
 const READABLE := 21
+## 알약 높이 (한 줄 · 두 줄로 쌓을 때) · 알약 안 그림의 크기: 둥근 금화는 크게, 네모난 재료는 둥근 끝을 넘지 않게
+const HIGH := 42.0
+const HIGH_STACKED := 25.0
+const COPIES := 86.0
+const COIN_SHARE := 0.72
+const ITEM_SHARE := 0.58
 
 var paper := false
 var title: Label
@@ -18,8 +24,11 @@ var _coins: Panel
 ## 두 번째 재료: +10 까지는 같은 물건, +11 부터는 용의 발톱
 var _copies: Panel
 var _cards := Glyph.new()
-var _claw := IconView.create("claw", 30, Color.WHITE, false)
+var _claw := IconView.create("claw", 26, Color.WHITE, false)
+var _icons: Array[Control] = []
 var _resting := false
+## 좁은 단추: 두 값을 위아래로 쌓아 제목이 잘리지 않게 한다
+var stacked := false
 var _badge: TextureRect
 
 
@@ -37,12 +46,14 @@ func _ready() -> void:
 	ShopSkin.place(self, title, 0, 0, 0, 0)
 	_coins = _capsule()
 	var coin := IconView.create("coin", 30, Color.WHITE, false)
-	ShopSkin.place(_coins, coin, 6, -15, 36, 15, Rect2(0, 0.5, 0, 0))
+	_icons.append(coin)
+	_coins.add_child(coin)
 	cost = _amount(_coins, 37)
 	_copies = _capsule()
 	_cards.key = "copies"
-	ShopSkin.place(_copies, _cards, 5, -13, 31, 13, Rect2(0, 0.5, 0, 0))
-	ShopSkin.place(_copies, _claw, 2, -15, 32, 15, Rect2(0, 0.5, 0, 0))
+	for picture: Control in [_cards, _claw]:
+		_icons.append(picture)
+		_copies.add_child(picture)
 	dupes = _amount(_copies, 31)
 	resized.connect(_layout)
 
@@ -133,9 +144,14 @@ func _layout() -> void:
 	var right := size.x
 	var left := 0.0
 	if not _resting:
-		if _copies.visible:
-			right = _place_cost(_copies, dupes, right, 78, 21) - 3
-		right = _place_cost(_coins, cost, right, 96, 23) - 4
+		stacked = _copies.visible and size.x - 96.0 - COPIES - 7.0 < _need(READABLE)
+		if stacked:
+			_place_cost(_coins, cost, right, 96, 18, -HIGH_STACKED * 0.5 - 0.5)
+			right = _place_cost(_copies, dupes, right, 96, 18, HIGH_STACKED * 0.5 + 0.5) - 6
+		else:
+			if _copies.visible:
+				right = _place_cost(_copies, dupes, right, COPIES, 21) - 3
+			right = _place_cost(_coins, cost, right, 96, 23) - 4
 		_badge.visible = not _copies.visible and (not paper or right - 45.0 > _need(READABLE))
 		left = 45.0 if _badge.visible else 0.0
 	title.offset_left = left
@@ -147,11 +163,18 @@ func _need(px: int) -> float:
 	return title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 2.0
 
 
-func _place_cost(panel: Panel, label: Label, right: float, width: float, px: int) -> float:
-	panel.offset_left = right - width
-	panel.offset_right = right
+## 알약 하나를 놓고 왼쪽 끝을 돌려준다. down = 가운데에서 내려간 만큼 (두 줄로 쌓을 때)
+func _place_cost(panel: Panel, label: Label, right: float, width: float, px: int, down := 0.0) -> float:
+	var high := HIGH_STACKED if stacked else HIGH
+	ShopSkin.pin(panel, right - width, down - high * 0.5, right, down + high * 0.5, Rect2(0, 0.5, 0, 0))
+	for picture: Control in _icons:
+		if panel.get_children().has(picture):
+			var side := high * (COIN_SHARE if panel == _coins else ITEM_SHARE)
+			picture.custom_minimum_size = Vector2.ONE * side
+			ShopSkin.pin(picture, high * 0.5 - side * 0.5, -side * 0.5, high * 0.5 + side * 0.5, side * 0.5, Rect2(0, 0.5, 0, 0))
+			label.offset_left = high * 0.5 + side * 0.5 + 2.0
 	_fit(label, px, width - label.offset_left + label.offset_right)
-	return panel.offset_left
+	return right - width
 
 
 func _fit(label: Label, px: int, width: float) -> void:

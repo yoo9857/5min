@@ -5,6 +5,7 @@ extends RefCounted
 
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const Album := preload("res://game/app/pages/collection_album.gd")
+const Blessing := preload("res://game/app/pages/aura_button.gd")
 ## 그림의 세로 비 (2:3 전체). 덜 긴 화면에서 폭이 모자라면 이만큼까지는 옆을 조금 잘라 키운다
 const ART := 1.5
 const ART_CROP := 1.07
@@ -35,7 +36,7 @@ const RIVAL := Vector2(158.0, 186.0)
 ## 왼쪽 장에 그림 자리를 잡고 접힌 선을 정한다 → (오른쪽 장의 왼쪽 끝, 폭)
 static func leaves(shelf: Shelf) -> Vector2:
 	var page := shelf.page
-	var sheet := Vector2(PLATE.x, page.size.y - PLATE.y - PLATE_FOOT)
+	var sheet := Vector2(PLATE.x, page.size.y - PLATE.y - (Blessing.foot() if shelf.aura != null else PLATE_FOOT))
 	var most := page.size.x - Album.RIGHT - RIGHT_LEAST - Album.INNER - SPINE - PLATE.x
 	var art := Vector2(minf(sheet.y / ART * ART_CROP, most), 0)
 	art.y = minf(sheet.y, art.x * ART * ART_CROP)
@@ -47,6 +48,8 @@ static func leaves(shelf: Shelf) -> Vector2:
 	var spot := Rect2(Vector2(PLATE.x + air * 0.6, PLATE.y + (sheet.y - art.y) * 0.5), art)
 	var corner := Vector2(Album.OUTER, Album.TOP)
 	ShopSkin.pin(shelf.holder, spot.position.x - corner.x, spot.position.y - corner.y, spot.end.x - corner.x, spot.end.y - corner.y, Rect2())
+	if shelf.aura != null:
+		Blessing.seat(shelf, Rect2(spot.position - corner, spot.size))
 	shelf.album.picture = spot
 	shelf.paint.set_shader_parameter("extent", art)
 	shelf.paint.set_shader_parameter("fold_shade", 0.0 if air > 8.0 else 0.5)

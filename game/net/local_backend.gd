@@ -227,6 +227,7 @@ func set_nickname(name_text: String, done: Callable) -> void:
 
 func sync(done: Callable) -> void:
 	Profile.ensure_welcome_mail()
+	Aura.retire_weapons()
 	TesterGift.ensure(Profile.data["mail"])
 	EarlyGift.ensure(Profile.data["mail"])
 	done.call({ "error": "" })
@@ -322,6 +323,7 @@ func claim_event_login(event_id: String, done: Callable) -> void:
 
 func mail_list(done: Callable) -> void:
 	Profile.ensure_welcome_mail()
+	Aura.retire_weapons()
 	TesterGift.ensure(Profile.data["mail"])
 	EarlyGift.ensure(Profile.data["mail"])
 	done.call({ "error": "", "mails": Profile.local_mails() })

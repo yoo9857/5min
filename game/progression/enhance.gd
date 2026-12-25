@@ -36,6 +36,11 @@ static func cost(pool: String, id: String) -> int:
 	return roundi(base * pow(float(GameDB.bal("enhance.coin_growth", 1.3)), level(pool, id)))
 
 
+## 이 단계로 올라올 때 든 재료 { claws, dupes } (강화 의식이 보여 준다)
+static func spent_for(reached: int) -> Dictionary:
+	return { "claws": int((GameDB.bal("enhance.claws", {}) as Dictionary).get(str(reached), 0)), "dupes": int((GameDB.bal("enhance.dupes", {}) as Dictionary).get(str(reached), 0)) }
+
+
 ## 다음 단계로 올리는 데 드는 중복 수
 static func dupes_needed(pool: String, id: String) -> int:
 	return int((GameDB.bal("enhance.dupes", {}) as Dictionary).get(str(level(pool, id) + 1), 0))

@@ -35,6 +35,8 @@ varying vec2 grove_point;
 const float DEPTH_CUT = 0.15;
 
 #include "res://game/entities/hero_reveal.gdshaderinc"
+#include "res://game/entities/hero_lamp.gdshaderinc"
+varying flat vec4 torch_lit;
 
 // 용 투시 (보스 모드): 용 앞의 타워를 용 둘레에서만 옅게 (본 그리기의 ALPHA). boss_reveal = (용 가슴의 월드 xyz, 반지름 — 0 이면 끔)
 global uniform vec4 boss_reveal;
@@ -67,6 +69,7 @@ void vertex() {
 #endif
 	drawn = foot + vec3(offset, 0.0);
 	POSITION = PROJECTION_MATRIX * vec4(drawn, 1.0);
+	torch_lit = lamp_at(MODEL_MATRIX[3].xyz, VIEW_MATRIX);
 	veil_near = hero_veil_far(MODEL_MATRIX[3].xyz, height) ? 0.0 : 1.0;
 	veil_hero = hero_veil_view(VIEW_MATRIX);
 	boss_veil_near = boss_veil_far(MODEL_MATRIX[3].xyz, height) ? 0.0 : 1.0;
@@ -218,6 +221,11 @@ void fragment() {
 	if (boss_veil_near > 0.5) {
 		ALPHA *= hero_veil_alpha(boss_veil_d(drawn, veil_boss));
 	}
+#endif
+#ifdef PART
+	ALBEDO *= lamp_paint(torch_lit, UV);
+#else
+	ALBEDO *= lamp_paint(torch_lit, vec2(px.x / 284.0, UV.y));
 #endif
 	ALBEDO = TO_SCREEN(ALBEDO);
 }

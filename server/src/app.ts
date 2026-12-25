@@ -463,15 +463,16 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		}),
 	);
 
-	// 오로라: 용사 · 무기마다 한 단계. 항상 성공. 용의 비늘 + 코인
+	// 신의 축복: 몸 오로라(용사마다) · 타격 축복(계정에 하나) 한 단계. 항상 성공. 용의 비늘 + 코인
 	app.post("/v1/aura", (req, reply) =>
 		mutate(req, reply, "aura", async (q, who, b) => {
 			await live.checkDeals(req, q);
 			const pool = text(b, "pool");
 			const item = text(b, "item");
-			if ((pool !== "character" && pool !== "weapon") || !itemExists(data, pool, item)) throw new ApiError(400, "bad_request", "pool/item");
+			const shared = pool === aura.STRIKE && item === aura.SHARED;
+			if (!shared && (pool !== "character" || !itemExists(data, pool, item))) throw new ApiError(400, "bad_request", "pool/item");
 			const inv = await inventoryRow(q, who.playerId, pool, item);
-			if (!owns(inv.count, pool, item)) throw new ApiError(409, "locked");
+			if (!shared && !owns(inv.count, pool, item)) throw new ApiError(409, "locked");
 			if (inv.aura >= aura.maxStep(data)) throw new ApiError(409, "max");
 			const scales = aura.scales(data, inv.aura);
 			if ((await wallet(q, who.playerId)).scales < scales) throw new ApiError(409, "scales");

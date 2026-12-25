@@ -1,11 +1,11 @@
-## 오로라 창의 한 줄 (용사 또는 무기): 불빛에 비친 얼굴 · 무기 그림과 단계 불씨, 지금 효과 → 다음 효과, 값과 올리기 단추
+## 신의 축복 창의 한 줄 (몸 오로라 또는 타격 축복): 불빛에 비친 얼굴 · 황금 십자와 단계 불씨, 지금 효과 → 다음 효과, 값과 올리기 단추
 extends PanelContainer
 
 const SideSkin := preload("res://game/ui/side_skin.gd")
 const Opt := preload("res://game/ui/option_skin.gd")
 const Artwork := preload("res://game/app/pages/collection_art.gd")
 const GLOW := preload("res://art/gacha/spark_dot.png")
-const NAMES := { "character": "aura.hero", "weapon": "aura.weapon" }
+const NAMES := { "character": "aura.hero", "strike": "aura.strike" }
 const TONES: Array[Color] = [Color("ff9a45"), Color("ffcf5c"), Color("ff6a3a")]
 const BADGE := Vector2(94, 98)
 const NAME_SIZES: Array[int] = [22, 20, 18, 16, 14]
@@ -94,9 +94,9 @@ func tell(id: String, busy: bool) -> void:
 	step = Aura.step(_pool, id)
 	var why := Aura.check(_pool, id)
 	var top := why == Aura.ERR_MAX
-	_picture = Artwork.avatar(id) if _pool == "character" else HeroLook.held_texture(HeroLook.held_meta(id))
+	_picture = Radiance.emblem(_pool, id)
 	_title.text = T.t(NAMES[_pool])
-	_name.text = Gacha.item_name(_pool, id)
+	_name.text = T.t("aura.everyone") if _pool == Aura.STRIKE else Gacha.item_name(_pool, id)
 	_stat.text = T.t("aura.stat")
 	_now.text = "+%d%%" % Aura.percent(step)
 	_next.text = "+%d%%" % Aura.percent(step + 1)
@@ -155,14 +155,7 @@ func _draw_badge() -> void:
 	if step > 0:
 		_badge.draw_texture_rect(GLOW, Rect2(at - Vector2(34, 22), Vector2(68, 62)), false, Color(tone, 0.5))
 	if _picture != null:
-		if _pool == "character":
-			disc(_badge, _picture, at, 33.0)
-		else:
-			var full := _picture.get_size()
-			var k := 78.0 / full.length()
-			_badge.draw_set_transform(at, PI * 0.25, Vector2.ONE * k)
-			_badge.draw_texture(_picture, -full * 0.5)
-			_badge.draw_set_transform(Vector2.ZERO)
+		disc(_badge, _picture, at, 33.0, Color.WHITE, trim(_pool))
 	for i: int in Aura.max_step():
 		var seat := Vector2(at.x + (i - (Aura.max_step() - 1) * 0.5) * 23.0, 86.0)
 		var on := i < step
@@ -173,8 +166,14 @@ func _draw_badge() -> void:
 			_badge.draw_colored_polygon(PackedVector2Array([seat + Vector2(0, -r), seat + Vector2(r, 0), seat + Vector2(0, r), seat + Vector2(-r, 0)]), gem[1])
 
 
+## 황금 십자 그림은 금테를 두르고 있다: 칸의 금테와 겹치지 않게 안쪽만 쓴다
+static func trim(pool: String) -> float:
+	return 0.80 if pool == Aura.STRIKE else 1.0
+
+
 ## 둥글게 오려 그린 얼굴 (잘라 쓰는 그림이면 그 자리만). 창의 「지금」 메달도 같이 쓴다
-static func disc(c: Control, picture: Texture2D, at: Vector2, radius: float, tint := Color.WHITE) -> void:
+## inside = 그림의 가운데에서 쓰는 몫 (제 테두리가 있는 그림은 그 안쪽만)
+static func disc(c: Control, picture: Texture2D, at: Vector2, radius: float, tint := Color.WHITE, inside := 1.0) -> void:
 	var ring := PackedVector2Array()
 	var uv := PackedVector2Array()
 	var atlas := picture as AtlasTexture
@@ -183,5 +182,5 @@ static func disc(c: Control, picture: Texture2D, at: Vector2, radius: float, tin
 	for i: int in 48:
 		var way := Vector2.from_angle(TAU * i / 48.0)
 		ring.append(at + way * radius)
-		uv.append((region.position + region.size * (Vector2(0.5, 0.5) + way * 0.5)) / sheet.get_size())
+		uv.append((region.position + region.size * (Vector2(0.5, 0.5) + way * 0.5 * inside)) / sheet.get_size())
 	c.draw_colored_polygon(ring, tint, uv, sheet)

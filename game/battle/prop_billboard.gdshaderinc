@@ -51,6 +51,9 @@ varying flat vec3 veil_hero;
 #include "res://game/entities/hero_reveal.gdshaderinc"
 #include "res://game/battle/field_wind.gdshaderinc"
 
+#include "res://game/entities/hero_lamp.gdshaderinc"
+varying flat vec4 torch_lit;
+
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float sx = length(MODEL_MATRIX[0].xyz) * sign(MODEL_MATRIX[0].x);
@@ -93,6 +96,7 @@ void vertex() {
 	origin += normalize(INV_VIEW_MATRIX[3].xyz - origin) * pull;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sx, INV_VIEW_MATRIX[1] * sy, INV_VIEW_MATRIX[2], vec4(origin, 1.0));
 	MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+	torch_lit = lamp_at(base, VIEW_MATRIX);
 	veil_near = (can_reveal && !hero_veil_far(base, quad_size * max(abs(sx), sy))) ? 1.0 : 0.0;
 	veil_hero = hero_veil_view(VIEW_MATRIX);
 #if defined(VEIL) || defined(UNDER)
@@ -236,5 +240,6 @@ void fragment() {
 	}
 	ALBEDO = paint * tint * exposure * light_color;
 	ALBEDO = mix(ALBEDO, (frost ? vec3(0.70,0.80,0.98) : vec3(0.050,0.031,0.036)) * (0.55 + 1.3 * l) * (1.0 + 1.6 * vec3(1.0,0.45,0.15) * min(fire.z, 1.0)), 0.88 * silt * silt);
+	ALBEDO *= lamp_paint(torch_lit, vec2(0.5 + (UV.x - 0.5) * pennant.z, UV.y));
 	ALBEDO = TO_SCREEN(ALBEDO);
 }

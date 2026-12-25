@@ -11,7 +11,7 @@ signal wings_gained
 
 const Opt := preload("res://game/ui/option_skin.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
-const KIND_ICONS := { "welcome": "event", "tester": "event", "clear": "event", "early": "wings", "invite": "invite", "ranking": "ranking" }
+const KIND_ICONS := { "welcome": "event", "tester": "event", "clear": "event", "early": "wings", "aura": "scale", "invite": "invite", "ranking": "ranking" }
 const DAY := 86400
 const PAGE_SIZE := 5
 

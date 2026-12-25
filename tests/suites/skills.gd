@@ -406,7 +406,7 @@ func test_aura() -> void:
 	check(Aura.run("character", cls) == Aura.ERR_COINS and Profile.currency("scales") == scales * 2, "오로라: 코인이 없어도 그대로")
 	Profile.data["wallet"]["coins"] = coins * 2
 	for pool: String in Aura.POOLS:
-		var id := cls if pool == "character" else weapon
+		var id := cls if pool == "character" else Aura.SHARED
 		while Aura.run(pool, id) == Aura.OK:
 			pass
 		check(Aura.check(pool, id) == Aura.ERR_MAX, "오로라: %s %d단계까지" % [pool, Aura.step(pool, id)])
@@ -415,6 +415,10 @@ func test_aura() -> void:
 	for stat: String in GameDB.bal("aura.stats", {}):
 		var each := 1.0 + float(GameDB.bal("aura.stats." + stat, 0.0)) * Aura.max_step()
 		check(is_equal_approx(float(grown[stat]), float(plain[stat]) * each * each), "오로라: %s %.2f → %.2f" % [stat, plain[stat], grown[stat]])
+	var others := HeroLoadout.stats("mage", "inferno_core")
+	Profile.data["enhance"]["aura"].erase(Aura.STRIKE)
+	var alone := HeroLoadout.stats("mage", "inferno_core")
+	check(float(others["damage"]) > float(alone["damage"]) and Aura.check(Aura.STRIKE, "swordsman") == Aura.ERR_LOCKED, "타격 축복: 다른 용사 · 다른 무기도 함께 받는다 (%.2f → %.2f)" % [alone["damage"], others["damage"]])
 	var everything := Profile.unlock_all
 	Profile.unlock_all = false
 	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {} }
@@ -424,26 +428,41 @@ func test_aura() -> void:
 	Profile.data = kept
 
 
+## 예전 세이브의 무기 오로라: 쓴 비늘 · 코인이 우편 한 통으로 돌아오고, 다시 켜도 더 오지 않는다
+func test_weapon_aura_refund() -> void:
+	var kept: Dictionary = (Profile.data as Dictionary).duplicate(true)
+	Profile.data["enhance"]["aura"] = { "character": { "swordsman": 2 }, "weapon": { "dawn_saber": 3, "inferno_core": 1 } }
+	var mails := func() -> Array: return (Profile._mailbox()["items"] as Array).filter(func(m: Dictionary) -> bool: return m["kind"] == "aura")
+	for i: int in 2:
+		Aura.retire_weapons()
+	var row: Array = GameDB.bal("aura.scales", [])
+	var gold: Array = GameDB.bal("aura.coins", [])
+	var box: Array = mails.call()
+	check(box.size() == 1 and int(box[0]["scales"]) == int(row[0]) * 2 + int(row[1]) + int(row[2]) and int(box[0]["coins"]) == int(gold[0]) * 2 + int(gold[1]) + int(gold[2]), "무기 오로라: 쓴 재료를 우편 한 통으로 모두 돌려준다")
+	check(Profile.data["enhance"]["aura"] == { "character": { "swordsman": 2 } }, "무기 오로라: 자리는 비우고 몸 오로라는 그대로 둔다")
+	Profile.data = kept
+
+
 ## 오로라 빛: 단계가 있을 때만 붙고, 용사를 바꾸거나 단계가 올라도 앞의 빛이 남지 않는다
 func test_aura_light() -> void:
 	var preview := HeroPreview.new()
 	preview.size = Vector2(300, 300)
 	add_child(preview)
-	preview.aura_view = Vector2i(0, 0)
+	preview.aura_view = 0
 	preview.show_hero("swordsman", "")
 	check(preview.aura == null, "오로라 빛: 0단계는 붙지 않음")
-	preview.aura_view = Vector2i(3, 3)
+	preview.aura_view = 3
 	var count := func() -> int: return preview.find_children("*", "MeshInstance2D", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion() and not n.get_parent().is_queued_for_deletion()).size()
 	preview.show_hero("swordsman", "")
 	var once: int = count.call()
 	for i: int in 4:
 		preview.show_hero("mage" if i % 2 == 0 else "swordsman", "")
 		await get_tree().process_frame
-	check(once == 2 and count.call() == once, "오로라 빛: 용사를 바꿔도 몸 · 무기 빛은 하나씩 (%d → %d)" % [once, count.call()])
+	check(once == 1 and count.call() == once, "오로라 빛: 용사를 바꿔도 몸 빛은 하나 (%d → %d)" % [once, count.call()])
 	var levels: Dictionary = Profile.data["enhance"]["levels"]
 	var kept := levels.duplicate(true)
 	levels["weapon"] = { "inferno_core": 15 }
-	preview.aura_view = Vector2i(0, 0)
+	preview.aura_view = 0
 	preview.show_hero("mage", "inferno_core")
 	var glow: ShaderMaterial = preview.aura._edge.material if preview.aura != null and preview.aura._edge != null else null
 	var tone: Color = HeroLook.glow_of(GameDB.weapons["inferno_core"])[0]
@@ -453,16 +472,82 @@ func test_aura_light() -> void:
 	preview.queue_free()
 
 
+func test_aura_lamp() -> void:
+	const Lamp := preload("res://game/entities/aura_lamp.gd")
+	const Burst := preload("res://game/entities/aura_burst.gd")
+	var world := Node3D.new()
+	add_child(world)
+	var foes: Array[Monster] = []
+	for i: int in 3:
+		var foe := Monster.new()
+		world.add_child(foe)
+		foe.spawn("slime", GameDB.get_monster("slime"), Vector3(i * 4.0, 0.0, 0.0), 1.0, PackedVector2Array(), 0.0, null)
+		foe._sprite.set_alpha(1.0)
+		foes.append(foe)
+	var lamp := Lamp.new(3, 5.0)
+	var lit := func() -> Array: return foes.map(func(foe: Monster) -> bool: return foe._sprite.material_overlay != null)
+	lamp.follow(get_tree(), 1.0, Vector3.ZERO, 1.0)
+	check(lit.call() == [true, true, false], "등불: 닿는 거리 안의 마물만 물든다 %s" % str(lit.call()))
+	lamp.follow(get_tree(), 1.0, Vector3(8.0, 0.0, 0.0), 1.0)
+	check(lit.call() == [false, true, true], "등불: 용사가 옮겨 가면 멀어진 마물의 빛은 꺼진다 %s" % str(lit.call()))
+	foes[1]._sprite.set_alpha(0.5)
+	lamp.follow(get_tree(), 0.0, Vector3(8.0, 0.0, 0.0), 1.0)
+	check(foes[1]._sprite.material_overlay == null, "등불: 흐릿한 마물에는 씌우지 않는다 (뒤의 빛이 비친다)")
+	foes[2].free()
+	lamp.follow(get_tree(), 1.0, Vector3(8.0, 0.0, 0.0), 0.0)
+	lamp.clear()
+	check(foes[0]._sprite.material_overlay == null and foes[1]._sprite.material_overlay == null, "등불: 꺼지면 아무 마물에도 남지 않는다")
+	var burst := Burst.new()
+	burst.setup(world)
+	for i: int in Burst.COUNT * 2:
+		burst.strike(Vector3.ZERO, 1.0, Color.RED, 1.0, i % 3 == 0)
+	check(burst.visible_instance_count == Burst.COUNT, "타격 불꽃: 아무리 많이 맞혀도 %d개를 돌려 쓴다" % Burst.COUNT)
+	burst.tick(Burst.SEC + 0.01)
+	check(burst.visible_instance_count == 0, "타격 불꽃: 다 타면 그리지 않는다")
+	const Bless := preload("res://game/entities/strike_bless.gd")
+	var bless := Bless.new()
+	bless.setup(world, 3)
+	for i: int in Bless.COUNT * 2:
+		bless.strike(Vector3.ZERO, 1.0, i % 3 == 0)
+	check(bless.visible_instance_count == Bless.COUNT and Bless.SIZE[0] < Bless.SIZE[1] and Bless.SIZE[1] < Bless.SIZE[2], "타격 축복: 단계마다 커지고, 아무리 많이 맞혀도 %d개를 돌려 쓴다" % Bless.COUNT)
+	bless.tick(Bless.SEC + 0.01)
+	check(bless.visible_instance_count == 0, "타격 축복: 다 타면 그리지 않는다")
+	world.queue_free()
+
+
+func test_aura_trail() -> void:
+	const Trail := preload("res://game/entities/aura_trail.gd")
+	for step: int in [2, 3]:
+		var trail := Trail.new()
+		add_child(trail)
+		trail.setup(1.5, step, 1.0)
+		var live := func() -> int: return Array(trail._ages).filter(func(age: float) -> bool: return age < 1.0).size()
+		var at := Vector3(10.0, 0.0, 10.0)
+		for i: int in 30:
+			trail.follow(1.0 / 30.0, at, false, true)
+		var still: int = live.call()
+		check((still == 0) if step == 2 else still >= 12, "오로라 불자락: 서 있을 때 %d단계 = %d개 (2단계는 없고 3단계는 발밑을 돈다)" % [step, still])
+		for i: int in 90:
+			at.x += 9.0 / 30.0
+			trail.follow(1.0 / 30.0, at, true, true)
+		var run: int = live.call()
+		var oldest := Array(trail._ages).filter(func(age: float) -> bool: return age < 1.0).max() as float
+		check(run > still and run < trail._ages.size() and oldest > 0.9, "오로라 불자락: 달린 자리에 남고, 다 스러지기 전에 자리를 빼앗기지 않는다 (%d / %d)" % [run, trail._ages.size()])
+		for i: int in 31:
+			trail.follow(1.0 / 30.0, at, true, false)
+		check(live.call() == 0, "오로라 불자락: 용사가 쓰러지면 새로 서지 않고 모두 스러진다")
+		trail.queue_free()
+
+
 func test_glow_power() -> void:
 	var from := int(GameDB.bal("equip.enhance_glow.from", 5))
 	var last := 0.0
 	var climbs := true
 	for level: int in range(from, Enhance.max_level() + 1):
-		var now := AuraLook.power(level, 0)
+		var now := AuraLook.power(level)
 		climbs = climbs and now > last
 		last = now
-	check(AuraLook.power(from - 1, 0) == 0.0 and climbs and is_equal_approx(last, 1.0) and AuraLook.power(0, 1) > 0.0 and AuraLook.power(99, 3) <= 1.2,
-			"강화의 빛: +%d 부터 보이고 단계마다 짙어져 끝에서 1, 무기 오로라가 더해져도 1.2 까지" % from)
+	check(AuraLook.power(from - 1) == 0.0 and climbs and is_equal_approx(last, 1.0), "강화의 빛: +%d 부터 보이고 단계마다 짙어져 끝에서 1" % from)
 
 
 func test_weapon_halo() -> void:
@@ -480,7 +565,7 @@ func test_weapon_halo() -> void:
 func test_light_names() -> void:
 	var shared := FileAccess.get_file_as_string("res://game/entities/aura_light.gdshaderinc")
 	var clash: Array[String] = []
-	for path: String in ["res://game/entities/aura_light.gdshader", "res://game/ui/aura_light_2d.gdshader", "res://game/ui/lair_stage.gdshader", "res://game/ui/aura_orb.gdshader"]:
+	for path: String in ["res://game/entities/aura_light.gdshader", "res://game/ui/aura_light_2d.gdshader", "res://game/ui/lair_stage.gdshader", "res://game/ui/aura_orb.gdshader", "res://game/entities/aura_trail.gdshader", "res://game/entities/aura_burst.gdshader", "res://game/entities/strike_bless.gdshader", "res://game/ui/strike_bless_2d.gdshader", "res://game/ui/radiance_dawn.gdshader", "res://game/ui/radiance_link.gdshader", "res://game/ui/radiance_ring.gdshader", "res://game/app/pages/enhance_beast.gdshader", "res://game/app/pages/enhance_rite.gdshader"]:
 		for found: RegExMatch in RegEx.create_from_string("uniform \\w+ (\\w+)").search_all(FileAccess.get_file_as_string(path)):
 			if RegEx.create_from_string("(float|vec\\d|int|sampler2D) " + found.get_string(1) + "\\b").search(shared) != null:
 				clash.append(path.get_file() + ":" + found.get_string(1))

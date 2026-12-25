@@ -4,9 +4,7 @@ extends Control
 
 signal class_selected(class_id: String)
 signal summon_requested
-signal wings_requested
-signal aura_requested(cls: String, weapon: String)
-signal raid_requested
+signal aura_requested(cls: String, weapon: String, slot: String)
 signal notice_requested(text: String)
 
 const Artwork := preload("res://game/app/pages/collection_art.gd")
@@ -14,6 +12,7 @@ const Choice := preload("res://game/app/pages/collection_choice.gd")
 const Gallery := preload("res://game/app/pages/character_gallery.gd")
 const Crest := preload("res://game/app/pages/collection_crest.gd")
 const EnhanceFx := preload("res://game/app/pages/collection_enhance_fx.gd")
+const EnhanceRite := preload("res://game/app/pages/enhance_rite.gd")
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const DEPLOY_ICON := preload("res://art/collection/trim/deploy.svg")
 const ACTIVE_ICON := preload("res://art/collection/trim/active.svg")
@@ -632,6 +631,11 @@ func _on_enhanced(_pool: String, item: String, level: int) -> void:
 		if int(skill["unlock"]) == level:
 			skill_name = HeroSkills.skill_name(str(skill["id"]))
 			break
+	EnhanceRite.train(self, item, loadout.enhance_button.get_global_rect().get_center(), level, Enhance.spent_for(level)).finished.connect(_tell_gains.bind(level, now, skill_name))
+
+
+## 의식이 끝났다: 오른 능력치가 초록으로 떠올랐다 가라앉는다
+func _tell_gains(level: int, now: Dictionary, skill_name: String) -> void:
 	_pulse = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_level.pivot_offset = Vector2(_level.size.x * 0.75, _level.size.y * 0.5)
 	_pulse.tween_property(_level, "scale", Vector2.ONE, 0.38).from(Vector2.ONE * 1.25)

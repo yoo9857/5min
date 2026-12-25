@@ -143,6 +143,9 @@ class Motion extends RefCounted:
 	## 날개마다 몸 앞에 그리나: 등이 보이면 둘 다, 옆모습은 가까운 날개만, 앞모습은 둘 다 몸 뒤
 	var over: Array[bool] = [false, false]
 	var facing := Vector2.DOWN
+	## 지금 돌아서는 곳과 도는 쪽 (한 번 정하면 다 돌 때까지 그대로)
+	var _goal := Vector2.INF
+	var _spin := 1.0
 	var gait := 0.0
 	var _gait_speed := 0.0
 	var _clock := randf() * 20.0
@@ -250,12 +253,14 @@ class Motion extends RefCounted:
 	static func stride_of(frames: SpriteFrames, anim: StringName, frame: int, progress: float, running: bool) -> float:
 		return (frame + progress) / float(maxi(1, frames.get_frame_count(anim))) if running else -1.0
 
-	## 도는 쪽 (+1 · -1): 가까운 쪽으로 돌되, 거의 반대로 돌아설 때는 앞모습 쪽을 지난다 → 날개가 몸 뒤에서 펼쳐진 채 반대편으로 넘어간다
+	## 도는 쪽 (+1 · -1): 가까운 쪽으로 돌되, 거의 반대로 돌아설 때는 앞모습 쪽을 지난다 → 날개가 몸 뒤에서 펼쳐진 채 반대편으로 넘어간다.
+	## 돌아설 때 한 번만 정한다: 매 장면 다시 정하면 정면에서 뒤로 돌 때 정면에 붙들려, 뒷모습인데 날개가 몸 앞쪽에서 난다
 	func _turn(dir: Vector2) -> float:
-		var gap := angle_difference(facing.angle(), dir.angle())
-		if absf(gap) < 2.4:
-			return signf(gap)
-		return 1.0 if sin(facing.angle() + PI * 0.5) >= sin(facing.angle() - PI * 0.5) else -1.0
+		if not dir.is_equal_approx(_goal):
+			_goal = dir
+			var gap := angle_difference(facing.angle(), dir.angle())
+			_spin = signf(gap) if absf(gap) < 2.4 else 1.0 if sin(facing.angle() + PI * 0.5) >= sin(facing.angle() - PI * 0.5) else -1.0
+		return _spin
 
 	## 지금 자리에서 본, 조금씩 더 전에 있던 자리들. 멀어질수록 덜 늘어나 달려도 줄이 끝없이 길어지지 않는다
 	func _past() -> PackedVector2Array:

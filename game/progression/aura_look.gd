@@ -6,13 +6,21 @@ extends RefCounted
 enum Part { FIRE, BLADE, POOL }
 
 ## 몸 둘레 불빛의 판 (용사 키의 배수) · 발밑 아래로 남기는 몫
-const BODY := Vector2(1.5, 1.62)
+const BODY := Vector2(2.7, 2.16)
 const FOOT := 0.20
 ## 땅을 비추는 거리 (용사 키의 배수, 1 ~ 3단계)
-const REACH: Array[float] = [1.25, 1.65, 2.1]
+const REACH: Array[float] = [1.6, 2.2, 2.85]
+## 땅의 불빛 둘레로 어둠이 번지는 자리 (닿는 거리의 배수)
+const SHADE := 1.55
 ## 무기의 빛이 번질 자리 (용사 키의 배수)
 const MARGIN := 0.26
 const LEAN := 0.17
+## 발밑의 불빛이 몸을 물들이는 색 (1 ~ 3단계) · 세기, 무기의 빛이 몸 앞에 올 때의 몫, 날개를 달면 몸 둘레의 불이 물러나는 몫
+const WARM: Array[Color] = [Color("ff8a3c"), Color("ffb648"), Color("ff7430")]
+const UPLIGHT := 0.95
+const OVER_BODY := 0.36
+const FIST := 0.105
+const GIVE_WAY := 0.30
 ## 달리는 반대쪽으로 빛이 흘러 남는 만큼
 const DRAG := 1.3
 ## 빛나는 순간이 사그라지는 빠르기 · 달리는 쪽으로 눕는 빠르기 (1초에)
@@ -35,20 +43,17 @@ static func reach(step: int) -> float:
 	return REACH[clampi(step, 1, REACH.size()) - 1]
 
 
-## 무기 빛의 세기 0 ~ 1: 강화 단계(balance equip.enhance_glow)를 따라 짙어지고, 무기 오로라가 더해진다
-static func power(level: int, aura: int) -> float:
+## 무기 빛의 세기 0 ~ 1: 강화 단계(balance equip.enhance_glow)를 따라 짙어진다
+static func power(level: int) -> float:
 	var rule: Dictionary = GameDB.bal("equip.enhance_glow", {})
 	var from := int(rule.get("from", 5))
-	var out := 0.0
-	if level >= from:
-		out = lerpf(float(rule.get("least", 0.2)), 1.0, clampf(float(level - from) / maxf(1.0, float(rule.get("full", 15)) - from), 0.0, 1.0))
-	if aura > 0:
-		out = maxf(out, float(rule.get("aura_least", 0.35))) + float(rule.get("aura_step", 0.08)) * aura
-	return minf(out, 1.2)
+	if level < from:
+		return 0.0
+	return lerpf(float(rule.get("least", 0.2)), 1.0, clampf(float(level - from) / maxf(1.0, float(rule.get("full", 15)) - from), 0.0, 1.0))
 
 
-## whole = 무기 그림의 크기 (용사 키의 배수), tone = 무기의 빛 색, force = power(), ember = 무기 오로라 단계
-static func blade(shader: Shader, tex: Texture2D, whole: Vector2, tone: Color, force: float, ember: int, gain := 1.0) -> ShaderMaterial:
+## whole = 무기 그림의 크기 (용사 키의 배수), tone = 무기의 빛 색, force = power()
+static func blade(shader: Shader, tex: Texture2D, whole: Vector2, tone: Color, force: float, gain := 1.0) -> ShaderMaterial:
 	var mat := material(shader, Part.BLADE, 1, whole + Vector2.ONE * MARGIN * 2.0, gain)
 	var cut := SpriteVisual.cut_of(tex)
 	mat.set_shader_parameter("sheet", cut["sheet"])
@@ -57,8 +62,19 @@ static func blade(shader: Shader, tex: Texture2D, whole: Vector2, tone: Color, f
 	mat.set_shader_parameter("blade_whole", whole)
 	mat.set_shader_parameter("blade_tone", Vector3(tone.r, tone.g, tone.b))
 	mat.set_shader_parameter("blade_power", force)
-	mat.set_shader_parameter("blade_ember", float(ember))
 	return mat
+
+
+## 쥔 손의 자리를 알린다. held = 무기 그림의 정보 (HeroLook.held_meta), whole = 그림의 크기 (용사 키의 배수)
+static func cool_hand(mat: ShaderMaterial, held: Dictionary, whole: Vector2) -> void:
+	var at := grip_of(held) * whole
+	mat.set_shader_parameter("blade_fist", Vector3(at.x, at.y, FIST))
+
+
+## 손잡이의 자리 (그림의 가운데 = 0, 한 변 = 1, 아래가 +y)
+static func grip_of(held: Dictionary) -> Vector2:
+	var size := JsonIO.vec2(held.get("size"), Vector2.ONE)
+	return JsonIO.vec2(held.get("grip"), size * 0.5) / size - Vector2(0.5, 0.5)
 
 
 static func tune(mat: ShaderMaterial, t: float, flare: float, lean: float, alpha: float) -> void:

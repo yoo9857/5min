@@ -11,12 +11,15 @@ uniform bool flip;
 uniform vec4 sun : source_color;
 uniform vec4 shade : source_color;
 uniform float power = 1.0;
+#include "res://game/entities/hero_lamp.gdshaderinc"
+varying flat vec4 torch_lit;
 varying float phase;
 varying flat float gale;
 
 void vertex() {
 	phase = MODEL_MATRIX[3].x * 0.78 + MODEL_MATRIX[3].z * 0.44;
 	gale = gust_at(MODEL_MATRIX[3].xz);
+	torch_lit = lamp_at(MODEL_MATRIX[3].xyz, VIEW_MATRIX);
 	vec4 center = VIEW_MATRIX * MODEL_MATRIX[3];
 	// A shallow view-space inset keeps the painted foot from sinking into the bank.
 	vec4 point = center + vec4(VERTEX.xy, 0.0, 0.0);
@@ -93,6 +96,6 @@ void fragment() {
 		ink += src.rgb * ice * (0.38 + 0.57 * sweep);
 		ink += vec3(1.0,0.56,0.12) * pulse * flame * (kind == 12 || kind == 16 ? 0.25 : 0.99);
 	}
-	ALBEDO = ink;
+	ALBEDO = ink * lamp_paint(torch_lit, UV);
 	ALBEDO = TO_SCREEN(ALBEDO);
 }

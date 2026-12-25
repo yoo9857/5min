@@ -53,7 +53,7 @@ static func attach(rig: HeroRig, id: String) -> WingLight:
 			var lit := Sprite3D.new()
 			HeroRig._flat(lit)
 			lit.position.z = rig._gap * 0.1
-			var kiss := WingKiss.new(skin, lit, id, KISS, skin.pixel_size)
+			var kiss := WingKiss.new(skin, lit, WingKiss.hues(id)[0], WingKiss.hues(id)[1], KISS, skin.pixel_size)
 			kiss._mat.render_priority = HeroRig._priority(EquipPose.LAYER_HEAD if skin == rig._head else 0.0) + 1
 			wings._kisses[skin] = kiss
 	wings._depth = HeroWings.shoulder_depth(wings._class, rig.look.get("rig", {}), rig._body.sprite_frames, rig._frame_size)

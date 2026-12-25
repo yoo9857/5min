@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { lockPlayers, mergeInto } from "../src/merge.ts";
 import { loadState } from "../src/state.ts";
@@ -74,6 +75,36 @@ test("오로라: 비늘과 코인으로 끝 단계까지, 모자라면 아무것
 	assert.equal(state.enhance.aura.character.swordsman, rule.max);
 	assert.deepEqual([state.wallet.scales, state.wallet.coins], [0, 0]);
 	assert.equal((await raise(token, "part", "base_oak")).status, 400);
+});
+
+test("타격 축복: 계정에 하나, 무기 오로라는 더 올릴 수 없다", async () => {
+	const { token, playerId } = await hero();
+	const rule = h.data.balance.aura as { max: number; scales: number[]; coins: number[] };
+	const total = (row: number[]) => row.reduce((a, b) => a + b, 0);
+	await give(playerId, 0, total(rule.scales), total(rule.coins));
+	assert.equal((await raise(token, "weapon", "dawn_saber")).status, 400);
+	assert.equal((await raise(token, "strike", "swordsman")).status, 400);
+	for (let step = 1; step <= rule.max; step++) assert.equal((await raise(token, "strike", "all")).body.step, step);
+	assert.equal((await raise(token, "strike", "all")).body.error, "max");
+	const { state } = (await h.call("GET", "/v1/state", token)).body;
+	assert.deepEqual([state.enhance.aura, state.wallet.scales, state.wallet.coins], [{ strike: { all: rule.max } }, 0, 0]);
+});
+
+test("무기 오로라를 없앤 마이그레이션: 쓴 비늘 · 코인을 우편 한 통으로 돌려주고, 다시 돌려도 더 주지 않는다", async () => {
+	const { token, playerId } = await hero();
+	const rule = h.data.balance.aura as { scales: number[]; coins: number[] };
+	const spent = (row: number[], step: number) => row.slice(0, step).reduce((a, b) => a + b, 0);
+	const put = (pool: string, item: string, aura: number) =>
+		h.db.query("INSERT INTO inventory (player_id, pool, item, count, level, aura) VALUES ($1, $2, $3, 1, 7, $4)", [playerId, pool, item, aura]);
+	await put("weapon", "dawn_saber", 3);
+	await put("weapon", "inferno_core", 1);
+	await put("character", "swordsman", 2);
+	const sql = readFileSync(new URL("../migrations/022_strike_blessing.sql", import.meta.url), "utf8");
+	for (let i = 0; i < 2; i++) await h.db.tx(async (q) => { for (const part of sql.split(";\n")) if (part.replace(/--.*/g, "").trim()) await q.query(part); });
+	const { rows } = await h.db.query<{ id: string; scales: number; coins: string }>("SELECT id, scales, coins FROM mails WHERE player_id = $1 AND kind = 'aura'", [playerId]);
+	assert.deepEqual(rows.map((r) => [Number(r.scales), Number(r.coins)]), [[spent(rule.scales, 3) + spent(rule.scales, 1), spent(rule.coins, 3) + spent(rule.coins, 1)]]);
+	const { state } = (await h.call("GET", "/v1/state", token)).body;
+	assert.deepEqual([state.enhance.aura, state.enhance.levels.weapon], [{ character: { swordsman: 2 } }, { dawn_saber: 7, inferno_core: 7 }], "몸 오로라와 강화 단계는 그대로");
 });
 
 test("강화 +11 부터: 용의 발톱이 든다", async () => {

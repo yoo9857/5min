@@ -174,7 +174,7 @@ func _close(node: Node) -> void:
 func _preview() -> void:
 	var preview := HeroPreview.new()
 	preview.size = Vector2(300, 300)
-	preview.aura_view = Vector2i(3, 3)
+	preview.aura_view = 3
 	add_child(preview)
 	for cls: String in ["bellkeeper", "swordsman", "mage"]:
 		preview.show_hero(cls, "")
@@ -209,6 +209,9 @@ func _aura() -> void:
 	lobby._character_page.shelf.aura.pressed.emit()
 	await _settle()
 	var sheet := lobby._aura as AuraSheet
+	for id: String in ["weapon", "wings", "character"]:
+		sheet.pick(id)
+		await get_tree().process_frame
 	for i: int in sheet.looks.size():
 		sheet.looks[i].pressed.emit()
 		await get_tree().process_frame

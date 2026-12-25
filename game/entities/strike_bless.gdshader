@@ -1,0 +1,21 @@
+// 전투의 타격 축복 (strike_bless.gd). COLOR.a = 크기의 절반, INSTANCE_CUSTOM = (화면으로 튀는 쪽 x, 마무리 0 · 1, 나이 0 ~ 1, 씨앗)
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, blend_premul_alpha;
+#include "res://core/screen_color.gdshaderinc"
+#include "res://game/entities/strike_bless.gdshaderinc"
+
+varying flat vec4 blow;
+
+void vertex() {
+	blow = INSTANCE_CUSTOM;
+	vec3 center = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
+	vec2 corner = (VERTEX.xy - vec2(0.0, BLESS_SEAT * 0.5)) * (blow.z < 1.0 ? COLOR.a * 4.0 : 0.0);
+	POSITION = PROJECTION_MATRIX * vec4(center - normalize(center) * 2.2 + vec3(corner, 0.0), 1.0);
+}
+
+void fragment() {
+	vec4 light = bless_strike((UV * 2.0 - 1.0) * vec2(1.0, -1.0), blow.z, blow.x, blow.w, grade, blow.y) * gain;
+	ALBEDO = pow(light.rgb, vec3(1.7)) * 1.12; // 밝은 풀밭 위에서도 하얗게 타지 않고 금빛으로 남는 세기
+	ALPHA = light.a;
+	ALBEDO = TO_SCREEN(ALBEDO);
+}

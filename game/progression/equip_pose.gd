@@ -217,6 +217,15 @@ static func layer_of(piece: Dictionary, rig_frame: Dictionary, facing := Vector2
 	return LAYER_BACK if bool(piece.get("behind", false)) else LAYER_FRONT
 
 
+## 무기를 감싸는 빛 · 불의 겹: 보이는 날의 바로 뒤. 늘 몸 뒤에 두면, 칼을 몸 앞에 들었을 때 불이 칼이 아니라 어깨에서 솟는다
+static func aura_layer(pose: Dictionary, rig_frame: Dictionary, facing: Vector2) -> float:
+	var top := LAYER_BACK
+	for piece: Dictionary in pose.get("pieces", []):
+		if str(piece.get("part", "")) != "grip":
+			top = maxf(top, layer_of(piece, rig_frame, facing))
+	return top - 0.25 if top > LAYER_BACK else LAYER_GLOW
+
+
 ## 곡선 (0 → 1): in · out · in_out · linear — 탄이 무기 끝에서 제 높이로 내려오는 곡선 등
 static func ease_t(kind: String, t: float) -> float:
 	match kind:

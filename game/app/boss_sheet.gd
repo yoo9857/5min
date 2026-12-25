@@ -210,7 +210,7 @@ func _records() -> PanelContainer:
 	row.add_child(reward)
 	loot = RaidLoot.new()
 	row.add_child(loot)
-	purse = DragonPurse.new(DragonPurse.Look.FLAT)
+	purse = DragonPurse.new()
 	purse.disabled = true
 	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	purse.position = Vector2(8, 8)

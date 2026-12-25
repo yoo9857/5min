@@ -84,7 +84,7 @@ static func seat(page: WeaponPage) -> void:
 	page.level_tag.text = T.t("enhance.level", [level])
 	page._info._title.text = WeaponPage.weapon_name(id)
 	page.note.text = " · ".join(HeroSkills.of(page.source[id], level).map(func(skill: Dictionary) -> String: return HeroSkills.skill_name(str(skill["id"]))))
-	Spread.headline(page.shelf, page._crest, page._grade, page.level_tag, page.note, AuraButton.room(page.shelf))
+	Spread.headline(page.shelf, page._crest, page._grade, page.level_tag, page.note)
 	page._info._fit(page.note, 19)
 	page._return.visible = id != page._worn
 	page._info._summary.self_modulate.a = 0.0 if page._return.visible else 1.0
@@ -93,8 +93,7 @@ static func seat(page: WeaponPage) -> void:
 
 
 static func fit(page: WeaponPage) -> void:
-	AuraButton.mount(page, (page._info as Control) if page.wide else page.shelf.holder, page.wide)
-	AuraButton.seat(page.shelf, page.wide, 0.0 if page.wide else 100.0)
+	AuraButton.mount(page, page.wide)
 	if page.wide:
 		_open_book(page)
 		seat(page)

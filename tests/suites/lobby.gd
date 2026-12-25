@@ -210,8 +210,7 @@ func test_click_fx() -> void:
 func _page_look(page: Control) -> String:
 	if page is CharacterPage:
 		return " ".join((page as CharacterPage)._stats_labels.values().map(func(l: Label) -> String: return l.text))
-	var light := (page as WeaponPage).art_view._light.material as ShaderMaterial
-	return "빛 없음" if light == null else "빛 %d단계" % int(light.get_shader_parameter("blade_ember"))
+	return " ".join(page.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text))
 
 
 ## 오로라 창에서 단계가 오르면 뒤에 있는 용사 · 무기 탭도 바로 바뀌고, 올릴 수 있을 때만 단추에 빨간 점이 뜬다
@@ -225,7 +224,9 @@ func test_aura_spreads() -> void:
 	var arm := Profile.worn_weapon(hero)
 	Profile._add_currency("scales", -Profile.currency("scales"))
 	Profile._add_currency("coins", 100000)
-	for tab: String in ["character", "weapon"]:
+	for pool: String in Aura.POOLS:
+		var tab := "character" if pool == "character" else "weapon"
+		var id := hero if pool == "character" else Aura.SHARED
 		lobby.select_tab(tab)
 		var page: Control = lobby._weapon_page
 		if tab == "character":
@@ -233,10 +234,10 @@ func test_aura_spreads() -> void:
 		page.call("view", hero if tab == "character" else arm)
 		await get_tree().process_frame
 		check(not mark._ready_to_raise(page), "오로라 단추: 비늘이 없으면 점이 없다 (%s)" % tab)
-		Profile._add_currency("scales", Aura.scales(tab, hero if tab == "character" else arm))
+		Profile._add_currency("scales", Aura.scales(pool, id))
 		check(mark._ready_to_raise(page), "오로라 단추: 올릴 수 있으면 빨간 점 (%s)" % tab)
 		var before := _page_look(page)
-		check(Aura.run(tab, hero if tab == "character" else arm) == Aura.OK, "오로라: 한 단계 오름 (%s)" % tab)
+		check(Aura.run(pool, id) == Aura.OK, "오로라: 한 단계 오름 (%s)" % tab)
 		Events.aura_changed.emit()
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -244,6 +245,131 @@ func test_aura_spreads() -> void:
 	lobby.queue_free()
 	await get_tree().process_frame
 	check(Profile.currency_changed.get_connections().size() == ears, "오로라 단추: 로비를 닫으면 지갑을 듣던 연결도 모두 사라진다 (%d → %d)" % [ears, Profile.currency_changed.get_connections().size()])
+
+
+## 신의 축복: 칸 목록이 진입칸과 창에 똑같이 놓이고, 칸을 누르면 그 칸이 골라진 채 열린다. 입어 보기는 고른 칸에만 걸린다
+func test_radiance() -> void:
+	var gacha: Dictionary = Profile.data["gacha"]["owned"]
+	var had: Variant = gacha.get("wings")
+	var worn: Variant = Profile.data.get("wings")
+	var ears := Events.wings_changed.get_connections().size()
+	var rules := GameDB.balance["gacha"] as Dictionary
+	var open: Variant = rules.get("own_everything", false)
+	rules["own_everything"] = false
+	var free := Profile.unlock_all
+	Profile.unlock_all = false
+	gacha.erase("wings")
+	Profile.data["wings"] = "auto"
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	add_child(lobby)
+	lobby.select_tab("character")
+	await get_tree().process_frame
+	var early := AuraSheet.new()
+	add_child(early)
+	await get_tree().process_frame
+	check(not (early._rite as Control).is_processing(), "신의 축복: 단계가 오르지 않았는데 축하 연출이 저절로 돌지 않는다")
+	early.queue_free()
+	var names := func(cells: Array) -> Array: return cells.map(func(cell: Control) -> String: return str(cell.get("slot")["id"]))
+	lobby._character_page.shelf.aura.pressed.emit()
+	await get_tree().process_frame
+	for tab: String in ["weapon", "character"]:
+		lobby.select_tab(tab)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var bless: Button = lobby._weapon_page.shelf.aura if tab == "weapon" else lobby._character_page.shelf.aura
+		check(bless.text == T.t("radiance.title") and bless.size.y >= 56.0 and bless.size.x >= 260.0, "신의 축복: 큰 단추로 보인다 %s" % bless.size)
+	check((lobby._aura as AuraSheet).slot == "character" and names.call((lobby._aura as AuraSheet).sockets) == ["character", "strike"], "신의 축복: 용사 탭의 단추는 몸 오로라 칸을 연다. 날개가 없으면 날개 칸도 없다")
+	lobby._aura.hide()
+	gacha["wings"] = { "golden_wings": 1 }
+	Events.wings_changed.emit("golden_wings")
+	for id: String in ["strike", "wings", "character"]:
+		lobby._weapon_page.shelf.aura.pressed.emit()
+		(lobby._aura as AuraSheet).pick(id)
+		await get_tree().process_frame
+		var sheet := lobby._aura as AuraSheet
+		var shown: Array = sheet.rows.keys().filter(func(pool: String) -> bool: return sheet.rows[pool].visible)
+		check(sheet.visible and sheet.slot == id and names.call(sheet.sockets) == ["character", "strike", "wings"], "신의 축복: 날개를 받으면 칸이 생기고, %s 칸을 고를 수 있다" % id)
+		check(shown == ([] if id == "wings" else [id]) and sheet.wing_row.visible == (id == "wings"), "신의 축복: %s 칸의 줄만 보인다 %s" % [id, str(shown)])
+		if id != "wings":
+			sheet.looks[2].pressed.emit()
+			check(sheet.hero.aura_view == (2 if id == "character" else -1) and sheet._target.visible == (id == "strike") and (id != "strike" or sheet._target.step == 2), "신의 축복: 입어 보기는 고른 칸(%s)에만 걸린다 %s" % [id, str(sheet.hero.aura_view)])
+			var tried := sheet.trial.visible
+			sheet.looks[0].pressed.emit()
+			check(tried and not sheet.trial.visible, "신의 축복: 입어 보는 동안에만 미리보기라고 알린다 (%s → %s)" % [tried, sheet.trial.visible])
+		else:
+			var before := sheet.hero._wings != null
+			sheet.wing_row.button.pressed.emit()
+			check(before and HeroWings.worn() == "" and sheet.hero._wings == null, "신의 축복: [떼기] 를 누르면 무대의 용사에게서도 날개가 사라진다")
+			sheet.pick("character")
+			sheet.pick("wings")
+			check(sheet.hero._wings == null, "신의 축복: 떼어 둔 날개는 칸을 다시 골라도 달려 보이지 않는다")
+			sheet.wing_row.button.pressed.emit()
+			check(HeroWings.worn() == "golden_wings" and sheet.hero._wings != null, "신의 축복: [달기] 로 날개를 단다")
+		var still := true
+		for turn: int in 40:
+			sheet._process(0.1)
+			sheet.hero._process(0.1)
+			still = still and HeroWings.direction(String(sheet.hero._body.animation), sheet.hero._flip) == Vector2.DOWN and sheet.hero._once_t <= 0.0
+		check(still and sheet.hero.mouse_filter == Control.MOUSE_FILTER_IGNORE, "신의 축복: %s 칸에서 용사는 정면만 보고 서 있다" % id)
+		sheet._dawn.finish()
+		sheet.sockets.map(func(cell: Control) -> void: cell._process(1.0))
+		check(sheet.sockets.all(func(cell: Control) -> bool: return cell.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(cell.modulate.a, 1.0)) and sheet._links.visible, "신의 축복: 여는 연출을 건너뛰어도 칸이 모두 켜진다")
+		var stage: Control = sheet.get("_stage")
+		check(sheet.hero.size.x < stage.size.x * 0.5 and sheet.sockets.all(func(cell: Control) -> bool: return not Rect2(cell.position, cell.size).intersects(Rect2(sheet.hero.position, sheet.hero.size))), "신의 축복: 용사는 무대의 절반 안에 서고 칸에 가리지 않는다 (%s / %s)" % [str(sheet.hero.size), str(stage.size)])
+		sheet.hide()
+	lobby.queue_free()
+	await get_tree().process_frame
+	check(Events.wings_changed.get_connections().size() == ears, "신의 축복: 로비를 닫으면 날개를 듣던 연결도 사라진다 (%d → %d)" % [ears, Events.wings_changed.get_connections().size()])
+	rules["own_everything"] = open
+	Profile.unlock_all = free
+	Profile.data["wings"] = worn if worn != null else "auto"
+	if had == null:
+		gacha.erase("wings")
+	else:
+		gacha["wings"] = had
+
+
+## 강화 단추의 가격표: 재료 그림이 둥근 알약 밖으로 나가지 않고, 좁은 책 · 긴 언어에서도 제목이 잘리지 않는다
+func test_enhance_price() -> void:
+	var kept: Dictionary = Profile.data.duplicate(true)
+	var lang: Variant = Profile.setting("language")
+	Profile.data["wallet"]["claws"] = 13
+	Profile.data["wallet"]["coins"] = 999999
+	var outside := PackedStringArray()
+	var cut := PackedStringArray()
+	for code: String in GameDB.locales():
+		Profile.set_setting("language", code)
+		for shape: Vector3 in [Vector3(294, 68, 1), Vector3(374, 68, 1), Vector3(335, 90, 0)]:
+			var button := LoadoutBox.LobbyButton.new()
+			var price := LoadoutBox.CollectionPrice.new()
+			add_child(button)
+			button.size = Vector2(shape.x, shape.y)
+			ShopSkin.place(button, price, 16, 0, -17, -2)
+			price.print_on(shape.z > 0.0)
+			for level: int in range(0, Enhance.max_level()):
+				Profile.data["enhance"] = { "levels": { "character": { "swordsman": level } }, "spent": {}, "aura": {} }
+				price.display(button, "swordsman", level, "character")
+				var where := "%s %d +%d" % [code, int(shape.x), level]
+				if BattlePage.text_need(price.title, false) > price.title.size.x + 1.0:
+					cut.append(where)
+				for pill: Panel in [price._coins, price._copies]:
+					if not pill.visible:
+						continue
+					var round_end := pill.size.y * 0.5
+					for picture: Control in price._icons:
+						if picture.get_parent() != pill or not picture.visible:
+							continue
+						var reach := picture.size.x * 0.5 * (1.0 if pill == price._coins else sqrt(2.0))
+						if absf(picture.get_rect().get_center().x - round_end) > 1.0 or reach > round_end or not Rect2(Vector2.ZERO, pill.size).encloses(picture.get_rect()):
+							outside.append(where)
+					var amount := price.cost if pill == price._coins else price.dupes
+					if BattlePage.text_need(amount, false) > amount.size.x + 1.0:
+						cut.append(where + " " + amount.text)
+			button.free()
+	check(outside.is_empty(), "강화 가격표: 재료 그림이 알약의 둥근 끝 안에 있다 %s" % [outside.slice(0, 4)])
+	check(cut.is_empty(), "강화 가격표: 제목과 값이 잘리지 않는다 %s" % [cut.slice(0, 6)])
+	Profile.data = kept
+	Profile.set_setting("language", lang)
 
 
 ## 상단의 재화 서랍: 붉은 보석 아래에서 펼쳐지고, 용사 · 무기 탭에는 재화 판이 없다
@@ -260,8 +386,10 @@ func test_pouch() -> void:
 	var tab := pouch.handle.get_global_rect()
 	var bar := lobby._top_row.get_global_rect()
 	check(pouch.handle.visible and not pouch.opened and tab.position.x >= gem.get_global_rect().end.x and bar.grow(1.0).encloses(tab) and tab.size.y >= 44.0, "재화 서랍: 접힌 상자는 보석 칸 옆, 상단 막대 안에 들어 있어 아래 화면을 가리지 않는다 %s" % str(tab))
-	lobby.select_tab("weapon")
-	await get_tree().process_frame
+	for id: String in ["character", "weapon"]:
+		lobby.select_tab(id)
+		await get_tree().process_frame
+		check(lobby._pages[id].find_children("*", "Button", true, false).all(func(n: Node) -> bool: return not n is DragonPurse), "재화 서랍: %s 탭에는 재화 판을 두지 않는다" % id)
 	pouch.handle.pressed.emit()
 	await pass_time(0.5)
 	var room := get_viewport().get_visible_rect()
@@ -320,6 +448,51 @@ func test_pouch_grows() -> void:
 	rules["items"] = kept
 	Profile.data["wallet"] = wallet
 	Profile.set_setting("language", lang)
+
+
+func test_enhance_rite() -> void:
+	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	var hero := Profile.selected_class()
+	var arm := Profile.worn_weapon(hero)
+	var opened := func() -> Array[Node]: return lobby.find_children("*", "Control", true, false).filter(func(n: Node) -> bool: return n.has_method("burst_time") and not n.is_queued_for_deletion())
+	Profile._add_currency("coins", 9000000)
+	var lengths: Array[float] = []
+	for level: int in [1, 6, 11]:
+		for tab: String in ["weapon", "character"]:
+			var id := arm if tab == "weapon" else hero
+			Profile.set_enhance_level(tab, id, level - 1)
+			for i: int in 6:
+				Profile.gain(tab, id)
+			Profile._add_currency("claws", 5)
+			lobby.select_tab(tab, false)
+			var page: Control = lobby._character_page
+			if tab == "weapon":
+				page = lobby._weapon_page
+			page.call("view", id)
+			await get_tree().process_frame
+			(page.get("loadout") as LoadoutBox).enhance_button.pressed.emit()
+			await get_tree().process_frame
+			var rites: Array[Node] = opened.call()
+			check(rites.size() == 1 and Enhance.level(tab, id) == level, "강화 의식: +%d 에서 하나만 열리고 단계는 이미 올라 있다 (%s)" % [level, tab])
+			if rites.is_empty():
+				continue
+			var band: Control = page.get("_enhance_fx")
+			check(not band.visible and (tab != "weapon" or not lobby._weapon_page.art_view._front.visible), "강화 의식: 도는 동안 전시대는 비고 결과 띠는 아직 없다 (%s)" % tab)
+			if tab == "weapon":
+				lengths.append(float(rites[0].call("length")))
+			rites[0].call("skip")
+			await get_tree().process_frame
+			check((rites[0].get("_number") as Label).visible, "강화 의식: 누르면 터지는 순간으로 건너뛴다 (%s)" % tab)
+			rites[0].call("skip")
+			await pass_time(0.45)
+			check((opened.call() as Array[Node]).is_empty() and band.visible and (tab != "weapon" or lobby._weapon_page.art_view._front.visible), "강화 의식: 한 번 더 누르면 끝나고 무기와 결과 띠가 돌아온다 (%s)" % tab)
+	check(lengths.size() == 3 and lengths[0] < lengths[1] and lengths[1] < lengths[2] and lengths[2] < 3.6, "강화 의식: 단계가 높을수록 길되 3.6초 안 %s" % str(lengths))
+	lobby._weapon_page.loadout.enhance_button.pressed.emit()
+	lobby.queue_free()
+	await get_tree().process_frame
+	check(not is_instance_valid(lobby), "강화 의식: 도는 중에 로비를 나가도 남지 않는다")
 
 
 func test_press_sounds() -> void:

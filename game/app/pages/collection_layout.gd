@@ -21,12 +21,8 @@ var holder := Control.new()
 var plaque := Control.new()
 var filters := HBoxContainer.new()
 var controls := BoxContainer.new()
-## 날개 단추 (캐릭터 탭, 가진 날개가 있을 때만)
-var wings: Button
-## 오로라 단추 (용사 · 무기 탭, aura_button)
+## [신의 축복] 큰 단추 (용사 · 무기 탭, aura_button)
 var aura: Button
-## 그 옆의 용의 발톱 · 비늘
-var purse: DragonPurse
 ## 그림 칸의 오른쪽 가장자리를 종이에 녹이는 띠
 var seam: TextureRect
 var blend := 30.0

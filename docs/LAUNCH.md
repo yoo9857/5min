@@ -1,6 +1,6 @@
 # 출시 준비 현황 (iOS · Android 동시 출시)
 
-마지막 정리 2026-12-16 · 브랜치 `feature/hero-motion` (커밋 `1dd483d` 까지) · 서버 api.5defense.com 에 배포됨.
+마지막 정리 2026-12-16 (커밋 `1dd483d` 까지) · 서버 api.5defense.com 에 배포됨.
 이어 하는 세션은 **5. 남은 일** 을 위에서부터. 끝난 항목은 4 로 옮겨 적고, 결정이 바뀌면 3 을 고친다.
 비밀 값(키 · 비밀번호)은 이 문서에 쓰지 않는다 — 어디 있는지만 적는다 (6).
 
@@ -147,5 +147,5 @@ Godot `--write-movie` 로 실제 전투 녹화 (5:00 카운트다운 · 타워 �
 | 운영자 키 이 PC 사본 | `C:\Users\hanbi\.5min\admin_key.txt` (저장소 밖, 본인만 읽기) |
 | Google 클라이언트 JSON | 사용자가 받아 둔 파일 (저장소 밖) |
 | Android 디버그 키 | `%APPDATA%\Godot\keystores\debug.keystore` (SHA-1 `D7:0E:87:…:10:D8`) |
-| 배포 | `bash tools/server.sh deploy feature/hero-motion` (백업 먼저 뜬다) |
+| 배포 | `bash tools/server.sh deploy main` (백업 먼저 뜬다) |
 | 폰 설치 | `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" install -r build/android/5min.apk` (내보내기는 Godot `--export-debug "Android"`) |

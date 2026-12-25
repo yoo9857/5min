@@ -243,7 +243,12 @@ func _clear_art(check: Callable) -> void:
 				wrong.append_array(_on_art(hero, hero.shelf.holder, hero._enhance_fx, "%d %s" % [shape.x, id]))
 				if BattlePage.text_need(hero._detail_bio, true) > hero._detail_bio.size.y + 0.5:
 					wrong.append("%d %s 소개 글 넘침" % [shape.x, id])
-				var aside: Control = hero.shelf.wings if hero.shelf.wings.visible else hero.zoom
+				var aside: Control = hero.zoom
+				var bless := hero.shelf.aura.get_global_rect()
+				if bless.size.y < hero.loadout.enhance_button.get_global_rect().size.y * 0.9 or bless.end.x > (hero.get_global_transform() * Vector2(hero.shelf.album.fold, 0)).x or not hero.get_global_rect().encloses(bless):
+					wrong.append("%d %s 신의 축복 단추 자리 %s" % [shape.x, id, bless])
+				if hero.get_global_rect().end.y - bless.end.y < 60.0:
+					wrong.append("%d %s 신의 축복 단추가 책의 종이 끝에 붙음 %.0f" % [shape.x, id, hero.get_global_rect().end.y - bless.end.y])
 				wrong.append_array(_headed(hero.shelf, hero._crest, hero._level, hero._detail_bio, aside.position.x, "%d %s" % [shape.x, id]))
 				for line: Label in [hero._gear_name, hero._return_name, hero._grade, hero._detail_name]:
 					if line.is_visible_in_tree() and BattlePage.text_need(line, false) > line.size.x + 1.0:

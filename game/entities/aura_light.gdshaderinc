@@ -7,6 +7,7 @@ uniform float clock = 0.0;
 uniform float flare = 0.0; // 공격 · 스킬 · 오르는 순간
 uniform float show = 1.0;
 uniform float gain = 1.0; // 전투는 화면 빛 번짐이 더해지므로 로비보다 낮춘다
+uniform vec3 blade_fist = vec3(0.0); // 쥔 손의 자리 (무기 위) · 반지름: 손은 하얗게 타지 않는다
 uniform float lean = 0.0; // 달릴 때 뒤로 눕는 만큼
 
 float aura_rand(float n) {
@@ -43,9 +44,9 @@ float aura_flicker() {
 // 땅에 번지는 불빛. p = 발밑에서 잰 거리 (reach = 빛이 닿는 끝)
 vec4 aura_pool(vec2 p, float reach) {
 	float far = length(p) / (reach * (0.95 + 0.10 * aura_mist(p * 1.7 + vec2(clock * 0.5, -clock * 0.37))));
-	float fall = pow(max(0.0, 1.0 - far), 1.7) / (1.0 + 2.2 * far * far);
+	float fall = pow(max(0.0, 1.0 - far), 1.45) / (1.0 + 1.6 * far * far);
 	float dance = 0.80 + 0.20 * aura_mist(p * 3.2 - vec2(clock * 0.9, clock * 0.6));
-	float power = fall * dance * aura_flicker() * gain * show * (0.44 + 0.07 * grade) * (1.0 + 0.8 * flare);
+	float power = fall * dance * aura_flicker() * gain * show * (0.44 + 0.07 * grade) * (1.0 + 0.48 * flare);
 	return vec4(aura_heat(min(0.18 + fall * 0.42, 0.55)) * power, 0.0);
 }
 
@@ -53,13 +54,18 @@ vec4 aura_pool(vec2 p, float reach) {
 vec4 aura_fire(vec2 q) {
 	float y = max(q.y, 0.0);
 	float x = q.x - lean * y * y;
-	vec2 heart = vec2(x / (0.40 + 0.05 * grade), (q.y - 0.42) / (0.56 + 0.05 * grade));
-	float halo = exp(-dot(heart, heart) * 2.1) * (0.30 + 0.05 * grade);
-	// 몸선을 타고 오르는 얇은 불길: 가까울수록 짙고, 올라가며 찢긴다
-	float tongue = aura_mist(vec2(x * 8.0 + 0.6 * sin(y * 7.0 - clock * 2.0), y * 4.2 - clock * 2.3)) * 0.62 + aura_mist(vec2(x * 17.0, y * 9.0 - clock * 3.9)) * 0.38;
-	float far = length(vec2(x / (0.33 + 0.02 * grade), (q.y - 0.40) / (0.56 + 0.07 * grade)));
-	float lick = smoothstep(0.30, 1.05, tongue + 0.62 - far * 0.72) * (1.0 - smoothstep(0.75, 1.35, far));
-	lick *= (0.14 + 0.10 * grade) * (0.45 + 0.85 * aura_mist(vec2(x * 11.0 + tongue, y * 2.8 - clock * 1.9)));
+	// 두 겹의 번짐: 몸 곁의 짙은 빛 + 용사 키만큼 둘레로 둥글게 퍼지는 넓은 빛 (단계가 오를수록 멀리)
+	vec2 heart = vec2(x / (0.42 + 0.05 * grade), (q.y - 0.44) / (0.58 + 0.06 * grade));
+	vec2 sky = vec2(x / (0.74 + 0.15 * grade), (q.y - 0.50) / (0.74 + 0.14 * grade));
+	float haze = aura_mist(vec2(x * 1.6 + 0.4 * sin(clock * 0.6), y * 1.5 - clock * 0.55));
+	float halo = exp(-dot(heart, heart) * 2.1) * (0.18 + 0.03 * grade) + exp(-dot(sky, sky) * 1.7) * (0.20 + 0.055 * grade) * (0.72 + 0.56 * haze);
+	// 몸을 감싸 오르는 불길: 위로 갈수록 모이고 끝이 풀린다. 결을 세로로만 늘이면 기둥처럼 선다
+	float narrow = (0.38 + 0.05 * grade) * (1.0 - 0.52 * smoothstep(0.25, 1.45, y));
+	float far = length(vec2(x / narrow, (q.y - 0.42) / (0.60 + 0.12 * grade)));
+	vec2 curl = vec2(haze - 0.5, 0.0) * 0.45;
+	float tongue = aura_mist(vec2(x * 5.2, y * 3.1 - clock * 1.9) + curl) * 0.60 + aura_mist(vec2(x * 11.5, y * 6.6 - clock * 3.3) + curl * 2.0) * 0.40;
+	float lick = smoothstep(0.34, 1.10, tongue + 0.66 - far * 0.74) * (1.0 - smoothstep(0.42, 1.30, far));
+	lick *= (0.20 + 0.13 * grade) * (0.55 + 0.75 * aura_mist(vec2(x * 8.0 + tongue, y * 2.6 - clock * 1.7)));
 	float heat = clamp(halo * 0.9 + lick * 0.9, 0.0, 0.72);
 	vec3 sum = aura_heat(heat) * (halo * aura_flicker() + lick);
 	// 불티: 저마다 다른 때에 떠올라 흔들리며 식는다
@@ -70,20 +76,21 @@ vec4 aura_fire(vec2 q) {
 		}
 		float own = aura_rand(float(i) + 0.5);
 		float life = fract(clock * (0.26 + 0.20 * own) + own * 7.0);
-		vec2 at = vec2((aura_rand(float(i) * 3.1) - 0.5) * 0.82 + 0.055 * sin(clock * (1.6 + own) + own * 30.0) - lean * 1.1 * life, -0.02 + life * (0.72 + 0.44 * own));
+		vec2 at = vec2((aura_rand(float(i) * 3.1) - 0.5) * (1.1 + 0.22 * grade) + 0.075 * sin(clock * (1.6 + own) + own * 30.0) - lean * 1.1 * life, -0.02 + life * (0.90 + 0.72 * own));
 		float gap = length(q - at);
 		float glow = exp(-gap * gap * 5000.0) * 1.5 + exp(-gap * gap * 700.0) * 0.26;
 		sum += aura_heat(1.0 - life * 0.8) * glow * smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.55, 1.0, life)) * (0.65 + 0.35 * sin(clock * 11.0 + own * 50.0));
 	}
-	float edge = (1.0 - smoothstep(0.56, 0.74, abs(q.x))) * (1.0 - smoothstep(1.16, 1.42, q.y)) * smoothstep(-0.19, -0.03, q.y);
-	float power = gain * show * edge * (1.0 + 0.85 * flare);
-	return vec4(sum * power, min(halo * 0.30 + lick * 0.25, 0.4) * show * edge);
+	float edge = (1.0 - smoothstep(0.86, 1.34, abs(q.x))) * (1.0 - smoothstep(1.42, 1.94, q.y)) * smoothstep(-0.19, -0.03, q.y);
+	float power = gain * show * edge * (1.0 + 0.52 * flare);
+	return vec4(sum * power, min(halo * 0.30 + lick * 0.62, 0.62) * show * edge);
 }
 
 // 무기의 빛. at = 흐린 그림 안의 자리 (0 ~ 1), q = 무기 위의 자리 (용사 키), up = 무기에서 본 하늘 쪽, ink = 무기 그림의 진하기
-// blur = (가까운 · 중간 · 넓은 번짐), power = 강화의 세기 0 ~ 1, ember = 무기 오로라 단계
-vec4 aura_blade(sampler2D halo, vec2 at, vec2 q, vec2 scale, vec2 up, float ink, vec3 tone, float power, float ember) {
-	tone = pow(tone, vec3(1.7)); // 옅은 색은 더해지면 희게 뜬다 → 제 색을 짙게
+// blur = (가까운 · 중간 · 넓은 번짐), power = 강화의 세기 0 ~ 1
+vec4 aura_blade(sampler2D halo, vec2 at, vec2 q, vec2 scale, vec2 up, float ink, vec3 tone, float power) {
+	float pale = smoothstep(0.45, 0.92, min(tone.r, min(tone.g, tone.b)));
+	tone = pow(tone, vec3(1.7 + 2.6 * pale)) * (1.0 - 0.34 * pale); // 옅은 색은 더해지면 희게 뜬다 → 제 색을 짙게
 	float drift = aura_mist(q * 9.0 - up * clock * 0.55);
 	float curl = aura_mist(q * 21.0 - up * clock * 1.25 + 7.0);
 	vec2 warp = (vec2(drift, curl) - 0.5) * (0.030 + 0.045 * power);
@@ -91,7 +98,8 @@ vec4 aura_blade(sampler2D halo, vec2 at, vec2 q, vec2 scale, vec2 up, float ink,
 	// 위로 흘러 흩어지는 빛: 아래쪽 번짐을 끌어 올려 읽는다
 	float low = texture(halo, at + (warp * 1.5 - up * 0.045) * scale).g;
 	float high = texture(halo, at + (warp * 2.6 - up * 0.105) * scale).b;
-	float wisp = low * smoothstep(0.15, 1.0, drift * 0.6 + curl * 0.4) * 0.95 + high * smoothstep(0.20, 1.05, drift) * 0.95;
+	// 결은 밝기만 출렁이게 하고 끊지는 않는다: 0 까지 내려가면 번짐이 고리처럼 찢긴다
+	float wisp = low * mix(0.38, 1.0, smoothstep(0.15, 1.0, drift * 0.6 + curl * 0.4)) * 0.80 + high * mix(0.30, 1.0, smoothstep(0.20, 1.05, drift)) * 0.70;
 	float breath = 0.90 + 0.10 * sin(clock * 2.1);
 	float body = (still.r * 0.16 + still.g * 0.44 + still.b * 0.74) * breath;
 	float outside = 1.0 - ink * 0.62;
@@ -101,14 +109,8 @@ vec4 aura_blade(sampler2D halo, vec2 at, vec2 q, vec2 scale, vec2 up, float ink,
 	float sheen = exp(-pow((q.x + q.y) - slide, 2.0) * 90.0) * ink * (0.25 + 0.55 * power);
 	vec3 hue = mix(tone, vec3(1.0), clamp(still.r * 0.30 * power, 0.0, 0.5));
 	vec3 sum = hue * light + mix(tone, vec3(1.0), 0.6) * (sheen * 0.8 + ink * 0.05 * power * breath);
-	if (ember > 0.5) {
-		// 무기 오로라: 넓은 번짐 안에서 불티가 난다
-		vec2 p = q * 13.0 - up * clock * 1.5;
-		vec2 slot = floor(p);
-		float seed = aura_rand(slot.x * 7.0 + slot.y * 31.0);
-		float gap = length(p - slot - vec2(0.25 + 0.5 * aura_rand(seed * 91.0), 0.25 + 0.5 * aura_rand(seed * 37.0)));
-		sum += mix(vec3(1.0, 0.62, 0.24), vec3(1.0, 0.95, 0.8), seed) * step(0.72 - 0.10 * ember, seed) * (exp(-gap * gap * 300.0) + exp(-gap * gap * 38.0) * 0.24) * smoothstep(0.02, 0.16, still.b + high) * (0.6 + 0.4 * sin(clock * 9.0 + seed * 40.0)) * 1.2;
-		sum += vec3(1.0, 0.45, 0.14) * (still.b * 0.20 + wisp * 0.24) * ember * 0.5;
-	}
-	return vec4(sum * gain * show * (1.0 + 0.7 * flare), min(still.g * 0.30 + wisp * 0.12, 0.4) * power * show);
+	vec2 wrist = q - blade_fist.xy;
+	wrist -= up * clamp(dot(wrist, up), 0.0, 0.17); // 손에서 피어오르는 자락까지
+	float cool = blade_fist.z > 0.0 ? 1.0 - 0.90 * exp(-dot(wrist, wrist) / (blade_fist.z * blade_fist.z)) : 1.0;
+	return vec4(sum * gain * show * (1.0 + 0.7 * flare), min(still.g * 0.30 + wisp * 0.12, 0.4) * power * show) * cool;
 }

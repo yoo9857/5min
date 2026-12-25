@@ -34,6 +34,8 @@ var _arm: Array[Sprite2D] = []
 var _fingers: Sprite2D
 var _entry: Dictionary = {}
 var _glow: Sprite2D
+## 무기를 감싸는 빛의 겹 (보이는 날 바로 뒤)
+var _wrap := EquipPose.LAYER_GLOW
 var _burst: Sprite2D
 var _indices: Dictionary = {}
 var _frame_size := Vector2.ONE
@@ -61,8 +63,8 @@ var portrait_only := false
 var detail_view := false
 var _content_h := 1.0
 var _wings: WingLight2D
-## 보여 줄 오로라 단계 (용사, 무기). -1 = 지금 단계 그대로 (AuraSheet 의 미리보기)
-var aura_view := Vector2i(-1, -1)
+## 보여 줄 몸 오로라 단계. -1 = 지금 단계 그대로 (AuraSheet 의 미리보기)
+var aura_view := -1
 var aura: AuraLight2D
 
 func _ready() -> void:
@@ -193,8 +195,7 @@ func _dress(_id := "") -> void:
 	aura = null
 	if not look.is_empty() and not _portrait.visible:
 		var held := weapon_id if weapon_id != "" else Profile.worn_weapon(class_id)
-		aura = AuraLight2D.attach(self, aura_view.x if aura_view.x >= 0 else Aura.step("character", class_id),
-				aura_view.y if aura_view.y >= 0 else Aura.step("weapon", held), held)
+		aura = AuraLight2D.attach(self, aura_view if aura_view >= 0 else Aura.step("character", class_id), held)
 	if _wings != null:
 		_wings.drop()
 	_wings = WingLight2D.attach(self) if not look.is_empty() and not _portrait.visible else null
@@ -461,6 +462,7 @@ func _update_weapon(frame: Dictionary) -> void:
 	_weapon_root.position = grip + Vector2(0.0, -DROP_PX * _drop)
 	_weapon_root.rotation = -TAU * DROP_TURNS * _drop
 	var way := HeroWings.direction(String(_body.animation), _flip)
+	_wrap = EquipPose.aura_layer(_pose, frame, way)
 	for part: String in _pieces:
 		(_pieces[part] as Sprite2D).visible = false
 	for piece: Dictionary in _pose["pieces"]:

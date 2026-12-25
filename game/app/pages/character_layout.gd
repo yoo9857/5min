@@ -1,5 +1,5 @@
 ## 캐릭터 탭의 배치 (공용 틀 = collection_layout).
-## 가로 = 펼친 책 (공용 배치 = collection_spread). 여기에는 용사에게만 있는 것: 소개 글, [날개] · [원화 보기], 장착 무기, 얼굴 카드.
+## 가로 = 펼친 책 (공용 배치 = collection_spread). 여기에는 용사에게만 있는 것: 소개 글, [원화 보기], 장착 무기, 얼굴 카드.
 extends RefCounted
 
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
@@ -10,10 +10,9 @@ const CARD_MIN := 78.0
 const CARD_LOW := 100.0
 const CARD_LOW_ALL := 86.0
 const CARD_USUAL := Vector2(94.0, 118.0)
-## 이름 줄의 오른쪽 끝: [날개] [원화 보기]
 const AuraButton := preload("res://game/app/pages/aura_button.gd")
+## 이름 줄의 오른쪽 끝: [원화 보기]
 const ZOOM := 146.0
-const WING := 62.0
 const BIO_TALL := Rect2(0, 1, 1, 0)
 
 
@@ -31,8 +30,7 @@ static func arrange(page: CharacterPage, on: bool) -> void:
 		veil.visible = not on
 	page._enhance_fx.settle(34.0 if on else 131.0, on)
 	_bio(page, on)
-	_wings(page, on)
-	AuraButton.mount(page, (page._info as Control) if on else (page._art_button as Control), on)
+	AuraButton.mount(page, on)
 	_gear(page, on)
 	_rival(page, on)
 	seat(page)
@@ -56,10 +54,7 @@ static func _bind(page: CharacterPage) -> void:
 static func seat(page: CharacterPage) -> void:
 	var level := page._level
 	if page.wide:
-		var winged := page.shelf.wings != null and page.shelf.wings.visible
-		AuraButton.seat(page.shelf, true, ZOOM + 8.0 + (WING + 8.0 if winged else 0.0))
-		var aside := ZOOM + 14.0 + (WING + 8.0 if winged else 0.0) + AuraButton.room(page.shelf)
-		Spread.headline(page.shelf, page._crest, page._grade, level, page._detail_bio, aside)
+		Spread.headline(page.shelf, page._crest, page._grade, level, page._detail_bio, ZOOM + 14.0)
 		return
 	level.texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	level.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
@@ -84,7 +79,7 @@ static func _bio(page: CharacterPage, on: bool) -> void:
 		page.zoom.pressed.connect(page.open_art)
 		ClickFx.sounds(page.zoom, "")
 		page.zoom.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_dye(page.zoom, true)
+		_dye(page.zoom)
 		page.zoom.icon = Shelf.Album.gilt("gallery")
 		page.zoom.add_theme_constant_override("icon_max_width", 28)
 		page.zoom.add_theme_constant_override("h_separation", 5)
@@ -125,58 +120,14 @@ static func _bio_height(page: CharacterPage, width: float) -> float:
 	return Spread.BIO_LINE
 
 
-## 날개 단추: 세로 = 원화 위 등급 문장 아래, 가로 = 이름 줄의 [원화 보기] 옆
-static func _wings(page: CharacterPage, on: bool) -> void:
-	var b := page.shelf.wings
-	if b == null:
-		b = Button.new()
-		b.focus_mode = Control.FOCUS_NONE
-		b.draw.connect(func() -> void:
-			if page.wide:
-				Shelf.Album.token(page.shelf.wings, "wings"))
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		b.tooltip_text = T.t("wings.title")
-		b.accessibility_name = b.tooltip_text
-		b.pressed.connect(page.wings_requested.emit)
-		for state: String in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(state, UiTheme.box(Color("182342e8") if state == "normal" else Color("2b3d68"), Color("dcbc82"), 1, 0, 16))
-		page.shelf.wings = b
-		page._art_button.add_child(b)
-		page.visibility_changed.connect(_show_wings.bind(page))
-	_dye(b, on)
-	b.icon = null if on else load("res://art/ui/icons/wings.png") as Texture2D
-	if on:
-		for state: String in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	b.queue_redraw()
-	b.reparent((page._info as Control) if on else (page._art_button as Control), false)
-	if on:
-		ShopSkin.pin(b, -ZOOM - 8 - WING, 2, -ZOOM - 8, 42, Rect2(1, 0, 0, 0))
-	else:
-		ShopSkin.pin(b, 22, 100, 96, 174, Rect2())
-	_show_wings(page)
-
-
-static func _show_wings(page: CharacterPage) -> void:
-	page.shelf.wings.visible = not HeroWings.owned().is_empty()
-	if page.wide:
-		seat(page)
-	else:
-		AuraButton.seat(page.shelf, false, 182.0 if page.shelf.wings.visible else 100.0)
-
-
-## 책 위의 작은 단추 [날개] · [원화 보기]: 고른 탭과 같은 남색 물감
-static func _dye(b: Button, on: bool) -> void:
+## 책 위의 작은 단추: 고른 탭과 같은 남색 물감
+static func _dye(b: Button) -> void:
 	for state: String in ["normal", "hover", "pressed"]:
-		var box: StyleBox = Shelf.Album.plate_box(Shelf.Album.TAB, Vector2.ZERO, Color.WHITE if state == "normal" else Color(1.15, 1.15, 1.15) if state == "hover" else Color(0.8, 0.8, 0.8))
+		var box := Shelf.Album.plate_box(Shelf.Album.TAB, Vector2.ZERO, Color.WHITE if state == "normal" else Color(1.15, 1.15, 1.15) if state == "hover" else Color(0.8, 0.8, 0.8))
 		box.content_margin_left = 17
 		box.content_margin_right = 14
-		if not on:
-			box = UiTheme.box(Color("182342e8") if state == "normal" else Color("2b3d68"), Color("dcbc82"), 1, 0, 16)
 		b.add_theme_stylebox_override(state, box)
-	b.add_theme_constant_override("outline_size", 0 if on else 4)
+	b.add_theme_constant_override("outline_size", 0)
 
 
 static func _gear(page: CharacterPage, on: bool) -> void:
@@ -212,10 +163,7 @@ static func _rival(page: CharacterPage, on: bool) -> void:
 
 
 static func fit(page: CharacterPage) -> void:
-	if page.shelf.wings == null:
-		_wings(page, page.wide)
-		AuraButton.mount(page, (page._info as Control) if page.wide else (page._art_button as Control), page.wide)
-		_show_wings(page)
+	AuraButton.mount(page, page.wide)
 	if not page.wide:
 		page.shelf.fit_tall()
 		return
