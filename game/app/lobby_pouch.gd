@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 
 ## 위 판과 같은 금테. 위 판 바로 아래는 그늘이 진다
 func _draw_drawer() -> void:
-	Top.frame(_drawer, Rect2(Vector2.ZERO, _drawer.size), FRAME)
+	LobbyButton.gilt(_drawer, Rect2(Vector2.ZERO, _drawer.size), "stat", FRAME)
 	for i: int in range(1, shown().size()):
 		var y := TUCK + RIM.y + STEP * i
 		LobbyButton.thread(_drawer, Vector2(RIM.x + 6, y), Vector2(_drawer.size.x - RIM.x - 6, y))

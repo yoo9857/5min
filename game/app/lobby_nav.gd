@@ -7,7 +7,7 @@ const BAR_HEIGHT := 150.0
 const RAIL_PAD := 16.0
 const TOP_ROW_PAD := 16.0
 ## 가로 화면: 위 막대의 프로필 칸 폭 (끝까지 늘리면 긴 빈 막대가 된다 — 재화 칸은 오른쪽에 붙는다)
-const WIDE_FACE := 620.0
+const WIDE_FACE := 360.0
 const ICON := 80.0
 const DOT := 19.0
 const LIFT := 0.18

@@ -3,13 +3,11 @@
 extends RefCounted
 
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
-const Plate := preload("res://game/ui/gilt_plate.gd")
 const CHIP_ICON := 40.0
 ## 금테 판의 폭 (골드 · 보석 · 상자 칸의 합), 판의 위아래 자리, 상자 칸의 폭. 아직 상자가 없으면 두 칸이 판을 나눠 쓴다
 const PLATE_WIDTH := 348.0
-const PLATE := Vector2(0, 56)
+const PLATE := Vector2(0, LobbyButton.BAR_TALL)
 const CHEST_WIDTH := 72.0
-const NIGHT := Color("0a1330")
 ## 판의 왼쪽 끝 잎사귀를 비켜 가는 여백
 const LEAF := { "coin": 12.0, "gem": 6.0 }
 ## 지구본 · 톱니바퀴 단추와 위 막대 칸 사이 (세로 화면 720 에 다섯 칸)
@@ -45,7 +43,7 @@ static func chip(lobby: Lobby, bar: HBoxContainer, kind: String) -> HBoxContaine
 		bed.show_behind_parent = true
 		bed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bed.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		bed.draw.connect(frame.bind(bed, Rect2(0, PLATE.x, PLATE_WIDTH, PLATE.y), 0.0))
+		bed.draw.connect(LobbyButton.gilt.bind(bed, Rect2(0, PLATE.x, PLATE_WIDTH, PLATE.y), "stat"))
 		b.add_child(bed)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
@@ -99,9 +97,3 @@ static func _amount(px: int, tone: Color, side: HorizontalAlignment) -> Label:
 	out.horizontal_alignment = side
 	out.clip_text = true
 	return out
-
-
-## 다른 창과 같은 손그림 금테와 남색 바탕. scale = gilt_plate 의 배율
-static func frame(c: Control, r: Rect2, scale: float) -> void:
-	c.draw_style_box(UiTheme.box(NIGHT, NIGHT, 0, 0, 14), r.grow(-4.0))
-	Plate.paint(c, "stat", r, scale)

@@ -4,11 +4,16 @@ extends Button
 enum Face { PROFILE, COIN, GEM, SETTINGS, ENHANCE, DEPLOY, ACTIVE, LOCKED, SUMMON, COMMUNITY, MATERIAL, BLESS }
 
 const Album := preload("res://game/app/pages/collection_album.gd")
+const Plate := preload("res://game/ui/gilt_plate.gd")
 const GLOW := preload("res://art/gacha/spark_dot.png")
 const STAR := preload("res://art/gacha/spark_star.png")
 const EDGE := Color("130e20")
 const LIGHT := Color("ffefb1")
 const GOLD := Color("f0b450")
+const NIGHT := Color("0a1330")
+## 상단 막대의 금테: 판의 높이 · 도구 단추의 폭 (재화 판과 같은 줄, lobby_top)
+const BAR_TALL := 56.0
+const TOOL_WIDE := 62.0
 ## 재화 칸의 빛
 const PURSES := { Face.COIN: Color("ffbf33"), Face.GEM: Color("ff5a51") }
 const PALETTE := {
@@ -206,22 +211,16 @@ func _profile(down: bool, hover: bool) -> void:
 	if vip_badge != null and vip_badge.visible:
 		vip_badge.self_modulate = Color("d0b09a") if down else Color(1.1, 1.07, 1.03) if hover else Color.WHITE
 		return
-	var r := Rect2(26, 6, size.x - 26, size.y - 14)
-	var base := Color("244f94") if hover else Color("20447b")
-	_band(r, 14, Color("facf7c"), Color("ae6825"))
-	_band(r.grow(-1.5), 13, Color("171532"), EDGE)
-	_band(r.grow(-3), 12, base if down else base.lightened(0.23), Color("101938"))
-	_jewel(Vector2(r.end.x - 2, r.get_center().y), LIGHT)
-	_band(Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, 21)), 9, Color("d7f4ff29"), Color("cce2ff00"))
-	draw_texture_rect(GLOW, Rect2(61, r.end.y - 9, size.x - 83, 16), false, Color("ffdc8373"))
-	draw_texture_rect(STAR, Rect2(size.x - 55, -4, 27, 20), false, LIGHT)
+	var r := Rect2(30, 0, size.x - 30, BAR_TALL)
+	gilt(self, r, "stat")
+	_sheen(r, down, hover)
 
 
 ## 재화 칸 (금테는 lobby_top 의 판이 그린다): 그림 뒤의 빛 · 칸막이 · 지나가는 반짝임. 서랍의 줄은 (+) 까지
 func _currency(down: bool, hover: bool) -> void:
 	var own: Color = PURSES.get(_face, halo)
 	var line := _face == Face.MATERIAL
-	var tall := size.y if line else 56.0
+	var tall := size.y if line else BAR_TALL
 	if hover or down:
 		draw_texture_rect(GLOW, Rect2(-size.x * 0.1, -tall * 0.2, size.x * 1.2, tall * 1.4), false, Color(own, 0.34 if down else 0.22))
 	draw_texture_rect(GLOW, Rect2(-12, tall * 0.5 - 38, 92, 76), false, Color(own, 0.50))
@@ -268,14 +267,23 @@ func _shine(t: float) -> void:
 
 
 func _tool(down: bool, hover: bool, picture: Texture2D) -> void:
-	var c := size * 0.5 - Vector2(0, 1)
-	var r := Rect2(c - Vector2.ONE * 31, Vector2.ONE * 62)
-	_band(Rect2(r.position + Vector2.DOWN * 3, r.size), 16, Color("6a3b20"), EDGE)
-	_band(r, 16, LIGHT, Color("ab6729"))
-	_band(r.grow(-2.3), 15, Color("5c310f"), Color("29102a"))
-	_band(r.grow(-4.0), 14, Color("657fad") if hover else Color("445a89"), Color("0e1734"))
-	var width := 46.0 if down else 50.0
-	draw_texture_rect(picture, Rect2(c - Vector2.ONE * width * 0.5, Vector2.ONE * width), false)
+	var r := Rect2((size.x - TOOL_WIDE) * 0.5, 0, TOOL_WIDE, BAR_TALL)
+	gilt(self, r, "key_blue")
+	_sheen(r, down, hover)
+	var width := 40.0 if down else 44.0
+	draw_texture_rect(picture, Rect2(r.get_center() - Vector2.ONE * width * 0.5, Vector2.ONE * width), false)
+
+
+## 금테 안쪽의 빛: 가리키면 밝아지고 누르면 어두워진다
+func _sheen(r: Rect2, down: bool, hover: bool) -> void:
+	var tone := Color(0.0, 0.0, 0.05, 0.40) if down else Color(0.75, 0.88, 1.0, 0.20 if hover else 0.0)
+	draw_style_box(UiTheme.box(tone, tone, 0, 0, 8), r.grow(-7.0))
+
+
+## 상단 막대의 칸들이 함께 쓰는 손그림 금테와 바탕. skin · k = gilt_plate 의 그림 · 배율
+static func gilt(c: Control, r: Rect2, skin: String, k := 0.0) -> void:
+	c.draw_style_box(UiTheme.box(NIGHT, NIGHT, 0, 0, 14), r.grow(-4.0))
+	Plate.paint(c, skin, r, k)
 
 
 func _jewel(at: Vector2, tone: Color) -> void:
