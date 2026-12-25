@@ -3,13 +3,13 @@
 	"heroes": {
 		"swordsman": {
 			"source": "art/sprites/swordsman_body/portrait.png",
-			"source_md5": "822b6d1379b5e3b55e80defd97e0281c",
-			"out_md5": "811a43bab8bf8c75f33c9e21d9a44783"
+			"source_md5": "90bf476c6ede2f7f31418337156279c1",
+			"out_md5": "272296cb4843b0c13dfaed46867a9031"
 		},
 		"mage": {
 			"source": "art/sprites/mage_body/portrait.png",
-			"source_md5": "31591d45d0bcf4587493d5a0f33dc4ae",
-			"out_md5": "430a9e08ab9b7466dc3ef9718de1eeb0"
+			"source_md5": "5a7025979ebad6d27b1c4996169ed191",
+			"out_md5": "32743d1827a1db880f84e6dabc94468e"
 		},
 		"knight": {
 			"source": "art/sprites/raw/portrait_knight.png",
