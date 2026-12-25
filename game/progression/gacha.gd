@@ -128,6 +128,12 @@ static func rates(pool: String) -> Array[Dictionary]:
 	return out
 
 
+## 확률을 적는 글 (소수 셋째 자리에서 반올림). "%.2f" 는 0.625 같은 딱 가운데 값을 기기마다 다르게 적어, 게임과 웹사이트의 확률이 달라 보일 수 있다
+static func percent_text(percent: float) -> String:
+	var cents := int(floorf(percent * 100.0 + 0.5 + 0.000001))
+	return "%d.%02d%%" % [floori(cents / 100.0), cents % 100]
+
+
 ## 확률표 순서: 높은 등급 → 픽업 → 표에 적힌 순서
 static func _rate_key(row: Dictionary) -> int:
 	return -rank(str(row["rarity"])) * 10000 + (0 if bool(row["pickup"]) else 1000) + int(row["order"])

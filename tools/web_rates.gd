@@ -150,8 +150,8 @@ static func _tables(ko: Dictionary, en: Dictionary, indent: String) -> String:
 			var item := str(row["item"])
 			var key := pool + ":" + item
 			var star := "★ " if bool(row["pickup"]) else ""
-			out.append("%s\t<tr><td>%s%s <small lang=\"en\">%s</small></td><td>%s · %s</td><td>%.2f%%</td></tr>\n" % [
-				indent, star, _esc(str(ko[key])), _esc(str(en[key])), ko["rarity." + str(row["rarity"])], en["rarity." + str(row["rarity"])], float(row["percent"])])
+			out.append("%s\t<tr><td>%s%s <small lang=\"en\">%s</small></td><td>%s · %s</td><td>%s</td></tr>\n" % [
+				indent, star, _esc(str(ko[key])), _esc(str(en[key])), ko["rarity." + str(row["rarity"])], en["rarity." + str(row["rarity"])], Gacha.percent_text(float(row["percent"]))])
 		out.append("%s</table>\n" % indent)
 	return "".join(out)
 
@@ -163,8 +163,8 @@ static func _tables_one(names: Dictionary, w: Dictionary, indent: String) -> Str
 		out.append("%s<h3>%s</h3>\n%s<table>\n%s\t<tr><th>%s</th><th>%s</th><th>%s</th></tr>\n" % [indent, names["pool." + pool], indent, indent, th[0], th[1], th[2]])
 		for row: Dictionary in Gacha.rates(pool):
 			var star := "★ " if bool(row["pickup"]) else ""
-			out.append("%s\t<tr><td>%s%s</td><td>%s</td><td>%.2f%%</td></tr>\n" % [
-				indent, star, _esc(str(names[pool + ":" + str(row["item"])])), names["rarity." + str(row["rarity"])], float(row["percent"])])
+			out.append("%s\t<tr><td>%s%s</td><td>%s</td><td>%s</td></tr>\n" % [
+				indent, star, _esc(str(names[pool + ":" + str(row["item"])])), names["rarity." + str(row["rarity"])], Gacha.percent_text(float(row["percent"]))])
 		out.append("%s</table>\n" % indent)
 	return "".join(out)
 

@@ -671,7 +671,7 @@ func _sheet_line(tag: Label, title: String, note: String, percent: float, tone: 
 	line.add_child(name_label)
 	if note != "":
 		line.add_child(UiTheme.label(note, UiTheme.SMALL_SIZE, UiTheme.TEXT_DIM))
-	var value := UiTheme.label("%.2f%%" % percent, UiTheme.FONT_SIZE - 2, UiTheme.GOLD if tone == "accent" else UiTheme.TEXT)
+	var value := UiTheme.label(Gacha.percent_text(percent), UiTheme.FONT_SIZE - 2, UiTheme.GOLD if tone == "accent" else UiTheme.TEXT)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.custom_minimum_size = Vector2(PERCENT_WIDTH, 0)
 	line.add_child(value)

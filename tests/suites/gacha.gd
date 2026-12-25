@@ -122,6 +122,11 @@ func _check_pickup_share() -> void:
 
 
 ## 뽑기 탭: 종류 칸 셋 · 무대 · 확률 표 · 뽑으면 연출이 돌고 스스로 끝남 · 건너뛰기 · 무료 점 · 값이 모자라면 안내
+func test_rate_text() -> void:
+	check(Gacha.percent_text(0.625) == "0.63%" and Gacha.percent_text(0.1) == "0.10%" and Gacha.percent_text(29.2) == "29.20%" and Gacha.percent_text(1.005) == "1.01%" and Gacha.percent_text(100.0) == "100.00%",
+			"확률 글: 소수 셋째 자리에서 반올림, 어느 기기에서나 같다")
+
+
 func test_gacha_page() -> void:
 	var wallet: Dictionary = (Profile.data["wallet"] as Dictionary).duplicate()
 	Gacha.date_override = "2026-12-15"

@@ -381,6 +381,7 @@ func test_pause_and_hud() -> void:
 	var column_x: Array[float] = []
 	var columns_line_up := true
 	var cells_fit := true
+	var spilled: Array[String] = []
 	for strip: Node in hud.details.scroll_box.get_children():
 		if not (strip is PanelContainer) or not (strip.get_child(0) is HBoxContainer) or strip.get_child(0).get_child_count() != Battle.TOWER_COLUMNS.size() + 2:
 			continue
@@ -390,8 +391,10 @@ func test_pause_and_hud() -> void:
 		for cell: Node in strip.get_child(0).get_children():
 			if cell is Label:
 				var label: Label = cell
-				cells_fit = cells_fit and HudKit.text_width(label) <= label.size.x
-	check(column_x.size() >= 6 and columns_line_up and cells_fit, "전투 정보 표: 머리줄과 타워 줄의 열이 맞고 글자가 칸에서 잘리지 않음 (%d줄, 열 맞음 %s, 안 잘림 %s)" % [column_x.size(), columns_line_up, cells_fit])
+				if HudKit.text_width(label) > label.size.x:
+					cells_fit = false
+					spilled.append("「%s」 %.1f > %.1f" % [label.text, HudKit.text_width(label), label.size.x])
+	check(column_x.size() >= 6 and columns_line_up and cells_fit, "전투 정보 표: 머리줄과 타워 줄의 열이 맞고 글자가 칸에서 잘리지 않음 (%d줄, 열 맞음 %s, 안 잘림 %s %s)" % [column_x.size(), columns_line_up, cells_fit, ", ".join(spilled)])
 	check(battle.state == battle.State.PAUSED and hud.is_modal_open() and hud.modal.title_label.text == "전투 정보", "전투 정보 버튼: 멈추고 정보 창을 연다")
 	battle.resume()
 	check(battle.state == battle.State.RUNNING and not hud.is_modal_open(), "전투 정보 창: 닫으면 이어서 진행")

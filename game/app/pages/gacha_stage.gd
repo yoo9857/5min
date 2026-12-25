@@ -104,7 +104,7 @@ func _focus() -> void:
 			var key := "gacha.voice." + featured()
 			_response = T.t(key) if T.has(key) else Gacha.item_name(_pool, featured())
 		else:
-			_response = T.t("gacha.preview.rate", ["%.2f%%" % float(_items[_index]["percent"])])
+			_response = T.t("gacha.preview.rate", [Gacha.percent_text(float(_items[_index]["percent"]))])
 	featured_changed.emit(featured())
 	_redraw()
 
