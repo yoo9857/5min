@@ -174,8 +174,9 @@ func _add_table(box: VBoxContainer, table: Dictionary) -> void:
 
 
 ## 칸 너비가 정해질 때마다, 글자가 칸보다 넓은 칸만 그만큼 글자를 줄인다 — 보급 카드가 여럿 겹쳐 값이 길어져도 잘리지 않게
+## 이름 칸(first 바로 앞)도 여기서 줄인다: 화면에 붙기 전에 재면 한글이 없는 엔진 기본 글꼴로 재어 기기마다 답이 다르다
 func _fit_cells(strip: HBoxContainer, first: int) -> void:
-	for i: int in range(first, strip.get_child_count()):
+	for i: int in range(maxi(0, first - 1), strip.get_child_count()):
 		var cell: Label = strip.get_child(i)
 		var width := HudKit.text_width(cell)
 		var font := cell.get_theme_font_size("font_size")
@@ -203,7 +204,6 @@ func _row(named: bool, icon_path: String, title: String) -> HBoxContainer:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.custom_minimum_size = Vector2(_name_width, 0)
 	l.clip_text = true
-	BattlePage.fit_font(l, [DETAILS_FONT, DETAILS_FONT - 3, DETAILS_FONT - 6, DETAILS_FONT - 9] as Array[int], Vector2(_name_width - l.get_theme_constant("outline_size"), 0.0))
 	l.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
 	row.add_child(l)
 	return row

@@ -375,7 +375,14 @@ func test_pause_and_hud() -> void:
 	Sfx._last_ms.erase("click")
 	check(Sfx.play("click") and not Sfx.play("click") and not Sfx.play("no_such_sound"), "효과음: 같은 소리는 최소 간격 안에 다시 안 틂, 목록에 없는 이름은 조용히 거절")
 	victim.take_damage(victim.hp + 1.0)
+	var engine_theme := ThemeDB.get_default_theme()
+	var engine_font := engine_theme.default_font
+	var narrow := FontVariation.new()
+	narrow.base_font = engine_font
+	narrow.spacing_glyph = -12
+	engine_theme.default_font = narrow
 	hud.header.details_button.pressed.emit()
+	engine_theme.default_font = engine_font
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var column_x: Array[float] = []
