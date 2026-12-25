@@ -16,6 +16,10 @@ const Burst := preload("res://game/entities/aura_burst.gd")
 const Bless := preload("res://game/entities/strike_bless.gd")
 ## 등불이 둘레의 물체까지 비추는 거리 (땅의 불빛이 닿는 거리의 배수)
 const LAMP_REACH := 1.35
+## 타격 축복이 터질 때 둘레를 물들이는 단계 · 거리 (용사 키의 배수) · 스러지는 시간 (초). 몸 오로라가 있으면 그 불빛이 대신 커진다
+const FLASH_FROM := 2
+const FLASH_REACH := 2.1
+const FLASH_SEC := 0.34
 ## 마무리 일격이 흩뿌리는 불자락의 수
 const SCATTER := 6
 ## 달린 자리에 불길이 남기 시작하는 단계
@@ -35,6 +39,9 @@ var _trail: Trail
 var _lamp: Lamp
 var _burst: Burst
 var _bless: Bless
+var _flash: Lamp
+var _flash_left := 0.0
+var _flash_at := Vector3.ZERO
 var _tone := Color.WHITE
 var _force := 0.0
 var _flare := 0.0
@@ -84,6 +91,8 @@ static func attach(rig: HeroRig, step: int, weapon: String, strike: int) -> Aura
 	if strike > 0:
 		aura._bless = Bless.new()
 		aura._bless.setup(aura, strike)
+		if strike >= FLASH_FROM and step <= 0:
+			aura._flash = Lamp.new(0, FLASH_REACH * tall)
 	elif aura._edge != null:
 		aura._burst = Burst.new()
 		aura._burst.setup(aura)
@@ -121,18 +130,24 @@ func _on_blow(contact: Vector3, direction: Vector3, _hue: Color, power: float, _
 	var cam := get_viewport().get_camera_3d()
 	var side := direction.dot(cam.global_basis.x) if cam != null else 0.0
 	if _bless != null:
-		_bless.strike(contact, side, power > 1.0)
+		_bless.strike(contact, side, power > 1.0, _rig.global_position.y + FLOOR)
+		_flash_left = 1.0
+		_flash_at = contact
+		_flare = maxf(_flare, 0.6)
 	else:
 		_burst.strike(contact, side, _tone, _force, power > 1.0)
 	if power > 1.0:
+		if _bless != null:
+			Sfx.play("fell_holy", contact)
 		_flare = maxf(_flare, 0.8)
 		if _trail != null:
 			_trail.scatter(Vector3(contact.x, _rig.global_position.y, contact.z), SCATTER)
 
 
 func _exit_tree() -> void:
-	if _lamp != null:
-		_lamp.clear()
+	for lamp: Lamp in [_lamp, _flash]:
+		if lamp != null:
+			lamp.clear()
 
 
 func _process(delta: float) -> void:
@@ -150,6 +165,9 @@ func _process(delta: float) -> void:
 		_burst.tick(delta)
 	if _bless != null:
 		_bless.tick(delta)
+	if _flash != null and _flash_left > 0.0 and is_inside_tree():
+		_flash_left = maxf(0.0, _flash_left - delta / FLASH_SEC)
+		_flash.follow(get_tree(), delta, _flash_at, _flash_left * _flash_left * Calm.light())
 	if _lamp != null and is_inside_tree():
 		var flicker := 0.92 + 0.06 * sin(_t * 9.1) + 0.05 * sin(_t * 23.0 + 1.3)
 		_lamp.follow(get_tree(), delta, _rig.global_position, flicker * (1.0 + 0.55 * _flare * Calm.light()) * _rig._alpha)

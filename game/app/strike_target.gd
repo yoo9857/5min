@@ -4,21 +4,27 @@ extends Control
 
 const FOE := preload("res://art/sprites/slime/frame_00.png")
 const SHADER := preload("res://game/ui/strike_bless_2d.gdshader")
+const SEAL := preload("res://game/ui/strike_seal_2d.gdshader")
 const Bless := preload("res://game/entities/strike_bless.gd")
 const GLOW := preload("res://art/gacha/spark_dot.png")
 ## 슬라임의 폭 · 1단계 불꽃 판의 한 변 (px)
 const FOE_WIDE := 92.0
-const PLATE := 250.0
-const BEAT := 0.95
+const PLATE := 215.0
+## 바닥을 비스듬히 내려다본 만큼 문장을 누르는 몫
+const TILT := 0.40
+const BEAT := 1.10
 const COMBO := 3
 const PUSH := 13.0
 
 var step := 0
 var _plate := ColorRect.new()
 var _mat := ShaderMaterial.new()
+var _seal := ColorRect.new()
+var _ink := ShaderMaterial.new()
 var _count := 0
 var _wait := 0.5
 var _age := 1.0
+var _since := 10.0
 var _heavy := false
 var _come := 0.0
 
@@ -30,6 +36,11 @@ func _init() -> void:
 	_plate.material = _mat
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_plate)
+	_ink.shader = SEAL
+	_seal.material = _ink
+	_seal.show_behind_parent = true
+	_seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_seal)
 	hide()
 
 
@@ -56,17 +67,29 @@ func _process(delta: float) -> void:
 		return
 	_come = minf(1.0, _come + delta / 0.35)
 	_wait -= delta
-	_age = minf(1.0, _age + delta / Bless.SEC)
+	_age = minf(1.0, _age + delta / (Bless.HEAVY_SEC if _heavy else Bless.SEC))
+	_since += delta
 	if _wait <= 0.0:
 		_wait = BEAT
 		_count += 1
 		_heavy = _count % COMBO == 0
 		_age = 0.0
-		_mat.set_shader_parameter("blow_seed", fposmod(_count * 0.618034, 1.0))
-		_mat.set_shader_parameter("blow_heavy", 1.0 if _heavy else 0.0)
-	var side := PLATE * Bless.SIZE[clampi(step, 1, Bless.SIZE.size()) - 1] * (Bless.HEAVY if _heavy else 1.0)
-	_plate.size = Vector2.ONE * side
-	_plate.position = Vector2(-side * 0.5, -FOE_WIDE * 0.36 - side * 0.71)
+		_since = 0.0
+		for mat: ShaderMaterial in [_mat, _ink]:
+			mat.set_shader_parameter("blow_seed", fposmod(_count * 0.618034, 1.0))
+			mat.set_shader_parameter("blow_heavy", 1.0 if _heavy else 0.0)
+	var rank := clampi(step, 1, Bless.SIZE.size())
+	var half := PLATE * 0.5 * Bless.SIZE[rank - 1] * (Bless.HEAVY if _heavy else 1.0)
+	var top := Bless.top_of(rank, _heavy)
+	_mat.set_shader_parameter("blow_top", top)
+	_plate.size = Vector2(half * 2.0, half * (1.0 + top))
+	_plate.position = Vector2(-half, -FOE_WIDE * 0.36 - half * (top + 0.42))
+	var ring := PLATE * 0.5 * Bless.Seal.SIZE[rank - 1] * (Bless.Seal.HEAVY if _heavy else 1.0)
+	_seal.visible = step >= Bless.SEAL_FROM
+	_seal.size = Vector2(ring * 2.0, ring * 2.0 * TILT)
+	_seal.position = -_seal.size * 0.5
+	_ink.set_shader_parameter("blow_age", minf(1.0, _since / Bless.Seal.SEC))
+	_ink.set_shader_parameter("gain", lerpf(0.72, 1.0, Calm.light()))
 	_mat.set_shader_parameter("blow_age", _age)
 	_mat.set_shader_parameter("gain", (1.0 if step > 0 else 0.0) * lerpf(0.72, 1.0, Calm.light()))
 	queue_redraw()

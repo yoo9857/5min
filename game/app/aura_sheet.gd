@@ -37,7 +37,7 @@ const CELL_IN := 14.0
 const RING_SEC := 1.1
 const REVEAL := 3.2
 ## 타격 축복을 맛보는 슬라임이 서는 자리 (무대 가운데 · 용사의 발밑에서)
-const TARGET_AT := Vector2(176, 6)
+const TARGET_AT := Vector2(158, 6)
 const HUES: Array = [[Color("ff9a45"), Color("ffc56b")], [Color("ffcf5c"), Color("fff0b8")], [Color("ffd98a"), Color("ff5a2e")]]
 
 var hero := HeroPreview.new()

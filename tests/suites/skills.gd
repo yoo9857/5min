@@ -508,10 +508,12 @@ func test_aura_lamp() -> void:
 	var bless := Bless.new()
 	bless.setup(world, 3)
 	for i: int in Bless.COUNT * 2:
-		bless.strike(Vector3.ZERO, 1.0, i % 3 == 0)
+		bless.strike(Vector3.ZERO, 1.0, i % 3 == 0, 0.0)
 	check(bless.visible_instance_count == Bless.COUNT and Bless.SIZE[0] < Bless.SIZE[1] and Bless.SIZE[1] < Bless.SIZE[2], "타격 축복: 단계마다 커지고, 아무리 많이 맞혀도 %d개를 돌려 쓴다" % Bless.COUNT)
-	bless.tick(Bless.SEC + 0.01)
-	check(bless.visible_instance_count == 0, "타격 축복: 다 타면 그리지 않는다")
+	check(bless._seal.visible_instance_count == 1, "타격 축복: 한 순간에 여럿을 맞혀도 땅의 문장은 하나만 새긴다")
+	bless.tick(Bless.Seal.SEC + 0.01)
+	check(bless.visible_instance_count == 0 and bless._seal.visible_instance_count == 0, "타격 축복: 다 타면 불꽃도 문장도 그리지 않는다")
+	check(Bless.top_of(3, true) > Bless.top_of(3, false) and Bless.top_of(2, true) == Bless.top_of(1, false), "타격 축복: 3단계의 마무리 일격만 하늘까지 빛기둥이 선다")
 	world.queue_free()
 
 
@@ -565,7 +567,7 @@ func test_weapon_halo() -> void:
 func test_light_names() -> void:
 	var shared := FileAccess.get_file_as_string("res://game/entities/aura_light.gdshaderinc")
 	var clash: Array[String] = []
-	for path: String in ["res://game/entities/aura_light.gdshader", "res://game/ui/aura_light_2d.gdshader", "res://game/ui/lair_stage.gdshader", "res://game/ui/aura_orb.gdshader", "res://game/entities/aura_trail.gdshader", "res://game/entities/aura_burst.gdshader", "res://game/entities/strike_bless.gdshader", "res://game/ui/strike_bless_2d.gdshader", "res://game/ui/radiance_dawn.gdshader", "res://game/ui/radiance_link.gdshader", "res://game/ui/radiance_ring.gdshader", "res://game/app/pages/enhance_beast.gdshader", "res://game/app/pages/enhance_rite.gdshader"]:
+	for path: String in ["res://game/entities/aura_light.gdshader", "res://game/ui/aura_light_2d.gdshader", "res://game/ui/lair_stage.gdshader", "res://game/ui/aura_orb.gdshader", "res://game/entities/aura_trail.gdshader", "res://game/entities/aura_burst.gdshader", "res://game/entities/strike_bless.gdshader", "res://game/ui/strike_bless_2d.gdshader", "res://game/entities/strike_seal.gdshader", "res://game/ui/strike_seal_2d.gdshader", "res://game/ui/radiance_dawn.gdshader", "res://game/ui/radiance_link.gdshader", "res://game/ui/radiance_ring.gdshader", "res://game/app/pages/enhance_beast.gdshader", "res://game/app/pages/enhance_rite.gdshader"]:
 		for found: RegExMatch in RegEx.create_from_string("uniform \\w+ (\\w+)").search_all(FileAccess.get_file_as_string(path)):
 			if RegEx.create_from_string("(float|vec\\d|int|sampler2D) " + found.get_string(1) + "\\b").search(shared) != null:
 				clash.append(path.get_file() + ":" + found.get_string(1))

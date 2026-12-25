@@ -7,25 +7,29 @@ const MAX_FOES := 24
 ## 단계마다 불빛의 색 (선형) · 세기
 const HUES: Array[Color] = [Color(1.0, 0.42, 0.12), Color(1.0, 0.56, 0.16), Color(1.0, 0.34, 0.08)]
 const FORCE: Array[float] = [0.8, 1.25, 1.7]
+## 타격 축복이 터질 때 둘레를 물들이는 빛 (선형, 세기까지)
+const HOLY := Color(1.70, 1.22, 0.48)
 ## 마물을 다시 고르는 사이 (초)
 const PICK_SEC := 0.12
 ## 나타나거나 사라지는 동안(흐릿할 때)은 깊이를 쓰지 않아 뒤의 빛이 비친다 → 씌우지 않는다
 const SOLID := 0.999
 
-var _step := 1
+var _hue := Color.WHITE
 var _reach := 1.0
 var _lit: Array[SpriteVisual] = []
 var _skins := {}
 var _pick := 0.0
 
 
+## step = 몸 오로라 단계, 0 = 타격 축복의 빛
 func _init(step: int, reach: float) -> void:
-	_step = clampi(step, 1, HUES.size())
+	var i := clampi(step, 1, HUES.size()) - 1
+	_hue = HUES[i] * FORCE[i] if step > 0 else HOLY
 	_reach = reach
 
 
 func follow(tree: SceneTree, delta: float, at: Vector3, power: float) -> void:
-	var hue := HUES[_step - 1] * (FORCE[_step - 1] * power)
+	var hue := _hue * power
 	RenderingServer.global_shader_parameter_set(&"hero_lamp", Vector4(at.x, at.y, at.z, _reach if power > 0.01 else 0.0))
 	RenderingServer.global_shader_parameter_set(&"hero_lamp_hue", Vector3(hue.r, hue.g, hue.b))
 	_pick -= delta
