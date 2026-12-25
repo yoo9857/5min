@@ -6,8 +6,45 @@ on:
   pull_request:
 
 jobs:
-  test:
+  # 서버 · 배포: 게임 임포트를 기다리지 않는다 (운영 배포 전에 볼 것은 여기서 몇 분이면 나온다)
+  server:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node 준비
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: 게임 서버 설치 · 타입 검사
+        working-directory: server
+        run: |
+          npm ci
+          npm run typecheck
+
+      - name: 게임 서버 시험
+        working-directory: server
+        run: npm test
+
+      - name: 배포 구성 (이미지 · compose · Caddyfile 이 진짜 도커에서 읽히나)
+        run: |
+          docker build -q -f server/Dockerfile --build-arg RELEASE=ci -t 5min-api:ci .
+          cd server/deploy && cp .env.example .env && BLUE_TAG=ci docker compose --profile api config -q
+          docker run --rm -e DOMAIN=api.example.com -e WEB_DOMAIN=example.com -v "$PWD/caddy:/etc/caddy:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          rm .env
+
+      - name: 무중단 배포 예행연습 (진짜 PostgreSQL · Caddy, 손님이 요청하는 동안 바꿔 끼운다)
+        run: |
+          docker create --name caddy-bin caddy:2 && docker cp caddy-bin:/usr/bin/caddy ./caddy-bin && docker rm caddy-bin
+          cd server && timeout 180 node scripts/rehearse.ts --caddy "$PWD/../caddy-bin" --pg "$(ls -d /usr/lib/postgresql/*/bin | tail -1)"
+
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -25,8 +62,25 @@ jobs:
           mv Godot_v${V}_linux.x86_64 godot
           chmod +x godot
 
+      # 그림 1,600여 장을 처음 가져오는 데 5분이 넘는다. 한 번 가져온 것은 남겨 두고 바뀐 것만 다시 한다
+      - name: 지난 임포트 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: godot-${{ hashFiles('.godot-version') }}-${{ github.sha }}
+          restore-keys: godot-${{ hashFiles('.godot-version') }}-
+
+      # 끝까지 못 가져온 채로 시험에 들어가면 까닭 없이 틀리거나 멈춘다 → 시간이 모자라면 여기서 실패한다
       - name: 프로젝트 임포트
-        run: timeout 300 ./godot --headless --path . --import || true
+        run: |
+          code=0; timeout 2400 ./godot --headless --path . --import || code=$?
+          [ "$code" != 124 ] || { echo "::error::임포트가 40분 안에 끝나지 않았다"; exit 1; }
+
+      - name: 임포트 남기기
+        uses: actions/cache/save@v4
+        with:
+          path: .godot
+          key: godot-${{ hashFiles('.godot-version') }}-${{ github.sha }}
 
       - name: 데이터 빌드 (CSV → JSON)
         run: ./godot --headless --path . --script res://tools/build_data.gd
@@ -43,26 +97,12 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
 
-      - name: 게임 서버 설치 · 타입 검사
+      - name: 게임 서버 설치
         working-directory: server
-        run: |
-          npm ci
-          npm run typecheck
+        run: npm ci
 
       - name: 시험 전부 (컴파일 · 게임 영역 · 서버)
-        run: timeout 1200 python3 tools/test.py all --godot ./godot
-
-      - name: 배포 구성 (이미지 · compose · Caddyfile 이 진짜 도커에서 읽히나)
-        run: |
-          docker build -q -f server/Dockerfile --build-arg RELEASE=ci -t 5min-api:ci .
-          cd server/deploy && cp .env.example .env && BLUE_TAG=ci docker compose --profile api config -q
-          docker run --rm -e DOMAIN=api.example.com -e WEB_DOMAIN=example.com -v "$PWD/caddy:/etc/caddy:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
-          rm .env
-
-      - name: 무중단 배포 예행연습 (진짜 PostgreSQL · Caddy, 손님이 요청하는 동안 바꿔 끼운다)
-        run: |
-          docker create --name caddy-bin caddy:2 && docker cp caddy-bin:/usr/bin/caddy ./caddy-bin && docker rm caddy-bin
-          cd server && timeout 180 node scripts/rehearse.ts --caddy "$PWD/../caddy-bin" --pg "$(ls -d /usr/lib/postgresql/*/bin | tail -1)"
+        run: timeout 1500 python3 tools/test.py all --godot ./godot --jobs 2
 
       - name: 게임 ↔ 서버 끝까지 검사
         run: timeout 300 python3 tools/verify/server_e2e.py --godot ./godot
