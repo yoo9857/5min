@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { migrate, openDb } from "../src/db.ts";
 import { hashFiles, makeBundle, newsRoles } from "../src/live.ts";
+import { createPlayer, loadState } from "../src/state.ts";
 import { harness, requestId, type Harness } from "./helpers.ts";
 
 let h: Harness;
@@ -184,6 +185,22 @@ test("DB 바꾸기: 둘이 함께 켜져도 파일마다 한 번만, 실패한 �
 	writeFileSync(join(dir, "900_bad.sql"), "CREATE TABLE half (id int);\nSELECT nope FROM nowhere;");
 	await assert.rejects(migrate(db, dir));
 	assert.equal((await db.query("SELECT 1 FROM information_schema.tables WHERE table_name = 'half'")).rows.length, 0);
+	await db.close();
+});
+
+test("DB 바꾸기: 뒤 번호(017)가 먼저 들어간 DB 에도 빠진 번호가 들어가고, 있던 지갑 · 강화는 그대로 (2026-12-25 운영 DB 의 모양)", async () => {
+	const db = await openDb("", "");
+	const dir = mkdtempSync(join(tmpdir(), "migrate-gap-"));
+	const all = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
+	const early = all.filter((f) => f < "011" || f.startsWith("017"));
+	for (const f of early) writeFileSync(join(dir, f), readFileSync(join(MIGRATIONS, f)));
+	assert.deepEqual(await migrate(db, dir), early);
+	const id = await createPlayer(db, "KR");
+	await db.query("UPDATE wallets SET coins = 1234, gems = 56 WHERE player_id = $1", [id]);
+	await db.query("INSERT INTO inventory (player_id, pool, item, count, level) VALUES ($1, 'character', 'swordsman', 3, 7)", [id]);
+	assert.deepEqual(await migrate(db, MIGRATIONS), all.filter((f) => !early.includes(f)));
+	const state = await loadState(db, id, "2026-12-25", new Date("2026-12-25T03:00:00Z"));
+	assert.deepEqual([state.wallet, state.enhance.levels.character.swordsman, state.enhance.aura], [{ coins: 1234, gems: 56, claws: 0, scales: 0 }, 7, {}]);
 	await db.close();
 });
 

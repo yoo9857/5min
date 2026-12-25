@@ -13,4 +13,9 @@ raid.app.addHook("onResponse", async (req, reply) => {
 });
 const { playerId } = await raid.login("raid-e2e-device-local");
 await raid.db.query("INSERT INTO story_stars (player_id, stage_id, stars) VALUES ($1, 'forest_10', 1)", [playerId]);
+// 용의 발톱 · 비늘 검사용 계정: +10 용사와, 딱 한 번씩 올릴 재료 (값은 게임 표에서)
+const { enhance, aura } = raid.data.balance as { enhance: { claws: Record<string, number> }; aura: { scales: number[] } };
+const dragon = await raid.login("dragon-e2e-device-local");
+await raid.db.query("INSERT INTO inventory (player_id, pool, item, count, level) VALUES ($1, 'character', 'swordsman', 1, 10)", [dragon.playerId]);
+await raid.db.query("UPDATE wallets SET claws = $2, scales = $3, coins = 1000000 WHERE player_id = $1", [dragon.playerId, enhance.claws["11"], aura.scales[0]]);
 await raid.app.listen({ port: Number(process.env.RAID_E2E_PORT), host: "127.0.0.1" });

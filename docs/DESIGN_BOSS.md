@@ -372,7 +372,8 @@ flowchart TD
 
 - 오로라는 단계마다 공격력 +1% · 체력 +1%. 용사와 무기가 따로 곱해진다 (둘 다 3단계 = 약 +6%). 규칙 = `Aura`(게임) · `server/src/rules/aura.ts`(서버), 창 = `AuraSheet`, 빛 = `AuraLook` + `AuraLight`(전투) · `AuraLight2D`(로비).
 - 서버: 이긴 번수는 `raid_grants` 의 `날짜#번호` 한 줄. 재료가 생기기 전에 시작한 판은 옛 규칙대로 정산한다(`raid_config` 에 값이 없으면 주지 않음). 장부(`ledger`)에 claws · scales 칸이 있다 (마이그레이션 020).
-- 확인: `tools/verify/aura_shots` (`-- lobby|battle [wide] [lang=ko]`), `skills.test_aura` · `modes` 의 레이드 보상 · `server/test/dragon.test.ts`.
+- 확인: `tools/verify/aura_shots` (`-- lobby|battle [wide] [lang=ko]`), `skills.test_aura` · `modes` 의 레이드 보상 · `server/test/dragon.test.ts` · 게임과 서버를 이어서 `python tools/verify/server_e2e.py` (이겨서 받기 → +11 강화 → 오로라 → 다시 켜도 남기).
+- 그림은 임시다: `art/ui/icons/claw.png` · `scale.png` · `aura.png` (256×256, 투명 배경, 가장자리 4px 여백)를 같은 이름으로 바꾸고 `--import` 하면 모든 화면이 바뀐다. 바꾼 뒤에는 `tools/art/gen_dragon_icons.py` 를 돌리지 않는다 (임시 그림으로 되돌아간다).
 
 ### 8.2 서버와 로컬의 공통 절차
 

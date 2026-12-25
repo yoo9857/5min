@@ -10,6 +10,7 @@ const FRIEND_SESSION := "user://e2e_friend_session.json"
 const MAIN_SESSION := "user://e2e_main_session.json"
 const NEW_PHONE := "user://e2e_new_phone_session.json"
 const RAID_SESSION := "user://e2e_raid_session.json"
+const DRAGON_SESSION := "user://e2e_dragon_session.json"
 const WAIT_SEC := 15.0
 const CouponPanel := preload("res://game/app/coupon_panel.gd")
 ## 전체가 이 안에 끝나지 않으면 실패로 끝낸다 (어느 단계가 멈춰도 조용히 매달리지 않게)
@@ -241,6 +242,7 @@ func _run() -> void:
 	await _doors(url)
 	await _news(url)
 	await _raid(OS.get_environment("RAID_E2E_URL"))
+	await _dragon(OS.get_environment("RAID_E2E_URL"))
 
 	Backend.use_mode(Backend.MODE_HTTP, "http://127.0.0.1:9", SESSION_PATH)
 	var offline := await ask("pull", ["character", 1])
@@ -290,6 +292,7 @@ func _raid(url: String) -> void:
 		await get_tree().process_frame
 	check(receipt.get("reward") == 600 and receipt.get("new_record", false) and Profile.raid_best_ms() == 80000
 			and Profile.currency("coins") == 600 and not Backend.raid_pending(), "레이드: 첫 승리 + 일일 600, 80초 기록 %s" % str(receipt.get("error", "")))
+	check(_loot(receipt) == _clear_reward() and _purse() == _clear_reward(), "레이드: 이기면 발톱 · 비늘 · 보석이 영수증과 지갑에 같게 %s" % str(_purse()))
 	JsonIO.write(RAID_SESSION, pending)
 	Backend.use_mode(Backend.MODE_HTTP, url, RAID_SESSION)
 	var restored := Backend.raid_pending()
@@ -301,6 +304,7 @@ func _raid(url: String) -> void:
 	check(restored and not Backend.raid_pending() and Profile.currency("coins") == 600 and Profile.raid_reward() == 0
 			and record.get("plays") == 1 and record.get("best_ratio") == 0.875 and Profile.stat("plays") == 0 and Profile.stage_stars("forest_10") == 1,
 			"레이드: 재시작 후 중복 보고, 전용 기록·수호석 비율 보존과 일반 기록 분리")
+	check(_purse() == _clear_reward(), "레이드: 다시 보고해도 발톱 · 비늘 · 보석은 한 번만 %s" % str(_purse()))
 	var next := await ask("start_raid", ["swordsman"])
 	var http := Backend.impl() as HttpBackend
 	http.base_url = "http://127.0.0.1:9"
@@ -312,6 +316,7 @@ func _raid(url: String) -> void:
 	await ask("sync", [])
 	record = Profile.data["raid"].get("records", {}).get(version, {})
 	check(not Backend.raid_pending() and record.get("plays") == 2 and Profile.currency("coins") == 600, "레이드: 미전송 복구 후 같은 날 재승리 추가 지급 없음")
+	check(_purse() == _clear_reward(2), "레이드: 코인은 하루 한 번, 발톱 · 비늘 · 보석은 두 번째 승리에도 %s" % str(_purse()))
 	Backend.use_mode(Backend.MODE_LOCAL)
 	Profile.data["raid"] = {}
 	Profile.data["wallet"]["coins"] = 0
@@ -322,6 +327,7 @@ func _raid(url: String) -> void:
 	var again := await ask("report_battle", ["", true, summary])
 	check(result.get("ok", false) and result.get("reward") == receipt.get("reward") and result.get("new_record") == receipt.get("new_record"),
 			"레이드: 로컬과 HTTP 보상·신기록 일치 %s" % str(result.get("error", "")))
+	check(_loot(result) == _loot(receipt), "레이드: 로컬과 HTTP 의 발톱 · 비늘 · 보석 일치 %s" % str(_loot(result)))
 	check(again.get("ok", false) and again.get("replayed", false) and again.get("reward") == result.get("reward") and Profile.currency("coins") == 600,
 			"레이드: 로컬 중복 영수증 지급 1회")
 	var local_record := Profile.RaidRules.record(Profile.data["raid"])
@@ -337,6 +343,51 @@ func _raid(url: String) -> void:
 	check(reloaded.get("ok", false) and reloaded.get("replayed", false) and reloaded.get("reward") == result.get("reward")
 			and Profile.currency("coins") == 600 and Profile.raid_best_ms() == 80000 and Profile.raid_reward() == 0,
 			"레이드: 재시작 후 로컬 영수증과 최고 기록 유지, 중복 지급 없음")
+
+
+## 영수증 · 지갑 · 표의 발톱, 비늘, 보석을 같은 모양으로 (JSON 을 거친 수는 float 라 int 로)
+func _loot(receipt: Dictionary) -> Array[int]:
+	return [int(receipt.get("claws", -1)), int(receipt.get("scales", -1)), int(receipt.get("gems", -1))]
+
+
+func _purse() -> Array[int]:
+	return [Profile.currency("claws"), Profile.currency("scales"), Profile.currency("gems")]
+
+
+func _clear_reward(times := 1) -> Array[int]:
+	var one := _loot(GameDB.bal("boss.clear_reward", {}) as Dictionary)
+	return [one[0] * times, one[1] * times, one[2] * times]
+
+
+## 용의 발톱 · 비늘 쓰기: +11 강화와 오로라가 게임이 보여 준 값대로 서버에서 빠지고, 모자라면 까닭을 알고, 다시 켜도 남는다.
+## 계정은 server/test/raid_e2e.ts 가 만든다 (+10 검사, 한 번씩 올릴 재료)
+func _dragon(url: String) -> void:
+	JsonIO.write(DRAGON_SESSION, { "device_id": "dragon-e2e-device-local" })
+	Backend.use_mode(Backend.MODE_HTTP, url, DRAGON_SESSION)
+	await ask("sync", [])
+	var claws := Enhance.claws_needed("character", "swordsman")
+	var scales := Aura.scales("character", "swordsman")
+	check(Profile.enhance_level("character", "swordsman") == 10 and claws > 0 and Profile.currency("claws") == claws and Profile.currency("scales") == scales,
+			"용의 재료: 서버의 발톱 %d · 비늘 %d 이 게임 지갑에" % [Profile.currency("claws"), Profile.currency("scales")])
+	var coins := Profile.currency("coins")
+	var price := Enhance.cost("character", "swordsman")
+	var up := await ask("enhance", ["character", "swordsman"])
+	check(up.get("ok", false) and up.get("level") == 11 and Profile.enhance_level("character", "swordsman") == 11 and Profile.currency("claws") == 0
+			and Profile.currency("coins") == coins - price, "용의 발톱: +11 강화, 게임이 보여 준 값만큼 빠짐 %s" % str(up.get("error", "")))
+	var no_claws := await ask("enhance", ["character", "swordsman"])
+	check(no_claws.get("error") == Enhance.ERR_CLAWS and Profile.enhance_level("character", "swordsman") == 11 and Profile.currency("coins") == coins - price,
+			"용의 발톱: 모자라면 발톱 때문이라고 알고 코인도 그대로 (%s)" % str(no_claws.get("error", "")))
+	coins = Profile.currency("coins")
+	price = Aura.coins("character", "swordsman")
+	var glow := await ask("raise_aura", ["character", "swordsman"])
+	check(glow.get("ok", false) and glow.get("step") == 1 and Aura.step("character", "swordsman") == 1 and Profile.currency("scales") == 0
+			and Profile.currency("coins") == coins - price, "용의 비늘: 오로라 1단계, 게임이 보여 준 값만큼 빠짐 %s" % str(glow.get("error", "")))
+	var no_scales := await ask("raise_aura", ["character", "swordsman"])
+	check(no_scales.get("error") == Aura.ERR_SCALES and Aura.step("character", "swordsman") == 1, "용의 비늘: 모자라면 비늘 때문이라고 안다 (%s)" % str(no_scales.get("error", "")))
+	Profile.data["enhance"] = {}
+	Backend.use_mode(Backend.MODE_HTTP, url, DRAGON_SESSION)
+	await ask("sync", [])
+	check(Profile.enhance_level("character", "swordsman") == 11 and Aura.step("character", "swordsman") == 1, "용의 재료: 다시 켜도 +11 과 오로라 1단계가 남는다")
 
 
 ## 운영자가 문을 닫고 연다 (POST /v1/admin/gate)
