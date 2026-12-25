@@ -107,6 +107,17 @@ async function settled(): Promise<{ host: Host; first: string; second: string }>
 	return { ...made, host: new Host(made.host) };
 }
 
+test("이미지에 담는 파일은 모두 보내는 목록(Dockerfile.dockerignore)과 배포 묶음(deploy.sh)에 있다", () => {
+	const lines = (file: string) => readFileSync(join(HERE, "..", file), "utf-8").split("\n");
+	const wanted = lines("Dockerfile").filter((l) => l.startsWith("COPY ")).flatMap((l) => l.split(/\s+/).slice(1, -1));
+	const sent = lines("Dockerfile.dockerignore").filter((l) => l.startsWith("!")).map((l) => l.slice(1).trim());
+	const packed = (/archive "\$TARGET" ([^|]+)\|/.exec(readFileSync(SCRIPT, "utf-8"))?.[1] ?? "").trim().split(/\s+/);
+	const under = (file: string, tops: string[]) => tops.some((top) => file === top || file.startsWith(`${top}/`));
+	assert.ok(wanted.length > 5);
+	assert.deepEqual(wanted.filter((file) => !under(file, sent)), []);
+	assert.deepEqual(wanted.filter((file) => !under(file, packed)), []);
+});
+
 describe("배포 스크립트", { concurrency: 6 }, () => {
 test("첫 전환: 끊김을 허락해야 시작하고, 예전 컨테이너는 새 서버가 답한 뒤에야 꺼진다", async () => {
 	const host = new Host();

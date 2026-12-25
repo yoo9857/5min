@@ -28,24 +28,19 @@ jobs:
 
       - name: 게임 서버 시험
         working-directory: server
-        run: |
-          npm test > test.log 2>&1 && { tail -9 test.log; exit 0; }
-          cat test.log
-          grep -E "^ *not ok" test.log | head -6 | sed 's/^ */::error::/'
-          grep -m1 -A40 -E "^ *not ok" test.log | awk '{printf "%s%%0A", $0}' | sed 's/^/::error::/'
-          exit 1
+        run: bash ../tools/ci_say.sh npm test
 
       - name: 배포 구성 (이미지 · compose · Caddyfile 이 진짜 도커에서 읽히나)
         run: |
-          docker build -q -f server/Dockerfile --build-arg RELEASE=ci -t 5min-api:ci .
-          cd server/deploy && cp .env.example .env && BLUE_TAG=ci docker compose --profile api config -q
-          docker run --rm -e DOMAIN=api.example.com -e WEB_DOMAIN=example.com -v "$PWD/caddy:/etc/caddy:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+          bash tools/ci_say.sh docker build -q -f server/Dockerfile --build-arg RELEASE=ci -t 5min-api:ci .
+          cd server/deploy && cp .env.example .env && BLUE_TAG=ci bash ../../tools/ci_say.sh docker compose --profile api config -q
+          docker run --rm -e DOMAIN=api.example.com -e WEB_DOMAIN=example.com -v "$PWD/caddy:/etc/caddy:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile > caddy.log 2>&1 || bash ../../tools/ci_say.sh sh -c "cat caddy.log; exit 1"
           rm .env
 
       - name: 무중단 배포 예행연습 (진짜 PostgreSQL · Caddy, 손님이 요청하는 동안 바꿔 끼운다)
         run: |
           docker create --name caddy-bin caddy:2 && docker cp caddy-bin:/usr/bin/caddy ./caddy-bin && docker rm caddy-bin
-          cd server && timeout 180 node scripts/rehearse.ts --caddy "$PWD/../caddy-bin" --pg "$(ls -d /usr/lib/postgresql/*/bin | tail -1)"
+          cd server && bash ../tools/ci_say.sh timeout 180 node scripts/rehearse.ts --caddy "$PWD/../caddy-bin" --pg "$(ls -d /usr/lib/postgresql/*/bin | tail -1)"
 
   game:
     runs-on: ubuntu-latest
@@ -107,7 +102,7 @@ jobs:
         run: npm ci
 
       - name: 시험 전부 (컴파일 · 게임 영역 · 서버)
-        run: timeout 1500 python3 tools/test.py all --godot ./godot --jobs 2
+        run: bash tools/ci_say.sh timeout 1500 python3 tools/test.py all --godot ./godot --jobs 2
 
       - name: 게임 ↔ 서버 끝까지 검사
-        run: timeout 300 python3 tools/verify/server_e2e.py --godot ./godot
+        run: bash tools/ci_say.sh timeout 300 python3 tools/verify/server_e2e.py --godot ./godot

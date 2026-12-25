@@ -7,3 +7,4 @@
 !server/admin
 !data/generated
 !data/config/balance.json
+!project.godot
