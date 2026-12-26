@@ -75,16 +75,16 @@ func _scenario() -> void:
 	var coupon := sheet.coupon
 	coupon.submit = func(code: String, done: Callable) -> void:
 		get_tree().create_timer(SEND_DELAY_SEC).timeout.connect(func() -> void: Backend.redeem_coupon(code, done))
-	_expect(sheet._page == SettingsSheet.Page.COUPON and coupon.status.text == T.t("coupon.hint") and coupon.redeem_button.disabled, "empty")
+	_expect(sheet._page == SettingsSheet.Page.COUPON and coupon.status.text.replace("\u2060", "") == T.t("coupon.hint") and coupon.redeem_button.disabled, "empty")
 	await _capture("1_empty")
 	coupon._paste(" ５min－heroes ")
-	_expect(coupon.code_edit.text == CODE and not coupon.redeem_button.disabled and coupon.status.text == T.t("coupon.ready"), "ready")
+	_expect(coupon.code_edit.text == CODE and not coupon.redeem_button.disabled and coupon.status.text.replace("\u2060", "") == T.t("coupon.ready"), "ready")
 	await _capture("2_ready")
 	_tap(coupon.redeem_button)
-	_expect(coupon.is_waiting() and coupon.redeem_button.disabled and coupon.status.text == T.t("coupon.sending"), "sending")
+	_expect(coupon.is_waiting() and coupon.redeem_button.disabled and coupon.status.text.replace("\u2060", "") == T.t("coupon.sending"), "sending")
 	await _capture("3_sending", 4)
 	await _until(func() -> bool: return not coupon.is_waiting())
-	_expect(coupon.status.text == T.t("coupon.done") and coupon.mail_button.visible and coupon.code_edit.text.is_empty() and Profile.mail_unclaimed() >= 1, "done")
+	_expect(coupon.status.text.replace("\u2060", "") == T.t("coupon.done") and coupon.mail_button.visible and coupon.code_edit.text.is_empty() and Profile.mail_unclaimed() >= 1, "done")
 	await _capture("4_done")
 	await _redeem(coupon, CODE, "coupon.err.already", "5_already")
 	_expect(coupon.mail_button.visible, "already mail button")
@@ -107,7 +107,7 @@ func _redeem(coupon: SettingsSheet.Coupon, code: String, key: String, label: Str
 	coupon._paste(code)
 	_tap(coupon.redeem_button)
 	await _until(func() -> bool: return not coupon.is_waiting())
-	_expect(coupon.status.text == T.t(key), label + " " + coupon.status.text)
+	_expect(coupon.status.text.replace("\u2060", "") == T.t(key), label + " " + coupon.status.text)
 	if label != "":
 		await _capture(label)
 
@@ -150,7 +150,7 @@ func _capture(label: String, frames := 24, current: Control = null) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var sheet: Control = current if current != null else _lobby._settings
-	var frame: Control = sheet.get_meta("side_frame")
+	var frame: Control = (sheet as SettingsSheet).scroll if sheet is SettingsSheet else sheet.get_meta("side_frame")
 	_expect(sheet.visible and Rect2(Vector2.ZERO, _screen.size).grow(1).encloses(frame.get_global_rect()), label + " frame")
 	for label_node: Label in sheet.find_children("*", "Label", true, false):
 		if label_node.is_visible_in_tree() and label_node.autowrap_mode == TextServer.AUTOWRAP_OFF and label_node.clip_text == false:

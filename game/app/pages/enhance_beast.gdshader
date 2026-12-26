@@ -14,6 +14,7 @@ uniform float beast_lunge = 0.0; // 할퀴는 순간 1 → 0
 uniform float beast_breath = 0.0; // 불을 뿜는 세기
 uniform float beast_melt = 0.0; // 터진 뒤 재로 흩어진 만큼
 uniform float beast_glare = 1.0;
+uniform float beast_edge = 1.0; // 크게 그리면 테두리가 굵은 선으로 보인다 → 줄인다
 
 const vec2 HEAD = vec2(0.503, 0.535); // 칸 안의 머리 자리
 const vec2 MOUTH = vec2(0.503, 0.585);
@@ -48,12 +49,12 @@ void fragment() {
 	// 아래의 달군 무기가 턱과 가슴을 비추고, 나머지는 검은 윤곽으로 남는다
 	float gap = length((p - vec2(0.0, -0.70)) * vec2(0.95, 1.0));
 	float under = exp(-gap * gap * 0.95) * (0.42 + 0.75 * beast_lunge + 1.5 * beast_breath) * aura_flicker();
-	float o = 0.006;
+	float o = 0.006 * beast_edge;
 	float brim = pic.a - min(min(beast_at(c - vec2(0.0, o)).a, beast_at(c + vec2(0.0, o)).a), min(beast_at(c - vec2(o, 0.0)).a, beast_at(c + vec2(o, 0.0)).a));
 	vec3 skin = pow(pic.rgb, vec3(2.2));
 	float shape = dot(skin, vec3(0.5, 0.4, 0.1));
 	vec3 sum = mix(skin, vec3(shape), 0.35) * vec3(0.075, 0.045, 0.060) + skin * vec3(1.45, 0.80, 0.42) * under;
-	sum += vec3(1.0, 0.34, 0.09) * max(brim, 0.0) * (0.38 + 0.9 * beast_breath + 0.8 * beast_lunge) * (0.55 + 0.45 * aura_mist(c * 9.0 + clock * 0.8));
+	sum += vec3(1.0, 0.34, 0.09) * max(brim, 0.0) * mix(0.45, 1.0, beast_edge) * (0.38 + 0.9 * beast_breath + 0.8 * beast_lunge) * (0.55 + 0.45 * aura_mist(c * 9.0 + clock * 0.8));
 	sum *= body;
 	sum += aura_heat(0.12 + 0.42 * glowing) * glowing * body * 0.75;
 	// 눈: 어둠 속에서 먼저 켜진다

@@ -728,9 +728,9 @@ def lint_battle_vram():
 ## 화면(2D) · 전장 장식 그림 중 큰 것은 손실 WebP 로 가져온다 (compress/mode=1, lossy_quality 0.9 이상). 무손실(mode=0)은 JPG 까지 다시
 ## 크게 저장해, 2026-12-17 APK 그림 194MB 중 89MB 가 무손실이었다 → Google Play 기본 모듈 다운로드 상한 200MB 를 넘는다.
 ## 품질 0.92 에서 가장 나쁜 그림도 2~3배 확대해야 차이가 보인다 (docs/PERFORMANCE.md §4). 메모리는 같다 (화면에 올릴 때 푼다).
-## 빼는 것: UI 틀 · 아이콘(가장자리가 또렷해야), 바닥 섞기 데이터(splat — 색이 아니다), 픽셀을 그대로 비교하는 초상(테스트 「원화」), 내보내지 않는 원본.
+## 빼는 것: UI 틀 · 아이콘(가장자리가 또렷해야), 바닥 섞기 데이터(splat — 색이 아니다), 불의 띠(fire_* — 색마다 다른 장이 들어 있다), 강화 숫자(rite_digits — 색마다 글자 · 깊이 · 획의 차례가 들어 있다), 픽셀을 그대로 비교하는 초상(테스트 「원화」), 내보내지 않는 원본.
 SCREEN_LOSSY_MIN = 100_000
-SCREEN_LOSSY_SKIP = ("art/ui/", "art/sprites/portraits/", "art/build/")
+SCREEN_LOSSY_SKIP = ("art/ui/", "art/sprites/portraits/", "art/build/", "art/fx/fire_", "art/fx/rite_digits")
 
 
 def lint_screen_lossy():
@@ -1246,6 +1246,15 @@ def lint_shader_scope():
                 report(f, text[:hit.start()].count("\n") + 1, "shader-scope", f"도우미 함수 {m[1]}() 안에서 {hit[1]} 를 쓴다 → 셰이더가 컴파일되지 않아 하얗게 나온다. 인자로 넘긴다")
 
 
+def lint_shader_texture_arg():
+    """TEXTURE 를 도우미 함수에 넘기면 창 없이 켠 게임(시험 · 새는 것 찾기)이 셰이더마다 엔진 오류를 적어, 진짜 오류가 그 사이에 묻힌다 (2026-12-26 소환 초상). 읽은 색을 넘긴다."""
+    call = re.compile(r"\b(?!texture|if\b|while\b)(\w+)\s*\(\s*(?:SCREEN_)?TEXTURE\s*[,)]")
+    for f in sorted([*GAME.rglob("*.gdshader"), *GAME.rglob("*.gdshaderinc")]):
+        for n, raw in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if hit := call.search(raw.split("//", 1)[0]):
+                report(f, n, "shader-texture-arg", f"{hit[1]}(TEXTURE, …) — 그림을 함수에 넘기지 않는다. fragment() 에서 texture(TEXTURE, …) 로 읽어 색을 넘긴다")
+
+
 ## 호환 렌더러(OpenGL — Vulkan 이 없는 옛 폰)는 그림 · 색 유니폼을 선형으로 바꿔 주지 않는다 → 색을 섞는 3D 셰이더는 core/screen_color.gdshaderinc 로 맞춘다
 def lint_compat_color():
     strip = lambda t: re.sub(r"(?<!res:)//[^\n]*|/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group()), t, flags=re.S)
@@ -1351,6 +1360,7 @@ def main():
     lint_sheet_margin()
     lint_fog_add()
     lint_shader_scope()
+    lint_shader_texture_arg()
     lint_compat_color()
     lint_secrets()
     for e in errors:

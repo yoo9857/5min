@@ -35,8 +35,8 @@ func _run() -> void:
 		stars[id] = 3
 	Profile.data["story"] = { "stars": stars, "stage": "forest_3" }
 	_cases = {
-		"preview": _preview, "lobby": _lobby, "tabs": _tabs, "sheets": _sheets, "aura": _aura, "enhance": _enhance, "pull": _pull,
-		"battle": _battle.bind({ "stage_id": "forest_3" }), "snow": _battle.bind({ "stage_id": "pass_7" }),
+		"preview": _preview, "lobby": _lobby, "tabs": _tabs, "sheets": _sheets, "guide": _guide, "aura": _aura, "enhance": _enhance, "pull": _pull,
+		"battle": _battle.bind({ "stage_id": "forest_3" }), "snow": _battle.bind({ "stage_id": "pass_7" }), "isle": _battle.bind({ "stage_id": "isle_7" }), "sluice": _battle.bind({ "stage_id": "isle_1" }),
 		"boss": _battle.bind({ "mode": "boss" }), "endless": _battle.bind({ "mode": "endless" }), "fight": _fight, "result": _result, "turn": _turn,
 	}
 	for id: String in _cases:
@@ -204,16 +204,42 @@ func _sheets() -> void:
 	await _close(lobby)
 
 
+## 가이드북: 봉인된 장과 열린 장을 모두 넘기고 닫았다가 다시 편다. 마지막 장은 봉인이 풀리는 도중에 덮는다
+func _guide() -> void:
+	var lobby := await _open_lobby()
+	var guide := lobby.entry.guide
+	Profile.set_setting(Guide.KEPT, {})
+	Guide.settle_chapters()
+	for pass_no: int in 2:
+		guide.open_book()
+		for chapter: String in GuideBook.CHAPTERS:
+			guide.book.turn_to(chapter)
+			await get_tree().process_frame
+		guide.book.shut()
+		for chapter: String in GameDB.bal("guide.chapters", {}):
+			Guide.open_chapter(chapter)
+	guide.bookmark.tell(["echo"], 0.2)
+	for room: String in RoomTour.rooms():
+		guide.rooms.visit(room)
+		await _settle()
+		guide.rooms.next()
+	guide.rooms.leave()
+	await _settle()
+	guide.open_book("echo")
+	await get_tree().process_frame
+	await _close(lobby)
+
+
 func _aura() -> void:
 	var lobby := await _open_lobby("character")
 	lobby._character_page.shelf.aura.pressed.emit()
 	await _settle()
 	var sheet := lobby._aura as AuraSheet
-	for id: String in ["weapon", "wings", "character"]:
+	for id: String in ["strike", "wings", "character"]:
 		sheet.pick(id)
 		await get_tree().process_frame
-	for i: int in sheet.looks.size():
-		sheet.looks[i].pressed.emit()
+	for i: int in sheet.panel.rungs.size():
+		sheet.panel.rungs[i].pressed.emit()
 		await get_tree().process_frame
 	await _close(lobby)
 

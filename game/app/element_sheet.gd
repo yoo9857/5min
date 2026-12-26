@@ -259,7 +259,7 @@ static func _foes_of(element: String) -> PackedStringArray:
 			out.append("res://art/sprites/%s/frame_00.png" % id)
 	for id: String in GameDB.frost_foes:
 		if str(GameDB.frost_foes[id].get("element", "")) == element:
-			out.append("res://art/sprites/frost/%s/frame_00.png" % id)
+			out.append("res://art/sprites/%s/frame_00.png" % GameDB.FROST.folder(id))
 	return out
 
 

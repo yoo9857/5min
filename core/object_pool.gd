@@ -85,6 +85,11 @@ func active_count() -> int:
 	return _active.size()
 
 
+## 지금 나와 있는 노드들
+func active() -> Array:
+	return _active.values()
+
+
 func free_count() -> int:
 	return _free.size()
 

@@ -102,7 +102,7 @@ func _membership(lang: String, height: int, motion: bool) -> void:
 		await _film(139, 25)
 		_tap(sheet._vip.speed)
 		await _film(164, 24)
-		_tap(sheet._close)
+		_tap(sheet.close_button)
 		await _film(188, 23)
 		_lobby.queue_free()
 		await get_tree().process_frame
@@ -131,7 +131,7 @@ func _membership(lang: String, height: int, motion: bool) -> void:
 		await _capture("benefits")
 		_expect(sheet._ring.get_global_rect().encloses(sheet._name_label.get_global_rect()), "account name")
 		_expect(sheet._ring.get_global_rect().end.x - sheet._stars.get_global_rect().end.x >= 32., "account ruby")
-		_expect(panel.is_visible_in_tree() and sheet._scroll.get_global_rect().encloses(panel.get_global_rect()),"benefits in view")
+		_expect(panel.is_visible_in_tree() and sheet.scroll.get_global_rect().encloses(panel.get_global_rect()),"benefits in view")
 		for line: Label in panel.find_children("*","Label",true,false):
 			if line.autowrap_mode == TextServer.AUTOWRAP_OFF:
 				var text_width := line.get_theme_font("font").get_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
@@ -141,7 +141,7 @@ func _membership(lang: String, height: int, motion: bool) -> void:
 		_expect(not sheet._speed.on and not panel.speed.on and Battle.speed_scale()==1.,"vip speed off")
 		_tap(sheet._tabs[SettingsSheet.Page.GAME])
 		await _settle()
-		sheet._scroll.ensure_control_visible(sheet._speed)
+		sheet.scroll.ensure_control_visible(sheet._speed)
 		await _settle()
 		_tap(sheet._speed)
 		_expect(sheet._speed.on and panel.speed.on and Battle.speed_scale()>1.,"game speed on")
@@ -197,7 +197,7 @@ func _inspect_plaque() -> void:
 	_press(tag, false, clasp)
 	await _settle()
 	_expect(_lobby._settings.visible, "ruby opens profile")
-	_tap(_lobby._settings._close)
+	_tap(_lobby._settings.close_button)
 	await _settle()
 
 
@@ -239,7 +239,7 @@ func _scenario(lang: String) -> void:
 	_expect(sheet.visible and sheet._page == SettingsSheet.Page.GAME, "gear")
 	await _capture("game")
 	for button: Button in sheet.find_children("*", "Button", true, false):
-		if button.text == "60" and button.is_visible_in_tree():
+		if button.accessibility_name == "60" and button.is_visible_in_tree():
 			_tap(button)
 			break
 	_expect(Profile.setting("fps") == "60", "fps")
@@ -254,16 +254,16 @@ func _scenario(lang: String) -> void:
 	var coupon := sheet.coupon
 	_expect(coupon.code_edit.is_visible_in_tree(), "coupon tab")
 	coupon._paste("  5min-heroes ")
-	_expect(coupon.code_edit.text == "5MIN-HEROES" and coupon.status.text == T.t("coupon.offline") and coupon.redeem_button.disabled, "paste")
+	_expect(coupon.code_edit.text == "5MIN-HEROES" and coupon.status.text.replace("\u2060", "") == T.t("coupon.offline") and coupon.redeem_button.disabled, "paste")
 	await _capture("pending")
 	coupon._paste("not a code!")
-	_expect(coupon.status.text == T.t("coupon.format") and coupon.code_edit.text == "5MIN-HEROES", "invalid paste")
+	_expect(coupon.status.text.replace("\u2060", "") == T.t("coupon.format") and coupon.code_edit.text == "5MIN-HEROES", "invalid paste")
 	coupon.code_edit.text = "5MIN!HEROES"
 	coupon.code_edit.text_changed.emit(coupon.code_edit.text)
 	await _capture("invalid")
 	_tap(sheet._tabs[3])
 	await _capture("help")
-	_tap(sheet._close)
+	_tap(sheet.close_button)
 	_expect(not sheet.visible and coupon.code_edit.text.is_empty(), "close")
 	_tap(_lobby._profile_button)
 	await _settle()
@@ -279,7 +279,7 @@ func _scenario(lang: String) -> void:
 	_tap(sheet._save)
 	_expect(Profile.nickname() == "Solaria" and _lobby._progress_label.text == "Solaria", "save")
 	await _capture("saved")
-	sheet._scroll.scroll_vertical = 1000
+	sheet.scroll.scroll_vertical = 1000
 	await _settle()
 	_tap(sheet._danger)
 	await _capture("confirm")
@@ -356,7 +356,7 @@ func _capture(label: String, current: Control = null) -> void:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var sheet: Control = current if current != null else _lobby._settings
-	var frame: Control = sheet.get_meta("side_frame")
+	var frame: Control = (sheet as SettingsSheet).scroll if sheet is SettingsSheet else sheet.get_meta("side_frame")
 	var canvas := Rect2(Vector2.ZERO, _screen.size)
 	_expect(sheet.visible and canvas.grow(1).encloses(frame.get_global_rect()), label + " frame")
 	for scroll: ScrollContainer in sheet.find_children("*", "ScrollContainer", true, false):

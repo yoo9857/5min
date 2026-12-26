@@ -6,6 +6,7 @@
 class_name Affinity
 extends RefCounted
 
+const MEDAL := "res://art/elements/%s.png"
 const STRIKES: Array[String] = ["pierce", "slash", "crush", "magic"]
 ## 타워의 공격 방식 → 때리는 방식 (둔화 · 회복은 때리지 않는다)
 const TOWER_STRIKES := { "single": "pierce", "splash": "crush", "beam": "magic" }
@@ -64,5 +65,5 @@ static func color(id: String) -> Color:
 
 
 static func medal(id: String) -> Texture2D:
-	var path := "res://art/elements/%s.png" % id
+	var path := MEDAL % id
 	return load(path) as Texture2D if id != "" and ResourceLoader.exists(path) else null

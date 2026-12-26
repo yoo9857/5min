@@ -1,5 +1,5 @@
 ## 수업의 움직이는 그림: 게임에 이미 있는 그림(용사 · 마물 · 타워 · 스킬)으로 규칙을 짧은 장면으로 보여 준다. 글을 읽지 않아도 뜻이 통해야 한다.
-## 520×220 칸에 그리고 놓인 크기에 맞춰 줄인다 (공책 창 · 로비 쪽지 · 전투 도움말이 같이 쓴다). 수업 = SCENES, 한 바퀴 도는 초.
+## 520×220 칸에 그리고 놓인 크기에 맞춰 줄인다 (가이드북 · 로비 쪽지 · 전투 도움말이 같이 쓴다). 수업 = SCENES, 한 바퀴 도는 초.
 class_name LessonScene
 extends Control
 
@@ -21,16 +21,20 @@ const FOREST := "res://art/story/ch_forest.jpg"
 const HALL := "res://art/gacha/summon_bg.jpg"
 ## 방 안에서 벌어지는 장면 (나머지는 숲)
 const INDOORS: Array[String] = ["supply", "mix", "enhance", "summon", "resonance", "craft", "stars", "skill", "graduate"]
+## 풀밭 · 흙길 = 전투의 바닥 그림 (한 장이 TILE 만큼)
+const GRASS := "res://art/terrain/forest/grass.png"
+const ROAD := "res://art/terrain/forest/road.png"
+const TILE := 360.0
 const HAND := "res://art/ui/guide/hand.svg"
 const SEAL := "res://art/story/seal_clear.png"
-const GATE := "res://art/ui/kit_battle/gate.png"
+const GATE := "res://art/ui/guide/gate.png"
 const HERO_CARD := "res://art/collection/cards/%s.jpg"
 const STARS: Array[String] = ["res://art/story/star_off.png", "res://art/story/star_on.png"]
 ## 떼 → 캐논, 단단한 적 → 레이저, 빠른 적 → 얼음
 const MATCHES := [["goblin", 3, "cannon"], ["iron_pangolin", 1, "laser"], ["bat", 1, "ice"]]
 
 ## 전투 안 장면이 쓰는 큰 그림: 싸우는 동안 처음 읽으면 멈칫하므로 BattleTips 가 하나씩 뒤에서 미리 받아 둔다
-const BATTLE_ART: Array[String] = [FOREST, HALL, RAYS, STONE, CARD_BACK, SUPPLY % "arrow_dmg", SUPPLY % "cannon_blast", SUPPLY % "ice_slow", GATE, HAND]
+const BATTLE_ART: Array[String] = [GRASS, ROAD, FOREST, HALL, RAYS, STONE, CARD_BACK, SUPPLY % "arrow_dmg", SUPPLY % "cannon_blast", SUPPLY % "ice_slow", GATE, HAND]
 
 var scene := ""
 var clock := 0.0
@@ -152,6 +156,8 @@ func _hero_at(x: float, height: float, lift := 0.0, tint := Color.WHITE, squeeze
 
 
 func _oval(at: Vector2, half: Vector2, hue: Color, line := 0.0) -> void:
+	if minf(half.x, half.y) < 0.5:
+		return
 	var ring := PackedVector2Array()
 	for i: int in 33:
 		ring.append(at + Vector2(cos(TAU * i / 32.0), sin(TAU * i / 32.0)) * half)
@@ -163,8 +169,29 @@ func _oval(at: Vector2, half: Vector2, hue: Color, line := 0.0) -> void:
 
 
 func _meadow() -> void:
-	draw_rect(Rect2(-400, GROUND - 26, 1400, 200), Color("3f6b42"))
-	draw_rect(Rect2(-400, GROUND - 26, 1400, 5), Color("6f9a55"))
+	_land(GRASS, GROUND - 46.0, GROUND + 130.0, 26.0, Color(0.44, 0.56, 0.50), Color(0.80, 0.88, 0.62))
+
+
+## 풀밭을 가로지르는 흙길
+func _road(top: float, tall: float) -> void:
+	_land(ROAD, top - 5.0, top + tall + 5.0, 7.0, Color(0.72, 0.68, 0.62), Color(1.0, 0.95, 0.82), true)
+
+
+## 전투의 바닥 그림을 눕혀 깐다. 위 가장자리(길은 아래도)는 melt 만큼 뒤에 녹는다
+func _land(path: String, top: float, low: float, melt: float, far: Color, near: Color, both := false) -> void:
+	var tex := _tex(path)
+	if tex == null:
+		return
+	var lines: Array[float] = [top, top + melt, low - melt if both else low, low]
+	var tones: Array[Color] = [Color(far, 0.0), far, near, Color(near, 0.0) if both else near]
+	for tile: int in 5:
+		var left := -440.0 + tile * TILE
+		for i: int in (3 if both else 2):
+			var a := lines[i]
+			var b := lines[i + 1]
+			draw_polygon(PackedVector2Array([Vector2(left, a), Vector2(left + TILE, a), Vector2(left + TILE, b), Vector2(left, b)]),
+					PackedColorArray([tones[i], tones[i], tones[i + 1], tones[i + 1]]),
+					PackedVector2Array([Vector2(0, (a - top) / TILE * 2.0), Vector2(1, (a - top) / TILE * 2.0), Vector2(1, (b - top) / TILE * 2.0), Vector2(0, (b - top) / TILE * 2.0)]), tex)
 
 
 func _rays(at: Vector2, height: float, strength: float) -> void:
@@ -252,7 +279,7 @@ func _play_fight(t: float) -> void:
 ## 한 번 = 사거리, 또 한 번 = 짓기, 그다음 저절로 쏜다
 func _play_build(t: float) -> void:
 	_meadow()
-	draw_rect(Rect2(-400, GROUND + 4, 1400, 30), Color("c49a63"))
+	_road(GROUND + 4.0, 30.0)
 	_hero_at(150, 104)
 	var shown := smoothstep(0.7, 0.95, t)
 	var built := _pop(t, 1.9)
@@ -464,7 +491,7 @@ func _play_stars(t: float) -> void:
 ## 금빛 화살표가 가리키는 문 → 그 길목에 먼저
 func _play_gate(t: float) -> void:
 	_meadow()
-	draw_rect(Rect2(-400, GROUND - 6, 1400, 36), Color("c49a63"))
+	_road(GROUND - 6.0, 36.0)
 	var beat := 0.5 + 0.5 * sin(t * 6.0)
 	_pic(_tex(GATE), Vector2(470, 116), 136)
 	_arrow(Vector2(428 - beat * 12, 42), Vector2(368 - beat * 12, 42), GOLD)
@@ -513,7 +540,7 @@ func _play_skill(t: float) -> void:
 ## 보스가 닿기 전에 길에서
 func _play_boss(t: float) -> void:
 	_meadow()
-	draw_rect(Rect2(-400, GROUND - 6, 1400, 36), Color("c49a63"))
+	_road(GROUND - 6.0, 36.0)
 	_pic(_tex(RAYS), Vector2(66, 118), 200, Color(Color("6ff0e0"), 0.35), t * 0.4)
 	_pic(_tex(STONE), Vector2(66, 122), 104)
 	var x := lerpf(520, 330, t / float(SCENES["boss"]))
@@ -527,7 +554,7 @@ func _play_boss(t: float) -> void:
 ## 시계가 5:00 을 채우고 수호석의 빛이 작은 마물을 쓸면, 남은 보스를 타워가 쓰러뜨린다
 func _play_finish(t: float) -> void:
 	_meadow()
-	draw_rect(Rect2(-400, GROUND - 6, 1400, 36), Color("c49a63"))
+	_road(GROUND - 6.0, 36.0)
 	var lit := smoothstep(1.2, 1.9, t)
 	_pic(_tex(RAYS), Vector2(66, 118), 200 + 520 * lit * (1.0 - smoothstep(1.9, 2.4, t)), Color(GOLD, 0.35 + 0.4 * lit), t * 0.4)
 	_pic(_tex(STONE), Vector2(66, 122), 104)

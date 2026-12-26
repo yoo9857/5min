@@ -132,7 +132,9 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", 18)
 	add_child(_buttons)
 	ok_button = _action_button(close, Action.Role.OK)
-	again_button = _action_button(func() -> void: again_requested.emit(), Action.Role.AGAIN)
+	again_button = _action_button(func() -> void:
+		if _again_face.sure():
+			again_requested.emit(), Action.Role.AGAIN)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 

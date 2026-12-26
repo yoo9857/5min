@@ -7,6 +7,7 @@ signal notice_requested(text: String)
 signal redeemed
 signal mail_requested
 
+const TypeLine := preload("res://game/ui/type_line.gd")
 const Opt := preload("res://game/ui/option_skin.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
 const LETTER := preload("res://art/ui/social/invite.png")
@@ -20,7 +21,7 @@ const GIFT_TONES := { "gem": Color("ff7777"), "character": Color("956aea"), "wea
 
 var copy_button: Button
 var redeem_button: Button
-var code_edit: LineEdit
+var code_edit: TypeLine
 var info: Dictionary = {}
 var _code_panel: HBoxContainer
 var _code: Label
@@ -108,9 +109,7 @@ func _fit_spacing(body: VBoxContainer) -> void:
 
 ## 키보드가 올라온 동안만 아래 여백을 조절한다. 기기 픽셀을 게임 화면 단위로 바꾼다.
 func _process(_delta: float) -> void:
-	var scale_y := get_screen_transform().get_scale().y
-	if scale_y > 0.0:
-		_space.lift(ceilf(DisplayServer.virtual_keyboard_get_height() / scale_y))
+	_space.lift(ceilf(TypeLine.keyboard(self)))
 
 
 func _show_entry() -> void:
@@ -230,7 +229,7 @@ func _warn(message: String) -> void:
 
 
 func _typed(raw: String) -> void:
-	var code := _normalize(raw)
+	var code := _normalize(TypeLine.keys(raw))
 	if raw != code:
 		var at := code_edit.caret_column
 		code_edit.text = code
@@ -238,9 +237,8 @@ func _typed(raw: String) -> void:
 	_update_input()
 
 
-func _update_input() -> void:
+func _update_input(code := code_edit.text) -> void:
 	var can := bool(info.get("can_redeem", false))
-	var code := code_edit.text
 	var own := code != "" and code == str(info.get("code", ""))
 	var valid := _valid(code)
 	var warning := ""
@@ -264,13 +262,12 @@ func _update_input() -> void:
 func redeem() -> void:
 	if _waiting or not bool(info.get("can_redeem", false)):
 		return
-	_typed(code_edit.text)
+	_typed(code_edit.settle())
 	var code := code_edit.text
 	if redeem_button.disabled:
 		_warn(T.t("invite.err.self") if code == str(info.get("code", "")) else T.t("invite.err.format", [_length()]))
 		return
 	_waiting = true
-	code_edit.release_focus()
 	_update_input()
 	Backend.redeem_invite(code, func(result: Dictionary) -> void:
 		_waiting = false
@@ -382,18 +379,18 @@ func _build_redeem() -> Control:
 	_redeem_row = HBoxContainer.new()
 	_redeem_row.add_theme_constant_override("separation", 9)
 	_redeem_box.add_child(_redeem_row)
-	code_edit = LineEdit.new()
+	code_edit = TypeLine.new()
 	code_edit.max_length = PASTE_LIMIT
 	code_edit.placeholder_text = T.t("invite.code_hint", [_length()])
 	code_edit.accessibility_name = T.t("invite.enter")
 	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	code_edit.custom_minimum_size.y = 68
-	code_edit.clear_button_enabled = true
 	code_edit.add_theme_font_size_override("font_size", 22)
 	Opt.input(code_edit)
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		code_edit.focus_entered.connect(set_process.bind(true))
 		code_edit.focus_exited.connect(_end_entry)
+	code_edit.typed.connect(func(whole: String) -> void: _update_input(_normalize(TypeLine.keys(whole))))
 	code_edit.text_changed.connect(_typed)
 	code_edit.text_submitted.connect(func(_t: String) -> void: redeem())
 	_redeem_row.add_child(code_edit)

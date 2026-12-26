@@ -1,27 +1,24 @@
 ## 로비의 용사 미리보기 (docs/DESIGN_HERO_EQUIP.md 6.2): 전투(HeroRig)와 같은 세 겹(몸 · 얼굴 · 무기)과 같은 계산(EquipPose)으로 그린다
-## → 로비에서 본 모습 = 전투 모습. show_hero(직업, 무기) 로 바로 입어 보기, 누르면 공격 동작, play_equip_shot() 은 장착 연출
-## (무기가 돌며 날아와 손에 꽂히고 착용 샷 자세 + 빛). 몸 세트가 없으면 카드 초상을 대신 보여 준다 (HeroLook.resolve 가 빈 사전).
+## → 로비에서 본 모습 = 전투 모습. show_hero(직업, 무기) 로 바로 입어 보기, 누르면 공격 동작.
+## 몸 세트가 없으면 카드 초상을 대신 보여 준다 (HeroLook.resolve 가 빈 사전).
 ## 층(z_index): EquipPose.LAYER_* × Z_STEPS (전투와 같은 순서)
 class_name HeroPreview
 extends Control
 
+const GUST := preload("res://game/ui/hero_gust.gdshader")
 const AnimLength := preload("res://core/anim_length.gd")
 const FILL := 0.9
 ## 프레임은 몸 둘레에 무기 자리까지 넓게 잡혀 있어서, 상자 너비보다 이만큼 넓게 맞춘다 (무기는 상자 밖으로 조금 나가도 된다)
 const WIDE := 1.3
-const DROP_PX := 320.0
-const DROP_TURNS := 2.0
-const LAND_SEC := 0.34
-const BURST_SEC := 0.45
 ## EquipPose.LAYER_* 를 정수 z_index 로 (가장 잘게 나뉜 겹 0.25 가 1 칸)
 const Z_STEPS := 4.0
 
-signal equip_shot_finished
 
 var class_id := ""
 var weapon_id := ""
 var look: Dictionary = {}
 var _stage: Node2D
+var _gusts: Array[ShaderMaterial] = []
 var _body: AnimatedSprite2D
 var _head: Sprite2D
 var _over: Sprite2D
@@ -36,7 +33,6 @@ var _entry: Dictionary = {}
 var _glow: Sprite2D
 ## 무기를 감싸는 빛의 겹 (보이는 날 바로 뒤)
 var _wrap := EquipPose.LAYER_GLOW
-var _burst: Sprite2D
 var _indices: Dictionary = {}
 var _frame_size := Vector2.ONE
 var _content := Vector2.ONE
@@ -47,9 +43,6 @@ var _once_t := 0.0
 var _glow_color := Color.WHITE
 var _glow_strength := 0.0
 var _glow_speed := 2.0
-var _shot_boost := 0.0
-var _drop := 0.0
-var _burst_grow := 0.0
 var _t := 0.0
 var _pose: Dictionary = {}
 var _head_pose: Dictionary = {}
@@ -174,9 +167,6 @@ func show_hero(p_class_id: String, p_weapon_id: String) -> void:
 		_glow_speed = float(GameDB.bal("equip.glow_pulse", 2.2))
 		_glow = _additive_sprite(HeroLook.glow_texture(held))
 		_weapon_root.add_child(_glow)
-		_burst = _additive_sprite(HeroLook.glow_texture(held))
-		_burst.visible = false
-		_weapon_root.add_child(_burst)
 	_fit()
 	_update_layers()
 	_dress()
@@ -199,6 +189,28 @@ func _dress(_id := "") -> void:
 	if _wings != null:
 		_wings.drop()
 	_wings = WingLight2D.attach(self) if not look.is_empty() and not _portrait.visible else null
+
+
+## 발밑의 불이 치받는 바람과 불빛: 머리카락 · 망토 자락이 나부끼고 가장자리가 물든다. power = 0 이면 끈다, beat = 때 (초)
+func gust(power: float, tone: Color, beat: float) -> void:
+	var on := power > 0.001 and _body.sprite_frames != null
+	if on and _gusts.is_empty():
+		for i: int in 2:
+			var fresh := ShaderMaterial.new()
+			fresh.shader = GUST
+			fresh.set_shader_parameter("gust_head", float(i))
+			_gusts.append(fresh)
+	for i: int in 2:
+		var part: Node2D = _body
+		if i == 1:
+			part = _head
+		part.material = _gusts[i] if on else null
+		if not on:
+			continue
+		var tex := _head.texture if i == 1 else _body.sprite_frames.get_frame_texture(_body.animation, _body.frame)
+		if tex != null:
+			for pair: Array in [["gust_power", power], ["gust_tone", tone], ["gust_beat", beat], ["gust_size", tex.get_size()]]:
+				_gusts[i].set_shader_parameter(pair[0], pair[1])
 
 
 func has_weapon() -> bool:
@@ -261,41 +273,17 @@ func play_attack() -> void:
 	_play_once(anim, AnimLength.of(_body.sprite_frames, anim))
 
 
-## 장착 연출: 무기가 위에서 돌며 떨어져 손에 꽂히고, 착용 샷(pose, 없으면 attack) 자세 + 빛 번짐 + 살짝 출렁임
-func play_equip_shot() -> void:
-	var sec := float(GameDB.bal("equip.shot_sec", 1.1))
-	var has_pose := _body.sprite_frames != null and _body.sprite_frames.has_animation(&"pose")
-	_play_once(&"pose" if has_pose else &"attack", sec)
-	_weapon_root.modulate.a = 0.0
-	_drop = 1.0
-	var tw := create_tween()
-	tw.tween_method(_set_drop, 1.0, 0.0, LAND_SEC).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(_weapon_root, "modulate:a", 1.0, LAND_SEC * 0.4)
-	tw.tween_callback(_land)
-	tw.tween_interval(maxf(0.0, sec - LAND_SEC))
-	tw.tween_callback(func() -> void: equip_shot_finished.emit())
-
-
-func _set_drop(k: float) -> void:
-	_drop = k
+## 정면 공격 동작의 한 컷에 멈춰 세운다 (강화 의식: 기를 모으는 자세 · 착지해 웅크린 자세). 음수 = 다시 대기
+func hold(frame: int) -> void:
+	if _body.sprite_frames == null or not _body.sprite_frames.has_animation(&"attack_down"):
+		return
+	if frame < 0:
+		travel(Vector2.ZERO)
+	else:
+		_body.animation = &"attack_down"
+		_body.pause()
+		_body.frame = mini(frame, _body.sprite_frames.get_frame_count(&"attack_down") - 1)
 	_update_layers()
-
-
-func _land() -> void:
-	_shot_boost = 1.0
-	if _burst != null:
-		var burst := _burst
-		burst.visible = true
-		burst.modulate = Color(_glow_color.r, _glow_color.g, _glow_color.b, 1.0)
-		var tw := create_tween()
-		tw.tween_property(burst, "modulate:a", 0.0, BURST_SEC)
-		tw.parallel().tween_method(func(k: float) -> void: _burst_grow = k, 0.0, 1.0, BURST_SEC)
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(burst):
-				burst.visible = false)
-	_stage.scale = _stage.scale * Vector2(1.06, 0.95)
-	var base := _fit_scale()
-	create_tween().tween_property(_stage, "scale", Vector2(base, base), 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 func _play_once(anim: StringName, sec: float) -> void:
@@ -332,10 +320,8 @@ func _clear_weapon() -> void:
 	_entry = {}
 	_pieces.clear()
 	_glow = null
-	_burst = null
 	_pose = {}
 	_wscale = 0.0
-	_drop = 0.0
 	_weapon_root.modulate.a = 1.0
 
 
@@ -356,6 +342,11 @@ func _fit_scale() -> float:
 		var fit := 0.92 if class_id == "lancer" else 1.02
 		return minf(size.x * fit, size.y * FILL) / _content_h
 	return minf(size.x * WIDE / _content.x, size.y / _content.y) * FILL
+
+
+## 화면에서의 키 (px)
+func stature() -> float:
+	return _content_h * _fit_scale()
 
 
 func _fit() -> void:
@@ -459,8 +450,7 @@ func _update_weapon(frame: Dictionary) -> void:
 	var grip: Vector2 = _pose["grip"]
 	var projection: Transform2D = _pose.get("projection", Transform2D.IDENTITY)
 	var orientation := projection * Transform2D(deg_to_rad(float(_pose["deg"])), Vector2.ZERO)
-	_weapon_root.position = grip + Vector2(0.0, -DROP_PX * _drop)
-	_weapon_root.rotation = -TAU * DROP_TURNS * _drop
+	_weapon_root.position = grip
 	var way := HeroWings.direction(String(_body.animation), _flip)
 	_wrap = EquipPose.aura_layer(_pose, frame, way)
 	for part: String in _pieces:
@@ -474,14 +464,11 @@ func _update_weapon(frame: Dictionary) -> void:
 		s.transform = orientation.scaled_local(Vector2.ONE * _wscale)
 		s.position = (piece["center"] as Vector2) - grip
 		s.z_index = _z(EquipPose.layer_of(piece, frame, way))
-	for glow: Sprite2D in [_glow, _burst]:
-		if glow == null:
-			continue
-		var scale_factor := _wscale * (1.0 + 1.4 * _burst_grow if glow == _burst else 1.0)
-		glow.transform = orientation.scaled_local(Vector2.ONE * scale_factor)
-		glow.position = (_pose["center"] as Vector2) - grip
-		glow.flip_h = _pose["flip"]
-		glow.z_index = _z(EquipPose.LAYER_GLOW)
+	if _glow != null:
+		_glow.transform = orientation.scaled_local(Vector2.ONE * _wscale)
+		_glow.position = (_pose["center"] as Vector2) - grip
+		_glow.flip_h = _pose["flip"]
+		_glow.z_index = _z(EquipPose.LAYER_GLOW)
 
 
 func _process(delta: float) -> void:
@@ -490,10 +477,9 @@ func _process(delta: float) -> void:
 		_once_t -= delta
 		if _once_t <= 0.0:
 			travel(Vector2.ZERO)
-	_shot_boost = maxf(0.0, _shot_boost - delta * 1.5)
 	if _glow != null:
 		var pulse := 0.8 + 0.2 * sin(_t * _glow_speed * TAU)
-		_glow.modulate = Color(_glow_color.r, _glow_color.g, _glow_color.b, clampf(_glow_strength * pulse + _shot_boost * 0.8, 0.0, 1.0))
+		_glow.modulate = Color(_glow_color.r, _glow_color.g, _glow_color.b, clampf(_glow_strength * pulse, 0.0, 1.0))
 	_update_layers()
 	if aura != null and is_visible_in_tree():
 		aura.follow(self, delta)

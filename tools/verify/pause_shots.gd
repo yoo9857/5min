@@ -67,7 +67,7 @@ func _play(mode: String) -> void:
 	await _shot("pause")
 	var raid := mode == "boss"
 	var actions := hud.layout_zones().filter(func(z: Dictionary) -> bool: return z.group == "action")
-	_expect(actions.size() == (4 if raid else 6), "action count")
+	_expect(actions.size() == (6 if raid else 8), "action count")
 	for i: int in actions.size():
 		for j: int in range(i):
 			_expect(not (actions[i].rect as Rect2).grow(-0.5).intersects(actions[j].rect), "overlap")

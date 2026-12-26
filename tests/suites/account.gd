@@ -163,14 +163,14 @@ func test_account() -> void:
 	sheet.open()
 	check(sheet.account.is_empty() and sheet.status_text() == T.t("account.offline") and not sheet.load_button.is_visible_in_tree(), "계정 창: 서버 없이는 안내 한 줄만")
 	sheet._fill({ "guest": true, "providers": [], "transfer_code": false, "available": ["apple", "test"], "merge_ready_at": "" })
-	check(sheet.status_text() == T.t("account.guest") and sheet.provider_buttons.keys() == ["test"] and (sheet.provider_buttons["test"] as Button).text == T.t("account.link")
+	check(sheet.status_text() == Guide.keep(T.t("account.guest")) and sheet.provider_buttons.keys() == ["test"] and (sheet.provider_buttons["test"] as Button).text == T.t("account.link")
 			and sheet.make_code_button.text == T.t("account.make_code") and not sheet._code_plate.visible and sheet.load_button.is_visible_in_tree(),
 			"계정 창: 게스트 경고 · 이 기기에서 되는 로그인만 [연결] · [인계 코드 만들기] · 불러오기 칸")
 	sheet.shown_code = "ABCD-EFGH-JKLM-NPQR"
 	sheet._fill({ "guest": false, "providers": ["test"], "transfer_code": true, "available": ["test"], "merge_ready_at": "" })
-	check(sheet.status_text() == T.t("account.linked", [T.t("account.provider.test") + " · " + T.t("account.provider.transfer")])
+	check(sheet.status_text() == Guide.keep(T.t("account.linked", [T.t("account.provider.test") + " · " + T.t("account.provider.transfer")]))
 			and (sheet.provider_buttons["test"] as Button).text == T.t("account.unlink") and sheet._code_plate.visible and sheet._code_label.text == "ABCD-EFGH-JKLM-NPQR"
-			and sheet.make_code_button.text == T.t("account.remake_code") and sheet._code_note.text == T.t("account.code_warn"),
+			and sheet.make_code_button.text == T.t("account.remake_code") and sheet._code_note.text == Guide.keep(T.t("account.code_warn")),
 			"계정 창: 연결된 수단 목록 · [해제] · 방금 만든 코드 판 + 경고 · [새 코드로 바꾸기]")
 	var notices: Array[String] = []
 	sheet.notice_requested.connect(func(t: String) -> void: notices.append(t))
@@ -341,3 +341,96 @@ func test_gate() -> void:
 
 func test_editions() -> void:
 	await preload("res://tests/edition_checks.gd").new().run(check, self)
+
+
+func _tap(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var tap := InputEventMouseButton.new()
+		tap.button_index = MOUSE_BUTTON_LEFT
+		tap.position = at
+		tap.global_position = at
+		tap.pressed = down
+		get_viewport().push_input(tap, true)
+		await get_tree().process_frame
+
+
+func _key(code: Key, point := 0, alt := false) -> void:
+	var stroke := InputEventKey.new()
+	stroke.keycode = code
+	stroke.unicode = point
+	stroke.alt_pressed = alt
+	stroke.pressed = true
+	get_viewport().push_input(stroke, true)
+	await get_tree().process_frame
+
+
+## 한 글자를 엔진의 '조합 중' 자리에 둔다 (한글 입력기의 마지막 글자와 같은 자리: 글에는 아직 없고, 칸을 떠날 때 알림 없이 들어간다)
+func _compose(letter: String) -> void:
+	await _key(KEY_KP_ADD, 0, true)
+	for digit: String in "%X" % letter.unicode_at(0):
+		await _key(OS.find_keycode_from_string(digit), 0, true)
+
+
+## 한글 이름: 마지막 글자를 조합하던 채로 저장을 눌러도, 한 글자만 쳐도, 칸 밖을 눌러도 친 그대로 남는다
+func test_korean_nickname() -> void:
+	open_fresh_profile()
+	var sheet: Control = preload("res://game/app/settings_sheet.gd").new()
+	add_child(sheet)
+	sheet.open_nickname()
+	await pass_time(0.4)
+	var edit: LineEdit = sheet.nickname_edit
+	var save: Button = sheet._save
+	await _tap(edit.get_global_rect().get_center())
+	check(edit.is_editing(), "이름 칸: 누르면 칠 수 있다")
+	for letter: String in ["홍", "길"]:
+		await _key(KEY_NONE, letter.unicode_at(0))
+	await _compose("동")
+	check(edit.text == "홍길" and edit.has_ime_text(), "이름 칸: 마지막 글자는 아직 조합 중이다 (시험의 전제)")
+	await _tap(save.get_global_rect().get_center())
+	check(Profile.nickname() == "홍길동", "한글 이름: 조합 중이던 마지막 글자까지 저장된다 (%s)" % Profile.nickname())
+	await _tap(edit.get_global_rect().get_center())
+	edit.select_all()
+	await _compose("별")
+	edit.release_focus()
+	await get_tree().process_frame
+	check(edit.text == "별" and not save.disabled and sheet._count.text.begins_with("1/"), "한글 이름: 한 글자만 치고 칸을 떠나도 저장할 수 있다 (%s · %s)" % [edit.text, sheet._count.text])
+	sheet.refresh_nickname()
+	check(edit.text == "별", "한글 이름: 저장하기 전에 화면이 새로 고쳐져도 친 글이 남는다 (%s)" % edit.text)
+	await _tap(save.get_global_rect().get_center())
+	check(Profile.nickname() == "별", "한글 이름: 한 글자 이름도 저장된다 (%s)" % Profile.nickname())
+	await _tap(edit.get_global_rect().get_center())
+	await _compose("빛")
+	await _tap((sheet._undo as Control).get_global_rect().get_center())
+	check(edit.text == "별" and save.disabled, "한글 이름: 되돌리면 조합 중이던 글자도 사라진다 (%s)" % edit.text)
+	sheet.queue_free()
+	await get_tree().process_frame
+
+
+## 코드 칸: 한글 자판인 채로 쳐도 영문 코드가 되고, 조합 중이던 마지막 글자까지 등록한다. 붙여넣은 한글 문장은 코드로 바꾸지 않는다
+func test_korean_codes() -> void:
+	const TypeLine := preload("res://game/ui/type_line.gd")
+	var wrong := []
+	var typed := { "뮻": "abc", "안녕": "dkssud", "ㅁㅠㅊ": "abc", "ㄳㅘㅄ": "rthkqt", "돿ㅃㅒ": "ehortQO", "5MIN-가": "5MIN-rk", "abc": "abc", "": "" }
+	for raw: String in typed:
+		if TypeLine.keys(raw) != typed[raw]:
+			wrong.append([raw, TypeLine.keys(raw)])
+	check(wrong.is_empty(), "한글 자판으로 친 영문을 되살린다 (겹모음 · 겹받침 · 홀로 선 낱자까지) %s" % [wrong])
+	open_fresh_profile()
+	var sheet: Control = preload("res://game/app/settings_sheet.gd").new()
+	add_child(sheet)
+	sheet.show()
+	sheet.turn_to("coupon")
+	await pass_time(0.4)
+	var edit: LineEdit = sheet.coupon.code_edit
+	await _tap(edit.get_global_rect().get_center())
+	for letter: String in ["ㅗ", "ㄷ", "개"]:
+		await _key(KEY_NONE, letter.unicode_at(0))
+	check(edit.text == "HERO" and edit.caret_column == 4, "쿠폰 칸: 한글 자판으로 쳐도 영문 코드가 된다 (%s)" % edit.text)
+	await _compose("ㄴ")
+	edit.release_focus()
+	await get_tree().process_frame
+	check(edit.text == "HEROS", "쿠폰 칸: 조합 중이던 마지막 글자까지 코드에 들어간다 (%s)" % edit.text)
+	sheet.coupon._paste("안녕하세요")
+	check(edit.text == "HEROS", "쿠폰 칸: 붙여넣은 한글 문장은 코드로 바꾸지 않는다")
+	sheet.queue_free()
+	await get_tree().process_frame

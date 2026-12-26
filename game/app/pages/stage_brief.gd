@@ -401,6 +401,8 @@ func _wide(line: String, px: int) -> float:
 ## 두 줄일 때 문장 끝을 우선하고, 그다음으로 두 줄의 길이가 비슷한 어절 경계를 고른다.
 func balance_lines() -> void:
 	var split_quote := section == Page.HERO and not _compact and body.get_line_count() == 1
+	if body.get_line_count() > 2 and body.text == synopsis and synopsis.contains(" "):
+		_unbroken()
 	if (body.get_line_count() != 2 and not split_quote) or not synopsis.contains(" ") or synopsis.contains("\n"):
 		return
 	if split_quote and 2 * body.get_line_height() + body.get_theme_constant("line_spacing") > text_box.size.y:
@@ -430,6 +432,14 @@ func balance_lines() -> void:
 		body.text = synopsis.left(split) + "\n" + synopsis.substr(split + 1)
 		if body.get_line_count() != 2:
 			body.text = synopsis
+
+
+## 세 줄부터는 낱말 가운데에서만 안 끊기게 한다 (그래서 줄이 늘면 원문 그대로)
+func _unbroken() -> void:
+	var count := body.get_line_count()
+	body.text = Guide.keep(synopsis)
+	if body.get_line_count() > count:
+		body.text = synopsis
 
 
 func _place(c: Control, x: float, y: float, w: float, h: float) -> void:

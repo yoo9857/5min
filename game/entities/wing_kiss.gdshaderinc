@@ -12,25 +12,28 @@ uniform vec4 hot = vec4(1.0);
 
 varying vec2 kiss_at;
 
-float kiss_ink(sampler2D sheet, vec2 p) {
+// 이 장의 칸 안이면 1, 옆 장이면 0
+float kiss_inside(vec2 p) {
 	vec2 inset = min(p - cell.xy, cell.xy + cell.zw - p);
-	return texture(sheet, p).a * step(0.0, min(inset.x, inset.y));
+	return step(0.0, min(inset.x, inset.y));
 }
 
-// 더할 빛 (rgb). ink = 이 자리의 그림
-vec3 wing_kiss(sampler2D sheet, vec2 uv, vec4 ink) {
-	vec3 sum = vec3(0.0);
-	for (int i = 0; i < 2; i++) {
-		vec2 to = lamp[i] - kiss_at;
-		float far = length(to) / tall;
-		float near = exp(-far * far * 10.0);
-		vec2 dir = to / max(length(to), 0.0001);
-		vec2 way = dir * per * tall;
-		float behind = mix(1.0, smoothstep(-0.1, 0.6, dir.x * sign(ahead)), smoothstep(0.35, 0.9, abs(ahead)));
-		// 가는 테와 넓은 테: 빛에서 바깥으로 조금 가면 그림 밖인 곳
-		float thin = 1.0 - kiss_ink(sheet, uv - way * 0.016);
-		float wide = 1.0 - kiss_ink(sheet, uv - way * 0.050);
-		sum += ((hot.rgb * thin * 0.55 + glow.rgb * wide * 0.42) * behind + ink.rgb * glow.rgb * mix(0.05, 0.30, rear)) * near;
-	}
-	return sum * ink.a * power;
+// 등불 i 에서 바깥으로 조금(xy = 가는 테), 더 멀리(zw = 넓은 테) 간 자리. 그림은 부르는 쪽이 읽는다 (lint shader-texture-arg)
+vec4 kiss_spots(int i, vec2 uv) {
+	vec2 to = lamp[i] - kiss_at;
+	vec2 way = to / max(length(to), 0.0001) * per * tall;
+	return vec4(uv - way * 0.016, uv - way * 0.050);
+}
+
+// 등불 i 가 더할 빛 (rgb). ink = 이 자리의 그림, thin · wide = kiss_spots 의 두 자리에 있는 그림의 불투명도
+vec3 kiss_light(int i, vec4 ink, vec4 spots, float thin, float wide) {
+	vec2 to = lamp[i] - kiss_at;
+	float far = length(to) / tall;
+	float near = exp(-far * far * 10.0);
+	vec2 dir = to / max(length(to), 0.0001);
+	float behind = mix(1.0, smoothstep(-0.1, 0.6, dir.x * sign(ahead)), smoothstep(0.35, 0.9, abs(ahead)));
+	// 가는 테와 넓은 테: 빛에서 바깥으로 조금 가면 그림 밖인 곳
+	thin = 1.0 - thin * kiss_inside(spots.xy);
+	wide = 1.0 - wide * kiss_inside(spots.zw);
+	return ((hot.rgb * thin * 0.55 + glow.rgb * wide * 0.42) * behind + ink.rgb * glow.rgb * mix(0.05, 0.30, rear)) * near * ink.a * power;
 }

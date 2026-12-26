@@ -82,6 +82,7 @@
 | sheet-margin | 유닛 시트 · 용의 컷 묶음을 새로 만들고 여백을 자르지 않음(`rects` 없음), 또는 칸 자리가 그림 · 칸을 벗어남 → `python tools/art/pack_sheets.py` 뒤에 가져오기(`--import`). 용사 시트는 `build_hero_motion.py`, 골렘은 `golem_rig.py` 가 알아서 돌린다 |
 | fog-add | 빛을 더하는 3D 셰이더(`blend_add` · `blend_premul_alpha`)에 `fog_disabled` 가 없음 → 빛이 0 인 곳까지 안개 빛이 더해져 먼 곳에 판 모양이 드러난다 |
 | `shader-scope` | 셰이더의 도우미 함수는 `UV` · `COLOR` 같은 값을 직접 쓰지 않고 인자로 받는다. 어기면 셰이더가 통째로 깨져 하얀 네모가 되는데 창 없는 시험은 이를 모른다 |
+| `shader-texture-arg` | 셰이더의 `TEXTURE` 를 도우미 함수에 넘기지 않고, `fragment()` 에서 읽은 색을 넘긴다. 어기면 창 없이 켠 게임(시험 · 새는 것 찾기)이 엔진 오류를 적어 진짜 오류가 묻힌다 (2026-12-26 소환 초상 · 도면 · 바람 · 날개빛) |
 | compat-color | 3D 셰이더에 `core/screen_color.gdshaderinc` 가 없거나, 읽은 색을 `LINEAR4( … )` 로 · 마지막 `ALBEDO` · `EMISSION` 을 `TO_SCREEN( … )` 으로 감싸지 않음 → Vulkan 이 없는 옛 폰에서 색이 틀어진다 |
 | depth-prepass | `game/` 에서 `ALPHA_CUT_OPAQUE_PREPASS` 를 씀 → Mobile 렌더러는 그 방식에 깊이를 쓰지 않아, 앞에 선 그림을 뒤의 나무 · 바위 · 용사가 덮는다 (몬스터 2026-12-17, 특별 타워 2026-12-23). `ALPHA_CUT_DISCARD` 또는 `depth_draw_always` 셰이더로 |
 | string-newline | GDScript 의 따옴표 하나짜리 문자열이 줄을 넘어감 — 셸 heredoc 으로 고치면 `"\n"` 이 진짜 줄바꿈으로 들어가고, 컴파일은 되므로 숨는다. `tools/build_data.gd` 의 줄 끝 통일이 이렇게 아무 일도 안 하게 되어 있었다 (12-09 ~ 12-17). 여러 줄 글은 `"""` |

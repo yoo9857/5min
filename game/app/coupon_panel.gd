@@ -8,11 +8,15 @@ signal redeemed
 ## [우편함] 을 눌렀다
 signal mail_requested
 
+const TypeLine := preload("res://game/ui/type_line.gd")
 const TAG := "Coupon"
 const SideSkin := preload("res://game/ui/side_skin.gd")
-const Opt := preload("res://game/ui/option_skin.gd")
+const Paper := preload("res://game/app/pages/paper_form.gd")
+const Kit := Paper.Kit
 const Trim := preload("res://game/ui/side_trim.gd")
 const CHEST := preload("res://art/gacha/free.jpg")
+## 그림의 왼쪽은 상점에서 글을 얹는 어두운 자리다. 책에서는 상자만 쓴다
+const EMPTY_SIDE := 0.28
 ## 줄표처럼 보이는 글자 → '-' (‐ ‑ ‒ – — ― − ー ｰ ﹣)
 const DASHES: Array[int] = [0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212, 0x30fc, 0xff70, 0xfe63]
 ## 빼는 글자: 띄어쓰기 종류 · 보이지 않는 글자 (zero-width · BOM · soft hyphen)
@@ -34,11 +38,11 @@ const READY := ""
 const EMPTY := "empty"
 const FORMAT := "format"
 const SHORT := "short"
-const TONE_NOTE := Color("c6d9f4")
-const TONE_ERROR := Color("ffab91")
-const TONE_DONE := Color("80ffda")
+const TONE_NOTE := Kit.FAINT
+const TONE_ERROR := Kit.RED
+const TONE_DONE := Kit.GREEN
 
-var code_edit: LineEdit
+var code_edit: TypeLine
 var paste: Button
 var website: Button
 var redeem_button: Button
@@ -46,8 +50,12 @@ var mail_button: Button
 var status: Label
 ## 등록 요청 (테스트가 가짜로 바꿔 기다림 · 결과를 흉내 낸다). (code, done(result))
 var submit: Callable
-## 보상 편지가 날아가는 연출을 그릴 창 (SideSkin.mount 한 설정 창이 넣어 준다). 없으면 연출 없이
+## 보상 편지가 날아가 닿는 우편 그림
+var letterbox: Control
+## 보상 편지가 날아가는 연출을 그릴 창 (설정 창이 넣어 준다). 없으면 연출 없이
 var host: Control
+## 맨 위의 띠 (설정 책이 가로 · 세로에 맞춰 크기를 정한다)
+var band: VBoxContainer
 var _waiting := false
 var _spark: TextureRect
 var _shine: Tween
@@ -61,7 +69,6 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 14)
 	_banner()
 	_input_card()
-	_delivery()
 
 
 static func site_url(language: String) -> String:
@@ -129,38 +136,20 @@ func refresh() -> void:
 
 
 func _banner() -> void:
-	var card := SideSkin.card("navy", 9)
-	card.custom_minimum_size.y = 193
-	add_child(card)
-	var panel := Control.new()
-	panel.clip_contents = true
-	card.add_child(panel)
-	var art := TextureRect.new()
-	art.texture = CHEST
-	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(panel, art, 88, -6, 0, 6)
-	var shade := TextureRect.new()
-	var fade := GradientTexture2D.new()
-	fade.gradient = Gradient.new()
-	fade.gradient.offsets = PackedFloat32Array([0, 0.32, 0.72])
-	fade.gradient.colors = PackedColorArray([Color("09132d"), Color("101839ff"), Color("10183900")])
-	shade.texture = fade
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(panel, shade, 0, 0, 0, 0)
-	var title := ShopSkin.text(T.t("coupon.title"), 35, Color("ffeaab"))
-	ShopSkin.place(panel, title, 26, 17, 320, 82, Rect2())
-	ShopSkin.fit(title, 35)
-	website = Opt.action(T.t("coupon.website"), Opt.FIELD, true)
+	var chest := AtlasTexture.new()
+	chest.atlas = CHEST
+	chest.region = Rect2(CHEST.get_width() * EMPTY_SIDE, 0, CHEST.get_width() * (1.0 - EMPTY_SIDE), CHEST.get_height())
+	band = Paper.band(self, chest)
+	website = Paper.press(T.t("coupon.website"), Paper.Tone.QUIET, Paper.FIELD, 210)
 	website.pressed.connect(_open_site)
-	ShopSkin.place(panel, website, 23, 87, 265, 151, Rect2())
+	Paper.lead(band, T.t("coupon.title"), T.t("coupon.delivery"), website)
 	_spark = TextureRect.new()
 	_spark.texture = Trim.STAR
 	_spark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_spark.pivot_offset = Vector2(44, 44)
 	_spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(panel, _spark, -44, -44, 44, 44, Rect2(0.71, 0.32, 0, 0))
+	_spark.modulate.a = 0.0
+	ShopSkin.place(band.get_meta("art"), _spark, -44, -44, 44, 44, Rect2(0.52, 0.36, 0, 0))
 
 
 func play_highlight() -> void:
@@ -176,70 +165,37 @@ func play_highlight() -> void:
 
 
 func _input_card() -> void:
-	var box := Opt.group(self, "coupon.code")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
-	code_edit = LineEdit.new()
-	code_edit.clear_button_enabled = true
+	var box := Paper.group(self, "coupon.code")
+	box.add_theme_constant_override("separation", 10)
+	var row := Kit.row(10, box)
+	code_edit = TypeLine.new()
 	code_edit.max_length = max_length()
 	code_edit.placeholder_text = T.t("coupon.placeholder")
 	code_edit.accessibility_name = T.t("coupon.code")
-	code_edit.custom_minimum_size.y = Opt.FIELD
 	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	code_edit.add_theme_font_size_override("font_size", 27)
-	Opt.input(code_edit)
+	Paper.input(code_edit)
+	code_edit.typed.connect(func(whole: String) -> void: redeem_button.disabled = _barred(normalize(TypeLine.keys(whole))))
 	code_edit.text_changed.connect(_changed)
 	code_edit.text_submitted.connect(func(_text: String) -> void: redeem())
 	row.add_child(code_edit)
-	paste = Opt.action(T.t("invite.paste"), Opt.FIELD)
-	paste.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	paste.custom_minimum_size.x = 158
+	paste = Paper.press(T.t("invite.paste"), Paper.Tone.QUIET, Paper.FIELD, 150)
 	paste.pressed.connect(func() -> void: _paste(DisplayServer.clipboard_get()))
 	row.add_child(paste)
-	redeem_button = Opt.action(T.t("coupon.redeem"), 72, true)
+	redeem_button = Paper.press(T.t("coupon.redeem"), Paper.Tone.NAVY, 64)
 	redeem_button.pressed.connect(redeem)
 	box.add_child(redeem_button)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 10)
-	box.add_child(foot)
-	status = Opt.ink("", 21)
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.custom_minimum_size.y = 58
-	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var foot := Kit.row(12, box)
+	letterbox = SideSkin.icon("mail", 62)
+	foot.add_child(letterbox)
+	status = Kit.text("", 20)
+	status.custom_minimum_size.y = 62
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	foot.add_child(status)
-	mail_button = Opt.action(T.t("mail.title"), Opt.FIELD)
-	mail_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	mail_button.custom_minimum_size.x = 150
-	mail_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mail_button = Paper.press(T.t("mail.title"), Paper.Tone.NAVY, Paper.FIELD, 170)
 	mail_button.visible = false
 	mail_button.pressed.connect(func() -> void: mail_requested.emit())
 	foot.add_child(mail_button)
 	_changed("")
-
-
-func _delivery() -> void:
-	var seam := Control.new()
-	seam.custom_minimum_size.y = 8
-	seam.draw.connect(_seam.bind(seam))
-	add_child(seam)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	row.custom_minimum_size.y = 96
-	add_child(row)
-	row.add_child(SideSkin.icon("mail", 86))
-	var note := Opt.ink(T.t("coupon.delivery"), 22)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.add_child(note)
-
-
-static func _seam(canvas: Control) -> void:
-	canvas.draw_dashed_line(Vector2(8, 4), Vector2(canvas.size.x - 8, 4), Color("c38c49"), 1.5, 8)
-	for x: float in [6.0, canvas.size.x - 6]:
-		Trim.stone(canvas, Vector2(x, 4), Vector2(6, 5), Trim.GOLD)
 
 
 func _open_site() -> void:
@@ -260,17 +216,21 @@ func _paste(raw: String) -> void:
 	_changed(code)
 
 
-## 칠 때마다 정리한 모양으로 바꿔 보이고 (커서는 같은 글자 뒤에), 등록 단추 · 안내를 고친다
+func _barred(code: String) -> bool:
+	return _waiting or check(code) != READY or not Backend.is_online()
+
+
+## 칠 때마다 정리한 모양으로 (한글 자판인 채로 친 글은 영문으로) 바꿔 보이고 (커서는 같은 글자 뒤에), 등록 단추 · 안내를 고친다
 func _changed(raw: String) -> void:
-	var code := normalize(raw)
+	var code := normalize(TypeLine.keys(raw))
 	if raw != code:
-		var caret := normalize(raw.substr(0, code_edit.caret_column)).length()
+		var caret := normalize(TypeLine.keys(raw.substr(0, code_edit.caret_column))).length()
 		code_edit.text = code
 		code_edit.caret_column = mini(caret, code.length())
 	if raw != "":
 		mail_button.hide()
 	var why := check(code)
-	redeem_button.disabled = _waiting or why != READY or not Backend.is_online()
+	redeem_button.disabled = _barred(code)
 	redeem_button.text = T.t("coupon.sending") if _waiting else T.t("coupon.redeem")
 	code_edit.editable = not _waiting
 	if _waiting:
@@ -290,7 +250,7 @@ func _changed(raw: String) -> void:
 func redeem() -> void:
 	if _waiting:
 		return
-	var code := normalize(code_edit.text)
+	var code := normalize(code_edit.settle())
 	var why := check(code)
 	if why != READY:
 		_hint(str({ EMPTY: "coupon.hint", SHORT: "coupon.short" }.get(why, "coupon.format")), TONE_ERROR if why != EMPTY else TONE_NOTE)
@@ -299,7 +259,6 @@ func redeem() -> void:
 		_hint("coupon.offline", TONE_ERROR)
 		return
 	_waiting = true
-	code_edit.release_focus()
 	mail_button.hide()
 	_changed(code)
 	submit.call(code, _on_result.bind(code))
@@ -326,5 +285,5 @@ func _on_result(result: Dictionary, code: String) -> void:
 
 
 func _hint(key: String, tone := TONE_NOTE, fallback := "") -> void:
-	status.text = T.t(key) if key != "" else fallback
+	status.text = Guide.keep(T.t(key) if key != "" else fallback)
 	status.add_theme_color_override("font_color", tone)

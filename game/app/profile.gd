@@ -10,7 +10,7 @@ const VERSION := 1
 ## 닉네임 최대 글자 수
 const NICKNAME_MAX := 8
 const DEFAULTS := {
-	"settings": { "volume": 0.8, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "calm_fx": false, "guided": false, "lessons": {}, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "", "review_asked": false, "news_seen": 0, "news_update": "", "news_shut": 0 },
+	"settings": { "volume": 0.8, "volume_on": true, "music_volume": 1.0, "music_volume_on": true, "effects_volume": 1.0, "effects_volume_on": true, "voice_volume": 1.0, "voice_volume_on": true, "mute_away": false, "auto_pause": true, "hints": true, "graphics": "auto", "fullscreen": false, "ask_gems": false, "vibration": true, "language": "", "fps": "auto", "damage_numbers": true, "skill_timer": true, "calm_fx": false, "guided": false, "lessons": {}, "battle_speed_x2": true, "landscape": false, "screen_picked": false, "dev_mode": true, "terms_agreed": "", "review_asked": false, "news_seen": 0, "news_update": "", "news_shut": 0 },
 	"stats": { "plays": 0, "wins": 0, "best_sec": 0.0, "total_kills": 0, "total_gold": 0 },
 	"selected_class": "",
 	"wallet": { "coins": 0, "gems": 0, "claws": 0, "scales": 0 },
@@ -482,8 +482,7 @@ func equip_weapon(class_id: String, weapon_id: String) -> bool:
 
 
 func vibrate_hit() -> void:
-	if bool(setting("vibration")):
-		Input.vibrate_handheld(HIT_VIBRATE_MS)
+	Buzz.play(HIT_VIBRATE_MS, 1.0)
 
 
 ## 지금 쓰는 언어: 고른 언어, 안 골랐으면 기기 언어, 그것도 지원하지 않으면 영어(없으면 기본 언어)
@@ -530,10 +529,7 @@ func _mark_paid(what: String) -> bool:
 func _apply_settings() -> void:
 	TranslationServer.set_locale(language())
 	Engine.max_fps = FrameRate.cap(str(setting("fps")))
-	var bus := AudioServer.get_bus_index("Master")
-	var vol := clampf(float(setting("volume")), 0.0, 1.0)
-	AudioServer.set_bus_volume_db(bus, linear_to_db(vol) if vol > 0.0 else -80.0)
-	AudioServer.set_bus_mute(bus, vol <= 0.0)
+	SoundMix.apply()
 
 
 func _notification(what: int) -> void:

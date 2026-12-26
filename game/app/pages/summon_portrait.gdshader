@@ -59,7 +59,12 @@ vec3 lid(vec3 skin, vec3 ink, vec2 p, vec4 eye) {
 }
 
 void fragment() {
-	vec4 art = card_sample(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
+	vec4 around = card_steps(UV, TEXTURE_PIXEL_SIZE);
+	vec4 art = textureLod(TEXTURE, UV, 0.0);
+	if (dot(around, around) > 0.0) {
+		art = card_mix(textureLod(TEXTURE, UV + around.xy, 0.0), textureLod(TEXTURE, UV - around.xy, 0.0),
+				textureLod(TEXTURE, UV + around.zw, 0.0), textureLod(TEXTURE, UV - around.zw, 0.0));
+	}
 	if (blink > 0.01) {
 		vec3 skin_l = texture(TEXTURE, (eye_l.xy + vec2(0.0, eye_l.w * 1.25)) / extent).rgb;
 		vec3 skin_r = texture(TEXTURE, (eye_r.xy + vec2(0.0, eye_r.w * 1.25)) / extent).rgb;

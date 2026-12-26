@@ -57,7 +57,6 @@ class Space extends CenterContainer:
 
 class Frame extends PanelContainer:
 	var animation: Tween
-	var flight: Flight
 	var caption: Label
 	var receipt: Label
 	var restore: Tween
@@ -299,15 +298,12 @@ static func scroll(box: VBoxContainer, desired: float) -> VBoxContainer:
 static func celebrate(sheet: Control, source: Control, reward: Dictionary, grand := false, letter := false) -> void:
 	if not sheet.is_visible_in_tree() or not is_instance_valid(source):
 		return
-	var frame: Frame = sheet.get_meta("side_frame")
-	var active := frame.flight
-	if is_instance_valid(active):
-		sheet.remove_child(active)
-		active.queue_free()
+	for old: Node in sheet.get_children().filter(func(child: Node) -> bool: return child is Flight):
+		sheet.remove_child(old)
+		old.queue_free()
 	var flight := Flight.new()
-	frame.flight = flight
 	flight.name = "RewardFlight"
-	var origin := source.get_global_rect().get_center() if source.is_visible_in_tree() else frame.get_global_rect().get_center()
+	var origin := (source if source.is_visible_in_tree() else sheet.get_meta("side_frame", sheet) as Control).get_global_rect().get_center()
 	flight.start(sheet, origin, reward, grand, letter)
 
 

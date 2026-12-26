@@ -12,6 +12,7 @@ signal notice_requested(text: String)
 ## 이 기기의 계정이 바뀌었다 (불러오기 · 합치기) → 로비를 새로 연다
 signal changed(notice: String)
 
+const TypeLine := preload("res://game/ui/type_line.gd")
 const Opt := preload("res://game/ui/option_skin.gd")
 const ROW_HEIGHT := 60.0
 const CODE_HEIGHT := 104.0
@@ -28,7 +29,7 @@ var account: Dictionary = {}
 var conflict: Dictionary = {}
 ## 방금 만든 인계 코드 (창을 닫으면 잊는다 — 서버는 원문을 갖지 않는다)
 var shown_code := ""
-var code_edit: LineEdit
+var code_edit: TypeLine
 var load_button: Button
 var make_code_button: Button
 var copy_button: Button
@@ -175,7 +176,7 @@ func _build_main() -> VBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_load_box.add_child(row)
-	code_edit = LineEdit.new()
+	code_edit = TypeLine.new()
 	Opt.input(code_edit)
 	code_edit.accessibility_name = T.t("account.section.transfer")
 	code_edit.max_length = _code_length() + ceili(_code_length() / float(CODE_GROUP)) - 1
@@ -259,7 +260,7 @@ func _section(key: String) -> Label:
 
 
 func _note(text: String) -> Label:
-	var label := Opt.ink(text, UiTheme.SMALL_SIZE)
+	var label := Opt.ink(Guide.keep(text), UiTheme.SMALL_SIZE)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
@@ -281,7 +282,7 @@ func _fill(a: Dictionary) -> void:
 	for part: Control in _online_parts:
 		part.visible = online
 	var providers: Array = a.get("providers", [])
-	_status.text = summary(a) if online else ""
+	_status.text = Guide.keep(summary(a)) if online else ""
 	_unlink_armed = ""
 	for child: Node in _login_rows.get_children():
 		child.queue_free()
@@ -294,7 +295,7 @@ func _fill(a: Dictionary) -> void:
 	var has_code := bool(a.get("transfer_code", false))
 	_code_plate.visible = online and shown_code != ""
 	_code_label.text = shown_code
-	_code_note.text = T.t("account.code_warn") if shown_code != "" else (T.t("account.code_exists") if has_code else T.t("account.transfer_note"))
+	_code_note.text = Guide.keep(T.t("account.code_warn") if shown_code != "" else T.t("account.code_exists") if has_code else T.t("account.transfer_note"))
 	make_code_button.text = T.t("account.remake_code") if has_code or shown_code != "" else T.t("account.make_code")
 	_set_waiting(_waiting)
 
@@ -395,7 +396,7 @@ func copy_code() -> void:
 
 
 func _on_code_typed(text: String) -> void:
-	var shaped := format_code(text)
+	var shaped := format_code(TypeLine.keys(text))
 	if shaped != text:
 		code_edit.text = shaped
 		code_edit.caret_column = shaped.length()
@@ -403,7 +404,7 @@ func _on_code_typed(text: String) -> void:
 
 ## [불러오기]: 다른 기기에서 만든 인계 코드
 func load_code() -> void:
-	var code := format_code(code_edit.text)
+	var code := format_code(code_edit.settle())
 	if _waiting or code.replace("-", "").length() < _code_length():
 		if not _waiting:
 			Sfx.play("deny")

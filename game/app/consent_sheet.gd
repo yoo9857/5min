@@ -148,7 +148,7 @@ func agree_and_load() -> void:
 
 
 func _paragraph(text: String, px: int, ink: Color) -> Label:
-	var label := UiTheme.label(text, px, ink)
+	var label := UiTheme.label(Guide.keep(text), px, ink)
 	label.add_theme_constant_override("outline_size", 0)
 	label.add_theme_constant_override("line_spacing", 5)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

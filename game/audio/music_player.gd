@@ -9,7 +9,6 @@ extends Node
 
 const TAG := "Music"
 const SPEC_PATH := "res://data/config/music.json"
-const BUS := &"Music"
 const SILENT_DB := -60.0
 
 ## 지금 트는 곡 ("" = 멈춤)
@@ -44,7 +43,6 @@ func _ready() -> void:
 		_spec = read["data"]
 	else:
 		GameLog.error(TAG, "배경음악 목록 읽기 실패: %s" % read.get("error", ""))
-	_ensure_bus()
 	var events: Dictionary = _spec.get("events", {})
 	var bosses: Dictionary = _spec.get("boss_stages", {})
 	var modes: Dictionary = _spec.get("boss_modes", {})
@@ -54,7 +52,7 @@ func _ready() -> void:
 			_event_streams[track] = load(path) as AudioStream
 	for i: int in 2:
 		var deck := AudioStreamPlayer.new()
-		deck.bus = BUS
+		deck.bus = SoundMix.MUSIC
 		add_child(deck)
 		_decks.append(deck)
 	Router.transition_started.connect(func(_path: String) -> void: leave())
@@ -213,8 +211,7 @@ func _story_stage() -> String:
 
 ## 제 소리가 중요한 연출(뽑기) 동안 곡을 멈추지 않고 낮춘다. 0 = 제 크기
 func soften(db: float) -> void:
-	_ensure_bus()
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS), -db)
+	SoundMix.soften(db)
 
 
 func _sec(key: String, fallback: float) -> float:
@@ -246,12 +243,3 @@ func _process(delta: float) -> void:
 				incoming.stop()
 	if _fade_left <= 0.0 and (_pending == "" or _held) and (_list.is_empty() or _rotate_left <= 0.0):
 		set_process(false)
-
-
-func _ensure_bus() -> void:
-	if AudioServer.get_bus_index(BUS) >= 0:
-		return
-	var i := AudioServer.bus_count
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(i, BUS)
-	AudioServer.set_bus_send(i, &"Master")

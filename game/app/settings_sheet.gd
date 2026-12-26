@@ -1,6 +1,7 @@
-## 로비 톱니는 게임 설정으로, 프로필은 내 계정으로 바로 연결한다.
+## 설정: 용사 · 무기 · 타워 · 가이드북과 같은 책 한 권 (book_sheet.gd). 왼쪽 장 = 차례, 오른쪽 장 = 고른 장. 세로 화면은 오른쪽 장 한 쪽.
+## 로비 톱니는 게임 설정으로, 프로필은 내 계정으로 바로 연결한다. 조작부의 모양은 paper_form.gd.
 class_name SettingsSheet
-extends ColorRect
+extends "res://game/app/pages/book_sheet.gd"
 
 ## [새 소식] (NewsSheet 가 듣는다)
 signal news_requested
@@ -10,31 +11,53 @@ signal progress_changed
 signal account_requested
 signal language_changed
 
+const TypeLine := preload("res://game/ui/type_line.gd")
+const Rows := preload("res://game/app/settings_rows.gd")
 const VipPass := preload("res://game/app/vip_pass.gd")
-const SideSkin := preload("res://game/ui/side_skin.gd")
-const Opt := preload("res://game/ui/option_skin.gd")
+const Paper := preload("res://game/app/pages/paper_form.gd")
+const Opt := Paper.Opt
 const Portrait := preload("res://game/app/pages/collection_art.gd")
 const Coupon := preload("res://game/app/coupon_panel.gd")
 const NicknameRules := preload("res://game/net/nickname_rules.gd")
-## 모든 탭이 같은 높이를 쓴다: 탭을 바꿔도 창의 크기와 탭 자리가 그대로다. 더 긴 탭(VIP)은 안에서 넘긴다
-const PAGE_HEIGHT := 696.0
-## 전투 2배속 줄이 보이는 사람은 그만큼 더
-const PERK_HEIGHT := 76.0
-const TAB_KEYS := ["settings.game", "settings.profile", "coupon.tab", "settings.help"]
-enum Page { GAME, PROFILE, COUPON, HELP }
+const TAB_KEYS := ["settings.game", "settings.sound", "settings.profile", "coupon.tab", "settings.help"]
+## 차례의 그림 · 제목 아래 한 줄 · 머리 띠의 삽화 (쿠폰 띠는 coupon_panel.gd 가 그린다)
+const IDS: Array[String] = ["game", "sound", "profile", "coupon", "help"]
+const SYMBOLS: Array[int] = [Opt.Mark.GAME, Opt.Mark.MUSIC, Opt.Mark.ACCOUNT, Opt.Mark.COUPON, Opt.Mark.LANGUAGE]
+const GUIDE_ART := preload("res://art/ui/settings/guide.jpg")
+const ACCOUNT_ART := preload("res://art/ui/settings/account.jpg")
+const WORLD_ART := preload("res://art/ui/settings/world.jpg")
+const DESK_ART := preload("res://art/ui/settings/desk.jpg")
+## 두 칸으로 나눈 줄 사이 · 왼쪽 장 삽화의 가장 큰 크기
+const GUTTER := 34
+const DESK := 262.0
+## 계정 상태 글이 늘 차지하는 높이 (서버 답이 와도 아래 단추가 움직이지 않는다)
+const FIELD_NOTE := 54.0
+enum Page { GAME, SOUND, PROFILE, COUPON, HELP }
 
-var nickname_edit: LineEdit
+var nickname_edit: TypeLine
 var coupon: Coupon
-var _tabs: Array[Opt.Action] = []
+## 가이드북을 펴는 띠 (첫 장의 맨 위)
+var book: Button
+## 드롭박스들 { 설정 이름: 칸 } · 전체 화면 스위치 · 「전투」 묶음
+var choices := {}
+var full: ToggleSwitch
+var battle_box: VBoxContainer
+var _tabs: Array[Button] = []
 var _pages: Array[VBoxContainer] = []
 var _page := Page.GAME
+## 가로에서는 두 칸, 세로에서는 한 칸으로 놓이는 묶음들 · 머리 띠들 · 줄 수가 달라지는 격자들
+var _halves: Array[BoxContainer] = []
+var _bands: Array[Control] = []
+var _grids: Array[GridContainer] = []
+var _content := VBoxContainer.new()
+var _desk: TextureRect
+var _edition: Label
+var _book_note: Label
 var _profile_body: VBoxContainer
 var _vip: VipPass
 var _speed: ToggleSwitch
 var _speed_row: HBoxContainer
 var _session_ready := false
-var _scroll: SideSkin.Body
-var _content: VBoxContainer
 var _box: VBoxContainer
 var _avatar: TextureRect
 var _face_mask: Panel
@@ -52,6 +75,7 @@ var _danger: Button
 var _session: Label
 var _detail: Label
 var _retry: Button
+var _records: GridContainer
 var _request := 0
 var _dirty := false
 var _waiting := false
@@ -60,41 +84,38 @@ var _warning: Label
 var _accept: Button
 var _cancel: Button
 var _confirmed: Callable
-var _close: Button
+## 가이드북을 펴며 닫는 중: 같은 책 그림을 이어 쓰므로 놓지 않는다
+var _handing := false
 ## 쿠폰 보상을 보러 우편함 열기 (로비가 new() 에 넘긴다 — 우편함 창이 설정 위에 열리고, 닫으면 쿠폰 탭으로 돌아온다)
 var _open_mail: Callable
 
 
 func _init(open_mail := Callable()) -> void:
+	super()
 	_open_mail = open_mail
 
 
 func _ready() -> void:
-	var outer := Opt.mount(self, "settings", T.t("settings.title"))
-	_close = get_meta("side_close")
-	_close.pressed.disconnect(hide)
-	_close.pressed.connect(close_sheet)
-	var tabs := _line(6)
-	outer.add_child(tabs)
-	for idx: int in TAB_KEYS.size():
-		var tab := Opt.action(T.t(TAB_KEYS[idx]), 96, false, idx, true)
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.accessibility_name = tab.text
-		tab.pressed.connect(_select.bind(idx))
-		tab.visible = idx != Page.COUPON or Coupon.available()
-		tabs.add_child(tab)
-		_tabs.append(tab)
-	tabs.sort_children.connect(Opt.even.bind(_tabs))
-	var content := Opt.scroll(outer, PAGE_HEIGHT)
-	_content = content
-	_scroll = content.get_meta("scroll")
-	for idx: int in TAB_KEYS.size():
-		_box = VBoxContainer.new()
-		_box.add_theme_constant_override("separation", 16)
-		content.add_child(_box)
+	step_most = 68.0
+	row = 5
+	token = 88.0
+	_bind(T.t("settings.title"), IDS)
+	_tabs.assign(marks.values())
+	_tabs[Page.COUPON].visible = Coupon.available()
+	close_button.pressed.connect(close_sheet)
+	_desk = Paper.plate(DESK_ART)
+	_edition = Kit.line(version_text(), 16, Kit.FAINT)
+	_edition.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage.add_child(_desk)
+	_stage.add_child(_edition)
+	scroll.follow_focus = true
+	scroll.add_child(_content)
+	for idx: int in IDS.size():
+		_box = Kit.column(14, _content)
 		_pages.append(_box)
 		match idx:
 			Page.GAME: _build_game()
+			Page.SOUND: _bands.append(Rows.sound(self, _box, _pair))
 			Page.PROFILE: _build_profile()
 			Page.COUPON:
 				coupon = Coupon.new()
@@ -102,7 +123,13 @@ func _ready() -> void:
 				coupon.host = self
 				coupon.mail_requested.connect(_on_coupon_mail)
 				_box.add_child(coupon)
+				set_meta("reward_end", coupon.letterbox)
+				_bands.append(coupon.band)
 			Page.HELP: _build_help()
+	for edit: LineEdit in [nickname_edit, coupon.code_edit]:
+		edit.focus_entered.connect(func() -> void: set_process(DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)))
+		edit.focus_exited.connect(_end_entry)
+	set_process(false)
 	refresh_perks()
 	_build_confirmation(_pages[Page.PROFILE])
 	visibility_changed.connect(_visibility)
@@ -110,11 +137,101 @@ func _ready() -> void:
 		_visibility()
 
 
+## 글칸을 쓰는 동안만: 폰의 글자판이 올라온 만큼 책을 밀어 올린다
+func _process(_delta: float) -> void:
+	raise_over(coupon.code_edit if coupon.code_edit.has_focus() else nickname_edit, TypeLine.keyboard(self))
+
+
+func _end_entry() -> void:
+	set_process(false)
+	raise_over(null, 0.0)
+
+
+func _caption(id: String) -> String:
+	return T.t(TAB_KEYS[IDS.find(id)])
+
+
+func _subtitle(id: String) -> String:
+	return T.t("settings.%s.sub" % id)
+
+
+func _picture(id: String) -> Texture2D:
+	return Opt.MARKS[SYMBOLS[IDS.find(id)]]
+
+
+## 새 장이 열린 가이드북이 이 장 안에 있다
+func _adorn(b: Button, id: String) -> void:
+	if id == "game" and not Guide.new_chapters().is_empty():
+		Kit.dot(b, Vector2(b.size.x - 14.0, 14.0))
+
+
+func turn_to(to: String) -> void:
+	_select(IDS.find(to))
+
+
+## 왼쪽 장의 차례 아래: 작업대의 음악 상자와 게임 버전
+func _furnish(rest: Rect2) -> void:
+	var side := minf(minf(rest.size.x + 24.0, rest.size.y - 44.0), DESK)
+	_desk.visible = side > 120.0
+	_edition.visible = _desk.visible
+	if _desk.visible:
+		_put(_desk, Rect2(rest.get_center().x - side * 0.5, rest.end.y - side - 30.0, side, side))
+		_put(_edition, Rect2(rest.position.x, rest.end.y - 28.0, rest.size.x, 24))
+
+
+## 장은 한 번 지어 두고 놓는 모양만 바꾼다 (쓰던 이름 · 코드가 화면을 돌려도 남는다)
+func _lay_leaf() -> void:
+	chapter = IDS[_page]
+	_announce()
+	_content.custom_minimum_size.x = _seat.size.x - Kit.Album.BAR - 6.0
+	for half: BoxContainer in _halves:
+		half.vertical = not _wide
+		half.add_theme_constant_override("separation", GUTTER if _wide else 14)
+	for band: Control in _bands:
+		Paper.fit_band(band, _wide)
+	for grid: GridContainer in _grids:
+		grid.columns = (grid.get_meta("across") as Vector2i)[0 if _wide else 1]
+
+
+## 두 묶음을 나란히 (세로에서는 위아래로)
+func _pair(parent: Control) -> Array[VBoxContainer]:
+	var half := BoxContainer.new()
+	parent.add_child(half)
+	_halves.append(half)
+	var out: Array[VBoxContainer] = []
+	for i: int in 2:
+		var side := Kit.column(12, half)
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side.size_flags_stretch_ratio = 1.0
+		out.append(side)
+	return out
+
+
+## across = 한 줄에 놓는 칸 수 (가로, 세로)
+func _grid(parent: Control, across := Vector2i(4, 2)) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.set_meta("across", across)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	parent.add_child(grid)
+	_grids.append(grid)
+	return grid
+
+
 func _visibility() -> void:
 	if visible:
+		Kit.Album.BookArt.tex(Kit.Album.BookArt.BOOK)
+		Sfx.play("paper_open")
 		_cancel_confirmation()
+		if full != null:
+			full.set_on(ScreenMode.filled())
+		_page = Page.GAME
+		_fit()
 		_show_page(Page.GAME)
 	else:
+		_fold_choices()
+		if not _handing and not ScreenMode.landscape(self):
+			Kit.Album.BookArt.close()
 		_request += 1
 		_confirmed = Callable()
 		_confirm.hide()
@@ -133,8 +250,17 @@ func open_nickname() -> void:
 	_select(Page.PROFILE)
 
 
+## 펴 둔 드롭박스를 접는다. 접은 것이 있으면 true
+func _fold_choices() -> bool:
+	var any := false
+	for pick: Control in choices.values():
+		any = any or pick.visible
+		pick.call("fold")
+	return any
+
+
 func close_sheet() -> void:
-	if _waiting or coupon.is_waiting():
+	if _waiting or coupon.is_waiting() or _fold_choices():
 		return
 	if _confirm.visible:
 		_cancel_confirmation()
@@ -148,88 +274,90 @@ func _select(idx: int) -> void:
 	if _waiting or coupon.is_waiting() or _confirm.visible or idx == _page:
 		return
 	if _dirty:
-		_ask("settings.discard", "settings.discard_ok", _show_page.bind(idx))
+		_ask("settings.discard", "settings.discard_ok", _turn_page.bind(idx))
 	else:
-		_show_page(idx)
+		_turn_page(idx)
+
+
+func _turn_page(idx: int) -> void:
+	Sfx.play("page_turn")
+	_show_page(idx)
+	_slide_in()
 
 
 func _show_page(idx: int) -> void:
 	_page = idx
 	refresh_perks()
 	_request += 1
-	_dirty = false
 	for i: int in _pages.size():
 		_pages[i].visible = i == idx
-		_tabs[i].primary = i == idx
-		_tabs[i].queue_redraw()
+	_dirty = false
+	_lay_leaf()
+	if idx == Page.GAME:
+		_tell_guide()
 	if idx == Page.PROFILE:
 		_avatar.texture = Portrait.avatar(Profile.selected_class())
 		_restore_name()
+		_tell_records()
 		refresh_session()
 	elif idx == Page.COUPON:
 		coupon.refresh()
 		coupon.play_highlight()
-	_scroll.reset()
 
 
-static func _texture(tex: Texture2D) -> TextureRect:
-	var image := TextureRect.new()
-	image.texture = tex
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	return image
+func _group(key: String, parent: Control = null) -> VBoxContainer:
+	return Paper.group(parent if parent != null else _box, key)
 
 
-static func _line(gap := 12) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", gap)
-	return row
+## 가이드북을 펴는 띠: 설정을 열면 맨 먼저 보인다. 삽화까지 통째로 눌린다
+func _build_book() -> void:
+	var words := Paper.band(_box, GUIDE_ART)
+	_bands.append(words)
+	var open := Paper.press(T.t("guidebook.read"), Paper.Tone.NAVY, 56, 210)
+	open.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_book_note = Paper.lead(words, T.t("guidebook.name"), T.t("guide.open_note"), open)
+	book = Button.new()
+	book.accessibility_name = T.t("guide.open")
+	book.focus_mode = Control.FOCUS_NONE
+	book.set_meta(ClickFx.KEEP_SCALE, true)
+	ClickFx.sounds(book, "page_turn")
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		book.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var band: Control = words.get_meta("band")
+	for state: Signal in [book.mouse_entered, book.mouse_exited, book.button_down, book.button_up]:
+		state.connect(func() -> void: band.modulate = Color(0.93, 0.93, 0.93) if book.button_pressed else Color(1.05, 1.05, 1.05) if book.is_hovered() else Color.WHITE)
+	book.pressed.connect(func() -> void:
+		_handing = true
+		close_sheet()
+		_handing = false
+		if not visible:
+			book_requested.emit())
+	band.add_sibling(book)
+	(_box as Container).sort_children.connect(_cover.bind(book, band))
 
 
-static func _label(value: String, px := 24, accent := false) -> Label:
-	var label := Opt.ink(value, px, accent)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+## 띠를 덮는 투명한 단추 (띠는 줄 상자라 단추를 품으면 옆 칸이 된다). 줄이 다시 놓일 때마다 단추도 제 줄로 밀려나므로 그때마다 덮는다
+static func _cover(over: Control, under: Control) -> void:
+	over.position = under.position
+	over.size = under.size
 
 
-func _group(key: String) -> VBoxContainer:
-	return Opt.group(_box, key)
+## 새 장이 열렸으면 무엇이 열렸는지, 아니면 책에 든 것
+func _tell_guide() -> void:
+	var fresh := Guide.new_chapters()
+	_book_note.text = Guide.keep(T.t("guide.open_note") if fresh.is_empty() else T.t("guidebook.fresh", [" · ".join(fresh.map(GuideBook.title_of))]))
+	_book_note.add_theme_color_override("font_color", Kit.FAINT if fresh.is_empty() else Kit.RED)
 
 
 func _build_game() -> void:
-	Opt.audio(_group("settings.audio"))
-	var battle := _group("settings.battle")
-	var rate := Opt.row(battle, "fps", Opt.Mark.FRAMES)
-	var picks := _line(6)
-	picks.custom_minimum_size.x = 344
-	picks.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rate.add_child(picks)
-	for choice: String in FrameRate.CHOICES:
-		var pick := Opt.action(T.t("settings.fps_auto") if choice == FrameRate.AUTO else choice, Opt.FIELD, choice == Profile.setting("fps"))
-		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		picks.add_child(pick)
-		pick.pressed.connect(func() -> void:
-			Profile.set_setting("fps", choice)
-			Sfx.play("click")
-			for option: Opt.Action in picks.get_children():
-				option.primary = option == pick
-				option.queue_redraw())
-	var hint := _label(T.t("settings.auto_note"), 20)
-	hint.add_theme_color_override("font_color", Color("a2bddf"))
-	battle.add_child(hint)
-	Opt.toggle(battle, "damage_numbers", Opt.Mark.DAMAGE)
-	Opt.toggle(battle, "skill_timer", Opt.Mark.TIMER)
-	Opt.toggle(battle, "calm_fx", Opt.Mark.STONE)
-	Opt.toggle(battle, "landscape", Opt.Mark.ROTATE).toggled.connect(ScreenMode.apply)
-	_speed_row = Opt.row(battle, "battle_speed_x2", Opt.Mark.SPEED)
-	_speed = Opt.add_switch(_speed_row, "battle_speed_x2")
+	_build_book()
+	var sides := _pair(_box)
+	Rows.game(self, sides)
+	_speed_row = Paper.row(battle_box, "battle_speed_x2", Opt.Mark.SPEED)
+	_speed = Paper.add_switch(_speed_row, "battle_speed_x2")
 	_speed.toggled.connect(func(_value: bool) -> void: refresh_perks())
 	if DevReload.enabled:
-		var dev := Opt.toggle(_group("settings.dev"), "dev_mode", Opt.Mark.TOOLS)
+		var dev := Paper.toggle(_group("settings.dev", sides[1]), "dev_mode", Opt.Mark.TOOLS)
 		dev.toggled.connect(func(_value: bool) -> void: progress_changed.emit())
 
 
@@ -247,6 +375,9 @@ func _style_identity(member: bool) -> void:
 		_details.remove_theme_constant_override("separation")
 	_name_label.add_theme_font_size_override("font_size", 27 if member else 31)
 	_session.add_theme_font_size_override("font_size", 19 if member else 21)
+	_name_label.add_theme_color_override("font_color", Color("fff5cc") if member else Kit.INK)
+	_session.add_theme_color_override("font_color", Color("a4dfef") if member else Kit.FAINT)
+	_stars.add_theme_color_override("font_color", UiTheme.GOLD if member else Kit.RED)
 
 
 func refresh_perks() -> void:
@@ -255,12 +386,11 @@ func refresh_perks() -> void:
 	var enabled := Profile.has_perk("speed_x2")
 	var fast := bool(Profile.setting("battle_speed_x2"))
 	_speed_row.visible = enabled
-	_scroll.target = PAGE_HEIGHT + (PERK_HEIGHT if enabled else 0.0)
-	_content.custom_minimum_size.y = _scroll.target
 	_speed.on = fast
 	if _vip == null and member:
 		_vip = VipPass.new()
 		Opt.decorate(_vip.speed)
+		_vip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_vip.speed.toggled.connect(_speed.set_on)
 		_profile_body.add_child(_vip)
 		_profile_body.move_child(_vip,0)
@@ -269,50 +399,37 @@ func refresh_perks() -> void:
 
 
 func _build_help() -> void:
-	var book := Opt.action(T.t("guide.open"), Opt.FIELD, true)
-	book.pressed.connect(func() -> void:
-		Sfx.play("click")
-		close_sheet()
-		book_requested.emit())
-	_box.add_child(book)
+	var words := Paper.band(_box, WORLD_ART)
+	_bands.append(words)
 	if Backend.live != null:
-		var news := Opt.action(T.t("news.title"), Opt.FIELD, true)
+		var news := Paper.press(T.t("news.title"), Paper.Tone.NAVY)
 		news.pressed.connect(func() -> void:
-			Sfx.play("click")
 			close_sheet()
 			news_requested.emit())
-		_box.add_child(news)
-	var out := _line(10)
-	for go: Button in [Community.button(Opt.FIELD), Community.site_button(Opt.FIELD)]:
-		if go != null:
-			out.add_child(go)
-	_box.add_child(out)
-	var langs := GridContainer.new()
-	langs.columns = 2
-	langs.add_theme_constant_override("h_separation", 10)
-	langs.add_theme_constant_override("v_separation", 8)
-	_group("settings.language").add_child(langs)
+		words.add_child(news)
+	if Community.invite() != "":
+		var talk := Paper.press(T.t("community.discord"), Paper.Tone.NAVY)
+		talk.pressed.connect(Community.visit.bind(Community.invite))
+		words.add_child(talk)
+	var home := Paper.press(T.t("community.site"))
+	home.pressed.connect(Community.visit.bind(Community.site))
+	words.add_child(home)
+	var langs := _grid(_group("settings.language"))
 	for code: String in GameDB.locales():
-		var pick := Opt.action(T.t("lang." + code), Opt.FIELD, code == Profile.language())
-		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.add_theme_font_override("font", UiTheme.font_for(code))
+		var pick := Paper.pick(T.t("lang." + code), code == Profile.language())
+		(pick.get_meta("word") as Label).add_theme_font_override("font", UiTheme.font_for(code))
 		pick.pressed.connect(_set_language.bind(code))
 		langs.add_child(pick)
+	Rows.support(self, _grid(_group("settings.support"), Vector2i(2, 2)))
 	var legal := _group("settings.legal")
-	var links := GridContainer.new()
-	links.columns = Legal.COLUMNS
-	links.add_theme_constant_override("h_separation", 10)
-	links.add_theme_constant_override("v_separation", 8)
-	legal.add_child(links)
+	var links := _grid(legal)
 	for page: String in Legal.PAGES:
-		var link := Opt.action(T.t("legal." + page), Opt.FIELD)
-		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var link := Paper.press(T.t("legal." + page))
 		link.pressed.connect(Legal.open.bind(page))
 		links.add_child(link)
-	var info := _label(Legal.business_line(), 20)
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legal.add_child(info)
-	_box.add_child(Opt.ink(version_text(), 21, true))
+	legal.add_child(Kit.space(10))
+	legal.add_child(Kit.text(Legal.business_line(), 17, Kit.FAINT, HORIZONTAL_ALIGNMENT_CENTER))
+	legal.add_child(Kit.text(version_text(), 17, Kit.FAINT, HORIZONTAL_ALIGNMENT_CENTER))
 
 
 static func version_text() -> String:
@@ -327,91 +444,117 @@ func _set_language(code: String) -> void:
 
 
 func _build_profile() -> void:
-	var card := Opt.Plate.new(16)
-	_box.add_child(card)
-	_identity = _line(16)
-	card.add_child(_identity)
+	var words := Paper.band(_box, ACCOUNT_ART)
+	_bands.append(words)
+	_identity = Kit.row(16, words)
+	_identity.custom_minimum_size.y = 104
 	var portrait := Control.new()
 	portrait.custom_minimum_size = Vector2(96, 96)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_identity.add_child(portrait)
 	_face_mask = Panel.new()
 	_face_mask.add_theme_stylebox_override("panel", UiTheme.box(Color.WHITE, Color.TRANSPARENT, 0, 0, 48))
 	_face_mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	portrait.add_child(_face_mask)
 	_face_mask.size = Vector2(78, 78)
-	_avatar = _texture(null)
+	_avatar = Kit.picture(null, 78)
 	_face_mask.add_child(_avatar)
 	_avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_ring = VipPass.Nameplate.new()
 	ShopSkin.place(portrait, _ring, -10, -10, 106, 106, Rect2())
 	_identity.resized.connect(func() -> void: _ring.offset_right = _identity.size.x + 6)
-	_details = VBoxContainer.new()
+	_details = Kit.column(4, _identity)
 	_details.alignment = BoxContainer.ALIGNMENT_CENTER
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_identity.add_child(_details)
-	_name_label = UiTheme.label("", 31, Color("fff5cc"))
+	_name_label = Kit.line("", 31)
 	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_name_label.clip_text = true
 	_details.add_child(_name_label)
-	_session = ShopSkin.text("", 21, Color("a4dfef"))
+	_session = Kit.line("", 21, Kit.FAINT)
 	_details.add_child(_session)
-	_stars = UiTheme.label("", 25, UiTheme.GOLD)
+	_stars = Kit.line("", 25, Kit.RED)
 	_identity.add_child(_stars)
 	_crest_margin = Control.new()
 	_crest_margin.custom_minimum_size.x = 14
 	_identity.add_child(_crest_margin)
-	_profile_body = VBoxContainer.new()
-	_profile_body.add_theme_constant_override("separation", 14)
-	_box.add_child(_profile_body)
+	_profile_body = Kit.column(14, _box)
 	_box = _profile_body
-	var editor := _group("settings.nickname")
-	var row := _line(8)
-	editor.add_child(row)
-	nickname_edit = LineEdit.new()
+	var sides := _pair(_box)
+	_build_name(_group("settings.nickname", sides[0]))
+	_build_session(_group("settings.session", sides[1]))
+	Paper.toggle(_group("settings.care", sides[1]), "ask_gems", Opt.Mark.GEM)
+	var records := _group("settings.records")
+	records.add_child(Kit.space(4))
+	_records = _grid(records, Vector2i(5, 3))
+	_restore_name()
+
+
+func _build_name(editor: VBoxContainer) -> void:
+	editor.add_theme_constant_override("separation", 10)
+	var line := Kit.row(10, editor)
+	nickname_edit = TypeLine.new()
 	nickname_edit.max_length = Profile.NICKNAME_MAX
 	nickname_edit.placeholder_text = T.t("profile.default_name")
 	nickname_edit.accessibility_name = T.t("settings.nickname")
 	nickname_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nickname_edit.custom_minimum_size.y = Opt.FIELD
-	nickname_edit.clear_button_enabled = true
-	nickname_edit.add_theme_font_size_override("font_size", 26)
-	Opt.input(nickname_edit)
-	nickname_edit.text_changed.connect(_edited)
+	Paper.input(nickname_edit)
+	nickname_edit.typed.connect(_edited)
 	nickname_edit.text_submitted.connect(func(_t: String) -> void: save_nickname())
-	row.add_child(nickname_edit)
-	_count = Opt.ink("", 21, true)
-	_count.custom_minimum_size.x = 60
-	row.add_child(_count)
-	_undo = Opt.action(T.t("settings.revert"), Opt.FIELD)
-	_undo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_undo.custom_minimum_size.x = 130
+	line.add_child(nickname_edit)
+	_count = Kit.line("", 20, Kit.FAINT)
+	_count.custom_minimum_size.x = 48
+	line.add_child(_count)
+	var acts := Kit.row(10, editor)
+	_undo = Paper.press(T.t("settings.revert"))
 	_undo.pressed.connect(_restore_name)
-	row.add_child(_undo)
-	_save = Opt.action(T.t("settings.nickname_save"), Opt.FIELD, true)
-	_save.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_save.custom_minimum_size.x = 110
+	acts.add_child(_undo)
+	_save = Paper.press(T.t("settings.nickname_save"), Paper.Tone.NAVY)
 	_save.pressed.connect(save_nickname)
-	row.add_child(_save)
-	editor.add_child(_label(T.t("settings.name_hint", [T.t("profile.default_name")]), 20))
-	var session := _group("settings.session")
-	_detail = _label("", 21)
-	_detail.custom_minimum_size.y = 58
+	acts.add_child(_save)
+	editor.add_child(Kit.text(T.t("settings.name_hint", [T.t("profile.default_name")]), 18, Kit.FAINT))
+
+
+## 지금까지의 기록: 별 · 용사 · 무기 · 찾아낸 조합 · 무한 모드
+func _tell_records() -> void:
+	for tile: Node in _records.get_children():
+		_records.remove_child(tile)
+		tile.queue_free()
+	var have := func(pool: String) -> String: return "%d / %d" % [Guide.items(pool).filter(func(id: String) -> bool: return Profile.has(pool, id)).size(), Guide.items(pool).size()]
+	var found := GameDB.part_sets.filter(func(recipe: Dictionary) -> bool: return Profile.recipe_known(str(recipe.id))).size()
+	var best := int(Profile.endless_best_sec())
+	for line: Array in [["stars", "res://art/story/star_on.png", "%d / %d" % [Profile.total_stars(), GameDB.stage_ids().size() * 3]],
+			["heroes", "res://art/ui/icons/character.png", have.call("character")], ["weapons", "res://art/ui/icons/weapon.png", have.call("weapon")],
+			["recipes", "res://art/ui/icons/tower.png", "%d / %d" % [found, GameDB.part_sets.size()]],
+			["endless", "res://art/ui/shortcuts/endless.png", "%d:%02d" % [floori(best / 60.0), best % 60] if best > 0 else "–"]]:
+		var tile := Kit.plate(Vector2(10, 7), Color("b08a45"), 0.13)
+		_records.add_child(tile)
+		var row_of := Kit.row(9, tile)
+		row_of.add_child(Kit.art(str(line[1]), 46))
+		var words := Kit.column(-2, row_of)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var title := Kit.line(T.t("settings.record.%s" % line[0]), 17, Kit.FAINT)
+		title.clip_text = true
+		words.add_child(title)
+		ShopSkin.fit(title, 17, 11)
+		words.add_child(Kit.line(str(line[2]), 22, Kit.INK))
+
+
+func _build_session(session: VBoxContainer) -> void:
+	session.add_theme_constant_override("separation", 10)
+	_detail = Kit.text("", 20)
+	_detail.custom_minimum_size.y = FIELD_NOTE
 	session.add_child(_detail)
-	_retry = Opt.action(T.t("invite.retry"), Opt.FIELD)
+	_retry = Paper.press(T.t("invite.retry"))
 	_retry.pressed.connect(refresh_session)
 	session.add_child(_retry)
 	if Backend.is_online():
-		_manage = Opt.action(T.t("settings.account_manage"), Opt.FIELD, true)
+		_manage = Paper.press(T.t("settings.account_manage"), Paper.Tone.NAVY)
 		_manage.pressed.connect(_open_account)
 		session.add_child(_manage)
-	_danger = _warning_button()
-	_danger.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_danger.custom_minimum_size.x = 302
-	_danger.text = T.t("settings.delete_account") if Backend.is_online() else T.t("settings.reset")
+	_danger = Paper.press(T.t("settings.delete_account") if Backend.is_online() else T.t("settings.reset"), Paper.Tone.DANGER)
 	_danger.pressed.connect(_ask_danger)
-	_box.add_child(_danger)
-	_restore_name()
+	session.add_child(_danger)
 
 
 func _open_account() -> void:
@@ -452,8 +595,8 @@ func refresh_session() -> void:
 
 
 func _restore_name() -> void:
+	nickname_edit.settle()
 	_dirty = false
-	nickname_edit.release_focus()
 	refresh_nickname()
 
 
@@ -467,7 +610,7 @@ func refresh_nickname() -> void:
 
 func _edited(value: String) -> void:
 	_dirty = value.strip_edges() != str(Profile.data.get("nickname", ""))
-	_count.text = "%d/%d" % [value.length(), Profile.NICKNAME_MAX]
+	_count.text = "%d/%d" % [mini(value.length(), Profile.NICKNAME_MAX), Profile.NICKNAME_MAX]
 	_save.disabled = _waiting or not _dirty
 	_undo.disabled = _save.disabled
 	if _manage != null:
@@ -478,7 +621,7 @@ func _edited(value: String) -> void:
 func _lock(on: bool) -> void:
 	_waiting = on
 	nickname_edit.editable = not on
-	_close.disabled = on
+	close_button.disabled = on
 	_cancel.disabled = on
 	_accept.disabled = on
 	for tab: Button in _tabs:
@@ -487,13 +630,12 @@ func _lock(on: bool) -> void:
 
 
 func save_nickname() -> void:
-	var wanted := nickname_edit.text.strip_edges().left(Profile.NICKNAME_MAX)
+	var wanted := nickname_edit.settle().strip_edges().left(Profile.NICKNAME_MAX)
 	if _waiting or wanted == str(Profile.data.get("nickname", "")):
 		return
 	if NicknameRules.banned(wanted):
 		_show_error(Backend.ERR_NICKNAME_BANNED)
 		return
-	nickname_edit.release_focus()
 	_lock(true)
 	Backend.set_nickname(wanted, func(result: Dictionary) -> void:
 		_lock(false)
@@ -509,33 +651,21 @@ func _show_error(code: String) -> void:
 	notice_requested.emit(T.t("settings.save_error") if code == "save_failed" else NetText.error(code))
 
 
-static func _warning_button() -> Button:
-	var button := Opt.action("", 64)
-	button.danger = true
-	return button
-
-
 func _build_confirmation(content: VBoxContainer) -> void:
-	_confirm = VBoxContainer.new()
+	_confirm = Kit.column(22, content)
 	_confirm.custom_minimum_size.y = 338
 	_confirm.alignment = BoxContainer.ALIGNMENT_CENTER
-	_confirm.add_theme_constant_override("separation", 24)
-	content.add_child(_confirm)
-	var emblem := Opt.icon(Opt.Mark.STONE, 80)
+	var emblem := Kit.picture(Opt.MARKS[Opt.Mark.STONE], 84)
 	emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_confirm.add_child(emblem)
-	_warning = _label("", 25, true)
-	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_warning.custom_minimum_size.y = 90
+	_warning = Kit.text("", 24, Kit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	_confirm.add_child(_warning)
-	var actions := _line()
-	_confirm.add_child(actions)
-	_cancel = Opt.action(T.t("account.cancel"), 66)
-	_cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var actions := Kit.row(14, _confirm)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	_cancel = Paper.press(T.t("account.cancel"), Paper.Tone.QUIET, 60, 282)
 	_cancel.pressed.connect(_cancel_confirmation)
 	actions.add_child(_cancel)
-	_accept = _warning_button()
-	_accept.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_accept = Paper.press("", Paper.Tone.DANGER, 60, 282)
 	_accept.pressed.connect(_accept_confirmation)
 	actions.add_child(_accept)
 	_confirm.hide()
@@ -552,14 +682,14 @@ func _ask_danger() -> void:
 
 func _ask(message: String, action: String, callback: Callable) -> void:
 	nickname_edit.release_focus()
-	_warning.text = T.t(message)
+	_warning.text = Guide.keep(T.t(message))
 	_accept.text = T.t(action)
 	_confirmed = callback
 	_profile_body.hide()
 	for tab: Button in _tabs:
 		tab.disabled = true
 	_confirm.show()
-	_scroll.reset()
+	scroll.scroll_vertical = 0
 
 
 func _cancel_confirmation() -> void:
@@ -568,7 +698,7 @@ func _cancel_confirmation() -> void:
 	_profile_body.show()
 	for tab: Button in _tabs:
 		tab.disabled = false
-	_scroll.reset()
+	scroll.scroll_vertical = 0
 
 
 func _accept_confirmation() -> void:

@@ -222,6 +222,11 @@ func select_pool(id: String) -> void:
 
 ## 뽑는다: Backend 에 요청하고 돌아오면 연출 (연출 중 · 기다리는 중이면 무시).
 ## 돌려줌: 거절되지 않았으면 true (local 은 바로 끝나므로 값이 모자라면 false)
+func _press(face: Action, count: int) -> void:
+	if face.sure():
+		pull(count)
+
+
 func pull(count: int) -> bool:
 	if _waiting or is_rates_open() or (reveal.is_playing() and not reveal.is_done()):
 		return false
@@ -436,13 +441,13 @@ func _build_pull_row() -> BoxContainer:
 	row.add_theme_constant_override("separation", 14)
 	one_button = UiTheme.button("", PULL_HEIGHT)
 	one_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	one_button.pressed.connect(pull.bind(1))
+	one_button.pressed.connect(func() -> void: _press(_one_face, 1))
 	row.add_child(one_button)
 	_one_face = Action.new(one_button, Action.Role.PULL)
 	ShopSkin.place(one_button, _one_face, 0, 0, 0, 0)
 	ten_button = UiTheme.button("", PULL_HEIGHT)
 	ten_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ten_button.pressed.connect(func() -> void: pull(Gacha.ten_count()))
+	ten_button.pressed.connect(func() -> void: _press(_ten_face, Gacha.ten_count()))
 	row.add_child(ten_button)
 	_ten_face = Action.new(ten_button, Action.Role.PULL)
 	ShopSkin.place(ten_button, _ten_face, 0, 0, 0, 0)

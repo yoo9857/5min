@@ -36,6 +36,6 @@ void fragment() {
 	} else {
 		// 로비에는 땅이 없다: 발밑의 불빛을 납작하게 눌러 함께 그린다
 		vec2 q = vec2((UV.x - 0.5) * area.x, (1.0 - UV.y) * area.y - foot);
-		COLOR = aura_fire(q) + aura_pool(vec2(q.x, (q.y - 0.02) * 4.4), 0.92 + 0.10 * grade) * 0.9;
+		COLOR = aura_fire(q) + aura_pool(vec2(q.x, (q.y - 0.02) * 4.4), 0.92 + 0.10 * grade) * vec4(0.80, 0.56, 0.40, 0.0);
 	}
 }

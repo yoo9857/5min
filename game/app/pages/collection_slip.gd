@@ -25,8 +25,8 @@ func _init() -> void:
 	hide()
 
 
-## 정렬 단추의 오른쪽 끝에 맞춰 편다. 아래에 자리가 없으면 위로 (spot = 부모 좌표의 단추 자리)
-func offer(keys: Array, now: String, spot: Rect2, room: float) -> void:
+## 정렬 단추의 오른쪽 끝에 맞춰 편다. 아래에 자리가 없으면 위로 (spot = 부모 좌표의 단추 자리, wide = 적어도 이만큼 넓게)
+func offer(keys: Array, now: String, spot: Rect2, room: float, wide := WIDE) -> void:
 	_now = now
 	while _rows.get_child_count() < keys.size():
 		_rows.add_child(_row())
@@ -42,7 +42,7 @@ func offer(keys: Array, now: String, spot: Rect2, room: float) -> void:
 				row.add_theme_color_override(state, tone)
 			need = maxf(need, row.get_theme_font("font").get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 44.0)
 			row.queue_redraw()
-	size = Vector2(maxf(WIDE, need + PAD.x * 2.0), ROW * keys.size() + PAD.y * 2.0)
+	size = Vector2(maxf(wide, need + PAD.x * 2.0), ROW * keys.size() + PAD.y * 2.0)
 	var below := spot.end.y + size.y + 4.0 <= room
 	position = Vector2(spot.end.x - size.x, spot.end.y + 4.0 if below else spot.position.y - size.y - 4.0)
 	pivot_offset = Vector2(size.x, 0.0 if below else size.y)

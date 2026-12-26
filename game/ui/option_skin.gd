@@ -20,6 +20,15 @@ const MARKS: Array[Texture2D] = [
 	preload("res://art/ui/battle/opt_tools.png"),
 	preload("res://art/ui/battle/icon_stone.png"),
 	preload("res://art/ui/battle/mark_play.png"),
+	preload("res://art/ui/battle/opt_music.png"),
+	preload("res://art/ui/battle/opt_effects.png"),
+	preload("res://art/ui/battle/opt_voice.png"),
+	preload("res://art/ui/battle/opt_full.png"),
+	preload("res://art/ui/battle/opt_paint.png"),
+	preload("res://art/ui/battle/opt_hush.png"),
+	preload("res://art/ui/battle/mark_camp.png"),
+	preload("res://art/ui/shortcuts/guide.png"),
+	preload("res://art/ui/icons/gem.png"),
 ]
 const BEAD := preload("res://art/ui/battle/opt_bead.png")
 const GOLD := Color("ffda88")
@@ -30,7 +39,7 @@ const NIGHT := Color("060e21")
 const RIM := Color("5776a2")
 ## 설정 줄에서 글자 칸 · 단추의 높이
 const FIELD := 66.0
-enum Mark { GAME, ACCOUNT, COUPON, LANGUAGE, SOUND, VIBE, FRAMES, ROTATE, DAMAGE, TIMER, SPEED, TOOLS, STONE, PLAY }
+enum Mark { GAME, ACCOUNT, COUPON, LANGUAGE, SOUND, VIBE, FRAMES, ROTATE, DAMAGE, TIMER, SPEED, TOOLS, STONE, PLAY, MUSIC, EFFECTS, VOICE, FULL, PAINT, HUSH, CAMP, BOOK, GEM }
 
 
 static func mount(sheet: ColorRect, id: String, title: String) -> VBoxContainer:
@@ -295,8 +304,19 @@ static func audio(group_box: VBoxContainer) -> void:
 	var percent := ink("",24,true)
 	percent.custom_minimum_size.x = 76
 	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	line.add_child(Volume.new(percent))
+	var slider := Volume.new(percent)
+	line.add_child(slider)
 	line.add_child(percent)
+	var dim := func() -> void:
+		for part: Control in [slider, percent]:
+			part.modulate.a = 1.0 if bool(Profile.setting("volume_on")) else 0.42
+	slider.value_changed.connect(func(_level: float) -> void:
+		if not bool(Profile.setting("volume_on")):
+			Profile.set_setting("volume_on", true)
+			dim.call())
+	dim.call()
+	add_switch(row(group_box,"music_volume",Mark.MUSIC),"music_volume_on")
+	add_switch(row(group_box,"effects_volume",Mark.EFFECTS),"effects_volume_on")
 	toggle(group_box,"vibration",Mark.VIBE)
 
 
@@ -307,7 +327,7 @@ static func toggle(group_box: VBoxContainer, key: String, mark: int) -> ToggleSw
 static func add_switch(line: HBoxContainer, key: String) -> ToggleSwitch:
 	var control := ToggleSwitch.create(Profile.dev_mode() if key=="dev_mode" else bool(Profile.setting(key)))
 	decorate(control)
-	control.accessibility_name = T.t("settings." + key)
+	control.accessibility_name = T.t("settings." + key.trim_suffix("_on"))
 	control.toggled.connect(func(on: bool) -> void:
 		Profile.set_setting(key, on)
 		Sfx.play("click"))

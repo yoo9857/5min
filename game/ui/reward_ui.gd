@@ -14,7 +14,6 @@ const GAP := 10
 const GEM := Color(0.95, 0.5, 1.0)
 const POINTS := Color(1.0, 0.78, 0.3)
 ## 금테 칸(받을 줄) 위의 그림 색 (금색 위 금색은 안 보인다)
-const ON_GOLD := Color(0.32, 0.18, 0.04)
 ## 잿불룡 재료: [보상의 열쇠, 그림 · 글자 이름]
 const DRAGON: Array[Array] = [["claws", "claw"], ["scales", "scale"]]
 ## 뽑기권 그림: 뽑기 종류 → 아이콘 (하단 탭 그림과 같다)

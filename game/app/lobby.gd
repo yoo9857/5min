@@ -23,7 +23,6 @@ const TABS: Array[Dictionary] = [
 ]
 const TOP_BAR_HEIGHT := 92.0
 const NavBar := preload("res://game/app/lobby_nav.gd")
-const NAV_HEIGHT := NavBar.BAR_HEIGHT
 const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
@@ -123,7 +122,7 @@ func _mount_controls() -> void:
 	_settings = SettingsSheet.new(open_mail)
 	_settings.visible = false
 	_settings.z_index = OVERLAY_Z
-	_settings.notice_requested.connect(_side_notice.bind(_settings))
+	_settings.notice_requested.connect(show_notice)
 	_settings.progress_changed.connect(func() -> void:
 		_battle_page.refresh()
 		_refresh_attendance_dot()
@@ -554,7 +553,7 @@ func _build_top_bar() -> void:
 	_coin_label = _chip_rows[0].get_child(1)
 	_gem_label = _chip_rows[1].get_child(1)
 	Top.tool(bar, LobbyButton.Face.COMMUNITY, "community.title", open_community)
-	Top.tool(bar, LobbyButton.Face.SETTINGS, "top.settings", func() -> void: _settings.visible = true)
+	entry.gear = Top.tool(bar, LobbyButton.Face.SETTINGS, "top.settings", func() -> void: _settings.visible = true)
 
 
 func _refresh_name() -> void:
@@ -719,7 +718,7 @@ func show_notice(text: String) -> void:
 
 ## 로비 위에 창이 열려 있나
 func overlay_open() -> bool:
-	return _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible or [_community, _elements, _wings, _aura].any(func(sheet: Control) -> bool: return sheet != null and sheet.visible)
+	return (entry.guide != null and entry.guide.reading()) or _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible or [_community, _elements, _wings, _aura].any(func(sheet: Control) -> bool: return sheet != null and sheet.visible)
 
 
 func notice_anchor() -> float:

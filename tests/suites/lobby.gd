@@ -267,7 +267,7 @@ func test_radiance() -> void:
 	var early := AuraSheet.new()
 	add_child(early)
 	await get_tree().process_frame
-	check(not (early._rite as Control).is_processing(), "신의 축복: 단계가 오르지 않았는데 축하 연출이 저절로 돌지 않는다")
+	check(not early._rite.is_playing(), "신의 축복: 단계가 오르지 않았는데 축하 연출이 저절로 돌지 않는다")
 	early.queue_free()
 	var names := func(cells: Array) -> Array: return cells.map(func(cell: Control) -> String: return str(cell.get("slot")["id"]))
 	lobby._character_page.shelf.aura.pressed.emit()
@@ -278,7 +278,7 @@ func test_radiance() -> void:
 		await get_tree().process_frame
 		var bless: Button = lobby._weapon_page.shelf.aura if tab == "weapon" else lobby._character_page.shelf.aura
 		check(bless.text == T.t("radiance.title") and bless.size.y >= 56.0 and bless.size.x >= 260.0, "신의 축복: 큰 단추로 보인다 %s" % bless.size)
-	check((lobby._aura as AuraSheet).slot == "character" and names.call((lobby._aura as AuraSheet).sockets) == ["character", "strike"], "신의 축복: 용사 탭의 단추는 몸 오로라 칸을 연다. 날개가 없으면 날개 칸도 없다")
+	check((lobby._aura as AuraSheet).slot == "character" and names.call((lobby._aura as AuraSheet).sockets) == ["character", "strike"], "신의 축복: 용사 탭의 단추는 몸 오로라를 연다. 날개가 없으면 날개 카드도 없다")
 	lobby._aura.hide()
 	gacha["wings"] = { "golden_wings": 1 }
 	Events.wings_changed.emit("golden_wings")
@@ -287,35 +287,32 @@ func test_radiance() -> void:
 		(lobby._aura as AuraSheet).pick(id)
 		await get_tree().process_frame
 		var sheet := lobby._aura as AuraSheet
-		var shown: Array = sheet.rows.keys().filter(func(pool: String) -> bool: return sheet.rows[pool].visible)
-		check(sheet.visible and sheet.slot == id and names.call(sheet.sockets) == ["character", "strike", "wings"], "신의 축복: 날개를 받으면 칸이 생기고, %s 칸을 고를 수 있다" % id)
-		check(shown == ([] if id == "wings" else [id]) and sheet.wing_row.visible == (id == "wings"), "신의 축복: %s 칸의 줄만 보인다 %s" % [id, str(shown)])
+		check(sheet.visible and sheet.slot == id and names.call(sheet.sockets) == ["character", "strike", "wings"], "신의 축복: 날개를 받으면 카드가 생기고, %s 축복을 고를 수 있다" % id)
+		check(sheet.panel.slot == id and sheet.panel.rungs.size() == (1 if id == "wings" else 3), "신의 축복: 단계 판은 고른 축복(%s)의 것만 보인다 %d" % [id, sheet.panel.rungs.size()])
 		if id != "wings":
-			sheet.looks[2].pressed.emit()
-			check(sheet.hero.aura_view == (2 if id == "character" else -1) and sheet._target.visible == (id == "strike") and (id != "strike" or sheet._target.step == 2), "신의 축복: 입어 보기는 고른 칸(%s)에만 걸린다 %s" % [id, str(sheet.hero.aura_view)])
-			var tried := sheet.trial.visible
-			sheet.looks[0].pressed.emit()
-			check(tried and not sheet.trial.visible, "신의 축복: 입어 보는 동안에만 미리보기라고 알린다 (%s → %s)" % [tried, sheet.trial.visible])
+			sheet.panel.rungs[1].pressed.emit()
+			check(sheet.hero.aura_view == (2 if id == "character" else -1) and sheet._target.visible == (id == "strike") and (id != "strike" or sheet._target.step == 2), "신의 축복: 입어 보기는 고른 축복(%s)에만 걸린다 %s" % [id, str(sheet.hero.aura_view)])
+			var tried := sheet.is_trying() and sheet._words == T.t("radiance.trial", [2]) and sheet.panel.rungs[1].tag == T.t("radiance.try")
+			sheet.panel.rungs[1].pressed.emit()
+			check(tried and not sheet.is_trying() and sheet.panel.rungs[1].tag == "", "신의 축복: 입어 보는 동안에만 미리보기라고 알리고, 한 번 더 누르면 지금 모습으로 돌아온다")
 		else:
 			var before := sheet.hero._wings != null
-			sheet.wing_row.button.pressed.emit()
+			sheet.panel.button.pressed.emit()
 			check(before and HeroWings.worn() == "" and sheet.hero._wings == null, "신의 축복: [떼기] 를 누르면 무대의 용사에게서도 날개가 사라진다")
 			sheet.pick("character")
 			sheet.pick("wings")
-			check(sheet.hero._wings == null, "신의 축복: 떼어 둔 날개는 칸을 다시 골라도 달려 보이지 않는다")
-			sheet.wing_row.button.pressed.emit()
+			check(sheet.hero._wings == null, "신의 축복: 떼어 둔 날개는 축복을 다시 골라도 달려 보이지 않는다")
+			sheet.panel.button.pressed.emit()
 			check(HeroWings.worn() == "golden_wings" and sheet.hero._wings != null, "신의 축복: [달기] 로 날개를 단다")
 		var still := true
 		for turn: int in 40:
 			sheet._process(0.1)
 			sheet.hero._process(0.1)
 			still = still and HeroWings.direction(String(sheet.hero._body.animation), sheet.hero._flip) == Vector2.DOWN and sheet.hero._once_t <= 0.0
-		check(still and sheet.hero.mouse_filter == Control.MOUSE_FILTER_IGNORE, "신의 축복: %s 칸에서 용사는 정면만 보고 서 있다" % id)
+		check(still and sheet.hero.mouse_filter == Control.MOUSE_FILTER_IGNORE, "신의 축복: %s 축복에서 용사는 정면만 보고 서 있다" % id)
 		sheet._dawn.finish()
 		sheet.sockets.map(func(cell: Control) -> void: cell._process(1.0))
-		check(sheet.sockets.all(func(cell: Control) -> bool: return cell.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(cell.modulate.a, 1.0)) and sheet._links.visible, "신의 축복: 여는 연출을 건너뛰어도 칸이 모두 켜진다")
-		var stage: Control = sheet.get("_stage")
-		check(sheet.hero.size.x < stage.size.x * 0.5 and sheet.sockets.all(func(cell: Control) -> bool: return not Rect2(cell.position, cell.size).intersects(Rect2(sheet.hero.position, sheet.hero.size))), "신의 축복: 용사는 무대의 절반 안에 서고 칸에 가리지 않는다 (%s / %s)" % [str(sheet.hero.size), str(stage.size)])
+		check(sheet.sockets.all(func(cell: Control) -> bool: return cell.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(cell.modulate.a, 1.0)) and sheet._links.visible, "신의 축복: 여는 연출을 건너뛰어도 카드가 모두 켜진다")
 		sheet.hide()
 	lobby.queue_free()
 	await get_tree().process_frame
@@ -327,6 +324,169 @@ func test_radiance() -> void:
 		gacha.erase("wings")
 	else:
 		gacha["wings"] = had
+
+
+## 축복을 올리는 의식: 비늘이 하나씩 스며들고 → 한 번 터지고 → 한 번 도장이 찍힌 뒤 저절로 끝난다. 단계가 오를수록 길고 크다. 누르면 건너뛴다
+func test_radiance_rite() -> void:
+	const Rite := preload("res://game/app/radiance_rite.gd")
+	for key: String in ["gather", "hush", "zoom", "dim", "shake", "lift", "sparks"]:
+		check(Rite.PLAN[0][key] < Rite.PLAN[1][key] and Rite.PLAN[1][key] < Rite.PLAN[2][key], "축복 의식: 단계가 오를수록 커진다 (%s)" % key)
+	var rite := Rite.new()
+	add_child(rite.behind)
+	add_child(rite)
+	rite.size = Vector2(1200, 1280)
+	rite.aim(Vector2(500, 900), 280.0, Vector2(690, 920), Rect2(200, 60, 600, 380))
+	var log: Array[String] = []
+	rite.struck.connect(func(_share: float) -> void: log.append("s"))
+	rite.bloomed.connect(func() -> void: log.append("B"))
+	rite.landed.connect(func() -> void: log.append("L"))
+	for step: int in [1, 2, 3]:
+		for holy: bool in [false, true]:
+			log.clear()
+			rite.start(step, holy, Vector2(900, 1100), Vector2(1000, 400), 3 * step, "이름")
+			var fires := 0
+			var puffs := 0
+			var frames := 0
+			while rite.is_playing() and frames < 900:
+				rite._process(1.0 / 60.0)
+				var bands := 0
+				for sheet: Control in rite._blaze._sheets[0] + rite._blaze._sheets[1]:
+					bands += (sheet.get("strips") as Array).size()
+				fires = maxi(fires, bands)
+				puffs = maxi(puffs, rite._smoke.behind.strips.size() + rite._smoke.front.strips.size())
+				frames += 1
+			check("".join(log) == "s".repeat(3 * step) + "BL" and frames < 460 and not rite.visible, "축복 의식: %d단계(타격 %s)가 차례대로 끝난다 %s · %.1f초" % [step, holy, "".join(log), frames / 60.0])
+			check(fires >= (2 if holy else 6), "축복 의식: %d단계(타격 %s)에 불의 띠가 감긴다 %d" % [step, holy, fires])
+			check(puffs >= 6 and rite._smoke.behind.strips.is_empty() and rite._smoke.front.strips.is_empty(), "축복 의식: %d단계(타격 %s)의 불은 연기로 풀리고, 끝나면 연기도 남지 않는다 %d" % [step, holy, puffs])
+	log.clear()
+	rite.start(3, false, Vector2.ZERO, Vector2(1000, 400), 12, "이름")
+	rite.skip()
+	rite._process(1.0 / 60.0)
+	var burst := "B" in log
+	rite.skip()
+	var quick := 0
+	while rite.is_playing() and quick < 200:
+		rite._process(1.0 / 60.0)
+		quick += 1
+	check(burst and log.count("B") == 1 and log.count("L") == 1 and quick < 60, "축복 의식: 누르면 바로 터지고, 한 번 더 누르면 곧 끝난다 %s %d" % ["".join(log), quick])
+	rite.rehearse()
+	check(not rite.is_playing() and rite.zoom() == 1.0 and rite.tint() == Color.WHITE, "축복 의식: 창을 열 때 미리 그려 보는 동안에는 연출로 치지 않는다")
+	await get_tree().process_frame
+	check((rite._blaze._sheets[1][0] as Control).size.is_equal_approx(rite.size), "축복 의식: 불을 그리는 판이 화면만 하다 (크기가 0 이면 화면이 다가갈 때 불이 통째로 사라진다)")
+	rite.behind.queue_free()
+	rite.queue_free()
+
+
+## 의식의 불사조와 잿불룡은 한 장의 그림이지만 굳어 있지 않다: 날개 끝은 크게 움직이고 몸통은 제자리다
+func test_radiance_puppet() -> void:
+	const Puppet := preload("res://game/app/radiance_puppet.gd")
+	for who: String in ["불사조", "잿불룡"]:
+		var tip := Vector2(INF, -INF)
+		var chest := Vector2(INF, -INF)
+		for i: int in 40:
+			var ends := Puppet.phoenix(Vector2.ZERO, 1000.0, i * 0.16, 0.0) if who == "불사조" else Puppet.dragon(Vector2.ZERO, 1000.0, 0.565, i * 0.064, 1.0, 0.0, 0.0)
+			var high := ends[3 * (Puppet.COLS + 1)].y
+			var body := ends[10 * (Puppet.COLS + 1) + 13].y
+			tip = Vector2(minf(tip.x, high), maxf(tip.y, high))
+			chest = Vector2(minf(chest.x, body), maxf(chest.y, body))
+		check(tip.y - tip.x > 120.0 and chest.y - chest.x < 60.0, "의식의 %s: 날개 끝 %.0f px, 가슴 %.0f px 움직인다" % [who, tip.y - tip.x, chest.y - chest.x])
+
+
+## 의식의 불줄기는 접히지 않는다: 바닥을 도는 줄기의 안쪽 가장자리가 바깥쪽을 넘어서면 찢어진 것처럼 구겨진다. 터진 불의 물결은 끊긴 데가 없다
+func test_radiance_blaze() -> void:
+	const Blaze := preload("res://game/app/radiance_blaze.gd")
+	var blaze := Blaze.new()
+	blaze.begin()
+	blaze.whirl(Vector2.ZERO, 200.0, 120.0, 3, 2.3, 0.4, 40.0, 1.0, 1.0, 0.0)
+	var folds := 0
+	for strip: Array in (blaze._sheets[1][Blaze.RIBBON] as Blaze.Sheet).strips:
+		var ends: PackedVector2Array = strip[1]
+		var line := int(strip[4])
+		var turned := 0
+		for at: int in ends.size() - line:
+			if at % line < line - 1:
+				var area := (ends[at + 1] - ends[at]).cross(ends[at + line] - ends[at])
+				turned += int(signf(area)) if absf(area) > 1.0 else 0
+				folds += 1 if absf(area) > 1.0 and signf(area) != signf(turned) else 0
+	check(folds == 0, "의식의 불: 바닥을 도는 불줄기가 접히지 않는다 (접힌 칸 %d)" % folds)
+	blaze.begin()
+	blaze.spill(Vector2.ZERO, 40.0, 300.0, 30.0, 1.0, 1.0, 0.2, 1)
+	var back: PackedVector2Array = ((blaze._sheets[0][Blaze.WALL] as Blaze.Sheet).strips[0] as Array)[1]
+	var fore: PackedVector2Array = ((blaze._sheets[1][Blaze.WALL] as Blaze.Sheet).strips[0] as Array)[1]
+	check(back[0].distance_to(fore[Blaze.SEGMENTS * 2]) < 1.0 and back[-1].distance_to(fore[-1 - Blaze.SEGMENTS * 2]) < 1.0, "의식의 불: 바닥으로 번진 물결은 앞뒤가 이어진 한 겹이다")
+	for layer: Control in [blaze.behind, blaze.front]:
+		layer.free()
+
+
+## 빛줄기는 지나온 길을 꼬리로 끌고 한 점으로 모인다: 머리가 꼬리보다 늘 가운데에 가깝다
+func test_radiance_threads() -> void:
+	const Threads := preload("res://game/app/radiance_threads.gd")
+	var threads := Threads.new()
+	threads.begin()
+	threads.gather(Vector2.ZERO, 280.0, 3.7, 24, Color.ORANGE, 1.0)
+	var near := 0
+	var all := threads._ends.size() / 20
+	for i: int in all:
+		var at := i * 20
+		near += int((threads._ends[at + 18] + threads._ends[at + 19]).length() <= (threads._ends[at] + threads._ends[at + 1]).length())
+	check(all >= 15 and near == all, "축복 의식: 모이는 빛줄기의 머리가 가운데를 향한다 %d / %d" % [near, all])
+	threads.begin()
+	threads.fan(Vector2.ZERO, 280.0, 0.2, 12, 2.0, Color.ORANGE, 1.0)
+	threads.scatter(Vector2.ZERO, 280.0, 0.2, 40, 2, Color.ORANGE)
+	check(threads.count() >= 40 * 6, "축복 의식: 터지면 빛줄기와 불티가 뻗는다 %d" % threads.count())
+
+
+## 의식의 황금 사자: 갈기는 불처럼 일렁이고 얼굴은 제자리이며, 포효하면 턱이 벌어진다
+func test_radiance_lion() -> void:
+	const Puppet := preload("res://game/app/radiance_puppet.gd")
+	var line := Puppet.COLS + 1
+	var mane := Vector2(INF, -INF)
+	var nose := Vector2(INF, -INF)
+	for i: int in 40:
+		var ends := Puppet.lion(Vector2.ZERO, 1000.0, i * 0.07, 0.0)
+		mane = Vector2(minf(mane.x, ends[6 * line + 1].x), maxf(mane.y, ends[6 * line + 1].x))
+		nose = Vector2(minf(nose.x, ends[6 * line + 14].x), maxf(nose.y, ends[6 * line + 14].x))
+	var jaw := Puppet.lion(Vector2.ZERO, 1000.0, 1.0, 1.0)[10 * line + 14].y - Puppet.lion(Vector2.ZERO, 1000.0, 1.0, 0.0)[10 * line + 14].y
+	check(mane.y - mane.x > 30.0 and nose.y - nose.x < 6.0 and jaw > 80.0, "의식의 사자: 갈기 %.0f px, 콧등 %.0f px, 턱 %.0f px" % [mane.y - mane.x, nose.y - nose.x, jaw])
+
+
+## 용사를 치받는 바람은 의식 동안에만 분다 (재질이 남으면 평소의 용사가 흔들린다)
+func test_hero_gust() -> void:
+	var hero := HeroPreview.new()
+	hero.size = Vector2(400, 500)
+	add_child(hero)
+	hero.show_hero("swordsman", GameDB.starter_weapon("swordsman"))
+	hero.gust(1.0, Color.ORANGE, 0.4)
+	var blown := hero._body.material != null and hero._head.material != null
+	hero.gust(0.0, Color.ORANGE, 0.5)
+	check(blown and hero._body.material == null and hero._head.material == null, "용사 미리보기: 불의 바람이 불었다가 걷힌다")
+	hero.queue_free()
+
+
+## 신의 축복 화면의 자리: 가로 · 세로 · 4:3 · 긴 폰에서 축복이 일곱 개여도 서로 겹치지 않고 화면 안에 있다. 용사는 무대의 절반 안에 선다
+func test_radiance_plan() -> void:
+	const Plan := preload("res://game/app/radiance_plan.gd")
+	var bad := PackedStringArray()
+	for shape: Vector3 in [Vector3(1811, 985, 1), Vector3(1751, 985, 1), Vector3(1280, 960, 1), Vector3(2100, 985, 1), Vector3(720, 1280, 0), Vector3(720, 960, 0), Vector3(720, 1600, 0)]:
+		for count: int in [1, 3, 5, 7]:
+			for safe: Vector4 in [Vector4.ZERO, Vector4(60, 40, 60, 30)]:
+				var room := Vector2(shape.x, shape.y)
+				var plan := Plan.new(room, shape.z > 0.0, count, safe)
+				var inside := Rect2(safe.x, safe.y, room.x - safe.x - safe.z, room.y - safe.y - safe.w)
+				var parts: Array[Rect2] = [plan.panel, plan.gate, plan.close]
+				parts.append_array(plan.cells)
+				var where := "%s x%d %s" % [room, count, safe]
+				for i: int in parts.size():
+					if not inside.encloses(parts[i]) or parts[i].size.x < 60.0 or parts[i].size.y < 56.0:
+						bad.append("%s: %d 번째 칸 %s" % [where, i, parts[i]])
+					for j: int in i:
+						if parts[i].grow(-0.5).intersects(parts[j]):
+							bad.append("%s: %d · %d 겹침" % [where, i, j])
+					if parts[i].grow(-0.5).intersects(plan.hero) or parts[i].grow(-0.5).intersects(plan.plaque):
+						bad.append("%s: %d 가 용사나 명판을 가림" % [where, i])
+				if plan.hero.size.x > (plan.panel.position.x - plan.gate.end.x if plan.wide else room.x) * 0.5 or plan.hero.size.x < 110.0:
+					bad.append("%s: 용사 %s" % [where, plan.hero])
+	check(bad.is_empty(), "신의 축복: 어떤 화면 · 몇 개의 축복에서도 칸이 겹치지 않는다 %s" % ", ".join(bad.slice(0, 6)))
 
 
 ## 강화 단추의 가격표: 재료 그림이 둥근 알약 밖으로 나가지 않고, 좁은 책 · 긴 언어에서도 제목이 잘리지 않는다
@@ -450,51 +610,6 @@ func test_pouch_grows() -> void:
 	Profile.set_setting("language", lang)
 
 
-func test_enhance_rite() -> void:
-	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
-	add_child(lobby)
-	await get_tree().process_frame
-	var hero := Profile.selected_class()
-	var arm := Profile.worn_weapon(hero)
-	var opened := func() -> Array[Node]: return lobby.find_children("*", "Control", true, false).filter(func(n: Node) -> bool: return n.has_method("burst_time") and not n.is_queued_for_deletion())
-	Profile._add_currency("coins", 9000000)
-	var lengths: Array[float] = []
-	for level: int in [1, 6, 11]:
-		for tab: String in ["weapon", "character"]:
-			var id := arm if tab == "weapon" else hero
-			Profile.set_enhance_level(tab, id, level - 1)
-			for i: int in 6:
-				Profile.gain(tab, id)
-			Profile._add_currency("claws", 5)
-			lobby.select_tab(tab, false)
-			var page: Control = lobby._character_page
-			if tab == "weapon":
-				page = lobby._weapon_page
-			page.call("view", id)
-			await get_tree().process_frame
-			(page.get("loadout") as LoadoutBox).enhance_button.pressed.emit()
-			await get_tree().process_frame
-			var rites: Array[Node] = opened.call()
-			check(rites.size() == 1 and Enhance.level(tab, id) == level, "강화 의식: +%d 에서 하나만 열리고 단계는 이미 올라 있다 (%s)" % [level, tab])
-			if rites.is_empty():
-				continue
-			var band: Control = page.get("_enhance_fx")
-			check(not band.visible and (tab != "weapon" or not lobby._weapon_page.art_view._front.visible), "강화 의식: 도는 동안 전시대는 비고 결과 띠는 아직 없다 (%s)" % tab)
-			if tab == "weapon":
-				lengths.append(float(rites[0].call("length")))
-			rites[0].call("skip")
-			await get_tree().process_frame
-			check((rites[0].get("_number") as Label).visible, "강화 의식: 누르면 터지는 순간으로 건너뛴다 (%s)" % tab)
-			rites[0].call("skip")
-			await pass_time(0.45)
-			check((opened.call() as Array[Node]).is_empty() and band.visible and (tab != "weapon" or lobby._weapon_page.art_view._front.visible), "강화 의식: 한 번 더 누르면 끝나고 무기와 결과 띠가 돌아온다 (%s)" % tab)
-	check(lengths.size() == 3 and lengths[0] < lengths[1] and lengths[1] < lengths[2] and lengths[2] < 3.6, "강화 의식: 단계가 높을수록 길되 3.6초 안 %s" % str(lengths))
-	lobby._weapon_page.loadout.enhance_button.pressed.emit()
-	lobby.queue_free()
-	await get_tree().process_frame
-	check(not is_instance_valid(lobby), "강화 의식: 도는 중에 로비를 나가도 남지 않는다")
-
-
 func test_press_sounds() -> void:
 	var lobby: Lobby = (load(Routes.LOBBY) as PackedScene).instantiate()
 	lobby.enter({})
@@ -564,6 +679,11 @@ func test_texts_and_settings() -> void:
 			if sample[i] != " " and not font.has_char(sample.unicode_at(i)):
 				lost += 1
 		check(font != null and lost == 0 and sample != "", "글꼴: %s 줄거리의 모든 글자가 그 언어 글꼴 묶음에 있음 (없는 글자 %d)" % [code, lost])
+		Profile.set_setting("language", code)
+		UiTheme.get_theme()
+		var ground := ThemeDB.get_default_theme().default_font
+		check(range(sample.length()).all(func(i: int) -> bool: return sample[i] == " " or ground.has_char(sample.unicode_at(i))),
+				"글꼴: %s — 엔진 기본 자리에도 우리 글꼴이 있다 (없으면 글자 칸을 끼울 때마다 기기 글꼴을 뒤져 열 배 느리다)" % code)
 	var first_stage := GameDB.stage_ids()[0]
 	Profile.set_setting("language", "ko")
 	var ko_start := T.t("story.start", ["1-1"])

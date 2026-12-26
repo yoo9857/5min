@@ -6,10 +6,13 @@ extends Control
 signal finished
 
 const STAGE := preload("res://game/app/pages/enhance_rite.gdshader")
+const HALL := preload("res://game/app/pages/enhance_hall.gdshader")
+const ROOM := preload("res://art/gacha/summon_bg.jpg")
 const FORGE := preload("res://game/app/pages/enhance_item.gdshader")
 const BEAST := preload("res://game/app/pages/enhance_beast.gdshader")
+const Ascent := preload("res://game/app/pages/enhance_ascent.gd")
 const BEAST_PIC := "res://art/raid/portrait.png"
-const NUMBER := preload("res://game/app/pages/enhance_number.gdshader")
+const Sigil := preload("res://game/app/pages/enhance_sigil.gd")
 const MIX := preload("res://game/ui/light_mix.gdshader")
 const LIGHT := preload("res://game/ui/aura_light_2d.gdshader")
 const GLOW := preload("res://art/gacha/spark_dot.png")
@@ -19,6 +22,9 @@ const COIN := preload("res://art/ui/icons/coin.png")
 const FIRE := Color("ff9a45")
 const MAX_PIECES := 11
 const LIFT := 0.24
+## 방 그림 (ROOM) 의 바닥 원: 가운데의 높이 · 반지름 (그림 높이 · 너비의 몫)
+const ALTAR_AT := 0.722
+const HALL_RING := 0.472
 const BACK := 0.28
 const FLY := 0.42
 const HIT := 0.16
@@ -29,9 +35,15 @@ const GAIN := 0.46
 const FORCE: Array[float] = [0.58, 0.80, 1.0]
 ## [이 단계까지, 모으는 시간, 내리치는 번수, 그 사이, 숨 멈춤, 터진 뒤] — 뒤로 갈수록 길고 거세다
 const PLAN: Array[Array] = [[5, 0.34, 1, 0.0, 0.07, 0.62], [10, 0.52, 2, 0.24, 0.10, 0.85], [99, 0.80, 3, 0.27, 0.42, 1.14]]
+## 용사의 강화: 마법진을 긋는 동안 애태우느라 더 길다 (박동 = 한 획이 닫히는 때)
+const CLIMB: Array[Array] = [[5, 0.62, 2, 0.56, 0.24, 1.15], [10, 0.70, 3, 0.62, 0.40, 2.10], [99, 0.80, 4, 0.62, 0.52, 1.90]]
 ## 발톱이 할퀴고 지나가는 방향
 const RAKE: Array[float] = [0.72, 2.36, 1.42]
 
+## 지금 화면을 쓰고 있는 의식의 수 (안내는 이것이 끝날 때까지 기다린다)
+static var on_stage := 0
+## 맨 앞의 의식 (뒤로 가기가 건너뛸 것). 화면을 떠나면 비운다
+static var front: Control
 var _tier := 0
 var _age := 0.0
 var _done := 0
@@ -58,8 +70,11 @@ var _beast := ColorRect.new()
 var _light := MeshInstance2D.new()
 var _item := Control.new()
 var _front := Control.new()
-var _number := Label.new()
+var _number := Sigil.new()
 var _hero: HeroPreview
+var _ascent: Ascent
+## 지금 세운 자세 (공격 동작의 컷, 음수 = 대기)
+var _pose := -1
 var _rng := RandomNumberGenerator.new()
 
 
@@ -73,11 +88,6 @@ func _init() -> void:
 	_item.material = _shaded(FORGE)
 	_front.material = _shaded(MIX)
 	_light.mesh = QuadMesh.new()
-	_number.material = _shaded(NUMBER)
-	_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_number.add_theme_color_override("font_color", Color.WHITE)
-	_number.add_theme_color_override("font_outline_color", Color("2a1206"))
 	_number.hide()
 	for each: Control in [_stage, _beast, _item, _front, _number]:
 		each.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,6 +101,25 @@ static func _shaded(shader: Shader) -> ShaderMaterial:
 	return mat
 
 
+func _enter_tree() -> void:
+	on_stage += 1
+	front = self
+
+
+func _exit_tree() -> void:
+	on_stage -= 1
+	if front == self:
+		front = null
+
+
+## 뒤로 가기: 의식이 있으면 화면을 누른 것처럼 건너뛴다. 없으면 false
+static func pass_over() -> bool:
+	if front == null:
+		return false
+	front.call("skip")
+	return true
+
+
 ## host 의 화면 전체를 덮는다. seat = 무기가 지금 있는 자리(전역), purse = 재료가 나오는 자리(전역), power = 무기 빛의 세기 (전, 후)
 static func forge(host: Control, tex: Texture2D, seat: Rect2, tilt: float, purse: Vector2, level: int, tone: Color, power: Vector2, price: Dictionary) -> Control:
 	var rite := new()
@@ -101,7 +130,12 @@ static func forge(host: Control, tex: Texture2D, seat: Rect2, tilt: float, purse
 	return rite
 
 
-## 용사의 강화: 전투 모습의 용사가 빛 속에 내려선다
+## 용사 화면이 그 용사를 보일 때: 의식의 그림을 뒤에서 읽어 둔다
+static func prepare(level: int) -> void:
+	Ascent.prefetch(level)
+
+
+## 용사의 강화: 마법진 위에서 솟았다가 내리꽂힌다 (enhance_ascent)
 static func train(host: Control, hero: String, purse: Vector2, level: int, price: Dictionary) -> Control:
 	var rite := new()
 	rite._hero = HeroPreview.new()
@@ -118,27 +152,36 @@ func _begin(host: Control, seat: Rect2, purse: Vector2, level: int, tone: Color,
 	_rng.seed = level * 97 + 5
 	while level > int(PLAN[_tier][0]):
 		_tier += 1
-	var plan: Array = PLAN[_tier]
+	var plan: Array = PLAN[_tier] if _hero == null else CLIMB[_tier]
 	for i: int in int(plan[2]):
 		_beats.append(LIFT + float(plan[1]) + i * float(plan[3]))
 	_burst_at = _beats[-1] + HIT + float(plan[4])
-	_end = _burst_at + float(plan[5]) + BACK
+	_end = _burst_at + float(plan[5]) + _back()
 	top_level = true
 	host.add_child(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for each: CanvasItem in ([_stage, _beast, _light, _item] + ([_hero] if _hero != null else []) + [_front, _number]):
 		add_child(each)
+	if _hero != null:
+		_stage.material = _shaded(HALL)
+		_ascent = Ascent.new()
+		add_child(_ascent.behind)
+		move_child(_ascent.behind, _hero.get_index())
+		add_child(_ascent.front)
+		move_child(_ascent.front, _hero.get_index() + 1)
+		for layer: Control in [_ascent.behind, _ascent.front]:
+			layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for each: Control in [_stage, _beast, _item, _front]:
 		each.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_unit = minf(size.x * 0.30, size.y * 0.20)
-	_heart = Vector2(size.x * 0.5, size.y * 0.44)
+	_unit = minf(size.x * 0.30, size.y * (0.20 if _hero == null else 0.185))
+	_heart = Vector2(size.x * 0.5, size.y * (0.44 if _hero == null else 0.52))
 	var home := get_global_transform().affine_inverse()
 	_seat = Rect2(home * seat.position, seat.size) if seat.has_area() else Rect2(_heart - Vector2.ONE * _unit, Vector2.ONE * _unit * 2.0)
 	_feed(home * purse, price)
 	_ready_light()
 	_ready_beast()
 	_place_number()
-	Sfx.play("raid_roar" if _tier == 2 else "gacha_rise")
+	Sfx.play("raid_roar" if _tier == 2 else "gacha_rise" if _hero == null else "gacha_charge")
 	_process(0.0)
 
 
@@ -148,7 +191,14 @@ func _ready_light() -> void:
 		_light.material = AuraLook.blade(LIGHT, _tex, _whole, _tone, _power.y, GAIN)
 	if _hero != null:
 		_hero.size = Vector2.ONE * _unit * 2.3
-		_hero.pivot_offset = _hero.size * 0.5
+		_hero.pivot_offset = _hero.size * Vector2(0.5, 0.975)
+		_hero.travel(Vector2.DOWN)
+		_hero.travel(Vector2.ZERO)
+		for layer: Control in [_front, _number, _ascent.front]:
+			layer.z_index = 40
+		_ascent.begin(_tier, _heart + Vector2(0.0, _unit * 1.05), maxf(_hero.stature(), _unit * 1.7), size.x, LIFT * 0.6, _beats, _burst_at, _end)
+		_ready_hall()
+		return
 	var mat := _item.material as ShaderMaterial
 	mat.set_shader_parameter("forge_tone", Vector3(_hue().r, _hue().g, _hue().b))
 	mat = _stage.material as ShaderMaterial
@@ -161,8 +211,44 @@ func _ready_light() -> void:
 	mat.set_shader_parameter("rite_glare", Calm.light())
 
 
+## 신의 축복과 같은 성소를 깐다: 바닥에 새겨진 원과 마법진의 테가 겹치고, 화면의 위아래를 다 덮는다
+func _ready_hall() -> void:
+	var foot := _ascent.sole()
+	var shape := float(ROOM.get_height()) / ROOM.get_width()
+	var tall := maxf(_ascent.rim() / HALL_RING * shape, maxf(foot.y / ALTAR_AT, (size.y - foot.y) / (1.0 - ALTAR_AT)))
+	var mat := _stage.material as ShaderMaterial
+	for pair: Array in [["hall", ROOM], ["grade", 3.0], ["hall_area", size], ["hall_foot", foot], ["hall_unit", _ascent.stature()], ["hall_tone", Ascent.TONE[_tier]], ["hall_glare", Calm.light()],
+			["hall_box", Vector4(foot.x - tall / shape * 0.5, foot.y - tall * ALTAR_AT, tall / shape, tall)]]:
+		mat.set_shader_parameter(pair[0], pair[1])
+
+
+## 어둠이 뒤 화면을 다 가린 뒤에 방이 드러난다: 두 화면이 비쳐 겹치지 않는다
+func _paint_hall(beat: float) -> void:
+	var mat := _stage.material as ShaderMaterial
+	for pair: Array in [["clock", _t], ["hall_dark", smoothstep(0.0, LIFT * 0.7, _age)], ["hall_show", smoothstep(LIFT * 0.7, LIFT * 0.7 + 0.45, _age)], ["hall_light", _ascent.radiance()], ["hall_beat", beat * Calm.light()],
+			["hall_since", _age - _burst_at], ["hall_lift", _ascent.height() / _ascent.stature()], ["hall_door", _ascent.door()]]:
+		mat.set_shader_parameter(pair[0], pair[1])
+
+
+## 첫 획이 닫히면 기를 모으는 자세로 떠오르고, 착지하면 잠깐 웅크렸다 일어선다
+func _strike_pose() -> void:
+	var poses: Dictionary = GameDB.bal("rite_pose", {})
+	var name_of := ""
+	if _age >= _beats[0] and _age < _burst_at:
+		name_of = "rise"
+	elif _age >= _burst_at and _age < _burst_at + float(poses.get("stay", 0.4)):
+		name_of = "land"
+	var frame := -1
+	if name_of != "":
+		var frames: Dictionary = poses.get(name_of, {})
+		frame = int(frames.get(_hero.class_id, frames.get("default", 0)))
+	if frame != _pose:
+		_pose = frame
+		_hero.hold(frame)
+
+
 func _ready_beast() -> void:
-	_beast.visible = _tier == 2
+	_beast.visible = _tier == 2 and _hero == null
 	if not _beast.visible:
 		return
 	var mat := _beast.material as ShaderMaterial
@@ -214,14 +300,19 @@ func _feed(from: Vector2, price: Dictionary) -> void:
 
 
 func _place_number() -> void:
-	var px := int(_unit * (0.86 if _tier == 2 else 0.70))
-	_number.text = T.t("enhance.level", [_level])
-	_number.add_theme_font_size_override("font_size", px)
-	_number.add_theme_constant_override("outline_size", int(px * 0.20))
-	_number.size = Vector2(_unit * 3.4, px * 1.5)
-	_number.position = _heart + Vector2(-_number.size.x * 0.5, _unit * 1.12)
-	_number.pivot_offset = _number.size * 0.5
-	(_number.material as ShaderMaterial).set_shader_parameter("sheet", px * 1.5)
+	var cap := _unit * (0.80 if _tier == 2 else 0.70)
+	if _hero != null:
+		cap = minf(_unit * (0.86 + 0.08 * _tier), size.x * 0.21)
+	var middle := _heart + Vector2(0.0, minf(_unit * (1.34 if _hero == null else 1.24) + cap * 0.5, size.y - _heart.y - cap * 0.74))
+	if _hero == null:
+		_number.engrave(T.t("enhance.level", [_level]), middle, cap, _hue(), 0.22, 0.07)
+	else:
+		_number.engrave(T.t("enhance.level", [_level]), middle, cap, Ascent.NUMBER[_tier], 0.34, 0.13)
+
+
+## 물러나는 초: 용사의 강화는 마법진이 문처럼 열리며 끝난다
+func _back() -> float:
+	return BACK if _hero == null else Ascent.CLOSE
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -239,7 +330,7 @@ func skip() -> void:
 		_done = _beats.size()
 		_age = _burst_at
 	else:
-		_age = maxf(_age, _end - BACK)
+		_age = maxf(_age, _end - _back())
 
 
 func burst_time() -> float:
@@ -250,7 +341,11 @@ func length() -> float:
 	return _end
 
 
+## 첫 장면이 늦게 떠도 연출을 건너뛰지 않게 한 번에 나아가는 때를 막는다
 func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	if _ascent != null:
+		delta *= _ascent.pace()
 	_t += delta
 	_age += delta
 	while _done < _beats.size() and _age >= _beats[_done]:
@@ -268,6 +363,9 @@ func _process(delta: float) -> void:
 	_shake = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0)) * force
 	_fly_sparks(delta)
 	_paint()
+	if _ascent != null:
+		pivot_offset = _heart
+		scale = Vector2.ONE * maxf(1.0, _ascent.zoom())
 	if _age >= _end:
 		set_process(false)
 		finished.emit()
@@ -275,6 +373,11 @@ func _process(delta: float) -> void:
 
 
 func _strike(index: int) -> void:
+	if _hero != null:
+		_shock = 0.42
+		Sfx.play("gacha_beat")
+		Sfx.play("gacha_tense" if index == _beats.size() - 2 else "land_holy_light")
+		return
 	_shock = 1.0 if _tier == 2 else 0.75
 	_scatter(16 + 9 * _tier, 620.0 + 130.0 * _tier, 0.62)
 	var last := index == _beats.size() - 1
@@ -284,13 +387,18 @@ func _strike(index: int) -> void:
 
 func _open() -> void:
 	_shock = 1.35 if _tier == 2 else 1.0
-	_scatter(46 + 34 * _tier, 900.0 + 190.0 * _tier, 1.05)
 	_number.show()
-	Sfx.play("gacha_legend" if _tier == 2 else "gacha_burst")
 	if _hero != null:
-		_hero.play_attack()
+		_shock = 1.15 + 0.25 * _tier
+		Sfx.play("gacha_legend" if _tier == 2 else "gacha_rare" if _tier == 1 else "gacha_burst")
+		Sfx.play("land_earth_slam")
+		if _tier > 0:
+			Sfx.play("raid_roar")
 		if _hero.aura != null:
 			_hero.aura.burst()
+		return
+	_scatter(46 + 34 * _tier, 900.0 + 190.0 * _tier, 1.05)
+	Sfx.play("gacha_legend" if _tier == 2 else "gacha_burst")
 
 
 ## 모인 힘 0 ~ 1 (터지면 식는다)
@@ -310,26 +418,23 @@ func _hush() -> float:
 
 func _paint() -> void:
 	var enter := smoothstep(0.0, LIFT, _age)
-	var leave := 1.0 - smoothstep(_end - BACK, _end, _age)
+	var leave := 1.0 - smoothstep(_end - BACK, _end, _age) if _hero == null else 1.0
 	var heat := _heat()
 	var since := _age - _burst_at
 	var beat := 0.0
 	for at: float in _beats:
 		if _age >= at:
 			beat = maxf(beat, exp(-(_age - at) * 11.0))
-	var mat := _stage.material as ShaderMaterial
-	mat.set_shader_parameter("clock", _t)
-	mat.set_shader_parameter("rite_heart", _heart + _shake)
-	mat.set_shader_parameter("rite_dim", enter * leave)
-	mat.set_shader_parameter("rite_heat", heat * (1.0 - 0.85 * _hush()))
-	mat.set_shader_parameter("rite_beat", beat * Calm.light())
-	mat.set_shader_parameter("rite_since", since if since >= 0.0 else 9.0)
+	if _hero == null:
+		var mat := _stage.material as ShaderMaterial
+		for pair: Array in [["clock", _t], ["rite_heart", _heart + _shake], ["rite_dim", enter * leave], ["rite_heat", heat * (1.0 - 0.85 * _hush())], ["rite_beat", beat * Calm.light()], ["rite_since", since if since >= 0.0 else 9.0]]:
+			mat.set_shader_parameter(pair[0], pair[1])
 	_paint_beast(beat, leave)
 	_paint_item(enter, leave, heat, beat)
-	var rise := clampf(since / 0.20, 0.0, 1.0)
-	_number.modulate.a = minf(rise * 2.0, leave)
-	_number.scale = Vector2.ONE * (lerpf(2.3, 1.0, 1.0 - pow(1.0 - rise, 3.0)) + 0.10 * sin(PI * clampf((since - 0.20) / 0.22, 0.0, 1.0)))
-	(_number.material as ShaderMaterial).set_shader_parameter("sweep", lerpf(-80.0, _number.size.x + 80.0, clampf((since - 0.30) / 0.55, 0.0, 1.0)))
+	if _hero != null:
+		_paint_hall(beat)
+	var closing := _end - _back()
+	_number.paint(since - 0.06, 1.0 - smoothstep(closing - (0.12 if _hero == null else 0.0), closing + (0.05 if _hero == null else 0.18), _age))
 	_front.modulate.a = leave
 	_front.queue_redraw()
 
@@ -344,9 +449,15 @@ func _paint_item(enter: float, leave: float, heat: float, beat: float) -> void:
 	var tremble := Vector2(sin(_t * 91.0), cos(_t * 77.0)) * _unit * 0.016 * heat * Calm.shake() * (1.0 if since < 0.0 else 0.0)
 	var at := _seat.get_center().lerp(_heart, away) + tremble + _shake * 0.6 + Vector2(0.0, sin(_t * 2.6) * _unit * 0.025 * away)
 	if _hero != null:
-		_hero.position = at - _hero.size * 0.5
-		_hero.scale = Vector2.ONE * swell * lerpf(0.86, 1.0, enter)
-		_hero.modulate = Color(1, 1, 1, enter * leave).lerp(Color(2.6, 2.1, 1.6, enter * leave), clampf(maxf(heat * 0.75, beat), 0.0, 1.0) if since < 0.0 else heat)
+		_ascent.paint(_age)
+		_strike_pose()
+		_hero.position = _heart + Vector2(0.0, _unit * 1.05 - _ascent.height()) + _shake * 0.6 + tremble * 0.7 - _hero.pivot_offset
+		_hero.scale = _ascent.squash()
+		_hero.gust(_ascent.gust(), _ascent.tone(), _t)
+		var melt := _ascent.melt()
+		var bright := maxf(0.75 * exp(-since * 7.0) if since >= 0.0 else 0.30 * heat, minf(1.0, melt * 2.2))
+		_hero.modulate = Color(1, 1, 1).lerp(Color(1.9, 1.6, 1.25), bright)
+		_hero.modulate.a = smoothstep(LIFT * 0.85, LIFT * 1.7, _age) * (1.0 - melt)
 		return
 	var full := Vector2(_tex.get_size()) * _unit * 2.0 / maxf(_tex.get_width(), _tex.get_height())
 	var pic := _seat.size.lerp(full * 1.22, away) * swell
@@ -407,7 +518,7 @@ func _add(tex: Texture2D, at: Vector2, extent: Vector2, tone: Color, power: floa
 func _draw_front() -> void:
 	for piece: Dictionary in _pieces:
 		_draw_piece(piece)
-	for i: int in _beats.size():
+	for i: int in (_beats.size() if _hero == null else 0):
 		var since := _age - _beats[i]
 		if since >= 0.0 and since < 0.46 and _age < _burst_at + 0.1:
 			if _tier == 2:

@@ -2,7 +2,7 @@
 ## 키 아트(art/concept/opening_a.png → 로비 배경 art/ui/lobby_bg.jpg)의 밤하늘 남보라 + 마법진 하늘색 + 금색 강조에서 색을 땄다.
 ## 그림 테두리(skin): art/ui/kit/<이름>.png + kit.json(9분할 여백)이 있으면 그 그림, 없으면 코드로 그린 둥근 상자.
 ## 이름: panel · button(금 입힌 주요) · button_dark(양피지 일반) · chip(재화·배지) · tab_cell / tab_cell_active(하단 탭 칸).
-## 전투 HUD 는 따로 뽑은 세트(art/ui/kit_battle/, battle_skin · battle_texture)를 쓴다: plate · key · card · pill · ring · map_frame · rampart(버튼 줄 뒤 성벽 바탕) · niche / niche_lit(설치 칸 벽감) · gate(묶음 교체 문) · 모달 창 dialog · ribbon · btn · btn_primary.
+## 전투 HUD 는 따로 뽑은 세트(art/ui/kit_battle/, battle_skin · battle_texture)를 쓴다: 기술 버튼 ring · 보급 카드 card · 모달 창 dialog · ribbon · btn · btn_primary. 머리줄과 건설 터는 hud_plate.gd · build_yard.gd (art/ui/battle/).
 ## 세트 목록 · 지시문 · 쓰는 곳은 art/ui/prompts.json 의 battle_kit, 화면 배치는 docs/HUD_LAYOUT.md. 린트(ui-kit)가 그림 · kit.json · 코드가 부르는 이름을 맞춰 본다.
 ## 글꼴: art/fonts/Jua-Regular.ttf (SIL OFL, art/fonts/OFL.txt) + 두꺼운 외곽선. tools/art/gen_ui.py 로 만들거나 산 UI 팩을 같은 이름으로 넣는다.
 class_name UiTheme
@@ -24,7 +24,6 @@ const PAPER_DIM := Color(0.42, 0.29, 0.16)
 const PAPER_ACCENT := Color(0.62, 0.2, 0.08)
 const RADIUS := 18
 const FONT_SIZE := 26
-const TITLE_SIZE := 64
 const HEADING_SIZE := 36
 const SMALL_SIZE := 20
 const BUTTON_HEIGHT := 96.0
@@ -47,16 +46,11 @@ const PANEL_INSET := 0.95
 
 ## 폴더 → kit.json 내용 (그림 이름 → { margin_x, margin_y }). 폴더마다 처음 쓸 때 한 번 읽는다 (Object 가 아니라 정적 보관해도 종료 때 새지 않음).
 static var _kits: Dictionary = {}
-## 테두리 그림 폴더 (스타일 시안 비교처럼 다른 세트를 잠깐 끼울 때 use_kit 으로 바꾼다)
-static var kit_dir := KIT_DIR
 ## 경로 → 테두리 그림 (없으면 null). 한 번 읽으면 붙들어 둔다: 창을 닫아 마지막 사용처가 사라지면 그림이 풀려,
 ## 다시 열 때마다 디스크에서 다시 풀었다 (테두리 하나 약 5ms — 전투 창을 열 때마다 수십 ms, docs/PERFORMANCE.md). 그림을 바꾸면 clear_cache
 static var _textures: Dictionary = {}
-
-
-static func use_kit(dir: String) -> void:
-	kit_dir = dir if dir.ends_with("/") else dir + "/"
-	_kits.clear()
+## 엔진 기본 테마에 넣어 둔 글꼴의 언어 (_ground)
+static var _grounded := ""
 
 
 ## 개발 중 테두리 그림이 바뀌었을 때 (Boot._on_dev_reload)
@@ -86,7 +80,7 @@ static func _kit_meta(dir: String) -> Dictionary:
 
 ## 그림 테두리 하나 (dir 을 비우면 지금 키트 폴더). 그림이 없으면 null → 부르는 쪽이 코드 모양으로 대신한다.
 static func skin(skin_name: String, tint: Color = Color.WHITE, dir: String = "") -> StyleBoxTexture:
-	var from := kit_dir if dir == "" else dir
+	var from := KIT_DIR if dir == "" else dir
 	var kit := _kit_meta(from)
 	var tex := _texture(from + skin_name + ".png") if kit.has(skin_name) else null
 	if tex == null:
@@ -151,10 +145,20 @@ static func font_for(locale: String) -> Font:
 	return font
 
 
+## 글자 칸은 화면에 끼워질 때 우리 테마를 받기 전에 엔진 기본 글꼴로 먼저 한 번 배치된다. 그 글꼴(영문)에는 한글 · 가나 · 한자가 없어
+## 글자마다 기기의 글꼴을 뒤졌다: 칸 하나 0.7ms, 영문은 0.07ms. 그래서 기본 자리에도 우리 글꼴을 넣는다. 언어가 바뀔 때만 (넣으면 떠 있는 화면이 모두 다시 배치된다)
+static func _ground(font: Font) -> void:
+	var locale := TranslationServer.get_locale()
+	if font != null and _grounded != locale:
+		_grounded = locale
+		ThemeDB.get_default_theme().default_font = font
+
+
 static func _build() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = FONT_SIZE
 	t.default_font = font_for(TranslationServer.get_locale())
+	_ground(t.default_font)
 	for type: String in ["Label", "Button", "CheckButton"]:
 		t.set_color("font_color", type, TEXT)
 		t.set_color("font_outline_color", type, INK)

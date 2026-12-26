@@ -5,7 +5,6 @@ class_name TowerCraft
 extends RefCounted
 
 const SLOTS: Array[String] = ["base", "body", "weapon", "rune"]
-const SLOT_NAMES := { "base": "받침", "body": "몸체", "weapon": "타워 무기", "rune": "룬" }
 const STATS: Array[String] = ["damage", "interval", "range", "slow_ratio", "slow_sec", "extra_targets", "splash", "crit_chance", "ramp", "heal"]
 const ATTACKS: Array[String] = ["single", "splash", "beam", "heal", "slow"]
 

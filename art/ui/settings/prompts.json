@@ -1,0 +1,83 @@
+{
+  "_comment": "설정 책의 삽화 · 가이드북의 봉인 (tools/art/gen_settings.py: 생성 → 자르기). 기준 그림 = 용사 책 화면(art/build/settings/ref.png). 종이에 스미는 가장자리는 게임의 셰이더(collection_print)가 만든다. out = 다른 곳에 놓는 것",
+  "guide": {
+    "kind": "key",
+    "aspect": "landscape",
+    "size": [
+      1024,
+      512
+    ],
+    "focus": [
+      0.5,
+      0.42
+    ],
+    "prompt": "An open magical POP-UP STORYBOOK lying on a warm wooden academy desk, seen from slightly above. Out of its cream pages rise little hand-painted paper-craft miniatures: a small round stone defence tower with a wooden crossbow on top, a heart-shaped turquoise guardian crystal cradled by golden tree roots, a cheerful round green slime, two tiny pine trees and a winding sandy path. Soft golden light and a few drifting golden sparkles rise from the pages. Beside the book: a quill, a brass compass. Background: dim cosy blue-violet library, softly out of focus. Main subject centred, everything inside the middle 80 percent of the canvas."
+  },
+  "account": {
+    "kind": "key",
+    "aspect": "landscape",
+    "size": [
+      1024,
+      512
+    ],
+    "focus": [
+      0.5,
+      0.5
+    ],
+    "prompt": "A young adventurer's PERSONAL CORNER in a cosy stone academy dormitory at golden hour, no people: a dark blue hooded cape hanging from a wooden peg, a worn leather satchel with a rolled map, a small wooden training sword leaning on the wall, a framed blank parchment certificate with a red wax seal, a potted sprout on the window sill and warm sunlight pouring through a round window with a view of misty green mountains. Calm, inviting, readable shapes."
+  },
+  "world": {
+    "kind": "key",
+    "aspect": "landscape",
+    "size": [
+      1024,
+      512
+    ],
+    "focus": [
+      0.5,
+      0.5
+    ],
+    "prompt": "An antique brass WORLD GLOBE with painted turquoise seas and green continents standing on a desk by an open window at dusk, a small brown messenger owl with a letter in its beak perched next to it, two sealed envelopes with tiny white wings fluttering in through the window, and far below the window a quiet harbour town with lantern lights and sailing ships under a violet-orange sky. No people. No writing on the globe or the letters."
+  },
+  "desk": {
+    "kind": "key",
+    "aspect": "square",
+    "size": [
+      640,
+      640
+    ],
+    "focus": [
+      0.5,
+      0.5
+    ],
+    "prompt": "A small brass CLOCKWORK MUSIC BOX with its lid open on a tinkerer's wooden desk: visible golden gears, a turquoise glowing gem in the middle, a little winding key, next to it a lit brass lantern, a screwdriver, a quill and a few loose cogs. Dark cosy blue-violet workshop behind, softly out of focus. Main subject centred with calm empty space around it."
+  },
+  "clasp": {
+    "kind": "icons",
+    "aspect": "square",
+    "size": [
+      256,
+      256
+    ],
+    "focus": [
+      0.5,
+      0.5
+    ],
+    "ref": "art/story/seal_clear.png",
+    "prompt": "ONE single icon only, large and centred: a round deep-blue WAX SEAL with an uneven melted rim, pressed with a raised golden KEYHOLE emblem framed by two small golden laurel leaves, two short dark-blue ribbon tails with golden edges hanging below. Exactly the same rendering, size and outline weight as the red seal in the reference, but blue and with a keyhole instead of the check mark.",
+    "out": "art/ui/guide/clasp.png"
+  },
+  "sound": {
+    "kind": "key",
+    "aspect": "landscape",
+    "size": [
+      1024,
+      512
+    ],
+    "focus": [
+      0.5,
+      0.5
+    ],
+    "prompt": "A travelling BARD'S CORNER in a cosy stone academy tower at dusk, no people: a warm honey-coloured wooden lute with a dark blue strap leaning against a wall, a small polished brass horn and a silver hand bell with a red ribbon on an oak table, a tiny turquoise crystal glowing inside a brass tuning fork stand, a plump little robin singing on the windowsill, soft golden motes drifting through the air like quiet sound. A round window with violet-orange evening sky. Calm, inviting, readable shapes, everything important inside the middle 80 percent. No sheet music, no notes, no letters."
+  }
+}

@@ -1,4 +1,4 @@
-// 강화 의식의 무대 (enhance_rite.gd): 화면을 어둠으로 누르고, 그 어둠 속에서 힘이 모였다가 터진다. 알파 = 어둠, 색 = 더해지는 빛.
+// 무기 강화 의식의 무대 (enhance_rite.gd, 용사는 enhance_hall): 화면을 어둠으로 누르고, 그 어둠 속에서 힘이 모였다가 터진다. 알파 = 어둠, 색 = 더해지는 빛.
 // 길이의 단위 = 무기 그림의 반지름 (rite_unit px)
 shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
@@ -70,6 +70,7 @@ void fragment() {
 		sum += rite_hue(0.52) * exp(-r * r * 0.60) * exp(-b * 1.5) * 0.42;
 	}
 	sum *= rite_force;
-	float dark = rite_dim * (0.86 + 0.09 * smoothstep(0.5, 2.8, r));
-	COLOR = vec4(sum * rite_dim + vec3(0.020, 0.022, 0.050) * dark, dark);
+	float dark = rite_dim * (0.86 + 0.09 * smoothstep(0.5, 2.8, r) + 0.11);
+	vec3 room = sum * rite_dim + vec3(0.020, 0.022, 0.050) * dark;
+	COLOR = vec4(room, dark);
 }

@@ -1,7 +1,8 @@
-## 수련원 공책 증거 → evidence/lessons_<시각>_<방향>/: 로비 수업(여는 장 · 따라 하기 · 도장) · 공책 창 · 전투 안 수업과 도움말 × 언어 4개.
+## 수련원 공책 증거 → evidence/lessons_<시각>_<방향>/: 로비 수업(여는 장 · 따라 하기 · 도장) · 전투 안 수업과 도움말 × 언어 4개.
 ##   godot --path . res://tools/verify/lesson_shots.tscn [-- wide] [lang=ko]
+##   godot --path . res://tools/verify/lesson_shots.tscn -- rooms [wide] [lang=ko]      방 둘러보기 다섯 방만
 ##   godot --path . res://tools/verify/lesson_shots.tscn -- scenes      움직이는 그림을 모두 여섯 순간씩 한 장에
-## 종이가 화면을 벗어나거나 누를 단추를 가리면 summary.json 의 issues 에 적고 종료 코드 = 그 수
+## 종이가 화면을 벗어나거나 누를 단추를 가리거나, 같은 안내의 종이 · 띠 크기가 글에 따라 달라지면 summary.json 의 issues 에 적고 종료 코드 = 그 수
 extends Node
 
 const MOMENTS := 6
@@ -9,6 +10,8 @@ const MOMENTS := 6
 var _dir := ""
 var _wide := "wide" in OS.get_cmdline_user_args()
 var _issues: Array[String] = []
+## 안내의 종류마다 종이 · 띠의 크기 (언어 · 글 길이가 달라도 하나여야 한다)
+var _sizes := {}
 
 
 func _ready() -> void:
@@ -32,8 +35,14 @@ func _run() -> void:
 		ScreenMode.apply(_wide)
 		await _wait(0.6)
 	for code: String in langs:
+		if "rooms" in OS.get_cmdline_user_args():
+			await _room_shots(code)
+			continue
 		await _lobby_shots(code)
 		await _battle_shots(code)
+	for kind: String in _sizes:
+		if (_sizes[kind] as Dictionary).size() > 1:
+			_issues.append("%s 크기가 여럿: %s" % [kind, _sizes[kind]])
 	JsonIO.write(_dir + "summary.json", { "issues": _issues }, false)
 	print("lessons: ", ProjectSettings.globalize_path(_dir), " ", _issues)
 	get_tree().quit(mini(_issues.size(), 100))
@@ -61,7 +70,11 @@ func _film() -> void:
 		grid.queue_free()
 
 
-func _lobby_shots(code: String) -> void:
+func _measure(kind: String, size: Vector2, label: String) -> void:
+	(_sizes.get_or_add(kind, {}) as Dictionary).get_or_add(Vector2i(size.round()), label)
+
+
+func _enter_lobby(code: String) -> Lobby:
 	Profile.data = Profile.DEFAULTS.duplicate(true)
 	Profile.set_setting("language", code)
 	Profile.set_setting("landscape", _wide)
@@ -71,6 +84,29 @@ func _lobby_shots(code: String) -> void:
 	lobby.enter({})
 	add_child(lobby)
 	await _wait(0.5)
+	return lobby
+
+
+func _room_shots(code: String) -> void:
+	var lobby := await _enter_lobby(code)
+	var rooms := lobby.entry.guide.rooms
+	for id: String in RoomTour.rooms():
+		rooms.visit(id)
+		await _wait(RoomTour.SETTLE_SEC + 0.4)
+		if rooms._spots != RoomTour.rooms()[id]:
+			_issues.append("%s %s 비출 곳이 빠짐 %s" % [code, id, rooms._spots])
+		while rooms.room != "":
+			await _wait(0.3)
+			var label := "%s_room_%s_%s" % [code, id, rooms._spots[rooms._at]]
+			lobby.entry.guide.note.words.visible_ratio = 1.0
+			await _check(lobby.entry.guide, label)
+			rooms.next()
+	lobby.queue_free()
+	await _wait(0.1)
+
+
+func _lobby_shots(code: String) -> void:
+	var lobby := await _enter_lobby(code)
 	var guide := lobby.entry.guide
 	await _open(guide, "fight", code + "_01_fight")
 	await _follow(guide, code + "_01_fight_do")
@@ -86,6 +122,15 @@ func _lobby_shots(code: String) -> void:
 	lobby.select_tab("character")
 	await _follow(guide, code + "_05_enhance_2")
 	lobby._character_page.loadout.enhance_button.pressed.emit()
+	guide._process(1.0)
+	await _wait(1.5)
+	if guide.calm() or guide.note.is_open():
+		_issues.append(code + " 강화 의식을 안내가 가린다")
+	await _shot(code + "_05_enhance_rite")
+	for i: int in 80:
+		if guide.calm():
+			break
+		await _wait(0.1)
 	await _follow(guide, code + "_05_enhance_done")
 	await _open(guide, "summon", code + "_06_summon")
 	lobby.select_tab("gacha")
@@ -105,7 +150,8 @@ func _lobby_shots(code: String) -> void:
 	Profile.gain("part", str(GameDB.tower_parts.keys()[-1]))
 	lobby.select_tab("tower")
 	await _follow(guide, code + "_09_craft_sets")
-	lobby._tower_page._preset_button.pressed.emit()
+	if lobby._tower_page._preset_button.is_visible_in_tree():
+		lobby._tower_page._preset_button.pressed.emit()
 	await _follow(guide, code + "_09_craft_do")
 	await _open(guide, "stars", code + "_10_stars")
 	guide.note.graduate()
@@ -114,11 +160,6 @@ func _lobby_shots(code: String) -> void:
 	await _wait(1.4)
 	await _shot(code + "_11_graduate")
 	guide._finish()
-	guide.open_book()
-	for page: int in ([0, 4, 7] if code == "ko" else [1, 9]):
-		guide.book.turn_to(page)
-		await _wait(1.6)
-		await _shot("%s_book_%d" % [code, page + 1])
 	lobby.queue_free()
 	await _wait(0.1)
 
@@ -144,6 +185,7 @@ func _check(guide: LobbyGuide, label: String) -> void:
 	var paper := guide.note.paper_rect()
 	if not get_viewport().get_visible_rect().encloses(paper):
 		_issues.append(label + " 화면 밖")
+	_measure(str(GuideNote.Kind.find_key(guide.note.kind)), paper.size, label)
 	if guide.note.kind == GuideNote.Kind.COACH:
 		if guide.note.target == null or not guide.note.target.is_visible_in_tree():
 			_issues.append(label + " 비출 곳이 없음")
@@ -169,6 +211,7 @@ func _battle_shots(code: String) -> void:
 		tips._scene.clock = float(LessonScene.SCENES[id]) * 0.6
 		await _wait(0.4)
 		var area := tips.band_rect()
+		_measure("BATTLE", area.size, "%s_%s" % [code, id])
 		if not get_viewport().get_visible_rect().encloses(area) or area.intersects(battle._hud.build_bar.tray.get_global_rect()):
 			_issues.append("%s %s 자리" % [code, id])
 		if code == "ko" or id in ["supply", "boss"]:

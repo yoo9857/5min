@@ -21,7 +21,6 @@ const Layout := preload("res://game/app/pages/weapon_layout.gd")
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const COLUMNS := 5
 const WEAPON := preload("res://art/ui/icons/weapon.png")
-const ART_DIR := WeaponArt.DIR
 ## 타워 부품 격자의 미보유 실루엣에도 사용한다.
 const LOCKED_TINT := Color(0.16, 0.16, 0.22, 0.85)
 const SORTS := ["weapon.by_owned", "weapon.by_rarity", "weapon.by_level", "weapon.by_attack", "weapon.by_name"]

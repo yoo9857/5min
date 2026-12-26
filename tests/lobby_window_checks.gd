@@ -35,30 +35,29 @@ func _settings(check: Callable, code: String) -> void:
 	await _turn(PORTRAIT)
 	var sheet := Settings.new()
 	_view.add_child(sheet)
-	var frame: Control = sheet.get_meta("side_frame")
 	var first := Rect2()
 	for shape: Vector2i in SHAPES:
 		await _turn(shape)
-		var sizes := {}
-		var widths := {}
-		var fonts := {}
+		sheet._fit()
+		var seats := {}
+		var past := []
 		for idx: int in sheet._tabs.size():
 			sheet._show_page(idx)
 			for i: int in 3:
 				await _view.get_tree().process_frame
-			sizes[frame.get_global_rect()] = true
-		for tab: Button in sheet._tabs:
-			widths[roundi(tab.size.x)] = true
-			fonts[tab.get("px")] = true
-		var window: Rect2 = sizes.keys()[0]
+			seats[sheet._book.get_global_rect()] = true
+			if sheet._content.size.x > sheet.scroll.size.x + 1.0:
+				past.append(idx)
+		var widths := sheet._tabs.map(func(tab: Button) -> int: return roundi(tab.size.x))
 		if shape == PORTRAIT:
-			first = window
-		check.call(sizes.size() == 1 and window.position.y >= 0.0 and window.end.y <= shape.y,
-				"로비 창 %s %s: 설정의 네 탭이 같은 크기 · 같은 자리 %s" % [code, shape, sizes.keys()])
-		check.call(widths.keys().max() - widths.keys().min() <= 1 and fonts.size() == 1,
-				"로비 창 %s %s: 탭 네 개의 폭과 글자 크기가 같음 %s %s" % [code, shape, widths.keys(), fonts.keys()])
+			first = seats.keys()[0]
+		var page: Rect2 = sheet.scroll.get_global_rect()
+		check.call(seats.size() == 1 and Rect2(Vector2.ZERO, shape).encloses(page), "로비 창 %s %s: 설정 책의 네 장이 같은 자리 · 내용은 화면 안 %s %s" % [code, shape, seats.keys(), page])
+		check.call(past.is_empty(), "로비 창 %s %s: 어느 장도 책 밖으로 넓어지지 않는다 %s" % [code, shape, past])
+		check.call(widths.max() - widths.min() <= 1, "로비 창 %s %s: 차례 네 칸의 폭이 같음 %s" % [code, shape, widths])
 	await _turn(PORTRAIT)
-	check.call(frame.get_global_rect().is_equal_approx(first), "로비 창 %s: 가로로 돌렸다 와도 세로 창은 제자리" % code)
+	sheet._fit()
+	check.call(sheet._book.get_global_rect().is_equal_approx(first), "로비 창 %s: 가로로 돌렸다 와도 세로 책은 제자리" % code)
 	sheet.queue_free()
 
 

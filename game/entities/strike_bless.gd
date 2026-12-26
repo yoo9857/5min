@@ -1,5 +1,5 @@
 ## 타격 축복 (Aura.STRIKE): 어떤 용사가 어떤 무기로 때려도 맞은 자리에서 신성한 불꽃이 터진다 (AuraLight 가 쓴다). 묶음 하나를 돌려 쓴다.
-## 2단계부터 땅에 문장이 새겨지고 (StrikeSeal), 3단계의 마무리 일격은 하늘까지 빛기둥이 선다
+## 때릴 때마다: 1단계 = 불꽃, 2단계 = 황금 십자와 땅의 문장 (StrikeSeal), 3단계 = 하늘에서 꽂히는 빛의 창. 3단계의 마무리 일격은 하늘까지 빛기둥이 선다
 extends "res://game/battle/fx_layer.gd"
 
 const SHADER := preload("res://game/entities/strike_bless.gdshader")
@@ -11,8 +11,9 @@ const HEAVY_SEC := 0.80
 ## 판의 절반 (m, 1 ~ 3단계). 마무리 일격은 HEAVY 배
 const SIZE: Array[float] = [1.05, 1.30, 1.55]
 const HEAVY := 1.25
-## 판의 위쪽 끝 (절반의 배수): 보통 · 3단계의 마무리 일격 (빛기둥)
+## 판의 위쪽 끝 (절반의 배수): 보통 · 3단계의 빛의 창 · 3단계의 마무리 일격 (빛기둥)
 const TOP := 1.0
+const LANCE_TOP := 1.9
 const PILLAR_TOP := 2.9
 const SEAL_FROM := 2
 const PILLAR_FROM := 3
@@ -46,7 +47,9 @@ func setup(parent: Node3D, step: int) -> void:
 
 ## 판의 위쪽 끝
 static func top_of(step: int, heavy: bool) -> float:
-	return PILLAR_TOP if heavy and step >= PILLAR_FROM else TOP
+	if step < PILLAR_FROM:
+		return TOP
+	return PILLAR_TOP if heavy else LANCE_TOP
 
 
 ## side = 화면에서 튀는 쪽 (−1 ~ 1), heavy = 마무리 일격, ground = 그 자리 땅의 높이

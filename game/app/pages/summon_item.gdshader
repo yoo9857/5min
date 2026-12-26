@@ -10,5 +10,11 @@ void vertex() {
 }
 
 void fragment() {
-	COLOR = card_sample(TEXTURE, UV, TEXTURE_PIXEL_SIZE) * tint;
+	vec4 around = card_steps(UV, TEXTURE_PIXEL_SIZE);
+	vec4 art = textureLod(TEXTURE, UV, 0.0);
+	if (dot(around, around) > 0.0) {
+		art = card_mix(textureLod(TEXTURE, UV + around.xy, 0.0), textureLod(TEXTURE, UV - around.xy, 0.0),
+				textureLod(TEXTURE, UV + around.zw, 0.0), textureLod(TEXTURE, UV - around.zw, 0.0));
+	}
+	COLOR = art * tint;
 }

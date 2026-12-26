@@ -15,7 +15,7 @@ const TOOL_WIDTH := 64.0
 const GAP := 5
 
 
-static func tool(bar: HBoxContainer, face: LobbyButton.Face, key: String, action: Callable) -> void:
+static func tool(bar: HBoxContainer, face: LobbyButton.Face, key: String, action: Callable) -> LobbyButton:
 	var b := LobbyButton.new()
 	b.custom_minimum_size = Vector2(TOOL_WIDTH, 60)
 	b.display(face)
@@ -23,6 +23,7 @@ static func tool(bar: HBoxContainer, face: LobbyButton.Face, key: String, action
 	b.tooltip_text = b.accessibility_name
 	b.pressed.connect(action)
 	bar.add_child(b)
+	return b
 
 
 ## 한 칸의 폭: 상자가 있을 때 · 없을 때

@@ -5,7 +5,7 @@ const SHADER := preload("res://game/entities/strike_seal.gdshader")
 const COUNT := 8
 const SEC := 1.05
 ## 반지름 (m, 1 ~ 3단계: 1단계는 새기지 않는다). 마무리 일격은 HEAVY 배
-const SIZE: Array[float] = [0.0, 1.05, 1.30]
+const SIZE: Array[float] = [0.0, 1.30, 1.55]
 const HEAVY := 1.45
 
 var _ages := PackedFloat32Array()
@@ -22,6 +22,7 @@ func setup(parent: Node3D, step: int, gain: float) -> void:
 	mat.shader = SHADER
 	mat.render_priority = -1
 	mat.set_shader_parameter("gain", gain)
+	mat.set_shader_parameter("grade", float(step))
 	quad.material = mat
 	attach(parent, quad, COUNT)
 	_reach = SIZE[clampi(step, 1, SIZE.size()) - 1]

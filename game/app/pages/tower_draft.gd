@@ -66,6 +66,8 @@ var tags := HBoxContainer.new()
 var trial := Trial.new()
 ## 조합의 그림이 찍히는 자리 (탑 뒤) 와 그 연출
 var bonded := Bond.new()
+## 방 둘러보기가 이름표를 가리키는 동안: 시험 전투를 쉬어 이름표가 물러나지 않게 한다
+var quiet := false
 var _again := Button.new()
 var _tally := Tally.new()
 var _first := false
@@ -497,7 +499,7 @@ func _light_stage(delta: float) -> void:
 
 ## 새 조립이 끝나면 한 번 싸워 보인다. 부품을 매달면 멈춘다
 func _watch_trial(delta: float) -> void:
-	var whole := _hoist.hanging.is_empty() and not _hoist.is_busy()
+	var whole := _hoist.hanging.is_empty() and not _hoist.is_busy() and not quiet
 	_again.modulate.a = move_toward(_again.modulate.a, 1.0 if whole else 0.35, delta * 4.0)
 	_again.disabled = not whole
 	if not whole:

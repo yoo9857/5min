@@ -12,7 +12,9 @@ config_version=5
 
 config/name="5분만 버텨! (FIVE MINUTES : LITTLE HEROES)"
 config/version="0.1.0"
-config/version.tester="0.1.0 PC 1223.4"
+config/version.tester="0.1.0 PC 1225.2"
+config/use_custom_user_dir.tester=true
+config/custom_user_dir_name.tester="5min_tester"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 boot_splash/bg_color=Color(0.027451, 0.058824, 0.141176, 1)

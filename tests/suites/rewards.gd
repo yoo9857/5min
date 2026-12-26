@@ -371,6 +371,9 @@ func test_mail_invite() -> void:
 	invite.code_edit.text = "abcd"
 	invite.code_edit.text_changed.emit("abcd")
 	check(invite.code_edit.text == "ABCD", "친구 초대 창: 코드는 대문자로")
+	invite.code_edit.typed.emit("ㅏ7ㅡ2ㅂㅗ9ㅌ")
+	check(not invite.redeem_button.disabled and invite.code_edit.text == "ABCD", "친구 초대: 마지막 글자를 조합하는 중에도 여덟 글자가 차면 등록이 켜진다 (칸의 글은 건드리지 않는다)")
+	invite.code_edit.text_changed.emit("ABCD")
 	invite._accept_paste(InviteSheet.share_text("Ｋ７Ｍ２－ＱＨ９Ｘ"))
 	check(invite.code_edit.text == "K7M2QH9X" and not invite.redeem_button.disabled, "친구 초대: 전체 초대 글의 전각 문자와 구분 기호를 정리")
 	invite._accept_paste("abcd")
@@ -418,6 +421,8 @@ func test_tester_gift() -> void:
 		Profile.claim_local_mail(int((tester[0] as Dictionary)["id"]))
 		check(Profile.currency("gems") == before + gift, "테스터 선물: 받으면 붉은 보석 %d → %d" % [before, Profile.currency("gems")])
 	TesterGift.enabled = was_tester
+	check(bool(ProjectSettings.get_setting("application/config/use_custom_user_dir.tester", false)) and str(ProjectSettings.get_setting("application/config/custom_user_dir_name.tester", "")) != "" and not bool(ProjectSettings.get_setting("application/config/use_custom_user_dir", false)),
+			"테스터판: 저장 폴더가 따로라 개발용 게임의 세이브를 읽지 않는다")
 	Profile.data = saved
 	Profile.save_now()
 
@@ -425,20 +430,22 @@ func test_tester_gift() -> void:
 ## 얼리 억세스 특전: 스팀 정식판에만 우편 한 통(붉은 보석 1,000 + 황금 날개), 사라지지 않고, 받으면 날개를 저절로 달고 떼면 뗀 채로 남는다
 func test_early_gift() -> void:
 	var saved: Dictionary = Profile.data.duplicate(true)
-	var was := [Edition.steam, Edition.demo, Profile.unlock_all, bool(GameDB.balance["early_access"]["on"])]
+	var was := [Edition.steam, Edition.demo, Profile.unlock_all, bool(GameDB.balance["early_access"]["on"]), TesterGift.enabled]
 	var fresh := { "items": [], "next_id": 1, "welcomed": true }
 	var early := func() -> Array: return Profile.local_mails().filter(func(m: Dictionary) -> bool: return str(m["kind"]) == EarlyGift.KIND)
 	Profile.unlock_all = false
 	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {}, "tickets": {} }
 	Profile.data[HeroWings.POOL] = HeroWings.AUTO
-	for shape: Array in [[false, false, true, "폰판"], [true, true, true, "체험판"], [true, false, false, "특전을 끈 스팀판"]]:
+	for shape: Array in [[false, false, true, "폰판", false], [true, true, true, "체험판", false], [true, false, false, "특전을 끈 스팀판", false], [true, false, true, "테스터판", true]]:
 		Edition.steam = shape[0]
 		Edition.demo = shape[1]
 		GameDB.balance["early_access"]["on"] = shape[2]
+		TesterGift.enabled = shape[4]
 		Profile.data["mail"] = fresh.duplicate(true)
 		EarlyGift.ensure(Profile.data["mail"])
 		check((early.call() as Array).is_empty(), "얼리 억세스 특전: %s에는 없음" % shape[3])
 	GameDB.balance["early_access"]["on"] = true
+	TesterGift.enabled = false
 	Profile.data["mail"] = fresh.duplicate(true)
 	EarlyGift.ensure(Profile.data["mail"])
 	EarlyGift.ensure(Profile.data["mail"])
@@ -466,6 +473,7 @@ func test_early_gift() -> void:
 	Edition.demo = was[1]
 	Profile.unlock_all = was[2]
 	GameDB.balance["early_access"]["on"] = was[3]
+	TesterGift.enabled = was[4]
 	Profile.data = saved
 	Profile.save_now()
 

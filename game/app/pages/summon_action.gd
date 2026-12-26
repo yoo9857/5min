@@ -12,6 +12,8 @@ const MINT := Color("aaffdf")
 const PEACH := Color("ff998e")
 const GOLD_INK := Color("4d210c")
 const GLINT_SEC := 3.8
+## 한 번 더 묻는 얼굴이 남아 있는 시간
+const SURE_SEC := 3.0
 
 var caption := ""
 var cost_text := ""
@@ -116,6 +118,25 @@ func display(pool: String, count: int) -> void:
 	_price_box.border_color = PEACH if short else Color("f9d692")
 	set_process(_role == Role.PULL)
 	queue_redraw()
+
+
+## 설정 「보석 쓸 때 한 번 더 묻기」: 처음 누르면 얼굴만 바꾸고 false, 그 얼굴을 다시 누르면 true. 무료 · 뽑기권 · 모자랄 때는 묻지 않는다
+func sure() -> bool:
+	if not bool(Profile.setting("ask_gems")) or _currency != "gems" or short or caption == T.t("gacha.pull.sure"):
+		return true
+	var usual := caption
+	caption = T.t("gacha.pull.sure")
+	_button.accessibility_name = "%s · %s" % [caption, T.t("shop.gems", [cost_text])]
+	queue_redraw()
+	Sfx.play("click")
+	var calm := create_tween()
+	calm.tween_interval(SURE_SEC)
+	calm.tween_callback(func() -> void:
+		if caption == T.t("gacha.pull.sure"):
+			caption = usual
+			_button.accessibility_name = "%s · %s" % [caption, T.t("shop.gems", [cost_text])]
+			queue_redraw())
+	return false
 
 
 func _process(delta: float) -> void:

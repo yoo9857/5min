@@ -172,7 +172,10 @@ func _ready() -> void:
 	battle._circle.set_charge(1.0)
 	Events.time_changed.emit(0.0, battle.duration)
 	battle._end(true, T.t("battle.stone_ready"))
-	await _wait(1.5)
+	for i: int in 40:
+		if not battle._hud.is_modal_open():
+			await _wait(0.1)
+	await _wait(1.6)
 	_expect(battle._hud.is_modal_open(), "귀환길이 열린 뒤 이야기 결과 표시")
 	await _shot("result")
 	get_tree().paused = false

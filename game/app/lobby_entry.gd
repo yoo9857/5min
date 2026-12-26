@@ -7,6 +7,8 @@ var staged := false
 var news: NewsSheet
 var guide: LobbyGuide
 var pouch: Pouch
+## 위 막대의 톱니바퀴 (가이드북의 새 장을 알리는 쪽지가 여기서 나온다)
+var gear: Button
 var _cursor := 0
 
 
@@ -50,19 +52,22 @@ func advance(host: Lobby) -> bool:
 	return false
 
 
-## 「새 소식」 · 「수련원 공책」 창이나 재화 주머니가 열려 있었으면 닫는다 (뒤로 가기)
+## 뽑기 탭의 그 뽑기로
+func summon(host: Lobby, pool: String) -> void:
+	host.select_tab("gacha")
+	host._shop_page.show_section("gacha")
+	host._gacha_page.open_pool(pool)
+
+
+## 「새 소식」 창 · 가이드북이나 재화 주머니가 열려 있었으면 닫는다 (뒤로 가기)
 func close_news() -> bool:
-	return (pouch != null and pouch.shut()) or (guide != null and guide.close_book()) or (news != null and news.close())
+	return LobbyGuide.EnhanceRite.pass_over() or (pouch != null and pouch.shut()) or (guide != null and guide.close_book()) or (news != null and news.close())
 
 
 func pages(host: Lobby) -> void:
-	var summon := func(pool: String) -> void:
-		host.select_tab("gacha")
-		host._shop_page.show_section("gacha")
-		host._gacha_page.open_pool(pool)
 	host._character_page = CharacterPage.new()
 	host._character_page.class_selected.connect(host._select_class)
-	host._character_page.summon_requested.connect(summon.bind("character"))
+	host._character_page.summon_requested.connect(summon.bind(host, "character"))
 	var aura := func(cls: String, weapon: String, slot: String) -> void:
 		var fresh := host._aura == null
 		host._aura = host._raise_sheet(host._aura, AuraSheet)
@@ -83,15 +88,15 @@ func pages(host: Lobby) -> void:
 	host._battle_page.mail_requested.connect(host.open_mail)
 	host._battle_page.endless_requested.connect(host.start_endless)
 	host._battle_page.boss_requested.connect(func() -> void: host._boss.open())
-	host._battle_page.elements_requested.connect(host.open_elements)
+	host._battle_page.elements_requested.connect(func(_element: String) -> void: guide.open_match())
 	host._tower_page = TowerPage.new()
-	host._tower_page.summon_requested.connect(summon.bind("part"))
+	host._tower_page.summon_requested.connect(summon.bind(host, "part"))
 	host._tower_page.elements_requested.connect(host.open_elements)
 	host._weapon_page = WeaponPage.new()
 	host._weapon_page.weapon_equipped.connect(host._on_weapon_equipped)
 	host._weapon_page.aura_requested.connect(aura)
 	Events.aura_changed.connect(host._weapon_page.renew)
-	host._weapon_page.summon_requested.connect(summon.bind("weapon"))
+	host._weapon_page.summon_requested.connect(summon.bind(host, "weapon"))
 	host._shop_page = ShopPage.new()
 	for notice: Signal in [host._character_page.notice_requested, host._battle_page.notice_requested, host._weapon_page.notice_requested, host._shop_page.notice_requested]:
 		notice.connect(host.show_notice)

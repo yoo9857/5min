@@ -13,7 +13,7 @@ const TALL := 0.75
 const MIDDLE := 0.71
 const FOCUS := { "season_storm": 0.62, "season_ember": 0.74, "season_harvest": 0.78 }
 const TAG_HEIGHT := 34.0
-const EDGE := preload("res://art/ui/kit_battle/map_frame.png")
+const EDGE := preload("res://art/ui/banner_edge.png")
 ## 떠오르는 빛: 가장자리가 부드러운 점이라 인물 위를 지나가도 티끌로 보이지 않는다
 const MOTE := preload("res://art/gacha/spark_dot.png")
 

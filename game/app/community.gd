@@ -34,7 +34,12 @@ static func _link(caption: String, height: float, bright: bool, where: Callable)
 	var go := Opt.action(caption, height, bright)
 	go.pressed.connect(func() -> void:
 		Sfx.play("click")
-		var err := OS.shell_open(str(where.call()))
-		if err != OK:
-			GameLog.warn("Community", "주소를 열지 못함: %s" % error_string(err)))
+		visit(where))
 	return go
+
+
+## 그 주소를 연다 (where = invite · site)
+static func visit(where: Callable) -> void:
+	var err := OS.shell_open(str(where.call()))
+	if err != OK:
+		GameLog.warn("Community", "주소를 열지 못함: %s" % error_string(err))

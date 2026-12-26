@@ -24,6 +24,28 @@ static func first_launch() -> void:
 		if OS.has_feature("pc") and not OS.has_feature("editor"):
 			Profile.set_setting("landscape", true)
 	apply(bool(Profile.setting("landscape")))
+	Router.window_filled.connect(func(on: bool) -> void:
+		Profile.set_setting("fullscreen", on)
+		fill(on))
+	fill(bool(Profile.setting("fullscreen")))
+
+
+## PC: 전체 화면 ↔ 창 (설정 「전체 화면」, F11 · Alt+Enter). 창으로 돌아오면 고른 방향의 크기로
+static func fill(on: bool) -> void:
+	if DisplayServer.get_name() == "headless" or not OS.has_feature("pc") or filled() == on:
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	_applied = -1
+	apply(bool(Profile.setting("landscape")))
+
+
+static func filled() -> bool:
+	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+
+
+## 다른 창으로 가면 전투를 멈추나 (PC. 폰은 앱이 뒤로 가면 늘 멈춘다). 테스트 · 증거 도구는 멈추지 않는다
+static func stops_away() -> bool:
+	return OS.has_feature("pc") and Legal.live() and bool(Profile.setting("auto_pause"))
 
 
 ## 설정을 기기에 적용한다. 같은 값이면 아무것도 하지 않는다 (소리 크기를 바꿀 때마다 창이 움직이지 않게)
@@ -76,6 +98,7 @@ static func start_file(window: Vector2i) -> ConfigFile:
 	for build: String in ["", ".template"]:
 		file.set_value("display", "window/size/window_width_override" + build, window.x)
 		file.set_value("display", "window/size/window_height_override" + build, window.y)
+		file.set_value("display", "window/size/mode" + build, DisplayServer.WINDOW_MODE_FULLSCREEN if bool(Profile.setting("fullscreen")) else DisplayServer.WINDOW_MODE_WINDOWED)
 	file.set_value("application", "boot_splash/image.template", Picture.path_for(window))
 	return file
 

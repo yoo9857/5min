@@ -7,6 +7,8 @@
 ## stage 가 있으면 current_scene 대신 그 노드의 자식을 바꿔 끼운다 (테스트 러너가 지워지지 않게).
 extends CanvasLayer
 
+## F11 · Alt+Enter: 전체 화면으로 · 창으로 바꾸라 (게임이 바꾸고 설정에 적는다)
+signal window_filled(on: bool)
 signal transition_started(path: String)
 signal transition_finished(path: String)
 signal transition_failed(path: String, reason: String)
@@ -100,7 +102,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.keycode == KEY_F11 or (key.keycode == KEY_ENTER and key.alt_pressed):
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		window_filled.emit(not full)
 		get_viewport().set_input_as_handled()
 
 

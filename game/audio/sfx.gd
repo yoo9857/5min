@@ -1,6 +1,6 @@
 ## 효과음 (autoload: Sfx). 목록은 data/config/sfx.json, 파일은 art/audio/sfx/<이름>.wav — ElevenLabs 로 만든 소리(tools/audio/gen_sfx_eleven.py,
 ## docs/SOUND.md) 또는 합성음(tools/audio/gen_sfx.py). <이름>_2.wav · _3.wav 가 있으면 번갈아 튼다 (방금 튼 것은 건너뜀 — 자주 나는 소리의 반복 피로).
-## 전투 신호(Events)를 듣고 알아서 틀고, 화면 쪽은 Sfx.play("click") 처럼 이름으로 부른다. 크기는 설정의 소리 크기(Master 버스)를 따른다.
+## 전투 신호(Events)를 듣고 알아서 틀고, 화면 쪽은 Sfx.play("click") 처럼 이름으로 부른다. 크기는 설정의 효과음 · 용사 목소리(SoundMix)를 따른다.
 ## 같은 소리는 min_gap_sec 안에 다시 틀지 않는다 (수십 마리가 한꺼번에 맞아도 한 번만). 파일이 없으면 경고 한 번 남기고 조용히 넘어간다.
 extends Node
 
@@ -170,7 +170,7 @@ func play(sound: String, at := Vector3.INF, pitch := 1.0) -> bool:
 		voice.gain -= 6.0
 	elif sound.begins_with("atk_"):
 		voice.duck_weight = 0.45
-	_position(voice, at)
+	_position(voice, at, sound.begins_with("vo_"))
 	if layer == Layer.SKILL or sound in ["boss", "warn", "win", "lose"] or _boss_moment(sound, layer):
 		_duck_left = DUCK_HOLD + DUCK_RELEASE
 		_duck_db = DUCK_DB
@@ -266,8 +266,8 @@ func _set_detail_level() -> void:
 
 
 ## 카메라를 기준으로 양쪽에 살짝 펼친다. 화면 밖은 거리에 따라 최대 5 dB 줄이고 중앙·메뉴는 원음 그대로 둔다.
-func _position(voice: Voice, at: Vector3) -> void:
-	voice.bus = &"Master"
+func _position(voice: Voice, at: Vector3, spoken: bool) -> void:
+	voice.bus = SoundMix.VOICE if spoken else SoundMix.EFFECTS
 	if not at.is_finite():
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -277,7 +277,7 @@ func _position(voice: Voice, at: Vector3) -> void:
 	if not view.has_area():
 		return
 	var p := (camera.unproject_position(at) - view.get_center()) * 2.0 / view.size
-	if absf(p.x) > CENTER_WIDTH:
+	if absf(p.x) > CENTER_WIDTH and not spoken:
 		voice.bus = _left_bus if p.x < 0.0 else _right_bus
 	voice.gain -= clampf(maxf(absf(p.x), absf(p.y)) - 1.0, 0.0, 1.0) * 5.0
 
@@ -287,7 +287,7 @@ func _pan_bus(bus: StringName, pan: float) -> StringName:
 		var i := AudioServer.bus_count
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(i, bus)
-		AudioServer.set_bus_send(i, &"Master")
+		AudioServer.set_bus_send(i, SoundMix.EFFECTS)
 		var effect := AudioEffectPanner.new()
 		effect.pan = pan
 		AudioServer.add_bus_effect(i, effect)
@@ -363,3 +363,9 @@ func _voice(line: String, at := Vector3.INF) -> void:
 	var sound := "vo_%s_%s" % [line, _hero]
 	if _sounds.has(sound):
 		play(sound, at)
+
+
+## 다른 창을 보러 갔다 · 돌아왔다 (PC. 폰은 앱이 뒤로 가면 엔진이 소리를 멈춘다)
+func _notification(what: int) -> void:
+	if OS.has_feature("pc") and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_IN]:
+		SoundMix.leave(what == NOTIFICATION_APPLICATION_FOCUS_OUT)

@@ -166,7 +166,7 @@ func _lobby() -> void:
 	await _wait(0.8)
 	var sheet := lobby._aura as AuraSheet
 	_snap("2_preview")
-	sheet.rows["character"].button.pressed.emit()
+	sheet.panel.button.pressed.emit()
 	await _wait(0.25)
 	_snap("3_raise")
 	await _wait(0.45)
@@ -176,17 +176,17 @@ func _lobby() -> void:
 	await _wait(1.0)
 	_snap("4_one")
 	for step: int in [2, 3]:
-		sheet.looks[step].pressed.emit()
+		sheet.panel.rungs[step - 1].pressed.emit()
 		await _wait(1.3)
 		_snap("5_look%d" % step)
-	for slot: String in ["weapon", "wings"]:
+	for slot: String in ["strike", "wings"]:
 		sheet.pick(slot)
 		await _wait(1.1)
 		_snap("5_slot_" + slot)
 	HeroWings.wear("golden_wings")
 	await _wait(0.5)
 	_snap("5_slot_wings_on")
-	Profile.data["enhance"]["aura"] = { "character": { _hero: 3 }, "weapon": { Profile.worn_weapon(_hero): 2 } }
+	Profile.data["enhance"]["aura"] = { "character": { _hero: 3 }, "strike": { Aura.SHARED: 2 } }
 	Events.aura_changed.emit()
 	sheet.present(_hero, Profile.worn_weapon(_hero), "character")
 	await _wait(1.6)

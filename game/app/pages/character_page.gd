@@ -198,6 +198,7 @@ func view(id: String) -> void:
 	loadout.show_item("character", id)
 	_present()
 	if is_visible_in_tree():
+		EnhanceRite.prepare(level)
 		var art: Artwork = class_buttons[id].get_meta("art")
 		if wide and previous != id:
 			_picture.keep()

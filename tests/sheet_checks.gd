@@ -2,7 +2,7 @@
 ## 용의 컷이 제 묶음 안에 있고 옆 컷이 비치지 않게 가려지는지.
 extends RefCounted
 
-const FROST := "res://art/sprites/frost/"
+const KINS: Array[String] = ["frost/", "castle/"]
 
 
 func run(check: Callable) -> void:
@@ -16,8 +16,9 @@ func _monsters(check: Callable) -> void:
 	var ids: PackedStringArray = []
 	for id: String in GameDB.monsters:
 		ids.append(id)
-	for folder: String in DirAccess.get_directories_at(FROST):
-		ids.append("frost/" + folder)
+	for kin: String in KINS:
+		for folder: String in DirAccess.get_directories_at("res://art/sprites/" + kin):
+			ids.append(kin + folder)
 	var bad: PackedStringArray = []
 	var sheets := 0
 	for id: String in ids:

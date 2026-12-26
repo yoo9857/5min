@@ -158,7 +158,7 @@ preview  : 프레임마다 원본 | 몸만 | 무기마다 세 겹 합친 모습 
 ## 4. 데이터
 - `weapon_types.csv`: hands · length(손에 든 길이 = 캐릭터 키 × 이 값) · grip · muzzle(none/tip) · trail.
 - `weapons.csv`: type · starter(직업마다 하나, 아무것도 안 꼈을 때) · art · scale · glow · mods.
-- `balance.json` `equip`: layer_gap · max_length · rarity_glow · glow_pulse · trail_sec · trail_alpha · shot_sec · muzzle_drop_sec.
+- `balance.json` `equip`: layer_gap · max_length · rarity_glow · glow_pulse · trail_sec · trail_alpha · muzzle_drop_sec.
 - 프로필: `weapons: { class: id }` (`""` = 기본 무기).
 
 ## 5. 계산 — `EquipPose` (순수 함수)

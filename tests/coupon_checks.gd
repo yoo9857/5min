@@ -91,28 +91,28 @@ func _panel(check: Callable, root: Node) -> void:
 	root.add_child(panel)
 	await root.get_tree().process_frame
 	_type(panel, "5min-heroes")
-	check.call(panel.code_edit.text == "5MIN-HEROES" and panel.status.text == T.t("coupon.offline") and panel.redeem_button.disabled,
+	check.call(panel.code_edit.text == "5MIN-HEROES" and _said(panel) == T.t("coupon.offline") and panel.redeem_button.disabled,
 			"쿠폰 칸 (local): 대문자로 정리 · 서버 연결 안내 · [등록하기] 잠김")
 	panel.redeem()
-	check.call(calls.is_empty() and panel.status.text == T.t("coupon.offline"), "쿠폰 칸 (local): 눌러도 보내지 않는다")
+	check.call(calls.is_empty() and _said(panel) == T.t("coupon.offline"), "쿠폰 칸 (local): 눌러도 보내지 않는다")
 	Backend._mode = Backend.MODE_HTTP
 	panel.refresh()
-	check.call(not panel.redeem_button.disabled and panel.status.text == T.t("coupon.ready") and panel.redeem_button.text == T.t("coupon.redeem"),
+	check.call(not panel.redeem_button.disabled and _said(panel) == T.t("coupon.ready") and panel.redeem_button.text == T.t("coupon.redeem"),
 			"쿠폰 칸 (서버): 올바른 코드면 [등록하기] 열림 · 안내")
 	_type(panel, "5min heroes")
 	check.call(panel.code_edit.text == "5MINHEROES" and panel.code_edit.caret_column == 10, "쿠폰 칸: 띄어쓰기를 빼고 커서는 끝 글자 뒤에")
 	_type(panel, "5MIN!")
-	check.call(panel.redeem_button.disabled and panel.status.text == T.t("coupon.format"), "쿠폰 칸: 영문 · 숫자 · 하이픈 밖의 글자는 바로 안내, [등록하기] 잠김")
+	check.call(panel.redeem_button.disabled and _said(panel) == T.t("coupon.format"), "쿠폰 칸: 영문 · 숫자 · 하이픈 밖의 글자는 바로 안내, [등록하기] 잠김")
 	_type(panel, "AB")
-	check.call(panel.redeem_button.disabled and panel.status.text == T.t("coupon.hint"), "쿠폰 칸: 짧은 코드는 치는 중이면 안내만 (오류 색 아님)")
+	check.call(panel.redeem_button.disabled and _said(panel) == T.t("coupon.hint"), "쿠폰 칸: 짧은 코드는 치는 중이면 안내만 (오류 색 아님)")
 	panel.redeem()
-	check.call(calls.is_empty() and panel.status.text == T.t("coupon.short"), "쿠폰 칸: 짧은 코드로 등록하면 안내하고 보내지 않는다")
+	check.call(calls.is_empty() and _said(panel) == T.t("coupon.short"), "쿠폰 칸: 짧은 코드로 등록하면 안내하고 보내지 않는다")
 	panel._paste("not a code!")
-	check.call(panel.code_edit.text == "AB" and panel.status.text == T.t("coupon.format"), "쿠폰 붙여넣기: 틀린 글자는 안내만, 칸은 그대로")
+	check.call(panel.code_edit.text == "AB" and _said(panel) == T.t("coupon.format"), "쿠폰 붙여넣기: 틀린 글자는 안내만, 칸은 그대로")
 	panel._paste("  ")
-	check.call(panel.status.text == T.t("coupon.empty"), "쿠폰 붙여넣기: 빈 클립보드 안내")
+	check.call(_said(panel) == T.t("coupon.empty"), "쿠폰 붙여넣기: 빈 클립보드 안내")
 	panel._paste("x1")
-	check.call(panel.status.text == T.t("coupon.short"), "쿠폰 붙여넣기: 짧은 코드 안내")
+	check.call(_said(panel) == T.t("coupon.short"), "쿠폰 붙여넣기: 짧은 코드 안내")
 	panel._paste("５ｍｉｎ－ｈｅｒｏｅｓ")
 	check.call(panel.code_edit.text == "5MIN-HEROES" and not panel.redeem_button.disabled, "쿠폰 붙여넣기: 전각 코드도 정리해서 칸에")
 	panel.redeem()
@@ -129,30 +129,30 @@ func _panel(check: Callable, root: Node) -> void:
 	for error: String in errors:
 		if calls.size() > 0:
 			(calls.pop_back()[1] as Callable).call({ "ok": false, "error": error })
-		if panel.status.text != T.t(errors[error]) or panel.is_waiting() or panel.redeem_button.disabled or panel.mail_button.visible or panel.code_edit.text != "5MIN-HEROES":
+		if _said(panel) != T.t(errors[error]) or panel.is_waiting() or panel.redeem_button.disabled or panel.mail_button.visible or panel.code_edit.text != "5MIN-HEROES":
 			wrong.append(error)
 		panel.redeem()
 	check.call(wrong.is_empty() and calls.size() == 1, "쿠폰 등록 실패: 오류마다 그 안내 · 다시 누를 수 있고 코드는 그대로 %s" % [wrong])
 	(calls.pop_back()[1] as Callable).call({ "ok": false, "error": Backend.ERR_OFFLINE })
-	var offline := panel.status.text == T.t("net.offline")
+	var offline := _said(panel) == T.t("net.offline")
 	panel.redeem()
 	(calls.pop_back()[1] as Callable).call({ "ok": false, "error": "weird" })
-	check.call(offline and panel.status.text == T.t("net.failed", ["weird"]), "쿠폰 등록 실패: 끊김 → 서버 연결 안내, 모르는 오류 → 코드와 함께")
+	check.call(offline and _said(panel) == T.t("net.failed", ["weird"]), "쿠폰 등록 실패: 끊김 → 서버 연결 안내, 모르는 오류 → 코드와 함께")
 	panel.redeem()
 	(calls.pop_back()[1] as Callable).call({ "ok": false, "error": "already" })
-	check.call(panel.status.text == T.t("coupon.err.already") and panel.mail_button.visible, "쿠폰: 이미 쓴 쿠폰이면 [우편함] 단추로 보상을 확인하게")
+	check.call(_said(panel) == T.t("coupon.err.already") and panel.mail_button.visible, "쿠폰: 이미 쓴 쿠폰이면 [우편함] 단추로 보상을 확인하게")
 	var events := []
 	panel.redeemed.connect(func() -> void: events.append("redeemed"))
 	panel.mail_requested.connect(func() -> void: events.append("mail"))
 	panel.redeem()
 	(calls.pop_back()[1] as Callable).call({ "ok": true, "error": "", "code": "5MIN-HEROES", "mail_id": 3, "reward": {} })
-	check.call(panel.status.text == T.t("coupon.done") and panel.code_edit.text.is_empty() and panel.mail_button.visible and panel.redeem_button.disabled
+	check.call(_said(panel) == T.t("coupon.done") and panel.code_edit.text.is_empty() and panel.mail_button.visible and panel.redeem_button.disabled
 			and not panel.is_waiting() and events == ["redeemed"], "쿠폰 등록 성공: 완료 안내 · 칸 비움 · [우편함] · redeemed 신호 한 번")
 	panel.mail_button.pressed.emit()
 	_type(panel, "N")
 	check.call(events == ["redeemed", "mail"] and not panel.mail_button.visible, "쿠폰: [우편함] → mail_requested, 다시 치기 시작하면 [우편함] 숨김")
 	panel.clear_code()
-	check.call(panel.code_edit.text.is_empty() and panel.status.text == T.t("coupon.hint"), "쿠폰: 창을 닫으면 칸 · 안내를 비운다")
+	check.call(panel.code_edit.text.is_empty() and _said(panel) == T.t("coupon.hint"), "쿠폰: 창을 닫으면 칸 · 안내를 비운다")
 	Backend._mode = Backend.MODE_LOCAL
 	panel.queue_free()
 	await root.get_tree().process_frame
@@ -169,7 +169,7 @@ func _sheet(check: Callable, root: Node) -> void:
 	sheet.coupon.submit = func(code: String, done: Callable) -> void: calls.append([code, done])
 	sheet.show()
 	sheet._select(SettingsSheet.Page.COUPON)
-	check.call(sheet._page == SettingsSheet.Page.COUPON and sheet._tabs[SettingsSheet.Page.COUPON].visible == Coupon.available() and sheet.coupon.status.text == T.t("coupon.offline"),
+	check.call(sheet._page == SettingsSheet.Page.COUPON and sheet._tabs[SettingsSheet.Page.COUPON].visible == Coupon.available() and _said(sheet.coupon) == T.t("coupon.offline"),
 			"설정 쿠폰 탭: 열 때 서버 연결 여부를 다시 본다 · 이 기기에서 보이는 탭")
 	Backend._mode = Backend.MODE_HTTP
 	sheet.coupon.refresh()
@@ -193,6 +193,11 @@ func _sheet(check: Callable, root: Node) -> void:
 	Profile.data = saved
 	Profile._apply_settings()
 	Profile.save_now()
+
+
+## 안내 글 (줄이 낱말 가운데에서 안 바뀌게 넣은 이음 글자는 뺀다)
+static func _said(panel: Coupon) -> String:
+	return panel.status.text.replace("\u2060", "")
 
 
 static func _type(panel: Coupon, value: String) -> void:

@@ -35,6 +35,8 @@ const EMBLEMS: Array[String] = ["damage", "attack_interval", "attack_range", "pi
 		"max_hp", "move_speed", "collection.stats", "collection.skills", "collection.all", "collection.owned"]
 ## 책 그림에서 세로로 자르는 자리: 왼쪽 장(테 · 빈 종이 · 접힌 쪽) | 접힌 선 | 오른쪽 장
 const CUTS: Array[float] = [0.0, 190.0, 560.0, 748.0, 936.0, 1306.0]
+## 늘어나는 조각을 이보다 좁게 눌러 담지 않는다
+const SQUEEZE := 0.45
 ## 책이 칸 밖으로 넘치는 폭: 표지 가장자리를 조금 잘라 종이를 넓게 쓴다
 const BLEED := Vector2(10.0, 13.0)
 ## 글과 그림이 들어가는 자리: 위 · 아래 · 책 바깥쪽 · 접힌 쪽 여백
@@ -76,10 +78,23 @@ func _draw() -> void:
 	var spots: Array[float] = [area.position.x, area.position.x + CUTS[1] * k, fold - (CUTS[3] - CUTS[2]) * k, fold,
 			fold + (CUTS[4] - CUTS[3]) * k, area.end.x - (float(ends[6]) - CUTS[5]) * k, area.end.x]
 	for i: int in 6:
-		draw_texture_rect_region(book, Rect2(spots[i], area.position.y, spots[i + 1] - spots[i], area.size.y),
-				Rect2(float(ends[i]), 0, float(ends[i + 1]) - float(ends[i]), high))
+		var seat := Rect2(spots[i], area.position.y, spots[i + 1] - spots[i], area.size.y)
+		var span := float(ends[i + 1]) - float(ends[i])
+		if seat.size.x < span * k * SQUEEZE and i in [1, 4]:
+			_melt(book, seat, float(ends[i]), float(ends[i + 1]), k)
+		else:
+			draw_texture_rect_region(book, seat, Rect2(float(ends[i]), 0, span, high))
 	if divider.y > 0.0:
 		_rule()
+
+
+## 장이 좁아 눌러 담으면 종이 가장자리가 뭉개진다 → 왼쪽 조각을 이어 그리고 오른쪽 조각을 그 위에 서서히 겹친다
+func _melt(book: Texture2D, seat: Rect2, from: float, to: float, k: float) -> void:
+	var wide := seat.size.x / k
+	draw_texture_rect_region(book, seat, Rect2(from, 0, wide, book.get_height()))
+	var shape := PackedVector2Array([seat.position, Vector2(seat.end.x, seat.position.y), seat.end, Vector2(seat.position.x, seat.end.y)])
+	var uv := PackedVector2Array([Vector2((to - wide) / book.get_width(), 0), Vector2(to / book.get_width(), 0), Vector2(to / book.get_width(), 1), Vector2((to - wide) / book.get_width(), 1)])
+	draw_polygon(shape, PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]), uv, book)
 
 
 func _rule() -> void:

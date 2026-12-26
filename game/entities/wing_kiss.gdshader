@@ -10,7 +10,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = wing_kiss(sheet, UV, texture(sheet, UV));
+	vec4 ink = texture(sheet, UV);
+	vec3 c = vec3(0.0);
+	for (int i = 0; i < 2; i++) {
+		vec4 spots = kiss_spots(i, UV);
+		c += kiss_light(i, ink, spots, texture(sheet, spots.xy).a, texture(sheet, spots.zw).a);
+	}
 	ALBEDO = c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
 	ALPHA = 1.0;
 	ALBEDO = TO_SCREEN(ALBEDO);

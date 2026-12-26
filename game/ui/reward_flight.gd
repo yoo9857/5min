@@ -24,9 +24,10 @@ func start(sheet: Control, source: Vector2, reward: Dictionary, grand: bool, let
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	z_index = 2
-	var frame: Control = sheet.get_meta("side_frame")
+	var frame: Control = sheet.get_meta("side_frame", sheet)
 	var bounds := frame.get_global_rect()
-	_target = frame.get_global_transform() * Vector2(51, 58) - sheet.global_position
+	var end: Control = sheet.get_meta("reward_end") if sheet.has_meta("reward_end") else null
+	_target = (end.get_global_rect().get_center() if end != null else frame.get_global_transform() * Vector2(51, 58)) - sheet.global_position
 	_origin = source - sheet.global_position
 	if not bounds.has_point(source):
 		_origin = bounds.get_center() - sheet.global_position

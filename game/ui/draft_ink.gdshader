@@ -25,24 +25,22 @@ void vertex() {
 }
 
 // The part pictures have no mipmaps and are drawn at about half their size here: four taps inside the pixel keep their outlines smooth.
-vec4 soft(sampler2D art, vec2 uv, vec2 across, vec2 down) {
-	vec4 sum = vec4(0.0);
-	vec2 spots[4] = { vec2(0.125, 0.375), vec2(-0.375, 0.125), vec2(-0.125, -0.375), vec2(0.375, -0.125) };
-	for (int i = 0; i < 4; i++) {
-		vec4 dot_ = texture(art, uv + across * spots[i].x + down * spots[i].y);
-		sum += vec4(dot_.rgb * dot_.a, dot_.a);
-	}
+vec4 soft(vec4 a, vec4 b, vec4 c, vec4 d) {
+	vec4 sum = vec4(a.rgb * a.a, a.a) + vec4(b.rgb * b.a, b.a) + vec4(c.rgb * c.a, c.a) + vec4(d.rgb * d.a, d.a);
 	return vec4(sum.rgb / max(sum.a, 0.0001), sum.a * 0.25);
 }
 
-float tone(sampler2D art, vec2 uv) {
-	vec4 dot_ = texture(art, uv);
+float tone(vec4 dot_) {
 	return mix(1.0, dot(dot_.rgb, LUMA), dot_.a);
 }
 
 void fragment() {
 	vec2 spot = (UV - cell.xy) / cell.zw;
-	vec4 part = soft(TEXTURE, UV, dFdx(UV), dFdy(UV)) * tint;
+	vec2 across = dFdx(UV);
+	vec2 down = dFdy(UV);
+	vec2 near = across * 0.125 + down * 0.375;
+	vec2 far = across * -0.375 + down * 0.125;
+	vec4 part = soft(texture(TEXTURE, UV + near), texture(TEXTURE, UV + far), texture(TEXTURE, UV - near), texture(TEXTURE, UV - far)) * tint;
 	float light = dot(part.rgb, LUMA);
 	float neutral = 1.0 - smoothstep(0.05, 0.22, max(part.r, max(part.g, part.b)) - min(part.r, min(part.g, part.b)));
 	float dark = (1.0 - smoothstep(0.03, 0.30, light)) * mix(0.35, 0.85, neutral);
@@ -58,8 +56,8 @@ void fragment() {
 		COLOR = vec4(painted, part.a);
 	} else {
 		vec2 pen = max(TEXTURE_PIXEL_SIZE * 1.5, fwidth(UV) * 0.9);
-		float side = tone(TEXTURE, UV + vec2(pen.x, 0.0)) - tone(TEXTURE, UV - vec2(pen.x, 0.0));
-		float rise = tone(TEXTURE, UV + vec2(0.0, pen.y)) - tone(TEXTURE, UV - vec2(0.0, pen.y));
+		float side = tone(texture(TEXTURE, UV + vec2(pen.x, 0.0))) - tone(texture(TEXTURE, UV - vec2(pen.x, 0.0)));
+		float rise = tone(texture(TEXTURE, UV + vec2(0.0, pen.y))) - tone(texture(TEXTURE, UV - vec2(0.0, pen.y)));
 		float line = smoothstep(0.10, 0.42, length(vec2(side, rise)));
 		line = max(line, 1.0 - smoothstep(0.05, 0.24, light));
 		line *= 0.80 + 0.35 * grain;

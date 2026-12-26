@@ -14,6 +14,8 @@ var _flare := 0.0
 var _lean := 0.0
 ## 날개를 달면 몸 둘레의 불이 물러나 날개가 드러난다 (0 ~ 1)
 var _yield := 0.0
+## 축복 의식의 큰 불이 타는 동안 물러나는 몫 (0 ~ 1): 두 불이 더해지면 노랗게 뜬다
+var bow := 0.0
 
 
 ## step = 보여 줄 몸 오로라 단계, weapon = 고른 무기 (빛의 색 · 강화 단계). 빛날 것이 없으면 null
@@ -85,7 +87,7 @@ func follow(preview: HeroPreview, delta: float) -> void:
 	if _fire != null:
 		var worn := 1.0 if preview._wings != null else 0.0
 		_yield = lerpf(_yield, worn, 1.0 - exp(-AuraLook.FOLLOW * delta)) if delta > 0.0 else worn
-		AuraLook.tune(_fire.material as ShaderMaterial, _t, _flare, _lean, 1.0 - AuraLook.GIVE_WAY * _yield)
+		AuraLook.tune(_fire.material as ShaderMaterial, _t, _flare, _lean, (1.0 - AuraLook.GIVE_WAY * _yield) * (1.0 - 0.80 * bow))
 	_shine(preview)
 	if is_instance_valid(_edge) and preview._glow != null and not preview._pose.is_empty():
 		_edge.transform = preview._glow.transform.scaled_local(Vector2(-1.0 if preview._pose["flip"] else 1.0, -1.0))

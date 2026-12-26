@@ -175,7 +175,7 @@ func _card(mark: int, title: String, body: String, tag: String) -> VBoxContainer
 	head.add_child(name_label)
 	if tag != "":
 		head.add_child(Opt.ink(tag, 21))
-	var lines := UiTheme.label(body, 24, Opt.IVORY)
+	var lines := UiTheme.label(Guide.keep(body), 24, Opt.IVORY)
 	lines.add_theme_constant_override("outline_size", 0)
 	lines.add_theme_constant_override("line_spacing", 6)
 	lines.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
