@@ -91,7 +91,7 @@ func _overview(summary: Dictionary, outcome: String) -> VBoxContainer:
 	lines.add_theme_constant_override("separation", 6)
 	var cause := T.t("boss.end." + outcome)
 	var phase := clampi(int(summary.get("phase", 1)), 1, 3)
-	var health := HudHeader.format_gold(ceili(maxf(0.0, float(summary.get("boss_hp", 0)))))
+	var health := HudKit.gold(ceili(maxf(0.0, float(summary.get("boss_hp", 0)))))
 	var first := _line(T.t("boss.name"), 22, GOLD)
 	var reason := _line(cause, 28, MINT if _victory else WARM)
 	var remaining := _line(T.t("boss.result.phase", [phase, health]), 21, UiTheme.TEXT_DIM)
@@ -167,7 +167,7 @@ func _show_payment() -> void:
 		_payment.text = T.t("net.implausible") if error == "implausible" else T.t("boss.result.unconfirmed")
 	elif reward > 0:
 		color = GOLD
-		_payment.text = T.t("boss.result.coins", [HudHeader.format_gold(reward)])
+		_payment.text = T.t("boss.result.coins", [HudKit.gold(reward)])
 	else:
 		_payment.text = T.t("boss.result.free" if _victory else "boss.result.none")
 	_payment.add_theme_color_override("font_color", color)

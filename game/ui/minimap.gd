@@ -1,5 +1,6 @@
-## 미니맵: 맵 전체(도로망·강·연못·숲·언덕·관문·지은 타워)를 축소해 그리고, 용사(파랑)·몬스터(빨강)·지금 보이는 화면(흰 테두리)을 겹친다.
-## 테두리는 전투 HUD 세트의 안이 뚫린 틀 그림(map_frame)이 있으면 그것, 없으면 코드로 그린 두 줄.
+## 미니맵: 전장마다 손으로 그린 작은 지도(art/ui/minimap, tools/art/gen_minimap.py) 위에 타워 · 관문 · 마물 · 용사 · 지금 보이는 화면을 겹친다.
+## 그림의 길은 실제 길과 같은 자리다 (밑그림이 실제 전장을 찍은 것). 길이 바뀌는 보스 모드의 분지와 그림이 없는 전장은 배치에서 바로 그린다.
+## 테두리는 머리줄과 같은 천 판이다 (hud_plate.gd 의 frame).
 ## 맵 배치는 setup 때 한 번 받고, 움직이는 것은 그룹("players", "monsters")에서 REFRESH_SEC 마다 읽는다.
 ## 네 겹으로 그린다 (아래에서 위로, 그리는 순서는 한 겹이던 때와 같다): 이 노드 = 바닥 지도(크기가 바뀔 때만) · _live = 타워 · 관문 · 몬스터 · 용사 · 화면 테두리(REFRESH_SEC 마다)
 ## · _top = 틀 + 경고 중인 관문 표시(표시가 바뀔 때만) · _pulse = 퍼지는 고리(경고가 있을 때만 매 프레임).
@@ -12,9 +13,12 @@ const REFRESH_SEC := 0.15
 const VIEW_HALF := Vector2(12, 16)
 const BG := Color(0.2, 0.42, 0.22, 0.85)
 const FRAME := Color(0.05, 0.04, 0.1, 0.95)
-const FRAME_LINE := Color(0.62, 0.42, 0.08)
-const FRAME_WIDTH := 5.0
-const FRAME_OUTSET := 10.0
+const PICTURES := "res://art/ui/minimap/%s.jpg"
+const BAKED := "res://art/ui/minimap/baked.json"
+const GLOW := preload("res://art/gacha/spark_dot.png")
+## 테가 지도 둘레로 나오는 폭 · 이보다 넓으면 펼친 지도
+const RIM := 6.0
+const BIG := 200.0
 const ROAD := Color(0.9, 0.78, 0.55)
 const WATER := Color(0.35, 0.65, 0.95)
 const FOREST := Color(0.1, 0.3, 0.12, 0.9)
@@ -31,7 +35,7 @@ var _layout: MapLayout
 var _half := Vector2.ONE
 var _t := 0.0
 var _cam_back := 13.0
-var _frame: StyleBox
+var _picture: Texture2D
 var _marked: Dictionary = {}
 var _hues: Dictionary[String, Color] = {}
 var _pulse := 0.0
@@ -39,7 +43,20 @@ var _live := Control.new()
 var _top := Control.new()
 var _pulse_layer := Control.new()
 var raid: RaidTimeline
+var _boss_id := ""
 var _shown_phase := 0
+
+
+## 바탕을 구워 둔 전장들 (tools/art/bake_minimaps.gd). 보스 모드의 분지는 길이 바뀌므로 그 자리에서 그린다
+static func painted_maps() -> Array[String]:
+	var out: Array[String] = GameDB.stage_ids().duplicate()
+	out.append("long_night")
+	return out
+
+
+## 구운 뒤에 전장이 바뀌었는지 알아보는 표 (배치 파일의 지문)
+static func fingerprint(id: String) -> String:
+	return FileAccess.get_file_as_string("res://data/config/maps/%s.json" % id).replace("\r", "").md5_text()
 
 
 ## cam_back: 카메라가 보는 지점보다 얼마나 남쪽(+z)에 있는지 (화면 테두리 위치 계산용)
@@ -49,7 +66,9 @@ func setup(layout: MapLayout, cam_back: float) -> void:
 	_half = MapView.extent_of(layout)
 	if layout.road_phase > 0:
 		_half = layout.half_size + Vector2(3.5, 5.0)
-	_frame = UiTheme.battle_skin("map_frame", null)
+	var path := PICTURES % layout.map_id
+	_picture = load(path) as Texture2D if layout.road_phase == 0 and ResourceLoader.exists(path) else null
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for layer: Control in [_live, _top, _pulse_layer]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,6 +92,11 @@ func tint_gate(id: String, hue: Color) -> void:
 
 func field() -> MapLayout:
 	return _layout
+
+
+## 이 마물을 크게 찍는다 (싸우고 있는 보스)
+func mark_boss(id: String) -> void:
+	_boss_id = id
 
 
 func mark_gate(id: String, enabled: bool) -> void:
@@ -115,6 +139,9 @@ func _scale() -> float:
 ## 바닥 지도: 풀밭 · 언덕 · 숲 · 강 · 연못 · 길 · 마법진 (움직이지 않는다)
 func _draw() -> void:
 	if _layout == null:
+		return
+	if _picture != null:
+		draw_texture_rect(_picture, Rect2(Vector2.ZERO, size), false)
 		return
 	var k := _scale()
 	var hollow := _layout.road_phase > 0
@@ -189,18 +216,20 @@ func _caldera(k: float) -> void:
 func _draw_live() -> void:
 	if _layout == null:
 		return
-	var k := _scale()
+	var big := size.x > BIG
 	for t: Node3D in get_tree().get_nodes_in_group("towers"):
-		_live.draw_rect(Rect2(_to_px(Vector2(t.global_position.x, t.global_position.z)) - Vector2(2.5, 2.5), Vector2(5, 5)), SITE)
+		_tower(_to_px(Vector2(t.global_position.x, t.global_position.z)), 5.5 if big else 3.6)
 	for id: String in _layout.gates:
-		if not bool(_layout.gates[id]["rift"]):
-			_live.draw_circle(_to_px(_layout.gate_position(id)), 4.0, GATE)
+		if _layout.outer(id):
+			_dot(_live, _to_px(_layout.gate_position(id)), 6.0 if big else 3.6, GATE)
 	for m: Monster in Foes.all(get_tree()):
-		_live.draw_rect(Rect2(_to_px(Vector2(m.global_position.x, m.global_position.z)) - Vector2(1.5, 1.5), Vector2(3, 3)), MONSTER)
+		var at := _to_px(Vector2(m.global_position.x, m.global_position.z))
+		var r := (3.4 if big else 2.2) * (1.9 if m.monster_id == _boss_id else 1.0)
+		_live.draw_circle(at, r + 1.2, FRAME)
+		_live.draw_circle(at, r, MONSTER)
 	if raid != null:
 		for i: int in 2:
 			var p := _to_px(raid.pads[i])
-			var big := size.x > 200
 			var tone := Color("86f4ff") if i == 0 else Color("ffdd76")
 			if i in raid.locked and raid.time < float(raid.cfg.echo_sec):
 				tone = GATE
@@ -211,9 +240,7 @@ func _draw_live() -> void:
 			if big and raid.phase == 3 and raid.time < float(raid.cfg.lock_sec):
 				_live.draw_string(ThemeDB.fallback_font, p + Vector2(-10, 6), "1" if i == raid.first else "2", HORIZONTAL_ALIGNMENT_CENTER, 20, 16, FRAME)
 	for p: Node3D in get_tree().get_nodes_in_group("players"):
-		if raid != null:
-			_live.draw_circle(_to_px(Vector2(p.global_position.x, p.global_position.z)), 5.5, FRAME)
-		_live.draw_circle(_to_px(Vector2(p.global_position.x, p.global_position.z)), 4.0, PLAYER)
+		_hero(_to_px(Vector2(p.global_position.x, p.global_position.z)), 1.5 if big else 1.0)
 	var cam := get_viewport().get_camera_3d()
 	if raid != null:
 		var boss := _to_px(Vector2(raid.cfg.boss_at[0], raid.cfg.boss_at[1]))
@@ -222,18 +249,48 @@ func _draw_live() -> void:
 		_live.draw_colored_polygon(diamond, Color("ffd973") if raid.open() else GATE)
 	elif cam != null:
 		var focus := Vector2(cam.global_position.x, cam.global_position.z - _cam_back)
-		_live.draw_rect(Rect2(_to_px(focus - VIEW_HALF), VIEW_HALF * 2.0 * k), Color.WHITE, false, 1.5)
+		_view_marks(Rect2(_to_px(focus - VIEW_HALF), VIEW_HALF * 2.0 * _scale()).intersection(Rect2(Vector2.ZERO, size).grow(-3.0)))
+
+
+## 지도 밑의 종이
+func _dot(on: Control, at: Vector2, r: float, tone: Color) -> void:
+	on.draw_circle(at, r + 1.4, FRAME, true, -1, true)
+	on.draw_circle(at, r, tone, true, -1, true)
+	on.draw_circle(at - Vector2.ONE * r * 0.28, r * 0.34, Color(1.0, 1.0, 1.0, 0.75), true, -1, true)
+
+
+## 지은 타워: 금빛 마름모
+func _tower(at: Vector2, r: float) -> void:
+	for step: Array in [[r + 1.6, FRAME], [r, SITE], [r * 0.45, Color("fffbe0")]]:
+		var d := float(step[0])
+		_live.draw_colored_polygon(PackedVector2Array([at + Vector2.UP * d, at + Vector2.RIGHT * d, at + Vector2.DOWN * d, at + Vector2.LEFT * d]), step[1])
+
+
+## 용사: 숨은 곳에서도 눈에 띄게 푸른 빛을 두른 구슬
+func _hero(at: Vector2, k: float) -> void:
+	_live.draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * 14.0 * k, Vector2.ONE * 28.0 * k), false, Color(PLAYER, 0.9))
+	_live.draw_circle(at, 5.6 * k, Color("fff3d2"), true, -1, true)
+	_dot(_live, at, 3.6 * k, Color("2f8fff"))
+
+
+## 지금 보이는 화면: 네 모서리만 (지도를 덮지 않게)
+func _view_marks(r: Rect2) -> void:
+	if not r.has_area():
+		return
+	var arm := minf(r.size.x, r.size.y) * 0.24
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+		var at := r.position + r.size * corner
+		var into := Vector2.ONE - corner * 2.0
+		var line := PackedVector2Array([at + Vector2(into.x * arm, 0.0), at, at + Vector2(0.0, into.y * arm)])
+		_live.draw_polyline(line, Color(0.05, 0.04, 0.1, 0.75), 4.0, true)
+		_live.draw_polyline(line, Color("fff3d2"), 2.0, true)
 
 
 ## 틀 + 경고 중인 관문 표시 (표시가 바뀔 때만 다시 그린다)
 func _draw_top() -> void:
 	if _layout == null:
 		return
-	if _frame != null:
-		_top.draw_style_box(_frame, Rect2(Vector2.ZERO, size).grow(FRAME_OUTSET))
-	else:
-		_top.draw_rect(Rect2(Vector2.ZERO, size).grow(FRAME_WIDTH * 0.5), FRAME, false, FRAME_WIDTH)
-		_top.draw_rect(Rect2(Vector2.ZERO, size).grow(FRAME_WIDTH), FRAME_LINE, false, 2.0)
+	HudPlate.paint(_top, "frame", Rect2(Vector2.ZERO, size).grow(RIM), 0.85)
 	var r := _mark_radius()
 	for id: String in _marked:
 		var at := _to_px(_layout.gate_position(id))

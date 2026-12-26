@@ -161,34 +161,6 @@
 	},
 	"_comment_battle": "battle_kit = 전투 HUD 전용 테두리 세트 (python tools/art/gen_ui.py generate|process --set battle → raw/battle/ → kit_battle/<이름>.png + kit_battle/kit.json). 로비 키트(kit)와 같은 돌 · 금 화풍이되 전장을 덜 가리게 테가 얇고 안쪽이 어둡다(흰 글자가 읽히게). 어디에 쓰는지는 use, 화면 배치는 docs/HUD_LAYOUT.md. margin_px 가 [0, 0] 이면 9분할 없이 통째로 그린다(둥근 기술 버튼).",
 	"battle_kit": {
-		"plate": {
-			"use": "맨 위 골드 칩 · 남은 시간 판",
-			"aspect": "landscape",
-			"size": [
-				240,
-				64
-			],
-			"margin_px": [
-				30,
-				24
-			],
-			"flatten": "x",
-			"prompt": "A wide empty HUD plate shaped like a long capsule: dark slate centre, thin carved grey stone rim with a fine worn-gold inner line and two small gold end caps on the left and right. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
-		},
-		"key": {
-			"use": "위쪽 HUD 의 따로 뜬 버튼 (일시정지)",
-			"aspect": "square",
-			"size": [
-				96,
-				96
-			],
-			"margin_px": [
-				30,
-				30
-			],
-			"flatten": "xy",
-			"prompt": "One small empty square HUD button with rounded corners: dark slate centre, thin carved grey stone rim with a fine worn-gold inner line, slightly raised like a pressable key. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
-		},
 		"card": {
 			"use": "보급 카드",
 			"aspect": "landscape",
@@ -203,20 +175,6 @@
 			"flatten": "xy",
 			"prompt": "A wide empty reward card with rounded corners: dark slate centre, thin carved light-grey stone rim with a fine worn-gold inner line and small ornate gold corner brackets at the four corners. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
 		},
-		"pill": {
-			"use": "전장 위 작은 글자 판 (다음 적 예고 · 관문 이름 · 설치 안내)",
-			"aspect": "landscape",
-			"size": [
-				200,
-				48
-			],
-			"margin_px": [
-				24,
-				20
-			],
-			"flatten": "x",
-			"prompt": "A small empty label capsule (fully rounded ends): very dark slate centre with a very thin worn-gold outline, plain and quiet. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
-		},
 		"ring": {
 			"use": "기술 버튼 (둥근 테, 9분할 없음)",
 			"aspect": "square",
@@ -230,34 +188,6 @@
 			],
 			"flatten": "",
 			"prompt": "One empty perfectly ROUND skill button: a circular carved grey stone ring with a fine worn-gold inner ring, around a dark recessed slate disc. Perfect circle, nothing outside it. The rim is THIN (about one tenth of the short side) so it hides little of the game behind it, and the inside is a DARK flat slate surface (dark blue-grey stone, almost uniform) so white text is readable on it. No moss, no towers, no shield, no wax seal, no gem in the middle of any side."
-		},
-		"map_frame": {
-			"use": "미니맵 테두리 (안쪽이 뚫린 틀)",
-			"aspect": "square",
-			"size": [
-				192,
-				192
-			],
-			"margin_px": [
-				30,
-				30
-			],
-			"flatten": "xy",
-			"prompt": "An empty square PICTURE FRAME only, with rounded corners: a thin carved grey stone frame with a fine worn-gold inner line and small gold corner studs. The INSIDE of the frame is a HOLE filled with exactly the same flat pure green (#00FF00) as the background, so only the frame itself is painted. No moss, no towers, no shield, no seal."
-		},
-		"rampart": {
-			"use": "아래 타워 설치 버튼 줄의 뒤 배경 (성벽 — 테두리가 아니라 바탕. 위쪽 성가퀴 · 양 끝 망루는 그대로 두고 벽면만 늘린다: Hud.RAMPART_*)",
-			"aspect": "landscape",
-			"size": [
-				720,
-				192
-			],
-			"margin_px": [
-				0,
-				0
-			],
-			"flatten": "",
-			"prompt": "A very wide, short CASTLE RAMPART WALL banner for the bottom edge of a fantasy game screen, seen straight from the front: one long low stretch of grey stone castle wall with square crenellated battlements (merlons) running along the whole top edge, and one small round stone turret with battlements and a tiny banner at the far left end and at the far right end. The wall face below the battlements is plain DARK blue-grey stone blocks with low contrast and no windows, doors or decorations, so that buttons placed on top of it stand out clearly. A thin worn-gold trim line runs just under the battlements. The wall is about four times wider than it is tall, perfectly straight and horizontal, and its bottom edge is cut flat. No ground, no sky, no moss, no characters."
 		},
 		"dialog": {
 			"use": "모달 창(일시정지 · 설정 · 결과 · 오류)의 판",
@@ -314,70 +244,6 @@
 			],
 			"flatten": "x",
 			"prompt": "A wide empty PRIMARY action BUTTON with rounded corners: a raised slab plated with warm shining hammered gold with a bright top highlight and a darker amber bottom lip so it looks pressable, a thin carved grey stone rim and small gold rivets only at the four corners. Clearly brighter and more important than a stone button. No moss, no towers, no shield, no wax seal, no gem and no ornament in the middle of any side (the sides must be plain and straight so the piece can be stretched)."
-		},
-		"niche": {
-			"use": "타워 설치 칸 (평소 · 꺼진 칸은 어둡게 입힘): 성벽에 판 아치형 벽감 + 아래 놋쇠 명판",
-			"kind": "ui",
-			"ref": "art/ui/raw/battle/rampart.png",
-			"aspect": "portrait",
-			"size": [
-				200,
-				268
-			],
-			"margin_px": [
-				0,
-				0
-			],
-			"flatten": "",
-			"prompt": "WHAT: one empty ARCHED WALL NICHE button for a tower-defence game's build bar; a tower figure will be drawn standing inside it by the game, and a short name and price will be written on its plaque. SHAPE: an upright rectangular stone tile, about 6 wide by 7 tall, with slightly rounded corners and a raised chunky stone border. LAYOUT in three zones from top to bottom: (1) the top three quarters is a deep ROUND-ARCHED ALCOVE: a semicircular arch of five wedge-shaped voussoir stones with a slightly larger plain keystone in the centre, straight stone jambs down both sides, and a small protruding stone sill ledge at the bottom of the alcove for a statue to stand on; the inside of the alcove is a very dark warm umber-brown shadowed recess, darkest at the top under the arch, plain and empty; (2) directly under the sill, a narrow gap of wall stone; (3) the bottom fifth is a horizontal blank NAME PLAQUE: a dark aged-bronze plate with a thin worn-gold rim and one small round rivet at its left and right end, flat and empty, spanning almost the full width. MATERIAL: exactly the same warm brown-grey hand-painted castle ashlar stone as the attached reference wall (same block size feel, same bold dark outline thickness, same painterly brush texture, same worn-gold trim colour); it must look cut from that very wall. LIGHTING: soft warm light from the upper left, a thin bright bevel on upper-left edges and a darker lower-right edge so the piece reads as raised and pressable. FORBIDDEN: no statue, no tower, no figure, no text, no numbers, no coin, no moss, no flag, no blue or slate colours, no glossy plastic."
-		},
-		"niche_lit": {
-			"use": "타워 설치 칸 (고른 칸): 같은 벽감에 횃불빛 + 금 머릿돌",
-			"kind": "edit",
-			"ref": "art/ui/raw/battle/niche.png",
-			"aspect": "portrait",
-			"size": [
-				200,
-				268
-			],
-			"margin_px": [
-				0,
-				0
-			],
-			"flatten": "",
-			"prompt": "Make this niche look SELECTED and lit, changing nothing about its shape, size, stone layout or position: the inside of the alcove now glows with warm golden torchlight (bright amber-gold at the bottom near the sill, fading to deep orange-brown at the top), the keystone at the top of the arch and the rim and rivets of the plaque become bright polished gold, a thin bright gold line runs along the inner edge of the arch and jambs, and the plaque plate itself becomes a slightly brighter warm bronze. The stone border stays the same stone. Still completely empty: no statue, no flame object, no text."
-		},
-		"gate": {
-			"use": "묶음 교체 버튼: 왼쪽 망루 몸통의 아치문",
-			"kind": "ui",
-			"ref": "art/ui/raw/battle/rampart.png",
-			"aspect": "portrait",
-			"size": [
-				148,
-				264
-			],
-			"margin_px": [
-				0,
-				0
-			],
-			"flatten": "",
-			"prompt": "WHAT: one small ARCHED CASTLE DOOR button that sits on the shaft of a round stone turret; pressing it swaps the set of towers, and the game writes two short words on the door. SHAPE: an upright narrow rectangle, about 2 wide by 3 tall, with slightly rounded corners. LAYOUT: a round-arched stone doorway of wedge-shaped voussoir stones with a plain keystone, filling the whole tile; inside it a closed door of four vertical dark oak planks, bound by two horizontal wrought-iron strap hinges with small round studs, with a small iron ring handle low on the right side; the upper two thirds of the planks are kept plain and uncluttered (dark warm brown, low contrast) so white text is readable on it. MATERIAL: exactly the same warm brown-grey hand-painted castle ashlar stone as the attached reference wall (same block size feel, same bold dark outline thickness, same painterly brush texture, same worn-gold trim colour); it must look cut from that very wall. LIGHTING: soft warm light from the upper left, a thin bright bevel on upper-left edges and a darker lower-right edge so the piece reads as raised and pressable. FORBIDDEN: no statue, no tower, no figure, no text, no numbers, no coin, no moss, no blue or slate colours, no glossy plastic."
-		},
-		"timer": {
-			"use": "맨 위 가운데 남은 시간 판 (화면의 중심 장식 — 9분할 없이 통째로)",
-			"kind": "ui",
-			"ref": "art/ui/raw/battle/plate.png",
-			"aspect": "landscape",
-			"size": [
-				416,
-				152
-			],
-			"margin_px": [
-				0,
-				0
-			],
-			"flatten": "",
-			"prompt": "WHAT: the TIMER PLAQUE at the top centre of a castle-fantasy game HUD; the game writes a big countdown like 05:00 in its middle, so it is the visual centrepiece of the top bar. SHAPE: a wide, short heraldic cartouche about 11 wide by 4 tall, perfectly symmetrical: a horizontal plate whose left and right ends taper into small pointed tips, with a shallow downward point at the bottom centre like the tip of a shield. LAYOUT: a large plain DARK blue-grey slate field fills the whole middle (uniform, low contrast, completely empty) for the digits; around it a thin carved grey stone rim with a fine worn-gold inner line; a small worn-gold three-point crown ornament sits on the top edge at the centre, rising only slightly above the rim; one small round gold stud at the left tip and one at the right tip. MATERIAL: exactly the same slate, carved grey stone and worn gold as the attached reference plate (same outline thickness, same hand-painted brush texture) so it belongs to the same HUD set. LIGHTING: soft light from the upper left, thin bright bevel on upper edges, darker lower edge. FORBIDDEN: no numbers, no text, no clock face, no hourglass, no moss, no gem, no flag, no red."
 		}
 	},
 	"_comment_wall": "성벽 구역 부품(niche · niche_lit · gate)의 지시문 틀: [무엇 · 쓰임] → [모양 · 비율 · 구획] → [재질: ref 성벽과 같은 돌] → [빛] → [상태] → [금지]. ref 로 성벽 원본을 줘서 돌 색 · 외곽선 굵기 · 붓질을 맞추고, 상태 짝(niche_lit)은 kind=edit 로 niche 원본을 고쳐 그려 모양이 한 픽셀도 어긋나지 않게 한다.",

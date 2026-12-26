@@ -10,7 +10,7 @@ const SHAPES: Array[Vector2i] = [Vector2i(2276, 1280), Vector2i(2844, 1280), Vec
 ## 논리 높이 1280 에서 누르는 칸의 가장 짧은 변 (폰을 눕혔을 때 4.4mm 이상)
 const TOUCH := 76.0
 ## 언제나 비어 있어야 하는 전장 가운데 (화면 비율)
-const HEART := Rect2(0.3, 0.2, 0.4, 0.56)
+const HEART := Rect2(0.3, 0.2, 0.4, 0.52)
 
 var _check: Callable
 var _view := SubViewport.new()
@@ -142,18 +142,18 @@ func _field() -> void:
 		var heart := Rect2(HEART.position * Vector2(shape), HEART.size * Vector2(shape))
 		var inside := _zones().filter(func(z: Dictionary) -> bool: return heart.intersects(z["rect"])).map(func(z: Dictionary) -> String: return z["id"])
 		_check.call(inside.is_empty(), name + "전장 가운데가 비어 있음 %s" % str(inside))
-		var chip := _hud.header.gold_chip.get_global_rect()
+		var chest := _hud.build_bar.chest.get_global_rect()
 		var last: Rect2 = (_hud.build_bar.basic_row.get_child(-1) as Control).get_global_rect()
-		_check.call(_hud.build_bar.tray.get_global_rect().encloses(chip) and chip.position.x > last.end.x and is_equal_approx(chip.size.y, last.size.y),
-				name + "골드가 타워 값 옆 금고 칸에 (타워 칸과 같은 높이)")
-		_check.call(absf(last.size.aspect() - 113.0 / 166.0) < 0.012, name + "타워 칸이 원래 비율 (%.3f)" % last.size.aspect())
+		var yard := _hud.build_bar.yard.get_global_rect()
+		_check.call(chest.position.x >= last.end.x - 1.0 and yard.grow(1.0).encloses(chest) and absf(yard.get_center().x - shape.x * 0.5) < shape.x * 0.02,
+				name + "건설 터가 화면 가운데에, 금화 상자는 마지막 타워 옆 같은 그림 안에")
 		_hud._on_boss_spawned("golem_boss")
 		await _view.get_tree().create_timer(0.45).timeout
 		faults = _faults(_zones())
 		var boss := _hud.header.boss_row.get_global_rect()
 		var stone := _hud.header.circle_row.get_global_rect()
-		_check.call(faults.is_empty() and is_equal_approx(boss.position.y, stone.position.y) and is_equal_approx(boss.size.x, stone.size.x),
-				name + "보스 체력이 시계 오른쪽 날개로, 다음 적은 그 아래 (안내 띠와도 안 겹침) %s" % faults)
+		_check.call(faults.is_empty() and is_equal_approx(boss.position.y, stone.position.y) and is_equal_approx(boss.size.x, stone.size.x) and absf((stone.position.x + boss.end.x) * 0.5 - shape.x * 0.5) < 1.0,
+				name + "보스 체력이 시계 오른쪽 날개로, 좌우 대칭 (약점 · 안내 띠 · 다음 적과도 안 겹침) %s" % faults)
 		_hud.header.on_boss_hp(0.0, 100.0)
 		_hud.header.tick_boss(10.0)
 		_hud.notices.banner_t = 0.0
@@ -221,14 +221,14 @@ func _touch() -> void:
 	_battle.state = Battle.State.RUNNING
 	_tap(_hud.header.pause_button.get_global_rect().get_center())
 	await _frames(3)
-	_check.call(_hud.is_modal_open() and not _hud._safe_frame.visible and not _hud.build_bar.rampart.visible, "가로: 창이 열리면 HUD 를 걷고 창만 남음")
+	_check.call(_hud.is_modal_open() and not _hud._safe_frame.visible and not _hud.build_bar.yard.is_visible_in_tree(), "가로: 창이 열리면 HUD 를 걷고 창만 남음")
 	var resume: Button = null
 	for node: Node in _hud.modal.content.find_children("*", "Button", true, false):
 		if resume == null and (node as Button).is_visible_in_tree():
 			resume = node as Button
 	_tap(resume.get_global_rect().get_center())
 	await _frames(2)
-	_check.call(not _hud.is_modal_open() and _hud._safe_frame.visible and _hud.build_bar.rampart.visible, "가로: [계속하기] 를 누르면 HUD 가 돌아옴")
+	_check.call(not _hud.is_modal_open() and _hud._safe_frame.visible and _hud.build_bar.yard.is_visible_in_tree(), "가로: [계속하기] 를 누르면 HUD 가 돌아옴")
 	var stick := _hud.hero.joystick
 	_check.call(is_equal_approx(stick.get_global_transform().get_scale().x, Frame.zoom(Vector2(SHAPES[0]))) and is_equal_approx(Frame.zoom_of(_battle), Frame.zoom(Vector2(SHAPES[0]))),
 			"가로: 조이스틱 원과 이동 입력이 같은 배율")
@@ -304,7 +304,7 @@ func _turn_open_window() -> void:
 	await _turn(SHAPES[0])
 	_check.call(_fits("일시정지", 0.6) == "" and not _hud._safe_frame.visible, "창을 연 채 세로 → 가로: 창이 화면 안에 %s" % _fits("일시정지", 0.6))
 	_hud.close_modal()
-	_check.call(_hud._safe_frame.visible and _hud.build_bar.rampart.visible, "돌린 창을 닫으면 HUD 가 돌아옴")
+	_check.call(_hud._safe_frame.visible and _hud.build_bar.yard.is_visible_in_tree(), "돌린 창을 닫으면 HUD 가 돌아옴")
 
 
 ## 결과 창의 큰 그림: 가로는 왼쪽에, 세로는 맨 위 왼쪽에. 글이나 단추와 겹치지 않는다. 가로에서 연 창을 세로로 돌리면 걷고 다시 돌리면 돌아온다
@@ -412,12 +412,16 @@ func _live() -> void:
 		_hud._on_time(8.0, 300.0)
 		await _frames(2)
 		_check.call(is_equal_approx(calm, 1.0) and _hud.header.time_label.scale.x > 1.0, "%s: 마지막 10초에만 시계가 두근거림" % name)
-		var tag := _hud.header.foe
+		var tag := _hud.header.next_tag
+		_hud._on_boss_spawned("golem_boss")
 		_hud._on_time(299.0, 300.0)
 		await _frames(2)
-		var words := _hud.header.wave_label
-		var wide := words.get_theme_font("font").get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, words.get_theme_font_size("font_size")).x
-		_check.call(tag.visible and tag.face.offset_right + wide <= words.size.x, "%s: 다음 적의 얼굴이 글과 겹치지 않음" % name)
+		var words := HudKit.text_width(tag.word)
+		var from := tag.word.position.x + (0.0 if tag.word.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT else (tag.word.size.x - words) * 0.5)
+		_check.call(tag.visible and tag.face != null and from >= tag.PAD - 3.0 + tag.FACE and from + words < tag.time.get_rect().end.x - HudKit.text_width(tag.time) and tag.size.x - tag.time.get_rect().end.x >= 8.0,
+				"%s: 다음 적 쪽지의 얼굴 · 이름 · 시간이 겹치지 않고 테에서 떨어져 있음" % name)
+		_hud.header.on_boss_hp(0.0, 100.0)
+		_hud.header.tick_boss(10.0)
 
 
 func _raid() -> void:
@@ -434,6 +438,9 @@ func _raid() -> void:
 		_check.call(faults.is_empty() and stone.end.x <= clock.position.x + 8.0 and dragon.position.x >= clock.end.x - 8.0,
 				"가로 %d×%d 레이드: 수호석 | 시계 | 용의 체력이 한 줄 %s" % [shape.x, shape.y, faults])
 		_check.call(maxf(clock.end.y, dragon.end.y) < shape.y * 0.11, "가로 %d×%d 레이드: 머리줄이 용의 얼굴 위에서 끝남 (%d)" % [shape.x, shape.y, roundi(maxf(clock.end.y, dragon.end.y))])
+		var panel := header.cue.get_global_rect()
+		_check.call(absf(panel.get_center().x - shape.x * 0.5) < 1.0 and panel.position.y > clock.end.y and panel.end.y < shape.y * 0.175,
+				"가로 %d×%d 레이드: 패턴 판이 시계 바로 아래 가운데, 용의 얼굴 위에서 끝남 (%d)" % [shape.x, shape.y, roundi(panel.end.y)])
 	await _turn(PORTRAIT)
 	var moved := _moved(before, _snapshot())
 	_check.call(moved == 0, "가로 → 세로: 레이드 HUD 가 원래 자리로 (달라진 칸 %d / %d)" % [moved, before.size()])

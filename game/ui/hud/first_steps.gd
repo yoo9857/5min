@@ -15,6 +15,9 @@ const WIDTH := 640.0
 ## 친구의 키 · 띠 위로 보이는 만큼
 const FRIEND := Vector2(118, 66)
 const FONT := 25
+## 띠의 높이는 글의 길이와 상관없이 같다 (두 줄 자리, 넘치면 글자를 줄인다)
+const TEXT := 68.0
+const PAD := 13
 const GOLD := Color("ffd873")
 const FINGER := Vector2(26, 90)
 
@@ -35,7 +38,7 @@ static func due(battle: Battle) -> bool:
 
 
 static func attach(battle: Battle) -> FirstSteps:
-	if not Legal.live() or not due(battle):
+	if not Guide.live() or not due(battle):
 		return null
 	return show_on(battle)
 
@@ -113,11 +116,11 @@ func _line() -> String:
 	return "guide.guard"
 
 
-## 안내 띠(관문 예고)가 놓이는 줄 바로 아래. 글이 길면 아래로 늘어난다
+## 안내 띠(관문 예고)가 놓이는 줄 바로 아래
 func _say() -> void:
 	var text := Guide.keep(T.t(_line()))
 	if words.text != text:
-		words.text = text
+		GuideNote.fit(words, text, Vector2(minf(WIDTH, size.x - 40.0) - PAD * 2.0, TEXT), Vector2i(FONT, 17))
 	place(words, size, _battle._hud.banner_bottom() + _tag.size.y * 0.5)
 	var lesson := "fight" if step < Step.BUILD else "build"
 	_tag.text = Guide.title(lesson)
@@ -148,7 +151,7 @@ static func stand(look: TextureRect, band: Rect2, age: float) -> void:
 ## 안내 한 줄의 띠
 static func line() -> Label:
 	var label := HudKit.label("", FONT)
-	label.add_theme_stylebox_override("normal", UiTheme.box(Color("0e1935ee"), Color("edba6d"), 2, 13, 12))
+	label.add_theme_stylebox_override("normal", UiTheme.box(Color("0e1935ee"), Color("edba6d"), 2, PAD, 12))
 	label.add_theme_color_override("font_color", Color("fff2b0"))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label

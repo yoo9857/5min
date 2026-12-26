@@ -15,7 +15,6 @@ const MEDAL := 17.0
 const STEP := 42.0
 const NAME_FONT := 19
 const CLOCK_FONT := 22
-const INK := Color(0.05, 0.05, 0.13, 0.78)
 const PALE := Color("f3eaff")
 const DANGER := Color("ff6a4d")
 ## 마지막 몇 초는 초마다 째깍인다
@@ -42,7 +41,7 @@ func _ready() -> void:
 
 ## 미니맵 바로 아래에 붙는다
 func follow(minimap: Rect2) -> void:
-	position = Vector2(minimap.position.x, minimap.end.y + 14.0)
+	position = Vector2(minimap.position.x - 5.0, minimap.end.y + 12.0)
 
 
 func _process(delta: float) -> void:
@@ -94,10 +93,7 @@ func _rift(rift: Dictionary, y: float) -> void:
 	var heat := smoothstep(0.35, 0.0, left) if open else 0.0
 	var mid := Vector2(EYE + 4.0, y + RIFT_HEIGHT * 0.5)
 	var plate := Rect2(mid.x, y + 9.0, WIDTH - mid.x, RIFT_HEIGHT - 18.0)
-	draw_colored_polygon(PackedVector2Array([plate.position, Vector2(plate.end.x - 13.0, plate.position.y), Vector2(plate.end.x, plate.position.y + plate.size.y * 0.5),
-			Vector2(plate.end.x - 13.0, plate.end.y), Vector2(plate.position.x, plate.end.y)]), INK)
-	draw_line(Vector2(mid.x, plate.position.y), Vector2(plate.end.x - 13.0, plate.position.y), Color(hue, 0.65), 1.5, true)
-	draw_line(Vector2(mid.x, plate.end.y), Vector2(plate.end.x - 13.0, plate.end.y), Color(hue, 0.65), 1.5, true)
+	HudPlate.paint(self, "navy", plate, 0.65)
 	_eye(int(world["view"]), mid, EYE)
 	draw_arc(mid, EYE + 1.5, 0.0, TAU, 48, Color(0.03, 0.03, 0.09, 0.9), 6.0, true)
 	var tone := hue.lerp(DANGER, heat)

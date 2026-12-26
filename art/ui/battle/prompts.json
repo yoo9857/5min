@@ -1,16 +1,7 @@
 {
-  "_comment": "가로 화면 전투 HUD 전용 그림. python tools/art/gen_supply.py generate | process. turret.png 은 생성이 아니라 tools/art/bake_turret.py 가 성벽 원화에서 오려 굽는다.",
+  "_comment": "전투 HUD 전용 그림. python tools/art/gen_supply.py generate | process. 천 판 · 얼굴 자리 · 건설 터는 tools/art/bake_hud.py 가 굽는다.",
   "style_ref": "art/ui/raw/battle/rampart.png",
   "pieces": {
-    "purse": {
-      "use": "설치 판 오른쪽 끝의 금고 칸 바탕 (위 = 도는 동전 자리, 아래 = 골드 숫자 자리). game/ui/hud/hud_build_bar.gd",
-      "aspect": "portrait",
-      "size": [
-        280,
-        416
-      ],
-      "prompt": "A tall narrow CASTLE TREASURY ALCOVE, about two units wide and three units tall, seen straight from the front. A thick arched frame of the same grey castle stone blocks as the reference with a worn-gold inner trim line. The upper two thirds inside the arch is an EMPTY dark blue-black vault opening with a soft warm golden glow from below (nothing floating in it: the game draws its own spinning coin there). At the foot of the opening a low heap of shiny gold coins spreads from side to side with two or three small red and blue gems. Below the heap, filling the whole bottom quarter, is one wide BLANK dark iron plaque with a worn-gold rim and small rivets, completely empty, for a number the game writes. The outer silhouette is a clean upright rounded-top rectangle, the bottom edge is flat."
-    },
     "close": {
       "use": "로비 창의 닫기 단추 (game/ui/side_skin.gd)",
       "aspect": "square",
@@ -199,6 +190,117 @@
         "crest_bronze"
       ],
       "prompt": "EXACTLY THREE round award PORTRAIT FRAMES side by side in one row of 3 equal columns, all three with the IDENTICAL shape, size and layout, seen perfectly flat from the front and perfectly symmetrical left to right, made by the same goldsmith as the reference's ornaments: hand-painted soft rounded relief, gentle highlights, thin dark brown outline, ORGANIC AND FLOWING. Absolutely no spikes, no star points, no feathers like blades, no hard triangular facets, no crystal shards, no letters, no numbers, no face. Each frame: a smooth round ring of even thickness around a PERFECTLY ROUND EMPTY HOLE about 58 percent as wide as the whole frame; the hole is filled with the same flat background green as outside. Two generous laurel branches with plump rounded leaves hug the ring from the bottom up both sides and curl softly inward at the top. At the very top centre one small oval gem in a curling leaf setting. At the bottom centre, overlapping the ring, one small BLANK rounded shield-shaped tablet with a dark smooth face, completely empty, for a number the game writes, with a short soft ribbon tail on each side. COLUMN 1: warm worn GOLD, ruby-red gem and ribbon, dark wine-red tablet face; it alone also wears a tiny soft rounded golden crown above the gem. COLUMN 2: cool polished SILVER, sky-blue gem and ribbon, dark navy tablet face, no crown. COLUMN 3: warm COPPER-BRONZE, amber gem and brown-orange ribbon, dark brown tablet face, no crown."
+    },
+    "lobby_marks_c": {
+      "use": "설정 책의 그림표 셋째 장: 배경음악 · 효과음 · 용사 목소리 · 전체 화면 · 그래픽 · 다른 창에서 조용히 (game/ui/option_skin.gd)",
+      "aspect": "landscape",
+      "grid": [
+        3,
+        2
+      ],
+      "style_ref": "art/ui/battle/raw/result_icons.png",
+      "size": 160,
+      "cells": [
+        "opt_music",
+        "opt_effects",
+        "opt_voice",
+        "opt_full",
+        "opt_paint",
+        "opt_hush"
+      ],
+      "prompt": "EXACTLY SIX small game menu icons in a neat grid of 3 equal columns and 2 equal rows, all painted by the same hand as the reference: chunky, rounded, soft-edged, hand-painted storybook look with a thick dark brown outline, warm worn gold, polished wood, cream parchment and ONE rich accent colour each, gentle highlights. Every object is plump and friendly with rounded corners. Absolutely no spikes, no crystal facets, no thin lines, no flat vector look, no chrome, no letters, no numbers, no musical notes. Each is ONE solid object that reads at 40 pixels on cream parchment, so keep silhouettes big and simple. Same visual size, each centred in its own cell with clear empty space around it, nothing touching a neighbour. ROW 1: (1) a plump honey-wood lute tilted to the right with a round dark sound hole and a short neck, sky-blue ribbon. (2) two short plump steel swords crossed with one fat rounded golden-orange spark burst where the blades meet. (3) a rounded steel knight helmet seen from the side facing right with a small red plume, and two thick curved golden sound waves coming out in front of its mouth. ROW 2: (4) a wide golden picture frame around a sky-blue screen with four thick cream arrows pushing outward to its four corners. (5) a round wooden painter's palette with four fat paint dabs (red, yellow, green, blue) and one chunky brush laid across it. (6) a plump golden hand bell asleep under a thick soft crescent moon, with a small dark blue cloth tied around the bell so it cannot ring."
+    },
+    "foe_faces": {
+      "use": "마물의 얼굴: 다음 적 쪽지 · 보스 메달 (game/ui/hud/foe_tag.gd · unit_bar.gd). 이름 = foe_<마물 id>",
+      "aspect": "landscape",
+      "grid": [
+        5,
+        2
+      ],
+      "style_ref": "art/ui/battle/raw/_foes.png",
+      "size": 192,
+      "cells": [
+        "foe_slime",
+        "foe_goblin",
+        "foe_bat",
+        "foe_orc_elite",
+        "foe_golem_boss",
+        "foe_thorn_snail",
+        "foe_axe_mantis",
+        "foe_lantern_jelly",
+        "foe_iron_pangolin",
+        "foe_rose_hydra"
+      ],
+      "prompt": "EXACTLY TEN monster PORTRAIT HEADS in a neat grid of 5 equal columns and 2 equal rows, one for each monster of the reference and in exactly the same order (left to right, top row first). Each is ONLY THE HEAD AND FACE (with horns, ears, shell edge, petals or glow that belong to the head; no body, no arms, no weapon), turned three-quarter toward the viewer, looking straight at you with a lively characterful expression: mischievous for the small ones, fierce for the big ones. Keep every monster's exact colours, markings and design from the reference so the player recognises it at once. Hand-painted storybook game art, thick dark outline, rich clean shading, a crisp bright rim light, big readable shapes that still read at 36 pixels. All heads the same visual size, filling about 80 percent of the cell, each separated by wide empty green gaps, never touching. For green monsters use a slightly yellower or deeper natural green than the pure background green, with a dark outline. TOP ROW: slime, goblin, bat, elite orc, ancient stone golem. BOTTOM ROW: thorn snail, axe mantis, lantern jellyfish, iron pangolin, rose hydra (one main flower head). No text."
+    },
+    "hud_marks": {
+      "use": "전투 머리줄 단추의 문양: 일시정지 · 전투 정보 · 전투 속도 (game/ui/hud/hud_header.gd)",
+      "aspect": "landscape",
+      "grid": [
+        3,
+        1
+      ],
+      "style_ref": "art/ui/battle/raw/result_marks.png",
+      "size": 128,
+      "cells": [
+        "hud_pause",
+        "hud_stats",
+        "hud_speed"
+      ],
+      "prompt": "EXACTLY THREE small button symbols side by side in ONE row of 3 equal columns, all the same visual size, painted by exactly the same hand as the reference's play triangle: chunky, rounded, carved from polished pale ivory-cream with soft warm shading, a thin warm-gold edge and a dark brown outline, very simple silhouettes that read at 32 pixels on a royal navy enamel button. COLUMN 1: PAUSE, two thick upright rounded bars side by side with a clear gap. COLUMN 2: BATTLE RECORD, three thick upright rounded bars standing on one common base line, low, middle and tall from left to right, with clear gaps. COLUMN 3: FASTER, two thick rounded chevron arrowheads pointing right, one behind the other. Nothing else, no button behind them, no letters, no numbers."
+    },
+    "yard": {
+      "use": "전투 아래의 건설 터: 타워 다섯 채가 서는 돌 받침 · 특별 타워로 가는 문 · 금화 상자 (tools/art/bake_hud.py 가 yard.png 로 굽고 game/ui/hud/build_yard.gd 가 자리를 안다)",
+      "aspect": "landscape",
+      "grid": [
+        1,
+        1
+      ],
+      "baked": true,
+      "cells": [
+        "yard"
+      ],
+      "style_ref": "art/ui/battle/raw/_yard_ref.png",
+      "prompt": "ONE wide, low piece of game art for the bottom of the battle screen of a premium fantasy tower-defence mobile game: the BUILDER'S TERRACE, the place where the player picks the next tower. Landscape canvas 1536x1024 on a perfectly flat uniform pure green (#00FF00) background: no shadow on the background, no gradient, no text, no letters, no numbers. The piece is centred, fills almost the full width of the canvas and is about 3.6 times as wide as it is tall. No green tint on it.\n\nThe first attached picture is the real battlefield the terrace stands in front of. The second shows the real towers that will be placed on it. Match them exactly: the same painter, the same warm light from the upper left, the same slightly raised front view, the same clean dark brown outline, the same level of detail. It must feel like a real place at the front edge of that battlefield, not like a menu, a frame or a row of buttons.\n\nIt is ONE continuous structure, built from the battlefield's own warm grey stone, honest timber and grass:\n- A low, broad stone terrace. Its flat top is worn paving with grass and tiny flowers growing between the slabs; its front is a sturdy low wall with timber beams and a few iron fittings. The upper back edge is uneven and natural, with tufts of grass, so it melts into the field behind it.\n- On the terrace stand exactly FIVE identical round stone FOUNDATIONS in one straight row, equally spaced, all the same size, all completely EMPTY. They are low flat discs, clearly the spots where towers get built. Directly below each foundation, set into the front wall, is one identical blank plaque of deep navy-blue cloth-covered board with one thin gold line, wide enough for a price.\n- LEFT END: a small stone archway with a softly glowing violet passage and a short navy banner without any emblem, clearly leading somewhere special. It is a little taller than the foundations.\n- RIGHT END, the same height and visual weight as the archway: an open wooden treasure chest on a stone step, heaped with gold coins, warm light rising from it, with one blank navy plaque of the same kind in front.\n- A few small signs of work between the foundations, kept low and quiet: a mallet, a coil of rope, a rolled plan, one small lantern.\n\nThe five foundations must stay the calm, empty centre of attention, with free space above each of them for a tall tower. Composition balanced left and right. Rich and inviting, but clean: big readable shapes, no clutter, no baroque ornament, no shiny yellow frames."
+    },
+    "crest": {
+      "use": "전투 머리 장식 한 장: 시계 · 막대 · 얼굴 자리 · 진홍 띠 · 남색 쪽지 · 단추 · 지도 테 (tools/art/bake_hud.py 가 crest_*.png · plate_*.png 로 자르고 game/ui/hud/hud_plate.gd · clock_plate.gd · unit_bar.gd 가 쓴다). 첫 참고 그림 = 자리를 정한 밑그림, 둘째 = raw/yard.png",
+      "aspect": "landscape",
+      "grid": [
+        1,
+        1
+      ],
+      "baked": true,
+      "cells": [
+        "crest"
+      ],
+      "style_ref": "art/ui/battle/raw/_crest_ref.png",
+      "prompt": "A sheet of painted game-interface frames for the TOP of a fantasy tower-defense battle screen, on a perfectly flat pure green background (#00C83C).\n\nTwo reference pictures. The FIRST is a layout diagram: keep every piece at the same position, size and silhouette, with the same empty fields. The SECOND is the hand-painted builder's terrace that stands at the bottom of the same screen: the new pieces must look painted by the same artist on the same day - the same warm storybook rendering, the same dark ink outline of the same thickness, the same navy enamel plaques with a slim gold line, the same worn bronze fittings and soft top light.\n\nPieces:\n1. TOP ROW, one single continuous header crest, perfectly mirror-symmetrical, nothing broken into separate parts: in the middle a tall clock plaque of deep navy enamel; from both of its sides a lower navy bar runs outward; each bar ends in a large round portrait socket. The bars visibly grow out of the clock plaque through small sculpted gold shoulders, and they flow into the socket rings without a seam. The left socket holds empty deep teal enamel, the right one empty deep crimson enamel, both darker toward the rim like a shallow bowl. A small faceted clear-blue gem in a gold setting sits at the top centre of the clock plaque, with one short pair of slim gold laurel leaves beside it.\n2. MIDDLE ROW left: a wide crimson enamel banner plaque, with a small gold diamond stud at the middle of its left and right ends.\n3. MIDDLE ROW right: a narrower navy plaque of the same family.\n4. BOTTOM ROW left: a square navy button plate, slightly raised, a soft highlight along its upper edge.\n5. BOTTOM ROW next: an upright rectangular frame, navy rim with the slim gold line, its window completely EMPTY and filled with the same flat green as the background.\n\nFinish: restrained and expensive, like jewellery, not like a theme-park sign. Real depth: a bevelled polished-gold rim catching light from above, a fine second line engraved just inside it, enamel with a barely visible woven texture, a gentle vertical gradient from lighter navy at the top to deeper navy at the bottom, a thin shadow where a plate sits on another. Crisp clean edges, readable at small size.\n\nAll fields are EMPTY: no text, no numbers, no icons, no symbols, no faces, no gauges. No vines, no flowers, no ropes, no chains, no skulls, no wood. The middle parts of the bars and of all plaques stay plain so they can be stretched. No shadow on the green background. Nothing touches the edges of the picture and the pieces do not touch each other."
+    },
+    "raid_cues": {
+      "use": "레이드의 패턴 판 왼쪽에 앉는 그림 (game/ui/hud/raid_cue.gd). 둘째 참고 그림 = art/ui/supply/raw/_towers.png",
+      "aspect": "landscape",
+      "grid": [
+        4,
+        3
+      ],
+      "cells": [
+        "cue_moon",
+        "cue_sun",
+        "cue_meteor",
+        "cue_rake",
+        "cue_cross",
+        "cue_nova",
+        "cue_ring",
+        "cue_cinder",
+        "cue_sweep",
+        "cue_open",
+        "cue_miss",
+        "cue_out"
+      ],
+      "style_ref": "art/ui/battle/raw/crest.png",
+      "prompt": "A sheet of TWELVE small painted emblems for the boss raid of a premium fantasy tower-defence game, on a perfectly flat uniform pure green (#00FF00) background. Landscape 1536x1024, a strict grid of 4 columns and 3 rows, one emblem centred in each cell, each about 260 pixels across, wide empty green between them. No text, no letters, no numbers, no frames, no circles or plates behind the emblems, no shadow on the background.\n\nThe first attached picture shows the metal and enamel they will sit on; the second shows how this game paints objects. Same painter: warm storybook rendering, clean dark brown outline of even thickness, big simple shapes, rich colour, soft light from the upper left. Every emblem must be recognised at 40 pixels in half a second: one bold silhouette, no small detail, no thin lines.\n\nRow 1, left to right:\n1. a glowing pale-blue crescent moon, thick and round, a faint silver sheen\n2. a radiant golden sun disc with eight short thick rays\n3. a burning meteor falling diagonally to the lower left, bright orange head, short thick flame tail\n4. three parallel claw slashes, glowing hot orange-red, slightly curved, tapered at both ends\nRow 2:\n5. two thick streams of flame crossing each other like an X\n6. a round explosion bursting outward, white-hot centre, orange star-shaped rim\n7. a closed ring of fire seen slightly from above, empty in the middle\n8. three broken crimson dragon scales flying apart like shards\nRow 3:\n9. a wide sweeping wave of dragon fire blowing sideways from left to right\n10. one single large heart-shaped dragon scale of glowing gold and turquoise, cracked with light, clearly the weak spot\n11. a round stone floor plate cracked in two, grey and dull, its light gone out\n12. a pair of leather travel boots leaping to the right with two short motion streaks\n\nNo green on any emblem.",
+      "size": 192
     }
   }
 }

@@ -84,9 +84,9 @@ func _ready() -> void:
 	add_child(root)
 	click_fx = ClickFx.attach(root)
 
-	_live = BattleLive.new(header)
+	_live = BattleLive.new(header, build_bar)
 	root.add_child(_live.edge)
-	build_bar.make_rampart(root)
+	build_bar.make_yard(root)
 	_safe_frame = Control.new()
 	_safe_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_safe_frame)
@@ -117,7 +117,7 @@ func _ready() -> void:
 	header.details_requested.connect(details_requested.emit)
 	header.pause_requested.connect(pause_requested.emit)
 	header.minimap_moved.connect(notices.place_banner)
-	header.foe.foe_changed.connect(_match_slots)
+	header.foe_changed.connect(_match_slots)
 	build_bar.build_requested.connect(build_requested.emit)
 	build_bar.build_selected.connect(build_selected.emit)
 	hero.skill_requested.connect(skill_requested.emit)
@@ -172,7 +172,6 @@ func set_raid() -> void:
 	if _raid:
 		return
 	_raid = true
-	header.fit(false, build_bar.purse)
 	header.set_raid()
 	hero.set_raid()
 	_fit_shape()
@@ -187,8 +186,9 @@ func _build_notice(message: String) -> void:
 		notices.show_banner(message)
 
 
-func raid_cue(text: String, kind := "") -> void:
-	header.raid_cue(text, kind)
+## 레이드의 패턴 판에 지금 할 일을 (raid_cue.gd). until = 회차 안에서 끝나는 시각
+func raid_cue(what: String, until: float, step := 0) -> void:
+	header.cue.tell(what, until, step)
 
 
 func raid_clock(timeline: RaidTimeline) -> void:
@@ -242,14 +242,13 @@ func _fit_root(safe: Dictionary) -> Dictionary:
 	return inner
 
 
-## 조각들을 화면 모양에 맞춘다 (자리는 조각마다 스스로 안다): 가로에서는 골드가 설치 판의 금고 칸으로 가고, 기술 칸 · 안내가 성벽을 피한다
+## 조각들을 화면 모양에 맞춘다 (자리는 조각마다 스스로 안다): 기술 칸 · 안내는 건설 터를 피한다
 func _fit_shape() -> void:
 	var wide := ScreenMode.landscape(self)
 	build_bar.fit(wide, _safe, _play_layer.size)
-	header.fit(wide, build_bar.purse)
-	var castle := build_bar.wide_area() if wide else Rect2()
-	hero.refit_skills(castle)
-	notices.fit(castle)
+	header.fit(wide)
+	hero.refit_skills(build_bar.area())
+	notices.fit(wide, build_bar.area())
 	_live.fit(wide)
 	if modal.overlay != null:
 		modal.refit()
@@ -263,7 +262,7 @@ func _clear_stage() -> void:
 		return
 	_cleared = clear
 	_safe_frame.visible = not clear
-	build_bar.rampart.visible = not clear
+	build_bar.yard.visible = not clear
 
 
 ## 매 프레임: 안내 띠 흐려짐 → 와이어프레임 → 마법진 깜빡임 → 관문 경고 → 머리 위 막대 → 기술 진행 → 보스 줄 숨김 → 카드 자동 선택.
@@ -309,9 +308,7 @@ func _on_wave_started(text: String) -> void:
 	notices.on_wave_started(text, endless, _ring_now)
 
 
-## 골드 칩 글자와 설치 칸(살 수 있는지)이 따로 듣는다
 func _on_gold(gold: int) -> void:
-	header.on_gold(gold)
 	build_bar.on_gold(gold)
 
 
@@ -341,13 +338,8 @@ func _on_boss_hp(current: float, maximum: float) -> void:
 func _on_battle_ended(victory: bool, reason: String, summary: Dictionary) -> void:
 	upgrade.cancel()
 	_safe_frame.hide()
-	build_bar.rampart.hide()
+	build_bar.yard.hide()
 	result.show(victory, reason, summary)
-
-
-## 두 망루 사이의 벽면 (전체 화면 좌표): 타워 칸이 놓이는 바탕
-func rampart_face() -> Rect2:
-	return build_bar.rampart_face()
 
 
 func set_skill(slot: int, title: String, icon: Texture2D = null) -> void:
@@ -420,7 +412,7 @@ func tell(text: String) -> void:
 
 ## 안내 띠가 놓이는 줄의 아래 끝 (조작부 층의 좌표). 부제가 있든 없든 같은 자리라 그 아래 것이 튀지 않는다
 func banner_bottom() -> float:
-	return notices.band.position.y + HudNotices.BANNER_ROW_HEIGHT + HudNotices.BANNER_SUB_HEIGHT
+	return notices.band.position.y + HudNotices.ROW + HudNotices.SUB
 
 
 func is_special_deck() -> bool:
@@ -460,7 +452,7 @@ func show_upgrade(cards: Array, auto_pick_sec: float) -> void:
 
 
 func show_pause() -> void:
-	pause.show(header.time_label.text, header.circle_pct.text, endless, _ring_now, _raid)
+	pause.show(header.time_label.text, header.circle_row.percent(), endless, _ring_now, _raid)
 
 
 func show_details(sections: Array[Dictionary]) -> void:
@@ -489,7 +481,7 @@ func is_boss_bar_shown() -> bool:
 
 
 static func format_gold(gold: int) -> String:
-	return HudHeader.format_gold(gold)
+	return HudKit.gold(gold)
 
 
 ## 화면 배치 구역 (전체 화면 좌표). 실제 컨트롤에서 읽으므로 화면과 어긋날 수 없다.
@@ -503,7 +495,7 @@ func layout_zones() -> Array[Dictionary]:
 	zones.append(HudKit.zone("safe", "안전 영역", "area", safe))
 	zones.append_array(header.zones())
 	zones.append(notices.warning_zone())
-	var field_top := header.boss_row.get_global_rect().end.y
+	var field_top := safe.position.y + header.floor_y() * _root.scale.y
 	zones.append(HudKit.zone("field", "전장 (빈 곳을 끌면 조이스틱)", "area", Rect2(safe.position.x, field_top, safe.size.x, build_bar.hint.get_global_rect().position.y - field_top)))
 	zones.append(notices.banner_zone())
 	zones.append_array(hero.zones())
@@ -526,7 +518,7 @@ func close_modal() -> void:
 	if not _safe_frame.visible:
 		_safe_frame.show()
 		if not _raid:
-			build_bar.rampart.show()
+			build_bar.yard.show()
 	modal.close()
 
 
@@ -534,7 +526,7 @@ func is_modal_open() -> bool:
 	return modal.is_open()
 
 
-## 머리줄과 가로 배치(header_wide)는 서로를 붙드는 RefCounted 라, 풀어 주지 않으면 판마다 한 벌씩 남는다 (tools/verify/leak_hunt)
+## 머리줄과 자리표(header_plan)는 서로를 붙드는 RefCounted 라, 풀어 주지 않으면 판마다 한 벌씩 남는다 (tools/verify/leak_hunt)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and header != null:
-		header.wide = null
+		header.plan = null

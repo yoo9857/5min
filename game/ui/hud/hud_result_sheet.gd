@@ -251,7 +251,7 @@ func _add_story_result(summary: Dictionary) -> void:
 		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(lines)
 		var title := Art.label(T.t("result.next",[GameDB.stage_code(next_id),T.data("stage",next_id,"name",str(next["name"]))]),22,Art.GOLD)
-		var teaser := Art.label(T.data("stage",next_id,"synopsis",str(next["synopsis"])),20,Color("c7d5e9"))
+		var teaser := Art.label(Guide.keep(T.data("stage",next_id,"synopsis",str(next["synopsis"]))),20,Color("c7d5e9"))
 		for line: Label in [title,teaser]:
 			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

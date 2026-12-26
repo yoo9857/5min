@@ -1,5 +1,5 @@
 ## 전투의 반응 (Hud 가 끼운다. 가로 · 세로 공통):
-##   적을 쓰러뜨리면 그 자리에서 금화가 골드 칸으로 날아들고, 닿을 때 금화가 튀며 빛난다 (한꺼번에 많이 쓰러져도 MOST 개까지만).
+##   적을 쓰러뜨리면 그 자리에서 금화가 건설 터의 상자로 날아들고, 닿을 때 상자가 환해진다 (한꺼번에 많이 쓰러져도 MOST 개까지만).
 ##   마지막 10초(HudHeader.LOW_TIME_SEC)는 초마다 시계가 두근거리며 붉게 달아오른다.
 ##   수호석이 위험하면(HudHeader.CIRCLE_DANGER_RATIO) 화면 가장자리가 붉게 숨 쉰다 (edge — HUD 아래, 전장 위).
 ##   보스가 나오면 보스 체력 줄이 뻗어 나오며 번쩍인다.
@@ -25,10 +25,10 @@ const EARN_SEC := 0.34
 const SHINE := Color(1.0, 0.82, 0.4, 0.75)
 const BEAT_SEC := 0.4
 const HEAT_SEC := 0.9
-const ANNOUNCE_SEC := 0.38
 
 var edge := Control.new()
 var _header: HudHeader
+var _bar: HudBuildBar
 var _wide := false
 ## { from, bend, t, wait }
 var _coins: Array[Dictionary] = []
@@ -41,8 +41,9 @@ var _earning: Tween
 var _beating: Tween
 
 
-func _init(header: HudHeader) -> void:
+func _init(header: HudHeader, bar: HudBuildBar) -> void:
 	_header = header
+	_bar = bar
 	for layer: Control in [self, edge]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -53,7 +54,6 @@ func _init(header: HudHeader) -> void:
 
 func _ready() -> void:
 	Events.monster_killed.connect(_on_killed)
-	Events.boss_spawned.connect(func(_id: String) -> void: _announce.call_deferred())
 	_header.last_second.connect(_beat)
 	_header.time_plate.draw.connect(_draw_heat)
 
@@ -68,11 +68,6 @@ func fit(wide: bool) -> void:
 
 func flying() -> int:
 	return _coins.size()
-
-
-## 금화가 날아들 곳: 골드 칸의 금화 (가로는 금고 아치 안)
-func _purse() -> Control:
-	return _header.gold_row.get_child(0) as Control
 
 
 func _on_killed(_id: String, at: Vector3, gold: int) -> void:
@@ -113,14 +108,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## 금화가 닿았다: 골드 칸의 금화가 한 번 튀고 빛난다
+## 금화가 닿았다: 상자 속 금화가 환해진다
 func _earn() -> void:
-	var coin := _purse()
-	coin.pivot_offset = coin.size * 0.5
+	_bar.yard.glint("earned", EARN_SEC * 1.6)
 	if _earning != null:
 		_earning.kill()
-	_earning = coin.create_tween().set_parallel()
-	_earning.tween_property(coin, "scale", Vector2.ONE, EARN_SEC).from(Vector2.ONE * 1.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_earning = create_tween()
 	_earning.tween_method(_glow, 1.0, 0.0, EARN_SEC)
 
 
@@ -147,21 +140,10 @@ func _draw_heat() -> void:
 		Trim._halo(plate, plate.size.x * 0.5, plate.size.y * 0.52, plate.size.x * 0.94, plate.size.y * 1.05, Color(HudHeader.CIRCLE_DANGER_COLOR, 0.75 * _heat))
 
 
-## 보스 체력 줄이 뻗어 나온다: 가로는 시계에서 오른쪽으로, 세로는 가운데에서 양옆으로. 레이드는 처음부터 떠 있다
-func _announce() -> void:
-	var row := _header.boss_row
-	if _header.is_raid() or not row.visible:
-		return
-	row.pivot_offset = Vector2(0.0 if _wide else row.size.x * 0.5, row.size.y * 0.5)
-	var tween := row.create_tween().set_parallel()
-	tween.tween_property(row, "scale", Vector2.ONE, ANNOUNCE_SEC).from(Vector2(0.25, 1.0)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(row, "modulate", Color.WHITE, ANNOUNCE_SEC * 1.8).from(Color(1.9, 1.6, 1.7))
-
-
 func _draw() -> void:
 	if _coins.is_empty() and _shine <= 0.0:
 		return
-	var goal := Frame.local(self, _purse().get_global_rect().get_center())
+	var goal := Frame.local(self, _bar.chest_heart())
 	var size_px := PX.x if _wide else PX.y
 	if _shine > 0.0:
 		var wide := size_px * (2.6 + 1.2 * (1.0 - _shine))

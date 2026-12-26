@@ -8,6 +8,9 @@ const LateArt := preload("res://game/ui/late_art.gd")
 const FRESH_SEC := 6.0
 const PICTURE := Vector2(236, 108)
 const WIDTH := 648.0
+## 띠의 크기는 글의 길이와 상관없이 같다: 글은 늘 이 높이 안에서 글자를 줄인다
+const TEXT := 96.0
+const TEXT_PX := Vector2i(24, 16)
 const PAD := 12
 ## 타워 고르기를 말하기 전에 지어 봤어야 할 수
 const BUILT := 2
@@ -181,8 +184,7 @@ func _open(id: String) -> void:
 	told += int(Guide.number(id) == 0)
 	Guide.learn(id)
 	_tag.text = Guide.title(id) if Guide.number(id) > 0 else T.t("guide.tip")
-	words.size.x = minf(WIDTH, size.x - 40.0) - PICTURE.x - PAD * 4.0
-	words.text = Guide.keep(T.t("guide.tip." + id))
+	GuideNote.fit(words, Guide.keep(T.t("guide.tip." + id)), Vector2(minf(WIDTH, size.x - 40.0) - PICTURE.x - PAD * 2.0 - 14.0, TEXT), TEXT_PX)
 	_scene.play(id)
 	_band.modulate.a = 0.0
 	_band.show()

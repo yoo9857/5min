@@ -63,7 +63,7 @@ func _draw() -> void:
 		var color: Color = GROUP_COLORS.get(str(z["group"]), Color.WHITE)
 		if str(z["group"]) == "area":
 			_dashed(rect, Color(color, 0.7))
-			if z["id"] in ["safe", "rampart", "tray"]:
+			if z["id"] in ["safe", "yard", "tray"]:
 				dock_labels.append("%s  %d×%d" % [z["name"], roundi(rect.size.x), roundi(rect.size.y)])
 				continue
 			var at := rect.position + Vector2(TEXT_PAD, rect.size.y - TEXT_PAD)

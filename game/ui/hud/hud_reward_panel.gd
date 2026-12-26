@@ -140,7 +140,7 @@ func _row(title: String, amount: int, total: bool) -> Dictionary:
 
 
 static func _amount_text(value: int, total: bool) -> String:
-	return ("%s G" if total else "+%s") % HudHeader.format_gold(value)
+	return ("%s G" if total else "+%s") % HudKit.gold(value)
 
 
 func _count(value: float, row: Dictionary) -> void:
@@ -258,7 +258,7 @@ func _refresh_ad() -> void:
 	var vip := vip_free()
 	_ad_title.text = T.t("ad.vip", [mult]) if vip else (T.t("ad.jackpot", [mult]) if jackpot else T.t("ad.double", [mult]))
 	_fit(_ad_title, BUTTON_TITLE_FONTS, _width - BUTTON_TEXT_LEFT - BUTTON_TEXT_RIGHT)
-	_ad_sub.text = T.t("ad.bonus", [HudHeader.format_gold(AdRewardRules.bonus(int(_offer["base"]), mult))])
+	_ad_sub.text = T.t("ad.bonus", [HudKit.gold(AdRewardRules.bonus(int(_offer["base"]), mult))])
 	_style_button(jackpot)
 	var parts: Array[String] = [T.t("ad.vip_note") if vip else T.t("ad.note")]
 	if bool(GameDB.bal("ad_reward.show_odds", true)):

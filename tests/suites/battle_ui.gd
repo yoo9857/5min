@@ -25,7 +25,7 @@ func test_pause_and_hud() -> void:
 	battle._start_battle("swordsman")
 	var hud: Hud = battle._hud
 	hud.header.pause_button.pressed.emit()
-	check(battle.state == battle.State.PAUSED and get_tree().paused and hud.is_modal_open(), "일시정지: 골드 칩 옆 버튼 → 상태 PAUSED + 멈춤 + 메뉴")
+	check(battle.state == battle.State.PAUSED and get_tree().paused and hud.is_modal_open(), "일시정지: 머리줄 단추 → 상태 PAUSED + 멈춤 + 메뉴")
 	battle.pause()
 	check(battle.state == battle.State.PAUSED, "일시정지: 두 번 눌러도 그대로")
 	await get_tree().process_frame
@@ -34,13 +34,13 @@ func test_pause_and_hud() -> void:
 	for i: int in menu.size():
 		for j: int in range(i + 1, menu.size()):
 			menu_clash = menu_clash or (menu[i]["rect"] as Rect2).grow(-0.5).intersects(menu[j]["rect"])
-	check(menu.size() == 6 and not menu_clash, "일시정지 창: 누르는 것 6개(계속 · 다시 · 로비 · 소리 슬라이더 · 진동 · 스킬 타이머 스위치)가 겹치지 않음 (%d개)" % menu.size())
+	check(menu.size() == 8 and not menu_clash, "일시정지 창: 누르는 것 8개(계속 · 다시 · 로비 · 소리 슬라이더 · 배경음악 · 효과음 · 진동 · 스킬 타이머 스위치)가 겹치지 않음 (%d개)" % menu.size())
 	var vib_before := bool(Profile.setting("vibration"))
 	var switches := menu.filter(func(z: Dictionary) -> bool: return str(z["name"]) == "스위치")
 	var toggle := ToggleSwitch.create(vib_before)
 	toggle.toggled.connect(func(on: bool) -> void: Profile.set_setting("vibration", on))
 	toggle.set_on(not vib_before)
-	check(switches.size() == 2 and bool(Profile.setting("vibration")) == (not vib_before), "설정 스위치: 누르면 값이 뒤집혀 저장됨")
+	check(switches.size() == 4 and bool(Profile.setting("vibration")) == (not vib_before), "설정 스위치: 누르면 값이 뒤집혀 저장됨")
 	toggle.set_on(vib_before)
 	toggle.free()
 	battle.resume()
@@ -104,7 +104,7 @@ func test_pause_and_hud() -> void:
 	(hud.build_bar.buttons["arrow"] as Button).pressed.emit()
 	hud.build_bar.swap_button.pressed.emit()
 	check(hud.is_special_deck() and hud.build_bar.hero_row.visible and not hud.build_bar.basic_row.visible and hud.selected_tower() == ""
-			and hud.build_bar.swap_button.text == "일반\n타워", "설치 판: 교체 버튼 → 특별 타워 묶음으로 (고르던 타워는 풀림, 버튼은 돌아갈 쪽 이름)")
+			and hud.build_bar.swap_button.title.text == "일반\n타워", "설치 판: 교체 버튼 → 특별 타워 묶음으로 (고르던 타워는 풀림, 버튼은 돌아갈 쪽 이름)")
 	battle._update_build_preview()
 	check(not hud.has_affordable_tower() and not battle._ghost.visible and not hud.build_bar.hint.visible,
 			"설치 판: 일반 타워 값만 있을 때 특별 묶음으로 바꾸면 표시와 사유를 숨김")
@@ -167,8 +167,8 @@ func test_pause_and_hud() -> void:
 	var above_tray := true
 	for r: Rect2 in fan:
 		above_tray = above_tray and not r.intersects(tray) and not r.intersects(hud.build_bar.hint.get_global_rect())
-	check(tray.end.y <= view.end.y and tray.size.x > view.size.x * 0.9 and above_tray,
-			"HUD: 타워 설치 판은 화면 아래에 늘 있고 기술 칸은 모두 그 위")
+	check(tray.end.y <= view.end.y and absf(tray.get_center().x - view.get_center().x) < 1.0 and tray.size.x >= minf(view.size.x, 800.0) and above_tray,
+			"HUD: 건설 터는 화면 아래 가운데에 늘 있고 기술 칸은 모두 그 위 (판 %s, 화면 %s, 안내 %s, 칸 %s)" % [tray, view, hud.build_bar.hint.get_global_rect(), fan])
 	var asked: Array[int] = []
 	hud.skill_requested.connect(func(slot: int) -> void: asked.append(slot))
 	hud.hero.skill_buttons[1].pressed_slot.emit(1)
@@ -192,19 +192,19 @@ func test_pause_and_hud() -> void:
 	hud.hero.update_skill_runs(2.5)
 	hud.hero.update_skill_runs(0.1)
 	check(not hud.is_skill_busy(0), "기술 시전: 쿨타임이 끝나면 다시 쓸 수 있음")
-	check(hud.header.minimap.get_global_rect().position.y < hud.header.circle_bar.get_global_rect().position.y
-			and hud.header.minimap.get_global_rect().position.x < 40.0 and not hud.header.minimap.get_global_rect().intersects(hud.header.circle_pct.get_global_rect()),
-			"HUD: 미니맵은 왼쪽 위 모서리 (마법진 막대와 겹치지 않음)")
+	var guard := hud.header.circle_row.get_global_rect()
+	var map := hud.header.minimap.get_global_rect()
+	check(map.position.x < 40.0 and map.position.y > guard.end.y and not map.intersects(hud.header.next_row.get_global_rect()),
+			"HUD: 미니맵은 왼쪽 위, 수호석 줄 바로 아래 (체력을 가리지 않음)")
 	var small := hud.header.minimap.size.x
 	hud.toggle_minimap()
 	var big := hud.header.minimap.get_global_rect()
 	check(hud.is_minimap_big() and hud.header.minimap.size.x > small * 2.0, "HUD: 미니맵을 누르면 크게")
-	check(not big.intersects(hud.header.circle_pct.get_global_rect()) and not big.intersects(hud.header.circle_bar.get_global_rect())
-			and not big.intersects(hud.header.wave_label.get_global_rect()) and not big.intersects(hud.header.time_label.get_global_rect()),
-			"HUD: 펼친 미니맵은 머리줄 아래로 내려와 시간 · 마법진 체력 · 다음 적 예고를 가리지 않음")
+	check(not big.intersects(guard) and not big.intersects(hud.header.next_row.get_global_rect()) and not big.intersects(hud.header.time_plate.get_global_rect()),
+			"HUD: 펼친 미니맵은 머리줄 아래로 내려와 시간 · 수호석 체력 · 다음 적 예고를 가리지 않음")
 	hud.toggle_minimap()
 	Events.gold_changed.emit(37)
-	check(hud.header.gold_label.text == "37", "HUD: 골드 칩은 숫자만 (동전 아이콘 옆)")
+	check(hud.build_bar.gold_label.text == "37", "HUD: 금화 상자의 명판에 지금 골드")
 	var info: Array[Dictionary] = battle.details()
 	var crit_card: Dictionary = {}
 	for c: Dictionary in GameDB.upgrades:
@@ -423,50 +423,55 @@ func test_pause_and_hud() -> void:
 	check(Hud.format_gold(0) == "0" and Hud.format_gold(1234) == "1,234" and Hud.format_gold(99999) == "99,999" and Hud.format_gold(999998) == "99.9만"
 			and Hud.format_gold(12345678) == "1234만" and Hud.format_gold(2000000000) == "20.0억",
 			"골드 표기: 10만 미만은 쉼표, 그 위는 만 · 억으로 줄임 (999,998 → %s)" % Hud.format_gold(999998))
-	var chip_before: float = hud.header.gold_chip.get_global_rect().size.x
+	var locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("en")
+	check(Hud.format_gold(99999) == "99,999" and Hud.format_gold(999998) == "999K" and Hud.format_gold(12345678) == "12.3M", "골드 표기: 영어는 K · M (12,345,678 → %s)" % Hud.format_gold(12345678))
+	TranslationServer.set_locale(locale)
+	var chest_before: Rect2 = hud.build_bar.chest.get_global_rect()
 	var gold_fits := true
-	for amount: int in [99999, 999998, 12345678, 2000000000]:
+	for amount: int in [0, 99999, 999998, 12345678, 2000000000]:
 		Events.gold_changed.emit(amount)
 		await get_tree().process_frame
-		var chip: Rect2 = hud.header.gold_chip.get_global_rect()
-		gold_fits = gold_fits and is_equal_approx(chip.size.x, chip_before) and not chip.intersects(hud.header.time_plate.get_global_rect()) and chip.end.x <= screen.end.x
+		gold_fits = gold_fits and hud.build_bar.chest.get_global_rect() == chest_before and HudKit.text_width(hud.build_bar.gold_label) <= HudBuildBar.Yard.PLAQUE.x * hud.build_bar._k * 0.86
 	Events.gold_changed.emit(0)
-	check(gold_fits and hud.header.gold_chip.get_global_rect().position.x > hud.header.time_plate.get_global_rect().end.x, "골드 칩: 오른쪽 위에 있고, 20억이 들어와도 폭이 그대로 (시간 판을 밀지 않음)")
+	check(gold_fits, "금화 상자: 20억이 들어와도 상자는 그대로, 글자는 명판 테에 닿지 않음")
 	Events.circle_hp_changed.emit(640.0, 1000.0)
 	var calm: Color = hud.header.circle_bar.color
 	Events.circle_hp_changed.emit(400.0, 1000.0)
 	var warn: Color = hud.header.circle_bar.color
 	Events.circle_hp_changed.emit(200.0, 1000.0)
 	check(calm == HudHeader.CIRCLE_COLOR and warn == HudHeader.CIRCLE_WARN_COLOR and hud.header.circle_bar.color == HudHeader.CIRCLE_DANGER_COLOR
-			and hud.header.circle_text.text == "200 / 1000" and hud.header.circle_pct.text == "20%", "마법진 체력: 막대 안에 남은 양 / 전체, 절반 이하 노랑 · 4분의 1 이하 빨강")
-	Events.boss_spawned.emit("golem")
+			and hud.header.circle_row.amount.text == "200" and hud.header.circle_row.limit.text == " / 1,000" and hud.header.circle_row.percent() == "20%", "수호석 체력: 막대 위에 남은 양 / 전체, 절반 이하 노랑 · 4분의 1 이하 빨강")
+	Events.boss_spawned.emit("golem_boss")
+	Events.time_changed.emit(268.0, 300.0)
 	await get_tree().process_frame
 	## 보스 체력 줄이 다 뻗어 나온 뒤에 잰다 (battle_live.gd)
 	await get_tree().create_timer(0.5, true, false, true).timeout
 	var axis: float = get_viewport().get_visible_rect().get_center().x
-	var plate_rect: Rect2 = hud.header.time_plate.get_global_rect()
-	var strip_rect: Rect2 = hud.header.circle_row.get_global_rect()
-	var boss_rect: Rect2 = hud.header.boss_row.get_global_rect()
-	var chip_rect: Rect2 = hud.header.gold_chip.get_global_rect()
-	check(absf(plate_rect.get_center().x - axis) < 1.0 and absf(strip_rect.get_center().x - axis) < 1.0
-			and absf(hud.header.wave_label.get_global_rect().get_center().x - axis) < 1.0 and absf(boss_rect.get_center().x - axis) < 1.0,
-			"머리줄: 시간 판 · 마법진 막대 · 다음 적 · 보스 막대가 모두 화면 가운데 축에 맞음")
-	check(is_equal_approx(strip_rect.position.x, boss_rect.position.x) and is_equal_approx(strip_rect.size.x, boss_rect.size.x)
-			and is_equal_approx(chip_rect.position.x, hud.header.details_button.get_global_rect().position.x)
-			and is_equal_approx(chip_rect.end.x, hud.header.pause_button.get_global_rect().end.x)
-			and is_equal_approx(chip_rect.position.y, strip_rect.position.y) and is_equal_approx(chip_rect.size.y, strip_rect.size.y)
-			and strip_rect.position.x > hud.header.minimap.get_global_rect().end.x and strip_rect.end.x < chip_rect.position.x,
-			"머리줄: 마법진 · 보스 막대는 좌우 끝이 같고, 골드 칩은 버튼 두 개와 좌우 끝 · 마법진 줄과 높이가 같음")
-	check(hud.header.boss_bar.get_global_rect().encloses(hud.header.boss_name.get_global_rect()) and strip_rect.encloses(hud.header.circle_pct.get_global_rect()),
-			"머리줄: 보스 이름은 막대 안, 마법진 %는 틀 안 (떠 있는 글자 없음)")
+	var clock: Rect2 = hud.header.time_plate.get_global_rect()
+	var ours: Rect2 = hud.header.circle_row.get_global_rect()
+	var theirs: Rect2 = hud.header.boss_row.get_global_rect()
+	var weak: Rect2 = hud.header.weak_tag.get_global_rect()
+	var next: Rect2 = hud.header.next_tag.get_global_rect()
+	check(absf(clock.get_center().x - axis) < 1.0 and absf((axis - ours.position.x) - (theirs.end.x - axis)) < 1.0 and is_equal_approx(ours.position.y, theirs.position.y) and ours.size.is_equal_approx(theirs.size),
+			"머리줄: 시계는 화면 가운데, 수호석과 보스는 시계를 축으로 좌우가 똑같음")
+	check(hud.header.weak_tag.is_visible_in_tree() and hud.header.next_tag.is_visible_in_tree() and weak.size.is_equal_approx(next.size) and is_equal_approx(weak.position.y, next.position.y)
+			and absf((axis - weak.end.x) - (next.position.x - axis)) < 1.0 and weak.end.x < axis,
+			"머리줄 둘째 줄: 보스 약점은 왼쪽 · 다음 적은 오른쪽, 폭 · 높이 · 가운데까지의 거리가 같음 (%s %s)" % [weak, next])
+	check(_airy(hud.header.circle_row) and _airy(hud.header.boss_row), "머리줄: 이름과 숫자가 판의 테에 닿지 않고 서로 떨어져 있음")
 	hud.header.boss_row.visible = false
-	var face := hud.rampart_face()
 	var slots := zones.filter(func(z: Dictionary) -> bool: return str(z["id"]).begins_with("slot_"))
-	var on_face := slots.all(func(z: Dictionary) -> bool: return face.grow(0.5).encloses(z["rect"]))
-	var swap_rect := hud.build_bar.swap_button.get_global_rect()
-	check(slots.size() == 5 and on_face and swap_rect.end.x <= face.position.x and swap_rect.position.x >= 0.0
-			and hud.build_bar.rampart.get_global_rect().grow(0.5).encloses(hud.build_bar.tray.get_global_rect()),
-			"버튼 줄: 타워 5칸과 왼쪽 묶음 교체가 겹치지 않고 버튼 줄 전체가 받침 안에 들어감")
+	var yard := hud.build_bar.yard.get_global_rect()
+	var step := (slots[1]["rect"] as Rect2).position.x - (slots[0]["rect"] as Rect2).position.x
+	var even := true
+	for i: int in slots.size():
+		var slot_rect: Rect2 = slots[i]["rect"]
+		even = even and slot_rect.position.x >= yard.position.x and slot_rect.end.x <= yard.end.x and slot_rect.end.y <= yard.end.y and slot_rect.size.is_equal_approx((slots[0]["rect"] as Rect2).size)
+		even = even and (i == 0 or absf(slot_rect.position.x - (slots[i - 1]["rect"] as Rect2).position.x - step) < 3.0)
+	check(slots.size() == 5 and even and hud.build_bar.swap_button.get_global_rect().end.x <= (slots[0]["rect"] as Rect2).position.x + 0.5
+			and hud.build_bar.chest.get_global_rect().position.x >= (slots[4]["rect"] as Rect2).end.x - 0.5,
+			"건설 터: 문 | 타워 5채 | 금화 상자가 한 그림 위에 고른 간격으로 놓이고 겹치지 않음")
+	check(_plaques_airy(hud), "건설 터: 명판의 글자가 테에 닿지 않고 (양옆 8% 이상), 이름과 값의 줄이 모든 명판에서 같음")
 	var top_before: float = hud.header.time_plate.get_global_rect().position.y
 	var tray_before: float = hud.build_bar.tray.get_global_rect().end.y
 	hud.apply_safe_margins({ "top": 90.0, "bottom": 40.0, "left": 0.0, "right": 0.0 })
@@ -479,12 +484,50 @@ func test_pause_and_hud() -> void:
 	check(hud._wireframe.visible and hud._wireframe.mode == HudWireframe.Mode.OVERLAY, "와이어프레임: 한 번 돌리면 게임 위에 겹쳐 보기")
 	hud.set_wireframe(HudWireframe.Mode.OFF)
 	var area := hud.warning_area()
-	check(area.position.y >= hud.header.bottom and area.end.y < hud.notices.warn_layer.get_rect().end.y - HudBuildBar.BUILD_BAR_HEIGHT,
+	check(area.position.y >= hud.header.bottom and area.end.y < hud.build_bar.tray.get_global_rect().position.y,
 			"HUD: 관문 경고는 위 HUD·아래 버튼 자리를 피함")
 	_check_gate_markers(battle)
 	get_tree().paused = false
 	battle.queue_free()
 	await get_tree().process_frame
+
+
+## 날개의 이름 · 숫자가 판 안에 여백을 두고 들어가고 서로 겹치지 않는가
+func _airy(row: HudHeader.UnitBar) -> bool:
+	var plate := Rect2(row.global_position, row.size)
+	var spots: Array[Rect2] = []
+	for line: Label in [row.title, row.amount, row.limit]:
+		if not line.is_visible_in_tree() or line.text.is_empty():
+			continue
+		var wide := HudKit.text_width(line)
+		var left := line.global_position.x
+		if line.horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+			left += line.size.x - wide
+		elif line.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+			left += (line.size.x - wide) * 0.5
+		spots.append(Rect2(left, plate.position.y, wide, 1.0))
+	for i: int in spots.size():
+		if spots[i].position.x < plate.position.x + 6.0 or spots[i].end.x > plate.end.x - 6.0:
+			return false
+		for j: int in i:
+			if spots[i].grow(-1.0).intersects(spots[j]):
+				return false
+	return not spots.is_empty()
+
+
+func _plaques_airy(hud: Hud) -> bool:
+	var bar := hud.build_bar
+	var most := HudBuildBar.Yard.PLAQUE.x * bar._k * 0.84
+	var tops := {}
+	var values := {}
+	for id: String in bar.row_ids():
+		var card := bar.buttons[id] as HudBuildBar.SLOT
+		var medal := (card._medal.size.x + 4.0) if card._medal.visible else 0.0
+		if HudKit.text_width(card.title) + medal > most or HudKit.text_width(card.price) + card._coin_px() > most:
+			return false
+		tops[roundi(card.title.get_global_rect().get_center().y)] = true
+		values[roundi(card.price.get_global_rect().get_center().y)] = true
+	return tops.size() == 1 and values.size() == 1
 
 
 func _check_gate_markers(battle: Battle) -> void:
@@ -539,20 +582,20 @@ func test_vip_speed_key() -> void:
 	var header := battle._hud.header
 	var fast := float(GameDB.bal("shop.battle_speed", 2.0))
 	var key := header.speed_button
-	check(key != null and key.visible and key.get_index() == 0 and is_equal_approx(Engine.time_scale, fast) and header._speed_label.text == "×%d" % roundi(fast),
-			"전투 속도 단추: VIP 면 전투 정보 왼쪽에 생기고, 설정대로 ×%d 로 시작" % roundi(fast))
+	check(key != null and key.visible and header.keys().back() == key and is_equal_approx(Engine.time_scale, fast) and header._speed_label.text == "×%d" % roundi(fast),
+			"전투 속도 단추: VIP 면 전투 정보 옆에 생기고, 설정대로 ×%d 로 시작" % roundi(fast))
 	if key == null:
 		battle.free()
 		return
 	var rect := key.get_global_rect()
-	check(not rect.intersects(header.time_plate.get_global_rect()) and rect.end.x <= header.details_button.get_global_rect().position.x + 0.5
-			and is_equal_approx(rect.size.y, header.pause_button.get_global_rect().size.y),
-			"전투 속도 단추: 시간 판과 겹치지 않고 다른 단추와 같은 크기로 나란히 (%s)" % str(rect))
+	check(not rect.intersects(header.time_plate.get_global_rect()) and is_equal_approx(rect.position.x, header.details_button.get_global_rect().position.x)
+			and rect.position.y >= header.details_button.get_global_rect().end.y and is_equal_approx(rect.size.y, header.pause_button.get_global_rect().size.y),
+			"전투 속도 단추: 시간 판과 겹치지 않고 다른 단추와 같은 크기로 한 줄에 (%s)" % str(rect))
 	key.pressed.emit()
 	check(is_equal_approx(Engine.time_scale, 1.0) and not bool(Profile.setting("battle_speed_x2")) and header._speed_label.text == "×1"
-			and header._speed_icon.tint == UiTheme.TEXT, "전투 속도 단추: 누르면 ×1 · 설정에도 남음 (다음 전투 · 설정 창이 같은 값)")
+			and header._speed_icon.modulate == Color.WHITE, "전투 속도 단추: 누르면 ×1 · 설정에도 남음 (다음 전투 · 설정 창이 같은 값)")
 	key.pressed.emit()
-	check(is_equal_approx(Engine.time_scale, fast) and bool(Profile.setting("battle_speed_x2")) and header._speed_icon.tint == HudKit.GOLD_COLOR
+	check(is_equal_approx(Engine.time_scale, fast) and bool(Profile.setting("battle_speed_x2")) and header._speed_icon.modulate == HudHeader.SPEED_ON
 			and key.accessibility_name == T.t("battle.speed_name", [roundi(fast)]), "전투 속도 단추: 다시 누르면 ×%d · 금빛" % roundi(fast))
 	check(header.zones().any(func(z: Dictionary) -> bool: return str(z["name"]) == "전투 속도"), "전투 속도 단추: 머리줄 배치 구역에 들어감 (겹침 검사 대상)")
 	battle.speed_cap = 1.0
@@ -572,12 +615,59 @@ func test_vip_speed_key() -> void:
 	var raid_key := raid_header.speed_button
 	var plate := raid_header.time_plate.get_global_rect()
 	check(raid_key != null and raid_key.visible and plate.size.x >= 120.0 and not plate.intersects(raid_key.get_global_rect())
-			and not plate.intersects(raid_header.gold_chip.get_global_rect()),
-			"전투 속도 단추: 레이드 머리줄에서도 시간 판이 골드 칩 · 속도 단추 사이에 겹치지 않고 들어감 (판 %s)" % str(plate))
+			and not raid_header.boss_row.get_global_rect().intersects(raid_key.get_global_rect()),
+			"전투 속도 단추: 레이드 머리줄에서도 시계 · 용의 체력과 겹치지 않음 (판 %s)" % str(plate))
 	raid_battle.free()
 	if not had:
 		perks.erase("speed_x2")
 	Profile.set_setting("battle_speed_x2", setting_before)
+
+
+## 레이드의 패턴 판: 모든 패턴에 그림 · 이름 · 할 일이 있고, 네 언어에서 글이 판 안에 여백을 두고 들며, 초와 시각은 판정과 같다
+func test_raid_cue_panel() -> void:
+	var battle: Battle = (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
+	battle.enter({ "class_id": "swordsman", "mode": "boss" })
+	add_child(battle)
+	await get_tree().process_frame
+	battle.set_process(false)
+	battle.set_physics_process(false)
+	var header := battle._hud.header
+	var cue := header.cue
+	var line := RaidTimeline.new(GameDB.bal("boss", {}), float(GameDB.bal("boss.duration_sec", 600)))
+	var kinds: Array[String] = []
+	for level: Array in GameDB.bal("boss.salvo.rounds", []):
+		for row: Array in level:
+			if not kinds.has(str(row[0])):
+				kinds.append(str(row[0]))
+	check(not kinds.is_empty() and kinds.all(func(id: String) -> bool: return cue.LOOKS.has(id)), "패턴 판: 표에 있는 추가 공격(%s)마다 그림과 말이 있음" % ", ".join(kinds))
+	var locale := TranslationServer.get_locale()
+	for lang: String in GameDB.locales():
+		TranslationServer.set_locale(lang)
+		var bad := PackedStringArray()
+		for id: String in cue.LOOKS:
+			line.time = 1.0
+			header.raid_clock(line)
+			cue.id = ""
+			cue.tell(id, 9.2)
+			line.time = 5.5
+			header.raid_clock(line)
+			var room := cue.size.x - cue._ring() * 4.0 - 8.0
+			if cue.title.text.begins_with("boss.cue") or cue.act.text.begins_with("boss.cue") or cue.title.text.is_empty() or cue.act.text.is_empty():
+				bad.append(id + " 글 없음")
+			if HudKit.text_width(cue.act) > room or HudKit.text_width(cue.title) > room or cue.act.get_theme_font_size("font_size") < 17:
+				bad.append("%s %d" % [id, cue.act.get_theme_font_size("font_size")])
+			if cue.count.text != "4":
+				bad.append("%s %s초" % [id, cue.count.text])
+		check(bad.is_empty(), "패턴 판 %s: 패턴 %d가지의 글이 줄지 않고 들고 남은 초가 맞음 %s" % [lang, cue.LOOKS.size(), ", ".join(bad)])
+	TranslationServer.set_locale(locale)
+	line.time = 5.5
+	cue.tell("moon", 12.0, 2)
+	check(cue.title.text == T.t("boss.cue.step", [2]), "패턴 판: 두 발판을 밟는 단계에서는 몇 번째인지 알림")
+	var panel := cue.get_global_rect()
+	var axis := get_viewport().get_visible_rect().get_center().x
+	check(absf(panel.get_center().x - axis) < 1.0 and panel.position.y >= header.time_plate.get_global_rect().end.y and (header.minimap == null or not panel.intersects(header.minimap.get_global_rect()))
+			and header.keys().all(func(key: Button) -> bool: return not panel.intersects(key.get_global_rect())), "패턴 판: 시계 바로 아래 가운데, 미니맵 · 단추와 겹치지 않음")
+	battle.free()
 
 
 func test_skill_button_input() -> void:

@@ -75,13 +75,3 @@ func restore() -> void:
 		for i: int in PLACE.size():
 			ctrl.set(PLACE[i], at[i])
 	_tall.clear()
-
-
-## 부모의 왼쪽 위에서 잰 네모에 놓는다
-func put(ctrl: Control, area: Rect2) -> void:
-	keep(ctrl)
-	ctrl.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	ctrl.offset_left = area.position.x
-	ctrl.offset_top = area.position.y
-	ctrl.offset_right = area.end.x
-	ctrl.offset_bottom = area.end.y

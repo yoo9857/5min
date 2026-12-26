@@ -10,17 +10,17 @@ signal skill_requested(slot: int)
 ## 시전이 끝나 기술이 발동하는 순간
 signal skill_fired(slot: int)
 
-const HEAD_BAR_SIZE := Vector2(104, 16)
+const HEAD_BAR_SIZE := Vector2(92, 13)
 const RAID_BAR_SIZE := Vector2(78, 12)
 const RAID_FOOT_GAP := 10.0
 const RAID_SWITCH_MARGIN := 26.0
-const HP_COLOR := Color(0.95, 0.3, 0.35)
+const HP_COLOR := Color("33cdbb")
 ## 기술 칸: 모서리 큰 칸 지름 · 호 위 작은 칸 지름 · 큰 칸 중심에서 작은 칸 중심까지 · 칸 수(큰 칸 뺀)별 호 위 각도 (도, 180 = 왼쪽, 270 = 위)
 const SKILL_SIZE := 112.0
 const ARC_SIZE := 80.0
 const ARC_RADIUS := 138.0
 const ARC_ANGLES := { 1: [225.0], 2: [195.0, 255.0], 3: [180.0, 225.0, 270.0] }
-const SKILL_LIFT_GAP := 14.0
+const SKILL_LIFT_GAP := 8.0
 ## 부채꼴 받침: 작은 칸들 뒤의 부드러운 그림자 (테두리 · 금선 없이 가장자리와 양끝이 서서히 사라진다).
 ## 두께 = 작은 칸 지름의 비율 · 양끝이 칸 밖으로 나오는 각도 · 가운데 진하기 · 각도 조각 수 · 두께 방향 칸 수 (빈틈 없는 그물로 그린다)
 const FAN_BAND := 1.2
@@ -55,7 +55,7 @@ const Frame := preload("res://game/ui/hud/hud_frame.gd")
 const WIDE_BOTTOM := 18.0
 const WIDE_CLEAR := 14.0
 ## 가로 화면에서 설치 판이 차지하는 네모 (조작 층 좌표, 세로 = 빈 네모)
-var _castle := Rect2()
+var _bar := Rect2()
 ## 부채꼴 받침 (칸들보다 먼저 붙여 뒤에 그린다) · 지금 보이는 작은 칸 수 · 큰 칸 중심 (오른쪽 아래 모서리 기준)
 var _fan_back: Control
 var _fan_arcs := 0
@@ -102,22 +102,19 @@ func make_skill_buttons(play_layer: Control) -> void:
 
 ## 부채꼴 배치: 타워 설치 판(과 그 위 한 줄 설명) 바로 위 오른쪽 모서리에 큰 칸, 나머지 count - 1 칸은 그 둘레 호 위에.
 ## count 는 보일 칸 수 (기본 = 칸 전부)
-## 화면을 돌린 뒤 같은 칸 수로 다시 놓는다. castle = 가로 화면의 설치 판 네모 (세로 = 빈 네모)
-func refit_skills(castle := Rect2()) -> void:
-	_castle = castle
+## 화면을 돌린 뒤 같은 칸 수로 다시 놓는다. bar = 설치 판의 네모
+func refit_skills(bar: Rect2) -> void:
+	_bar = bar
 	place_skill_buttons(_last_count)
 
 
 func place_skill_buttons(count := -1) -> void:
 	_last_count = count
 	var shown := skill_buttons.size() if count < 0 else clampi(count, 0, skill_buttons.size())
-	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 24.0))
-	var bottom := -bottom_gap - HudBuildBar.BUILD_BAR_HEIGHT - HudBuildBar.RAMPART_MERLON - HudBuildBar.BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
 	var arcs := mini(shown - 1, ARC_ANGLES.size())
-	if _castle.has_area():
-		var reach := HudKit.MARGIN + SKILL_SIZE * 0.5 + (ARC_RADIUS + ARC_SIZE * 0.5 if arcs > 0 else SKILL_SIZE * 0.5)
-		var beside := _play_layer.size.x - reach >= _castle.end.x + WIDE_CLEAR
-		bottom = -WIDE_BOTTOM if beside else _castle.position.y - _play_layer.size.y - HudBuildBar.BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
+	var reach := HudKit.MARGIN + SKILL_SIZE * 0.5 + (ARC_RADIUS + ARC_SIZE * 0.5 if arcs > 0 else SKILL_SIZE * 0.5)
+	var beside := _play_layer.size.x - reach >= _bar.end.x + WIDE_CLEAR
+	var bottom := -WIDE_BOTTOM if beside else _bar.position.y - _play_layer.size.y - HudBuildBar.BUILD_HINT_GAP - HudBuildBar.BUILD_HINT_HEIGHT - SKILL_LIFT_GAP
 	var pivot := Vector2(-HudKit.MARGIN - SKILL_SIZE * 0.5, bottom - SKILL_SIZE * 0.5)
 	_pivot = pivot
 	_fan_arcs = maxi(arcs, 0)

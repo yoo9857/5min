@@ -1,14 +1,17 @@
 ## 전투 HUD 의 전장 안내 (Hud 가 조립한다): 위쪽 안내 띠(스테이지 이름 · 웨이브 · 설치 · 보스 · 고리 · 신기록)와 관문 경고 화살표.
-## 가운데는 비워 둔다: 안내 문구는 위쪽(ui.banner_y) 띠 하나에 제목 + 부제. 펼친 지도 · 보스 줄을 피해 놓인다.
+## 가운데는 비워 둔다: 안내 문구는 시계 아래 띠 하나에 제목 + 부제 (자리는 header_plan.gd: 보스 때는 약점 | 띠 | 다음 적). 급한 것은 진홍, 아니면 남색 천 판.
 ## 관문 경고: 문이 화면 밖이면 그쪽 가장자리에 화살표 + 관문 이름 알약. 문이 보이면 전장의 문이 빛나고, 펼친 지도에서는 지도 안의 표시만 쓴다.
-## 전장 위에 뜨는 작은 글자(예고 · 관문 이름 · 설치 안내)는 어두운 알약 판 위에 쓴다 (HudKit.pill).
+## 전장 위에 뜨는 작은 글자(예고 · 관문 이름 · 설치 안내)는 천 쪽지 위에 쓴다 (HudKit.pill).
 class_name HudNotices
 extends RefCounted
 
-const BANNER_ROW_HEIGHT := 56.0
-const BANNER_SUB_HEIGHT := 32.0
-const BANNER_FONT := 34
-const BANNER_WIDTH := 540.0
+## 안내 띠: 한 줄 · 부제가 더하는 높이 · 글자 크기 · 글과 양끝 사이
+const ROW := 51.0
+const SUB := 27.0
+const BANNER_FONT := 26
+const SUB_FONT := 17
+const BANNER_PAD := 40.0
+const OPEN_SEC := 0.22
 const BANNER_SEC := 2.5
 const WARN_LINGER_SEC := 2.0
 const WARN_EDGE_MARGIN := 40.0
@@ -18,14 +21,14 @@ const GATE_MARK := preload("res://game/ui/gate_mark.gd")
 ## 무한 모드: 고리 띠와 웨이브 띠가 이 안에 겹치면 한 줄로 (밀리초, 실제 시간)
 const RING_MERGE_MSEC := 600
 const Frame := preload("res://game/ui/hud/hud_frame.gd")
-## 가로: 머리줄과 안내 띠 사이 · 위쪽 관문 표시가 띠 옆으로 비켜서는 거리
-const WIDE_BAND_GAP := 8.0
+## 가로: 위쪽 관문 표시가 띠 · 쪽지 옆으로 비켜서는 거리 · 미니맵과의 틈
 const WIDE_BESIDE := 44.0
+const MAP_CLEAR := 20.0
 
 var warn_layer: Control
 ## 떠 있는 관문 경고: { id, position, t, arrow, tag, opening }
 var warnings: Array[Dictionary] = []
-var band: ColorRect
+var band: Control
 var banner: Label
 var subtitle: Label
 var banner_t := 0.0
@@ -42,8 +45,11 @@ var _scarred: Dictionary[String, int] = {}
 var _play_layer: Control
 var _header: HudHeader
 var _hero: HudHeroDock
-## 가로 화면에서 설치 판이 차지하는 네모 (조작 층 좌표, 세로 = 빈 네모)
-var _castle := Rect2()
+## 설치 판이 차지하는 네모 (조작 층 좌표)
+var _bar := Rect2()
+var _wide := false
+var _alert := false
+var _unfold: Tween
 
 
 ## 머리줄(미니맵 · 보스 줄) 과 용사 쪽(기술 버튼)을 피해 놓이므로 둘을 안다
@@ -52,9 +58,10 @@ func setup(header: HudHeader, hero: HudHeroDock) -> void:
 	_hero = hero
 
 
-## 화면 모양이 바뀌었다. castle = 가로 화면의 설치 판 네모 (세로 = 빈 네모)
-func fit(castle: Rect2) -> void:
-	_castle = castle
+## 화면 모양이 바뀌었다. bar = 설치 판의 네모
+func fit(wide: bool, bar: Rect2) -> void:
+	_wide = wide
+	_bar = bar
 	place_banner()
 
 
@@ -67,19 +74,22 @@ func make_warn_layer(play_layer: Control) -> void:
 
 
 func make_band(play_layer: Control) -> void:
-	band = ColorRect.new()
+	band = Control.new()
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.material = ShaderMaterial.new()
-	(band.material as ShaderMaterial).shader = preload("res://game/ui/field_banner.gdshader")
+	band.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	band.visible = false
+	band.draw.connect(_draw_band)
 	play_layer.add_child(band)
-	banner = HudKit.label("", BANNER_FONT)
-	banner.add_theme_color_override("font_color", Color("fff1bf"))
-	banner.add_theme_color_override("font_outline_color", Color("281729"))
+	banner = HudKit.plain("", BANNER_FONT, Color("fff5de"))
 	band.add_child(banner)
-	subtitle = HudKit.label("", WARN_TAG_FONT)
-	subtitle.add_theme_color_override("font_color", Color("ffce89"))
+	subtitle = HudKit.plain("", SUB_FONT, Color("ffe0a8"))
 	band.add_child(subtitle)
+
+
+func _draw_band() -> void:
+	HudPlate.paint(band, "wine" if _alert else "navy", Rect2(Vector2.ZERO, band.size))
+	for x: float in [17.0, band.size.x - 17.0]:
+		HudPlate.stud(band, Vector2(x, band.size.y * 0.5), 12.0)
 
 
 ## 안내 띠가 BANNER_SEC 동안 떠 있다가 흐려진다 (step = 멈추면 0)
@@ -90,6 +100,7 @@ func fade(step: float) -> void:
 		band.visible = banner_t > 0.0
 
 
+## 띠는 가운데에서 양옆으로 펴지며 나타난다
 func show_banner(text: String, alert := false) -> void:
 	if text.strip_edges().is_empty():
 		return
@@ -100,8 +111,12 @@ func show_banner(text: String, alert := false) -> void:
 	banner_t = BANNER_SEC
 	band.visible = true
 	band.modulate.a = 1.0
-	(band.material as ShaderMaterial).set_shader_parameter("alert", alert)
+	_alert = alert
 	place_banner()
+	if _unfold != null:
+		_unfold.kill()
+	_unfold = band.create_tween()
+	_unfold.tween_property(band, "scale", Vector2.ONE, OPEN_SEC).from(Vector2(0.55, 0.9)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## 제목 + 부제 띠 (마지막 결전 · 긴 밤)
@@ -111,33 +126,29 @@ func show_note(text: String, note: String, alert := true) -> void:
 	place_banner()
 
 
-## 제목과 부제를 같은 띠 안에 고정한다. 글자 수 · 안전 여백 · 펼친 지도에 따라 여백과 글꼴만 바꾼다.
+## 제목과 부제를 같은 띠 안에 고정한다. 글이 길면 띠가 정해진 폭까지 넓어지고, 그래도 길면 글자를 줄인다.
 func place_banner() -> void:
-	var start := _header.minimap.get_rect().end.x + HudHeader.MINIMAP_GAP if _header.is_minimap_big() else HudKit.MARGIN
-	var room := _play_layer.size.x - start - HudKit.MARGIN
-	if room <= 0.0:
+	if _header.plan == null or _header.home.size.x <= 0.0:
 		return
-	var width := minf(room, BANNER_WIDTH)
-	var top := maxf(_header.boss_row.get_rect().end.y + HudKit.ROW_GAP * 2.0, _play_layer.size.y * float(GameDB.bal("ui.banner_y", 0.18)))
-	if _castle.has_area():
-		top = _header.bottom + WIDE_BAND_GAP
-		width = minf(width, _header.wide.band_room())
-		start = maxf(start, (_play_layer.size.x - width) * 0.5)
-		room = minf(width, _play_layer.size.x - start - HudKit.MARGIN)
-		width = room
 	subtitle.visible = not subtitle.text.is_empty()
-	band.position = Vector2(start + (room - width) * 0.5, top).round()
-	band.size = Vector2(width, BANNER_ROW_HEIGHT + (BANNER_SUB_HEIGHT if subtitle.visible else 0.0))
-	banner.size = Vector2(width, BANNER_ROW_HEIGHT)
-	subtitle.position.y = BANNER_ROW_HEIGHT - HudKit.ROW_GAP
-	subtitle.size = Vector2(width, BANNER_SUB_HEIGHT)
+	banner.add_theme_font_size_override("font_size", BANNER_FONT)
+	subtitle.add_theme_font_size_override("font_size", SUB_FONT)
+	var need := maxf(HudKit.text_width(banner), HudKit.text_width(subtitle) if subtitle.visible else 0.0) + BANNER_PAD * 2.0
+	var seat := _header.plan.band_rect(need, ROW + (SUB if subtitle.visible else 0.0))
+	band.position = seat.position.round()
+	band.size = seat.size
+	band.pivot_offset = seat.size * 0.5
+	banner.position = Vector2(0.0, 1.0)
+	banner.size = Vector2(seat.size.x, ROW - 2.0)
+	subtitle.position = Vector2(0.0, ROW - 11.0)
+	subtitle.size = Vector2(seat.size.x, SUB + 4.0)
 	for line: Label in [banner, subtitle]:
-		line.clip_text = true
-		var px := BANNER_FONT if line == banner else WARN_TAG_FONT
-		line.add_theme_font_size_override("font_size", px)
-		var needed := HudKit.text_width(line)
-		if needed > width * 0.8:
-			line.add_theme_font_size_override("font_size", maxi(HudKit.MIN_FONT, floori(px * width * 0.8 / needed)))
+		var room := seat.size.x - BANNER_PAD * 2.0
+		var px := line.get_theme_font_size("font_size")
+		while px > HudKit.MIN_FONT and HudKit.text_width(line) > room:
+			px -= 1
+			line.add_theme_font_size_override("font_size", px)
+	band.queue_redraw()
 
 
 func show_stage_title(id: String) -> void:
@@ -258,11 +269,8 @@ func _gate_name(warning: Dictionary) -> String:
 ## 경고 화살표가 머물 수 있는 화면 영역: 위 HUD 와 아래 타워 버튼 자리를 뺀 안쪽
 func warning_area() -> Rect2:
 	var full := warn_layer.get_rect()
-	var bottom_gap := HudBuildBar.BUILD_BAR_HEIGHT + HudBuildBar.RAMPART_MERLON + HudBuildBar.BUILD_HINT_HEIGHT + HudBuildBar.BUILD_HINT_GAP + float(GameDB.bal("ui.build_bar_bottom", 24.0))
-	var top := _header.bottom + WARN_TOP_GAP + (HudHeader.BOSS_ROW_HEIGHT if _header.boss_row.visible else 0.0)
-	if _castle.has_area():
-		top = _header.bottom - WIDE_BAND_GAP
-		bottom_gap = full.size.y - _castle.position.y + HudBuildBar.BUILD_HINT_HEIGHT * 0.5
+	var top := (_header.bottom if _wide else _header.plan.sides_end()) + (0.0 if _wide else WARN_TOP_GAP)
+	var bottom_gap := full.size.y - _bar.position.y + HudBuildBar.BUILD_HINT_GAP + HudBuildBar.BUILD_HINT_HEIGHT
 	var area := Rect2(full.position.x, full.position.y + top, full.size.x, full.size.y - top - bottom_gap)
 	return area.grow(-WARN_EDGE_MARGIN)
 
@@ -274,7 +282,7 @@ func update_warnings(delta: float) -> void:
 	var cam := warn_layer.get_viewport().get_camera_3d()
 	var field := warning_area()
 	var rect := field
-	if banner_t > 0.0 and not _castle.has_area():
+	if banner_t > 0.0 and not _wide:
 		rect = rect.grow_side(SIDE_TOP, -maxf(0.0, band.get_rect().end.y + WARN_EDGE_MARGIN + HudKit.ROW_GAP - rect.position.y))
 	var center := warn_layer.size * 0.5
 	var offscreen := false
@@ -311,7 +319,7 @@ func update_warnings(delta: float) -> void:
 		var inset := tag.size * 0.5 + Vector2.ONE * (GATE_MARK.RADIUS + HudKit.ROW_GAP)
 		var shift := Vector2(signf(dir.x) * inset.x, 0.0) if side else Vector2(0.0, signf(dir.y) * inset.y)
 		tag.position = (pos - shift - tag.size * 0.5).clamp(rect.position, rect.end - tag.size)
-		if _castle.has_area():
+		if _wide:
 			_place_wide(arrow, tag, dir)
 		arrow.modulate.a = 0.84 + 0.16 * sin(float(w["t"]) * 8.0)
 		tag.modulate.a = minf(1.0, float(w["t"]) * 3.0)
@@ -323,19 +331,22 @@ func update_warnings(delta: float) -> void:
 func _place_wide(arrow: GATE_MARK, tag: Label, dir: Vector2) -> void:
 	var mid := warn_layer.size.x * 0.5
 	var side := -1.0 if dir.x < 0.0 else 1.0
-	var row := _header.bottom + WIDE_BAND_GAP + BANNER_ROW_HEIGHT * 0.5
-	if dir.y < 0.0 and arrow.position.y < row + BANNER_ROW_HEIGHT and absf(arrow.position.x - mid) < BANNER_WIDTH * 0.5 + WIDE_BESIDE + tag.size.x:
-		if side > 0.0 and _header.boss_row.visible and _header.wave_row != null:
-			row = maxf(row, _header.wave_row.get_global_rect().end.y - warn_layer.global_position.y + GATE_MARK.RADIUS + HudKit.ROW_GAP)
-		arrow.position = Vector2(mid + side * (BANNER_WIDTH * 0.5 + WIDE_BESIDE), row)
+	var row := band.position.y + ROW * 0.5
+	var beside := band.size.x * 0.5
+	if _header.tags_shown():
+		beside = maxf(beside, _header.next_tag.position.x + _header.next_tag.size.x - mid)
+		row = maxf(row, _header.bottom + GATE_MARK.RADIUS + HudKit.ROW_GAP)
+	beside += WIDE_BESIDE
+	if dir.y < 0.0 and arrow.position.y < row + ROW and absf(arrow.position.x - mid) < beside + tag.size.x:
+		arrow.position = Vector2(mid + side * beside, row)
 		var from := arrow.position.x + side * (GATE_MARK.RADIUS + HudKit.ROW_GAP)
 		tag.position = Vector2(from if side > 0.0 else from - tag.size.x, row - tag.size.y * 0.5)
-		return
 	if _header.minimap == null or _header.is_minimap_big():
 		return
-	var map := _header.minimap.get_rect().grow(HudHeader.MINIMAP_GAP)
-	if arrow.position.x - WARN_EDGE_MARGIN < map.end.x and arrow.position.y - WARN_EDGE_MARGIN < map.end.y:
-		var drop := map.end.y + WARN_EDGE_MARGIN - arrow.position.y
+	var map := _header.minimap.get_rect().grow(MAP_CLEAR)
+	var mark := Rect2(arrow.position, Vector2.ZERO).grow(GATE_MARK.RADIUS).merge(tag.get_rect())
+	if mark.intersects(map):
+		var drop := map.end.y - mark.position.y
 		arrow.position.y += drop
 		tag.position.y += drop
 

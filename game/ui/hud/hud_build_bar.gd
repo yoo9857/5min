@@ -1,5 +1,5 @@
-## 일반·특별 타워 설치 판. 터치 범위와 타워 순서는 고정하고 장식과 금액만 상태에 맞게 바꾼다.
-## 가로 화면(fit): 칸을 원래 비율(113 × 166)로 세워 가운데 한 채의 성벽으로 묶고, 오른쪽 끝에 금고 칸(purse)을 열어 골드를 값 옆에 둔다.
+## 건설 터 위의 타워 설치 판 (그림과 자리는 build_yard.gd): 문(묶음 교체) · 타워 다섯 채 또는 특별 세 채 · 금화 상자.
+## 누르는 자리와 타워 순서는 고정하고 그림 · 글 · 금액만 상태에 맞게 바꾼다. 세로 = 화면 폭 가득, 가로 = 가운데 아래 한 채.
 class_name HudBuildBar
 extends RefCounted
 
@@ -7,36 +7,33 @@ signal build_requested(tower_id: String)
 signal build_selected(tower_id: String)
 
 const SLOT := preload("res://game/ui/hud/build_slot.gd")
-const RAIL := preload("res://game/ui/hud/build_rail.gd")
-const BUILD_ROW_HEIGHT := SLOT.HEIGHT
-const BUILD_PAD := 6.0
-const BUILD_SLOT_GAP := 7
-const DECK_GAP := 13
-const SWAP_WIDTH := float(SLOT.FRAMES.SWITCH)
-const SIDE_PAD := 10.0
-const HERO_SLOT_GAP := 11
-const BUILD_BAR_HEIGHT := BUILD_ROW_HEIGHT + BUILD_PAD * 2.0
+const Yard := preload("res://game/ui/hud/build_yard.gd")
+const Gate := preload("res://game/ui/hud/build_gate.gd")
+## 터 그림 1px 의 크기: 세로는 화면 폭에 맞춰 (가장 큰 값 = 가로의 크기)
+const WIDE_K := 0.533
+const TALL_K := 0.4775
+const FULL := 1508.0
+## 가로에서 홈 바에 내줘도 되는 돌벽의 높이
+const SILL := 16.0
 const BUILD_HINT_HEIGHT := 40.0
-const BUILD_HINT_GAP := 4.0
+## 고른 타워가 커지며 솟는 만큼 띄운다
+const BUILD_HINT_GAP := 24.0
 const BUILD_HINT_FONT := 21
-const RAMPART_MERLON := 15.0
-const Frame := preload("res://game/ui/hud/hud_frame.gd")
-const Castle := preload("res://game/ui/hud/build_castle.gd")
-## 가로: 판의 배율(HUD 확대 안에서) · 금고 칸 폭 · 화면 아래와의 틈
-const WIDE_SCALE := 0.83
-const PURSE_WIDTH := 108.0
-const WIDE_BASE := 13.0
-const WIDE_CARDS := 5.0 * SLOT.FRAMES.BASIC + 4.0 * BUILD_SLOT_GAP
-const WIDE_WIDTH := SIDE_PAD * 2.0 + SWAP_WIDTH + DECK_GAP * 2.0 + WIDE_CARDS + PURSE_WIDTH
+## 빈 자리까지 다섯 받침 가운데 특별 타워가 서는 첫 받침
+const HERO_SEAT := 1
+const GOLD_POP := Vector2(1.22, 1.22)
+const GOLD_POP_SEC := 0.2
 
-var rampart: RAIL
-var tray: PanelContainer
+var yard: Yard
+var tray: Control
 var hint: Label
-var swap_button: SLOT
-var hero_row: HBoxContainer
-var basic_row: HBoxContainer
-## 가로 화면에서 골드가 놓이는 칸 (세로에서는 숨김)
-var purse: Control
+var swap_button: Gate
+var hero_row: Control
+var basic_row: Control
+## 금화가 날아드는 상자 · 그 아래 명판의 금액
+var chest: Control
+var gold_label: Label
+var _gold_word: Label
 var buttons: Dictionary = {}
 var labels: Dictionary = {}
 var _defs: Dictionary = {}
@@ -50,112 +47,89 @@ var _notice_left := 0.0
 var _selected := ""
 var _deck_special := false
 var _gold := 0
-var _frame := Frame.new()
-var _is_wide := false
+var _k := WIDE_K
+var _pop: Tween
+var _pop_frame := -1
 
 
-func make_rampart(root: Control) -> void:
-	rampart = RAIL.new()
-	root.add_child(rampart)
+func make_yard(root: Control) -> void:
+	yard = Yard.new()
+	root.add_child(yard)
 
 
-func apply_safe_margins(safe: Dictionary) -> void:
-	var pad := float(safe.get("bottom", 0.0)) + float(GameDB.bal("ui.build_bar_bottom", 24.0))
-	rampart.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	rampart.offset_top = -pad - BUILD_BAR_HEIGHT - RAMPART_MERLON
-	rampart.offset_bottom = 0.0
-	rampart.set_base(pad)
-
-
-## 화면 모양에 맞춘다. safe = 안전 여백 (HUD 안의 좌표), area = 조작 층의 크기
-func fit(wide: bool, safe: Dictionary, area: Vector2) -> void:
-	_is_wide = wide
-	purse.visible = wide
-	rampart.castle(wide)
-	if not wide:
-		_frame.restore()
-		tray.scale = Vector2.ONE
-		rampart.scale = Vector2.ONE
-		apply_safe_margins(safe)
-		return
-	var k := WIDE_SCALE
-	var top := area.y - WIDE_BASE - BUILD_BAR_HEIGHT * k
-	var left := (area.x - WIDE_WIDTH * k) * 0.5
-	_frame.put(tray, Rect2(left, top, WIDE_WIDTH, BUILD_BAR_HEIGHT))
-	tray.scale = Vector2.ONE * k
-	_frame.keep(hint)
-	hint.offset_bottom = -(area.y - top) - RAMPART_MERLON * k - BUILD_HINT_GAP
+## 화면 모양에 맞춘다. safe = 안전 여백 (HUD 안의 좌표), room = 조작 층의 크기
+func fit(wide: bool, safe: Dictionary, room: Vector2) -> void:
+	var left := float(safe.get("left", 0.0))
+	var under := float(safe.get("bottom", 0.0))
+	_k = WIDE_K if wide else clampf((room.x + left + float(safe.get("right", 0.0))) / FULL, TALL_K, WIDE_K)
+	var span := Vector2(Yard.SIZE.x, Yard.HEAD + Yard.SIZE.y) * _k
+	var gap := maxf(0.0, under - SILL) - under - 1.0 if wide else float(GameDB.bal("ui.build_bar_bottom", 12.0))
+	tray.position = Vector2((room.x - span.x) * 0.5, room.y - gap - span.y)
+	tray.size = span
+	hint.offset_bottom = tray.position.y - room.y - BUILD_HINT_GAP
 	hint.offset_top = hint.offset_bottom - BUILD_HINT_HEIGHT
-	var under := WIDE_BASE + float(safe.get("bottom", 0.0))
-	rampart.scale = Vector2.ONE * k
-	rampart.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	rampart.position = Vector2(float(safe.get("left", 0.0)) + left - Castle.SHOULDER * k, float(safe.get("top", 0.0)) + top - RAMPART_MERLON * k)
-	rampart.size = Vector2(WIDE_WIDTH + Castle.SHOULDER * 2.0, RAMPART_MERLON + BUILD_BAR_HEIGHT + under / k)
-	rampart.set_base(under / k)
+	yard.position = tray.position + Vector2(left, float(safe.get("top", 0.0)) + Yard.HEAD * _k)
+	yard.size = Vector2(span.x, Yard.SIZE.y * _k + maxf(0.0, gap + under))
+	yard.fit(_k)
+	swap_button.fit(_k)
+	chest.position = (Yard.CHEST.position + Vector2(0.0, Yard.HEAD)) * _k
+	chest.size = Yard.CHEST.size * _k
+	var top := _chest_mid() - Yard.PLAQUE * _k * 0.5
+	for line: Array in [[_gold_word, Yard.LINES.x], [gold_label, Yard.LINES.y]]:
+		(line[0] as Label).size = Vector2(Yard.PLAQUE.x * _k, 32.0)
+		(line[0] as Label).position = top + Vector2(0.0, Yard.PLAQUE.y * _k * float(line[1]) - 16.0)
+	_gold_word.add_theme_font_size_override("font_size", roundi(Yard.TEXT * _k))
+	chest.queue_redraw()
+	_fit_gold()
+	_seat_slots()
 
 
-## 가로 화면에서 성벽이 차지하는 네모 (조작 층 좌표): 기술 칸 · 관문 표시가 피해 간다
-func wide_area() -> Rect2:
-	var k := WIDE_SCALE
-	return Rect2(tray.offset_left - Castle.SHOULDER * k, tray.offset_top - RAMPART_MERLON * k, (WIDE_WIDTH + Castle.SHOULDER * 2.0) * k, (BUILD_BAR_HEIGHT + RAMPART_MERLON) * k)
+## 설치 판이 차지하는 네모 (조작 층 좌표): 기술 칸 · 관문 표시가 피해 간다
+func area() -> Rect2:
+	return Rect2(tray.position, tray.size)
 
 
-func rampart_face() -> Rect2:
-	var bar := tray.get_global_rect()
-	var left := swap_button.get_global_rect().end.x
-	return Rect2(left, bar.position.y, bar.end.x - left, bar.size.y)
+func _chest_mid() -> Vector2:
+	return (Vector2(Yard.CHEST_PLAQUE, Yard.PLAQUE_Y) - Yard.CHEST.position) * _k
+
+
+## 상자의 한가운데 (화면 좌표): 금화가 날아드는 곳
+func chest_heart() -> Vector2:
+	return chest.get_global_transform() * ((Yard.CHEST_HEART - Yard.CHEST.position) * _k)
 
 
 func build(play_layer: Control) -> void:
-	var bottom_gap := float(GameDB.bal("ui.build_bar_bottom", 24.0))
-	tray = PanelContainer.new()
-	tray.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tray.offset_top = -BUILD_BAR_HEIGHT - bottom_gap
-	tray.offset_bottom = -bottom_gap
-	var bare := StyleBoxEmpty.new()
-	bare.set_content_margin_all(BUILD_PAD)
-	bare.content_margin_left = SIDE_PAD
-	bare.content_margin_right = SIDE_PAD
-	tray.add_theme_stylebox_override("panel", bare)
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", DECK_GAP)
-	tray.add_child(box)
-	swap_button = SLOT.new()
-	swap_button.custom_minimum_size.x = SWAP_WIDTH
-	swap_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	swap_button.pressed.connect(swap_deck)
-	box.add_child(swap_button)
-	var area := Control.new()
-	area.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	area.custom_minimum_size = Vector2(0, BUILD_ROW_HEIGHT)
-	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(area)
-	hero_row = HBoxContainer.new()
-	basic_row = HBoxContainer.new()
-	hero_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for row: HBoxContainer in [hero_row, basic_row]:
-		row.add_theme_constant_override("separation", HERO_SLOT_GAP if row == hero_row else BUILD_SLOT_GAP)
+	tray = Control.new()
+	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_row = Control.new()
+	basic_row = Control.new()
+	for row: Control in [hero_row, basic_row]:
 		row.set_anchors_preset(Control.PRESET_FULL_RECT)
-		area.add_child(row)
-	purse = Control.new()
-	purse.custom_minimum_size.x = PURSE_WIDTH
-	purse.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	purse.hide()
-	box.add_child(purse)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tray.add_child(row)
+	swap_button = Gate.new()
+	swap_button.pressed.connect(swap_deck)
+	tray.add_child(swap_button)
+	chest = Control.new()
+	chest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chest.draw.connect(func() -> void: Yard.plate(chest, _chest_mid(), _k))
+	_gold_word = HudKit.plain(T.t("battle.gold"), 16, SLOT.TEXT)
+	chest.add_child(_gold_word)
+	gold_label = HudKit.plain("0", 20, SLOT.PRICE_OK)
+	chest.add_child(gold_label)
+	tray.add_child(chest)
 	_apply_deck_look()
 	play_layer.add_child(tray)
 	hint = HudKit.pill("", BUILD_HINT_FONT)
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	hint.offset_bottom = tray.offset_top - RAMPART_MERLON - BUILD_HINT_GAP
-	hint.offset_top = hint.offset_bottom - BUILD_HINT_HEIGHT
 	play_layer.add_child(hint)
 	play_layer.resized.connect(_refresh_build_hint)
 
 
 func show_build_bar(basic: Array[Dictionary], heroes: Array, hero_slots: int) -> void:
-	for row: HBoxContainer in [hero_row, basic_row]:
+	for row: Control in [hero_row, basic_row]:
 		for c: Node in row.get_children():
 			row.remove_child(c)
 			c.queue_free()
@@ -176,8 +150,17 @@ func show_build_bar(basic: Array[Dictionary], heroes: Array, hero_slots: int) ->
 		_setup(slot, def)
 		basic_row.add_child(slot)
 	_deck_special = false
+	_seat_slots()
+	_save_up()
 	_apply_deck_look()
 	select("")
+
+
+func _seat_slots() -> void:
+	for slot: SLOT in basic_row.get_children():
+		slot.fit(mini(slot.get_index(), Yard.SEATS.size() - 1), _k)
+	for slot: SLOT in hero_row.get_children():
+		slot.fit(mini(slot.get_index() + HERO_SEAT, Yard.SEATS.size() - 1), _k)
 
 
 ## 다음에 올 적에게 타워마다 얼마나 통하는지 칸에 표시한다 (role "" = 지운다)
@@ -215,7 +198,7 @@ func swap_deck() -> void:
 	_deck_special = not _deck_special
 	_apply_deck_look()
 	select("")
-	swap_button.glint()
+	yard.glint("opened")
 	var row := hero_row if _deck_special else basic_row
 	for card: SLOT in row.get_children():
 		card.enter(0.034 * card.get_index())
@@ -237,8 +220,8 @@ func has_affordable_tower() -> bool:
 func _apply_deck_look() -> void:
 	hero_row.visible = _deck_special
 	basic_row.visible = not _deck_special
-	swap_button.switcher(_deck_special)
-	rampart.special(_deck_special)
+	swap_button.lead(_deck_special)
+	yard.special(_deck_special)
 
 
 ## 용사 발밑이 지을 수 있는 땅인지 battle 이 알려준다. 개별 칸이 꺼져도 묶음 교체는 계속 가능하다.
@@ -322,7 +305,7 @@ func _refresh_build_hint() -> void:
 	var blocked := not _build_available and _build_reason != ""
 	hint.text = _notice if not _notice.is_empty() else (_build_reason if blocked else _build_info)
 	hint.visible = hint.text != ""
-	hint.add_theme_color_override("font_color", HudKit.NOTICE_COLOR if blocked and _notice.is_empty() else UiTheme.TEXT)
+	hint.add_theme_color_override("font_color", HudKit.NOTICE_COLOR if blocked and _notice.is_empty() else SLOT.TEXT)
 	var available := tray.size.x - 2.0 * (HudKit.MARGIN + HudKit.PILL_PAD)
 	var points := BUILD_HINT_FONT
 	hint.add_theme_font_size_override("font_size", points)
@@ -384,12 +367,42 @@ func is_short(tower_id: String) -> bool:
 	return _gold < int(_build_costs.get(tower_id, 0))
 
 
-## 한꺼번에 수십 마리가 쓰러지면 한 프레임에 수십 번 불린다 (필살기). 칸 다시 그리기는 살 수 있는지가 바뀔 때만 한다.
+## 한꺼번에 수십 마리가 쓰러지면 한 프레임에 수십 번 불린다 (필살기). 칸 다시 그리기는 살 수 있는지가 바뀔 때만, 튀어 오르기는 프레임마다 한 번만 한다.
 func on_gold(gold: int) -> void:
 	var before := _gold
 	_gold = gold
+	if gold > before and Engine.get_process_frames() != _pop_frame:
+		_pop_frame = Engine.get_process_frames()
+		if _pop != null:
+			_pop.kill()
+		gold_label.pivot_offset = gold_label.size * 0.5
+		gold_label.scale = GOLD_POP
+		_pop = gold_label.create_tween()
+		_pop.tween_property(gold_label, "scale", Vector2.ONE, GOLD_POP_SEC)
+	var words := HudKit.gold(gold)
+	if words != gold_label.text:
+		var same := words.length() == gold_label.text.length()
+		gold_label.text = words
+		if not same:
+			_fit_gold()
+	_save_up()
 	if _affordability_changed(before, gold):
 		_refresh_build_buttons()
+
+
+## 자릿수가 늘어도 명판은 그대로, 글자만 줄인다
+func _fit_gold() -> void:
+	var px := roundi(Yard.VALUE * _k)
+	gold_label.add_theme_font_size_override("font_size", px)
+	while px > HudKit.MIN_FONT and HudKit.text_width(gold_label) > gold_label.size.x - 28.0 * _k:
+		px -= 1
+		gold_label.add_theme_font_size_override("font_size", px)
+
+
+## 칸마다 값의 얼마를 모았나 → 밑그림이 그만큼 색으로 차오른다
+func _save_up() -> void:
+	for id: String in buttons:
+		(buttons[id] as SLOT).save(float(_gold) / maxf(1.0, float(_build_costs[id])))
 
 
 func _affordability_changed(before: int, after: int) -> bool:
@@ -405,8 +418,9 @@ func zones(safe: Rect2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var wide := Rect2(safe.position.x + HudKit.MARGIN, 0.0, safe.size.x - HudKit.MARGIN * 2.0, 0.0)
 	out.append(HudKit.zone("hint", "설치 안내 · 못 짓는 이유", "alert", Rect2(wide.position.x, hint.get_global_rect().position.y, wide.size.x, BUILD_HINT_HEIGHT)))
-	out.append(HudKit.zone("rampart", "받침 바탕 (화면 끝까지)", "area", rampart.get_global_rect()))
+	out.append(HudKit.zone("yard", "건설 터 그림 (화면 끝까지)", "area", yard.get_global_rect()))
 	out.append(HudKit.zone("tray", "타워 설치 버튼 줄", "area", tray.get_global_rect()))
+	out.append(HudKit.zone("gold", T.t("battle.gold"), "status", chest.get_global_rect()))
 	out.append(HudKit.zone("swap", "묶음 교체", "action", swap_button.get_global_rect()))
 	var row := hero_row if _deck_special else basic_row
 	var n := 0
