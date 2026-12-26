@@ -43,7 +43,7 @@ JOBS += [(KV + "dial.png", "img/atlas/dial-{w}.webp", [560, 1000], True), (KV + 
 JOBS += [(f"{KV}tower_{q}.png", f"img/atlas/tower-{q}-{{w}}.webp", [440, 800], True) for q in ("rune", "crystal", "weapon", "body", "base")]
 JOBS += [(f"{KV}card_{c}.png", f"img/atlas/card-{c}-{{w}}.webp", [320, 560], True) for c in ("chain", "blast", "crit")]
 JOBS.append((KV + "card_back.png", "img/atlas/card-back-{w}.webp", [320, 560], True))
-for ch in ("forest", "pass", "castle"):
+for ch in ("forest", "pass", "isle", "castle"):
     photo(f"art/story/ch_{ch}.jpg", f"img/world/{ch}", [800], 800)
 JOBS += [(f"art/gacha/circle_{r}.png", f"img/fx/circle-{r}-{{w}}.webp", [512], True) for r in ("outer", "mid", "core")]
 JOBS += [(f"web/landing/img/shot-{s}.jpg", f"img/shots/{s}-{{w}}.webp", [360, 720], False) for s in ("battle", "story", "tower")]

@@ -198,11 +198,17 @@ html { scroll-padding-top: 60px; }
 .chapter::before, .chapter::after { inset: 0; }
 .near .chapter[data-chapter="forest"]::before { background-image: url(/img/world/forest-800.webp); background-image: image-set(url(/img/world/forest-800.avif) type("image/avif"), url(/img/world/forest-800.webp) type("image/webp")); }
 .near .chapter[data-chapter="pass"]::before { background-image: url(/img/world/pass-800.webp); background-image: image-set(url(/img/world/pass-800.avif) type("image/avif"), url(/img/world/pass-800.webp) type("image/webp")); }
+.near .chapter[data-chapter="isle"]::before { background-image: url(/img/world/isle-800.webp); background-image: image-set(url(/img/world/isle-800.avif) type("image/avif"), url(/img/world/isle-800.webp) type("image/webp")); }
 .near .chapter[data-chapter="castle"]::before { background-image: url(/img/world/castle-800.webp); background-image: image-set(url(/img/world/castle-800.avif) type("image/avif"), url(/img/world/castle-800.webp) type("image/webp")); }
 .chapter::after { background: linear-gradient(transparent 34%, rgba(13, 18, 48, .93)); box-shadow: inset 0 0 0 1px var(--hair), inset 0 0 0 4px rgba(13, 18, 48, .55), inset 0 0 0 5px var(--hair-lo); }
 .chapter[aria-selected="true"] { filter: none; }
 .ch-no { color: var(--hair); }
 .ch-name { font-size: clamp(28px, 7vw, 40px); line-height: 1.15; color: #fff3d6; }
+/* 닫힌 카드는 좁다: 영어의 긴 낱말(Waterway)이 가운데서 잘리지 않게 카드 너비에 맞춘다 */
+@media (min-width: 1024px) {
+	.chapter { container-type: inline-size; }
+	:lang(en) .ch-name { font-size: clamp(18px, 22cqi, 40px); }
+}
 .ch-title { color: #e0d6c0; }
 .ch-text { color: #e3e4f5; line-height: 1.7; }
 

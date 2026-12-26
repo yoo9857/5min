@@ -1,12 +1,12 @@
 # 5분만 버텨! (Hold Out 5 Minutes!)
 
-> 길 잃은 꼬마 용사가 되어 귀환 마법진을 딱 5분 동안 지키는 로그라이크 타워 디펜스 모바일 게임. 무료(게임 안 선택 구매 있음), iOS · Android 같은 날 출시 준비 중.
-> A free-to-play roguelike tower defense mobile game: play a lost little hero and guard the return circle for exactly 5 minutes. Coming to iOS and Android on the same day.
+> 등을 켜는 꼬마 용사가 되어 금이 간 수호석을 딱 5분 동안 지키는 로그라이크 타워 디펜스 모바일 게임. 무료(게임 안 선택 구매 있음), iOS · Android 같은 날 출시 준비 중.
+> A free-to-play roguelike tower defense mobile game: play a little lamp-lighter and guard a cracked guardian stone for exactly 5 minutes. Coming to iOS and Android on the same day.
 
 ## 한눈에 (At a glance)
 
 - 장르 (Genre): 로그라이크 타워 디펜스 + 액션 — roguelike tower defense with action. 방치형이 아니다 (not an idle game): 용사는 자동으로 공격하고, 어디로 움직이고 어디에 어떤 타워를 세울지는 플레이어가 정한다.
-- 한 판 (One run): 딱 5분. 1분마다 마법진의 고리가 하나씩 켜지고, 5분을 버티면 귀환길이 열린다. Exactly 5 minutes; one ring of the circle lights up every minute.
+- 한 판 (One run): 딱 5분. 1분마다 마법진의 고리가 하나씩 켜지고, 5분을 버티면 수호석이 봉인된다. Exactly 5 minutes; one ring of the circle lights up every minute.
 - 타워 (Towers): 길이 아닌 빈 땅 어디든 세운다. 기본 타워 5종(화살 · 캐논 · 레이저 · 얼음 · 회복) + 받침 · 몸체 · 무기 · 룬 4부위를 조립하는 히어로 타워. Build anywhere off the path; 5 basic towers plus hero towers assembled from 4 parts.
 - 로그라이크 (Roguelike): 1분마다, 그리고 보스를 쓰러뜨릴 때마다 보급 카드 3장 중 1장을 골라 매판 다른 빌드. Pick 1 of 3 supply cards every minute and after each boss.
 - 용사 (Heroes): 꼬마 용사 12명 (홈페이지에 6명 공개 — 리오 · 미아 · 테오 · 네바 · 피아 · 엘린). 12 little heroes, 6 revealed so far.

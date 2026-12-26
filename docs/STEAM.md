@@ -20,6 +20,7 @@
 ### 얼리 억세스 특전 (사용자 요청 2026-12-23)
 
 - 세이브마다 한 번, 사라지지 않는 우편으로 간다 (`game/app/early_gift.gd`, 내용 `balance.json early_access.mail`). 이미 하던 세이브도 다음에 켤 때 받는다.
+- **테스터판(`steam,tester`)에는 보내지 않는다**: 기본 시작(환영 선물)에 테스터 선물 보석 3,000개만 (사용자 2026-12-25). 저장 폴더도 따로다 (`%APPDATA%\5min_tester`, project.godot 의 `custom_user_dir_name.tester`): 개발하던 컴퓨터에서 켜도 처음 상태로 시작한다.
 - **얼리 억세스가 끝나는 업데이트에서 `early_access.on` 을 `false` 로** 바꾼다 → 그 뒤에 시작한 사람에게는 가지 않고, 이미 받은 사람의 날개는 그대로다.
 - 날개는 용사 · 무기 탭의 [신의 축복] 단추 → 「신의 축복」 창의 날개 칸에서 달고 뗀다 (처음 받는 순간의 연출만 `WingSheet`). 만드는 법은 docs/DESIGN_HERO_EQUIP.md 12장.
 
@@ -43,17 +44,17 @@
 **이름** 5분만 버텨!
 
 **짧은 설명**
-5분만 버티면 집에 갈 수 있다! 꼬마 용사로 직접 뛰고 싸우며 타워를 짓고, 1분마다 보급 카드를 골라 매번 다른 조합으로 수호석을 지키는 로그라이크 액션 디펜스.
+딱 5분만 버텨라! 등을 켜는 꼬마 용사로 직접 뛰고 싸우며 타워를 짓고, 1분마다 보급 카드를 골라 매번 다른 조합으로 금이 간 수호석을 지키는 로그라이크 액션 디펜스.
 
 **자세한 설명**
-첫 원정에서 길을 잃은 꼬마 용사들. 집으로 가는 마법진이 열리려면 딱 5분이 필요합니다. 사방에서 몰려오는 마물로부터 수호석을 지키고, 끝까지 버티세요.
+백 년 동안 세상을 지킨 다섯 수호석에 금이 갔습니다. 다시 봉인하는 데 필요한 시간은 딱 5분. 등을 켜던 열두 아이가 돌 앞을 막는 동안, 온 마을이 뒤에서 탑을 세웁니다. 사방에서 몰려오는 마물로부터 수호석을 지키고, 끝까지 버티세요.
 
 - **한 판 5분.** 시간이 갈수록 웨이브가 거세집니다. 마지막 1초까지 버티면 승리입니다.
 - **직접 뛰는 디펜스.** 용사를 움직여 싸우면서 길 밖 빈 땅 어디에나 타워를 짓습니다.
 - **매번 달라지는 조합.** 보급 카드 세 장 중 하나를 골라 연쇄, 폭발, 치명타 같은 힘을 쌓습니다.
 - **나만의 타워 조립.** 받침, 몸체, 무기, 룬을 바꿔 끼우면 성능도 모습도 달라집니다. 부품 50여 개, 숨은 조합 13가지.
 - **용사 14명, 무기 38개.** 용사마다 싸우는 방식이 다릅니다.
-- **이야기 20 스테이지, 무한 모드, 거대 보스전.** 이야기를 끝낸 뒤에도 기록에 도전할 수 있습니다.
+- **이야기 30 스테이지, 무한 모드, 거대 보스전.** 이야기를 끝낸 뒤에도 기록에 도전할 수 있습니다.
 
 인앱 결제와 광고가 없습니다. 용사와 장비는 모두 게임을 하며 얻습니다. 일부는 확률형 소환으로 얻으며, 소환에 쓰는 재화는 게임 안에서만 벌 수 있습니다.
 
@@ -62,17 +63,17 @@
 **Name** Hold Out 5 Minutes!
 
 **Short description**
-Hold out for 5 minutes and you can go home! Run, fight and build towers as a lost little hero, and pick a supply card every minute in this roguelike action defense.
+Hold out for just 5 minutes! Run, fight and build towers as a little lamp-lighter guarding a cracked stone, and pick a supply card every minute in this roguelike action defense.
 
 **About this game**
-A band of little heroes got lost on their very first expedition. The magic circle that leads home needs just 5 minutes to open. Monsters are closing in from every side. Protect the Guardian Stone and hold out to the end.
+For a hundred years, five Guardian Stones kept the world safe. Now they are cracking. Sealing one takes just 5 minutes. Twelve lamp-lighting children stand in front of the stone while whole villages build towers behind them. Monsters are closing in from every side. Hold out to the end.
 
 - **5-minute runs.** The waves grow fiercer as the clock runs down. Survive to the last second to win.
 - **Defense on your feet.** Move and fight as your hero while building towers on any open ground off the path.
 - **A new build every run.** Choose one of three supply cards and stack powers such as Chain, Blast and Critical.
 - **Assemble your own tower.** Swap the Base, Body, Weapon and Rune to change how it fights and how it looks. More than 50 parts and 13 hidden combinations.
 - **14 heroes, 38 weapons.** Every hero fights differently.
-- **20 story stages, an endless mode and a giant boss.** Keep chasing records after the story ends.
+- **30 story stages, an endless mode and a giant boss.** Keep chasing records after the story ends.
 
 No in-app purchases and no ads. Every hero and piece of gear is earned by playing. Some come from randomized summons, paid for only with currency you earn in the game.
 
@@ -81,17 +82,17 @@ No in-app purchases and no ads. Every hero and piece of gear is earned by playin
 **名前** 5分だけ耐えろ！
 
 **短い説明**
-5分耐えれば家に帰れる！ちびっこ勇者で走って戦い、タワーを建て、1分ごとに補給カードを選ぶ。毎回ちがう組み合わせで守護石を守るローグライクアクションディフェンス。
+たった5分、耐え抜け！灯をともすちびっこ勇者で走って戦い、タワーを建て、1分ごとに補給カードを選ぶ。毎回ちがう組み合わせで守護石を守るローグライクアクションディフェンス。
 
 **ゲームについて**
-初めての遠征で道に迷ったちびっこ勇者たち。家へ帰る魔法陣が開くまで、あと5分。四方から押し寄せる魔物から守護石を守り、最後まで耐え抜きましょう。
+百年のあいだ世界を守ってきた五つの守護石に、ひびが入りました。封印し直すのに必要な時間は、たった5分。灯をともしてきた十二人の子が石の前に立ち、村じゅうの人がその後ろでタワーを建てます。四方から押し寄せる魔物から守護石を守り、最後まで耐え抜きましょう。
 
 - **1プレイ5分。** 時間とともに敵の波は激しくなります。最後の1秒まで耐えれば勝利です。
 - **自分で走るディフェンス。** 勇者を動かして戦いながら、道の外の空き地にタワーを建てます。
 - **毎回変わる組み合わせ。** 3枚の補給カードから1枚を選び、連鎖、爆発、クリティカルなどの力を重ねます。
 - **自分だけのタワー。** 台座、本体、武器、ルーンを付け替えると、性能も見た目も変わります。パーツ50種以上、隠し組み合わせ13種。
 - **勇者14人、武器38種。** 勇者ごとに戦い方がちがいます。
-- **物語20ステージ、エンドレスモード、巨大ボス戦。** 物語のあとも記録に挑戦できます。
+- **物語30ステージ、エンドレスモード、巨大ボス戦。** 物語のあとも記録に挑戦できます。
 
 アプリ内課金と広告はありません。勇者と装備はすべてゲームを遊んで手に入ります。一部はランダムな召喚で入手し、召喚に使う通貨はゲーム内でのみ獲得できます。
 
@@ -100,17 +101,17 @@ No in-app purchases and no ads. Every hero and piece of gear is earned by playin
 **名称** 坚持5分钟！
 
 **简短描述**
-坚持5分钟就能回家！操控小勇者奔跑战斗、建造防御塔，每分钟选择一张补给卡，用每局不同的组合守护守护石。一款肉鸽动作塔防。
+只要坚持5分钟！操控点灯的小勇者奔跑战斗、建造防御塔，每分钟选择一张补给卡，用每局不同的组合守护守护石。一款肉鸽动作塔防。
 
 **关于这款游戏**
-一群小勇者在第一次远征中迷了路。通往家的魔法阵还需要5分钟才能开启。魔物从四面八方涌来，守住守护石，坚持到最后吧。
+守护世界一百年的五颗守护石裂开了。重新封印只需要5分钟。十二个点灯的孩子挡在石前，全村人在他们身后建塔。魔物从四面八方涌来，守住守护石，坚持到最后吧。
 
 - **一局5分钟。** 时间越久，敌潮越猛。坚持到最后一秒就是胜利。
 - **亲自奔跑的塔防。** 一边操控勇者战斗，一边在道路以外的空地上建塔。
 - **每局都不同的组合。** 从三张补给卡中选择一张，叠加连锁、爆炸、暴击等力量。
 - **组装专属防御塔。** 更换底座、塔身、武器和符文，性能与外观都会改变。50多种部件，13种隐藏组合。
 - **14名勇者，38种武器。** 每名勇者的战斗方式各不相同。
-- **20个剧情关卡、无尽模式与巨型首领战。** 剧情结束后仍可挑战纪录。
+- **30个剧情关卡、无尽模式与巨型首领战。** 剧情结束后仍可挑战纪录。
 
 没有内购，也没有广告。所有勇者和装备都通过游玩获得。其中一部分来自随机召唤，召唤所用的货币只能在游戏中获得。
 

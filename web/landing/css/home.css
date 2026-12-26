@@ -325,10 +325,11 @@ html[lang="zh-Hans"] .kv-title .logo { width: 50vw; }
 .chapter.sealed .ch-text { filter: blur(6px); user-select: none; }
 .chapter.sealed .ch-text::after { content: ""; }
 @media (min-width: 1024px) {
-	.chapters { grid-template-columns: 1fr 1fr 1fr; height: 540px; transition: grid-template-columns .42s var(--ease-panel); }
-	.chapters:has(> :nth-child(1)[aria-selected="true"]) { grid-template-columns: 2.2fr 1fr 1fr; }
-	.chapters:has(> :nth-child(2)[aria-selected="true"]) { grid-template-columns: 1fr 2.2fr 1fr; }
-	.chapters:has(> :nth-child(3)[aria-selected="true"]) { grid-template-columns: 1fr 1fr 2.2fr; }
+	.chapters { grid-template-columns: repeat(4, 1fr); height: 540px; transition: grid-template-columns .42s var(--ease-panel); }
+	.chapters:has(> :nth-child(1)[aria-selected="true"]) { grid-template-columns: 2.4fr 1fr 1fr 1fr; }
+	.chapters:has(> :nth-child(2)[aria-selected="true"]) { grid-template-columns: 1fr 2.4fr 1fr 1fr; }
+	.chapters:has(> :nth-child(3)[aria-selected="true"]) { grid-template-columns: 1fr 1fr 2.4fr 1fr; }
+	.chapters:has(> :nth-child(4)[aria-selected="true"]) { grid-template-columns: 1fr 1fr 1fr 2.4fr; }
 	.chapter, .chapter[aria-selected="true"] { min-height: 0; }
 }
 

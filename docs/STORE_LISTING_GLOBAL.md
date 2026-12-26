@@ -11,12 +11,12 @@ Hold Out 5 Minutes! Defense
 
 ### 짧은 설명
 
-Hold out 5 minutes to get home! Run, build towers and pick roguelike cards.
+Hold out 5 minutes! Run, build towers, pick cards and guard the cracked stone.
 
 ### 자세한 설명
 
-Hold out for just 5 minutes, and you can go home!
-A 5-minute survival tower defense starring lost little heroes. 🏰
+Hold out for just 5 minutes, and the stone is safe!
+A 5-minute survival tower defense starring little lamp-lighters. 🏰
 
 ✅ Perfect for you if you...
 ✔️ love tower defense and defense games
@@ -27,15 +27,15 @@ A 5-minute survival tower defense starring lost little heroes. 🏰
 ✔️ enjoy summoning heroes, collecting weapons and building towers
 
 [STORY]
-On their very first expedition, a band of little heroes gets lost.
-The magic circle that will take them home needs just 5 more minutes to open!
+The five Guardian Stones that kept the world safe for a hundred years are cracking.
+Twelve little lamp-lighters set out. Sealing a stone takes just 5 minutes!
 Slimes, goblins, elite orcs and the Ancient Golem, lord of the forest, close in from every side...
-Keep the circle alive and hold out to the very end!
+Whole villages build towers behind you. Hold out to the very end!
 
 [FEATURES]
 ⏱️ One run, 5 minutes. Short, intense defense
 A new ring of the magic circle lights up every minute as the monster waves grow stronger.
-Survive 5 minutes and the way home opens. Every second counts, right up to the last one!
+Survive 5 minutes and the stone is sealed. Every second counts, right up to the last one!
 
 🏃 Run, fight, build, defend! Action meets tower defense
 Your hero attacks automatically while you move around the battlefield.
@@ -83,12 +83,12 @@ Hold Out 5 Minutes! Defense
 
 ### 짧은 설명
 
-Hold out 5 minutes to get home! Run, build towers and pick roguelike cards.
+Hold out 5 minutes! Run, build towers, pick cards and guard the cracked stone.
 
 ### 자세한 설명
 
-Hold out for just 5 minutes, and you can go home!
-A 5-minute survival tower defense starring lost little heroes. 🏰
+Hold out for just 5 minutes, and the stone is safe!
+A 5-minute survival tower defense starring little lamp-lighters. 🏰
 
 ✅ Perfect for you if you...
 ✔️ love tower defense and defense games
@@ -99,15 +99,15 @@ A 5-minute survival tower defense starring lost little heroes. 🏰
 ✔️ enjoy summoning heroes, collecting weapons and building towers
 
 [STORY]
-On their very first expedition, a band of little heroes gets lost.
-The magic circle that will take them home needs just 5 more minutes to open!
+The five Guardian Stones that kept the world safe for a hundred years are cracking.
+Twelve little lamp-lighters set out. Sealing a stone takes just 5 minutes!
 Slimes, goblins, elite orcs and the Ancient Golem, lord of the forest, close in from every side...
-Keep the circle alive and hold out to the very end!
+Whole villages build towers behind you. Hold out to the very end!
 
 [FEATURES]
 ⏱️ One run, 5 minutes. Short, intense defense
 A new ring of the magic circle lights up every minute as the monster waves grow stronger.
-Survive 5 minutes and the way home opens. Every second counts, right up to the last one!
+Survive 5 minutes and the stone is sealed. Every second counts, right up to the last one!
 
 🏃 Run, fight, build, defend! Action meets tower defense
 Your hero attacks automatically while you move around the battlefield.
@@ -155,12 +155,12 @@ Languages: English, 한국어, 日本語, 简体中文
 
 ### 짧은 설명
 
-5分耐えれば家に帰れる！ちびっこ勇者で走り回り、タワーを建てて魔法陣を守り抜け！
+たった5分、耐え抜け！ちびっこ勇者で走り回り、タワーを建てて、ひび割れた守護石を守れ！
 
 ### 자세한 설명
 
-5分だけ耐えれば、家に帰れる！
-迷子のちびっこ勇者たちの5分間サバイバル・タワーディフェンス🏰
+5分だけ耐えれば、守護石を守れる！
+灯をともすちびっこ勇者たちの5分間サバイバル・タワーディフェンス🏰
 
 ✅ こんな方におすすめ！
 ✔️ タワーディフェンス・ディフェンスゲームが好きな方
@@ -171,15 +171,15 @@ Languages: English, 한국어, 日本語, 简体中文
 ✔️ 勇者召喚・武器集め・タワーの組み立てで育てる楽しさを求める方
 
 【ストーリー】
-初めての遠征で道に迷ったちびっこ勇者たち。
-家へ帰る帰還の魔法陣が開くまで、残り時間はたったの5分！
+百年のあいだ世界を守った五つの守護石に、ひびが入った！
+灯をともしてきた十二人のちびっこ勇者が旅立つ。封印に必要な時間はたったの5分！
 四方から押し寄せるスライムにゴブリン、精鋭オーク、そして森の主・古代ゴーレムまで…
-魔法陣が消える前に、最後まで耐え抜け！
+村じゅうの人が後ろでタワーを建てるあいだ、最後まで耐え抜け！
 
 【ゲームの特徴】
 ⏱️ 1回たったの5分！短く熱いディフェンス
 1分ごとにひとつずつ灯る魔法陣のリング、どんどん激しくなる魔物の波。
-5分耐え抜けば帰り道が開きます。最後の1秒まで手に汗握る勝負！
+5分耐え抜けば守護石が封印されます。最後の1秒まで手に汗握る勝負！
 
 🏃 走って戦い、建てて守る！アクション＋タワーディフェンス
 勇者は自動で攻撃、あなたは戦場を駆け回って位置取り。
@@ -227,12 +227,12 @@ Languages: English, 한국어, 日本語, 简体中文
 
 ### 짧은 설명
 
-只要坚持5分钟就能回家！操控小勇者奔跑、建塔，用每局不同的补给卡守住魔法阵！
+只要坚持5分钟！操控小勇者奔跑、建塔，用每局不同的补给卡守住裂开的守护石！
 
 ### 자세한 설명
 
-只要坚持5分钟，就能回家！
-迷路小勇者们的5分钟生存塔防🏰
+只要坚持5分钟，就能守住守护石！
+点灯小勇者们的5分钟生存塔防🏰
 
 ✅ 推荐给这样的你！
 ✔️ 喜欢塔防、防守类游戏的你
@@ -243,15 +243,15 @@ Languages: English, 한국어, 日本語, 简体中文
 ✔️ 喜欢召唤勇者、收集武器、组装防御塔养成的你
 
 【故事】
-第一次远征就迷了路的小勇者们。
-离回家的归还魔法阵开启，只剩下短短5分钟！
+守护世界一百年的五颗守护石裂开了！
+十二位点灯的小勇者踏上旅途。重新封印只需要短短5分钟！
 史莱姆、哥布林、精英兽人，还有森林之主远古魔像，正从四面八方涌来……
-在魔法阵熄灭之前，坚持到最后一刻！
+全村人在身后建塔，坚持到最后一刻！
 
 【游戏特色】
 ⏱️ 一局只要5分钟！短小精悍的塔防
 魔法阵的光环每分钟点亮一个，魔物的攻势越来越猛。
-坚持5分钟，回家的路就会打开。直到最后一秒都扣人心弦！
+坚持5分钟，守护石就会封印。直到最后一秒都扣人心弦！
 
 🏃 边跑边打，边建边守！动作+塔防
 勇者自动攻击，你只需在战场上来回奔跑、抢占位置。
@@ -299,12 +299,12 @@ Languages: English, 한국어, 日本語, 简体中文
 
 ### 짧은 설명
 
-只要堅持5分鐘就能回家！操控小勇者奔跑、建塔，用每局不同的補給卡守住魔法陣！
+只要堅持5分鐘！操控小勇者奔跑、建塔，用每局不同的補給卡守住裂開的守護石！
 
 ### 자세한 설명
 
-只要堅持5分鐘，就能回家！
-迷路小勇者們的5分鐘生存塔防🏰
+只要堅持5分鐘，就能守住守護石！
+點燈小勇者們的5分鐘生存塔防🏰
 
 ✅ 推薦給這樣的你！
 ✔️ 喜歡塔防、防守類遊戲的你
@@ -315,15 +315,15 @@ Languages: English, 한국어, 日本語, 简体中文
 ✔️ 喜歡召喚勇者、收集武器、組裝防禦塔養成的你
 
 【故事】
-第一次遠征就迷了路的小勇者們。
-離回家的歸還魔法陣開啟，只剩下短短5分鐘！
+守護世界一百年的五顆守護石裂開了！
+十二位點燈的小勇者踏上旅途。重新封印只需要短短5分鐘！
 史萊姆、哥布林、精英獸人，還有森林之主遠古魔像，正從四面八方湧來……
-在魔法陣熄滅之前，堅持到最後一刻！
+全村人在身後建塔，堅持到最後一刻！
 
 【遊戲特色】
 ⏱️ 一局只要5分鐘！短小精悍的塔防
 魔法陣的光環每分鐘點亮一個，魔物的攻勢越來越猛。
-堅持5分鐘，回家的路就會開啟。直到最後一秒都扣人心絃！
+堅持5分鐘，守護石就會封印。直到最後一秒都扣人心絃！
 
 🏃 邊跑邊打，邊建邊守！動作+塔防
 勇者自動攻擊，你只需在戰場上來回奔跑、搶佔位置。

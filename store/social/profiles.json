@@ -1,6 +1,6 @@
 {
 	"_": "공식 소셜 계정의 단일 원본. 고치면 python tools/social.py check → 각 사이트에 붙여 넣는다 (docs/COMMUNITY.md 「소셜 계정」). {core} 는 모든 곳에 똑같이 들어가는 첫 문장",
-	"core": "Hold out 5 minutes and go home! Indie roguelike tower defense with little heroes.",
+	"core": "Hold out 5 minutes! Indie roguelike tower defense with little lamp-lighting heroes.",
 	"keywords": ["roguelike", "tower defense", "indie", "iOS", "Android", "5분만 버텨!"],
 	"site": "https://5defense.com",
 	"accounts": {
