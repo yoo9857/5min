@@ -28,6 +28,8 @@ var wound_age := WOUND_SEC
 var previous_ratio := 1.0
 var critical_hit := false
 var visual_height := 0.0
+## 종마다 다른 그림의 키 배수 (frost_foes.csv size). 맞는 자리는 역할 그대로다
+var _size := 1.0
 var elite := false
 var raid_priority := false
 var _def: Dictionary = {}
@@ -67,6 +69,7 @@ var _sprite: SpriteVisual
 var _shadow: MeshInstance3D
 var _visual_id := ""
 const WINTER_MOTION := preload("res://game/entities/frost_motion.gd")
+const CASTLE_MOTION := preload("res://game/entities/castle_motion.gd")
 const FOREST_MOTION := preload("res://game/entities/forest_motion.gd")
 const MOTION := preload("res://game/entities/monster_motion.gd")
 const FATE := preload("res://game/entities/monster_fate.gd")
@@ -140,13 +143,19 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := Pa
 	_exit_index = 0
 	if _sprite != null and visual_height > 0.0 and is_marching():
 		_face_exit()
-		_arrival = 1.0
+		_arrival = 0.0 if _on_post(pos) else 1.0
 		_show_arrival()
 	add_to_group(Foes.GROUP)
 	Foes.changed()
 	if def.get("is_boss", false):
 		Events.boss_spawned.emit(id)
 		Events.boss_hp_changed.emit(hp, max_hp)
+
+
+## 처음부터 그 자리에 서 있던 보스인가 (court_sleeper.gd): 문에서 걸어 나오지 않고 그대로 눈을 뜬다
+func _on_post(pos: Vector3) -> bool:
+	var post := _layout.post_gate() if _layout != null else ""
+	return post != "" and _layout.gate_position(post).distance_to(Vector2(pos.x, pos.z)) < 0.5
 
 
 ## 지난번에 입은 밤의 옷을 벗는다 (풀에서 다시 나올 때)
@@ -581,7 +590,7 @@ func _show_arrival() -> void:
 	_sprite.scale = Vector3.ONE * factor
 	_sprite.offset.y = _rest_offset + lift / (_sprite.pixel_size * factor)
 	_sprite.set_alpha(smoothstep(0.0, 0.47, 1.0 - _arrival) * 0.85 + 0.15)
-	_shadow.scale = Vector3.ONE * hit_radius * 2.4 * factor
+	_shadow.scale = Vector3.ONE * hit_radius * 2.4 * _size * factor
 
 
 func _march(delta: float) -> void:
@@ -661,23 +670,31 @@ func _paint_flash() -> void:
 		Visuals.set_color(_mesh, _base_color.lerp(Color.WHITE, strength))
 
 
-## 그 종의 걸음과 공격. 선 그림으로 미끄러지는 몬스터는 없다: 새 종은 그림과 함께 걸음(FOREST_MOTION · WINTER_MOTION)을 가져야 한다
+## 그 종의 걸음과 공격. 선 그림으로 미끄러지는 몬스터는 없다: 새 종은 그림과 함께 걸음(FOREST_MOTION · WINTER_MOTION · CASTLE_MOTION)을 가져야 한다
 func _gait(art: String) -> MOTION:
 	if art.begins_with(GameDB.FROST.KIN) and WINTER_MOTION.STRIDE.has(art.get_file()):
 		return WINTER_MOTION.new(art.get_file(), visual_height)
+	if art.begins_with(GameDB.FROST.CASTLE) and CASTLE_MOTION.STRIDE.has(art.get_file()):
+		return CASTLE_MOTION.new(art.get_file(), visual_height)
 	if FOREST_MOTION.PROFILES.has(art):
 		return FOREST_MOTION.new(art, visual_height)
-	GameLog.error("Monster", "'%s' 의 걸음이 없음 → forest_motion.gd PROFILES 나 frost_motion.gd STRIDE 에 넣는다" % art)
+	GameLog.error("Monster", "'%s' 의 걸음이 없음 → forest_motion.gd PROFILES · frost_motion.gd STRIDE · castle_motion.gd STRIDE 가운데 하나에 넣는다" % art)
 	return null
 
 
+## 화면에 서는 키
+static func stature(radius: float, size: float) -> float:
+	return radius * SPRITE_HEIGHT_PER_RADIUS * size * float(GameDB.bal("visual.monster_scale", 1.0))
+
+
 func _build_visual() -> void:
-	var stage := _layout.map_id if _layout != null and _layout.snowbound() else ""
+	var stage := _layout.map_id if _layout != null and GameDB.FROST.SETS.has(_layout.map_id) else ""
 	var art := GameDB.FROST.sprite(stage,monster_id)
 	if _visual_id != art:
 		_motion = null
 		_visual_id = art
-		visual_height = hit_radius * SPRITE_HEIGHT_PER_RADIUS * float(GameDB.bal("visual.monster_scale", 1.0))
+		_size = float(GameDB.foe_def(stage, monster_id).get("size", 1.0))
+		visual_height = stature(hit_radius, _size)
 		if _sprite == null:
 			_sprite = SpriteVisual.create(art, visual_height)
 			if _sprite != null:
@@ -690,12 +707,12 @@ func _build_visual() -> void:
 			_sprite.reset_pose(&"idle")
 		if _sprite != null:
 			_rest_offset = _sprite.offset.y
-			_rest_offset -= 8.0 * float(SpriteVisual.frames_of(art)["scale"])
+			_rest_offset -= float(SpriteVisual.frames_of(art)["foot"]) * float(SpriteVisual.frames_of(art)["scale"])
 			_motion = _gait(art)
 		if _shadow == null:
 			_shadow = Visuals.blob_shadow(1.0, 0.5)
 			add_child(_shadow)
-		_shadow.scale = Vector3.ONE * hit_radius * 2.4
+		_shadow.scale = Vector3.ONE * hit_radius * 2.4 * _size
 	if _sprite != null:
 		_sprite.scale = Vector3.ONE
 		_sprite.offset = Vector2(0.0,_rest_offset)

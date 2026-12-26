@@ -176,8 +176,8 @@ func test_endless() -> void:
 	battle._change_state(Battle.State.RUNNING)
 	battle.elapsed = 305.0
 	battle._process(0.1)
-	check(battle.state != Battle.State.ENDED and battle.ring == 6 and battle._hud.header.time_label.text == "05:05" and battle._hud.header.wave_label.text.contains("6"),
-			"긴 밤: 5분이 지나도 끝나지 않음 · 시간은 위로(05:05) · 위 알림 줄에 고리 6 (%s)" % battle._hud.header.wave_label.text)
+	check(battle.state != Battle.State.ENDED and battle.ring == 6 and battle._hud.header.time_label.text == "05:05" and battle._hud.header.next_wave_text().contains("6"),
+			"긴 밤: 5분이 지나도 끝나지 않음 · 시간은 위로(05:05) · 위 알림 줄에 고리 6 (%s)" % battle._hud.header.next_wave_text())
 	check(battle._circle._charge < 1.0 and not battle._circle.passage_open(), "긴 밤: 마법진 빛은 끝까지 차지 않아 귀환문이 안 열림")
 	battle._hud._on_ring(7)
 	Events.wave_started.emit("고블린 무리")

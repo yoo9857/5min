@@ -6,6 +6,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 varying flat vec4 profile;
 // 그늘의 빛깔: 숲은 푸른빛, 전쟁터는 그을음 (prop_shadows.gd)
 uniform vec3 tone = vec3(.006,.028,.031);
+uniform float weight = 1.0;
 
 void vertex() {
 	profile = INSTANCE_CUSTOM;
@@ -33,6 +34,6 @@ void fragment() {
 		shade = profile.z * smoothstep(0.0, 0.10, run) * pow(1.0 - run, 0.85) * (1.0 - smoothstep(mix(0.62, 0.15, run), 1.0, side));
 	}
 	ALBEDO = tone;
-	ALPHA = shade * (1. - .36*low);
+	ALPHA = min(shade * weight * (1. - .36*low), .92);
 	ALBEDO = TO_SCREEN(ALBEDO);
 }

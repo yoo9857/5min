@@ -1,0 +1,29 @@
+{
+	"_comment": "지형 세트 'bazaar' (3-2 아무도 없는 장터): 섬 세트(isle)에 얹는 장터의 큰 물건 · 소품 · 바닥 (tools/art/gen_terrain.py)",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {
+		"cobble": "Paving of an old market square: small rounded square cobblestones in warm grey-beige and pale rose-grey, laid in gentle overlapping fan arcs, tightly fitted, thin darker joints with a little moss, worn smooth in places. Calm and even, a little cooler and darker than the pale road in the reference, no big contrast, no single stone stands out."
+	},
+	"sheets": {
+		"props_bazaar": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Props for the same deserted market, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a wooden pole with strings of small coloured pennants hanging down on both sides; 2) a slim stone street lamp with golden cap, its glass lantern NOT lit; 3) a round striped parasol over a small wooden table with two stools; 4) a high stack of wooden crates and chests tied with rope. Row 2 (medium things): 5) three open crates of red apples and green pears; 6) four plump grain sacks, one open with golden grain; 7) a wooden two-wheeled hand cart with pumpkins; 8) three rolled carpets leaning together. Row 3 (medium things): 9) a wooden bucket and a tub full of cut flowers; 10) a group of clay pots of different sizes; 11) baskets with round breads; 12) two barrels with a plank and a pair of scales on top.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"bazaar": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/bazaar.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of a rich but deserted market in an old island town, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a long open MARKET HALL: carved wooden posts on stone feet, a high roof of terracotta tiles with a wide red-and-white striped awning in front, long empty counters, hanging unlit lanterns; 2) a FRUIT AND VEGETABLE STALL with a green-and-cream striped awning, sloping crates full of apples, oranges, pumpkins and cabbages; 3) a CLOTH STALL with a deep blue awning, rolls of coloured cloth and three patterned carpets hanging over a rail; 4) a POTTER'S AND LANTERN STALL with an orange awning, shelves of clay pots and glazed bowls, many small unlit lanterns hanging from the beam; 5) a two-storey town SHOP of cream plaster and dark timber with a terracotta roof, big open shop window, flower boxes, a blank round hanging sign, open dark door; 6) a covered MERCHANT WAGON with a patched canvas roof, big wooden wheels, chests and rolled rugs in its open back.",
+			"boxes": true
+		}
+	}
+}

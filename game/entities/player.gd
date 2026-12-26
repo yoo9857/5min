@@ -222,6 +222,8 @@ func _move(delta: float) -> void:
 	var pos: Vector3 = global_position + Vector3(v.x, 0.0, v.y) * speed * delta
 	var end := _bounds.end
 	var flat := Vector2(clampf(pos.x, _bounds.position.x, end.x), clampf(pos.z, _bounds.position.y, end.y))
+	if _layout.court != null:
+		flat = _layout.court.walk(Vector2(global_position.x, global_position.z), flat)
 	if _sprite != null:
 		var moved := flat - Vector2(global_position.x, global_position.z)
 		_sprite.face_dir(moved.normalized())

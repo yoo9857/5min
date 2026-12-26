@@ -21,12 +21,12 @@ var sets: Array[Dictionary] = []
 var _lights := {}
 
 
-## entries 의 첫 세트 = 큰 소품: 용사가 뒤에 서면 비치고, 타워를 지으면 치워진다
+## entries 의 첫 세트와 셋째 세트(3장의 자리마다의 소품) = 큰 소품: 용사가 뒤에 서면 비치고, 타워를 지으면 치워진다
 func read(entries: Array) -> void:
 	for entry: Array in entries:
 		sets.append(_load(str(entry[0]), float(entry[1]), entry[2]))
 		sets[-1]["cloths"] = entry[3] if entry.size() > 3 else {}
-		sets[-1]["tall"] = entry == entries[0]
+		sets[-1]["tall"] = entry == entries[0] or sets.size() > 2
 
 
 func has(index: int) -> bool:
@@ -177,7 +177,8 @@ func _card(key: Vector2i, layout: MapLayout, alive: bool) -> QuadMesh:
 		mat.set_shader_parameter("grid", set_def["grid"])
 		_hang(mat, set_def["cloths"])
 	var g := SpriteVisual.world_grade()
-	mat.set_shader_parameter("tint", Vector3(g.r, g.g, g.b))
+	var dusk := layout.tone("prop_tint", Color.WHITE)
+	mat.set_shader_parameter("tint", Vector3(g.r * dusk.r, g.g * dusk.g, g.b * dusk.b))
 	mat.set_shader_parameter("saturation", float(GameDB.bal("visual.prop_saturation", 1.0)))
 	mat.set_shader_parameter("leaf", layout.tone("leaf", Color("81ba56")))
 	mat.set_shader_parameter("exposure", clampf(float(layout.lighting.get("power", 1.0)), 0.48, 1.0))

@@ -6,7 +6,6 @@
 class_name NightWard
 extends RefCounted
 
-const TRAITS: Array[String] = ["tough", "mend", "rush", "split", "quick"]
 ## 달아오른 걸음이 마물마다 어긋나는 정도
 const STRIDE_GAP := 0.618
 

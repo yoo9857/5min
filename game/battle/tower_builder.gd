@@ -20,6 +20,7 @@ const BLOCK_MESSAGES := {
 	MapLayout.Block.FOREST: "build.block.forest",
 	MapLayout.Block.BELL: "boss.block",
 	MapLayout.Block.LIMIT: "boss.limit",
+	MapLayout.Block.HOUSE: "build.block.house",
 }
 
 var min_gap := 2.2

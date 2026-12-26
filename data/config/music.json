@@ -11,7 +11,7 @@
 	"scenes": { "res://scenes/lobby.tscn": "lobby_f", "res://scenes/battle.tscn": "battle_f" },
 	"climax_sec": 60,
 	"events": { "boss_spawned": "boss_b", "last_minute": "boss_b", "battle_won": "victory" },
-	"chapters": { "forest": ["battle_f", "battle_g"], "pass": ["winter_c", "winter_d"] },
+	"chapters": { "forest": ["battle_f", "battle_g"], "pass": ["winter_c", "winter_d"], "isle": ["battle_g", "battle_f"] },
 	"boss_stages": { "pass_10": "frost_boss_b" },
 	"boss_modes": { "raid": "raid_b", "endless": "boss" },
 	"tracks": {

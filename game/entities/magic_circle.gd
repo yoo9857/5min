@@ -43,14 +43,6 @@ var _pulse_t := 0.0
 var _impact := 0.0
 
 
-static func heart_icon() -> AtlasTexture:
-	var icon := AtlasTexture.new()
-	icon.atlas = ART.texture(ART.ARCANA)
-	icon.region = CRYSTAL.grow_individual(105, 14, 105, 21)
-	icon.filter_clip = true
-	return icon
-
-
 func setup(p_max_hp: float, p_hit_radius: float, p_danger_ratio: float, layout: MapLayout = null) -> void:
 	prepare_seal(p_max_hp, p_hit_radius, p_danger_ratio, layout)
 	prepare_guardian(layout)

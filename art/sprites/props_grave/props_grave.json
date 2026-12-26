@@ -1,0 +1,10 @@
+{
+ "name": "props_grave",
+ "frame_w": 344,
+ "frame_h": 376,
+ "frame_count": 12,
+ "sheet": "props_grave_sheet.png",
+ "cols": 6,
+ "rows": 2,
+ "pivot": "bottom_center"
+}

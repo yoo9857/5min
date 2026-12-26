@@ -88,7 +88,7 @@ def jobs(spec, base):
     if "decals" in spec:
         out.append(("decals", raw / "decals.png", "decals", "landscape", spec["decals"]["prompt"]))
     for k, v in spec.get("strips", {}).items():
-        out.append((k, raw / f"{k}.png", "strips", "landscape", v["prompt"]))
+        out.append((k, raw / f"{k}.png", v.get("kind", "strips"), "landscape", v["prompt"]))
     for k, v in standing(spec).items():
         out.append((k, raw / f"{k}.png", "sprites", v.get("aspect", "landscape"), v["prompt"]))
     return out
@@ -97,6 +97,39 @@ def jobs(spec, base):
 def standing(spec):
     """서 있는 물건의 시트들: 소품 세트(sheets) + 거기에 이어 붙이는 칸(more) + 큰 물건(atlas)"""
     return {**spec.get("sheets", {}), **spec.get("more", {}), **spec.get("atlas", {})}
+
+
+def despill(im: Image.Image, holes=()) -> Image.Image:
+    """자홍 배경이 비친 테두리를 뺀다: 빈 곳에서 네 점 안쪽까지, 자홍이 뚜렷한 만큼만 (보랏빛 꽃은 남는다).
+    holes = 얇은 천처럼 속까지 배경이 비친 자리 [x0, y0, x1, y1] (그림의 0 ~ 1)"""
+    from scipy import ndimage
+    a = np.asarray(im, np.float32).copy()
+    near = ndimage.distance_transform_edt(a[..., 3] > 30) < 5
+    h, w = near.shape
+    for x0, y0, x1, y1 in holes:
+        near[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)] = True
+    high, low = np.minimum(a[..., 0], a[..., 2]), a[..., 1]
+    over = np.clip(high - low, 0, None)
+    share = np.clip((over / np.maximum(high, 1) - 0.06) / 0.22, 0, 1) * near
+    for k in (0, 2):
+        a[..., k] -= over * share * (1.0 if k == 2 else 0.8)
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
+def lift(raw_sheet: Path, key="green") -> Image.Image:
+    """시트에서 배경을 걷는다. magenta = 풀 · 꽃 · 잎이 많은 세트: 초록을 누르지 않고, 가장자리에 번진 자홍만 뺀다"""
+    from slice_sprites import chroma_key
+    if key != "magenta":
+        return chroma_key(Image.open(raw_sheet), True)
+    a = np.asarray(Image.open(raw_sheet).convert("RGB"), np.float32)
+    back = np.median(np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3)]), 0)
+    # 배경이 섞인 몫: 자홍은 초록이 가장 약하다 — 분홍 꽃은 초록도 밝아서 남는다
+    spill = np.clip((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) / max(1.0, min(back[0], back[2]) - back[1]), 0, 1)
+    near = 1 - np.clip((np.linalg.norm(a - back, axis=-1) - 60) / 110, 0, 1)
+    share = np.maximum(near, np.where(spill > 0.80, spill, 0))
+    ink = 1 - share
+    rgb = np.where(ink[..., None] > 0.05, (a - back * share[..., None]) / np.maximum(ink[..., None], 0.05), 0)
+    return Image.fromarray(np.dstack([rgb, ink * 255]).clip(0, 255).astype(np.uint8), "RGBA")
 
 
 def on_green(src: Path) -> Path:
@@ -119,6 +152,8 @@ def generate(name, only, force, n_jobs):
     def run(j):
         key, out, kind, aspect, prompt = j
         cmd = [sys.executable, str(ROOT / "tools/art/gen_image.py"), str(out), prompt, "--kind", kind, "--aspect", aspect]
+        if kind in ("sprites", "strips", "masonry", "decals"):
+            cmd += ["--backdrop", spec.get("key", "green")]
         if kind == "sprites":
             cmd += ["--style", "world", "--ref", str(on_green(ROOT / standing(spec)[key]["ref"]))]
         elif ref and ref.exists() and kind not in ("decals", "strips"):
@@ -260,13 +295,12 @@ def ashen(im: Image.Image, share: float, top: float = 0.0) -> Image.Image:
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 
 
-def make_atlas(raw_sheet: Path) -> tuple[Image.Image, list]:
+def make_atlas(raw_sheet: Path, key="green", cols=3, rows=2) -> tuple[Image.Image, list]:
     """큰 물건 시트 → 투명 배경 한 장과 물건마다의 자리 [x, y, 너비, 높이] (왼 → 오, 위 → 아래)"""
-    from slice_sprites import chroma_key
-    im = chroma_key(Image.open(raw_sheet), True)
-    owner = cell_owner(im, 3, 2)
+    im = lift(raw_sheet, key)
+    owner = cell_owner(im, cols, rows)
     boxes = []
-    for i in range(6):
+    for i in range(cols * rows):
         y, x = np.nonzero(owner == i)
         boxes.append([int(x.min()), int(y.min()), int(x.max() - x.min() + 1), int(y.max() - y.min() + 1)])
     return im, boxes
@@ -289,10 +323,9 @@ def cell_owner(im: Image.Image, cols: int, rows: int) -> np.ndarray:
     return home[blobs]
 
 
-def slice_cells(raw_sheet: Path, grid: list) -> list:
+def slice_cells(raw_sheet: Path, grid: list, key="green") -> list:
     """칸이 정해진 시트 → 칸마다 물건 하나 (떨어져 선 창 두 자루처럼 한 칸에 덩어리가 여럿이어도 된다)"""
-    from slice_sprites import chroma_key
-    im = chroma_key(Image.open(raw_sheet), True)
+    im = lift(raw_sheet, key)
     cols, rows = grid
     owner = cell_owner(im, cols, rows)
     a = np.asarray(im)
@@ -327,8 +360,8 @@ def pack_sheet(frames: list, out: Path, cell_from: int):
     print(f"  {out.name}: {len(frames)}칸 ({cols}x{rows}), 칸 {w}x{h}")
 
 
-def make_strips(raw_sheet: Path, base: Path, rows: list) -> list:
-    """바닥 띠 시트 → 띠마다 한 장. 오른쪽 끝을 왼쪽 끝에 겹쳐 녹여 가로로 끝없이 이어지게 한다. 빈 이름의 줄은 쓰지 않는다"""
+def make_strips(raw_sheet: Path, base: Path, rows: list, tight=False, over=72) -> list:
+    """바닥 띠 시트 → 띠마다 한 장. 오른쪽 끝을 왼쪽 끝에 겹쳐 녹여 가로로 끝없이 이어지게 한다 (over = 겹치는 너비, 널빤지처럼 양 끝이 통째로 끝나는 그림은 0). 빈 이름의 줄은 쓰지 않는다"""
     from slice_sprites import chroma_key
     a = np.asarray(chroma_key(Image.open(raw_sheet), True), np.float32)
     filled = (a[..., 3] > 40).mean(1) > 0.5
@@ -336,15 +369,17 @@ def make_strips(raw_sheet: Path, base: Path, rows: list) -> list:
     bands = [(s, e) for s, e in zip(edges[::2], edges[1::2]) if e - s > 40]
     if len(bands) != len(rows):
         sys.exit(f"띠 {len(rows)}줄을 기대했는데 {len(bands)}줄을 찾음: {bands}")
-    over = 72
     for name, (s, e) in zip(rows, bands):
         if not name:
             continue
-        band = a[max(0, s - 22):e + 22]
+        band = a[s + 2:e - 2] if tight else a[max(0, s - 22):e + 22]
+        if tight:
+            band[..., 3] = 255
         band[..., :3] *= band[..., 3:] / 255
-        ramp = np.linspace(0, 1, over, dtype=np.float32)[None, :, None]
-        out = band[:, :-over].copy()
-        out[:, :over] = band[:, -over:] * (1 - ramp) + band[:, :over] * ramp
+        out = band[:, :band.shape[1] - over].copy()
+        if over:
+            ramp = np.linspace(0, 1, over, dtype=np.float32)[None, :, None]
+            out[:, :over] = band[:, -over:] * (1 - ramp) + band[:, :over] * ramp
         out[..., :3] = np.where(out[..., 3:] > 0, out[..., :3] * 255 / np.maximum(out[..., 3:], 1), 0)
         im = Image.fromarray(out.clip(0, 255).astype(np.uint8))
         im.resize((1024, max(64, round(im.height * 1024 / im.width / 4) * 4)), Image.LANCZOS).save(base / f"{name}.png")
@@ -408,19 +443,26 @@ def process(name):
         write_import(base / f"{key}.png")
     for key, strip in spec.get("strips", {}).items():
         if (base / "raw" / f"{key}.png").exists():
-            make_strips(base / "raw" / f"{key}.png", base, strip["rows"])
+            make_strips(base / "raw" / f"{key}.png", base, strip["rows"], strip.get("kind") == "masonry", strip.get("over", 72))
             made.append(key)
     for key, sheet in spec.get("atlas", {}).items():
         src = base / "raw" / f"{key}.png"
         if src.exists():
             made.append(key)
             out = ROOT / sheet["out"]
-            im, boxes = make_atlas(src)
+            im, boxes = make_atlas(src, spec.get("key", "green"), *sheet.get("grid", [3, 2]))
+            if spec.get("key") == "magenta":
+                im = despill(im, sheet.get("holes", []))
+            if len(boxes) == 1 and not sheet.get("boxes"):  # 한 장에 물건 하나: 빈 둘레를 잘라 그림이 곧 물건이 되게
+                x, y, w, h = boxes[0]
+                im = im.crop((x, y, x + w, y + h)).resize((1024, 1024), Image.LANCZOS)
             if sheet.get("wither"):
                 im = wither(im)
                 for i, (x, y, w, h) in enumerate(boxes):
                     im.paste(ashen(im.crop((x, y, x + w, y + h)), 0.9, 0.0 if i in sheet.get("ivy", []) else 0.62), (x, y))
             im.save(out)
+            if sheet.get("boxes"):
+                out.with_suffix(".json").write_text(json.dumps({"boxes": boxes}) + "\n", encoding="utf-8", newline="\n")
             write_import(out, VRAM_IMPORT.replace("high_quality=false", "high_quality=true"))
             print(f"  {key}: 물건 {len(boxes)}개 {boxes}  → game/battle/field_art.gd REGIONS")
     for key, sheet in spec.get("sheets", {}).items():
@@ -430,8 +472,12 @@ def process(name):
             continue
         frames = []
         for k, v in parts:
-            cut = slice_cells(base / "raw" / f"{k}.png", v["grid"])
-            frames += [ashen(wither(f), float(v.get("ashen", {}).get(str(i), 0.0))) for i, f in enumerate(cut)]
+            cut = slice_cells(base / "raw" / f"{k}.png", v["grid"], spec.get("key", "green"))
+            if spec.get("key") == "magenta":
+                cut = [despill(f) for f in cut]
+            if v.get("dry", True):
+                cut = [ashen(wither(f), float(v.get("ashen", {}).get(str(i), 0.0))) for i, f in enumerate(cut)]
+            frames += cut
             made.append(k)
         pack_sheet(frames, ROOT / "art/sprites" / key, sheet["grid"][0] * sheet["grid"][1])
     missing = [j[0] for j in jobs(spec, base) if j[0] not in made]

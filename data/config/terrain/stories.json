@@ -56,6 +56,16 @@
 		"pass_7": { "tell": ["market", "festival", "warm_pot"], "count": 24 },
 		"pass_8": { "tell": ["bell_stones", "ruin", "vigil"], "count": 22, "mist": { "at": ["water"], "tone": "a9bdf5", "thick": 0.40 } },
 		"pass_9": { "tell": ["lantern_rest", "bell_stones", "snow_cart"], "count": 21, "mist": { "at": ["water"], "tone": "c6f6ff", "thick": 0.40 } },
-		"pass_10": { "tell": ["scorched", "fallen", "last_banner"], "count": 24, "wind": 1.0 }
+		"pass_10": { "tell": ["scorched", "fallen", "last_banner"], "count": 24, "wind": 1.0 },
+		"isle_1": { "tell": ["lantern_rest", "supplies"], "count": 0, "wind": 0.0 },
+		"isle_2": { "tell": ["market", "cart_stop"], "count": 0, "wind": 0.35 },
+		"isle_3": { "tell": ["rest", "cart_stop"], "count": 0, "wind": 0.55 },
+		"isle_4": { "tell": ["cart_stop", "ruin"], "count": 0, "wind": 0.35 },
+		"isle_5": { "tell": ["boards", "supplies"], "count": 0, "wind": 0.3 },
+		"isle_6": { "tell": ["vigil", "ruin"], "count": 0, "wind": 0.2 },
+		"isle_7": { "tell": ["rest", "lantern_rest"], "count": 0, "wind": 0.3 },
+		"isle_8": { "tell": ["ruin", "supplies"], "count": 0, "wind": 0.6 },
+		"isle_9": { "tell": ["rest", "ruin"], "count": 0, "wind": 0.3 },
+		"isle_10": { "tell": ["ruin", "vigil"], "count": 0, "wind": 0.45 }
 	}
 }

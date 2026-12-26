@@ -1,0 +1,29 @@
+{
+	"_comment": "지형 세트 'slum' (3-5 낮은 지붕 골목 · 빈민가 야외): 큰 물건 · 소품 · 바닥 (tools/art/gen_terrain.py)",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {
+		"mud": "Trodden bare earth of a poor back lane: warm grey-brown packed soil with scattered straw, a few half-sunken flat stones, faint cart ruts and small dull damp patches. Calm and even, soft contrast, so that small figures read clearly on it. No grass, no big stones, no puddle reflections."
+	},
+	"sheets": {
+		"props_slum": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Props for the same poor deserted quarter, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a leaning wooden pole with a drooping string of faded rags; 2) a small bare crooked tree with one knitted scarf tied round its trunk; 3) an old iron street lamp bent to one side, its glass broken and dark; 4) planks and beams leaning together in a tall bundle. Row 2 (medium things): 5) two broken barrels, hoops hanging loose; 6) a bucket under a dripping wooden water pump; 7) a pile of patched blankets and pillows; 8) a tied bundle of firewood with an axe-free chopping block. Row 3 (medium things): 9) a cracked clay jar mended with rope; 10) an old wooden cart wheel leaning on a crate; 11) a heap of bricks and rubble with a few weeds; 12) a row of three old tin cans and pots planted with small bright flowers.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"slum": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/slum.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of a poor, crowded, deserted quarter at the edge of the same island town. It is shabby but homely and lovingly mended, never frightening, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a crooked two-storey SHACK of patched grey-brown planks with a leaning tin chimney, a mended roof of mixed tiles and boards, a rag curtain in a window, and side by side ONE VERY BIG door and ONE VERY SMALL door; 2) a low HUT with a sagging roof of patched canvas held down by stones, a barrel for rain water; 3) a LEAN-TO of planks and cloth built against a piece of broken grey stone wall, a hammock inside; 4) a LAUNDRY LINE between two crooked poles with patched shirts, socks and a blanket in faded colours, some of them huge and some tiny; 5) an old broken CART turned into a home: canvas over hoops, one wheel missing, a little stove pipe, flower pot; 6) a SOUP KITCHEN: a big cold iron cauldron on stones under a tattered striped awning, a long bench, a pile of wooden bowls.",
+			"boxes": true
+		}
+	}
+}

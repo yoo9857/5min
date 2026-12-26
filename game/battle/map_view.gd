@@ -94,6 +94,8 @@ func build_floor(layout: MapLayout, sampled: GroundMesh = null) -> void:
 	var extent := extent_of(layout)
 	_build_blocked_grid(extent + Vector2(4, 4))
 	var terrain := _terrain_material()
+	if layout.court != null:
+		_fence_court()
 	for r: Rect2 in GroundMesh.skirt(extent,SKIRT):
 		_add_ground(r, terrain if terrain != null else _flat_material(OUTER_COLOR), SKIRT_CELL)
 	_add_ground(Rect2(-extent, extent * 2.0), terrain if terrain != null else _flat_material(GROUND_COLOR), GROUND_CELL)
@@ -118,7 +120,7 @@ func build_scenery() -> void:
 
 func _add_portals(layout: MapLayout) -> void:
 	for id: String in layout.gates:
-		if bool(layout.gates[id]["rift"]):
+		if not layout.outer(id):
 			continue
 		var gate := PORTAL.new()
 		add_child(gate)
@@ -704,7 +706,7 @@ func _build_blocked_grid(half: Vector2) -> void:
 		_paint_line(path, road_half)
 	for id: String in _layout.gates:
 		var gate := _layout.gate_position(id)
-		_paint_line(PackedVector2Array([gate, gate - _layout.gate_inward(id) * 8.0]), road_half)
+		_paint_line(PackedVector2Array([gate, gate - _layout.gate_inward(id) * 8.0 * float(_layout.outer(id))]), road_half)
 		_paint_line(PackedVector2Array([gate, gate + Vector2.DOWN * 1.5]), 3.1)
 		_gate_clearings.append(Rect2(gate - Vector2(3.55, 0.5), Vector2(7.1, 7.2)))
 	_paint_line(_layout.river_path(), _layout.river_width() * 0.5 + 0.4)
@@ -732,6 +734,14 @@ func _build_blocked_grid(half: Vector2) -> void:
 		_plaza = _circle(plaza)
 		var at := Vector2(_plaza.x, _plaza.y)
 		_paint_line(PackedVector2Array([at, at]), _plaza.z + 1.0)
+
+
+## 섬 · 던전: 물과 벽에는 풀도 나무도 심지 않는다
+func _fence_court() -> void:
+	for i: int in _blocked.size():
+		var p := _blocked_origin + (Vector2(i % _blocked_size.x, i / _blocked_size.x) + Vector2(0.5, 0.5)) * BLOCK_CELL
+		if _layout.court.shore(p) < 0.7 or _layout.court.wall(p) < 0.9:
+			_blocked[i] = 1
 
 
 func _paint_line(pts: PackedVector2Array, half: float) -> void:

@@ -77,7 +77,8 @@ def put(im: Image.Image, path: Path, box: tuple[int, int, int, int]) -> None:
 
 
 def foe_picture(fid: str, frost: bool) -> Path:
-    return ROOT / "art/sprites" / ("frost/" if frost else "") / fid / "frame_00.png"
+    kin = "castle/" if frost and (ROOT / "art/sprites/castle" / fid).is_dir() else "frost/" if frost else ""
+    return ROOT / "art/sprites" / kin / fid / "frame_00.png"
 
 
 def curve(a: tuple, c: tuple, b: tuple, n: int = 60) -> list[tuple]:

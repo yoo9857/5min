@@ -1,0 +1,238 @@
+{
+	"_comment": "지형 세트 'yard': 3-9 앞뜰. 반쯤 마른 정원. 어스름의 푸른 잔디와 옅은 판돌 길.",
+	"layers": {
+		"grass": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.52,
+			"tint": [
+				0.8,
+				0.9,
+				0.92
+			]
+		},
+		"lush": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.52,
+			"tint": [
+				0.62,
+				0.76,
+				0.78
+			]
+		},
+		"sunny": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.52,
+			"tint": [
+				0.92,
+				0.96,
+				0.92
+			]
+		},
+		"flowers": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.52,
+			"tint": [
+				0.8,
+				0.9,
+				0.92
+			]
+		},
+		"forest": {
+			"texture": "res://art/terrain/isle/ashen.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.42,
+			"tint": [
+				0.7,
+				0.7,
+				0.76
+			]
+		},
+		"road": {
+			"texture": "res://art/terrain/isle/flag.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.4,
+			"tint": [
+				0.92,
+				0.9,
+				0.98
+			]
+		},
+		"path": {
+			"texture": "res://art/terrain/cathedral/court.png",
+			"tile": 6.5,
+			"height": 0.0,
+			"saturation": 0.34,
+			"tint": [
+				0.7,
+				0.66,
+				0.74
+			]
+		},
+		"bank": {
+			"texture": "res://art/terrain/forest/bank.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.7,
+			"tint": [
+				0.62,
+				0.72,
+				0.7
+			]
+		}
+	},
+	"outside": "grass",
+	"stamps": [],
+	"scenery": {
+		"sets": [
+			[
+				"props_isle",
+				4.3,
+				[
+					0.02,
+					0.012,
+					0.02,
+					0.02,
+					0.02,
+					0,
+					0,
+					0.012,
+					0.03,
+					0,
+					0,
+					0,
+					0.03,
+					0.025,
+					0.05,
+					0.05,
+					0,
+					0.03,
+					0,
+					0.03,
+					0,
+					0,
+					0.02,
+					0
+				]
+			],
+			[
+				"props_detail",
+				0.75,
+				[
+					0.12,
+					0.1,
+					0.1,
+					0.1,
+					0.1,
+					0.1,
+					0.08,
+					0.06,
+					0.1,
+					0,
+					0,
+					0
+				]
+			],
+			[
+				"props_castle",
+				3.9,
+				[
+					0.03,
+					0,
+					0,
+					0.012,
+					0,
+					0,
+					0,
+					0.012,
+					0.02,
+					0,
+					0,
+					0
+				]
+			]
+		],
+		"alive": [
+			0,
+			1
+		],
+		"shadows": [
+			3.0,
+			1.7,
+			2.8,
+			2.6,
+			2.2,
+			2.0,
+			2.4,
+			1.6,
+			1.6,
+			1.9,
+			1.7,
+			0.9,
+			1.9,
+			1.8,
+			1.1,
+			1.2,
+			0.1,
+			1.2,
+			0.2,
+			1.4,
+			1.3,
+			2.2,
+			1.6,
+			1.0
+		],
+		"trees": [
+			0,
+			0,
+			2,
+			1
+		],
+		"grass": 0.12,
+		"afloat": 0.5,
+		"pictures": [
+			"res://art/terrain/landmarks/village.png",
+			"res://art/terrain/landmarks/harbour.png",
+			"res://art/terrain/sluice/wall.png",
+			"res://art/terrain/sluice/cap.png",
+			"res://art/terrain/sluice/kerb.png",
+			"res://art/terrain/landmarks/round.png",
+			"res://art/terrain/landmarks/garden.png"
+		],
+		"lights": {
+			"props": {
+				"11": [
+					[
+						0.0,
+						0.82,
+						1.5
+					]
+				]
+			},
+			"theme": {}
+		},
+		"shadows_theme": [
+			1.4,
+			1.6,
+			1.7,
+			1.5,
+			2.2,
+			2.0,
+			2.2,
+			1.7,
+			2.0,
+			2.4,
+			2.2,
+			2.4
+		]
+	}
+}

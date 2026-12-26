@@ -36,6 +36,6 @@ static func data(table: String, id: String, field: String, fallback: String) -> 
 static func foe(stage_id: String, id: String) -> String:
 	var role := GameDB.FROST.role_id(id)
 	var name := data("monster", role, "name", str(GameDB.monsters.get(role, {}).get("name", role)))
-	if role != id or GameDB.stages.get(stage_id, {}).get("chapter", "") == "pass":
+	if role != id or GameDB.FROST.SETS.has(stage_id):
 		return data("pass_foe", GameDB.FROST.species(stage_id,id), "name", name)
 	return name

@@ -4,6 +4,8 @@ class_name DefeatCoach
 extends HBoxContainer
 
 const PICTURE := Vector2(212, 96)
+## 조언이 길어도 결과 창이 늘어나지 않게 글자를 줄여 넣는 높이
+const TEXT := 88.0
 ## 조언 → 보여 줄 움직이는 그림 (먼저 적은 것이 더 급한 까닭)
 const SCENES := { "showdown": "boss", "gold": "build", "few": "build", "hunted": "hunted", "match": "match", "special": "special", "mix": "mix", "boss": "boss", "enhance": "enhance", "close": "stars", "cards": "supply" }
 
@@ -82,7 +84,10 @@ static func row(advice: Dictionary) -> DefeatCoach:
 	tag.text = T.t("guide.coach.title", [Guide.mentor_name()])
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_child(tag)
-	var words := HudKit.label(Guide.keep(T.t("guide.coach." + str(advice.id), advice.args)), 23)
+	var words := HudKit.label("", 23)
+	var text := Guide.keep(T.t("guide.coach." + str(advice.id), advice.args))
+	words.custom_minimum_size.y = TEXT
+	words.resized.connect(func() -> void: GuideNote.fit(words, text, Vector2(words.size.x, TEXT), Vector2i(23, 15)))
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_theme_color_override("font_color", Color("fff2b0"))

@@ -155,7 +155,7 @@ func call_one(entry: Dictionary, elapsed: float, gate_id: String) -> Monster:
 	if pool == null:
 		GameLog.warn_once("nopool:" + monster_id, TAG, "'%s' 풀 없음" % monster_id)
 		return null
-	var path := _layout.march(gate_id, _rng, _rng.randf_range(-1.0, 1.0) * _lane_spread, bool(entry.get("main_road", false)))
+	var path := _layout.march(gate_id, _rng, _rng.randf_range(-1.0, 1.0) * _lane_spread * float(_layout.outer(gate_id)), bool(entry.get("main_road", false)))
 	if path.is_empty():
 		return null
 	var m := pool.acquire() as Monster

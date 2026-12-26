@@ -73,10 +73,9 @@ func _battle(code: String) -> void:
 		await _shot(code, moment, 0.5 if moment == "down" else 1.6)
 	_bad += int(battle.state != Battle.State.ENDED)
 	var row := battle._hud.header
-	var letters := BattlePage.text_need(row.boss_name, false)
-	if letters > row.boss_name.size.x or row.boss_name.get_global_rect().intersects(row.boss_weak.get_child(0).get_global_rect()):
+	if HudKit.text_width(row.boss_name) > row.boss_name.size.x + 1.0 or row.boss_row.get_global_rect().intersects(row.weak_tag.get_global_rect()):
 		_bad += 1
-		print("보스 이름이 약점 메달과 겹침: ", code, " ", row.boss_name.text)
+		print("보스 이름이 잘리거나 약점 쪽지와 겹침: ", code, " ", row.boss_name.text)
 	get_tree().paused = false
 	battle.queue_free()
 	await _wait(0.2)

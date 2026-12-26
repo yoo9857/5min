@@ -8,6 +8,7 @@ const TAG := "Map"
 const GATE_ALL := "all"
 const GATE_RANDOM := "random"
 const PASS_TERRAIN := preload("res://game/battle/pass_terrain.gd")
+const COURT := preload("res://game/battle/court_plan.gd")
 const RowBands := preload("res://core/row_bands.gd")
 
 var map_id := ""
@@ -35,6 +36,8 @@ var _dist: Dictionary = {}
 ## 지형 원본 (강·다리·여울·숲·언덕·동굴). 그리는 쪽(MapView)과 2단계 지형 규칙이 같이 읽는다.
 var terrain: Dictionary = {}
 var lighting: Dictionary = {}
+## 3장의 섬 · 던전 (terrain.court 가 있는 맵만)
+var court: COURT
 var _hills: Array[Vector4] = []
 var _ponds: Array[Vector4] = []
 var _fords: Array[Vector4] = []
@@ -90,6 +93,8 @@ static func from_dict(d: Dictionary, p_map_id := "", defer_height := false) -> M
 	m._roll.seed = 7
 	m._roll.frequency = ROLL_FREQUENCY
 	m._river_pts = m.river_path()
+	if m.terrain.has("court"):
+		m.court = COURT.new(m, m.terrain["court"])
 	if not defer_height:
 		m.bake_height()
 	return m
@@ -168,7 +173,20 @@ func _load_gates(raw_gates: Variant) -> void:
 		if not _dist.has(node):
 			GameLog.error(TAG, "관문 '%s' 의 노드 '%s' 가 없거나 마법진까지 길이 이어지지 않음" % [id, node])
 			continue
-		gates[id] = { "name": str(g.get("name", id)), "common": bool(g.get("common", true)), "rift": bool(g.get("rift", false)), "node": node }
+		gates[id] = { "name": str(g.get("name", id)), "common": bool(g.get("common", true)), "rift": bool(g.get("rift", false)), "inner": bool(g.get("inner", false)), "node": node }
+
+
+## 맵 가장자리의 관문인가. 틈(rift)과 보스가 처음부터 서 있는 자리(inner)에는 석문도, 맵 밖으로 이어지는 길도 없다
+func outer(id: String) -> bool:
+	return not bool(gates[id]["rift"]) and not bool(gates[id]["inner"])
+
+
+## 보스가 싸움이 시작될 때부터 서 있는 자리 (없으면 빈 이름)
+func post_gate() -> String:
+	for id: String in gates:
+		if bool(gates[id]["inner"]):
+			return id
+	return ""
 
 
 ## 관문 → 마법진 경로 하나 (곡선 점 목록). 갈림목마다 마법진에 가까워지는 길 중에서 고르되, 그 길로 가면 남는 거리가 짧을수록 자주 고른다.
@@ -343,6 +361,8 @@ func bridges() -> Array[Dictionary]:
 
 
 func _measure_bridges() -> Array[Dictionary]:
+	if court != null:
+		return court.bridges()
 	var out: Array[Dictionary] = []
 	var river := _river_pts
 	for e: Dictionary in edges:
@@ -402,6 +422,8 @@ func _sample(grid: PackedFloat32Array, p: Vector2) -> float:
 ## 둑 끝에서 지형의 기복이 한 칸 만에 사라지지 않도록 물길 깊이에 따라 서서히 낮춘다.
 func _raw_height(p: Vector2, river_dist := INF) -> float:
 	var h := (_roll.get_noise_2dv(p) * 0.5 + 0.5) * ROLL_AMPLITUDE
+	if court != null:
+		return court.height(p, h * court.roll())
 	for c: Vector4 in _hills:
 		var d := p.distance_to(Vector2(c.x, c.y))
 		if d < c.z:
@@ -428,6 +450,8 @@ func _raw_height(p: Vector2, river_dist := INF) -> float:
 func _build_height_grid(extent: Vector2) -> void:
 	_height_origin = -extent
 	_height_size = Vector2i(ceili(extent.x * 2.0 / HEIGHT_CELL) + 1, ceili(extent.y * 2.0 / HEIGHT_CELL) + 1)
+	if court != null:
+		court.measure(_height_origin, _height_size)
 	var count := _height_size.x * _height_size.y
 	var river_dist := PackedFloat32Array()
 	river_dist.resize(count)
@@ -492,7 +516,8 @@ func _bake_bridges() -> void:
 				var beyond := maxf(along - float(b["front"]), -along - float(b["back"]))
 				var edge := maxf(beyond, absf(offset.cross(dir)) - half)
 				if edge < HEIGHT_CELL:
-					_height_grid[k] = lerpf(float(b["deck"]), _bed_grid[k], smoothstep(0.0, HEIGHT_CELL, edge))
+					var rise := float(b.get("arch", 0.0)) * smoothstep(0.0, 2.4, float(b["front"]) - along)
+					_height_grid[k] = lerpf(float(b["deck"]) + rise, _bed_grid[k], smoothstep(0.0, HEIGHT_CELL, edge))
 
 
 func is_valid() -> bool:
@@ -573,7 +598,7 @@ static func _vec2(v: Variant, fallback: Vector2) -> Vector2:
 ## ── 타워 자유 배치 ──
 ## 막힌 곳을 PLACE_CELL 격자에 한 번 칠해 두고(configure_placement) placement_block 으로 즉시 조회한다.
 ## 막힘 = 맵 바깥 · 길(관문 밖 연장 포함) · 강 · 연못 · 여울 · 광장 · 동굴 · 숲. 여유 폭은 balance placement.
-enum Block { OK, OUTSIDE, ROAD, WATER, PLAZA, FOREST, BELL, LIMIT }
+enum Block { OK, OUTSIDE, ROAD, WATER, PLAZA, FOREST, BELL, LIMIT, HOUSE }
 const PLACE_CELL := 0.5
 const LANDMARK_CLEAR := 1.75
 var _place: PackedByteArray = PackedByteArray()
@@ -594,7 +619,7 @@ func configure_placement(cfg: Dictionary) -> void:
 		_paint(path, road_half, Block.ROAD)
 	for id: String in gates:
 		var gate := gate_position(id)
-		_paint(PackedVector2Array([gate, gate - gate_inward(id) * 8.0]), road_half, Block.ROAD)
+		_paint(PackedVector2Array([gate, gate - gate_inward(id) * 8.0 * float(outer(id))]), road_half, Block.ROAD)
 	var water := float(cfg.get("water_margin", 0.5))
 	_paint(river_path(), river_width() * 0.5 + water, Block.WATER)
 	for key: String in ["ponds", "fords"]:
@@ -618,6 +643,10 @@ func configure_placement(cfg: Dictionary) -> void:
 func placement_block(p: Vector2) -> int:
 	if absf(p.x) > half_size.x - _place_margin or absf(p.y) > half_size.y - _place_margin:
 		return Block.OUTSIDE
+	if court != null:
+		var why := court.block(p, 0.5)
+		if why != Block.OK:
+			return why
 	if _place.is_empty():
 		return Block.OK
 	var g := Vector2i(((p - _place_origin) / PLACE_CELL).floor())

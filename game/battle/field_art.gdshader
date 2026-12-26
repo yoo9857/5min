@@ -11,7 +11,15 @@ uniform bool flip;
 uniform vec4 sun : source_color;
 uniform vec4 shade : source_color;
 uniform float power = 1.0;
+// 용사가 뒤에 서면 용사 둘레를 촘촘한 점으로 비운다 (3장의 집 · 석상)
+uniform bool reveal = false;
+// 방의 빛깔 (흰색 = 그대로) · 곁의 등불. 물건이 바닥과 같은 빛 속에 서 있게 한다 (court_dress.gd)
+uniform vec4 air : source_color = vec4(1.0);
+uniform float fire = 0.0;
 #include "res://game/entities/hero_lamp.gdshaderinc"
+#include "res://game/entities/hero_reveal.gdshaderinc"
+varying vec3 seen;
+varying flat vec3 hero_seen;
 varying flat vec4 torch_lit;
 varying float phase;
 varying flat float gale;
@@ -24,6 +32,8 @@ void vertex() {
 	// A shallow view-space inset keeps the painted foot from sinking into the bank.
 	vec4 point = center + vec4(VERTEX.xy, 0.0, 0.0);
 	point.xyz *= 1.0 - 0.52 / max(1.0, -center.z);
+	seen = point.xyz;
+	hero_seen = reveal && !hero_veil_far(MODEL_MATRIX[3].xyz, 9.0) ? hero_veil_view(VIEW_MATRIX) : vec3(0.0);
 	POSITION = PROJECTION_MATRIX * point;
 }
 
@@ -55,6 +65,11 @@ void fragment() {
 	}
 	vec4 src = LINEAR4(texture(atlas, region.xy + clamp(uv, vec2(0.006), vec2(0.994)) * region.zw, -0.48));
 	if (src.a < 0.42) { discard; }
+	if (reveal && hero_seen.z < 0.0) {
+		float veil = hero_veil_d(seen, hero_seen);
+		vec2 grain = mod(FRAGCOORD.xy, 4.0);
+		if (veil < 1.0 && fract(dot(floor(grain), vec2(0.375, 0.6875)) + 0.03125) > smoothstep(0.30, 1.0, veil) * 0.82 + 0.14) { discard; }
+	}
 	vec3 light = mix(vec3(1.0), mix(LINEAR4(shade).rgb, LINEAR4(sun).rgb, 1.0-uv.y), 0.42);
 	vec3 ink = src.rgb * light * clamp(power, 0.56, 1.08);
 	// Warm autumn foliage distinguishes the whispering elder from the tree on the seal.
@@ -95,6 +110,15 @@ void fragment() {
 		float sweep = 1.0 - smoothstep(0.0,0.077,abs(uv.y + 0.38*uv.x - (1.85*fract(t*0.18)-0.26)));
 		ink += src.rgb * ice * (0.38 + 0.57 * sweep);
 		ink += vec3(1.0,0.56,0.12) * pulse * flame * (kind == 12 || kind == 16 ? 0.25 : 0.99);
+	}
+	if (kind < 0) {
+		vec3 room = LINEAR4(air).rgb;
+		float dim = 1.0 - dot(room, vec3(0.3, 0.59, 0.11));
+		float grey = dot(ink, vec3(0.3, 0.59, 0.11));
+		// 어두운 방일수록 빛깔이 가라앉고, 발치는 바닥의 그늘에 잠긴다. 스스로 빛나는 불꽃 · 물 · 버섯은 그대로 둔다
+		float own = smoothstep(0.42, 0.80, max(src.r, src.b)) * smoothstep(0.22, 0.60, max(src.r, max(src.g, src.b)) - min(src.r, min(src.g, src.b)));
+		vec3 calm = mix(ink, vec3(grey), 0.34 * dim) * room * mix(1.0, 0.90, dim * smoothstep(0.45, 1.0, uv.y));
+		ink = mix(calm, ink, own * 0.75) + src.rgb * vec3(1.0, 0.56, 0.22) * fire * 0.62;
 	}
 	ALBEDO = ink * lamp_paint(torch_lit, UV);
 	ALBEDO = TO_SCREEN(ALBEDO);

@@ -18,7 +18,7 @@ var outcome := ""
 var first_side := ""
 var battle_id := ""
 var _requesting := false
-var _last_cue := ""
+var _last_tick := -1
 var _last_hp := -1.0
 var _carry := 0.0
 var _landing := -1.0
@@ -38,7 +38,6 @@ func prepare() -> bool:
 	host._hud.set_raid()
 	host._hud.raid_ready_requested.connect(to_ready)
 	host._hud.raid_quit_requested.connect(quit)
-	host._hud.raid_cue(T.t("boss.error.wait"))
 	if host._layout == null:
 		host._layout = GameDB.layout_for_raid()
 	if host._layout == null or cfg.get("pads", []).size() != 2 or cfg.get("shell_hp", []).size() != 3 or cfg.get("gates", []).size() != 2:
@@ -346,40 +345,41 @@ func _present() -> void:
 	if _last_hp != timeline.hp:
 		Events.boss_hp_changed.emit(timeline.hp, timeline.total)
 		_last_hp = timeline.hp
-	var strike := timeline.salvo.current
-	var countdown := maxi(1, ceili(strike.at - timeline.time)) if strike != null and not strike.fired else 0
-	var stamp := "%d/%d/%d/%d/%d" % [timeline.index, floori(timeline.time), timeline.locked.size(), int(timeline.broken), countdown]
-	if stamp == _last_cue:
-		return
-	_last_cue = stamp
-	var t := timeline.time
-	if t >= float(cfg.lock_sec) and t < float(cfg.echo_sec) and cinema == null:
+	var second := floori(timeline.time)
+	if second != _last_tick and timeline.time >= float(cfg.lock_sec) and timeline.time < float(cfg.echo_sec) and cinema == null:
 		Sfx.play("raid_tick")
+	_last_tick = second
+	_tell()
+
+
+## 지금 할 일 하나를 고른다. 급한 순서: 추가 공격 → 비늘을 깬 뒤 → 발판 → 폭발 → 휩쓸기 → 때릴 기회
+func _tell() -> void:
 	var hud := host._hud
-	var left := ceili(float(cfg.cycle_sec) - t)
+	var t := timeline.time
+	var cycle := float(cfg.cycle_sec)
+	var strike := timeline.salvo.current
 	var target := timeline.target()
-	var names := [T.t("boss.cue.left"), T.t("boss.cue.right")]
-	if countdown > 0:
-		hud.raid_cue(T.t("boss.cue." + strike.kind, [countdown]), "salvo")
+	if strike != null and not strike.fired:
+		hud.raid_cue(strike.kind, strike.at)
 	elif timeline.broken:
-		hud.raid_cue(T.t("boss.cue.rest", [left]), "open")
+		hud.raid_cue("rest", cycle)
 	elif t < float(cfg.lock_sec) and target >= 0:
-		if timeline.phase == 3 and timeline.locked.is_empty():
-			hud.raid_cue(T.t("boss.cue.both", [names[target], names[1 - target], ceili(float(cfg.lock_sec) - t)]))
-		elif t < float(cfg.activate_sec):
-			hud.raid_cue(T.t("boss.cue.preview", [names[target], ceili(float(cfg.activate_sec) - t)]))
+		var side := "moon" if target == 0 else "sun"
+		var step := timeline.locked.size() + 1 if timeline.phase == 3 else 0
+		if t < float(cfg.activate_sec):
+			hud.raid_cue(side + "_soon", float(cfg.activate_sec), step)
 		else:
-			hud.raid_cue(T.t("boss.cue.go", [names[target], ceili(float(cfg.lock_sec) - t)]))
+			hud.raid_cue(side, float(cfg.lock_sec), step)
 	elif t < float(cfg.echo_sec) and not timeline.locked.is_empty():
-		hud.raid_cue(T.t("boss.cue.out", [ceili(float(cfg.echo_sec) - t)]), "evade")
+		hud.raid_cue("out", float(cfg.echo_sec))
 	elif timeline.phase > 1 and t >= float(cfg.fade_sec) and t < float(cfg.sweep_sec):
-		hud.raid_cue(T.t("boss.cue.sweep_right" if timeline.first == 0 else "boss.cue.sweep_left", [ceili(float(cfg.sweep_sec) - t)]), "sweep")
+		hud.raid_cue("sweep_right" if timeline.first == 0 else "sweep_left", float(cfg.sweep_sec))
 	elif not timeline.reflected:
-		hud.raid_cue(T.t("boss.cue.miss" if timeline.locked.is_empty() else "boss.cue.half"), "miss")
+		hud.raid_cue("miss" if timeline.locked.is_empty() else "half", cycle)
 	elif t < float(cfg.fade_sec):
-		hud.raid_cue(T.t("boss.cue.open", [ceili(float(cfg.fade_sec) - t)]), "open")
+		hud.raid_cue("open", float(cfg.fade_sec))
 	else:
-		hud.raid_cue(T.t("boss.cue.fade", [left]), "open")
+		hud.raid_cue("fade", cycle)
 
 
 func finish(reason: String) -> void:

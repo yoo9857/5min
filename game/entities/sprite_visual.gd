@@ -3,6 +3,8 @@
 class_name SpriteVisual
 extends AnimatedSprite3D
 
+## 그림 바닥에서 발까지 (px). 바닥을 찍는 무기가 발보다 내려가는 마물은 json 의 foot 이 이보다 크다
+const FOOT := 8.0
 const SPRITE_DIR := "res://art/sprites/"
 const AnimLength := preload("res://core/anim_length.gd")
 const SHARP := preload("res://game/entities/sharp_sheet.gd")
@@ -81,7 +83,7 @@ static func clear_cache() -> void:
 ## 전장을 옮길 때 이전 마물 시트를 전역 캐시에 쌓지 않는다. 사용 중인 노드의 참조는 유지한다.
 static func keep_monster_art(active: Array[String]) -> void:
 	for id: String in _cache.keys():
-		if (id.begins_with("frost/") or GameDB.monsters.has(id)) and not id in active:
+		if (GameDB.FROST.is_kin(id) or GameDB.monsters.has(id)) and not id in active:
 			_cache.erase(id)
 
 
@@ -191,7 +193,7 @@ static func _load(id: String) -> Dictionary:
 	var data := { "frames": frames, "frame_h": frame_h, "frame_w": int(meta.get("frame_w", frame_h)),
 			"scale": float(meta.get("scale", 1.0)), "travel_px": float(stride.get("travel_px", meta.get("travel_px", 0.0))),
 			"indices": indices, "events": events, "keep_head": keep_head, "pad": Vector2(float(pad[0]), float(pad[1])),
-			"content_h": maxf(1.0, float(frame_h) - float(pad[1])), "stride_poses": stride.get("poses", {}),
+			"content_h": maxf(1.0, float(frame_h) - float(pad[1])), "foot": float(meta.get("foot", FOOT)), "stride_poses": stride.get("poses", {}),
 			"arm": stride.get("arm", {}), "fingers": stride.get("fingers", {}), "drawn_arms": bool(stride.get("drawn_arms", false)) }
 	_cache[id] = data
 	return data

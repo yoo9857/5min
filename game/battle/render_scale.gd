@@ -59,6 +59,8 @@ var _cap := 1.0
 var _samples := PackedFloat32Array()
 var _since := 0
 var _fps := FrameRate.SMOOTH
+## 설정 graphics (FrameRate.GRADES)
+var _grade := FrameRate.AUTO
 var _tight := 0
 var _easy := 0
 var _measured := false
@@ -156,7 +158,11 @@ func _ready() -> void:
 	light_now_ms = float(GameDB.bal("render.light_now_ms", light_now_ms))
 	full_room_ms = float(GameDB.bal("render.full_room_ms", full_room_ms))
 	_sharp_floor = min_scale
-	var known: Dictionary = _memory().get(_device_key(), {})
+	_grade = str(Profile.setting("graphics"))
+	if _grade == FrameRate.SHARP:
+		adaptive = false
+		max_width = 0.0
+	var known: Dictionary = _memory().get(_device_key(), {}) if _grade == FrameRate.AUTO else { "light": _grade == FrameRate.PLAIN }
 	light = adaptive and bool(known.get("light", OS.has_feature("mobile") and RenderingServer.get_current_rendering_method() == "gl_compatibility"))
 	if light:
 		min_scale = light_min_scale
@@ -239,7 +245,7 @@ func _judge(gpu_ms: float) -> void:
 		return
 	_measured = _measured or gpu_ms > 0.0
 	var now := _vp.scaling_3d_scale
-	_heavy = heavy_checks(_heavy, gpu_ms, now, min_scale, _fps, light_over) if _fps < FrameRate.SMOOTH or not _auto() else 0
+	_heavy = heavy_checks(_heavy, gpu_ms, now, min_scale, mini(_fps, FrameRate.SMOOTH), light_over) if _fps < FrameRate.SMOOTH or not _auto() else 0
 	_hopeless = _hopeless + 1 if gpu_ms > light_now_ms else 0
 	if not light and (_heavy >= down_checks or _hopeless >= 2):
 		_lighten(gpu_ms)
@@ -355,7 +361,7 @@ func _memory() -> Dictionary:
 
 ## 실제로 잰 적이 있을 때만, 찾은 프레임 · 배율(자동 프레임일 때)과 가벼운 화면인지를 기억한다 (다음 판은 처음부터 그 값으로. 헤드리스 테스트는 쓰지 않음)
 func _remember() -> void:
-	if _vp == null or not _measured:
+	if _vp == null or not _measured or _grade != FrameRate.AUTO:
 		return
 	var memory := _memory()
 	var known: Dictionary = memory.get(_device_key(), {})

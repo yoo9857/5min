@@ -1,0 +1,97 @@
+{
+	"_comment": "지형 세트 'isle': 3장 물길 섬마을의 섬 위. 칸은 forest.json 과 같다. 바닥은 court_ground.gdshaderinc 가 그린 그림 그대로 칠한다 (숲처럼 색을 다시 입히지 않는다). forest = 성에서 날아온 재. 소품 칸 번호는 art/terrain/isle/prompts.json props_isle 순서.",
+	"layers": {
+		"grass": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [1.12, 1.06, 1.0]
+		},
+		"lush": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [0.9, 0.94, 0.9]
+		},
+		"sunny": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [1.24, 1.14, 0.95]
+		},
+		"flowers": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [1.12, 1.06, 1.0]
+		},
+		"forest": {
+			"texture": "res://art/terrain/isle/ashen.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.42,
+			"tint": [0.7, 0.7, 0.76]
+		},
+		"road": {
+			"texture": "res://art/terrain/isle/flag.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.92,
+			"tint": [0.92, 0.86, 0.86]
+		},
+		"path": {
+			"texture": "res://art/terrain/isle/flag.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.92,
+			"tint": [0.92, 0.86, 0.86]
+		},
+		"bank": {
+			"texture": "res://art/terrain/forest/bank.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.7,
+			"tint": [0.62, 0.72, 0.7]
+		}
+	},
+	"outside": "grass",
+	"stamps": [],
+	"scenery": {
+		"sets": [
+			[
+				"props_isle",
+				4.3,
+				[0.02, 0.012, 0.02, 0.02, 0.02, 0, 0, 0.012, 0.03, 0, 0, 0, 0.03, 0.025, 0.05, 0.05, 0, 0.03, 0, 0.03, 0, 0, 0.02, 0]
+			],
+			[
+				"props_detail",
+				0.75,
+				[0.12, 0.1, 0.1, 0.1, 0.1, 0.1, 0.08, 0.06, 0.1, 0, 0, 0]
+			]
+		],
+		"alive": [0, 1],
+		"shadows": [3.0, 1.7, 2.8, 2.6, 2.2, 2.0, 2.4, 1.6, 1.6, 1.9, 1.7, 0.9, 1.9, 1.8, 1.1, 1.2, 0.1, 1.2, 0.2, 1.4, 1.3, 2.2, 1.6, 1.0],
+		"trees": [0, 0, 2, 1],
+		"grass": 0.42,
+		"afloat": 0.5,
+		"pictures": [
+			"res://art/terrain/landmarks/village.png",
+			"res://art/terrain/landmarks/harbour.png",
+			"res://art/terrain/sluice/wall.png",
+			"res://art/terrain/sluice/cap.png",
+			"res://art/terrain/sluice/kerb.png",
+			"res://art/terrain/landmarks/round.png"
+		],
+		"lights": {
+			"props": {
+				"11": [
+					[0.0, 0.82, 1.5]
+				]
+			}
+		}
+	}
+}

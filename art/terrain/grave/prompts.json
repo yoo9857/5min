@@ -1,0 +1,29 @@
+{
+	"_comment": "지형 세트 'grave' (3-6 등불 묘지공원): 큰 물건 · 소품 · 바닥 (tools/art/gen_terrain.py). 무섭지 않고 고요하게: 해골 · 뼈 · 피 없음",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {
+		"moss": "Quiet cemetery lawn at dusk: short dense grass in deep cool blue-green with soft patches of dark moss, a thin dusting of pale lavender-grey ash and a few tiny fallen violet petals. Calm, even and rather dark, soft contrast, no stones, no flowers in bloom, no bare soil."
+	},
+	"sheets": {
+		"props_grave": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Props for the same quiet memorial park, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No skulls, no bones, no crosses. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a dark slender yew tree; 2) a wrought-iron park lamp with two arms, its lanterns NOT lit; 3) a tall narrow blank headstone with a rounded top and ivy; 4) a stone urn with a cloth fold on a high pedestal. Row 2 (medium things): 5) a rounded blank headstone with moss; 6) two old blank headstones leaning towards each other; 7) a small blank headstone with a small lantern and a bunch of white flowers; 8) a short piece of black wrought-iron fence with pointed bars. Row 3 (medium things): 9) a low stone park bench; 10) a clipped dark hedge block; 11) a bush of pale white and violet roses; 12) a group of five short candles in glass cups, NOT lit, on a flat stone.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"grave": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/grave.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of a quiet, beautiful old memorial park of the same island town at dusk: peaceful and a little sad, never frightening; no skulls, no bones, no crosses, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a small round stone MAUSOLEUM with a dome of blue slate, golden ribs, slender columns and a closed iron gate, a little pale ash on the roof; 2) a great old WEEPING WILLOW with a thick trunk and long hanging branches in silvery blue-green; 3) a tall stone MEMORIAL PILLAR with a big glass lantern on top and dozens of small dead lanterns hanging all round it on iron hooks; 4) a wide wrought-iron PARK GATE standing open between two grey stone pillars with round golden balls; the opening is completely EMPTY and shows only the flat background; 5) a large family TOMB: a carved stone slab on three steps, with a stone wreath and fresh white flowers; 6) a round dry stone FOUNTAIN with a bowed stone lantern bearer whose hood hides the face completely, climbing pale roses.",
+			"boxes": true
+		}
+	}
+}

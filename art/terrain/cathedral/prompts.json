@@ -1,0 +1,40 @@
+{
+	"_comment": "지형 세트 'cathedral' (3-7 대성당 앞마당): 대성당 한 채 · 큰 물건 · 소품 · 바닥 (tools/art/gen_terrain.py). 섬마을의 둥근 지붕(푸른 기와 · 금 갈비)과 같은 집안. 십자가 없음: 이 세계의 표식은 등불이다",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {
+		"court": "Paving of a grand cathedral forecourt: large square and rectangular slabs of pale warm ivory limestone with a few narrow inlaid bands of soft slate blue stone, tightly fitted, worn smooth, thin grey-brown joints with a little moss in only a few of them, small chips and faint differences from slab to slab. Calm and even, soft contrast, no single slab stands out, no picture, no star, no circle."
+	},
+	"sheets": {
+		"props_cathedral": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Props for the forecourt of a great old cathedral of the same island town, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a slender pale stone pillar carrying a big glass lantern that is NOT lit; 2) a tall wrought-iron candle stand with three arms and unlit candles; 3) a slim dark cypress in a carved stone pot; 4) a tall pole with a long hanging banner of faded slate blue cloth with a plain gold border. Row 2 (medium things): 5) a carved wooden church pew; 6) a round stone water basin on a foot; 7) a wooden reading stand with a big open book, its pages blank; 8) a short piece of low pale stone balustrade with two round balls. Row 3 (medium things): 9) white lilies in a stone pot; 10) a low stone step with many small unlit candles in glass cups; 11) a small bronze bell hanging in a wooden stand; 12) a neat bush of white and pale blue hydrangeas.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"minster": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/minster.png",
+			"aspect": "square",
+			"prompt": "The front of a great old CATHEDRAL of the same island town, grand and beautiful, a little sad, never frightening, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. ONE single large building, complete, centred, filling about 88 percent of the picture, with an empty margin on every side; nothing cropped. Pale warm ivory limestone; a wide central gable with an enormous round rose window of blue, teal and amber glass in petal shapes; below it a deep pointed doorway with closed dark oak doors and gold hinges, reached by a broad flight of steps as wide as the building; on both sides a slender bell tower with tall pointed windows, open belfry with a golden bell, and a pointed roof of blue slate with golden ribs and a golden lantern on the tip; flying buttresses, little pinnacles, climbing ivy and white roses at the foot of the walls, a thin dusting of pale ash on the roofs.",
+			"boxes": true,
+			"grid": [
+				1,
+				1
+			]
+		},
+		"cathedral": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/cathedral.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of the forecourt of a great old cathedral of the same island town, grand, quiet, a little sad, never frightening, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a small round BAPTISTERY of pale stone with a dome of blue slate with golden ribs, pointed windows with coloured glass and a closed door; 2) a free-standing slender BELL TOWER of pale stone with an open belfry, a golden bell and a pointed blue slate roof; 3) a piece of a CLOISTER WALK: a low roofed gallery of four pointed arches on twin columns, with blue slate roof and ivy, the arches empty; 4) a large FOUNTAIN with three stacked round basins of pale stone and a golden lantern on top, a little clear teal water; 5) a tall free-standing COLOURED GLASS WINDOW in a carved pale stone frame like a monument, petals of blue, teal and amber glass; 6) a wide low stone TERRACE with two flights of steps, a balustrade and an empty pedestal in the middle covered with white roses.",
+			"boxes": true
+		}
+	}
+}

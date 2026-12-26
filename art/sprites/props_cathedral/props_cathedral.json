@@ -1,0 +1,10 @@
+{
+ "name": "props_cathedral",
+ "frame_w": 336,
+ "frame_h": 380,
+ "frame_count": 12,
+ "sheet": "props_cathedral_sheet.png",
+ "cols": 6,
+ "rows": 2,
+ "pivot": "bottom_center"
+}

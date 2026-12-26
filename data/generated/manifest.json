@@ -6,8 +6,8 @@
 			"source_md5": "4a017d368d5a397bdde7451b74ec104a"
 		},
 		"chapters": {
-			"rows": 3,
-			"source_md5": "3441b48186d9847220b16451ff46e122"
+			"rows": 4,
+			"source_md5": "3528691fda0fd46b8cef75533eb6f2a6"
 		},
 		"classes": {
 			"rows": 14,
@@ -38,8 +38,8 @@
 			"source_md5": "8f040bd90c0589f9eab5e3697d9ad34f"
 		},
 		"frost_foes": {
-			"rows": 10,
-			"source_md5": "7f2d6380a1558db302f7694178ed46f2"
+			"rows": 25,
+			"source_md5": "4665d7a7b65f9f9baba251519a80badb"
 		},
 		"gacha": {
 			"rows": 102,
@@ -78,16 +78,16 @@
 			"source_md5": "e6b25e0a17823017ff278a4884f2fe56"
 		},
 		"stage_waves": {
-			"rows": 193,
-			"source_md5": "35a6b49be660c11cd1b76bdfebffe112"
+			"rows": 288,
+			"source_md5": "a50fa47a470fadb9f66acada299e4f92"
 		},
 		"stages": {
-			"rows": 20,
-			"source_md5": "2e5e71cf1ce6e86cb11dfe6885d5ab0d"
+			"rows": 30,
+			"source_md5": "fab3520e222eb0fccb832e2673eeaffc"
 		},
 		"texts": {
-			"rows": 1683,
-			"source_md5": "cb1d8207b18ab6757d2af4a37ebc03b7"
+			"rows": 2141,
+			"source_md5": "03737e583a63cda35c15cc1ac4119a74"
 		},
 		"tower_parts": {
 			"rows": 52,

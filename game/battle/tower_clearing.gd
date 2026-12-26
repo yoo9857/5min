@@ -1,6 +1,6 @@
 ## 지은 타워를 숲이 가리지 않게 한다 (docs/DESIGN_TOWER_CRAFT.md 「숲과 타워」). 셰이더는 그대로 두고 소품의 크기만 바꾸므로 그리는 값이 늘지 않는다.
 ##   발치의 소품(돌 · 덤불)은 치우고, 타워를 덮는 앞쪽 나무는 타워 받침 높이까지만 남도록 줄인다. 뒤에 있는 나무는 건드리지 않는다.
-##   줄일 수 없는 명소(큰 고목 · 종탑 …)에 묻히는 자리는 처음부터 지을 수 없다 (hides → MapLayout.Block.FOREST).
+##   줄일 수 없는 명소(큰 고목 · 종탑 …)에 묻히는 자리는 처음부터 지을 수 없다 (hides → MapLayout.Block.FOREST, 3장의 집 · 석상은 HOUSE).
 ## 가리는지는 화면에서 본 자리로 정한다: 카메라 축으로 잰 밑동 높이 · 가로 폭. 확인은 tools/verify/tower_cover
 class_name TowerClearing
 extends RefCounted
@@ -18,6 +18,8 @@ const LANDMARK_SHARE := 0.25
 ## 소품을 심은 쪽이 묶음(MultiMesh)에 자리 목록 [Transform3D] 를 적어 두는 이름: 숲의 소품 · 발밑 그림자
 const WOODS := &"woods"
 const SHADES := &"shades"
+## 줄일 수 없는 큰 그림(3장의 집 · 석상)이 스스로에게 다는 표
+const MARK := &"mark"
 const GONE := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
 var _view: Node3D
@@ -32,6 +34,8 @@ var _shade_at := {}
 ## 명소 [{ foot: Vector3, half, top }]
 var _marks: Array[Dictionary] = []
 var _looked := false
+## 명소가 숲이 아니라 집과 석상인 전장 (3장)
+var _built := false
 
 
 func _init(view: Node3D, cam: Camera3D, land: Callable) -> void:
@@ -44,7 +48,9 @@ func _init(view: Node3D, cam: Camera3D, land: Callable) -> void:
 ## 그 자리에 지을 수 없는 까닭 (MapLayout.Block). TowerBuilder 가 부른다
 func block(p: Vector2) -> int:
 	var why := int(_block.call(p))
-	return MapLayout.Block.FOREST if why == MapLayout.Block.OK and hides(p) else why
+	if why != MapLayout.Block.OK or not hides(p):
+		return why
+	return MapLayout.Block.HOUSE if _built else MapLayout.Block.FOREST
 
 
 ## 명소가 그 자리의 타워를 덮나
@@ -100,12 +106,13 @@ func _seen_from(from: Vector3, foot: Vector3) -> Vector3:
 	return Vector3(gap.dot(_cam.global_basis.x), gap.dot(_cam.global_basis.y), -gap.dot(_cam.global_basis.z))
 
 
-## 명소 그림 (FieldArt, 0번 = 관문은 뺀다). 전장을 다 꾸민 뒤에 처음 물을 때 한 번 찾는다
+## 명소 그림 (FieldArt, 0번 = 관문은 뺀다 · MARK 를 단 3장의 집과 석상). 전장을 다 꾸민 뒤에 처음 물을 때 한 번 찾는다
 func _find_marks() -> void:
 	_looked = true
-	for node: Node in _view.find_children("FieldArt_*", "MeshInstance3D", true, false):
-		if node.name == &"FieldArt_0":
+	for node: Node in _view.find_children("*", "MeshInstance3D", true, false):
+		if not node.has_meta(MARK) and (node.name == &"FieldArt_0" or not node.name.begins_with("FieldArt_")):
 			continue
+		_built = _built or node.has_meta(MARK)
 		var quad := (node as MeshInstance3D).mesh as QuadMesh
 		_marks.append({ "foot": (node as MeshInstance3D).global_position, "half": quad.size.x * 0.4, "top": quad.center_offset.y + quad.size.y * 0.46 })
 

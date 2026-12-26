@@ -71,10 +71,25 @@ func run(check: Callable, root: Node) -> void:
 		Profile.record_stage(id, true, 3)
 	check.call(Profile.total_stars("pass") == 30 and Profile.claim_chest("pass", 0) > 0 and Profile.claim_chest("pass", 0) == 0
 			and not Profile.chest_claimed("forest", 0), "2장: 별 30개와 상자 수령 기록은 1장과 별개")
+	check.call(GameDB.next_stage("pass_10") == "isle_1" and Profile.chapter_open("isle") and Profile.stage_open("isle_1") and not Profile.stage_open("isle_2"),
+			"3장: 2-10 을 깨면 물길 섬마을의 첫 판이 열린다")
+	var isle: Array[String] = GameDB.stage_ids("isle")
+	var early := {}
+	local.report_battle(isle[-1], true, summary, func(r: Dictionary) -> void: early.merge(r))
+	check.call(early.get("error") == "locked" and Profile.total_stars("isle") == 0, "3장: 열리지 않은 3-10 의 승리는 기록하지 않는다 %s" % str(early))
+	var wrong: Array[String] = []
+	for at: int in isle.size():
+		var won := {}
+		local.report_battle(isle[at], true, summary, func(r: Dictionary) -> void: won.merge(r))
+		if won.get("reward") != int(GameDB.stages[isle[at]]["reward"]) or won.get("next") != (isle[at + 1] if at + 1 < isle.size() else "") or won.get("stars") != 3:
+			wrong.append("%s %s" % [isle[at], won])
+	check.call(isle.size() == 10 and wrong.is_empty() and Profile.total_stars("isle") == 30 and Profile.claim_chest("isle", 2) > 0,
+			"3장: 3-1 부터 3-10 까지 이길 때마다 첫 보상 · 별 · 다음 판이 이어지고 별 상자가 열린다 %s" % str(wrong))
+	var chosen := Profile.current_stage()
 	page.show_chapter("castle")
-	check.call(Profile.current_stage() == "pass_10" and GameDB.next_stage("pass_10") == "" and not Profile.chapter_open("castle")
-			and page.start_button.disabled and page.prepare_stage() == "" and Profile.current_stage() == "pass_10",
-			"2장: 2-10 뒤 잿빛 성은 예고만 보이고 출전 선택은 2-10에 유지")
+	check.call(GameDB.next_stage(GameDB.stage_ids("isle").back()) == "" and not Profile.chapter_open("castle")
+			and page.start_button.disabled and page.prepare_stage() == "" and Profile.current_stage() == chosen,
+			"4장: 스테이지가 없는 잿빛 성은 예고만 보이고 출전 선택은 그대로")
 	page.queue_free()
 	Profile.data = saved
 	Profile.save_now()

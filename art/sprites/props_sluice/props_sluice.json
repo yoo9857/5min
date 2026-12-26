@@ -1,0 +1,10 @@
+{
+ "name": "props_sluice",
+ "frame_w": 328,
+ "frame_h": 404,
+ "frame_count": 12,
+ "sheet": "props_sluice_sheet.png",
+ "cols": 6,
+ "rows": 2,
+ "pivot": "bottom_center"
+}

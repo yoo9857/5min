@@ -1,0 +1,262 @@
+{
+	"_comment": "지형 세트 'cathedral': 3-7 대성당 앞마당. 섬의 잔디에 상아빛 판돌 마당(path)과 대성당을 얹는다. 켜진 등은 분수 꼭대기와 대성당의 두 탑뿐이다.",
+	"layers": {
+		"grass": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [
+				1.12,
+				1.06,
+				1.0
+			]
+		},
+		"lush": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [
+				0.9,
+				0.94,
+				0.9
+			]
+		},
+		"sunny": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [
+				1.24,
+				1.14,
+				0.95
+			]
+		},
+		"flowers": {
+			"texture": "res://art/terrain/isle/lawn.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.78,
+			"tint": [
+				1.12,
+				1.06,
+				1.0
+			]
+		},
+		"forest": {
+			"texture": "res://art/terrain/isle/ashen.png",
+			"tile": 7.0,
+			"height": 0.0,
+			"saturation": 0.42,
+			"tint": [
+				0.7,
+				0.7,
+				0.76
+			]
+		},
+		"road": {
+			"texture": "res://art/terrain/isle/flag.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.92,
+			"tint": [
+				0.92,
+				0.86,
+				0.86
+			]
+		},
+		"path": {
+			"texture": "res://art/terrain/cathedral/court.png",
+			"tile": 6.5,
+			"height": 0.0,
+			"saturation": 0.9,
+			"tint": [
+				0.9,
+				0.87,
+				0.86
+			]
+		},
+		"bank": {
+			"texture": "res://art/terrain/forest/bank.png",
+			"tile": 6.0,
+			"height": 0.0,
+			"saturation": 0.7,
+			"tint": [
+				0.62,
+				0.72,
+				0.7
+			]
+		}
+	},
+	"outside": "grass",
+	"stamps": [],
+	"scenery": {
+		"sets": [
+			[
+				"props_isle",
+				4.3,
+				[
+					0.02,
+					0.012,
+					0.02,
+					0.02,
+					0.02,
+					0,
+					0,
+					0.012,
+					0.03,
+					0,
+					0,
+					0,
+					0.03,
+					0.025,
+					0.05,
+					0.05,
+					0,
+					0.03,
+					0,
+					0.03,
+					0,
+					0,
+					0.02,
+					0
+				]
+			],
+			[
+				"props_detail",
+				0.75,
+				[
+					0.12,
+					0.1,
+					0.1,
+					0.1,
+					0.1,
+					0.1,
+					0.08,
+					0.06,
+					0.1,
+					0,
+					0,
+					0
+				]
+			],
+			[
+				"props_cathedral",
+				3.9,
+				[
+					0,
+					0,
+					0.012,
+					0.03,
+					0,
+					0,
+					0,
+					0,
+					0.02,
+					0,
+					0,
+					0.02
+				]
+			]
+		],
+		"alive": [
+			0,
+			1
+		],
+		"shadows": [
+			3.0,
+			1.7,
+			2.8,
+			2.6,
+			2.2,
+			2.0,
+			2.4,
+			1.6,
+			1.6,
+			1.9,
+			1.7,
+			0.9,
+			1.9,
+			1.8,
+			1.1,
+			1.2,
+			0.1,
+			1.2,
+			0.2,
+			1.4,
+			1.3,
+			2.2,
+			1.6,
+			1.0
+		],
+		"trees": [
+			0,
+			0,
+			2,
+			1
+		],
+		"grass": 0.14,
+		"afloat": 0.5,
+		"pictures": [
+			"res://art/terrain/landmarks/village.png",
+			"res://art/terrain/landmarks/harbour.png",
+			"res://art/terrain/sluice/wall.png",
+			"res://art/terrain/sluice/cap.png",
+			"res://art/terrain/sluice/kerb.png",
+			"res://art/terrain/landmarks/round.png",
+			"res://art/terrain/landmarks/minster.png",
+			"res://art/terrain/landmarks/cathedral.png"
+		],
+		"lights": {
+			"props": {
+				"11": [
+					[
+						0.0,
+						0.82,
+						1.5
+					]
+				]
+			},
+			"theme": {},
+			"minster": {
+				"0": [
+					[
+						0.31,
+						0.055,
+						1.5
+					],
+					[
+						0.86,
+						0.055,
+						1.5
+					]
+				]
+			},
+			"cathedral": {
+				"3": [
+					[
+						0.5,
+						0.12,
+						1.5
+					]
+				]
+			}
+		},
+		"shadows_theme": [
+			1.2,
+			1.3,
+			1.5,
+			1.7,
+			2.3,
+			1.9,
+			1.7,
+			2.3,
+			1.6,
+			2.3,
+			1.9,
+			2.2
+		]
+	}
+}

@@ -1,0 +1,300 @@
+{
+	"_comment": "3-10 문지기 = 속이 빈 검은 갑옷 (2026-12-26 사용자 선택). tools/art/gen_castle.py 가 그리고 자른다. knight = 설계, 나머지는 그 설계를 기준으로",
+	"knight": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			1
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Design of one end boss, the GATEKEEPER: a gigantic EMPTY suit of black plate armour that walks by itself, nobody inside, only darkness and two narrow pale violet lights behind the visor of a tall horned great helm; chibi proportions, about three heads tall, enormous shoulders and gauntlets, short strong legs; blackened steel with worn gold edges, five small interlocking gold rings on the breastplate, a long torn violet cloak, a huge black tower shield shaped like a castle door on its LEFT arm, a very long heavy halberd in its RIGHT hand. Three large full-body views of the same knight standing ready, side by side in one row of 3 equal columns: 1) seen from the FRONT, facing the viewer; 2) seen from the SIDE, facing RIGHT, the halberd held upright in front, shield behind; 3) seen from the BACK, facing away, the cloak hanging down."
+	},
+	"knight_side": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			2
+		],
+		"refs": [
+			"style",
+			"knight"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this knight (front, side and back view). Walk cycle of one end boss, the GATEKEEPER: a gigantic EMPTY suit of black plate armour that walks by itself, nobody inside, only darkness and two narrow pale violet lights behind the visor of a tall horned great helm; chibi proportions, about three heads tall, enormous shoulders and gauntlets, short strong legs; blackened steel with worn gold edges, five small interlocking gold rings on the breastplate, a long torn violet cloak, a huge black tower shield shaped like a castle door on its LEFT arm, a very long heavy halberd in its RIGHT hand. Six cels in 3 columns and 2 rows, ALL seen from the SIDE and facing RIGHT, a slow heavy march: 1) right foot far forward, heel touching; 2) weight sinking onto the right leg; 3) left leg passing; 4) left foot far forward, heel touching; 5) weight sinking onto the left leg; 6) right leg passing. The halberd is carried upright close to the body in every cel, the cloak swings a little. Exactly the same knight, colours, shield, halberd and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row."
+	},
+	"knight_front": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			4,
+			2
+		],
+		"refs": [
+			"style",
+			"knight"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this knight (front, side and back view). Walk cycle of one end boss, the GATEKEEPER: a gigantic EMPTY suit of black plate armour that walks by itself, nobody inside, only darkness and two narrow pale violet lights behind the visor of a tall horned great helm; chibi proportions, about three heads tall, enormous shoulders and gauntlets, short strong legs; blackened steel with worn gold edges, five small interlocking gold rings on the breastplate, a long torn violet cloak, a huge black tower shield shaped like a castle door on its LEFT arm, a very long heavy halberd in its RIGHT hand. Eight cels in 4 columns and 2 rows. TOP ROW, all seen from the FRONT, marching straight towards the viewer: 1) right foot forward; 2) legs passing; 3) left foot forward; 4) legs passing. BOTTOM ROW, all seen from the BACK, marching straight away from the viewer: 5) right foot forward; 6) legs passing; 7) left foot forward; 8) legs passing. The halberd is carried upright close to the body in every cel. Exactly the same knight, colours, shield, halberd and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row."
+	},
+	"knight_strike": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			3
+		],
+		"refs": [
+			"style",
+			"knight"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this knight (front, side and back view). Attack of one end boss, the GATEKEEPER: a gigantic EMPTY suit of black plate armour that walks by itself, nobody inside, only darkness and two narrow pale violet lights behind the visor of a tall horned great helm; chibi proportions, about three heads tall, enormous shoulders and gauntlets, short strong legs; blackened steel with worn gold edges, five small interlocking gold rings on the breastplate, a long torn violet cloak, a huge black tower shield shaped like a castle door on its LEFT arm, a very long heavy halberd in its RIGHT hand. Nine cels in 3 columns and 3 rows. Each row is one blow: left cel = wind-up, the halberd raised high over the shoulder, body leaning back; middle cel = the blow, the halberd smashed down in front, body bent forward, one knee low; right cel = recovering, the halberd being lifted again. TOP ROW seen from the SIDE facing RIGHT; MIDDLE ROW seen from the FRONT facing the viewer; BOTTOM ROW seen from the BACK. The whole halberd stays inside its own cel; no motion lines, no sparks, no broken ground. Exactly the same knight, colours, shield, halberd and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row."
+	},
+	"skeleton": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Animation sheet of one small monster, a SKELETON SOLDIER of an old castle: a round friendly-fierce skull with small glowing teal eye lights under a dented blue-grey iron cap, clean ivory bones, a torn faded violet tabard with a worn gold hem, a short broad iron sword in the RIGHT hand and a small round wooden shield with an iron rim on the LEFT arm. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one marching cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: sword raised high over the head, shield in front; 2) side view facing right, striking: sword chopped down in front, body leaning forward; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust."
+	},
+	"hound": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Animation sheet of one small monster, a SKELETON HOUND of an old castle: a lean low running dog made of clean ivory bones with a long skull, small glowing teal eye lights, pointed bone ears, an iron spiked collar with a short broken chain and a torn strip of faded violet cloth on its back, a bony tail held high. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one galloping cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: crouched low on the hind legs, head pulled back, jaw open; 2) side view facing right, striking: leaping forward with jaws snapping, front paws stretched out; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust."
+	},
+	"helm": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Animation sheet of one small monster, a HAUNTED FLYING HELMET: a big empty blue-grey iron knight helmet with worn gold trim and a tattered violet plume, floating in the air with nobody inside; a lively pale violet ghost flame burns inside and streams out below it like a short tail with two small wispy flame hands; two bright slanted lights behind the visor. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one floating, bobbing up and down with the flame waving, cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: helmet tilted back, flame hands pulled back, visor opening; 2) side view facing right, striking: helmet thrust forward like a ram, flame hands pushed forward; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust."
+	},
+	"gargoyle": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Animation sheet of one small monster, a stone GARGOYLE from a cathedral roof: a stocky little winged creature of pale blue-grey carved stone with cracks and a little moss, two short curled horns, a square jaw with two small fangs, glowing amber eyes, big bat-like stone wings with worn gold edges, a short tail ending in a stone arrow point. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one flying, wings beating from fully raised to fully lowered and back, cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: wings raised high, both claws pulled back; 2) side view facing right, striking: diving forward with both stone claws thrust out, wings swept back; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust."
+	},
+	"bulwark": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Animation sheet of one small monster, a HEAVY ARMOURED KNIGHT of an old castle: very broad and squat, completely covered in thick blue-grey plate armour with worn gold edges and a flat-topped great helm with a narrow dark visor slit and two small teal lights in it, a short torn violet cape, a huge rectangular iron-bound tower shield on the LEFT arm and a heavy flanged iron mace in the RIGHT hand. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one slow heavy walking cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: mace swung far back over the shoulder, shield held in front; 2) side view facing right, striking: mace smashed down in front, knees bent; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust."
+	},
+	"candle": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one small monster, a WALKING CANDLESTICK SOLDIER of an old cathedral: a stout three-armed candelabrum of worn gold and dark bronze come to life, the thick middle candle of cream wax is its head with a simple funny-fierce face pressed into the wax (two glowing teal eyes, a crooked mouth) and long wax drips like a beard, a small pale violet flame on top of each of the three candles, the two side arms of the candelabrum are its arms, the right one holding a long bronze candle snuffer like a mace, a torn faded violet sash, two short bronze feet. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one waddling march cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: the snuffer raised high over the head, flames leaning back; 2) side view facing right, striking: the snuffer smashed down in front, body leaning forward, flames streaming; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"topiary": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one small monster, a WALKING TOPIARY GUARD of an abandoned castle garden: a clipped hedge bush in the shape of a squat little knight, dense dark green leaves turning dry brown at the edges, a leafy ball head with two hollow glowing teal eyes and a small leafy crest like a helmet plume, a few pale violet roses, brown twig arms, the right hand holding big rusty iron garden shears like a sword, its lower body standing in a cracked blue-grey stone flower pot with worn gold rim from which two short root legs stick out. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one heavy waddling cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: the shears opened and raised high over the head; 2) side view facing right, striking: the shears snapping shut in front, body leaning forward; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"mimic": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one small monster, a TREASURE CHEST MONSTER: an old iron-bound dark wooden treasure chest with worn gold fittings and a gold lock plate, alive; the half open lid is its upper jaw with a row of blunt ivory teeth on lid and box, darkness inside with two glowing teal eyes, a long pale violet tongue hanging out, a torn strip of faded violet cloth caught in the lid, a few gold coins inside, four short stubby clawed wooden feet. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one hopping gallop, lid flapping a little, cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: crouched low on its feet, lid thrown wide open, tongue pulled back; 2) side view facing right, striking: leaping forward, jaws snapping shut, tongue flying; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"rogue": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one small monster, a SKELETON THIEF of narrow back alleys: slim, a clean ivory skull with small glowing teal eye lights in the shadow of a deep faded violet hood, a mask cloth over the lower face, a short tattered violet cape with a worn gold hem, a dark leather vest with a belt of little pouches, thin ivory bone arms and legs, a short curved dagger in each hand. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one fast crouched sneaking run cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: crouched, both daggers pulled far back, cape flying; 2) side view facing right, striking: lunging forward with both daggers crossed in front; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"tome": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one small monster, a FLYING HAUNTED BOOK of an old cathedral: a thick old prayer book bound in dark blue-grey leather with worn gold corner fittings, floating in the air, two glowing teal eyes and a jagged paper-toothed mouth on the open front, its two halves and many loose yellowed pages beating like wings, a violet ribbon bookmark trailing below like a tail with a small gold tassel, all pages blank without any letters. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one flying, pages beating like wings from fully raised to fully lowered and back, cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: tilted back, covers thrown wide open like raised wings; 2) side view facing right, striking: diving forward, covers snapping shut like jaws, ribbon streaming behind; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"rider": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one large elite monster, a SKELETON CAVALRY KNIGHT: a skeleton rider with a dented blue-grey iron helmet with a tall violet horsehair crest, worn gold trimmed breastplate and a torn violet cape, sitting on a sturdy SKELETON HORSE of clean ivory bones with glowing teal eye lights, wearing a blue-grey iron head plate and a tattered violet and gold saddle blanket; a long striped lance with a gold guard in the RIGHT hand, a small round shield on the LEFT arm; chibi proportions, horse with short strong legs, compact, horse and rider fill the cell as one figure. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one horse galloping cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: horse rearing up a little on its hind legs, the lance pulled back and raised; 2) side view facing right, striking: horse lunging forward, the lance thrust far ahead but still completely inside its cell; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"jailer": {
+		"kind": "foe",
+		"aspect": "landscape",
+		"grid": [
+			6,
+			4
+		],
+		"refs": [
+			"kin"
+		],
+		"prompt": "Animation sheet of one large elite monster, a giant DUNGEON JAILER, an empty hooded executioner-like suit with nobody inside: an enormous pear-shaped body in a dark violet leather apron and hood with worn gold rivets, only darkness and two teal lights in the hood, huge round shoulders, thick blue-grey iron gauntlets, a big iron ring with large golden keys on the belt, short legs in iron boots, heavy black iron chains wrapped round the left arm, the RIGHT hand swinging a huge black iron ball on a short thick chain. Exactly 24 cels in a strict grid of 6 columns and 4 rows of equal square cells, the feet of each row on one line. ROW 1, seen from the SIDE and facing RIGHT, six even steps of one slow heavy stomping cycle. ROW 2, seen from the FRONT, coming straight towards the viewer, six even steps of the same cycle. ROW 3, seen from the BACK, going straight away from the viewer, six even steps of the same cycle. ROW 4, its attack in six cels: 1) side view facing right, winding up: the iron ball swung far back over the shoulder on its chain; 2) side view facing right, striking: the iron ball smashed down in front, body bent forward; 3) front view, winding up; 4) front view, striking towards the viewer; 5) back view, winding up; 6) back view, striking away from the viewer. The creature, its colours, gear and size are exactly the same in all 24 cels. No motion lines, no sparks, no weapon trails, no dust. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"captain": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			1
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Design of one end boss, the KNIGHT COMMANDER: a gigantic EMPTY suit of polished blue-grey steel plate armour that walks by itself, nobody inside, only darkness and two narrow teal lights behind a pointed visor; a great helm with a golden crown rim and a very tall, thick crimson horsehair plume falling down the back; layered lion-shouldered pauldrons of worn gold, a crimson tabard with a gold border over the breastplate, a long torn crimson cloak, enormous gauntlets, short strong legs; an enormous broad two-handed greatsword with a golden guard, NO shield; chibi proportions, about three heads tall, very broad shoulders. Three large full-body views of the same figure standing ready, side by side in one row of 3 equal columns: 1) seen from the FRONT, facing the viewer; 2) seen from the SIDE, facing RIGHT; 3) seen from the BACK, facing away. The greatsword stands upright in front of the body in both hands, point on the ground, in all three views. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"captain_side": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			2
+		],
+		"refs": [
+			"style",
+			"captain"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this boss (front, side and back view). Walk cycle of one end boss, the KNIGHT COMMANDER: a gigantic EMPTY suit of polished blue-grey steel plate armour that walks by itself, nobody inside, only darkness and two narrow teal lights behind a pointed visor; a great helm with a golden crown rim and a very tall, thick crimson horsehair plume falling down the back; layered lion-shouldered pauldrons of worn gold, a crimson tabard with a gold border over the breastplate, a long torn crimson cloak, enormous gauntlets, short strong legs; an enormous broad two-handed greatsword with a golden guard, NO shield; chibi proportions, about three heads tall, very broad shoulders. Six cels in 3 columns and 2 rows, ALL seen from the SIDE and facing RIGHT, a slow heavy march: 1) right foot far forward, heel touching; 2) weight sinking onto the right leg; 3) left leg passing; 4) left foot far forward, heel touching; 5) weight sinking onto the left leg; 6) right leg passing. The greatsword is carried over the right shoulder, close to the body, in every cel. The cloak swings a little. Exactly the same figure, colours, weapons and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"captain_front": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			4,
+			2
+		],
+		"refs": [
+			"style",
+			"captain"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this boss (front, side and back view). Walk cycle of one end boss, the KNIGHT COMMANDER: a gigantic EMPTY suit of polished blue-grey steel plate armour that walks by itself, nobody inside, only darkness and two narrow teal lights behind a pointed visor; a great helm with a golden crown rim and a very tall, thick crimson horsehair plume falling down the back; layered lion-shouldered pauldrons of worn gold, a crimson tabard with a gold border over the breastplate, a long torn crimson cloak, enormous gauntlets, short strong legs; an enormous broad two-handed greatsword with a golden guard, NO shield; chibi proportions, about three heads tall, very broad shoulders. Eight cels in 4 columns and 2 rows. TOP ROW, all seen from the FRONT, marching straight towards the viewer: 1) right foot forward; 2) legs passing; 3) left foot forward; 4) legs passing. BOTTOM ROW, all seen from the BACK, marching straight away from the viewer: 5) right foot forward; 6) legs passing; 7) left foot forward; 8) legs passing. The greatsword is carried over the right shoulder, close to the body, in every cel. Exactly the same figure, colours, weapons and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"captain_strike": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			3
+		],
+		"refs": [
+			"style",
+			"captain"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this boss (front, side and back view). Attack of one end boss, the KNIGHT COMMANDER: a gigantic EMPTY suit of polished blue-grey steel plate armour that walks by itself, nobody inside, only darkness and two narrow teal lights behind a pointed visor; a great helm with a golden crown rim and a very tall, thick crimson horsehair plume falling down the back; layered lion-shouldered pauldrons of worn gold, a crimson tabard with a gold border over the breastplate, a long torn crimson cloak, enormous gauntlets, short strong legs; an enormous broad two-handed greatsword with a golden guard, NO shield; chibi proportions, about three heads tall, very broad shoulders. Nine cels in 3 columns and 3 rows. Each row is one blow: left cel = wind-up, the greatsword raised high over the shoulder with both hands, body leaning back; middle cel = the blow, the greatsword smashed down in front, body bent forward, one knee low; right cel = recovering, the greatsword being lifted again. TOP ROW seen from the SIDE facing RIGHT; MIDDLE ROW seen from the FRONT facing the viewer; BOTTOM ROW seen from the BACK. The whole weapon stays inside its own cel; no motion lines, no sparks, no smoke, no broken ground. Exactly the same figure, colours, weapons and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"bishop": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			1
+		],
+		"refs": [
+			"style"
+		],
+		"prompt": "Design of one end boss, the BELL BISHOP: a gigantic skeleton high priest of an old cathedral, melancholy and majestic, storybook-like, not gory; a big clean ivory skull with two narrow pale violet lights in the eyes under a very tall pointed mitre of ivory cloth with worn gold bands and a small golden lantern emblem, a long ivory beard of dripping candle wax; huge layered robes of faded violet and ivory with wide worn gold hems and a heavy cape with a high collar, wide sleeves, big bony hands; a tall golden staff ending in a hanging lantern in its LEFT hand, and an enormous golden bell-shaped censer on a thick chain in its RIGHT hand; chibi proportions, about three heads tall, very broad and heavy, short feet under the robe. Three large full-body views of the same figure standing ready, side by side in one row of 3 equal columns: 1) seen from the FRONT, facing the viewer; 2) seen from the SIDE, facing RIGHT; 3) seen from the BACK, facing away. The staff is held upright, the censer hangs at its side, in all three views. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"bishop_side": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			2
+		],
+		"refs": [
+			"style",
+			"bishop"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this boss (front, side and back view). Walk cycle of one end boss, the BELL BISHOP: a gigantic skeleton high priest of an old cathedral, melancholy and majestic, storybook-like, not gory; a big clean ivory skull with two narrow pale violet lights in the eyes under a very tall pointed mitre of ivory cloth with worn gold bands and a small golden lantern emblem, a long ivory beard of dripping candle wax; huge layered robes of faded violet and ivory with wide worn gold hems and a heavy cape with a high collar, wide sleeves, big bony hands; a tall golden staff ending in a hanging lantern in its LEFT hand, and an enormous golden bell-shaped censer on a thick chain in its RIGHT hand; chibi proportions, about three heads tall, very broad and heavy, short feet under the robe. Six cels in 3 columns and 2 rows, ALL seen from the SIDE and facing RIGHT, a slow heavy march: 1) right foot far forward, heel touching; 2) weight sinking onto the right leg; 3) left leg passing; 4) left foot far forward, heel touching; 5) weight sinking onto the left leg; 6) right leg passing. The staff is held upright close to the body and the censer hangs low beside the robe in every cel; the feet show under the hem. The cloak swings a little. Exactly the same figure, colours, weapons and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"bishop_front": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			4,
+			2
+		],
+		"refs": [
+			"style",
+			"bishop"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this boss (front, side and back view). Walk cycle of one end boss, the BELL BISHOP: a gigantic skeleton high priest of an old cathedral, melancholy and majestic, storybook-like, not gory; a big clean ivory skull with two narrow pale violet lights in the eyes under a very tall pointed mitre of ivory cloth with worn gold bands and a small golden lantern emblem, a long ivory beard of dripping candle wax; huge layered robes of faded violet and ivory with wide worn gold hems and a heavy cape with a high collar, wide sleeves, big bony hands; a tall golden staff ending in a hanging lantern in its LEFT hand, and an enormous golden bell-shaped censer on a thick chain in its RIGHT hand; chibi proportions, about three heads tall, very broad and heavy, short feet under the robe. Eight cels in 4 columns and 2 rows. TOP ROW, all seen from the FRONT, marching straight towards the viewer: 1) right foot forward; 2) legs passing; 3) left foot forward; 4) legs passing. BOTTOM ROW, all seen from the BACK, marching straight away from the viewer: 5) right foot forward; 6) legs passing; 7) left foot forward; 8) legs passing. The staff is held upright close to the body and the censer hangs low beside the robe in every cel; the feet show under the hem. Exactly the same figure, colours, weapons and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	},
+	"bishop_strike": {
+		"kind": "boss",
+		"aspect": "landscape",
+		"grid": [
+			3,
+			3
+		],
+		"refs": [
+			"style",
+			"bishop"
+		],
+		"prompt": "The SECOND attached image is NOT a pose guide and NOT a blockout: it is the APPROVED DESIGN SHEET of this boss (front, side and back view). Attack of one end boss, the BELL BISHOP: a gigantic skeleton high priest of an old cathedral, melancholy and majestic, storybook-like, not gory; a big clean ivory skull with two narrow pale violet lights in the eyes under a very tall pointed mitre of ivory cloth with worn gold bands and a small golden lantern emblem, a long ivory beard of dripping candle wax; huge layered robes of faded violet and ivory with wide worn gold hems and a heavy cape with a high collar, wide sleeves, big bony hands; a tall golden staff ending in a hanging lantern in its LEFT hand, and an enormous golden bell-shaped censer on a thick chain in its RIGHT hand; chibi proportions, about three heads tall, very broad and heavy, short feet under the robe. Nine cels in 3 columns and 3 rows. Each row is one blow: left cel = wind-up, the censer swung far back and high on its chain, body leaning back; middle cel = the blow, the censer smashed down in front, body bent forward; right cel = recovering, the censer being pulled back again. TOP ROW seen from the SIDE facing RIGHT; MIDDLE ROW seen from the FRONT facing the viewer; BOTTOM ROW seen from the BACK. The whole weapon stays inside its own cel; no motion lines, no sparks, no smoke, no broken ground. Exactly the same figure, colours, weapons and proportions as in the last attached design picture in every cel, all cels at the same scale with their feet on the same line in each row. The outline is THIN and even, dark warm brown (never pure black), exactly as thin as on the monsters of the reference picture. No crosses anywhere."
+	}
+}

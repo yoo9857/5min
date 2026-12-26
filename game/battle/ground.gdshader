@@ -248,6 +248,10 @@ vec4 decal(vec2 p, vec2 dpdx, vec2 dpdy, vec4 g, vec4 frames, float seed) {
 #include "res://game/battle/pass_paving.gdshaderinc"
 #endif
 
+#ifdef GROUND_COURT
+#include "res://game/battle/court_ground.gdshaderinc"
+#endif
+
 // 비탈: 위에서 내려찍은 그림은 경사에서 길게 늘어나 결처럼 번진다. 기운 면은 옆에서 찍는다 (한 번 읽는 값은 그대로, 전쟁터에서만)
 uniform bool drape = false;
 
@@ -257,6 +261,10 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef GROUND_COURT
+	ALBEDO = court_ground(world_pos, world_normal, normalize(CAMERA_POSITION_WORLD - world_pos));
+	ALBEDO = TO_SCREEN(ALBEDO);
+#else
 	vec2 p = world_pos.xz;
 	vec3 wdx = dFdx(world_pos);
 	vec3 wdy = dFdy(world_pos);
@@ -529,4 +537,5 @@ void fragment() {
 	c *= 1.0 + lit * sunfleck * (1.0 - 0.32 * road_w);
 	ALBEDO = c * scene_light(n, normalize(CAMERA_POSITION_WORLD - world_pos));
 	ALBEDO = TO_SCREEN(ALBEDO);
+#endif
 }

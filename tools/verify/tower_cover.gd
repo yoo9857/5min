@@ -1,5 +1,6 @@
 ## 지을 수 있는 자리마다 타워가 숲에 얼마나 가리는지: 특별 타워를 한 채씩 세우고 화면의 점을 센다 (tower_sweep 은 보스 모드와 용사 투시, 이것은 숲 소품).
 ##   wrong  = 타워보다 뒤에 있는 소품(밑동이 화면에서 더 위)이 덮은 몫. 언제나 0 이어야 한다
+##   behind house = 집 · 명소 뒤라 타워가 보통 자리의 HOUSE_KEEP 도 안 드러나는 자리 (TowerClearing.hides 가 막아야 한다)
 ##   seen   = 타워 그림 가운데 실제로 보이는 몫. 앞에 있는 소품이 가리는 것까지 합쳐 KEEP 보다 커야 알아볼 수 있다
 ##   godot --path . res://tools/verify/tower_cover.tscn -- [--stage=forest_6] [--wide] [--count=60] [--kind=guardian] [--parts=받침,몸체,무기,룬] [--bare]
 ##   --bare = 숲을 다듬지 않은 모습 (game/battle/tower_clearing.gd 가 없었다면)
@@ -9,6 +10,8 @@ extends Node
 const KEEP := 0.7
 ## 잎과 색이 비슷해 다르게 안 세어지는 점이 5% 안팎 섞인다
 const WRONG := 0.08
+## 줄일 수 없는 큰 그림(집 · 명소)은 끌 수 없어 늘 덮인 채로 세어진다: 드러난 점이 그 전장의 보통 자리보다 이만큼 적으면 그 뒤에 묻힌 것이다
+const HOUSE_KEEP := 0.6
 const DIFF := 12
 const GRID := 0.7
 const REACH := Vector2(13.0, 11.0)
@@ -231,8 +234,12 @@ func _save() -> void:
 	JsonIO.write(_dir + "summary.json", { "rows": _rows }, false)
 	var bad := _rows.filter(func(r: Dictionary) -> bool: return r.wrong > WRONG)
 	var buried := _rows.filter(func(r: Dictionary) -> bool: return r.wrong <= WRONG and r.seen < KEEP)
+	var points := _rows.filter(func(r: Dictionary) -> bool: return r.cam_ok).map(func(r: Dictionary) -> int: return r.points)
+	points.sort()
+	var usual: float = points[points.size() / 2.0] if not points.is_empty() else 1.0
+	var housed := _rows.filter(func(r: Dictionary) -> bool: return r.cam_ok and r.points < usual * HOUSE_KEEP)
 	var shares := _rows.map(func(r: Dictionary) -> float: return r.seen)
 	shares.sort()
-	print("COVER ", _dir.get_file(), _dir, " sites=", _rows.size(), " wrong=", bad.size(), " buried=", buried.size(), " worst seen=", shares.slice(0, 5), " worst wrong=", _rows.map(func(r: Dictionary) -> float: return r.wrong).max())
+	print("COVER ", _dir.get_file(), _dir, " sites=", _rows.size(), " wrong=", bad.size(), " buried=", buried.size(), " behind house=", housed.map(func(r: Dictionary) -> Array: return r.at), " worst seen=", shares.slice(0, 5), " worst wrong=", _rows.map(func(r: Dictionary) -> float: return r.wrong).max())
 	get_tree().paused = false
-	get_tree().quit(mini(bad.size() + buried.size(), 100))
+	get_tree().quit(mini(bad.size() + buried.size() + housed.size(), 100))

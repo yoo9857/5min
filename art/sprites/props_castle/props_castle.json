@@ -1,0 +1,10 @@
+{
+ "name": "props_castle",
+ "frame_w": 356,
+ "frame_h": 372,
+ "frame_count": 12,
+ "sheet": "props_castle_sheet.png",
+ "cols": 6,
+ "rows": 2,
+ "pivot": "bottom_center"
+}

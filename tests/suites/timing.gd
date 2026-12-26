@@ -166,8 +166,8 @@ func test_mass_kill_budget() -> void:
 	var buttons_right := true
 	for id: String in hud.build_bar.buttons:
 		buttons_right = buttons_right and (hud.build_bar.buttons[id] as Button).disabled == (hud.is_short(id) or not hud.is_build_ready())
-	check(hud.header.gold_label.text == Hud.format_gold(battle._wallet.gold) and buttons_right,
-			"성능: 골드 칩은 처치마다 바로 맞고, 설치 칸은 살 수 있는지가 바뀔 때만 다시 그려도 상태가 맞음")
+	check(hud.build_bar.gold_label.text == Hud.format_gold(battle._wallet.gold) and buttons_right,
+			"성능: 금화 상자의 숫자는 처치마다 바로 맞고, 설치 칸은 살 수 있는지가 바뀔 때만 다시 그려도 상태가 맞음")
 	fx._process(0.016)
 	check(fx.spilled_gold() == 0 and fx.shown_texts() >= 1, "성능: 넘친 골드는 다음 프레임에 한 줄로 띄우고 비움")
 	var crowd: Array[Monster] = spawn.call(20, 1.0e6)

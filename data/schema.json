@@ -860,7 +860,7 @@
 				"once": { "type": "bool", "required": false, "default": false },
 				"gate": { "type": "string", "required": false, "default": "all" },
 				"label": { "type": "string", "required": false, "default": "" },
-				"hp": { "type": "float", "required": false, "default": 1.0, "min": 0.1, "max": 5 },
+				"hp": { "type": "float", "required": false, "default": 1.0, "min": 0.03, "max": 5 },
 				"ramp": { "type": "float", "required": false, "default": 1.0, "min": 0.1, "max": 1 },
 				"main_road": { "type": "bool", "required": false, "default": false }
 			}
@@ -876,7 +876,8 @@
 				"damage": { "type": "float", "min": 0.3, "max": 3 },
 				"interval": { "type": "float", "min": 0.3, "max": 3 },
 				"element": { "type": "ref", "table": "elements" },
-				"hide": { "type": "ref", "table": "hides" }
+				"hide": { "type": "ref", "table": "hides" },
+				"size": { "type": "float", "min": 0.5, "max": 2 }
 			}
 		},
 		"gacha": {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { harness, requestId } from "./helpers.ts";
 
-test("1-10에서 2-1 해금, 첫 클리어·별 상자는 장별 한 번, 2-10까지 진행 후 3장 대기", async (t) => {
+test("1-10에서 2-1 해금, 첫 클리어·별 상자는 장별 한 번, 3-10까지 진행 후 4장 대기", async (t) => {
 	const h = await harness();
 	t.after(() => h.close());
 	const { token, state } = await h.login();
@@ -23,11 +23,12 @@ test("1-10에서 2-1 해금, 첫 클리어·별 상자는 장별 한 번, 2-10�
 	};
 
 	let coins = Number(state.wallet.coins);
-	for (const chapter of ["forest", "pass"]) {
+	const chapters = ["forest", "pass", "isle"];
+	for (const [order, chapter] of chapters.entries()) {
 		assert.equal((await chest(chapter)).body.error, "locked");
 		for (let i = 1; i <= 10; i++) {
 			const stage = `${chapter}_${i}`;
-			const next = i < 10 ? `${chapter}_${i + 1}` : chapter === "forest" ? "pass_1" : "";
+			const next = i < 10 ? `${chapter}_${i + 1}` : order + 1 < chapters.length ? `${chapters[order + 1]}_1` : "";
 			if (next) assert.equal((await start(next)).body.error, "locked", next);
 			const clear = await win(stage);
 			assert.equal(clear.next, next);

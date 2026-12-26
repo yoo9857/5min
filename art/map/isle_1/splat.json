@@ -1,0 +1,22 @@
+{
+	"extent": [
+		78,
+		82
+	],
+	"ppu": 8,
+	"layers": [
+		"grass",
+		"lush",
+		"sunny",
+		"flowers",
+		"forest",
+		"road",
+		"path",
+		"bank"
+	],
+	"files": [
+		"splat_a.png",
+		"splat_b.png"
+	],
+	"source_md5": "64df47ee5f12dc167a4cee7238671b36"
+}

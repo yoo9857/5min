@@ -249,6 +249,7 @@ func _load_pools() -> void:
 				batch = 3
 		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, batch)
 	warm_monster_art(ids, NightWatch.early_faces() if endless() else ids.size())
+	Glide.attach(self, _projectile_pool)
 
 
 func _load_player() -> void:
@@ -786,7 +787,7 @@ func resume() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and ScreenMode.stops_away()):
 		pause()
 
 

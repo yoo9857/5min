@@ -1,0 +1,10 @@
+{
+ "name": "props_bazaar",
+ "frame_w": 344,
+ "frame_h": 380,
+ "frame_count": 12,
+ "sheet": "props_bazaar_sheet.png",
+ "cols": 6,
+ "rows": 2,
+ "pivot": "bottom_center"
+}

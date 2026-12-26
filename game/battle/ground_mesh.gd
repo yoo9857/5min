@@ -10,6 +10,7 @@ extends RefCounted
 const SHADER_PATH := "res://game/battle/ground.gdshader"
 const RowBands := preload("res://core/row_bands.gd")
 const Background := preload("res://core/background.gd")
+const STONEWORK := preload("res://game/battle/stonework.gd")
 const CHUNK := 12.0
 ## ground.gdshader 가 언덕 바위를 그리는 높이 (world_pos.y > 이 값) — 조각의 가장 높은 꼭짓점이 이 아래면 그 부분을 뺀다
 const HILL_FROM_Y := 0.5
@@ -237,6 +238,8 @@ func _variant(mat: ShaderMaterial, hills: bool, stamps: bool) -> ShaderMaterial:
 		var lines: PackedStringArray = []
 		if mat.get_meta(&"snowbound", false):
 			lines.append("#define GROUND_PASS")
+		if _layout.court != null:
+			lines.append("#define GROUND_COURT")
 		if not hills:
 			lines.append(NO_HILLS)
 		if not stamps:
@@ -248,6 +251,8 @@ func _variant(mat: ShaderMaterial, hills: bool, stamps: bool) -> ShaderMaterial:
 		copy.set_meta(&"defines", lines)
 		if _layout.terrain.has("winter"):
 			copy.set_shader_parameter("pass_style",MapLayout.PASS_TERRAIN.material_index(_layout.terrain))
+		if _layout.court != null:
+			STONEWORK.dress(copy,_layout)
 		_variants[key] = copy
 	return _variants[key]
 

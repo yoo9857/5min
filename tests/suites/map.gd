@@ -118,7 +118,7 @@ func test_stage_maps() -> void:
 		if not linked:
 			continue
 		var core: Vector2 = m.nodes[m.core_node]
-		var paths_ok := m.gates.size() == 5 and core.is_zero_approx() and m.height_at(core) > MapLayout.WATER_LEVEL
+		var paths_ok := m.gates.keys().filter(m.outer).size() == 5 and core.is_zero_approx() and m.height_at(core) > MapLayout.WATER_LEVEL
 		for wave: Dictionary in GameDB.stage_waves(id):
 			paths_ok = paths_ok and m.knows_gate_key(str(wave["gate"]))
 		for gate: String in m.gates:
@@ -198,7 +198,8 @@ func _check_stage_crossings(m: MapLayout, core: Vector2) -> void:
 		var clear := m.ground_height_at(at) < MapLayout.WATER_LEVEL and deck > MapLayout.WATER_LEVEL
 		for distance: float in [-0.5 * float(bridge["back"]), 0.0, 0.5 * float(bridge["front"])]:
 			var p := at + dir * distance
-			clear = clear and is_equal_approx(m.height_at(p), deck) and m.placement_block(p) != MapLayout.Block.OK
+			var rise := m.height_at(p) - deck
+			clear = clear and rise > -0.01 and rise < float(bridge.get("arch", 0.0)) + 0.01 and m.placement_block(p) != MapLayout.Block.OK
 		check(clear, "이야기 전장 %s: 다리 %s 아래로 물이 흐르고 상판은 보행 가능·건설 금지" % [m.map_id, at])
 		if at.distance_to(core) < nearest.length():
 			nearest = at - core
@@ -234,7 +235,7 @@ func test_story_battle_field() -> void:
 	if running:
 		var hud := battle._hud
 		var axis := hud._safe_frame.get_global_rect().get_center().x
-		check(not hud.header.circle_text.text.is_empty() and is_equal_approx(hud.header.circle_bar.max_value, battle._circle.max_hp),
+		check(not hud.header.circle_row.amount.text.is_empty() and is_equal_approx(hud.header.circle_bar.max_value, battle._circle.max_hp),
 				"이야기 전투: 피해를 받기 전부터 마법진의 실제 체력을 표시")
 		check(hud.notices.banner.text.begins_with("1-5") and hud.notices.subtitle.text.contains(T.t("wave.slimes"))
 				and hud.notices.subtitle.text.contains(T.t("gate.north.name")) and hud.header.minimap._marked.has("north")
@@ -491,6 +492,29 @@ func test_tower_layers_keep_depth() -> void:
 
 
 ## 타워를 지으면 앞을 가리던 숲이 비키고(뒤의 나무는 그대로), 큰 명소에 묻히는 자리에는 짓지 못한다 (docs/DESIGN_TOWER_CRAFT.md 「숲과 타워」)
+func test_minimap_pictures() -> void:
+	var baked: Dictionary = JsonIO.read(Minimap.BAKED)["data"]
+	for id: String in Minimap.painted_maps():
+		check(ResourceLoader.exists(Minimap.PICTURES % id), "미니맵 %s: 손그림 바탕이 있다 (3장 = tools/art/court_minimap.py)" % id)
+		check(str(baked.get(id, "")) == Minimap.fingerprint(id), "미니맵 %s: 전장을 고친 뒤 다시 그렸다" % id)
+
+
+func test_tower_behind_house() -> void:
+	for id: String in ["isle_5", "isle_10"]:
+		var battle: Battle = (load(Routes.BATTLE) as PackedScene).instantiate()
+		battle.enter({ "stage_id": id, "class_id": GameDB.classes.keys()[0] })
+		add_child(battle)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var spots := battle._layout.build_spots(Vector2.ZERO, 200, 1.4, 60.0)
+		var open := spots.filter(func(p: Vector2) -> bool: return battle._clearing.block(p) == MapLayout.Block.OK)
+		var shut := spots.filter(func(p: Vector2) -> bool: return battle._clearing.block(p) == MapLayout.Block.HOUSE)
+		check(not shut.is_empty() and shut.size() + open.size() == spots.size(), "집과 타워 %s: 집 뒤에 묻히는 자리 %d곳은 짓지 못한다" % [id, shut.size()])
+		check(open.size() >= 60, "집과 타워 %s: 그래도 지을 자리가 넉넉하다 (%d곳)" % [id, open.size()])
+		battle.queue_free()
+		await get_tree().process_frame
+
+
 func test_tower_clearing() -> void:
 	var battle: Battle = (load(Routes.BATTLE) as PackedScene).instantiate()
 	battle.enter({ "stage_id": "forest_8", "class_id": GameDB.classes.keys()[0] })
@@ -537,3 +561,101 @@ func test_tower_clearing() -> void:
 	get_tree().paused = false
 	battle.queue_free()
 	await get_tree().process_frame
+
+
+## 3장의 석축: 같은 높이로 겹친 윗면은 걸을 때 번갈아 비쳐 반짝거리고, 벽이 길에 들어서거나 앞면 위에 윗돌이 없으면 길이 막히고 빈틈이 보인다
+func test_masonry() -> void:
+	for id: String in GameDB.stage_ids():
+		var layout := GameDB.layout_for_stage(id)
+		if layout.court == null:
+			continue
+		var holder := Node3D.new()
+		(load("res://game/battle/stonework.gd") as GDScript).new().build(holder, layout)
+		var mesh := (holder.find_child("Stonework", true, false) as MeshInstance3D).mesh
+		var twins := _twin_faces(mesh)
+		check(twins.is_empty(), "석축 %s: 같은 높이로 겹쳐 반짝이는 윗면 없음 (%d곳 %s)" % [id, twins.size(), twins.slice(0, 4)])
+		var spans := layout.bridges()
+		var doubled := 0
+		for i: int in spans.size():
+			for j: int in range(i + 1, spans.size()):
+				doubled += int((spans[i]["center"] as Vector2).distance_to(spans[j]["center"]) < float(spans[i]["front"]) + float(spans[j]["front"]))
+		check(doubled == 0, "석축 %s: 다리 하나가 두 토막으로 겹치지 않음 (겹친 쌍 %d)" % [id, doubled])
+		var stuck := 0
+		for span: Dictionary in spans:
+			var dir: Vector2 = span["dir"]
+			var far := float(span["front"]) + 1.0
+			var at: Vector2 = span["center"] - dir * far
+			for step: int in ceili(far * 2.0 / 0.2):
+				at = layout.court.walk(at, at + dir * 0.2)
+			stuck += int(at.distance_to(span["center"] + dir * far) > 1.0)
+		check(stuck == 0, "석축 %s: 다리마다 끝에서 끝까지 걸어서 건넌다 (막힌 다리 %d / %d)" % [id, stuck, spans.size()])
+		var roads := layout.road_polylines()
+		var half := layout.road_width * layout.side_scale * 0.5
+		var tight := PackedVector2Array()
+		for wall: Dictionary in layout.court.walls:
+			var line := layout.court._dense(wall["path"], 0.5)
+			for p: Vector2 in line:
+				for road: PackedVector2Array in roads:
+					for i: int in road.size() - 1:
+						if p.distance_to(Geometry2D.get_closest_point_to_segment(p, road[i], road[i + 1])) < half + float(wall["wide"]) * 0.5 + 0.3 and p.length() > float(layout.terrain["plaza"][2]):
+							tight.append(p)
+		check(tight.is_empty(), "석축 %s: 벽이 길에 들어서지 않음 (%d곳 %s)" % [id, tight.size(), tight.slice(0, 4)])
+		var bare := PackedVector2Array()
+		for mass: Dictionary in layout.court.list("masses"):
+			for raw: Array in mass["rings"]:
+				var ring := MapLayout.points(raw)
+				ring.append(ring[0])
+				for p: Vector2 in layout.court._dense(ring, 1.0):
+					var topped := layout.court.walls.any(func(wall: Dictionary) -> bool: return _reach_of(p, wall["path"]) < float(wall["wide"]) * 0.5 + 0.12)
+					if not topped and not layout.court.list("posts").any(func(post: Array) -> bool: return maxf(absf(p.x - float(post[0])), absf(p.y - float(post[1]))) < float(post[2]) * 0.5 + 0.1):
+						bare.append(p)
+		check(bare.is_empty(), "석축 %s: 벽의 앞면마다 윗돌이 덮여 빈틈 없음 (%d곳 %s)" % [id, bare.size(), bare.slice(0, 4)])
+		holder.free()
+
+
+func _reach_of(p: Vector2, path: PackedVector2Array) -> float:
+	var near := INF
+	for i: int in path.size() - 1:
+		near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, path[i], path[i + 1])))
+	return near
+
+
+## 눕힌 네모끼리 높이가 같은데 넓이가 겹치는 곳
+func _twin_faces(mesh: ArrayMesh) -> PackedVector2Array:
+	var cells := {}
+	var out := PackedVector2Array()
+	for s: int in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(s)
+		var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i: int in range(0, order.size(), 3):
+			var a := at[order[i]]
+			var b := at[order[i + 1]]
+			var c := at[order[i + 2]]
+			if maxf(a.y, maxf(b.y, c.y)) - minf(a.y, minf(b.y, c.y)) > 0.002:
+				continue
+			var tri := PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(c.x, c.z)])
+			var middle := (tri[0] + tri[1] + tri[2]) / 3.0
+			var box := Rect2(tri[0], Vector2.ZERO).expand(tri[1]).expand(tri[2])
+			if box.size.x > 24.0 or box.size.y > 24.0:
+				continue
+			var met := {}
+			for x: int in range(floori(box.position.x / 4.0), floori(box.end.x / 4.0) + 1):
+				for z: int in range(floori(box.position.y / 4.0), floori(box.end.y / 4.0) + 1):
+					var key := Vector3i(x, roundi(a.y * 250.0), z)
+					for other: PackedVector2Array in cells.get(key, []):
+						if met.has(other[0] + other[1] * 3.0 + other[2] * 7.0):
+							continue
+						met[other[0] + other[1] * 3.0 + other[2] * 7.0] = true
+						for piece: PackedVector2Array in Geometry2D.intersect_polygons(tri, other):
+							if absf(_area_of(piece)) > 0.03:
+								out.append(middle)
+					cells.get_or_add(key, []).append(tri)
+	return out
+
+
+func _area_of(ring: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i: int in ring.size():
+		sum += ring[i].cross(ring[(i + 1) % ring.size()])
+	return sum * 0.5

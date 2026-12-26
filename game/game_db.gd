@@ -407,7 +407,7 @@ func has_boss(stage_id: String) -> bool:
 	return (_stage_plans.get(stage_id, []) as Array).any(func(row: Dictionary) -> bool: return bool(get_monster(str(row.monster)).get("is_boss", false)))
 
 
-## 그 전장에서 싸우는 마물의 수치. 설원은 같은 역할이라도 종마다 다르다 (data/source/frost_foes.csv 배수)
+## 그 전장에서 싸우는 마물의 수치. 설원과 성의 무리는 같은 역할이라도 종마다 다르다 (data/source/frost_foes.csv 배수)
 func foe_def(stage_id: String, role: String) -> Dictionary:
 	var base := get_monster(FROST.role_id(role))
 	var trait_row: Dictionary = frost_foes.get(FROST.species(stage_id, role), {})
@@ -422,6 +422,7 @@ func foe_def(stage_id: String, role: String) -> Dictionary:
 		own["attack_interval"] = float(base.attack_interval) * float(trait_row.interval)
 		own["element"] = str(trait_row.element)
 		own["hide"] = str(trait_row.hide)
+		own["size"] = float(trait_row.get("size", 1.0))
 		_foe_defs[key] = own
 	return _foe_defs[key]
 
@@ -448,7 +449,7 @@ func keeper_def(id: String) -> Dictionary:
 
 ## 전투가 부르는 이름("slime" · "frost/yeti")을 아는가
 func knows_foe(id: String) -> bool:
-	return frost_foes.has(id.trim_prefix(FROST.KIN)) if id.begins_with(FROST.KIN) else monsters.has(id)
+	return frost_foes.has(id.get_file()) if FROST.is_kin(id) else monsters.has(id)
 
 
 ## 무한 모드 웨이브 한 줄: 종(kin)의 역할이 적힌 역할과 같아야 한다

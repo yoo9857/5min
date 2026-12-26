@@ -38,6 +38,8 @@ func bake(root: Node3D, layout: MapLayout = null, lit := Callable()) -> void:
 	mat.render_priority = -9
 	if lit.is_valid():
 		mat.set_shader_parameter("tone", SOOT)
+	if layout != null:
+		mat.set_shader_parameter("weight", float(layout.lighting.get("prop_shade", 1.0)))
 	plane.material = mat
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

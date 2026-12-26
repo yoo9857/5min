@@ -1,0 +1,45 @@
+{
+	"_comment": "지형 세트 'castle' (3-8 성 유적 앞마당 · 3-9 앞뜰 · 3-10 성 입구): 무너진 성 · 마른 정원 · 성문 (tools/art/gen_terrain.py). 재가 앉은 푸른 회색 돌 · 낡은 금 · 빛바랜 보라. 바닥은 sluice 의 판돌을 색만 바꿔 쓴다",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {},
+	"sheets": {
+		"props_castle": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Props for the abandoned front court of an old ash-covered castle, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. Cool blue-grey stone, black iron, worn gold, faded violet cloth, a thin dusting of pale ash. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a tall pole with a long torn violet banner with a plain gold border; 2) a tall black iron brazier on three legs, NOT lit, with grey ash in it; 3) a broken fluted stone column, half its height; 4) a tall clipped spiral topiary tree, dark green turning dry brown, in a stone pot. Row 2 (medium things): 5) three fallen battlement blocks; 6) an empty rusty knight helmet lying on a big round shield; 7) a wooden weapon rack with four spears and a halberd; 8) a round clipped hedge ball in a stone pot, half dry. Row 3 (medium things): 9) a dry thorny rose bush with only three pale violet roses; 10) a pile of old round shields and a broken wagon wheel; 11) a thick black iron chain lying over a carved stone block; 12) a low heap of blue-grey rubble with pale ash.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"keep": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/keep.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of the RUINED outer court of an old castle, melancholy and grand, never frightening, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. Cool blue-grey stone, worn gold trim, roofs of dark violet slate, a thin dusting of pale ash, a little ivy. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a round castle TOWER broken open at the top, its inner spiral stair visible, part of the violet roof still standing; 2) a tall broken pointed ARCH, the only piece left of a great hall, with one empty rose window frame; 3) a long piece of ruined BATTLEMENT WALL with a big breach in the middle, fallen blocks at its foot; 4) a toppled giant STONE KNIGHT STATUE: only its helmeted head with closed visor, one gauntlet and a huge sword lying among blocks; 5) a square ruined GUARD HOUSE with a half fallen violet roof and an open empty doorway; 6) a big old CATAPULT of dark wood and iron, long out of use, with ash on it.",
+			"boxes": true
+		},
+		"garden": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/garden.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of the abandoned FRONT GARDEN of an old castle, once splendid, now half dry, quiet and beautiful, never frightening, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. Cool blue-grey stone, worn gold trim, dark green hedges turning dry, pale violet roses, a thin dusting of pale ash. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a large dry ornamental FOUNTAIN with a stone lion-less obelisk in the middle and two round basins, cracked, with fallen leaves; 2) a long arched ROSE TUNNEL of black iron covered with dry climbing roses and a few pale violet blooms, the passage empty; 3) an elegant open garden PAVILION with six slender columns and a dark violet slate dome with golden ribs; 4) a square formal FLOWER BED with a low clipped hedge border, four wedges of pale violet and white flowers and a small obelisk; 5) an old GLASSHOUSE of black iron and dusty greenish glass panes, some broken, with plants inside; 6) a big old leafless OAK TREE with a round stone bench built round its trunk and a rope swing.",
+			"boxes": true
+		},
+		"gate": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/gate.png",
+			"aspect": "square",
+			"prompt": "The great MAIN GATE of an old ash-covered castle, mighty and grand, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. No crosses, no skulls, no bones. ONE single large building, complete, centred, filling about 88 percent of the picture, with an empty margin on every side; nothing cropped. Cool blue-grey stone with worn gold trim: a huge pointed gateway closed by towering double doors of black iron and dark oak with five interlocking golden RINGS as its only emblem across both doors; above it a row of battlements and three narrow windows with a faint warm amber light; on both sides a massive round gate tower with arrow slits, battlements, a pointed roof of dark violet slate with golden ribs and a long torn violet banner; heavy black chains, two big unlit iron braziers and a broad low flight of steps in front; a thin dusting of pale ash everywhere.",
+			"boxes": true,
+			"grid": [
+				1,
+				1
+			]
+		}
+	}
+}

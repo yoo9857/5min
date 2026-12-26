@@ -95,6 +95,20 @@ def hollow(im: Image.Image) -> Image.Image:
     return Image.fromarray(a.round().astype(np.uint8))
 
 
+def lift(folder: Path, card: str, gem: str) -> None:
+    """틀의 위 가운데 보석을 따로 떼고(늘어나는 자리라 함께 두면 번진다) 그 자리를 옆의 테로 메운다"""
+    a = np.array(Image.open(folder / f"{card}.png"))
+    mid, half, deep = a.shape[1] // 2, 34, a.shape[0] // 5
+    one = np.zeros_like(a)
+    one[:deep, mid - half:mid + half] = a[:deep, mid - half:mid + half]
+    rail = a[:deep, mid - half - 6].copy()
+    a[:deep, mid - half:mid + half] = rail[:, None]
+    top = one[:deep, mid - half:mid + half]
+    top[(np.abs(top.astype(int) - rail[:, None].astype(int)).sum(axis=2) < 24)] = 0
+    Image.fromarray(a).save(folder / f"{card}.png", optimize=True)
+    tight(Image.fromarray(one)).save(folder / f"{gem}.png", optimize=True)
+
+
 def fit(im: Image.Image, size: tuple[int, int]) -> Image.Image:
     im = im.crop(im.getchannel("A").point(lambda v: 255 if v > DUST else 0).getbbox())
     k = min((size[0] - MARGIN * 2) / im.width, (size[1] - MARGIN * 2) / im.height)
@@ -104,18 +118,22 @@ def fit(im: Image.Image, size: tuple[int, int]) -> Image.Image:
     return out
 
 
-def cut(folder: Path, side: int) -> None:
+def cut(folder: Path, side: int, only: list[str]) -> None:
     for name, s in load(folder)["sheets"].items():
+        if s.get("baked") or (only and name not in only):
+            continue
         im = chroma_key(Image.open(folder / "raw" / f"{name}.png"), True)
         a = np.array(im)
-        cols, rows = s["grid"]
-        step = np.array([im.height / rows, im.width / cols])
+        # rows = 줄마다 칸 수가 다른 장 (긴 띠 한 줄, 작은 조각 네 개 한 줄), 아니면 grid = 가로 · 세로 칸 수
+        lines = s.get("rows") or [s["grid"][0]] * s["grid"][1]
+        places = [(r, c) for r, wide in enumerate(lines) for c in range(wide)]
         blobs, count = ndimage.label(a[..., 3] > DUST, structure=np.ones((3, 3)))
         middles = np.array(ndimage.center_of_mass(a[..., 3] > DUST, blobs, range(1, count + 1)))
         sizes = ndimage.sum(a[..., 3] > DUST, blobs, range(1, count + 1))
-        cells = np.minimum((middles / step).astype(int), [rows - 1, cols - 1])
+        down = np.clip((middles[:, 0] / im.height * len(lines)).astype(int), 0, len(lines) - 1)
+        cells = [(r, min(int(x / im.width * lines[r]), lines[r] - 1)) for r, x in zip(down, middles[:, 1])]
         for i, card in enumerate(s["cells"]):
-            mine = [k + 1 for k in range(count) if sizes[k] > DUST and tuple(cells[k]) == (i // cols, i % cols)]
+            mine = [k + 1 for k in range(count) if sizes[k] > DUST and cells[k] == places[i]]
             one = a.copy()
             one[~np.isin(blobs, mine)] = 0
             picture = Image.fromarray(one)
@@ -125,14 +143,18 @@ def cut(folder: Path, side: int) -> None:
                 picture = squeeze(tight(picture), s["caps"][card])
             (tight(picture) if s.get("tight") else fit(picture, (s.get("size", side),) * 2)).save(folder / f"{card}.png", optimize=True)
             print(card, len(mine), "덩어리")
+        for card, gem in s.get("jewel", {}).items():
+            lift(folder, card, gem)
         for empty, card in s.get("hollow", {}).items():
             hollow(Image.open(folder / f"{card}.png")).save(folder / f"{empty}.png", optimize=True)
 
 
-def process() -> int:
-    cut(SUPPLY, SIZE)
-    cut(BATTLE, SIZE)
+def process(only: list[str]) -> int:
+    cut(SUPPLY, SIZE, only)
+    cut(BATTLE, SIZE, only)
     for name, s in load(BATTLE)["pieces"].items():
+        if only and name not in only:
+            continue
         fit(chroma_key(Image.open(BATTLE / "raw" / f"{name}.png"), True), tuple(s["size"])).save(BATTLE / f"{name}.png", optimize=True)
         print(name, s["size"])
     return 0
@@ -144,4 +166,4 @@ if __name__ == "__main__":
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--only", nargs="*", default=[], help="원본 이름만 (예: result_trim)")
     args = ap.parse_args()
-    sys.exit(generate(args.force, args.only) if args.step == "generate" else process())
+    sys.exit(generate(args.force, args.only) if args.step == "generate" else process(args.only))

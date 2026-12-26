@@ -91,8 +91,8 @@ def roads(map_def):
 
 
 def gate_roads(map_def):
-    """관문 노드에서 시작하는 길 (관문 밖으로 길을 이어 그리기 위해). 틈(rift)은 맵 안쪽 갈림길이라 뺀다"""
-    gate_nodes = {g["node"] for g in map_def["gates"].values() if not g.get("rift")}
+    """관문 노드에서 시작하는 길 (관문 밖으로 길을 이어 그리기 위해). 틈(rift)과 보스만 서는 안쪽 관문(inner)은 맵 안이라 뺀다"""
+    gate_nodes = {g["node"] for g in map_def["gates"].values() if not g.get("rift") and not g.get("inner")}
     return [path for r, path in zip(map_def["roads"], roads(map_def)) if r["from"] in gate_nodes]
 
 
@@ -233,10 +233,95 @@ def meadow_patches(c, hx, hz):
     c.d.rectangle((round(c.px((hx + 1, 0))[0]), 0, c.im.width, c.im.height), fill=ZONE["border"])
 
 
+def rounded(ring, n):
+    """닫힌 선을 부드럽게. game/battle/court_plan.gd 의 rounded() 와 같은 식 (Vector2.cubic_interpolate = Catmull-Rom)."""
+    out = []
+    k = len(ring)
+    for i in range(k):
+        p0, p1, p2, p3 = (ring[(i + d) % k] for d in (-1, 0, 1, 2))
+        for s in range(n):
+            t = s / n
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in range(2)))
+    return out
+
+
+def area(ring):
+    """둘레의 넓이: + = 바깥 둘레, - = 속의 빈 곳"""
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])) / 2
+
+
+def road_shape(map_def, flare=2.8, soften=0.6):
+    """3장 길 전체의 모양 (shapely): 갈림길은 안쪽 모서리가 둥글게 벌어지고, 폭이 바뀌는 턱은 부드럽게 이어진다"""
+    from shapely.geometry import LineString, Point
+    from shapely.ops import unary_union
+    scale, main = map_def.get("road_scale", {}), main_roads(map_def)
+    half = {k: map_def["road_width"] * float(scale.get(k, d)) / 2 for k, d in (("main", MAIN_ROAD), ("side", SIDE_ROAD))}
+    parts = [LineString(p).buffer(half["main" if k in main else "side"]) for k, p in enumerate(roads(map_def))]
+    for (x0, z0), (x1, z1) in (p[:2] for p in gate_roads(map_def)):
+        n = math.hypot(x0 - x1, z0 - z1) or 1
+        parts.append(LineString([(x0, z0), (x0 + (x0 - x1) / n * 24, z0 + (z0 - z1) / n * 24)]).buffer(half["main"], cap_style=2))
+    x, z, r = map_def["terrain"]["plaza"]
+    whole = unary_union(parts + [Point(x, z).buffer(r, 24)])
+    return whole.buffer(flare).buffer(-flare - soften).buffer(soften).simplify(0.03)
+
+
+def fray(c, big=0.85, small=0.34):
+    """풀 · 재 · 이끼의 매끈한 가장자리를 해지게 한다: 큰 굽이와 잔 톱니만큼 그림을 비튼다"""
+    a = np.asarray(c.im)
+    h, w = a.shape
+    rng = np.random.default_rng(SEED)
+
+    def field(cell, reach):
+        n = max(4, int(max(h, w) / (cell * c.ppu)))
+        raw = Image.fromarray(((rng.random((n, n))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)
+        return ((np.asarray(raw, np.float32) / 255 - 0.5) * 2 * reach * c.ppu).astype(np.int32)
+    ys, xs = np.ogrid[0:h, 0:w]
+    dx, dy = (field(1.5, big) + field(0.42, small) for _ in range(2))
+    c.im.paste(Image.fromarray(a[np.clip(ys + dy, 0, h - 1), np.clip(xs + dx, 0, w - 1)]))
+
+
+def paint_court(map_def, c):
+    """3장의 땅: 섬은 물 위의 뭍, 던전은 바위 속의 방. 돌길은 폭이 고르다 (테두리 돌이 그 끝을 따라 놓인다)"""
+    t = map_def["terrain"]
+    court = t["court"]
+    rng = random.Random(SEED)
+
+    def fill(key, zone):
+        for row in court.get(key, []):
+            ring = rounded(row["rim"], int(row.get("smooth", 5))) if isinstance(row, dict) else row
+            c.d.polygon([c.px(p) for p in ring], fill=ZONE[zone])
+
+    isle = court["kind"] == "isle"
+    c.d.rectangle((0, 0, *c.im.size), fill=ZONE["river" if isle else "border"])
+    fill("lands" if isle else "halls", "grass")
+    for x, z, r in court.get("ash", []):
+        blob(c, (x, z), r, ZONE["forest"], rng, 0.22)
+    for x, z, r, kind in court.get("beds", []):
+        blob(c, (x, z), r * 1.1, ZONE["forest" if kind == "ash" else "lush"], rng, 0.2)
+    fray(c)
+    if isle:  # 재와 풀은 뭍 위에만
+        water = Canvas(t["extent"], c.ppu)
+        water.d.rectangle((0, 0, *water.im.size), fill=255)
+        for row in court["lands"]:
+            water.d.polygon([water.px(p) for p in rounded(row["rim"], int(row.get("smooth", 5)))], fill=0)
+        c.im.paste(ZONE["river"], (0, 0), water.im.point(lambda v: 255 if v == 255 else 0))
+    fill("pools", "river")
+    fill("paved", "path")
+    lane = Canvas(t["extent"], c.ppu)
+    lane.d.rectangle((0, 0, *lane.im.size), fill=0)
+    for ring in sorted(court["road"], key=lambda r: -abs(area(r))):  # 바깥 둘레 → 속의 빈 곳
+        lane.d.polygon([lane.px(p) for p in ring], fill=255 if area(ring) > 0 else 0)
+    c.im.paste(ZONE["road"], (0, 0), lane.im)
+    return c.im
+
+
 def paint(map_def, ppu=PAINT_PPU):
     """구역 번호(ZONES 순서)를 칠한 L 그림. 나중 것이 앞의 것을 덮는다."""
     t = map_def["terrain"]
     c = Canvas(t["extent"], ppu)
+    if "court" in t:
+        return paint_court(map_def, c)
     hx, hz = map_def["half_size"]
     road_w = map_def["road_width"]
     rng = random.Random(SEED)
@@ -315,7 +400,7 @@ def _blur(a, sigma):
     return a
 
 
-def splat(zones: Image.Image, scale: int):
+def splat(zones: Image.Image, scale: int, meadow_soft=MEADOW_SOFT):
     """구역 그림 → 재질 비율 RGBA 두 장 (LAYERS 순서). 합은 항상 255 근처.
     경계가 칼로 자른 듯 보이지 않게 비율을 흐린다: 길·모래톱·숲 바닥은 EDGE_SOFT 만큼(좁게),
     들판 얼룩(MEADOW)끼리는 MEADOW_SOFT 만큼(넓게) 서로 스며든다. 들판 얼룩의 흐림은 들판 안에서만 계산해
@@ -337,7 +422,7 @@ def splat(zones: Image.Image, scale: int):
     hard_sum = soft[..., hard].sum(axis=2)
     soft[..., hard] /= np.maximum(1.0, hard_sum)[..., None]
     room = 1.0 - np.minimum(1.0, hard_sum)
-    share = np.stack([_blur(out[..., i], MEADOW_SOFT * ppu) for i in meadow], axis=2)
+    share = np.stack([_blur(out[..., i], meadow_soft * ppu) for i in meadow], axis=2)
     total = share.sum(axis=2)
     share[..., 0] += np.where(total < 1e-4, 1.0, 0.0)
     share /= np.maximum(share.sum(axis=2), 1e-4)[..., None]
@@ -391,7 +476,7 @@ def bake(map_id):
     zones = paint(map_def)
     guide(zones, PAINT_PPU // GUIDE_PPU).save(out / "guide.png")
     files = []
-    for k, im in enumerate(splat(zones, PAINT_PPU // SPLAT_PPU)):
+    for k, im in enumerate(splat(zones, PAINT_PPU // SPLAT_PPU, 0.16 if "court" in map_def["terrain"] else MEADOW_SOFT)):
         name = f"splat_{'ab'[k]}.png"
         im.save(out / name)
         imp = out / (name + ".import")

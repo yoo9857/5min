@@ -1,0 +1,91 @@
+{
+	"_comment": "지형 세트 'sluice' (3장 물밑 등불길, 던전) 의 원본 아트 생성 지시 (tools/art/gen_terrain.py). 기준 그림 = raw/concept.png (사용자가 고른 시안). 밝은 둑길은 섬 위의 돌길(isle/flag)을 같이 쓴다. strips 는 벽 앞면 · 벽 윗면 · 길 테두리 · 물가 테두리 (game/battle/stonework.gd).",
+	"style_ref": "art/terrain/sluice/raw/concept.png",
+	"tiles": {
+		"slab": "Dungeon floor like the dark floor in the reference: large flat rectangular flagstones of cool blue-grey slate, tightly fitted, thin near-black joints, worn smooth, a few hairline cracks and tiny traces of dark moss, small differences from stone to stone. Medium-dark, calm and even, so that small bright figures read clearly on it. No water, no gold, no big contrast.",
+		"rock": "Rough natural cave rock seen from straight above, like the dark rock outside the walls in the reference: chunky angular facets of very dark blue-grey stone, some faintly lighter blue edges, deep near-black cracks between them. Dark, quiet and even, clearly darker than any floor. No gravel, no water, no plants, no brown.",
+		"mosaic": "Fine old inlaid floor of a guides' hall seen from exactly above: small square and diamond tiles of worn slate blue, dusty teal and muted cream laid in one simple regular lattice pattern, with very thin tarnished gold lines between the diamonds, a few tiles chipped or missing, edges worn smooth by many feet. Medium-dark, soft and even, only a little lighter than the slate floor in the reference and much darker than the pale road, so that small bright figures read clearly on it. The pattern is small (about eight diamonds across the picture) and perfectly regular. No medallion, no border, no big contrast, no water.",
+		"mossy": "The same dungeon floor of large rectangular blue-grey slate flagstones as in the reference, but old and damp: soft dark green moss fills the joints and spreads over the corners of many stones, thin wet dark patches, a few tiny pale ferns and very small teal mushrooms growing in the joints, two or three cracked stones. Medium-dark, calm, the slate stays clearly visible between the moss. No puddle with highlights, no gold, no big contrast."
+	},
+	"strips": {
+		"stonework": {
+			"rows": [
+				"wall",
+				"cap",
+				"kerb",
+				"quay"
+			],
+			"prompt": "Exactly FOUR long horizontal strips of old castle masonry, one below the other, each running the full width of the picture from the left edge to the right edge, painted like the stone walls and road borders in the storybook dungeon of a premium fantasy game: clean dark outlines, chunky carved blocks, soft painted light from the upper left. Each strip must repeat endlessly sideways, so no single stone or mark may stand out. Strip 1, the tallest (about one third of the picture's height): the FRONT of a thick castle wall seen straight on: four courses of big carved blue-grey stone blocks with bevelled edges and dark joints, the top course slightly lighter, the lowest course darker with a little dark green moss. Strip 2 (about one eighth of the height): the TOP of the same wall seen straight from above: one single row of broad flat pale grey cap stones of slightly different lengths, dark joints, light chipped edges. Strip 3 (thin, about one twentieth of the height): a narrow ROAD KERB seen from above: one row of long pale sand-beige border stones with ONE thin continuous line of worn gold inlaid along its middle. Strip 4 (about one twelfth of the height): the stone RIM of a canal seen from above: one row of grey rounded border stones, a little moss in the joints. Wide empty gaps between the strips.",
+			"kind": "masonry"
+		},
+		"timber": {
+			"rows": [
+				"plank",
+				"beam"
+			],
+			"kind": "masonry",
+			"aspect": "landscape",
+			"prompt": "Two long horizontal strips of old wooden footbridge timber, one above the other, painted by the same hand as the reference picture: same clean dark outline, same worn warm brown wood, light from the upper left. Each strip runs the full width of the picture from the left edge to the right edge without ends, and is separated from the other by a wide empty flat background band. STRIP ONE (upper, tall): the walking deck seen EXACTLY FROM STRAIGHT ABOVE: thick short planks laid side by side ACROSS the strip, every plank standing vertically in the picture and as tall as the strip, about sixteen planks, slightly uneven widths, small dark gaps, two iron nail heads at each end of every plank, a little moss, gently worn in the middle. The upper and lower edges of the strip are the plank ends, almost straight. STRIP TWO (lower, one third as tall): the long side beam of the same bridge seen from the front: one heavy squared log with visible grain, rope wrapped round it at regular distances. No text, no letters, no creature, no shadow, no ground.",
+			"over": 0
+		}
+	},
+	"sheets": {
+		"props_sluice": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Props for an old stone hall under the water, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no water around them, no cast shadow, no glow around them. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty green gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a round grey stone PILLAR with worn golden bands at its foot and head and a broad square cap; 2) a pillar of the same kind, broken off at two thirds, a few cracks; 3) a square stone pier with a flat lighter top, an iron arm and a hanging iron lantern that IS lit in warm orange; 4) the same square pier with an iron arm and a hanging lantern that is dark and dead. Row 2 (medium things, half as high): 5) a heap of broken carved wall blocks; 6) two big pieces of a fallen round column; 7) three small broken stones; 8) two wooden barrels, one lying. Row 3 (medium and small things): 9) two wooden crates with iron corners; 10) a cluster of small softly shining blue-green mushrooms and moss on a stone; 11) a stone post with a coiled rope and a ring; 12) a small iron floor brazier with a few dull orange embers.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"vault": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"out": "art/terrain/landmarks/vault.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of an old stone hall deep under the water, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no water around them, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty green gap all round, none touching or cropped. 1) the heavy round stone GATEWAY from the upper left of the reference: thick grey stone arch with golden bands and a golden leaf crest on top, one lit orange lantern hanging in it, behind it a deep dark tunnel with a row of tiny far lights; 2) the BROKEN VAULT WITH THE STAIR from the upper right of the reference: a pale broken stone stair climbing up through a hole in rough dark rock, warm golden daylight and a glimpse of green leaves at its top, big fallen rocks at its sides; 3) an IRON WATER GATE: a low thick stone arch with a half raised iron portcullis, turquoise water shining behind the bars; 4) the SHIELD WALL: a piece of carved grey wall with five round wooden shields hanging in a row, each scratched with many small tally strokes, one dead lantern beside them; 5) one huge plain stone BENCH that is far too big for a human, and right beside it a tiny stone stool; 6) a small wooden BOAT with a tall curved stern post that carries a hanging lit orange lantern, tied to a stone mooring post, no water painted.",
+			"boxes": true
+		},
+		"vault_b": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"out": "art/terrain/landmarks/vault_b.png",
+			"aspect": "landscape",
+			"boxes": true,
+			"prompt": "Six more objects of the same old stone hall deep under the water, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty green gap all round, none touching or cropped. 1) the GOLDEN CREST GATE from the bottom middle of the reference: a wide, low, open round stone arch between two round pillars with golden bands, a golden leaf crest and a golden ball on top, one lit orange lantern on each side; the opening under the arch is completely EMPTY and shows only the flat green background; 2) a short wooden FOOTBRIDGE of six thick planks on two beams with iron nails, seen from above at an angle, running from the front to the back; 3) a small stone DRAIN ARCH: a low round-topped opening framed with heavy grey stones in a short piece of dark wall, bright turquoise water glowing in its dark mouth; 4) a black wrought-iron WALL LAMP on a curved arm, its small lantern LIT in warm orange; 5) the same wrought-iron WALL LAMP on a curved arm, its lantern dark and dead; 6) a long tangle of brown ROOTS and green ivy hanging down from above, broad at the top, thin at the bottom."
+		},
+		"vault_c": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"out": "art/terrain/landmarks/vault_c.png",
+			"aspect": "landscape",
+			"boxes": true,
+			"prompt": "Six more LARGE landmark objects of the same old stone hall deep under the water, the old lantern road of a vanished people, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO living character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty green gap all round, none touching or cropped. 1) a huge seated STONE GUARDIAN statue on a stepped block, its hood pulled so low that the face is only shadow, both hands resting on an upright round shield, a little moss and two hanging roots, worn gold rim on the shield; 2) a big old wooden WATER WHEEL with iron bands in a heavy stone frame, turquoise water running over its paddles into a small stone basin; 3) a wide stone LANTERN SHELF: a carved wall niche of three rows with fifteen small dead iron lanterns standing side by side and exactly ONE of them lit in warm orange; 4) a heap of BROKEN ARCH: a fallen half arch with golden bands lying among big carved blocks and rubble, green moss; 5) three enormous round clay STORAGE JARS as tall as a man, one cracked with turquoise water trickling out, a tiny wooden ladder leaning on the biggest; 6) a stone FOUNTAIN of two round basins with glowing turquoise water spilling over and a small golden leaf on top."
+		},
+		"medal": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"out": "art/terrain/landmarks/medal.png",
+			"aspect": "square",
+			"grid": [
+				1,
+				1
+			],
+			"prompt": "ONE single object: a perfectly ROUND inlaid floor medallion seen EXACTLY FROM STRAIGHT ABOVE (a flat top view, a true circle, no perspective, no tilt), filling the picture almost to the edges, alone on the flat background. Old worn blue-grey slate slabs laid in rings, a thin inlaid line of tarnished gold around the rim, a ring of pale stone wedges, and in the middle one simple large leaf-lantern ornament of thin tarnished gold inlay with a few small turquoise tiles. Several slabs are cracked or missing, a little dark moss in the joints. Dark, calm, low contrast, so that small bright figures read clearly on it. No text, no letters, no star, no linked rings, no shadow around it."
+		},
+		"vault_d": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"out": "art/terrain/landmarks/vault_d.png",
+			"aspect": "landscape",
+			"boxes": true,
+			"prompt": "Six LARGE landmark objects of an old, deserted underground waterway where guides once kept the lamps burning, painted by the same hand as the reference picture: same clean dark outline, same worn blue-grey stone with old gold bands, same warm lamp light, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. There is NO creature, NO character and NO face in this picture. No text, no letters, no numbers. Paint no floor, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a SLUICE WINCH: a low stone platform with a big horizontal wooden capstan wheel with six handles, a brass gear beside it and a thick chain running down over the edge; 2) a GUIDES' REST: a small cold ring of stones with charred logs, two rolled bedrolls, an iron kettle on a tripod and a leaning walking staff, all on a worn round woven mat; 3) a MAP TABLE: a wide heavy stone table whose top is a carved relief of round islands joined by little bridges, two small brass lanterns standing on its corners, one lit; 4) a LANTERN WORKBENCH: a long wooden bench with tools, a vice, glass panes, three half-built brass lanterns and a stool, a rack of hooks behind it with hanging lanterns that are not lit; 5) a GLOWING GARDEN: a low mossy rock heap grown over with large teal glowing mushrooms, pale ferns and small blue flowers, a trickle of water running down into a tiny basin; 6) a BOAT ON TRESTLES: an upturned wooden river boat lying on two sturdy trestles under repair, fresh planks, a tar bucket with a brush and a mallet beside it."
+		},
+		"floor_marks": {
+			"ref": "art/terrain/sluice/raw/concept.png",
+			"out": "art/terrain/landmarks/floor_marks.png",
+			"aspect": "landscape",
+			"boxes": true,
+			"prompt": "Six flat FLOOR DETAILS of an old deserted underground waterway, every one of them seen EXACTLY FROM STRAIGHT ABOVE (a flat top view, no perspective, no tilt, nothing standing up), painted by the same hand as the reference picture: same clean dark outline, same worn blue-grey slate and old gold. Medium-dark and calm, so that small bright figures read clearly on them. There is NO creature, NO character and NO face in this picture. No text, no letters, no numbers. No cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a round iron DRAIN GRATE set in a ring of worn stone wedges, teal water faintly visible between the bars, a little moss; 2) a patch of BROKEN FLOOR: five or six cracked slate slabs, two of them sunken, small loose chips and dark earth between them, an irregular outline; 3) a CHALK DRAWING on three slate slabs: pale chalk outlines of round islands joined by little curved bridges and one small lantern, half rubbed away, a stub of chalk beside it; 4) a low MOSS PATCH: soft dark green moss with flat fern leaves, tiny pale blue flowers and four small teal mushroom caps seen from above, an irregular outline; 5) an old ROPE COIL with an iron hook and two wooden pegs lying flat on the floor; 6) a long narrow DRAIN CHANNEL lid: a rectangular stone frame with a slotted slate cover and thin tarnished gold corners, lying horizontally."
+		}
+	}
+}

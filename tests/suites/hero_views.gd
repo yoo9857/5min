@@ -43,7 +43,7 @@ func test_other_hero_directions() -> void:
 			body.frame = i
 			rig._body.frame = i
 			synced = (synced and is_equal_approx(body.rotation, -rig._body.rotation.z)
-					and preview._pieces["whole"].flip_h and preview._glow.flip_h and preview._burst.flip_h
+					and preview._pieces["whole"].flip_h and preview._glow.flip_h
 					and preview.pose() == rig.pose() and preview.head_pose() == rig.head_pose())
 		check(synced, "로비: %s 프레임 전환 즉시 전투와 몸 기울기 · 머리 · 무기 일치" % cls)
 		preview._process(preview._once_t + 0.01)

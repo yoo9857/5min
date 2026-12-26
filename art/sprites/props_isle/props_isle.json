@@ -1,0 +1,10 @@
+{
+ "name": "props_isle",
+ "frame_w": 368,
+ "frame_h": 356,
+ "frame_count": 24,
+ "sheet": "props_isle_sheet.png",
+ "cols": 6,
+ "rows": 4,
+ "pivot": "bottom_center"
+}

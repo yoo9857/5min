@@ -16,7 +16,7 @@ func _ready() -> void:
 	var boss := Monster.new()
 	add_child(boss)
 	var step := 1.0 / Engine.physics_ticks_per_second
-	var ids := (GameDB.stage_ids("forest") + GameDB.stage_ids("pass")).filter(func(id: String) -> bool:
+	var ids := (GameDB.stage_ids("forest") + GameDB.stage_ids("pass") + GameDB.stage_ids("isle")).filter(func(id: String) -> bool:
 		return GameDB.stage_waves(id).any(func(e: Dictionary) -> bool: return GameDB.monsters[e.monster].get("is_boss", false)))
 	for id: String in ids:
 		var layout := GameDB.layout_for_stage(id)
@@ -32,7 +32,7 @@ func _ready() -> void:
 			var path := layout.march(row.gate,rng,spread*((trial % 3)-1),bool(row.get("main_road",false)))
 			var at := path[0]
 			circle.hp = circle.max_hp
-			boss.spawn(row.monster,GameDB.get_monster(row.monster),Vector3(at.x,layout.height_at(at),at.y),1.0,path,0.0,layout)
+			boss.spawn(row.monster,GameDB.foe_def(id,row.monster),Vector3(at.x,layout.height_at(at),at.y),1.0,path,0.0,layout)
 			var now := float(row.start)
 			while now < duration and circle.hp == circle.max_hp:
 				boss._physics_process(step)

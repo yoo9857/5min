@@ -1,0 +1,61 @@
+{
+	"_comment": "지형 세트 'isle' (3장 물길 섬마을, 섬 위) 의 원본 아트 생성 지시 (tools/art/gen_terrain.py). 기준 그림 = raw/concept.png (사용자가 고른 시안). key = 배경색: 풀 · 꽃이 많아 초록 대신 자홍을 쓴다. 문 위의 등과 가로등은 켜지 않고 그린다 (켜는 것은 게임).",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {
+		"flag": "Old castle-road paving like the pale road in the reference: large flat irregular rectangular flagstones of warm sand-beige limestone, tightly fitted, worn smooth, thin darker brown joints with a little moss in only a few of them, small chips, faint warm and cool differences from stone to stone. Calm and even, no large dark spots, no single stone stands out, the rows run in no fixed direction.",
+		"lawn": "Short, soft, well-kept village lawn like the grass in the reference: fine short blades in fresh warm green with gentle lighter and darker cloudy patches, a few tiny clover leaves, no flowers, no stones, no bare soil. Calm and even, so that small figures read clearly on it.",
+		"ashen": "Ground covered by cold volcanic ash like the violet-grey corner at the top right of the reference: a soft, powdery blanket of pale lavender-grey ash with gentle drifts, a few darker cool violet hollows where old earth shows through, some tiny ash-covered pebbles and a few thin dry grass blades. Soft and even, like thin old snow at dusk, no footprints, no big stones, no strong contrast."
+	},
+	"sheets": {
+		"props_isle": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"prompt": "Scenery props for a village on a green island, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no water around them, no cast shadow, no glow around them. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped, each standing upright. Row 1 (four TALL things filling their cells from top to bottom): 1) a full round leafy tree with several clear clumps of leaves in warm sunlit green; 2) a slender dark green cypress; 3) a blossoming tree with a crooked trunk and clouds of pink flowers; 4) a bare leafless tree with a dark brown twisted trunk and many fine branches, a little pale grey ash lying on the branches. Row 2 (medium things, about half the height of the trees): 5) a big round hydrangea bush full of pink flower balls; 6) a large rounded grey-brown boulder with a light top; 7) a group of three rounded boulders of different sizes; 8) a clipped round green garden bush. Row 3 (medium things): 9) a bush of lilac-violet flower spikes; 10) a short piece of low wooden garden fence with three posts; 11) two wooden barrels and a crate; 12) a slim street lamp: grey stone post with golden cap and base and a four-sided glass lantern that is NOT lit.",
+			"dry": false
+		}
+	},
+	"atlas": {
+		"village": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/village.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of an abandoned village on a green island, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no water around them, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped, only a narrow fringe of small stones, short grass and flowers at each foot. 1) a small cream-walled COTTAGE with a warm terracotta tiled roof, a stone chimney, its round-topped door standing open and dark inside, an unlit iron lantern beside the door, pink flowers at the wall; 2) a second, wider COTTAGE of the same village seen turned to the other side, two shuttered windows, open dark door, ivy, a stone step, an unlit lantern; 3) the HOUSE WITH THE GOLDEN DOME from the reference: grey stone, slate dome with golden ribs and a golden finial, broad stairs up to an open dark door; 4) an empty MARKET STALL of wood with a red-and-white striped awning, empty counter, a crate and a barrel; 5) a round stone WELL with a small terracotta roof on two posts, rope and bucket; 6) the KNEELING STONE GUARDIAN on its high stepped pedestal from the reference, hooded and bowed, holding a big round shield with a star, a little pale ash on the shoulders, and in the front of the pedestal a wide stair going DOWN into a round stone archway with softly shining turquoise water light inside.",
+			"boxes": true
+		},
+		"harbour": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/harbour.png",
+			"aspect": "landscape",
+			"prompt": "Six more LARGE landmark objects of the same abandoned island village, for its small harbour, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no water around them, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a harbour BOATHOUSE of grey stone and dark timber with a terracotta roof whose big round water gate stands open: behind the raised iron bars broad steps lead down into a tunnel with softly shining turquoise water light, the way under the island; 2) a small moored wooden ROWING BOAT with one oar, tied with a new rope to a short mooring post, seen from the side and above, no water painted; 3) a low SQUARE HEDGE GARDEN, a clipped green hedge in the shape of a small square spiral maze; 4) a BROKEN COLUMN of pale stone standing, and its other half lying beside it in two drums, a few white flowers; 5) an old small WATCH TOWER of grey stone with broken battlements, ivy and a faded violet banner; 6) a wooden harbour CRANE with a wheel, rope and hook, three barrels and stacked fishing baskets at its foot.",
+			"boxes": true
+		},
+		"round": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/round.png",
+			"aspect": "square",
+			"prompt": "ONE single object: a perfectly ROUND paved plaza seen EXACTLY FROM STRAIGHT ABOVE (a flat top view, a true circle, no perspective, no tilt), filling the picture almost to the edges, alone on the flat background. It is made of three rings of old warm sand-beige limestone paving stones like the round plaza around the tree in the reference: the outer ring of broad curved border stones, then two rings of smaller wedge-shaped cobbles, then a plain calm round middle of small worn cobbles. Thin dark brown joints, a little green moss in some of the joints, soft wear, painted storybook detail with a clean outline. No symbols, no star, no text, no gold, no shadow around it.",
+			"grid": [
+				1,
+				1
+			]
+		}
+	},
+	"more": {
+		"props_isle_b": {
+			"into": "props_isle",
+			"ref": "art/terrain/isle/raw/concept.png",
+			"aspect": "landscape",
+			"grid": [
+				4,
+				3
+			],
+			"dry": false,
+			"prompt": "More scenery for the shore and the gardens of the same green island village, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same light from the upper left, same camera (seen from the front and from about 40 degrees above, verticals upright). There is NO creature, NO character and NO face in this picture. No text, no letters. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly 12 separate objects in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty gap all round, none touching or cropped. Row 1 (four TALL things filling their cells from top to bottom): 1) a loose tall shrub of bright yellow-green leaves, three leafy clumps one above the other; 2) a tall flowering garden shrub with many pink blossom clusters among green leaves; 3) a dense clump of tall green reeds with five brown cattails; 4) a fan-shaped clump of long arching water grass. Row 2 (medium things): 5) a flat group of five round green water-lily pads, one with a pink lily flower, seen lying flat; 6) a low wide patch of white and yellow wild flowers in short grass; 7) one flat wet grey rock with a pale top edge, low and wide; 8) a leafy fern with small violet flowers. Row 3 (medium things): 9) a round clay jug and a small basket; 10) an upturned small wooden rowing boat with a patch on its hull; 11) a wooden rack with a hanging brown fishing net; 12) a leaning old wooden signpost with two blank boards."
+		}
+	}
+}

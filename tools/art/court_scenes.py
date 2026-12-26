@@ -1,0 +1,150 @@
+"""3장의 장면: 큰 물건마다 곁들이는 살림(DRESS)과, 큰 물건 여럿이 한 이야기를 이루는 묶음(PIECES).
+
+물건을 흩뿌리지 않는다 (2026-12-26 사용자 「막 배치한 것 같다」): 과일 가게 옆에는 과일 상자, 옹기 가게 앞에는 항아리가 온다.
+소품 칸: 0 ~ 23 = 섬(props_isle), 100 + = 그 자리의 세트. [칸(여럿이면 골라서), 옆(너비의 몫), 앞(칸), 크기]
+"""
+TREE, CYPRESS, BLOOM, BARE, HYDRANGEA, BOULDER, CLUSTER, CLIPPED, LILAC, FENCE, BARRELS, LAMP = range(12)
+SHRUB, ROSE, CATTAIL, REED, LILY, DAISY, FLAT_ROCK, FERN, JUG, KEEL, NET, SIGN = range(12, 24)
+PENNANT, STREET_LAMP, PARASOL, CRATES, FRUIT, SACKS, PUMPKINS, CARPETS, FLOWERS, POTS, BREAD, SCALES = range(100, 112)
+RAGS, SCARF_TREE, BENT_LAMP, PLANKS, STAVES, PUMP, BLANKETS, FIREWOOD, CRACKED_JAR, WHEEL, RUBBLE, TINS = range(100, 112)
+YEW, PARK_LAMP, TALL_STONE, URN, STONE, STONES, LAMP_STONE, RAILING, BENCH, HEDGE, PALE_ROSE, CANDLES = range(100, 112)
+C_LAMP, C_CANDLE, C_CYPRESS, C_BANNER, C_PEW, C_BASIN, C_BOOK, C_RAIL, C_LILY, C_STEPS, C_BELL, C_HYDRANGEA = range(100, 112)
+K_BANNER, K_BRAZIER, K_COLUMN, K_SPIRAL, K_BLOCKS, K_HELM, K_RACK, K_BALL, K_ROSE, K_SHIELDS, K_CHAIN, K_RUBBLE = range(100, 112)
+PILLAR, STUMP, LIT, DEAD, BLOCKS, FALLEN, PEBBLES, KEGS, BOXES, MUSHROOM, MOORING, BRAZIER = range(12)
+
+
+def both(frame, dx, dz, size):
+    return [[frame, -dx, dz, size], [frame, dx, dz, size]]
+
+
+DRESS = {
+    ("village", 0): [[(TREE, BLOOM), -0.56, -1.3, 0.88], [SHRUB, 0.54, -1.1, 0.8], [ROSE, -0.70, 0.1, 0.72], [FENCE, -0.86, 1.1, 0.6], [FENCE, -0.55, 1.35, 0.6], [JUG, 0.56, 0.6, 0.5], [HYDRANGEA, 0.70, -0.1, 0.6]],
+    ("village", 1): [[(BLOOM, TREE), 0.56, -1.3, 0.88], [SHRUB, -0.54, -1.1, 0.8], [ROSE, 0.70, 0.1, 0.72], [FENCE, 0.86, 1.1, 0.6], [FENCE, 0.55, 1.35, 0.6], [JUG, -0.58, 0.6, 0.5], [LILAC, -0.72, -0.1, 0.6]],
+    ("village", 2): [*both(CYPRESS, 0.62, -0.8, 0.92), [BLOOM, -0.80, -1.8, 0.9], *both(CLIPPED, 0.58, 0.9, 0.6), [LILAC, -0.30, 1.3, 0.56], [HYDRANGEA, 0.02, 1.5, 0.56]],
+    ("village", 3): [[BARRELS, 0.68, 0.1, 0.56], [JUG, -0.64, 0.5, 0.5]],
+    ("village", 4): [[HYDRANGEA, -0.86, -0.2, 0.6], [JUG, 0.74, 0.5, 0.5], [DAISY, -0.6, 0.8, 0.52]],
+    ("village", 5): [*both(ROSE, 0.60, -0.4, 0.85), *both(CYPRESS, 0.66, -1.9, 0.95), *both(LILAC, 0.52, 0.8, 0.7)],
+    ("harbour", 0): [[BARRELS, -0.64, 0.4, 0.6], [NET, 0.70, 0.2, 0.62], [KEEL, 0.92, 1.3, 0.56], [JUG, -0.50, 0.9, 0.45]],
+    ("harbour", 2): [*both(CLIPPED, 0.70, 0.1, 0.62), [LILAC, 0.0, 1.1, 0.56], *both(CYPRESS, 0.66, -2.4, 0.86)],
+    ("harbour", 3): [[DAISY, -0.62, 0.6, 0.55], [CLUSTER, 0.74, 0.2, 0.5], [FERN, 0.30, 0.9, 0.5], [BOULDER, -0.74, -0.5, 0.5]],
+    ("harbour", 4): [[BOULDER, -0.64, 0.2, 0.62], [SHRUB, 0.64, -0.6, 0.8], [FERN, 0.58, 0.6, 0.55], [CLUSTER, -0.36, 0.9, 0.45], [TREE, -0.80, -1.4, 0.86]],
+    ("harbour", 5): [[BARRELS, 0.78, 0.4, 0.55], [JUG, -0.56, 0.8, 0.5], [NET, -0.86, -0.4, 0.62]],
+    ("bazaar", 0): [[SACKS, -0.62, 0.2, 0.72], [SCALES, -0.18, 1.2, 0.62], [CRATES, 0.62, -0.1, 0.78], [FRUIT, 0.30, 1.1, 0.6]],
+    ("bazaar", 1): [[FRUIT, -0.68, 0.5, 0.64], [PUMPKINS, 0.78, 0.6, 0.7], [SACKS, 0.62, -0.6, 0.6], [BREAD, -0.30, 1.1, 0.5]],
+    ("bazaar", 2): [[CARPETS, -0.66, 0.4, 0.66], [CARPETS, 0.68, 0.5, 0.6], [CRATES, 0.72, -0.8, 0.7]],
+    ("bazaar", 3): [[POTS, -0.70, 0.4, 0.66], [POTS, 0.68, 0.6, 0.56], [FLOWERS, 0.80, -0.4, 0.6]],
+    ("bazaar", 4): [[FLOWERS, -0.56, 0.7, 0.62], [FLOWERS, 0.56, 0.6, 0.6], [PARASOL, -0.94, 1.7, 0.72], [PARASOL, -0.48, 2.5, 0.68], [TREE, 0.66, -1.4, 0.86], [CYPRESS, -0.62, -1.4, 0.9]],
+    ("bazaar", 5): [[CRATES, 0.72, 0.2, 0.74], [SACKS, -0.68, 0.6, 0.6], [CARPETS, 0.90, 1.1, 0.52]],
+    ("country", 0): [[SACKS, -0.50, 0.8, 0.7], [PUMPKINS, 0.62, 0.9, 0.74], [FENCE, -0.86, 0.4, 0.62], [FENCE, 0.92, 0.1, 0.62], [ROSE, -0.58, -0.6, 0.8], [HYDRANGEA, 0.56, -0.4, 0.66]],
+    ("country", 1): [[SACKS, -0.62, 0.5, 0.62], [BARRELS, 0.66, 0.6, 0.56], [TREE, -0.60, -1.6, 0.88], [CATTAIL, 0.74, -0.3, 0.6]],
+    ("country", 2): [[PUMPKINS, 0.70, 0.3, 0.66], [BREAD, -0.66, 0.3, 0.52], [JUG, 0.44, 0.9, 0.46]],
+    ("country", 3): [[FENCE, -0.74, 0.3, 0.62], [SACKS, 0.74, 0.0, 0.58]],
+    ("country", 4): [*both(FLOWERS, 0.62, 0.4, 0.62), *both(ROSE, 0.66, -0.7, 0.8), [DAISY, 0.0, 1.2, 0.55]],
+    ("country", 5): [[LILAC, -0.70, 0.5, 0.64], [LILAC, 0.70, 0.5, 0.64], [DAISY, -0.30, 1.0, 0.55], [DAISY, 0.30, 1.1, 0.55]],
+    ("slum", 0): [[FIREWOOD, -0.68, 0.4, 0.64], [TINS, 0.60, 0.6, 0.56], [PLANKS, -0.60, -0.9, 0.78]],
+    ("slum", 1): [[TINS, -0.58, 0.5, 0.55], [BLANKETS, 0.10, 1.2, 0.56], [STAVES, 0.72, 0.6, 0.56]],
+    ("slum", 2): [[FIREWOOD, 0.68, 0.4, 0.6], [WHEEL, -0.70, 0.5, 0.6], [RUBBLE, -0.76, -0.5, 0.62]],
+    ("slum", 3): [[BLANKETS, 0.28, 0.9, 0.56], [CRACKED_JAR, -0.74, 0.3, 0.5]],
+    ("slum", 4): [[WHEEL, -0.72, 0.4, 0.6], [TINS, 0.62, 0.8, 0.55], [CRACKED_JAR, 0.80, 0.0, 0.5]],
+    ("slum", 5): [[STAVES, -0.70, 0.3, 0.6], [CRACKED_JAR, 0.68, 0.4, 0.5], [FIREWOOD, -0.42, 1.1, 0.56]],
+    ("grave", 0): [*both(PALE_ROSE, 0.62, 0.1, 0.66), *both(CANDLES, 0.26, 1.0, 0.52), *both(YEW, 0.72, -1.0, 0.92)],
+    ("grave", 1): [[BENCH, 0.04, 1.2, 0.62], [CANDLES, 0.46, 0.9, 0.5], [FERN, -0.42, 0.4, 0.5]],
+    ("grave", 2): [*both(CANDLES, 0.66, 0.6, 0.52), *both(PALE_ROSE, 0.80, -0.3, 0.6)],
+    ("grave", 4): [*both(URN, 0.78, -0.2, 0.78), [CANDLES, -0.34, 1.0, 0.5], [LAMP_STONE, 0.52, 1.0, 0.5]],
+    ("grave", 5): [*both(BENCH, 0.80, 0.6, 0.62), *both(PALE_ROSE, 0.64, -0.8, 0.64), *both(YEW, 0.82, -1.3, 0.9)],
+    ("minster", 0): [*both(C_BANNER, 0.40, 1.7, 0.9), *both(C_LILY, 0.24, 1.5, 0.62), *both(C_LAMP, 0.30, 2.6, 0.86), *both(C_HYDRANGEA, 0.52, 0.5, 0.74), *both(CYPRESS, 0.60, -0.6, 1.0), *both(ROSE, 0.55, 1.2, 0.66)],
+    ("cathedral", 0): [*both(C_CYPRESS, 0.62, 0.5, 0.78), [C_BASIN, 0.10, 1.7, 0.6], *both(C_HYDRANGEA, 0.54, -0.6, 0.66)],
+    ("cathedral", 1): [[C_BELL, 0.92, 0.6, 0.66], [C_HYDRANGEA, -0.80, 0.4, 0.62], [C_LILY, -0.58, 1.1, 0.5]],
+    ("cathedral", 2): [[C_PEW, -0.24, 1.2, 0.62], [C_PEW, 0.20, 1.3, 0.62], [C_CYPRESS, 0.60, 0.4, 0.8], [C_LILY, -0.58, 0.7, 0.54]],
+    ("cathedral", 3): [*both(C_PEW, 0.84, 0.7, 0.62), *both(C_HYDRANGEA, 0.70, -0.9, 0.66), [C_LILY, 0.0, 1.8, 0.5]],
+    ("cathedral", 4): [*both(C_CANDLE, 0.72, 0.5, 0.68), [C_STEPS, 0.0, 1.1, 0.6], *both(C_LILY, 0.52, 1.0, 0.46)],
+    ("cathedral", 5): [*both(C_LAMP, 0.60, 0.3, 0.8), [C_BOOK, 0.02, 1.5, 0.6], *both(C_HYDRANGEA, 0.44, 1.2, 0.6)],
+    ("gate", 0): [*both(K_BANNER, 0.36, 1.4, 1.0), *both(K_BRAZIER, 0.26, 1.7, 0.9)],
+    ("keep", 0): [[K_RUBBLE, 0.62, 0.6, 0.7], [K_BLOCKS, -0.66, 0.5, 0.66], [K_BANNER, 0.72, -0.8, 0.86]],
+    ("keep", 1): [[K_RUBBLE, -0.62, 0.7, 0.64], [K_COLUMN, 0.86, 0.2, 0.8], [K_BLOCKS, 0.56, 1.0, 0.58], [K_COLUMN, -0.92, -0.4, 0.86]],
+    ("keep", 2): [[K_RUBBLE, 0.02, 1.0, 0.66], [K_SHIELDS, -0.34, 1.1, 0.62], [K_RACK, 0.36, 1.1, 0.6]],
+    ("keep", 3): [[K_HELM, 0.60, 0.9, 0.56], [K_RUBBLE, -0.60, 0.4, 0.62], [K_ROSE, -0.44, 1.3, 0.6]],
+    ("keep", 4): [[K_RACK, 0.64, 0.6, 0.7], [K_SHIELDS, -0.60, 0.7, 0.62], [K_BANNER, -0.72, -0.4, 0.86]],
+    ("keep", 5): [[K_BLOCKS, 0.74, 0.5, 0.6], [K_CHAIN, -0.66, 0.7, 0.56]],
+    ("garden", 0): [*both(K_BALL, 0.70, 0.5, 0.62), *both(K_SPIRAL, 0.72, -1.0, 0.82), [K_ROSE, 0.0, 1.9, 0.56]],
+    ("garden", 1): [[K_ROSE, -0.60, 0.3, 0.7], [K_ROSE, 0.60, 0.6, 0.62], [LILAC, 0.30, 1.2, 0.5]],
+    ("garden", 2): [*both(K_SPIRAL, 0.68, 0.2, 0.82), *both(K_ROSE, 0.60, 1.2, 0.6), *both(CYPRESS, 0.74, -1.5, 0.92)],
+    ("garden", 3): [*both(K_BALL, 0.62, 0.8, 0.52)],
+    ("garden", 4): [[K_BALL, 0.60, 0.8, 0.6], [K_ROSE, -0.58, 0.7, 0.62], [LILAC, -0.40, 1.4, 0.52], [CYPRESS, 0.68, -1.4, 0.92]],
+    ("garden", 5): [[K_ROSE, -0.46, 1.0, 0.6], [LILAC, 0.40, 1.1, 0.5]],
+    ("vault_c", 0): [*both(BRAZIER, 0.62, 0.9, 0.6), *both(PILLAR, 0.74, -0.8, 0.92)],
+    ("vault_c", 1): [[KEGS, -0.66, 0.4, 0.6], [BOXES, 0.68, 0.3, 0.62]],
+    ("vault_c", 2): [[BRAZIER, 0.0, 1.3, 0.54], [BOXES, 0.68, 0.4, 0.6], [DEAD, -0.68, 0.3, 0.74]],
+    ("vault_c", 3): [[BLOCKS, 0.66, 0.4, 0.62], [PEBBLES, -0.66, 0.6, 0.55], [MUSHROOM, -0.30, 1.0, 0.5], [FALLEN, 0.86, 1.2, 0.58]],
+    ("vault_c", 4): [[BOXES, 0.70, 0.4, 0.6], [KEGS, -0.70, 0.5, 0.6], [MUSHROOM, 0.28, 1.0, 0.45]],
+    ("vault_c", 5): [*both(PILLAR, 0.78, -1.0, 0.92), *both(LIT, 0.78, 1.0, 0.7)],
+    ("vault_d", 0): [[MOORING, -0.62, 0.4, 0.56], [KEGS, 0.66, 0.3, 0.58]],
+    ("vault_d", 1): [[BOXES, 0.72, -0.2, 0.6], [KEGS, -0.68, 0.0, 0.56], [LIT, 0.70, 1.0, 0.66]],
+    ("vault_d", 2): [*both(BRAZIER, 0.66, 0.6, 0.54), *both(PILLAR, 0.72, -1.0, 0.9)],
+    ("vault_d", 3): [[BOXES, 0.66, 0.3, 0.62], [KEGS, -0.66, 0.4, 0.56], [LIT, -0.72, -0.8, 0.72]],
+    ("vault_d", 4): [[MUSHROOM, -0.66, 0.4, 0.62], [MUSHROOM, 0.64, 0.7, 0.5], [PEBBLES, 0.70, -0.3, 0.5]],
+    ("vault_d", 5): [[BOXES, 0.68, 0.2, 0.6], [KEGS, -0.64, 0.4, 0.56], [LIT, 0.72, 1.2, 0.66]],
+    ("vault", 1): [[MUSHROOM, -0.56, 0.7, 0.6], [PEBBLES, 0.56, 0.8, 0.6], [BLOCKS, 0.68, 0.0, 0.66]],
+}
+
+# 묶음: [시트, 칸, x, z, 너비, 뒤집기]. 앞(남쪽)이 열려 있어 용사가 들어가 볼 수 있다
+PIECES = {
+    "stalls": [["bazaar", 1, -5.6, 0, 4.4], ["bazaar", 2, 0, -0.2, 4.8], ["bazaar", 3, 5.6, 0, 4.4]],
+    "cafe": [["bazaar", 4, 0, 0, 5.8], ["bazaar", 5, 6.4, 0.6, 4.2]],
+    "hall": [["bazaar", 0, 0, 0, 7.2], ["bazaar", 5, 7.2, 1.0, 4.2]],
+    "depot": [["harbour", 0, 0, 0, 6.0], ["harbour", 5, 5.6, 0.6, 3.8], ["bazaar", 5, -5.8, 0.8, 4.2]],
+    "hamlet": [["village", 0, -4.6, 0, 5.0], ["village", 1, 4.6, -0.4, 5.2], ["village", 4, 0, 3.0, 2.8]],
+    "cottage": [["village", 1, 0, 0, 5.4]],
+    "dock": [["harbour", 0, 0, 0, 6.0], ["harbour", 5, 5.4, 0.8, 3.8]],
+    "manor": [["village", 2, 0, 0, 6.6], ["harbour", 2, -5.4, 3.6, 3.4], ["harbour", 2, 5.4, 3.6, 3.4, True]],
+    "watch": [["harbour", 4, 0, 0, 4.6], ["harbour", 3, 4.6, 1.2, 2.8]],
+    "ruins": [["harbour", 3, -2.6, 0, 3.0], ["harbour", 3, 2.4, -1.6, 2.8, True], ["harbour", 3, 1.6, 2.4, 2.4]],
+    "farm": [["country", 0, 0, 0, 7.4], ["country", 3, 6.6, 1.6, 4.4], ["country", 2, -6.4, 2.6, 5.4]],
+    "mill": [["country", 1, 0, 0, 6.0], ["country", 2, 6.4, 2.0, 5.4]],
+    "fields": [["country", 2, -3.4, 0, 5.6], ["country", 2, 3.4, 0, 5.6, True], ["country", 3, 0, -4.4, 4.4]],
+    "arbor": [["country", 4, 0, 0, 4.8], ["country", 5, -5.0, 1.2, 3.8], ["country", 5, 5.0, 1.2, 3.8]],
+    "shanty": [["slum", 0, -5.6, 0, 5.4], ["slum", 1, 0, -1.0, 5.2], ["slum", 2, 5.8, 0, 5.4], ["slum", 3, 0.4, 4.0, 4.0]],
+    "row": [["slum", 1, -5.6, 0, 5.2], ["slum", 0, 0, 0, 5.4], ["slum", 4, 5.8, 0.4, 5.0]],
+    "lane": [["slum", 2, -5.8, 0, 5.4], ["slum", 0, 0, -0.4, 5.4], ["slum", 3, 5.0, 1.0, 4.0]],
+    "corner": [["slum", 0, -3.0, 0, 5.6], ["slum", 1, 3.4, 1.4, 5.2]],
+    "caravan": [["slum", 4, -3.4, 0, 5.2], ["slum", 4, 3.4, 0.2, 5.0, True], ["slum", 5, 0, 5.2, 4.8]],
+    "kitchen": [["slum", 5, 0, 0, 5.2], ["slum", 3, -5.2, 0.8, 4.0], ["slum", 2, 5.6, -0.4, 5.2, True]],
+    "chapel": [["grave", 0, 0, 0, 5.2], ["grave", 4, -5.4, 2.2, 3.6], ["grave", 4, 5.4, 2.2, 3.6, True]],
+    "mourners": [["grave", 5, 0, 0, 5.2], ["grave", 1, -6.6, -0.8, 6.0], ["grave", 1, 6.6, -0.8, 6.0, True]],
+    "willows": [["grave", 1, -3.6, 0, 6.4], ["grave", 1, 3.6, 0.8, 6.0, True]],
+    "lights": [["grave", 2, -3.2, 0, 3.2], ["grave", 2, 3.2, 0, 3.2], ["grave", 4, 0, 1.6, 3.6]],
+    "cloister": [["cathedral", 2, -3.8, 0, 6.6], ["cathedral", 0, 3.6, 0.4, 5.0]],
+    "belfry": [["cathedral", 1, 0, -0.6, 3.4], ["cathedral", 4, -3.9, 0.9, 2.8], ["cathedral", 4, 3.9, 0.9, 2.8, True]],
+    "waters": [["cathedral", 3, 0, 0, 4.8]],
+    "stage": [["cathedral", 5, 0, 0, 6.4]],
+    "canons": [["village", 2, -2.6, 0, 6.2], ["cathedral", 2, 4.6, 1.0, 6.0]],
+    "glazing": [["cathedral", 4, -3.4, 0, 2.9], ["cathedral", 4, 0, -0.3, 3.2], ["cathedral", 4, 3.4, 0, 2.9, True]],
+    "bastion": [["keep", 0, -3.6, 0, 5.2], ["keep", 2, 3.0, 0.4, 6.6]],
+    "breach": [["keep", 2, -3.6, 0, 6.8], ["keep", 2, 3.6, -0.2, 6.6, True]],
+    "great_hall": [["keep", 1, -3.4, 0, 4.8], ["keep", 1, 2.2, -0.4, 4.8, True], ["keep", 4, 8.2, 0.6, 5.2]],
+    "titan": [["keep", 3, 0, 0, 6.8]],
+    "siege": [["keep", 5, -2.8, 0, 4.8], ["keep", 5, 3.2, 0.8, 4.6, True]],
+    "post": [["keep", 4, 0, 0, 5.6]],
+    "parterre": [["garden", 3, -3.0, 0, 5.4], ["garden", 3, 3.0, 0, 5.4, True]],
+    "pergola": [["garden", 1, -3.2, 0, 5.6], ["garden", 1, 3.2, 0.2, 5.6, True]],
+    "gazebo": [["garden", 2, 0, 0, 5.2], ["garden", 3, -5.8, 1.4, 5.0], ["garden", 3, 5.8, 1.4, 5.0, True]],
+    "glass": [["garden", 4, 0, 0, 6.8], ["garden", 3, 6.4, 1.4, 5.0]],
+    "old_oak": [["garden", 5, 0, 0, 7.0]],
+    "dry_fount": [["garden", 0, 0, 0, 5.4]],
+    "shrine": [["vault_c", 0, 0, 0, 5.4]],
+    "store": [["vault_c", 4, 0, 0, 4.4], ["vault_c", 2, 5.6, -0.6, 4.8]],
+}
+
+# 들꽃 · 덤불 · 바위는 서로 어울리는 것끼리 한 무더기로 핀다 (첫째 = 가운데 뒤)
+DRIFTS = {
+    "meadow": [(HYDRANGEA, DAISY, FERN), (ROSE, LILAC, DAISY, DAISY), (LILAC, LILAC, DAISY), (BOULDER, FERN, CLUSTER), (SHRUB, HYDRANGEA, DAISY), (TREE, SHRUB, FERN, DAISY), (BLOOM, ROSE, DAISY, LILAC), (DAISY, DAISY, DAISY), (CYPRESS, CLIPPED, HYDRANGEA)],
+    "ash": [(BARE, BOULDER, CLUSTER), (BARE, BARE, CLUSTER), (CLUSTER, BOULDER)],
+    "alley": [(STAVES, WHEEL, CRACKED_JAR), (FIREWOOD, TINS), (RUBBLE, RUBBLE, FERN), (SCARF_TREE, TINS, BLANKETS), (PLANKS, WHEEL, STAVES), (PUMP, CRACKED_JAR), (FERN, SHRUB, TINS), (BENT_LAMP, RUBBLE), (RAGS, BLANKETS)],
+    "market": [(CRATES, FRUIT, SACKS), (PARASOL, FLOWERS), (POTS, POTS, FLOWERS), (CRATES, SACKS, BREAD), (FLOWERS, FLOWERS), (PUMPKINS, FRUIT)],
+    "garden": [(YEW, PALE_ROSE, CANDLES), (TALL_STONE, CANDLES, FERN), (STONES, LAMP_STONE), (URN, PALE_ROSE, PALE_ROSE), (FERN, PALE_ROSE), (BENCH, PALE_ROSE), (BOULDER, FERN, CLUSTER)],
+    "close": [(C_HYDRANGEA, C_LILY, FERN), (C_CYPRESS, C_LILY), (C_LAMP, C_HYDRANGEA), (CYPRESS, C_HYDRANGEA, ROSE), (C_PEW, C_LILY), (ROSE, LILAC, DAISY), (C_STEPS, C_LILY), (BLOOM, C_HYDRANGEA, DAISY)],
+    "wreck": [(K_BLOCKS, K_RUBBLE), (K_COLUMN, K_RUBBLE, FERN), (K_SHIELDS, K_HELM), (K_RACK, K_RUBBLE), (BARE, BOULDER, CLUSTER), (K_BANNER, K_BLOCKS), (K_ROSE, FERN), (K_CHAIN, K_RUBBLE), (K_COLUMN, K_COLUMN, K_BLOCKS)],
+    "dusk": [(K_SPIRAL, K_ROSE), (K_BALL, LILAC, K_ROSE), (K_ROSE, K_ROSE, FERN), (CYPRESS, K_BALL), (BARE, K_ROSE, LILAC), (SHRUB, LILAC, FERN), (K_COLUMN, K_ROSE), (LILAC, LILAC, DAISY)],
+    "ward": [(K_RACK, K_HELM), (K_BRAZIER, K_CHAIN), (K_BANNER, K_SHIELDS), (K_BLOCKS, K_RUBBLE), (K_COLUMN, K_RUBBLE), (K_BRAZIER, K_BLOCKS), (K_BALL, K_ROSE)],
+    "cellar": [(BOXES, KEGS), (BLOCKS, PEBBLES, MUSHROOM), (FALLEN, STUMP, PEBBLES), (PILLAR, PEBBLES), (MUSHROOM, MUSHROOM, PEBBLES), (KEGS, BOXES, PEBBLES), (STUMP, BLOCKS)],
+}

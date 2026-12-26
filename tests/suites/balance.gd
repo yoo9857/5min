@@ -32,6 +32,7 @@ func test_frost_stats() -> void:
 			if row.is_empty() or row.role != role or not is_equal_approx(def.max_hp, base.max_hp * row.hp) or not is_equal_approx(def.move_speed, base.move_speed * row.speed) or def.gold != base.gold:
 				check(false, "설원 마물 %s(%s): 수치표가 역할과 맞는다" % [kind, stage])
 			seen[kind] = [def.max_hp, def.move_speed, def.damage]
-	check(seen.size() == GameDB.frost_foes.size() and seen.size() == 10, "설원 마물 열 종이 모두 자기 수치를 쓴다")
+	check(seen.size() == GameDB.frost_foes.size() and seen.size() == 25, "설원 마물 열 종과 성의 무리 열다섯 종이 모두 자기 수치를 쓴다")
+	check(seen.hound[1] > seen.skeleton[1] and seen.gargoyle[0] > seen.helm[0] and seen.gargoyle[1] < seen.helm[1] and seen.knight[0] > seen.captain[0], "성의 무리: 사냥개는 빠르고, 가고일은 투구보다 느리고 단단하며, 문지기가 기사단장보다 질기다")
 	check(seen.hare[1] > seen.kobold[1] and seen.hare[0] < seen.kobold[0] and seen.turtle[0] > seen.boar[0] and seen.turtle[1] < seen.boar[1], "설원 마물: 토끼는 빠르고 약하며 거북은 느리고 단단하다")
 	check(GameDB.foe_def("forest_1", "slime") == GameDB.get_monster("slime") and GameDB.foe_def("", "slime") == GameDB.get_monster("slime"), "숲 · 무한 모드의 마물은 원래 수치 그대로")

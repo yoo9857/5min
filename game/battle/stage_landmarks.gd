@@ -11,7 +11,6 @@ const IRON := Color("35334a")
 const GOLD := Color("ffb841")
 const ROCK := Color("736883")
 const STONE := Color("b8ad97")
-const MOSS := Color("88aa3b")
 const RED := Color("c53332")
 const JADE := Color("4effd6")
 

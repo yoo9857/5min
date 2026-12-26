@@ -17,6 +17,7 @@
   decals   바닥에 납작하게 찍을 무늬 시트 (초록 배경, 위에서 내려다봄) → slice_sprites.py 로 자름
   strips   바닥에 길게 깔 띠 (초록 배경, 위에서 내려다봄, 캔버스 왼쪽 끝에서 오른쪽 끝까지 이어지는 가로 띠 몇 줄) → gen_terrain.py 가 이어 붙게 다듬음
   boss     큰 보스 한 마리의 스프라이트 (초록 배경, 한 장에 한 자세 또는 몇 자세) — --ref 첫 장 = 화풍 기준, 둘째 장 = 자세 밑그림(3D 덩어리 렌더), 셋째 장 = 확정된 디자인
+  minimap  전투 미니맵 묶음 (위에서 본 작은 손그림 지도 세 장, gen_minimap.py) — --ref 첫 장 = 실제 전장을 찍은 배치 밑그림, 둘째 장 = 화풍 기준
   edit     기준 이미지(--ref 첫 장)를 고쳐 그리기: 화풍·구도·크기 그대로, 지시한 것만 바꿈 (초록 배경). 예: 용사 그림에서 무기만 지우기
 기록: art/build/gen_log.jsonl (프롬프트·기준이미지·소요시간) — 같은 아트를 다시 만들 때 사용
 """
@@ -50,6 +51,10 @@ KINDS = {
              "empty green margin on every side: no wing tip, horn or tail is cropped. If several figures are asked for they are separate "
              "cels of the SAME creature at the same scale with a wide empty green gap between them; they never touch or overlap. "
              "Camera for every cel: the game camera, looking down from above at about 45 degrees. "),
+    "foe": ("GAME MONSTER ANIMATION SHEET on a perfectly flat uniform pure green (#00FF00) background: no shadows on the background, no "
+            "gradient, no floor, no ground shadow, no vignette. Every cel is one complete full-body figure of the SAME creature at the same scale, alone in "
+            "its own cell with a wide empty green gap all round; cels never touch, overlap or get cropped. Camera for every cel: the game camera, "
+            "looking down from above at about 45 degrees. "),
     "tile": ("A TILEABLE GROUND MATERIAL texture for a game terrain, seen from DIRECTLY ABOVE (orthographic top-down, no perspective, "
              "no horizon). One single surface type filling the whole square evenly: same density everywhere, no single feature bigger "
              "than about one tenth of the image, no paths, no lines, no stripes, no directional pattern, no vignette, no frame, even soft "
@@ -71,6 +76,11 @@ KINDS = {
                "width and the same height position along its whole length, so its left end meets its right end when the picture is repeated "
                "sideways. A wide empty green gap separates the strips; they never touch. The long upper and lower sides of each strip are "
                "ragged and natural, not ruler-straight. "),
+    "masonry": ("A sheet of long MASONRY STRIPS for a game on a perfectly flat uniform pure green (#00FF00) background: no shadows on the "
+                "background, no gradient. Every strip is flat and orthographic (no perspective), runs in one straight HORIZONTAL band all the way "
+                "from the LEFT edge of the canvas to the RIGHT edge with the same height along its whole length, and its left end meets its right "
+                "end when the picture is repeated sideways. The long upper and lower sides of each strip are straight, only slightly chipped. A wide "
+                "empty green gap separates the strips; they never touch. "),
     "edit": ("An EDIT of the first attached image on a perfectly flat uniform pure green (#00FF00) background (no shadow on the "
              "background, no gradient, no floor). Keep the same framing, the same camera, the same size and position of the subject, the "
              "same character design, colours, bold outlines and hand-painted rendering, so the result can be laid exactly over the "
@@ -83,6 +93,8 @@ KINDS = {
                  "shorelines. Winding sandy dirt paths link the places. Professional game-illustration polish, readable at phone size. "
                  "It is NOT a photo, NOT a flat top-down tiling texture, NOT a parchment sketch and NOT a game screenshot. No characters, "
                  "no monsters, no UI, no icons, no path markers, no frame, no border: the land and water fill the whole canvas. "),
+    "minimap": ("A sheet of upright MINIMAPS for a premium fantasy tower-defence game, each a tiny hand-painted map of one battlefield seen "
+                "from directly above. Clean crisp shapes, strong contrast between road and land, soft painterly shading. "),
     "map": ("A seamless GROUND TEXTURE for a game map, seen from DIRECTLY ABOVE (orthographic top-down, camera pointing straight "
             "down, no perspective, no horizon, no sky, no tilted view, no cast shadows longer than a few pixels). It is the flat ground "
             "only: it will be laid on a flat plane in a 3D engine, and 3D trees, water and props are placed on top later. "),
@@ -117,12 +129,18 @@ BOSS_STYLE = ("Drawn by the SAME ARTIST as the stone golem and the orc in the st
               "fine realistic rendering, no heavy black shadows, no lava cracks all over. But this is the END BOSS, so its character is "
               "fierce and dangerous like the angry orc: sharp angry eyes, bared fangs, big claws and horns, a powerful stance - not cute, "
               "not a baby, not chubby, no friendly face. A flat 2D cartoon painting: NOT a 3D render, not low-poly, no plastic gloss.")
+FOE_STYLE = BOSS_STYLE.split("But this is the END BOSS")[0] + ("It is an ordinary monster of a storybook adventure for children: a clear funny-fierce "
+             "character, chibi proportions about two and a half heads tall, never gory. A flat 2D cartoon painting: NOT a 3D render, no plastic gloss.")
+REF_FOE = ("The attached image is the ART STYLE reference (monsters of this exact game): match its outline weight, cel shading, level of detail and "
+           "colour richness as if the same artist painted the new creature; do not copy its content. ")
 REF_BOSS = ("The FIRST attached image is the ART STYLE reference (monsters and scenery of this exact game): match its outline weight, "
             "cel shading, level of detail and colour richness as if the same artist painted the new creature; do not copy its content. "
             "If a SECOND image is attached it is a rough 3D BLOCKOUT used only as a POSE AND VIEW GUIDE: keep its pose, viewing angle, "
             "facing direction, limb and wing placement and overall proportions, but repaint everything from scratch as rich 2D art - do "
             "not keep its flat polygons, its grey background or its stiff shapes. If a THIRD image is attached it is the APPROVED "
             "DESIGN of the creature: keep exactly the same creature (colours, horns, face, scales, markings, proportions). ")
+REF_MINIMAP = ("The FIRST attached image is the exact LAYOUT to repaint: the result is laid over it pixel for pixel, so nothing may move. The SECOND "
+               "attached image only shows the painting style of the game's interface and its minimap. ")
 REF_EDIT = ("The first attached image is the SOURCE to edit (any other attached image is only a style reference): match it exactly "
             "except for the requested change. ")
 REF_STYLE = ("The attached image is only a STYLE reference: match its hand-painted rendering, level of detail and scale of "
@@ -212,6 +230,7 @@ def main():
     ap.add_argument("--style", choices=["default", "world", "char"], default="default",
                     help="world = 맵·UI 와 같은 손그림 세계관 화풍 (--ref 로 tools 가 만든 style_ref_world.png 를 준다). "
                          "char = 같은 화풍, --ref 는 그대로 따라 그릴 캐릭터 그림 (용사 동작 시트)")
+    ap.add_argument("--backdrop", choices=["green", "magenta"], default="green", help="배경색. 풀 · 꽃 · 잎이 많은 물건은 magenta (초록 배경은 잎의 초록까지 걷어 낸다)")
     ap.add_argument("--allow-fallback", action="store_true",
                     help="Codex 가 복사에 실패하면 가장 최근 생성 이미지를 대신 쓴다. 병렬 실행 중에는 다른 작업의 그림을 가져올 수 있어 끄는 게 기본")
     a = ap.parse_args()
@@ -225,7 +244,7 @@ def main():
     build = ROOT / "art" / "build"
     (build / "logs").mkdir(parents=True, exist_ok=True)
     rel = os.path.relpath(out, ROOT).replace("\\", "/")
-    ground = a.kind in ("map", "tile", "decals", "strips")
+    ground = a.kind in ("map", "tile", "decals", "strips", "masonry")
     if a.kind == "edit":
         if not refs:
             sys.exit(f"--kind {a.kind} 은 원본 그림을 --ref 로 줘야 한다")
@@ -234,6 +253,10 @@ def main():
         style, ref_text = WORLD_STYLE, ((REF if a.style == "char" else REF_WORLD) if refs else "")
     elif a.kind == "storymap":
         style, ref_text = WORLD_STYLE, (REF_STORYMAP if refs else "")
+    elif a.kind == "minimap":
+        style, ref_text = WORLD_STYLE, (REF_MINIMAP if refs else "")
+    elif a.kind == "foe":
+        style, ref_text = FOE_STYLE, (REF_FOE if refs else "")
     elif a.kind == "boss":
         style, ref_text = BOSS_STYLE, (REF_BOSS if refs else "")
     elif a.kind in ("icons", "ui"):
@@ -244,6 +267,8 @@ def main():
         style = MAP_STYLE if ground else STYLE
         ref_text = (REF_MAP if a.kind == "map" else REF_STYLE) if ground else REF
     brief = f"{KINDS[a.kind]}{style} {SIZES[a.aspect]} {ref_text if refs else ''} {RULES_BOSS if a.kind == 'boss' else RULES} SUBJECT: {a.prompt}"
+    if a.backdrop == "magenta":
+        brief = brief.replace("pure green (#00FF00)", "pure magenta (#FF00FF)").replace("empty green", "empty magenta")
     full = (f"Use your image generation tool to create ONE image and do nothing else: {brief} "
             f"Then copy the generated PNG to {rel} (use a shell copy command).")
     cmd = codex + ["exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", str(ROOT)]

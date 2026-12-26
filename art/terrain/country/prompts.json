@@ -1,0 +1,23 @@
+{
+	"_comment": "3-3 야외(풍차 언덕)의 큰 물건 (tools/art/gen_terrain.py). 바닥 · 소품은 섬 세트(isle)를 같이 쓴다",
+	"style_ref": "art/terrain/isle/raw/concept.png",
+	"key": "magenta",
+	"tiles": {},
+	"atlas": {
+		"country": {
+			"ref": "art/terrain/isle/raw/concept.png",
+			"out": "art/terrain/landmarks/country.png",
+			"aspect": "landscape",
+			"prompt": "Six LARGE landmark objects of the deserted green countryside of the same island village, painted by the same hand as the reference picture: same clean dark warm outline, same rich storybook detail, same camera (seen from the front and from about 40 degrees above, verticals upright), light from the upper left. The place is completely deserted: there is NO creature, NO character and NO face in this picture. No text, no letters, no numbers; every sign board is blank. Paint no ground plane, no lawn carpet, no cast shadow, no glow around them. Exactly six isolated objects in a grid of 3 columns and 2 rows of equal square cells, each fully inside its own cell with a wide empty gap all round, none touching or cropped. 1) a tall white-plastered WINDMILL with a terracotta cap, four big wooden sails with worn cream cloth, a small open door, a gallery of wood; 2) a WATERMILL HOUSE of grey stone with a mossy tiled roof and a large wooden water wheel at its side; 3) a fenced VEGETABLE GARDEN bed seen from above at an angle: low wooden fence, neat rows of cabbages, carrots and pumpkins; 4) a big golden HAYSTACK with a wooden ladder and a pitchfork, beside it a small hay cart; 5) an ORCHARD ARCH: a wooden pergola overgrown with vines and purple grapes, a bench below; 6) four straw BEEHIVES on a wooden stand with a little roof, wild flowers at the foot.",
+			"boxes": true,
+			"holes": [
+				[
+					0.04,
+					0,
+					0.3,
+					0.36
+				]
+			]
+		}
+	}
+}

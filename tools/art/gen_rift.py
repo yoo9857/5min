@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CELL = (256, 384)
 PAD = 4
 # (원화, 가운데 x, 가운데 y, 오려 낼 높이)
-VIEWS = [("ch_pass", 128, 400, 540), ("ch_pass", 905, 510, 450), ("ch_castle", 520, 165, 450), ("ch_forest", 900, 320, 430), ("ch_pass", 140, 790, 420)]
+VIEWS = [("ch_pass", 128, 400, 540), ("ch_pass", 905, 510, 450), ("ch_isle", 520, 165, 450), ("ch_forest", 900, 320, 430), ("ch_pass", 140, 790, 420)]
 
 
 def view(name, cx, cy, h):

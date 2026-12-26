@@ -10,7 +10,8 @@ func test_everyone_appears() -> void:
 	for id: String in GameDB.monsters:
 		known[id] = true
 	for kin: String in GameDB.frost_foes:
-		known[GameDB.FROST.KIN + kin] = true
+		if kin not in GameDB.FROST.COURT:
+			known[GameDB.FROST.KIN + kin] = true
 	var seen := {}
 	for ring: int in range(1, EndlessPlan.FACE_RINGS + 1):
 		for e: Dictionary in EndlessPlan.entries(ring):

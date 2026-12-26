@@ -8,6 +8,8 @@ const SCENES := preload("res://game/battle/stage_scenes.gd")
 const FIELD := preload("res://game/battle/war_field.gd")
 const WIND := preload("res://game/battle/war_wind.gd")
 const MIST := preload("res://game/battle/war_mist.gd")
+const COURT := preload("res://game/battle/court_dress.gd")
+const STONEWORK := preload("res://game/battle/stonework.gd")
 var step := Step.WATER
 var _camp: CAMP
 ## 이야기 전장의 장면 (stories.json 에 적힌 맵만)
@@ -17,6 +19,8 @@ var _scenes: SCENES
 func advance(field: MapView) -> bool:
 	var layout := field._layout
 	match step:
+		Step.WATER when layout.court != null:
+			STONEWORK.new().build(field,layout)
 		Step.WATER:
 			field._add_river()
 			field._add_ponds()
@@ -27,20 +31,22 @@ func advance(field: MapView) -> bool:
 			var set_id := str(layout.terrain.get("set",MapView.DEFAULT_TERRAIN_SET))
 			field._scenery = MapView.SET.scenery(set_id)
 			field._props.read(MapView.SET.props(set_id))
-			if not SCENES.story(layout.map_id).is_empty():
+			if layout.court == null and not SCENES.story(layout.map_id).is_empty():
 				_scenes = SCENES.new()
 				field._props.read(SCENES.props())
 		Step.FOREST:
 			if layout.terrain.has("war"):
 				_camp = CAMP.new()
 				_camp.plant(field,layout)
-			if field._props.has(MapView.FOREST_SET):
+			if layout.court != null:
+				COURT.new().plant(field,layout)
+			elif field._props.has(MapView.FOREST_SET):
 				field._plant_props(MapView.extent_of(layout))
 		Step.DETAILS:
 			if _camp != null:
 				_camp.settle()
 				field._props.light(_camp.fires)
-			if field._props.has(MapView.DETAIL_SET):
+			if field._props.has(MapView.DETAIL_SET) and (layout.court == null or layout.court.isle()):
 				field._plant_details()
 			if _scenes != null:
 				_scenes.plant(field,layout)
@@ -48,7 +54,9 @@ func advance(field: MapView) -> bool:
 		Step.MESHES:
 			field._props.build(field,layout,field._instances,field._scenery.get("alive",[MapView.FOREST_SET,MapView.DETAIL_SET]))
 		Step.SHADOWS:
-			field._shadows.bake(field,layout,field._props.lit if _camp != null else Callable())
+			field._shadows.bake(field,layout,field._props.lit if _camp != null else (func(_p: Vector2) -> Vector3: return COURT.SLANT) if layout.court != null else Callable())
+		Step.MARKS when layout.court != null:
+			COURT.new().raise(field,layout)
 		Step.MARKS:
 			if not layout.terrain.get("landmarks",[]).is_empty():
 				var marks := preload("res://game/battle/stage_landmarks.gd").new()
