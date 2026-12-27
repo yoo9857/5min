@@ -126,7 +126,9 @@ func _on_synced(result: Dictionary) -> void:
 
 
 func _login_button(provider: String, words: String) -> Button:
-	return SignButton.new(provider, words, AGREE_HEIGHT)
+	var captions: Array[String] = []
+	captions.assign(start_logins().map(func(p: String) -> String: return T.t("legal.start." + p)))
+	return SignButton.new(provider, words, AGREE_HEIGHT, captions)
 
 
 ## 시작 화면에 보일 로그인: 서버 모드이고 이 기기에서 창을 띄울 수 있는 것 (test 는 개발용이라 빼고)
