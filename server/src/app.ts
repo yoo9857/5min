@@ -98,9 +98,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	const app = Fastify({ logger, bodyLimit: 64 * 1024, trustProxy: opts.trustProxy ?? false });
 	const limiter = makeLimiter(Number(bal(data, "backend.rate.per_sec", 8)), Number(bal(data, "backend.rate.burst", 40)), now);
 	app.addHook("onRequest", async (req) => {
-		// 로그인한 요청은 사람(토큰)마다, 로그인 전은 IP 마다 — 통신사 공유 IP(CGNAT) 뒤의 여러 사람이 서로를 막지 않게
+		// 로그인한 요청은 사람(토큰)마다, 로그인 전은 IP 마다 — 통신사 공유 IP(CGNAT) 뒤의 여러 사람이 서로를 막지 않게.
+		// 로그인 · 운영자 길은 토큰이 있어도 IP 로 센다 (아무 토큰이나 붙여 제한을 피하지 못하게). 없는 토큰은 auth() 가 IP 로 센다
 		const auth = req.headers.authorization ?? "";
-		if (!limiter(auth.startsWith("Bearer ") ? `t:${sha256(auth).slice(0, 24)}` : `ip:${req.ip}`)) throw new ApiError(429, "rate_limited");
+		const known = auth.startsWith("Bearer ") && !/^\/v1\/(auth|admin)\//.test(req.url);
+		if (!limiter(known ? `t:${sha256(auth).slice(0, 24)}` : `ip:${req.ip}`)) throw new ApiError(429, "rate_limited");
 	});
 	const gate = await registerGate(app, { db, now, adminKey: opts.adminKey ?? "", sameSecret });
 
@@ -119,7 +121,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			"SELECT player_id FROM sessions WHERE token_hash = $1 AND expires_at > $2",
 			[sha256(token), now()],
 		);
-		if (rows.length === 0) throw new ApiError(401, "unauthorized");
+		if (rows.length === 0) {
+			if (!limiter(`ip:${req.ip}`)) throw new ApiError(429, "rate_limited");
+			throw new ApiError(401, "unauthorized");
+		}
 		await markActive(rows[0].player_id, req);
 		return { playerId: rows[0].player_id };
 	}
@@ -161,18 +166,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 					[who.playerId, requestId],
 				);
 				if (prior.rows[0]?.op !== op || prior.rows[0].response === null) throw new ApiError(409, "request_reused");
-				// 판 영수증은 그대로, 지갑과 오늘 수령 상태는 재시도 시점 기준으로 돌려준다.
-				if (raid) {
-					await lockPlayer(q, who.playerId);
-					return { ...prior.rows[0].response, state: await loadState(q, who.playerId, serverDay(data, now()), now()), replayed: true };
-				}
-				return { ...prior.rows[0].response, replayed: true };
+				// 그 요청의 결과는 그대로, 지갑과 오늘 수령 상태는 다시 물은 때의 것으로 (옛 상태가 그 뒤의 일을 덮지 않게)
+				await lockPlayer(q, who.playerId);
+				return { ...prior.rows[0].response, state: await loadState(q, who.playerId, serverDay(data, now()), now()), replayed: true };
 			}
 			await lockPlayer(q, who.playerId);
 			const result = await run(q, who, b);
-			const response = { ...result, state: await loadState(q, who.playerId, serverDay(data, now()), now()) };
-			await q.query("UPDATE requests SET response = $3 WHERE player_id = $1 AND request_id = $2", [who.playerId, requestId, JSON.stringify(response)]);
-			return response;
+			// 상태는 적어 두지 않는다: 요청마다 몇 KB 라 디스크를 채우고, 다시 물으면 어차피 새로 읽는다
+			await q.query("UPDATE requests SET response = $3 WHERE player_id = $1 AND request_id = $2", [who.playerId, requestId, JSON.stringify(result)]);
+			return { ...result, state: await loadState(q, who.playerId, serverDay(data, now()), now()) };
 		});
 		return reply.send(out);
 	}
@@ -273,14 +275,13 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				[who.playerId],
 			)
 		).rows;
-		const count = Number((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM invites WHERE inviter_id = $1", [who.playerId])).rows[0].n);
 		const mine = (await db.query("SELECT 1 FROM invites WHERE invitee_id = $1", [who.playerId])).rows.length > 0;
-		const created = (await db.query<{ created_at: Date }>("SELECT created_at FROM players WHERE id = $1", [who.playerId])).rows[0].created_at;
+		const { created_at: created, invited } = (await db.query<{ created_at: Date; invited: number }>("SELECT created_at, invited FROM players WHERE id = $1", [who.playerId])).rows[0];
 		const until = new Date(new Date(created).getTime() + Number(bal(data, "invite.redeem_days", 30)) * 86400_000);
 		const sent = new Set((await db.query<{ friends: number }>("SELECT friends FROM invite_milestones WHERE player_id = $1", [who.playerId])).rows.map((r) => r.friends));
 		return {
 			code,
-			friends: count,
+			friends: invited,
 			list: friends.map((f) => ({ nickname: f.nickname, joined: new Date(f.created_at).toISOString() })),
 			redeemed: mine,
 			can_redeem: !mine && now().getTime() < until.getTime(),
@@ -314,7 +315,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				body: { key: "mail.invitee.body", args: [inviter.nickname] },
 				...rewardOf(bal<Row>(data, "invite.invitee", {})),
 			}, now());
-			const count = Number((await q.query<{ n: number }>("SELECT count(*)::int AS n FROM invites WHERE inviter_id = $1", [inviter.id])).rows[0].n);
+			const count = (await q.query<{ invited: number }>("UPDATE players SET invited = invited + 1 WHERE id = $1 RETURNING invited", [inviter.id])).rows[0].invited;
 			if (count <= Number(bal(data, "invite.max_friends", 50))) {
 				await sendMail(q, data, inviter.id, {
 					kind: "invite",
@@ -379,6 +380,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			const row = await gachaRow(q, who.playerId, pool);
 			const free = count === 1 && Boolean(bal(data, "gacha.free_daily", false)) && row.free_day !== day;
 			const ticket = !free && row.tickets >= count;
+			// 화면이 「무료」 · 「뽑기권」 이라고 보였는데 이미 썼으면 재화로 바꿔 받지 않는다 (더 싸게 되는 것은 괜찮다)
+			const ways = ["free", "ticket", "pay"];
+			if (b.expect !== undefined && ways.indexOf(free ? "free" : ticket ? "ticket" : "pay") > ways.indexOf(String(b.expect))) throw new ApiError(409, "changed");
 			if (ticket) {
 				row.tickets -= count;
 			} else if (!free) {
@@ -547,7 +551,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			const tooMany =
 				kills > Math.max(1, survived) * Number(caps.kills_per_sec ?? 10) * capMul || gold > Math.max(1, survived) * Number(caps.gold_per_sec ?? 60) * capMul;
 			if (realSec < needSec || tooMany || (victory && (endlessRun || survived < duration - 1))) throw new ApiError(422, "implausible");
-			await q.query("UPDATE battles SET reported_at = $2 WHERE id = $1", [battleId, now()]);
+			// 한 사람이 두 판을 함께 할 수는 없다: 여러 판을 미리 시작해 두고 한꺼번에 보고하는 것을 막는다
+			const span = Math.max(needSec, survived / speed / 2);
+			const overlap = await q.query(
+				`SELECT 1 FROM battles WHERE player_id = $1 AND id <> $2 AND reported_at IS NOT NULL AND span_sec > 0
+				 AND started_at < $3::timestamptz + $4::float8 * interval '1 second' AND started_at + span_sec * interval '1 second' > $3::timestamptz LIMIT 1`,
+				[who.playerId, battleId, battle.started_at, span],
+			);
+			if (overlap.rows.length > 0) throw new ApiError(422, "implausible");
+			await q.query("UPDATE battles SET reported_at = $2, span_sec = $3 WHERE id = $1", [battleId, now(), span]);
 			const stageId = battle.stage_id;
 			const out: Row = { stars: 0, first_clear: false, reward: 0, next: "" };
 			if (victory && stageId !== "") {

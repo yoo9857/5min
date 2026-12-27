@@ -11,7 +11,7 @@ import { ApiError } from "./errors.ts";
 import { bal, itemExists, rewardOf, shopItems, shopTickets, type GameData, type Reward, type Row } from "./gamedata.ts";
 import { sendMail } from "./mail.ts";
 import * as gacha from "./rules/gacha.ts";
-import { body, num, randomCode, text } from "./util.ts";
+import { body, makeBuckets, num, randomCode, text } from "./util.ts";
 
 type Mutate = (req: FastifyRequest, reply: FastifyReply, op: string, run: (q: Queryable, who: { playerId: string }, b: Row) => Promise<Row>) => Promise<FastifyReply>;
 
@@ -51,22 +51,9 @@ const maxLength = (data: GameData) => Number(bal(data, "coupon.max_length", 24))
 
 /** 틀린 코드를 너무 많이 넣는 계정 (코드 맞히기): 통에 fail_burst 개, fail_refill_sec 마다 하나씩 다시 찬다. 맞는 코드 · 이미 쓴 코드는 세지 않는다 */
 function makeFailGate(data: GameData, now: () => Date): { open(key: string): boolean; fail(key: string): void } {
-	const burst = Number(bal(data, "coupon.fail_burst", 10));
 	const refill = Math.max(1, Number(bal(data, "coupon.fail_refill_sec", 60)));
-	const buckets = new Map<string, { tokens: number; at: number }>();
-	const fill = (key: string) => {
-		const t = now().getTime() / 1000;
-		const b = buckets.get(key) ?? { tokens: burst, at: t };
-		b.tokens = Math.min(burst, b.tokens + (t - b.at) / refill);
-		b.at = t;
-		if (buckets.size > 50_000) buckets.clear();
-		buckets.set(key, b);
-		return b;
-	};
-	return {
-		open: (key) => fill(key).tokens >= 1,
-		fail: (key) => { fill(key).tokens -= 1; },
-	};
+	const wrong = makeBuckets(1 / refill, Number(bal(data, "coupon.fail_burst", 10)), now);
+	return { open: (key) => wrong.left(key) >= 1, fail: (key) => { wrong.take(key); } };
 }
 
 export function registerCoupon(app: FastifyInstance, ctx: CouponContext): void {

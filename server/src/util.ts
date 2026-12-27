@@ -37,18 +37,46 @@ export function num(b: Row, key: string, min: number, max: number): number {
 	return v;
 }
 
-/** 열쇠마다 토큰 통: 초당 perSec 개씩 차고 최대 burst 개. 비면 거절 (서버 한 대 기준 — 여러 대면 프록시에서 막는다) */
-export function makeLimiter(perSec: number, burst: number, now: () => Date): (key: string) => boolean {
+export interface Buckets {
+	/** 이 열쇠의 통에 남은 것 (시간만큼 채운 뒤) */
+	left(key: string): number;
+	/** 하나 꺼낸다. 비었으면 꺼내지 않고 false */
+	take(key: string): boolean;
+	readonly size: number;
+}
+
+/** 열쇠마다 토큰 통: 초당 perSec 개씩 차고 최대 burst 개 (서버 한 대 기준 — 여러 대면 프록시에서 막는다).
+ *  통이 most 개를 넘으면 다시 가득 찬 것(= 없는 것과 같다)부터 버리고, 그래도 많으면 오래 조용한 것부터 버린다.
+ *  한꺼번에 비우면 주소를 많이 바꿔 가며 두드리는 것만으로 모두의 제한이 풀린다 */
+export function makeBuckets(perSec: number, burst: number, now: () => Date, most = 50_000): Buckets {
 	const buckets = new Map<string, { tokens: number; at: number }>();
-	return (key) => {
-		const t = now().getTime() / 1000;
-		const b = buckets.get(key) ?? { tokens: burst, at: t };
-		b.tokens = Math.min(burst, b.tokens + (t - b.at) * perSec);
-		b.at = t;
-		if (buckets.size > 50_000) buckets.clear();
-		buckets.set(key, b);
-		if (b.tokens < 1) return false;
-		b.tokens -= 1;
-		return true;
+	const seconds = () => now().getTime() / 1000;
+	const tokens = (b: { tokens: number; at: number }, t: number) => Math.min(burst, b.tokens + Math.max(0, t - b.at) * perSec);
+	const tidy = (t: number) => {
+		for (const [key, b] of buckets) if (tokens(b, t) >= burst) buckets.delete(key);
+		// Map 은 넣은 순서를 지킨다. 쓸 때마다 다시 넣으므로 앞에 있는 것이 가장 오래 조용한 것이다
+		for (const key of buckets.keys()) {
+			if (buckets.size <= most * 0.8) break;
+			buckets.delete(key);
+		}
+	};
+	const left = (key: string) => {
+		const b = buckets.get(key);
+		return b === undefined ? burst : tokens(b, seconds());
+	};
+	return {
+		left,
+		take(key) {
+			const had = left(key);
+			const ok = had >= 1;
+			// 막혔을 때도 다시 넣는다: 계속 두드리는 사람이 '오래 조용한 것' 이 되어 풀려나지 않게
+			buckets.delete(key);
+			buckets.set(key, { tokens: ok ? had - 1 : had, at: seconds() });
+			if (buckets.size > most) tidy(seconds());
+			return ok;
+		},
+		get size() { return buckets.size; },
 	};
 }
+
+export const makeLimiter = (perSec: number, burst: number, now: () => Date): ((key: string) => boolean) => makeBuckets(perSec, burst, now).take;

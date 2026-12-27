@@ -40,7 +40,11 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 - **기다림**: 요청은 콜백(`done(result)`)으로 끝난다. 화면은 기다리는 동안 단추를 잠그고(뽑기 · 구매 · 강화 · 상자), `busy_hint_sec` 넘게 걸리면 로비에 "연결 중" 한 줄. local 은 바로 끝나지만 `backend.local_delay_sec` 로 일부러 늦춰 볼 수 있다.
 - **result** = `{ ok, error, ... }`. 화면이 아는 오류: `short`(모자람) · `sold_out` · `store_soon` · `offline` · 강화의 `coins` · `dupes` · `max` · `locked`. 그 밖은 `NetText.error()` 가 한 줄로.
 - **로그인 · 맞추기**: 로비가 열릴 때 `Backend.sync()` (게스트 로그인 + 서버 상태 받기), 앱이 다시 앞으로 오면 `resync_sec` 에 한 번까지 다시. 기기 id · 토큰은 `user://backend_session.json`. 토큰이 만료(401)면 한 번 다시 로그인.
-- **못 보낸 전투 결과**: 끊긴 채 판이 끝나면 결과(request_id 포함)를 세션 파일에 남겨 두고, 다음 `sync` 때 같은 request_id 로 다시 보낸다 — 번 코인을 잃지 않고, 두 번 들어가지도 않는다.
+- **전투 결과**: 보내기 **전에** 결과(request_id 포함)를 세션 파일에 적고, 서버가 답하면 지운다. 끊기거나 결과 화면에서 앱이 꺼져도 다음 `sync` 때 같은 request_id 로 다시 보낸다 — 번 코인을 잃지 않고, 두 번 들어가지도 않는다.
+- **전투 시작을 못 알림**: 서버가 봐주는 시간(`time_ratio` · `time_slack_sec` 에서 셈한 약 20초) 동안 되풀이해 알리고, 그래도 안 되면 그 자리에서 "이번 판은 기록과 보상이 남지 않아요" 를 보인다 (`Events.battle_unrecorded`).
+- **끊긴 뒤 똑같이 다시 누름**: 뽑기 · 강화 · 구매 · 쿠폰 모두 결과를 모르고 끝난 요청의 request_id 를 기억해 같은 id 로 보낸다 (`_unsure`) — 값이 두 번 나가지 않는다.
+- **시계**: 상태의 `now` 로 기기 시계의 어긋남을 바로잡아(`ServerClock`) 「오늘」 · 우편 기한 · 이번 주를 정한다.
+- **장착**: 서버에 있는 장착을 세션 파일에도 적어, 바꾸자마자 앱을 꺼도 다음에 켤 때 옛 장착으로 되돌아가지 않는다.
 - **서버 모드에서 바뀌는 설정 창**: '이야기 진행 초기화'는 숨기고(폰만 지워도 서버가 다시 덮는다) '계정 삭제'를 보인다. 닉네임 칸은 두 모드 모두.
 - **다시 보내기**: 끊김 · 5xx 면 `retry_sec` 뒤 `retries` 번 더, **같은 request_id** 로 (서버가 두 번 실행하지 않는다). 끝내 안 되면 `offline`.
 - **서버 상태 받기**: 응답의 `state` → `Profile.apply_server_state()` (JSON 숫자 → 정수, 서버의 "오늘" → `Gacha.server_day`).
@@ -48,7 +52,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 
 ## 4. API (`/v1`, JSON)
 
-바꾸는 요청(★)은 모두 `request_id`(8~64자 영문 · 숫자 · `-_`)를 받고, 응답에 새 `state` 를 담는다. 같은 request_id 를 다시 보내면 처음 응답 그대로 + `"replayed": true`.
+바꾸는 요청(★)은 모두 `request_id`(8~64자 영문 · 숫자 · `-_`)를 받고, 응답에 새 `state` 를 담는다. 같은 request_id 를 다시 보내면 처음 결과 + 지금의 `state` + `"replayed": true` (`requests` 에는 상태를 빼고 결과만 적는다 — 요청마다 몇 KB 라 디스크를 채웠다).
 
 | 요청 | 보내는 것 | 받는 것 |
 |---|---|---|
@@ -59,7 +63,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `GET /admin/live` · `POST /admin/notices` · `POST /admin/notices/update` | (x-admin-key) | 공지 목록 · 올리기 · 내리기, 들어온 앱 버전, 서버 커밋 · 표 지문 |
 | `POST /auth/device` | `{ device_id, country? }` | `{ token, player_id, created, state }` |
 | `GET /state` | — | `{ state }` |
-| ★ `POST /gacha/pull` | `{ pool, count }` (1 또는 ten_count) | `{ items: [{ item, rarity, pickup, new, count }], free, ticket }` |
+| ★ `POST /gacha/pull` | `{ pool, count, expect? }` (1 또는 ten_count. expect = 화면에 보인 값 `free` · `ticket` · `pay`, 더 비싸게 치러야 하면 409 `changed`) | `{ items: [{ item, rarity, pickup, new, count }], free, ticket }` |
 | ★ `POST /shop/buy` | `{ item_id, store, receipt? }` (store = test · google · apple) | `{ item_id }` |
 | ★ `POST /enhance` | `{ pool, item }` | `{ level }` |
 | `POST /battle/start` | `{ stage_id, mode? }` (mode = `endless` 면 무한 모드: 1-10 을 깨야, `locked`) | `{ battle_id }` |
@@ -197,17 +201,17 @@ Apple 은 아직: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (non
 | 위험 | 막는 것 |
 |---|---|
 | 세이브 파일을 고쳐 보석을 늘림 | 지갑은 서버에만. 게임의 값은 서버가 준 것을 적어 둔 사본 |
-| 네트워크가 끊겨 같은 요청이 두 번 | `requests(player_id, request_id)` — 두 번째는 저장해 둔 처음 응답 |
+| 네트워크가 끊겨 같은 요청이 두 번 | `requests(player_id, request_id)` — 두 번째는 저장해 둔 처음 결과와 지금 상태 |
 | 같은 사람의 요청 두 개가 동시에 | 트랜잭션 안에서 `players` 줄을 잠근다 (`SELECT … FOR UPDATE`) |
 | 지갑이 음수 | `UPDATE … WHERE coins + Δ >= 0` + DB `CHECK (coins >= 0)` |
 | 같은 영수증으로 두 번 지급 | `purchases UNIQUE(store, store_tx)` |
 | 돈의 흐름을 모름 (문의 · 환불) | `ledger` 에 지갑 변화마다 한 줄 (이유 · 근거) |
 | 뽑기 결과 예측 | 서버 암호학적 난수 (`crypto.randomBytes`) |
-| 전투 결과 조작 | `battle/start` 시각을 서버가 적어 두고, 보고가 `survived ÷ 배속 × time_ratio − time_slack` 초보다 빠르면 거절. 초당 처치 · 골드 상한 (`backend.battle`) |
+| 전투 결과 조작 | `battle/start` 시각을 서버가 적어 두고, 보고가 `survived ÷ 배속 × time_ratio − time_slack` 초보다 빠르면 거절. 초당 처치 · 골드 상한 (`backend.battle`). 한 사람의 판들은 걸린 시간(`battles.span_sec`)이 겹칠 수 없다 → 여러 판을 미리 시작해 두고 한꺼번에 보고하면 한 판만 받는다 |
 | 토큰 탈취 | DB 에는 sha256 만, 만료 `session_days` |
-| 요청 폭주 | 토큰 통 (`backend.rate`): 로그인한 요청은 **사람(토큰)마다**, 로그인 전은 IP 마다 — 통신사 공유 IP 뒤의 여러 사람이 서로를 막지 않게. 서버를 여러 대로 늘리면 프록시에서 |
+| 요청 폭주 | 토큰 통 (`backend.rate`): 로그인한 요청은 **사람(토큰)마다**, 로그인 전은 IP 마다 — 통신사 공유 IP 뒤의 여러 사람이 서로를 막지 않게. 로그인 · 운영자 길과 없는 토큰은 늘 IP 로 센다 (아무 토큰이나 붙여 피하지 못하게). 서버를 여러 대로 늘리면 프록시에서 |
 | 앞 스테이지를 건너뛰어 첫 클리어 보상 | 서버가 스테이지 열림을 확인 (`locked`). 개발 서버만 `DEV_UNLOCK=1` 로 풀기 (게임의 개발자 모드와 짝) |
-| 초대 보상 되풀이 (계정을 지웠다 다시 만들기) | 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지 |
+| 초대 보상 되풀이 (계정을 지웠다 다시 만들기) | 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지이고, 이 수(`players.invited`)는 친구가 계정을 지워도 줄지 않는다 |
 | 운영자 API 남용 | `ADMIN_KEY` 헤더가 맞아야, 열쇠가 없으면 API 자체가 없다. 운영자 우편 글은 언어마다 200자까지 |
 | 쿠폰 되풀이 · 맞히기 | 계정마다 한 번 (`coupon_redemptions` 기본 키), 수량은 쿠폰 줄을 잠그고 센다, 없는 코드를 몰아 넣으면 `too_many_tries` (`coupon.fail_*`). 게스트를 새로 만들어 공개 쿠폰을 또 받을 수는 있다 — 그 계정에만 들어가고 합치기는 쿠폰마다 한 번으로 줄인다 |
 | 표가 끝없이 커짐 | 한 시간마다 정리: 30일 지난 요청 기록 · 만료 세션 · 로그인 일회용 값 · 합치기 대기표 · 7일 넘게 보고 없는 전투 (`cleanup`) |

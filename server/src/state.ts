@@ -29,6 +29,8 @@ export interface PlayerState {
 	/** 이 계정이 동의한 가장 새 약관 버전 ("" = 기록 없음) */
 	terms: string;
 	day: string;
+	/** 이 상태를 읽은 서버 시각 (ISO): 게임이 기기 시계의 어긋남을 바로잡는다 */
+	now: string;
 	mail_unclaimed: number;
 	endless: { best_sec: number; best_ring: number; plays: number };
 	raid: { first_won: boolean; daily_day: string; clears: Record<string, number>; records: Record<string, { best_ms: number; best_ratio: number; plays: number; wins: number; kills: number }> };
@@ -123,6 +125,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 		loadout: {},
 		terms: "",
 		day,
+		now: now.toISOString(),
 		mail_unclaimed: 0,
 		endless: { best_sec: 0, best_ring: 0, plays: 0 },
 		raid: { first_won: false, daily_day: "", clears: {}, records: {} },

@@ -28,22 +28,35 @@ async function openPg(url: string): Promise<Db> {
 	pool.on("error", (err) => console.error("[db] 유휴 연결 오류", err.message));
 	return {
 		query: (sql, params) => pool.query(sql, params as unknown[]) as never,
-		async tx(fn) {
-			const client = await pool.connect();
-			try {
-				await client.query("BEGIN");
-				const out = await fn({ query: (sql, params) => client.query(sql, params as unknown[]) as never });
-				await client.query("COMMIT");
-				return out;
-			} catch (err) {
-				await client.query("ROLLBACK");
-				throw err;
-			} finally {
-				client.release();
-			}
-		},
+		tx: async (fn) => runTx(await pool.connect(), fn),
 		close: () => pool.end(),
 	};
+}
+
+/** 풀에서 빌린 연결 하나 (release(true) = 풀에 돌려주지 않고 버린다) */
+export interface Client {
+	query(sql: string, params?: unknown[]): Promise<unknown>;
+	release(broken?: boolean): void;
+}
+
+/** 트랜잭션 하나. 되돌리기마저 실패하면(연결이 끊김 · 시간 제한) 처음 오류를 그대로 던지고, 반쯤 열린 연결은 버린다 —
+ *  풀에 돌려주면 다음 손님의 요청이 앞사람의 트랜잭션 안에서 돈다 */
+export async function runTx<T>(client: Client, fn: (q: Queryable) => Promise<T>): Promise<T> {
+	let broken = false;
+	try {
+		await client.query("BEGIN");
+		const out = await fn({ query: (sql, params) => client.query(sql, params) as never });
+		await client.query("COMMIT");
+		return out;
+	} catch (err) {
+		await client.query("ROLLBACK").catch((lost: unknown) => {
+			broken = true;
+			console.error("[db] 되돌리기 실패, 연결을 버린다", lost instanceof Error ? lost.message : lost);
+		});
+		throw err;
+	} finally {
+		client.release(broken);
+	}
 }
 
 async function openPglite(dir: string): Promise<Db> {

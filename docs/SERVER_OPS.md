@@ -34,8 +34,10 @@
 
 **API**
 - 요청 수 제한: 토큰(또는 IP)마다 초당 8 · 순간 40 (`balance.json backend.rate`). 요청 크기 64KB.
+  제한 통(`util.ts` `makeBuckets`)은 5만 개까지만 두고, 넘치면 다 찬 통과 오래 쉰 통부터 버린다 — 전부 비우면 주소를 바꿔 가며 두드려 남의 제한까지 풀 수 있다.
 - 같은 사람의 동시 요청: 트랜잭션 + `SELECT … FOR UPDATE`, 결제 · 보상은 request_id 로 중복 지급 막기 (SERVER.md).
 - DB 연결 시간 제한 (`server/src/db.ts`): 쿼리 10초 · 트랜잭션 중 멈춤 30초 · 연결 대기 5초. 하나가 막혀도 전체가 멈추지 않게.
+  되돌리기(ROLLBACK)마저 실패한 연결은 풀에 돌려주지 않고 버린다 (`runTx`) — 다음 손님이 앞사람의 트랜잭션 안에서 돌지 않게.
 
 **DB**
 - 2GB 서버용 설정 (compose `command`): shared_buffers 256MB · effective_cache_size 768MB · work_mem 4MB · max_connections 40.
