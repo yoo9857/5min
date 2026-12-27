@@ -48,9 +48,15 @@ func test_pause_and_hud() -> void:
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	add_child(toggle)
-	for event: InputEvent in [click, finger]:
+	var lift: InputEventMouseButton = click.duplicate()
+	lift.pressed = false
+	for event: InputEvent in [click, finger, lift]:
 		toggle._gui_input(event)
-	check(toggle.on == (not vib_before), "설정 스위치: 폰에서 한 번 누르면(터치 + 마우스) 한 번만 뒤집힌다")
+	check(toggle.on == (not vib_before), "설정 스위치: 폰에서 한 번 누르고 떼면(터치 + 마우스) 한 번만 뒤집힌다")
+	toggle._gui_input(click)
+	toggle.notification(Control.NOTIFICATION_SCROLL_BEGIN)
+	toggle._gui_input(lift)
+	check(toggle.on == (not vib_before), "설정 스위치: 스위치 위에서 목록을 밀면 뒤집히지 않는다")
 	toggle.set_on(vib_before)
 	toggle.free()
 	battle.resume()

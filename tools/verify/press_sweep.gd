@@ -1,4 +1,5 @@
 ## 모든 화면의 보이는 단추를 진짜 마우스로 짚어 본다: 크기가 0 이거나 · 화면 밖이거나 · 다른 것에 덮였거나 · 눌러도 이어진 일이 없는 단추를 찾는다.
+## 밀어서 넘기는 목록은 그 안의 무엇이 손가락을 가로채는지도 본다 (2026-12-27: 용사 · 무기 도감은 카드 위에서 밀면 꼼짝하지 않았다)
 ## 단추의 pressed 를 대신 부르는 시험은 이것을 모른다 (2026-12-26: 가이드북 [펼쳐 보기] 는 높이가 0 으로 밀려나 있었고, 가이드북의 X 는 아무 데도 이어져 있지 않았다)
 ##   godot --headless --path . res://tools/verify/press_sweep.tscn [-- wide] [steam] [lang=ko] [이름 …]      종료 코드 = 어긋난 단추 수
 extends Node
@@ -164,6 +165,7 @@ func _battle() -> void:
 
 ## covered = 창이 떠 있다: 창 뒤에 덮인 단추는 덮이는 것이 맞으므로 세지 않는다
 func _sweep(where: String, root: Node, covered := false) -> void:
+	_drags(where, root)
 	for node: Node in root.find_children("*", "BaseButton", true, false):
 		if not is_instance_valid(node):
 			continue
@@ -284,3 +286,17 @@ func _tell(where: String, b: BaseButton, what: String) -> void:
 		holder = holder.get_parent()
 	var line := "%s: %s [%s] %s" % [where, _name(b), (holder.get_script() as Script).resource_path.get_file() if holder != null else "", what]
 	_bad[line] = int(_bad.get(line, 0)) + 1
+
+
+## 넘칠 만큼 긴 목록 안에서 손가락을 가로채는 칸 (제가 끌리는 것 · 글을 고치는 칸은 뺀다)
+func _drags(where: String, root: Node) -> void:
+	for node: Node in root.find_children("*", "ScrollContainer", true, false):
+		var area := node as ScrollContainer
+		var bar := area.get_v_scroll_bar()
+		if not area.is_visible_in_tree() or area.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED or bar.max_value <= bar.page + 8.0:
+			continue
+		for inner: Node in area.find_children("*", "Control", true, false):
+			var c := inner as Control
+			if c.mouse_filter != Control.MOUSE_FILTER_STOP or not c.is_visible_in_tree() or c.size.y < SMALL or c is Range or c is LineEdit or c is TextEdit:
+				continue
+			_bad["%s: 밀리지 않는 칸 %s (%s)" % [where, c.get_class(), str(c.get_script().resource_path).get_file() if c.get_script() != null else str(area.get_path_to(c)).get_slice("/", 0)]] = "목록 안에서 손가락을 가로챈다"

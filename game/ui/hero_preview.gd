@@ -61,7 +61,7 @@ var aura_view := -1
 var aura: AuraLight2D
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	_stage = Node2D.new()
 	add_child(_stage)
 	_body = AnimatedSprite2D.new()

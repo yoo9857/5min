@@ -105,6 +105,7 @@ func _ready() -> void:
 	_look = GameDB.bal("story.map", {})
 	_ground = Control.new()
 	_ground.show_behind_parent = true
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	_ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ground.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ground.draw.connect(_draw_ground)

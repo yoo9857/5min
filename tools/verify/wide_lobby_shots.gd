@@ -1,4 +1,5 @@
 ## 가로 화면의 로비 탭을 여러 화면비로 찍는다 (한 번에 1분 안쪽). 사용: -- <폴더> [언어] [너비x높이 ...] [hero] [shop] [weapon] [tower] [battle]
+## iphone = 아이폰 16 의 노치 · 홈 막대 여백을 흉내 낸다, turned = 세로로 연 로비를 가로로 돌려서 찍는다
 ## 탭을 적지 않으면 캐릭터 · 상점만
 extends Node
 
@@ -26,6 +27,8 @@ func _run() -> void:
 		if not args[i].contains("x"):
 			continue
 		sizes.append(args[i])
+	if "iphone" in args:
+		SafeArea.pretend = { "short": 393.0, "top": 59.0, "bottom": 34.0, "side": 59.0, "wide_bottom": 21.0 }
 	if sizes.is_empty():
 		sizes = SIZES.duplicate()
 	_dir = "res://evidence/wide_lobby/%s/" % folder
@@ -62,7 +65,12 @@ func _lobby(lang: String, prefix: String) -> void:
 	Profile.set_enhance_level("character", "berserker", 4)
 	var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
 	lobby.enter({ "tab": "character" })
+	var shape := _screen.size
+	if "turned" in OS.get_cmdline_user_args():
+		_screen.size = Vector2i(720, 1560)
 	_screen.add_child(lobby)
+	await get_tree().process_frame
+	_screen.size = shape
 	lobby._attendance.hide()
 	lobby.consent.hide()
 	var picked := Array(OS.get_cmdline_user_args()).filter(func(arg: String) -> bool: return arg in ["hero", "shop", "weapon", "tower", "battle"])

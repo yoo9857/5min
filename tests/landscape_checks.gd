@@ -32,7 +32,9 @@ func _nav(check: Callable, root: Node) -> void:
 	var nav := NavBar.new()
 	nav.setup(TABS, SafeArea.margins(view), func(_id: String) -> void: pass)
 	host.add_child(nav)
-	nav.place(page, top_row, 92.0)
+	var backing := Control.new()
+	host.add_child(backing)
+	nav.place(page, top_row, backing, 92.0)
 	nav.select("battle", false)
 	await root.get_tree().process_frame
 	var cells: Array = nav.cells.values().map(func(n: Dictionary) -> Button: return n["cell"])
@@ -50,7 +52,24 @@ func _nav(check: Callable, root: Node) -> void:
 	check.call(nav.size.y == NavBar.BAR_HEIGHT and last.position.x > first.position.x and page.offset_left == 0.0
 			and page.offset_bottom == -NavBar.BAR_HEIGHT and labels == 1,
 			"가로 화면: 세로로 돌리면 아래 막대 · 페이지는 막대 위 · 이름은 고른 칸만")
+	SafeArea.pretend = { "short": 393.0, "top": 59.0, "bottom": 34.0, "side": 59.0, "wide_bottom": 21.0 }
+	await _shape(view, host, Vector2i(720, 1560))
+	var notch := page.offset_top
+	await _shape(view, host, Vector2i(2776, 1280))
+	check.call(notch > 190.0 and page.offset_top == 92.0 and top_row.offset_top == NavBar.TOP_ROW_DOWN and backing.offset_bottom == 92.0 and nav.offset_top == 92.0,
+			"가로 화면: 노치 폰을 세로에서 돌리면 위의 노치 여백이 사라진다 (%.0f → %.0f)" % [notch, page.offset_top])
+	check.call(-page.offset_bottom < 25.0 and page.offset_left - NavBar.BAR_HEIGHT > 145.0, "가로 화면: 아래에 빈 띠를 남기지 않고 (%.0f) 옆의 노치는 비킨다" % -page.offset_bottom)
+	await _shape(view, host, Vector2i(720, 1560))
+	check.call(is_equal_approx(page.offset_top, notch), "가로 화면: 다시 세로로 돌리면 노치 여백도 돌아온다")
+	SafeArea.pretend = {}
 	view.queue_free()
+
+
+func _shape(view: SubViewport, host: Control, shape: Vector2i) -> void:
+	view.size = shape
+	host.size = Vector2(shape)
+	for i: int in 3:
+		await view.get_tree().process_frame
 
 
 ## 10회 뽑기 카드: 가로 화면에서도 세로 화면과 같은 비율 (폭으로만 재면 카드가 넓어져 겹치고 잘렸다)

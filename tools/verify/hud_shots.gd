@@ -1,5 +1,5 @@
 ## 전투 HUD 실행 검증: 실제 전투 화면에서 HUD 상태마다 한 장씩 찍는다. 사람은 코드 대신 이 사진을 본다. 화면이 필요하므로 --headless 없이:
-##   godot --path . res://tools/verify/hud_shots.tscn
+##   godot --path . res://tools/verify/hud_shots.tscn [-- iphone]     iphone = 아이폰 16 의 노치 여백을 흉내 (가로는 --resolution 1388x640)
 ## 결과: evidence/hud_<날짜_시각>/ (전투 · 건설 · 미니맵 · 관문 경고 · 모달 · 설계도 PNG와 summary.json)
 ## 사진마다 <이름>.tree.json (HUD 노드 구조 기록, ui_tree.gd) — HUD 코드를 고친 전후를 python tools/verify/ui_tree_diff.py 로 비교한다.
 extends Node
@@ -22,6 +22,8 @@ func _ready() -> void:
 	for lang: String in OS.get_cmdline_user_args():
 		if lang in GameDB.locales():
 			Profile.set_setting("language", lang)
+	if "iphone" in OS.get_cmdline_user_args():
+		SafeArea.pretend = { "short": 393.0, "top": 59.0, "bottom": 34.0, "side": 59.0, "wide_bottom": 21.0 }
 	var battle := (load(Routes.BATTLE) as PackedScene).instantiate() as Battle
 	battle.enter({ "class_id": "swordsman" })
 	add_child(battle)

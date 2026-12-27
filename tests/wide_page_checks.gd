@@ -150,6 +150,28 @@ func _click(at: Vector2) -> void:
 		_view.push_input(tap, true)
 
 
+## 손가락으로 누른 채 민다 (폰에서는 터치가 마우스로도 들어온다)
+func _swipe(from: Vector2, by: Vector2) -> void:
+	const STEPS := 6
+	for i: int in STEPS + 2:
+		var at := from + by * clampf(float(i) / STEPS, 0.0, 1.0)
+		if i == 0 or i > STEPS:
+			var tap := InputEventMouseButton.new()
+			tap.button_index = MOUSE_BUTTON_LEFT
+			tap.position = at
+			tap.global_position = at
+			tap.pressed = i == 0
+			_view.push_input(tap, true)
+		else:
+			var move := InputEventMouseMotion.new()
+			move.button_mask = MOUSE_BUTTON_MASK_LEFT
+			move.position = at
+			move.global_position = at
+			move.relative = by / STEPS
+			_view.push_input(move, true)
+		await _still(1)
+
+
 ## 도감을 정말로 만져 본다: 휠, 카드 누르기 (위에 덮인 칸이 입력을 가로채면 걸린다)
 func _touched(scroll: ScrollContainer, cards: Dictionary, viewing: Callable) -> PackedStringArray:
 	var out := PackedStringArray()
@@ -170,6 +192,17 @@ func _touched(scroll: ScrollContainer, cards: Dictionary, viewing: Callable) -> 
 		out.append("스크롤바가 카드를 덮음")
 	scroll.scroll_vertical = 0
 	await _still(2)
+	var shown := cards.values().filter(func(c: Control) -> bool: return c.is_visible_in_tree() and scroll.get_global_rect().encloses(c.get_global_rect()))
+	if bar.max_value > bar.page + 40.0 and not shown.is_empty():
+		var before_drag: String = viewing.call()
+		await _swipe((shown.back() as Control).get_global_rect().get_center(), Vector2(0, -90))
+		if scroll.scroll_vertical <= 0:
+			out.append("카드 위에서 손가락으로 밀면 안 밀림")
+		if viewing.call() != before_drag:
+			out.append("미는 동안 카드가 눌림")
+		scroll.scroll_vertical = 0
+		await _still(30)
+		scroll.scroll_vertical = 0
 	for id: String in cards:
 		var card: Control = cards[id]
 		if id != viewing.call() and card.is_visible_in_tree() and scroll.get_global_rect().encloses(card.get_global_rect()):
@@ -207,6 +240,7 @@ func _weapons(check: Callable) -> void:
 	check.call(page.slip.is_visible_in_tree() and absf(page.slip.position.x + page.slip.size.x - WeaponPage.WidePage.spot(page, page._sort).end.x) < 1.5, "가로: 정렬 목록이 정렬 단추 바로 아래")
 	page._close_menu()
 	var first := page.viewing()
+	ClickFx.attach(_host)
 	var stuck := await _touched(page._scroll, page.weapon_buttons, page.viewing)
 	page.view(first)
 	check.call(stuck.is_empty(), "가로 무기 도감: 휠로 밀리고 카드가 눌리고 스크롤바가 안 덮는다 %s" % stuck)

@@ -6,6 +6,9 @@ extends Control
 const BAR_HEIGHT := 150.0
 const RAIL_PAD := 16.0
 const TOP_ROW_PAD := 16.0
+const TOP_ROW_DOWN := 12.0
+## 가로 폰의 양옆 여백 가운데 쓰는 몫: 노치(다이내믹 아일랜드)만 비키고, 그 옆의 빈 곳은 화면으로 돌려준다
+const WIDE_SIDE := 0.8
 ## 가로 화면: 위 막대의 프로필 칸 폭 (끝까지 늘리면 긴 빈 막대가 된다 — 재화 칸은 오른쪽에 붙는다)
 const WIDE_FACE := 360.0
 const ICON := 80.0
@@ -30,6 +33,11 @@ var _right := 0.0
 var _width := 0.0
 var _rail := false
 var _safe: Dictionary = {}
+## 함께 놓는 것들 (place)
+var _page_host: Control
+var _top_row: Control
+var _backing: Control
+var _top_bar := 0.0
 
 
 func setup(tabs: Array[Dictionary], safe: Dictionary, on_selected: Callable) -> void:
@@ -97,22 +105,45 @@ func set_rail(on: bool, top: float) -> void:
 
 
 ## 로비의 페이지 자리와 함께 놓는다: 세로 화면 = 아래 막대, 가로 화면 = 왼쪽 세로 막대 (페이지는 남은 자리, 화면을 돌리면 다시).
-## 가로 폰은 노치가 왼쪽 · 오른쪽에 오므로 페이지와 위 막대(top_row, 첫 칸 = 프로필)도 그만큼 안으로 들인다
-func place(page_host: Control, top_row: Control, top_bar: float) -> void:
-	var fit := func() -> void:
-		_safe = SafeArea.margins(get_viewport())
-		var wide := ScreenMode.landscape(self)
-		set_rail(wide, float(_safe["top"]) + top_bar)
-		page_host.offset_left = float(_safe["left"]) + (BAR_HEIGHT if wide else 0.0)
-		page_host.offset_right = -float(_safe["right"])
-		top_row.offset_left = TOP_ROW_PAD + float(_safe["left"])
-		top_row.offset_right = -TOP_ROW_PAD - float(_safe["right"])
-		var face := top_row.get_child(0) as Control if top_row.get_child_count() > 0 else Control.new()
+## 가로 폰은 노치가 왼쪽 · 오른쪽에 오므로 페이지와 위 막대(top_row, 첫 칸 = 프로필, backing = 그 바탕)도 그만큼 안으로 들인다.
+## 세로의 위 여백(노치)은 가로에서 0 이 된다: 위쪽 것도 모두 여기서 다시 놓는다. 폰은 돌린 다음 프레임에야 여백이 바뀔 수 있어 한 번 더 잰다
+func place(page_host: Control, top_row: Control, backing: Control, top_bar: float) -> void:
+	_page_host = page_host
+	_top_row = top_row
+	_backing = backing
+	_top_bar = top_bar
+	_refit()
+	get_viewport().size_changed.connect(_refit)
+	get_viewport().size_changed.connect(_refit_after)
+
+
+func _refit_after() -> void:
+	_refit.call_deferred()
+
+
+func _refit() -> void:
+	if not is_inside_tree() or not is_instance_valid(_page_host):
+		return
+	var wide := ScreenMode.landscape(self)
+	_safe = SafeArea.margins(get_viewport())
+	if wide:
+		_safe["left"] = float(_safe["left"]) * WIDE_SIDE
+		_safe["right"] = float(_safe["right"]) * WIDE_SIDE
+	var top := float(_safe["top"])
+	set_rail(wide, top + _top_bar)
+	_backing.offset_bottom = top + _top_bar
+	_top_row.offset_top = top + TOP_ROW_DOWN
+	_top_row.offset_bottom = top + _top_bar - TOP_ROW_DOWN
+	_top_row.offset_left = TOP_ROW_PAD + float(_safe["left"])
+	_top_row.offset_right = -TOP_ROW_PAD - float(_safe["right"])
+	if _top_row.get_child_count() > 0:
+		var face := _top_row.get_child(0) as Control
 		face.size_flags_horizontal = Control.SIZE_EXPAND if wide else Control.SIZE_EXPAND_FILL
 		face.custom_minimum_size.x = WIDE_FACE if wide else 0.0
-		page_host.offset_bottom = -(float(_safe["bottom"]) + (0.0 if wide else BAR_HEIGHT))
-	fit.call()
-	get_viewport().size_changed.connect(fit)
+	_page_host.offset_top = top + _top_bar
+	_page_host.offset_left = float(_safe["left"]) + (BAR_HEIGHT if wide else 0.0)
+	_page_host.offset_right = -float(_safe["right"])
+	_page_host.offset_bottom = -(float(_safe["bottom"]) + (0.0 if wide else BAR_HEIGHT))
 
 
 func _span() -> float:
@@ -239,6 +270,7 @@ func _draw() -> void:
 		return
 	var length := _span()
 	if _rail:
+		draw_rect(Rect2(-offset_left, 0, offset_left, size.y + float(_safe.get("bottom", 0.0))), Color("0c0d20"))
 		draw_set_transform_matrix(Transform2D(Vector2.DOWN, Vector2.LEFT, Vector2(BAR_HEIGHT, 0.0)))
 	draw_rect(Rect2(0, 0, length, BAR_HEIGHT), Color("0c0d20"))
 	_wash(0.0, length, 4.0, BAR_HEIGHT, Color("242945"), Color("0c0d20"))

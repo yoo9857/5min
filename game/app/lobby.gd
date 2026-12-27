@@ -40,6 +40,7 @@ var _pages: Dictionary = {}
 var _nav: Dictionary = {}
 var _nav_bar: NavBar
 var _top_row: HBoxContainer
+var _rail: LobbyRail
 var _page_tween: Tween
 var _tab := ""
 var _battle_page: BattlePage
@@ -494,7 +495,7 @@ func _build_nav() -> void:
 	_nav_bar.setup(TABS, _safe, select_tab)
 	_nav = _nav_bar.cells
 	add_child(_nav_bar)
-	_nav_bar.place(_page_host, _top_row, TOP_BAR_HEIGHT)
+	_nav_bar.place(_page_host, _top_row, _rail, TOP_BAR_HEIGHT)
 
 
 ## 칸 하나에 알림 점 켜기/끄기 (새 보상·무료 뽑기 등 확인할 것이 있을 때)
@@ -513,8 +514,8 @@ func tab_badge(id: String) -> bool:
 
 
 func _build_top_bar() -> void:
-	var rail := LobbyRail.new()
-	ShopSkin.place(self, rail, -1, -1, 1, float(_safe["top"]) + TOP_BAR_HEIGHT, Rect2(0, 0, 1, 0))
+	_rail = LobbyRail.new()
+	ShopSkin.place(self, _rail, -1, -1, 1, float(_safe["top"]) + TOP_BAR_HEIGHT, Rect2(0, 0, 1, 0))
 	_top_row = HBoxContainer.new()
 	var bar := _top_row
 	bar.add_theme_constant_override("separation", Top.GAP)

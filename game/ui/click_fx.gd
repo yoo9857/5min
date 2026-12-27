@@ -89,7 +89,21 @@ func _on_node_added(node: Node) -> void:
 		_hook(node)
 
 
+## 밀어서 넘기는 목록 안의 단추 · 판은 손가락을 목록에도 넘긴다. 그러지 않으면 그 위에서 민 것이 목록에 닿지 않아 꼼짝하지 않는다 (밀기 시작하면 목록이 누름을 취소시킨다)
+static func let_drag(piece: Control) -> void:
+	if piece.mouse_filter != Control.MOUSE_FILTER_STOP or piece is Range or piece is LineEdit or piece is TextEdit:
+		return
+	var at := piece.get_parent_control()
+	while at != null:
+		if at is ScrollContainer:
+			piece.mouse_filter = Control.MOUSE_FILTER_PASS
+			return
+		at = at.get_parent_control()
+
+
 func _hook(node: Node) -> void:
+	if node is Control:
+		let_drag(node as Control)
 	if not (node is BaseButton) or node.has_meta("click_fx") or node.has_meta("no_click_fx"):
 		return
 	var button: BaseButton = node

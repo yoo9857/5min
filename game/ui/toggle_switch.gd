@@ -21,6 +21,8 @@ var on := false:
 			set_process(true)
 var ornament: Callable
 var _at := 0.0
+## 이 스위치를 누르고 있다 (떼는 순간 뒤집힌다)
+var _held := false
 
 
 static func create(start_on: bool) -> ToggleSwitch:
@@ -29,7 +31,7 @@ static func create(start_on: bool) -> ToggleSwitch:
 	t._at = 1.0 if start_on else 0.0
 	t.custom_minimum_size = SIZE
 	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	t.mouse_filter = Control.MOUSE_FILTER_STOP
+	t.mouse_filter = Control.MOUSE_FILTER_PASS
 	t.process_mode = Node.PROCESS_MODE_ALWAYS
 	t.set_process(false)
 	return t
@@ -48,9 +50,20 @@ func _gui_input(event: InputEvent) -> void:
 		set_on(not on)
 		return
 	var click := event as InputEventMouseButton
-	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		accept_event()
-		set_on(not on)
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if click.pressed:
+		_held = true
+	elif _held:
+		_held = false
+		if Rect2(Vector2.ZERO, size).has_point(click.position):
+			set_on(not on)
+
+
+## 누른 채 목록을 밀기 시작했다 → 뒤집지 않는다
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCROLL_BEGIN:
+		_held = false
 
 
 func _process(delta: float) -> void:
