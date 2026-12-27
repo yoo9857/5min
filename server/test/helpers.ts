@@ -44,7 +44,7 @@ export function requestId(): string {
 	return `req-${process.pid}-${seq}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export async function harness(opts: { allowTest?: boolean; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
+export async function harness(opts: { allowTest?: boolean; appleRoot?: string; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
 	const db = await openDb("", "");
 	await migrate(db, join(ROOT, "server", "migrations"));
 	const data = loadGameData(ROOT);
@@ -55,7 +55,7 @@ export async function harness(opts: { allowTest?: boolean; allowTestLogin?: bool
 	const app = await buildApp({
 		data,
 		db,
-		stores: makeStoreVerifier(opts.allowTest ?? true),
+		stores: makeStoreVerifier(opts.allowTest ?? true, data, opts.appleRoot),
 		identity: makeIdentityVerifier({ data, allowTest: opts.allowTestLogin ?? true, now: () => clock.now, fetchJwks: async () => ({ keys: [TEST_JWK] }) }),
 		random: () => (randoms.length > 0 ? (randoms.shift() as number) : 0.5),
 		now: () => clock.now,

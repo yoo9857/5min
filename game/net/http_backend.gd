@@ -6,6 +6,7 @@ class_name HttpBackend
 extends Node
 
 const WebWindow := preload("res://game/net/web_window.gd")
+const StoreClerk := preload("res://game/net/store_clerk.gd")
 const TAG := "HttpBackend"
 const SESSION_PATH := "user://backend_session.json"
 const DEVICE_BYTES := 24
@@ -56,10 +57,12 @@ var _consent_sent := ""
 var _unsure := {}
 ## 하다가 앱이 뒤로 간 무한 모드 판의 지금까지 결과 (keep_draft)
 var _draft := {}
+var _clerk := StoreClerk.new(self)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_clerk)
 	var saved := _open_session()
 	_device_id = str(saved.get("device_id", ""))
 	_token = str(saved.get("token", ""))
@@ -71,7 +74,6 @@ func _ready() -> void:
 			_raid_start = saved["raid_start"]
 		if saved.get("raid_report") is Dictionary:
 			_raid_report = saved["raid_report"]
-	if _player_id != "" and saved.get("raid_owner") == _player_id:
 		_loadout_known = str(saved.get("loadout_known", ""))
 		if saved.get("draft") is Dictionary and not (saved["draft"] as Dictionary).is_empty():
 			_pending_reports.append((saved["draft"] as Dictionary).duplicate())
@@ -106,9 +108,11 @@ func pull(pool: String, count: int, done: Callable) -> void:
 
 
 func buy(item_id: String, done: Callable) -> void:
-	_mutate("/v1/shop/buy", { "item_id": item_id, "store": str(GameDB.bal("backend.store", "test")) }, func(r: Dictionary) -> void:
-		var error := str(r.get("error", ""))
-		done.call({ "error": Backend.ERR_STORE if error in ["store_unavailable", "test_purchase_off"] else error }))
+	_clerk.buy(item_id, done)
+
+
+func restore_purchases(done: Callable) -> void:
+	_clerk.restore(done)
 
 
 func enhance(pool: String, item: String, done: Callable) -> void:
@@ -517,13 +521,7 @@ func claim_attendance(done: Callable) -> void:
 
 func mail_list(done: Callable) -> void:
 	_send(HTTPClient.METHOD_GET, "/v1/mail", {}, func(r: Dictionary) -> void:
-		var mails: Array = []
-		for raw: Variant in r.get("mails", []):
-			var m: Dictionary = raw
-			mails.append({ "id": int(m.get("id", 0)), "kind": str(m.get("kind", "")), "title": m.get("title", {}), "body": m.get("body", {}),
-					"tickets": str(m.get("tickets", "")), "items": str(m.get("items", "")),
-					"created": ServerReply.unix_of(str(m.get("created_at", ""))), "expires": ServerReply.unix_of(str(m.get("expires_at", ""))), "claimed": bool(m.get("claimed", false)) }.merged(GameDB.reward_amounts(m)))
-		done.call({ "error": str(r.get("error", "")), "mails": mails }))
+		done.call({ "error": str(r.get("error", "")), "mails": ServerReply.mails(r.get("mails", [])) }))
 
 
 func claim_mail(mail_id: int, done: Callable) -> void:

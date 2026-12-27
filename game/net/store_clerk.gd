@@ -1,0 +1,128 @@
+## 상점의 계산원 (HttpBackend 아래): 장터의 결제 창 → 증명서를 서버에 → 서버가 준 것을 확인하면 장터에 「받았다」.
+## 돈을 낸 뒤 끊기거나 꺼져도 잃지 않는다: 「받았다」 고 하기 전에는 장터가 켤 때마다 같은 거래를 다시 내밀고, 서버는 같은 거래를 두 번 주지 않는다
+extends Node
+
+const StoreDoor := preload("res://game/net/store_door.gd")
+## 서버가 이미 끝낸 거래라는 답: 더 줄 것이 없으니 장터에서도 닫는다
+const CLOSED: Array[String] = ["", "receipt_used", "sold_out", "refunded"]
+const AGAIN_SEC := 30.0
+
+var door := StoreDoor.new()
+var _http: HttpBackend
+var _served := ""
+## 지금 결제 창을 띄운 상품 · 그 답을 기다리는 곳
+var _buying := ""
+var _buyer := Callable()
+var _restorer := Callable()
+## 서버에 보내는 중이거나 끊겨서 남은 거래: 거래 번호 → { product, tx, jws }
+var _sending := {}
+var _left := {}
+var _wait := 0.0
+
+
+func _init(http: HttpBackend) -> void:
+	_http = http
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func buy(item_id: String, done: Callable) -> void:
+	var cash := str((GameDB.shop.get(item_id, {}) as Dictionary).get("pay", "krw")) == "krw"
+	if not cash or not StoreDoor.on():
+		_http._mutate("/v1/shop/buy", { "item_id": item_id, "store": "test" }, func(r: Dictionary) -> void:
+			var error := str(r.get("error", ""))
+			done.call({ "error": Backend.ERR_STORE if error in ["store_unavailable", "test_purchase_off"] else error }))
+		return
+	if _buying != "":
+		done.call({ "error": Backend.ERR_BUSY })
+		return
+	_buying = StoreDoor.product_of(item_id)
+	_buyer = done
+	door.ask({ "op": "buy", "product": _buying, "account": _http._player_id })
+
+
+## 산 것 복원 → done({ error, count })
+func restore(done: Callable) -> void:
+	if not StoreDoor.on():
+		done.call({ "error": Backend.ERR_STORE, "count": 0 })
+		return
+	if _restorer.is_valid():
+		done.call({ "error": Backend.ERR_BUSY, "count": 0 })
+		return
+	_restorer = done
+	door.ask({ "op": "restore" })
+
+
+func _process(delta: float) -> void:
+	if not StoreDoor.on() or _http._player_id == "":
+		return
+	if _served != _http._player_id:
+		_served = _http._player_id
+		var ids: Array[String] = []
+		for id: String in GameDB.shop:
+			if str(GameDB.shop[id].get("pay", "krw")) == "krw":
+				ids.append(StoreDoor.product_of(id))
+		door.ask({ "op": "products", "ids": ids })
+		door.ask({ "op": "watch" })
+	take(door.hear())
+	_wait -= delta
+	if not _left.is_empty() and _wait <= 0.0:
+		_wait = AGAIN_SEC
+		for deal: Dictionary in _left.values():
+			_deliver(deal, Callable())
+
+
+func take(answer: Dictionary) -> void:
+	match str(answer.get("op", "")):
+		"products":
+			for one: Dictionary in answer.get("list", []):
+				StoreDoor.prices[StoreDoor.item_of(str(one["product"]))] = str(one["price"])
+			GameLog.info("Store", "products %d" % StoreDoor.prices.size())
+			Backend.store_changed.emit()
+		"paid":
+			_deliver(answer, Callable())
+		"bought":
+			var done := _buyer
+			_buying = ""
+			_buyer = Callable()
+			var error := str(answer.get("error", ""))
+			if error == "":
+				_deliver(answer, done)
+			elif done.is_valid():
+				done.call({ "error": Backend.ERR_STORE if error == "unavailable" else "pay_" + error })
+		"restored":
+			_restored(answer)
+
+
+## 증명서를 서버에. 결과를 모르는 채 끊기면 들고 있다가 다시 보낸다
+func _deliver(deal: Dictionary, done: Callable) -> void:
+	var tx := str(deal["tx"])
+	if _sending.has(tx):
+		return
+	_sending[tx] = true
+	_http._mutate("/v1/shop/buy", { "item_id": StoreDoor.item_of(str(deal["product"])), "store": "apple", "receipt": str(deal["jws"]) }, func(r: Dictionary) -> void:
+		_sending.erase(tx)
+		var error := str(r.get("error", ""))
+		if error in CLOSED:
+			_left.erase(tx)
+			door.ask({ "op": "finish", "tx": tx })
+		elif ServerReply.unsure(error):
+			_left[tx] = deal
+			_wait = AGAIN_SEC
+			error = "pay_later"
+		if done.is_valid():
+			done.call({ "error": error }))
+
+
+func _restored(answer: Dictionary) -> void:
+	var done := _restorer
+	_restorer = Callable()
+	var deals: Array = answer.get("list", [])
+	if str(answer.get("error", "")) != "" or deals.is_empty():
+		done.call({ "error": "pay_cancelled" if str(answer.get("error", "")) != "" else "", "count": 0 })
+		return
+	_http._mutate("/v1/shop/restore", { "receipts": deals.map(func(d: Dictionary) -> String: return str(d["jws"])) }, func(r: Dictionary) -> void:
+		var missed: Array = r.get("unclaimed", [])
+		for deal: Dictionary in deals:
+			if StoreDoor.item_of(str(deal["product"])) in missed:
+				_deliver(deal, Callable())
+		done.call({ "error": str(r.get("error", "")), "count": (r.get("restored", []) as Array).size() + missed.size() }))

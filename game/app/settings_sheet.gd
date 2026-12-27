@@ -11,6 +11,7 @@ signal progress_changed
 signal account_requested
 signal language_changed
 
+const StoreDoor := preload("res://game/net/store_door.gd")
 const TypeLine := preload("res://game/ui/type_line.gd")
 const Rows := preload("res://game/app/settings_rows.gd")
 const VipPass := preload("res://game/app/vip_pass.gd")
@@ -552,9 +553,31 @@ func _build_session(session: VBoxContainer) -> void:
 		_manage = Paper.press(T.t("settings.account_manage"), Paper.Tone.NAVY)
 		_manage.pressed.connect(_open_account)
 		session.add_child(_manage)
+	if StoreDoor.on():
+		var again := Paper.press(T.t("shop.restore"), Paper.Tone.NAVY)
+		again.pressed.connect(_restore_purchases.bind(again))
+		session.add_child(again)
 	_danger = Paper.press(T.t("settings.delete_account") if Backend.is_online() else T.t("settings.reset"), Paper.Tone.DANGER)
 	_danger.pressed.connect(_ask_danger)
 	session.add_child(_danger)
+
+
+## 산 것 복원 (App Store 심사 필수): 새 폰 · 새 계정에서 한 번만 사는 것을 되살린다
+func _restore_purchases(button: Button) -> void:
+	button.disabled = true
+	Backend.restore_purchases(func(r: Dictionary) -> void:
+		if is_instance_valid(button):
+			button.disabled = false
+		var error := str(r.get("error", ""))
+		var known := { Backend.ERR_STORE: "shop.store_soon", "pay_cancelled": "shop.pay_cancelled" }
+		var words := T.t("shop.restore_none")
+		if error != "":
+			words = T.t(known[error]) if known.has(error) else NetText.error(error)
+		elif int(r.get("count", 0)) > 0:
+			words = T.t("shop.restore_done", [int(r["count"])])
+			refresh_perks()
+			progress_changed.emit()
+		notice_requested.emit(words))
 
 
 func _open_account() -> void:

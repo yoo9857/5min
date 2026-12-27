@@ -33,6 +33,8 @@ const GATE_UPDATE := "update"
 signal busy_changed(on: bool)
 ## 이 기기의 계정이 서버에서 사라졌다 (다른 기기가 인계 코드로 가져갔거나 지워졌다) → 기기 세이브는 새 게스트로 비웠다. 로비가 새로 열고 안내한다
 signal account_lost
+## 장터가 그 나라 돈으로 적은 값을 알려 줬다 (StoreDoor.prices)
+signal store_changed
 ## 서버가 문을 닫았거나(점검 · 옛 버전) 다시 열었다 → gate
 signal gate_changed
 
@@ -133,6 +135,11 @@ func pull(pool: String, count: int, done: Callable) -> void:
 ## 상점 구매 → { ok, error }
 func buy(item_id: String, done: Callable) -> void:
 	_run("buy", [item_id], done)
+
+
+## 산 것 복원 (한 번만 사는 것) → { ok, error, count }
+func restore_purchases(done: Callable) -> void:
+	_run("restore_purchases", [], done)
 
 
 ## 강화 한 단계 → { ok, error, level }

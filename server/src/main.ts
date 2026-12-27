@@ -21,7 +21,7 @@ const applied = await migrate(db, join(here, "..", "migrations"));
 const data = loadGameData(resolve(env.DATA_DIR ?? join(here, "..", "..")));
 const identity = makeIdentityVerifier({ data, allowTest: env.ALLOW_TEST_LOGIN === "1", now: () => new Date() });
 let leaving = false;
-const app = await buildApp({ data, db, serving: () => !leaving && (!env.SERVE_FILE || existsSync(env.SERVE_FILE)), stores: makeStoreVerifier(env.ALLOW_TEST_PURCHASE === "1"), identity, logger: true, trustProxy: env.TRUST_PROXY === "1", devUnlock: env.DEV_UNLOCK === "1", adminKey: env.ADMIN_KEY ?? "", discord: { hook: env.NEWS_WEBHOOK ?? "", noticeHook: env.NOTICE_WEBHOOK, roles: newsRoles(env.NEWS_ROLES ?? "") }, webLogin: { clientSecret: env.GOOGLE_CLIENT_SECRET ?? "", publicUrl: env.PUBLIC_URL ?? "" } });
+const app = await buildApp({ data, db, serving: () => !leaving && (!env.SERVE_FILE || existsSync(env.SERVE_FILE)), stores: makeStoreVerifier(env.ALLOW_TEST_PURCHASE === "1", data), identity, logger: true, trustProxy: env.TRUST_PROXY === "1", devUnlock: env.DEV_UNLOCK === "1", adminKey: env.ADMIN_KEY ?? "", discord: { hook: env.NEWS_WEBHOOK ?? "", noticeHook: env.NOTICE_WEBHOOK, roles: newsRoles(env.NEWS_ROLES ?? "") }, webLogin: { clientSecret: env.GOOGLE_CLIENT_SECRET ?? "", publicUrl: env.PUBLIC_URL ?? "" } });
 if (applied.length > 0) app.log.info({ applied }, "migrations applied");
 const tidy = setInterval(() => {
 	cleanup(db, new Date())

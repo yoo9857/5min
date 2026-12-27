@@ -31,6 +31,7 @@ func run(check: Callable) -> void:
 	var day := Gacha.server_day
 	_report(check)
 	_draft(check)
+	_store(check)
 	_start(check)
 	_pay(check)
 	_loadout(check)
@@ -146,6 +147,51 @@ func _report(check: Callable) -> void:
 		http._flush_reports()
 		http.answer({ "stars": 3 })
 	http.free()
+
+
+## 장터 결제: 서버가 준 것을 확인하기 전에는 거래를 닫지 않는다 (닫으면 돈만 나간다). 서버 쪽은 server/test/apple_receipt.test.ts
+func _store(check: Callable) -> void:
+	const StoreDoor := preload("res://game/net/store_door.gd")
+	var rules: Dictionary = GameDB.balance["backend"]
+	var was: String = rules["store"]
+	rules["store"] = "store"
+	OS.set_environment("FIVE_NATIVE", "1")
+	var http := _http()
+	var clerk: Node = http._clerk
+	clerk._served = "p1"
+	var said: Array[String] = []
+	var keep := func(r: Dictionary) -> void: said.append("%s/%s" % [r["error"], r.get("count", "")])
+	var deal := { "product": StoreDoor.product_of("gems_300"), "tx": "77", "jws": "a.b.c" }
+	http.buy("gems_300", keep)
+	check.call(http.sent.is_empty() and clerk.door._asks[-1]["op"] == "buy" and clerk.door._asks[-1]["account"] == "p1", "결제: 먼저 장터의 창을 띄우고, 서버에는 아직 아무 말도 하지 않는다")
+	clerk.take({ "op": "bought", "product": deal["product"], "error": "cancelled" })
+	check.call(said == ["pay_cancelled/"] and http.sent.is_empty(), "결제: 창을 닫으면 아무 일도 없다")
+	http.buy("gems_300", keep)
+	clerk.take({ "op": "bought", "error": "" }.merged(deal))
+	var body: Dictionary = http.sent[0][1]
+	check.call(body["store"] == "apple" and body["item_id"] == "gems_300" and body["receipt"] == "a.b.c", "결제: 낸 뒤에 증명서를 서버로 보낸다")
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	check.call(said[-1] == "pay_later/" and clerk._left.has("77") and clerk.door._asks[-1]["op"] != "finish", "결제: 낸 뒤 끊기면 거래를 닫지 않고 「연결되면 지급」 이라고 한다")
+	clerk.take({ "op": "paid" }.merged(deal))
+	check.call(str(http.sent[0][1]["request_id"]) == str(body["request_id"]), "결제: 다시 보낼 때도 같은 request_id")
+	http.answer({})
+	check.call(clerk._left.is_empty() and clerk.door._asks[-1] == { "op": "finish", "tx": "77" }, "결제: 서버가 주면 그때 닫는다")
+	clerk.take({ "op": "paid" }.merged(deal))
+	http.answer({ "error": "receipt_used" })
+	check.call(clerk.door._asks[-1]["op"] == "finish" and clerk._left.is_empty(), "결제: 이미 준 거래가 또 오면 닫기만 한다")
+	http.restore_purchases(keep)
+	clerk.take({ "op": "restored", "error": "", "list": [{ "product": StoreDoor.product_of("vip"), "tx": "5", "jws": "v" }, { "product": StoreDoor.product_of("starter"), "tx": "6", "jws": "s" }] })
+	http.answer({ "restored": ["vip"], "unclaimed": ["starter"] })
+	check.call(said[-1] == "/2" and str(http.sent[0][1]["item_id"]) == "starter", "복원: 돈만 내고 못 받은 것이 섞여 있으면 그것은 구매로 보낸다")
+	http.answer({})
+	clerk.take({ "op": "products", "list": [{ "product": StoreDoor.product_of("vip"), "price": "$9.99" }] })
+	check.call(ShopPage.price_of(GameDB.shop["vip"], "vip") == "$9.99" and not ShopPage._test_store(), "결제: 값은 장터가 알려 준 그 나라 돈으로 보인다")
+	StoreDoor.prices.clear()
+	OS.unset_environment("FIVE_NATIVE")
+	OS.unset_environment(StoreDoor.ASK)
+	rules["store"] = was
+	http.free()
+	check.call(not StoreDoor.on(), "결제: 출시 설정이 아니면 장터 문은 닫혀 있다")
 
 
 ## 무한 모드를 하다 앱이 뒤로 가고, 아이폰이 그대로 끝냈다

@@ -98,7 +98,7 @@ func build(view: Control) -> void:
 	test_note = _note(_list, 20, ShopSkin.MINT)
 	test_note.text = T.t("shop.test_note")
 	refund = _note(_list, 18, MUTED)
-	refund.text = T.t("shop.refund_note")
+	refund.text = T.t("shop.refund_note_apple" if FrameRate.apple else "shop.refund_note")
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 14)
 	_list.add_child(actions)

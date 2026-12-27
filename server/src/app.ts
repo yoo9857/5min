@@ -34,7 +34,8 @@ import {
 	saveGachaRow,
 	wallet,
 } from "./state.ts";
-import type { StoreVerifier } from "./stores.ts";
+import { readSigned } from "./apple_receipt.ts";
+import type { StoreReceipt, StoreVerifier } from "./stores.ts";
 import { body, DEVICE_PATTERN, makeLimiter, num, randomCode, sha256, text } from "./util.ts";
 
 export interface AppOptions {
@@ -408,29 +409,20 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			const itemId = text(b, "item_id");
 			const row = data.shop[itemId];
 			if (row === undefined) throw new ApiError(404, "not_found");
-			const bought = await q.query("SELECT 1 FROM purchases WHERE player_id = $1 AND item_id = $2 LIMIT 1", [who.playerId, itemId]);
+			const bought = await q.query("SELECT 1 FROM purchases WHERE player_id = $1 AND item_id = $2 AND refunded_at IS NULL LIMIT 1", [who.playerId, itemId]);
 			if (row.once === true && bought.rows.length > 0) throw new ApiError(409, "sold_out");
 			const pay = String(row.pay ?? "krw");
 			const price = Number(row.price ?? 0);
 			// 스토어에서 이미 돈을 낸 영수증은 표가 달라도 막지 않는다
 			if (pay === "gems" || typeof b.receipt !== "string" || b.receipt === "") await live.checkDeals(req, q);
-			let store = "gems";
-			let storeTx = `gems:${text(b, "request_id")}`;
+			let paid: Pick<StoreReceipt, "store" | "storeTx" | "paidMilli" | "currency"> = { store: "gems", storeTx: `gems:${text(b, "request_id")}`, paidMilli: null, currency: null };
 			if (pay === "gems") {
 				await addCurrency(q, who.playerId, 0, -price, "shop", itemId);
 			} else {
-				const receipt = await stores.verify(text(b, "store"), itemId, typeof b.receipt === "string" ? b.receipt : "", text(b, "request_id"));
-				store = receipt.store;
-				storeTx = receipt.storeTx;
+				paid = await stores.verify(text(b, "store"), itemId, typeof b.receipt === "string" ? b.receipt : "", text(b, "request_id"));
 			}
-			const dup = await q.query(
-				"INSERT INTO purchases (player_id, item_id, pay, price, store, store_tx) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (store, store_tx) DO NOTHING RETURNING id",
-				[who.playerId, itemId, pay, price, store, storeTx],
-			);
-			if (dup.rows.length === 0) throw new ApiError(409, "receipt_used");
-			for (const perk of shopPerks(row)) {
-				await q.query("INSERT INTO perks (player_id, perk) VALUES ($1, $2) ON CONFLICT DO NOTHING", [who.playerId, perk]);
-			}
+			if (!(await claim(q, who.playerId, itemId, pay, price, paid))) throw new ApiError(409, "receipt_used");
+			await grantPerks(q, who.playerId, row);
 			await addCurrency(q, who.playerId, Number(row.coins ?? 0), Number(row.gems ?? 0) + Number(row.bonus ?? 0), "shop", itemId);
 			for (const [pool, item] of shopItems(row)) if (itemExists(data, pool, item)) await gain(q, who.playerId, pool, item);
 			for (const [pool, n] of Object.entries(shopTickets(row))) {
@@ -440,6 +432,80 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 			return { item_id: itemId };
 		}),
 	);
+
+	/** 이 거래를 이 사람의 것으로 적는다. 이미 누군가 받은 거래면 false — 지운 계정이 받은 것도 센다 (안 세면 계정을 지우고 같은 영수증으로 보석을 또 받는다) */
+	async function claim(q: Queryable, playerId: string, itemId: string, pay: string, price: number, paid: Pick<StoreReceipt, "store" | "storeTx" | "paidMilli" | "currency">): Promise<boolean> {
+		if ((await q.query("SELECT 1 FROM purchase_archive WHERE store = $1 AND store_tx = $2", [paid.store, paid.storeTx])).rows.length > 0) return false;
+		const mine = await q.query(
+			`INSERT INTO purchases (player_id, item_id, pay, price, store, store_tx, paid_milli, paid_currency) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			 ON CONFLICT (store, store_tx) DO NOTHING RETURNING id`,
+			[playerId, itemId, pay, price, paid.store, paid.storeTx, paid.paidMilli, paid.currency],
+		);
+		return mine.rows.length > 0;
+	}
+
+	async function grantPerks(q: Queryable, playerId: string, row: Row): Promise<void> {
+		for (const perk of shopPerks(row)) await q.query("INSERT INTO perks (player_id, perk) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerId, perk]);
+	}
+
+	// 산 것 복원 (App Store 심사 지침 3.1.1): 스토어 계정이 산 「한 번만 사는 것」을 지금 계정에서 다시 쓰게 한다. 평생 혜택과 물건만 — 재화와 뽑기권은 처음 산 계정이 이미 받았다.
+	// 돈은 냈는데 지급되기 전에 끊긴 것이 섞여 있을 수 있다: 그것은 아직 아무도 받지 않았으므로 여기서 다루지 않고 /shop/buy 로 보내게 돌려준다 (unclaimed)
+	app.post("/v1/shop/restore", (req, reply) =>
+		mutate(req, reply, "shop.restore", async (q, who, b) => {
+			if (!Array.isArray(b.receipts) || b.receipts.length > 30 || b.receipts.some((one) => typeof one !== "string")) throw new ApiError(400, "bad_request", "receipts");
+			const restored: string[] = [];
+			const unclaimed: string[] = [];
+			for (const jws of b.receipts as string[]) {
+				const paid = stores.apple(jws);
+				const row = data.shop[paid.itemId] as Row;
+				if (paid.revoked || row.once !== true || restored.includes(paid.itemId)) continue;
+				if ((await q.query("SELECT 1 FROM purchases WHERE player_id = $1 AND item_id = $2 AND refunded_at IS NULL LIMIT 1", [who.playerId, paid.itemId])).rows.length > 0) {
+					restored.push(paid.itemId);
+					continue;
+				}
+				const taken = await q.query("SELECT 1 FROM purchases WHERE store = $1 AND store_tx = $2 UNION ALL SELECT 1 FROM purchase_archive WHERE store = $1 AND store_tx = $2", [paid.store, paid.storeTx]);
+				if (taken.rows.length === 0) {
+					unclaimed.push(paid.itemId);
+					continue;
+				}
+				await claim(q, who.playerId, paid.itemId, "restore", 0, { ...paid, storeTx: `${paid.storeTx}:${who.playerId}` });
+				await grantPerks(q, who.playerId, row);
+				for (const [pool, item] of shopItems(row)) {
+					if (itemExists(data, pool, item) && !owns((await inventoryRow(q, who.playerId, pool, item)).count, pool, item)) await gain(q, who.playerId, pool, item);
+				}
+				restored.push(paid.itemId);
+			}
+			return { restored, unclaimed };
+		}),
+	);
+
+	// App Store 서버 알림 (Version 2): 환불하면 평생 혜택을 거둔다. 이미 쓴 재화는 건드리지 않는다 (기록만). 서명한 것이 Apple 이므로 로그인은 없다
+	app.post("/v1/shop/apple/notify", async (req) => {
+		const note = readSigned(text(body(req), "signedPayload", /^[\w.\-]{20,60000}$/), stores.appleRoot);
+		const kind = String(note.notificationType ?? "");
+		const inside = (note.data ?? {}) as Row;
+		if (!["REFUND", "REVOKE", "REFUND_REVERSED"].includes(kind) || typeof inside.signedTransactionInfo !== "string") return { ok: true };
+		const paid = stores.apple(inside.signedTransactionInfo);
+		await db.tx(async (q) => {
+			const back = kind === "REFUND_REVERSED";
+			const hit = await q.query<{ player_id: string }>(
+				`UPDATE purchases SET refunded_at = ${back ? "NULL" : "$3"} WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%') ${back ? "" : "AND refunded_at IS NULL"} RETURNING player_id`,
+				back ? [paid.store, paid.storeTx] : [paid.store, paid.storeTx, now()],
+			);
+			for (const { player_id } of hit.rows) {
+				if (back) {
+					await grantPerks(q, player_id, data.shop[paid.itemId] as Row);
+					continue;
+				}
+				const kept = new Set<string>();
+				for (const other of (await q.query<{ item_id: string }>("SELECT item_id FROM purchases WHERE player_id = $1 AND refunded_at IS NULL", [player_id])).rows) {
+					for (const perk of shopPerks(data.shop[other.item_id] ?? {})) kept.add(perk);
+				}
+				for (const perk of shopPerks(data.shop[paid.itemId] as Row)) if (!kept.has(perk)) await q.query("DELETE FROM perks WHERE player_id = $1 AND perk = $2", [player_id, perk]);
+			}
+		});
+		return { ok: true };
+	});
 
 	// 강화: 항상 성공. 코인 + (정해진 단계에서) 중복
 	app.post("/v1/enhance", (req, reply) =>

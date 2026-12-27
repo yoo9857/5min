@@ -9,6 +9,7 @@
 // FIVE_LOGIN afterwards: shown / closed (the player shut it) / failed (the game falls back to Safari).
 //
 // 3. Sign in with Apple: game/net/apple_window.gd writes the nonce into FIVE_APPLE_NONCE and "ask" into FIVE_APPLE.
+// Payments live in store.swift (StoreKit 2 is Swift only); this only gives it a heartbeat.
 // FIVE_APPLE afterwards: shown / done (the token is in FIVE_APPLE_TOKEN) / cancelled / failed. Name and mail are not asked for.
 #include <CoreFoundation/CoreFoundation.h>
 #include <objc/message.h>
@@ -157,6 +158,7 @@ static void five_apple() {
 static void five_tick(CFRunLoopTimerRef, void *) {
 	five_login();
 	five_apple();
+	five_ask((id)objc_getClass("FiveStore"), "tick");
 	const char *wanted = getenv("FIVE_FPS");
 	const long fps = wanted != nullptr ? atol(wanted) : 0;
 	id link = five_ask(five_ask(five_controller(), "godotView"), "displayLink");

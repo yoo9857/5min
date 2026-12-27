@@ -153,6 +153,7 @@
 	"shop": {
 		"_comment": "상점 (로비 [상점] 탭). test_purchase: 구매 단추가 결제 없이 바로 지급 (스토어 결제를 붙이기 전 테스트판). battle_speed: 2배속 혜택의 전투 시간 배율",
 		"test_purchase": true,
+		"apple": { "_comment": "App Store 상품 (server/src/stores.ts · game/net/store_door.gd): 제품 ID = prefix + shop.csv 의 id", "bundle": "kr.signpost.fivemin", "prefix": "kr.signpost.fivemin." },
 		"battle_speed": 2.0
 	},
 	"live": {

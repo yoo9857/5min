@@ -41,6 +41,11 @@ func buy(item_id: String, done: Callable) -> void:
 	done.call({ "error": "" if Profile.grant_purchase(item_id) else Backend.ERR_SOLD_OUT })
 
 
+## 서버 없이는 산 것을 확인할 곳이 없다
+func restore_purchases(done: Callable) -> void:
+	done.call({ "error": Backend.ERR_STORE, "count": 0 })
+
+
 func enhance(pool: String, item: String, done: Callable) -> void:
 	var why := Enhance.run(pool, item)
 	if why == Enhance.OK:

@@ -23,6 +23,12 @@ static func summary_of(raw: Variant) -> Dictionary:
 			"paid": bool(a.get("paid", false)), "last_seen": str(a.get("last_seen", "")).left(10) }.merged(GameDB.reward_amounts(a))
 
 
+static func mails(raw: Array) -> Array:
+	return raw.map(func(m: Dictionary) -> Dictionary: return { "id": int(m.get("id", 0)), "kind": str(m.get("kind", "")), "title": m.get("title", {}), "body": m.get("body", {}),
+			"tickets": str(m.get("tickets", "")), "items": str(m.get("items", "")),
+			"created": unix_of(str(m.get("created_at", ""))), "expires": unix_of(str(m.get("expires_at", ""))), "claimed": bool(m.get("claimed", false)) }.merged(GameDB.reward_amounts(m)))
+
+
 static func strings(raw: Variant) -> Array[String]:
 	var out: Array[String] = []
 	if raw is Array:

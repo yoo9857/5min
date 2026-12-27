@@ -880,6 +880,14 @@ shop.test_price,테스트 결제,Test purchase,テスト決済,测试支付,실�
 shop.gem_base,기본 %s  +  보너스 %s,%s base  +  %s bonus,基本%s  ＋  ボーナス%s,基础%s  +  奖励%s,기본 보석과 보너스 보석
 shop.already,이미 구매한 상품이에요,Already purchased,購入済みの商品です,已购买过该商品,한 번만인 상품 다시 시도
 shop.store_soon,결제는 곧 열려요!,Payments coming soon!,決済はまもなく開始！,支付即将开放！,테스트 결제를 끈 상태에서 구매 시도
+shop.pay_cancelled,구매를 취소했어요.,Purchase cancelled.,購入をキャンセルしました。,已取消购买。,결제 창을 닫음
+shop.pay_pending,승인을 기다리고 있어요. 승인되면 바로 지급돼요.,Waiting for approval. You'll get it as soon as it's approved.,承認待ちです。承認されるとすぐに付与されます。,正在等待批准，批准后会立即发放。,보호자 승인이 필요한 결제 (Ask to Buy)
+shop.pay_later,결제는 됐어요. 연결되면 바로 지급돼요.,Payment went through. You'll get it once you're back online.,決済は完了しました。接続が戻りしだい付与されます。,付款已完成，恢复连接后会立即发放。,돈은 냈는데 서버에 닿지 못함 (다시 보낸다)
+shop.pay_failed,결제하지 못했어요. 잠시 뒤 다시 해 주세요.,Payment failed. Please try again in a moment.,決済できませんでした。しばらくしてからもう一度お試しください。,付款失败，请稍后再试。,
+shop.restore,구매 복원,Restore purchases,購入を復元,恢复购买,설정 → 계정 · 데이터의 단추 (App Store 심사 필수)
+shop.restore_done,구매한 상품 %d개를 되살렸어요.,Restored %d purchases.,購入した商品を%d個復元しました。,已恢复%d件已购商品。,
+shop.restore_none,되살릴 구매가 없어요.,No purchases to restore.,復元できる購入はありません。,没有可恢复的购买。,
+shop.refund_note_apple,결제와 환불은 Apple이 처리해요. 환불은 reportaproblem.apple.com 에서 신청할 수 있어요.,Apple handles payments and refunds. Request a refund at reportaproblem.apple.com.,決済と返金はAppleが行います。返金はreportaproblem.apple.comで申請できます。,付款和退款由Apple处理。可在reportaproblem.apple.com申请退款。,구매 확인 창 (아이폰)
 settings.battle_speed_x2,전투 2배속 (VIP),2x battle speed (VIP),バトル2倍速 (VIP),战斗2倍速 (VIP),설정 줄 — 2배속 혜택이 있을 때만 보임
 settings.vip_title,VIP 특전,VIP benefits,VIP特典,VIP特权,프로필의 VIP 문장과 특전 안내
 settings.vip_active,적용 중,Active,適用中,已生效,자동 적용되는 광고 제거 상태

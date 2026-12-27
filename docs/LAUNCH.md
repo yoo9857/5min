@@ -104,6 +104,14 @@
 Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있어야 한다. 서버 쪽(토큰 확인 · Apple 알림)은 이미 있다. 남은 것: `native/ios` 플러그인(AuthenticationServices, nonce 의 sha256) · iOS Google 창(같은 플러그인에, 사파리로 내보내지 않고 ASWebAuthenticationSession 으로 — 지침 4.0 거절 사례) · 계정 삭제 때 Apple 토큰 폐기 · `balance account.apple_audiences` = 번들 id `kr.signpost.fivemin`. docs/SERVER.md "2단계".
 
 ### 5-2. 실제 스토어 결제
+**2026-12-27 App Store 쪽 완성** (StoreKit 2). 남은 것: 상품 등록 · 서버 배포 · 샌드박스로 사 보기 · Google Play.
+- 길: [구매하기] → `store_clerk.gd` → `store_door.gd` ↔ `addons/five_sign_in/ios/store.swift` (Apple 결제 창) → Apple 이 서명한 증명서 → `POST /v1/shop/buy` → 서버가 확인하고 지급 → 그제야 거래를 닫는다. 닫기 전에 끊기거나 꺼지면 App Store 가 켤 때마다 다시 내밀어 돈만 나가는 일이 없다.
+- 서버는 비밀 키 없이 확인한다 (`server/src/apple_receipt.ts`): Apple 뿌리 인증서의 지문 · 서명 · 앱 · 상품. 심사관의 샌드박스 결제도 받되 이름이 `apple_sandbox` 라 매출에 안 들어간다. 실제로 낸 돈과 통화도 적는다 (024).
+- 구매 복원: 설정 → 계정 · 데이터 → [구매 복원] (`POST /v1/shop/restore`). 평생 혜택과 물건만 되살리고 재화는 다시 주지 않는다.
+- 환불: App Store Connect 의 서버 알림 주소에 `https://api.5defense.com/v1/shop/apple/notify` (Version 2) 를 넣으면 환불한 VIP 를 거둔다.
+- 켜기: `balance backend.store = "store"` · `shop.test_purchase = false`. 그 전에 폰에서 보려면 `ios_run.sh --pay`.
+
+아래는 만들기 전의 메모다 (Google Play 는 아직 그대로).
 지금 `backend.store = test`. Google Play Billing · StoreKit 붙이기 → 서버 영수증 확인(`server/src/stores.ts`) → 실제 통화 · 금액 저장 → 환불 알림. 그 뒤 `shop.test_purchase = false`.
 
 ### 5-3. 쿠폰 입력

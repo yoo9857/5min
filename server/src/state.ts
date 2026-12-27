@@ -155,7 +155,7 @@ export async function loadState(q: Queryable, playerId: string, day: string, now
 	for (const r of (await q.query<{ chapter_id: string; idx: number }>("SELECT chapter_id, idx FROM story_chests WHERE player_id = $1 ORDER BY idx", [playerId])).rows) {
 		(state.story.chests[r.chapter_id] ??= []).push(r.idx);
 	}
-	for (const r of (await q.query<{ item_id: string; n: number }>("SELECT item_id, count(*)::int AS n FROM purchases WHERE player_id = $1 GROUP BY item_id", [playerId])).rows) {
+	for (const r of (await q.query<{ item_id: string; n: number }>("SELECT item_id, count(*)::int AS n FROM purchases WHERE player_id = $1 AND refunded_at IS NULL GROUP BY item_id", [playerId])).rows) {
 		state.shop.bought[r.item_id] = Number(r.n);
 	}
 	state.shop.perks = (await q.query<{ perk: string }>("SELECT perk FROM perks WHERE player_id = $1 ORDER BY perk", [playerId])).rows.map((r) => r.perk);

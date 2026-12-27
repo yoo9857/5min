@@ -7,6 +7,7 @@ signal purchased(item_id: String)
 ## 스팀판 「보석 모으기」 카드 → 그 창 (attendance · daily · 이벤트 id)
 signal earn_requested(id: String)
 
+const StoreDoor := preload("res://game/net/store_door.gd")
 const SECTIONS: Array[String] = ["gacha", "special", "packages", "currency"]
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const Banner := preload("res://game/app/pages/shop_banner.gd")
@@ -81,6 +82,7 @@ var _last_ok := false
 
 
 func _ready() -> void:
+	Backend.store_changed.connect(_reprice)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Layout.backdrop(self)
@@ -318,13 +320,17 @@ static func _gem_total(row: Dictionary) -> int:
 
 
 static func _test_store() -> bool:
+	if StoreDoor.on():
+		return false
 	if Backend.is_online():
 		return GameDB.bal("backend.store", "test") == "test"
 	return bool(GameDB.bal("shop.test_purchase", true))
 
 
 ## 가격 단추 글: 원 상품은 "19,000원", 보석 상품은 "보석 250"
-static func price_of(row: Dictionary) -> String:
+static func price_of(row: Dictionary, id := "") -> String:
+	if StoreDoor.on() and StoreDoor.prices.has(id):
+		return StoreDoor.prices[id]
 	if str(row.get("pay", "krw")) == "gems":
 		return T.t("shop.price_gems", [T.number(int(row.get("price", 0)))])
 	return price_text(int(row.get("price", 0)))
@@ -422,7 +428,7 @@ func _refresh_review() -> void:
 		_difference.text = T.t("shop.gem_short", [T.number(-remaining)]) if short else T.t("shop.gem_after", [T.number(remaining)])
 	_difference.add_theme_color_override("font_color", GOLD if cash else Color("ffaca4") if short else ShopSkin.MINT)
 	_price_caption.text = T.t("shop.pay_total" if cash else "shop.gem_cost")
-	_confirm_price.text = price_of(row)
+	_confirm_price.text = price_of(row, _pending)
 	_confirm_price.add_theme_color_override("font_color", GOLD if cash else Color("8de4ff"))
 	_confirm_note.visible = cash and _test_store()
 	confirm_refund.visible = cash
@@ -456,6 +462,14 @@ func confirm_purchase() -> bool:
 	return _last_ok
 
 
+## 장터가 그 나라의 값을 알려 줬다 → 단추를 다시 적는다
+func _reprice() -> void:
+	for id: String in buy_buttons:
+		_prices[id] = price_of(GameDB.shop[id], id)
+		(buy_buttons[id] as Button).text = ""
+	refresh()
+
+
 func buying() -> bool:
 	return _buying
 
@@ -467,7 +481,8 @@ func _on_bought(result: Dictionary, id: String) -> void:
 		_last_ok = false
 		Sfx.play("deny")
 		var error := str(result.get("error", ""))
-		var known := { Backend.ERR_SHORT: "shop.no_gems", Backend.ERR_SOLD_OUT: "shop.already", Backend.ERR_STORE: "shop.store_soon" }
+		var known := { Backend.ERR_SHORT: "shop.no_gems", Backend.ERR_SOLD_OUT: "shop.already", Backend.ERR_STORE: "shop.store_soon",
+				"pay_cancelled": "shop.pay_cancelled", "pay_pending": "shop.pay_pending", "pay_later": "shop.pay_later", "pay_failed": "shop.pay_failed" }
 		notice_requested.emit(T.t(known[error]) if known.has(error) else NetText.error(error))
 		return
 	Sfx.play("click")
@@ -482,7 +497,7 @@ func confirm_open() -> bool:
 func _buy(id: String) -> Button:
 	var button := LobbyButton.new()
 	button.pressed.connect(ask_purchase.bind(id))
-	_prices[id] = price_of(GameDB.shop[id])
+	_prices[id] = price_of(GameDB.shop[id], id)
 	button.accessibility_name = title_of(id) + " · " + str(_prices[id])
 	buy_buttons[id] = button
 	return button

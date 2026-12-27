@@ -35,7 +35,7 @@ python tools/social.py check|text <곳>|preview                      # 공식 X 
 python web/check.py                                                 # 웹사이트 검사 (번역 키 · 링크 · --release 면 TODO)
 python tools/release_check.py [android|ios|steam]                   # 출시를 막는 것: 켜 둔 개발 설정 · 빈 값 · 없는 기능 (새로 알게 되면 CHECKS 에 넣는다)
 python tools/verify/script_profile.py --godot <godot>               # 느린 함수 찾기 (함수마다 프레임당 ms, 구간별)
-bash tools/ios_run.sh <godot> [--debug] [--spikes] | --store  # 연결된 아이폰에 출시와 같은 빌드를 설치 · 실행 (Xcode 에 Apple ID 로그인 · Metal 도구 필요, 셰이더를 굽느라 몇 분)
+bash tools/ios_run.sh <godot> [--debug] [--spikes] [--pay] | --store | --beta  # 연결된 아이폰에 출시와 같은 빌드를 설치 · 실행 (Xcode 에 Apple ID 로그인 · Metal 도구 필요, 셰이더를 굽느라 몇 분)
 ```
 
 - iOS: 공식 템플릿의 시뮬레이터 엔진은 x86_64 뿐이라 Apple Silicon 의 iOS 시뮬레이터에서는 못 돌린다 → 실제 아이폰으로 본다.

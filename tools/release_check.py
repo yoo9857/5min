@@ -69,14 +69,16 @@ def web_todos() -> int:
 ## (대상, 막는가, 괜찮은가, 무엇이 문제인가 → 어떻게)
 CHECKS = [
     (PHONE, True, lambda: not bal("gacha.own_everything"), "모든 용사 · 무기 · 부품을 가진 채 시작한다 → balance gacha.own_everything = false (서버도 같은 파일을 읽으니 함께 배포)"),
-    (PHONE, True, lambda: not bal("shop.test_purchase") and bal("backend.store") != "test", "결제 없이 상품이 지급된다 → 스토어 결제를 붙이고 shop.test_purchase = false · backend.store 바꾸기 (LAUNCH 5-2)"),
-    (PHONE, True, lambda: 'throw new ApiError(501, "store_unavailable")' not in text("server/src/stores.ts"), "서버가 Google · Apple 영수증을 확인하지 못한다 → server/src/stores.ts"),
+    (PHONE, True, lambda: not bal("shop.test_purchase") and bal("backend.store") != "test", "결제 없이 상품이 지급된다 → shop.test_purchase = false · backend.store = \"store\" (서버와 함께 배포, LAUNCH 5-2)"),
+    (("android",), True, lambda: 'store === "google") throw' not in text("server/src/stores.ts"), "서버가 Google 영수증을 확인하지 못한다 → server/src/stores.ts"),
+    (("ios",), True, lambda: "readTransaction" in text("server/src/stores.ts"), "서버가 Apple 영수증을 확인하지 못한다 → server/src/stores.ts"),
     (PHONE, True, lambda: in_code(r"restore_purchases|restorePurchases", "game", "native"), "산 것 복원이 없다 (iOS 심사 필수, 안드로이드도 다시 깔면 필요) → 상점에 [구매 복원]"),
     (PHONE, True, lambda: web_todos() == 0, "약관 · 개인정보 · 환불에 시행일이 비어 있다 → python web/check.py --release"),
     (("android",), True, lambda: upload_key(), "출시 서명 키가 없다: Play 에 올릴 AAB 는 디버그 키로 서명할 수 없다 → 업로드 키를 만들고 Godot 의 프리셋 「Android (Play 출시)」에 넣는다 (LAUNCH 5-5). 잃어버리면 앱을 업데이트하지 못하니 저장소 밖 두 곳에 보관"),
     (("ios",), True, lambda: bool(bal("account.apple_audiences")), "Apple 로그인이 없다 (Google 로그인을 넣은 앱은 필수) → LAUNCH 5-1"),
     (("ios",), True, lambda: "five_apple" in text("addons/five_sign_in/ios/native.cpp.txt"), "Apple 로그인 창이 없다 → addons/five_sign_in/ios/native.cpp.txt"),
     (("ios",), True, lambda: "ASWebAuthenticationSession" in text("addons/five_sign_in/ios/native.cpp.txt"), "Google 로그인이 사파리로 나갔다 온다 (심사에서 지침 4.0 으로 거절된 사례가 많다) → native/ios 에서 게임 안 창(ASWebAuthenticationSession)으로"),
+    (("ios",), False, lambda: False, "샌드박스 계정으로 폰에서 사 보기: ios_run.sh --pay → 사기 · 취소 · 낸 뒤 비행기 모드 · 지우고 다시 깔아 복원 (상품을 등록하고 서버를 배포한 뒤)"),
     (("ios",), False, lambda: False, "App Store Connect 에서 사람이 할 일: 유료 앱 계약 · 은행 · 세금, 앱 등록, 상품 등록(shop.csv 에서 pay = krw 인 것 모두), 개인정보 라벨, 연령 설문(docs/RATING.md), 중국 본토는 판호가 없으면 판매 지역에서 빼기"),
     (PHONE, False, lambda: in_code(r"PROVIDER_ADMOB|RewardedAd", "game"), "보상형 광고 SDK 가 없다 (출시 빌드에서는 단추가 숨는다) → docs/ADS.md 5장"),
     (("ios",), True, lambda: bool(bal("app.update_url")["iOS"]), "옛 버전을 막았을 때 [업데이트하러 가기]가 홈페이지로 간다 → 앱 번호를 받으면 balance app.update_url.iOS"),

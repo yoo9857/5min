@@ -13,13 +13,22 @@
 
 판매자 이름은 개발자 계정의 개인 이름으로 보인다. 운영자가 개인사업자이면 Apple 은 조직이 아니라 개인으로 받는다 (조직 계정은 법인 등록이 있어야 한다).
 
+## 1-1. 베타 (TestFlight)
+
+1. App Store Connect 에 앱이 한 번은 만들어져 있어야 한다 (아래 2-2). 없으면 `App record … not found` 로 멈춘다 (2026-12-27 에 여기까지 확인: 묶기와 서명은 되고 등록만 남았다).
+2. `bash tools/ios_run.sh <godot> --beta` → 묶어서 바로 올린다. 팀 안의 사람만 받는 판이라 심사가 없고, 이 판은 심사에 낼 수도 없다.
+3. App Store Connect → TestFlight → 내부 테스팅 → 그룹을 만들고 사람을 넣는다 → 받는 사람은 TestFlight 앱으로 깐다.
+4. 같은 빌드 번호(커밋 수)는 두 번 올릴 수 없다: 고친 것을 커밋한 뒤 다시 올린다.
+5. 베타도 운영 서버(`api.5defense.com`)에 붙는다. Apple 로그인 · 구매 복원 · 7일 보고는 서버를 배포해야 된다.
+
 ## 2. 사람이 할 일 (App Store Connect 웹)
 
 1. **계약**: 비즈니스 → 유료 앱 계약에 동의, 은행 · 세금 정보. 이것이 끝나야 상품이 팔리고 샌드박스 결제도 시험된다. 시간이 걸리니 가장 먼저.
 2. **앱 만들기**: 나의 앱 → + → iOS / 기본 언어 한국어 / 번들 ID `kr.signpost.fivemin` / SKU `fivemin`.
 3. **API 키**: 사용자 및 액세스 → 통합 → App Store Connect API → 키 만들기 (역할: 앱 관리자). 받은 `.p8` 은 저장소 밖 `~/.5min/` 에 둔다. 이 키가 있으면 올리기 · 상품 등록 · 글 넣기를 명령으로 할 수 있다.
 4. **Apple 로그인 키**: 개발자 사이트 → Certificates, Identifiers & Profiles → Keys → Sign in with Apple. 계정을 지울 때 Apple 토큰을 폐기하는 데 쓴다 (심사 지침 5.1.1(v)). 서버 코드는 키를 받은 뒤에 만든다.
-5. **앱 번호**가 나오면 `balance app.update_url.iOS` 에 `https://apps.apple.com/app/id<번호>`.
+5. **서버 알림**: 앱 정보 → App Store 서버 알림 → 운영 · 샌드박스 주소 둘 다 `https://api.5defense.com/v1/shop/apple/notify` (Version 2). 환불을 알려 준다.
+6. **앱 번호**가 나오면 `balance app.update_url.iOS` 에 `https://apps.apple.com/app/id<번호>`.
 
 ## 3. 글 (이름 30자 · 부제 30자 · 키워드 100자)
 
@@ -64,8 +73,8 @@
 
 ## 6. 심사 전에 남은 개발
 
-1. StoreKit 결제 · 구매 복원 · 서버 영수증 확인 (LAUNCH 5-2)
+1. ~~StoreKit 결제 · 구매 복원 · 서버 영수증 확인~~ 만들었다 (LAUNCH 5-2) → 상품을 등록하고 서버를 배포한 뒤 샌드박스 계정으로 사 본다 (`ios_run.sh --pay`)
 2. 개발 설정 끄기: `gacha.own_everything` · `shop.test_purchase` → 서버와 함께 배포
 3. 계정 삭제 때 Apple 토큰 폐기 (위 2-4 의 키)
-4. 환불 안내 글: 아이폰은 Apple 이 환불한다 (`shop_review.gd`)
+4. ~~환불 안내 글~~ 아이폰은 Apple 에 신청하는 글로 바꿨다
 5. 스크린샷 6.9인치 (1320×2868) 언어마다

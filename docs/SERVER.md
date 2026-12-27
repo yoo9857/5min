@@ -65,6 +65,8 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `GET /state` | — | `{ state }` |
 | ★ `POST /gacha/pull` | `{ pool, count, expect? }` (1 또는 ten_count. expect = 화면에 보인 값 `free` · `ticket` · `pay`, 더 비싸게 치러야 하면 409 `changed`) | `{ items: [{ item, rarity, pickup, new, count }], free, ticket }` |
 | ★ `POST /shop/buy` | `{ item_id, store, receipt? }` (store = test · google · apple) | `{ item_id }` |
+| ★ `POST /shop/restore` | `{ receipts: [Apple 증명서] }` | `{ restored: [상품], unclaimed: [돈만 내고 못 받은 상품 → /shop/buy 로] }` 한 번만 사는 것의 혜택 · 물건만, 재화는 다시 주지 않는다 |
+| `POST /shop/apple/notify` | `{ signedPayload }` (Apple 이 보냄) | `{ ok }` — 환불하면 평생 혜택을 거둔다 |
 | ★ `POST /enhance` | `{ pool, item }` | `{ level }` |
 | `POST /battle/start` | `{ stage_id, mode? }` (mode = `endless` 면 무한 모드: 1-10 을 깨야, `locked`) | `{ battle_id }` |
 | ★ `POST /battle/report` | `{ battle_id, victory, survived_sec, kills, gold_earned, circle_ratio }` | `{ stars, first_clear, reward, next, ad_offer? }` — `ad_offer = { id, base, mult }` 광고 보상 제안 (docs/ADS.md, 없으면 빠짐) |
