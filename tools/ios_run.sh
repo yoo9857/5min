@@ -3,6 +3,7 @@
 # 기본은 스토어에 올릴 것과 같은 출시 빌드(느린지 볼 때는 이것으로). --debug = 끊김 기록기 · PerfLab 이 붙는 디버그 빌드 (스크립트가 훨씬 느리다).
 # --store = 폰 대신 App Store 에 올릴 파일을 만든다 → build/ios_store/5min.ipa (Xcode 의 Transporter 나 Organizer 로 올린다). 빌드 번호는 커밋 수라 올릴 때마다 커진다.
 # --beta = 그 파일을 TestFlight 로 바로 올린다. 팀 안의 사람만 받는 판으로 올려 (testFlightInternalTestingOnly) 실수로 심사에 내지 못한다. App Store Connect 에 앱이 있어야 한다.
+# --horde = --spikes 에 더해, 켜자마자 무한 모드에서 마물 100 · 150 · 220 마리의 빠르기를 스스로 잰다 (game.log 의 [Horde] 줄, 약 1분 반).
 #   막는 것이 남아 있으면 (python tools/release_check.py ios) 알려 주고 계속한다: 만들어지는지 보는 데도 쓴다.
 # --pay = 진짜 App Store 결제 창 (샌드박스). App Store Connect 에 상품이 있어야 뜬다.
 # --spikes = 출시 빌드에 끊김 기록기만 붙인다 (폰의 Documents/logs/game.log 에 [Spike] 줄).
@@ -17,6 +18,7 @@ for a in "$@"; do
   case "$a" in
     --debug) KIND=debug CONFIG=Debug ;;
     --spikes) TAGS=$TAGS,spikes ;;
+    --horde) TAGS=$TAGS,spikes; HORDE=100,150,220 ;;
     --pay) TAGS=$TAGS,pay ;;
     --store) STORE=1 ;;
     --beta) STORE=1 BETA=1 ;;
@@ -113,5 +115,6 @@ APP=build/ios_dd/Build/Products/$CONFIG-iphoneos/5min.app
 
 # 3) 설치 · 실행
 xcrun devicectl device install app --device "$DEVICE" "$APP"
-xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE" \
+HORDE="${HORDE:-}"
+xcrun devicectl device process launch --terminate-existing --environment-variables "{\"FIVE_HORDE\":\"$HORDE\"}" --device "$DEVICE" "$BUNDLE" \
   || echo "실행이 막히면 아이폰 설정 > 일반 > VPN 및 기기 관리 에서 개발자 앱을 신뢰한 뒤 아이콘을 누른다"

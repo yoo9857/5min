@@ -124,6 +124,7 @@ func _load_hud() -> bool:
 
 func _connect_stage() -> void:
 	PerfLab.attach_if_asked(self)
+	HordeProbe.attach_if_asked(self)
 	_hud.class_chosen.connect(_start_battle)
 	_hud.upgrade_chosen.connect(_on_upgrade_chosen)
 	_hud.restart_requested.connect(_restart)

@@ -14,6 +14,10 @@ const REPORT_SEC := 10.0
 const SLIP_MS := 20.0
 
 ## 지금 재고 있는 것 (전투를 조립하는 단계가 제 이름을 적는다)
+## 마물 수를 쉼표로 ("100,150,220")
+const HORDE := "FIVE_HORDE"
+const HORDE_WAIT := 5.0
+
 static var current: SpikeLog
 
 var _last_usec := 0
@@ -25,6 +29,8 @@ var _texture_mb := 0.0
 var _objects := 0.0
 var _started_msec := 0
 var _where := ""
+## 로비에서 재는 판으로 넘어갈 때까지 (0 = 안 넘어간다)
+var _hop := 0.0
 var _frames := 0
 var _slips := 0
 var _span_ms := 0.0
@@ -35,6 +41,11 @@ static func on() -> bool:
 	return (OS.is_debug_build() or OS.has_feature("spikes")) and DisplayServer.get_name() != "headless"
 
 
+## 마물 떼의 빠르기를 재 달라고 켰나 (HordeProbe, tools/ios_run.sh --horde)
+static func horde() -> bool:
+	return on() and OS.get_environment(HORDE) != ""
+
+
 ## 화면이 있는 디버그 빌드와, 출시와 같은 빠르기로 재려고 태그 spikes 를 단 빌드(tools/ios_run.sh --spikes)에만 붙인다 (스토어 빌드 · 헤드리스 테스트에는 아무 일도 없음)
 static func attach_if_debug(host: Node) -> void:
 	if on():
@@ -42,6 +53,8 @@ static func attach_if_debug(host: Node) -> void:
 		log._where = host.name
 		current = log
 		host.add_child(log)
+		if horde() and host is Control:
+			log._hop = HORDE_WAIT
 
 
 func _ready() -> void:
@@ -72,7 +85,11 @@ func note(what: String) -> void:
 	_events[what] = int(_events.get(what, 0)) + 1
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _hop > 0.0 and not Router.busy:
+		_hop -= delta
+		if _hop <= 0.0:
+			Router.goto(Routes.BATTLE, { "mode": "endless", "class_id": Profile.selected_class() })
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_usec) / 1000.0
 	_last_usec = now
