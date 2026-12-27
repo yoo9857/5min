@@ -7,6 +7,7 @@
 class_name Tower
 extends Node3D
 
+const RUNE_SIZE := 0.16
 const RUNE_COLOR := Color(0.75, 0.45, 1.0)
 const COVERAGE_SEC := 1.15
 const RUNE_ORBIT := 0.6
@@ -26,6 +27,8 @@ const SIDE_HEAT := 0.15
 ## 속성이 있는 타워에 쓰러진 마물의 모습 (monster_fate.gd). 없는 속성은 여느 때처럼 튕겨 나간다
 const FATES := { "laser": &"burn", "fire": &"burn", "frost": &"freeze", "storm": &"shock", "shade": &"void", "sun": &"sun" }
 
+static var _bead: Mesh
+static var _bead_skin: Material
 var tower_id: String = ""
 var stats: Dictionary = {}
 var _cd: float = 0.0
@@ -149,6 +152,17 @@ func rehearse(at: Vector3, target: Node3D) -> void:
 		Events.tower_struck.emit(_look, _weapon, _muzzle(), at, 0.5, maxf(splash, 1.0), true)
 
 
+## 룬 구슬은 모두 같은 모양 · 같은 재질을 쓴다: 저마다 만들면 타워 40채에서 그리기가 300번 넘게 는다
+static func _rune() -> MeshInstance3D:
+	var orb := Visuals.sphere(RUNE_SIZE, RUNE_COLOR)
+	if _bead == null:
+		_bead = orb.mesh
+		_bead_skin = orb.material_override
+	orb.mesh = _bead
+	orb.material_override = _bead_skin
+	return orb
+
+
 ## 보급 카드를 고를 때마다 battle 이 새 능력치로 다시 부른다 (사거리 원·룬 구슬·타격 표시 수도 따라 바뀜).
 func apply_stats(p_stats: Dictionary) -> void:
 	stats = p_stats
@@ -160,7 +174,7 @@ func apply_stats(p_stats: Dictionary) -> void:
 	if _fire_fx != null and _fire_fx.uses_custom_shot():
 		_fire_fx.ensure_slots(count)
 	while _runes.size() < int(stats.get("runes", 0)):
-		var orb := Visuals.sphere(0.16, RUNE_COLOR)
+		var orb := _rune()
 		_rune_pivot.add_child(orb)
 		_runes.append(orb)
 	for i: int in _runes.size():

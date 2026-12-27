@@ -76,8 +76,13 @@ enabled=PackedStringArray("res://addons/five_sign_in/plugin.cfg")
 
 pointing/emulate_touch_from_mouse=true
 
+[threading]
+
+worker_pool/low_priority_thread_ratio=0.6
+
 [rendering]
 
+reflections/sky_reflections/texture_array_reflections.macos=false
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 

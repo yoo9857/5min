@@ -36,6 +36,7 @@ func _init() -> void:
 		_told = now
 		typed.emit(now))
 	editing_toggled.connect(_on_editing)
+	text_change_rejected.connect(func(_over: String) -> void: _tell_keyboard.call_deferred())
 
 
 func _notification(what: int) -> void:
@@ -73,6 +74,24 @@ func compose(now: String) -> void:
 	_saved = (_saved if _saved_at == frame else "") + done
 	_saved_at = frame
 	(func() -> void: text_changed.emit(text)).call_deferred()
+
+
+## 친 글을 게임이 고쳐 쓴다 (코드 칸: 소문자 → 대문자, 한글 자판 → 영문). text 에 바로 쓰면 아이폰의 글자판은 모른 채 옛 글에서 이어 가 글자가 겹친다 (ㅁㅠㅊ → AABC)
+func rewrite(now: String, caret: int) -> void:
+	text = now
+	caret_column = clampi(caret, 0, now.length())
+	_tell_keyboard()
+
+
+## 아이폰의 글자판은 제 글과 견주어 달라진 만큼만 보낸다 → 이 칸의 글이 달라졌으면 다시 알려 준다
+func _tell_keyboard() -> void:
+	if FrameRate.apple and is_editing() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_show(text, get_global_rect(), virtual_keyboard_type as DisplayServer.VirtualKeyboardType, max_length, caret_column)
+
+
+## 영문과 숫자만 받는 칸: 폰에서 영문 자판이 먼저 뜨게 한다
+func take_code() -> void:
+	virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
 
 
 ## 칸을 떠나며 조합 중이던 글자를 글에 넣는다. 돌려주는 것 = 친 글 전부

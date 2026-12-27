@@ -180,7 +180,7 @@ func _ready() -> void:
 	if _auto() and known.has("fps"):
 		_fps = int(known.get("fps", _fps))
 		_vp.scaling_3d_scale = clampf(float(known.get("scale", _cap)), min_scale, _cap)
-	Engine.max_fps = _fps
+	FrameRate.hold(_fps)
 
 
 func _exit_tree() -> void:
@@ -189,7 +189,7 @@ func _exit_tree() -> void:
 	_vp.scaling_3d_scale = 1.0
 	_vp.msaa_3d = Viewport.MSAA_DISABLED
 	_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	Engine.max_fps = FrameRate.cap(str(Profile.setting("fps")))
+	FrameRate.hold(FrameRate.cap(str(Profile.setting("fps"))))
 
 
 ## 화면 너비로 정한 상한. 처음과 창 크기가 바뀔 때 (PC 창 · 폴더블)
@@ -259,7 +259,7 @@ func _judge(gpu_ms: float) -> void:
 		if int(state["fps"]) != _fps:
 			GameLog.debug("RenderScale", "프레임 %d → %d (그래픽 칩 %.1fms, 3D %.2f배)" % [_fps, int(state["fps"]), gpu_ms, now])
 			_fps = int(state["fps"])
-			Engine.max_fps = _fps
+			FrameRate.hold(_fps)
 			_remember()
 			_reset()
 			return
@@ -302,7 +302,7 @@ func _try_more() -> void:
 		_probe = Probe.SMOOTH
 		_slow_fps = _fps
 		_fps = FrameRate.SMOOTH
-		Engine.max_fps = _fps
+		FrameRate.hold(_fps)
 
 
 ## 올려 본 것이 넘쳤다: 처음부터 다시 맞추지 않고 그 한 칸만 되돌린다 (천장은 _measure 가 이미 낮췄다)
@@ -311,7 +311,7 @@ func _undo_probe() -> void:
 		_vp.scaling_3d_scale = maxf(min_scale, _vp.scaling_3d_scale - step)
 	else:
 		_fps = _slow_fps
-		Engine.max_fps = _fps
+		FrameRate.hold(_fps)
 	_probe = Probe.NONE
 	_reset()
 

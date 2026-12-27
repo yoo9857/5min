@@ -67,6 +67,7 @@ var _blocked: PackedByteArray = PackedByteArray()
 var _blocked_origin := Vector2.ZERO
 var _blocked_size := Vector2i.ZERO
 const BLOCK_CELL := 0.5
+const GRID_MARGIN := Vector2(4, 4)
 ## Vector2i(세트, 프레임) → [Transform3D]. 다 심은 뒤 종류마다 MultiMesh 하나로 그린다 (수천 개도 그리기 호출 수십 번).
 var _instances: Dictionary = {}
 var _plaza := Vector3.ZERO
@@ -92,10 +93,8 @@ func build_floor(layout: MapLayout, sampled: GroundMesh = null) -> void:
 	_layout = layout
 	_rng.seed = SCATTER_SEED + (0 if layout.map_id == "forest_edge" else layout.map_id.hash())
 	var extent := extent_of(layout)
-	_build_blocked_grid(extent + Vector2(4, 4))
+	_build_blocked_grid(extent + GRID_MARGIN)
 	var terrain := _terrain_material()
-	if layout.court != null:
-		_fence_court()
 	for r: Rect2 in GroundMesh.skirt(extent,SKIRT):
 		_add_ground(r, terrain if terrain != null else _flat_material(OUTER_COLOR), SKIRT_CELL)
 	_add_ground(Rect2(-extent, extent * 2.0), terrain if terrain != null else _flat_material(GROUND_COLOR), GROUND_CELL)
@@ -697,9 +696,8 @@ func inside_view(p: Vector2) -> bool:
 ## 소품을 심으면 안 되는 곳을 BLOCK_CELL 격자에 한 번 칠해 둔다: 길(관문 밖까지 연장), 강, 연못, 광장.
 func _build_blocked_grid(half: Vector2) -> void:
 	_blocked_origin = -half
-	_blocked_size = Vector2i(ceili(half.x * 2.0 / BLOCK_CELL), ceili(half.y * 2.0 / BLOCK_CELL))
-	_blocked = PackedByteArray()
-	_blocked.resize(_blocked_size.x * _blocked_size.y)
+	_blocked_size = _grid(half)
+	_blocked = _ground.fenced if _ground != null and not _ground.fenced.is_empty() else fence(_layout)
 	_spacing = SPACING.new(_layout) if _layout.terrain.has("war") else null
 	var road_half := _layout.road_width * 0.5 + 0.7
 	for path: PackedVector2Array in _layout.road_polylines():
@@ -736,12 +734,22 @@ func _build_blocked_grid(half: Vector2) -> void:
 		_paint_line(PackedVector2Array([at, at]), _plaza.z + 1.0)
 
 
-## 섬 · 던전: 물과 벽에는 풀도 나무도 심지 않는다
-func _fence_court() -> void:
-	for i: int in _blocked.size():
-		var p := _blocked_origin + (Vector2(i % _blocked_size.x, i / _blocked_size.x) + Vector2(0.5, 0.5)) * BLOCK_CELL
-		if _layout.court.shore(p) < 0.7 or _layout.court.wall(p) < 0.9:
-			_blocked[i] = 1
+static func _grid(half: Vector2) -> Vector2i:
+	return Vector2i(ceili(half.x * 2.0 / BLOCK_CELL), ceili(half.y * 2.0 / BLOCK_CELL))
+
+
+## 심을 수 없는 칸의 바탕. 섬 · 던전은 물과 벽에 풀도 나무도 심지 않는다 (12만 칸을 재므로 뒤 스레드에서 미리 부른다, FieldEntry._sample)
+static func fence(layout: MapLayout) -> PackedByteArray:
+	var half := extent_of(layout) + GRID_MARGIN
+	var cells := _grid(half)
+	var out := PackedByteArray()
+	out.resize(cells.x * cells.y)
+	if layout.court != null:
+		for i: int in out.size():
+			var p := (Vector2(i % cells.x, floori(float(i) / cells.x)) + Vector2(0.5, 0.5)) * BLOCK_CELL - half
+			if layout.court.shore(p) < 0.7 or layout.court.wall(p) < 0.9:
+				out[i] = 1
+	return out
 
 
 func _paint_line(pts: PackedVector2Array, half: float) -> void:

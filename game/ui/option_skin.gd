@@ -330,6 +330,8 @@ static func add_switch(line: HBoxContainer, key: String) -> ToggleSwitch:
 	control.accessibility_name = T.t("settings." + key.trim_suffix("_on"))
 	control.toggled.connect(func(on: bool) -> void:
 		Profile.set_setting(key, on)
+		if key == "vibration":
+			Buzz.mark("on")
 		Sfx.play("click"))
 	line.add_child(control)
 	return control

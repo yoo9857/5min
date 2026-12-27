@@ -330,22 +330,30 @@ func _on_monster_fell(fate: StringName, at: Vector3, height: float, push: Vector
 	plasma.fell(fate, at, height, push)
 
 
-## 리허설 (전투 시작, RehearsalStage): 치명타 · 처치 · 기술 그림을 at 에 한 번씩 — 셰이더 준비와 큰 글자 모양 그리기를 미리 끝낸다.
+## 리허설 (전투 시작, RehearsalStage): 치명타 · 처치 그림을 at 에 한 번씩 — 셰이더 준비와 큰 글자 모양 그리기를 미리 끝낸다.
 ## 게임 값(골드 · 처치 수 · 미션)은 이벤트가 아니라 여기 그림 함수만 불러 건드리지 않고, 글자는 띄운 즉시 걷는다
-func rehearse(at: Vector3, monster_id: String, skill_id: String) -> void:
+func rehearse(at: Vector3, monster_id: String) -> void:
 	_on_monster_impact(at, Vector3.RIGHT, CRIT_TEXT_COLOR, true, 1.0)
 	_on_monster_hit(at, 7.0, true)
 	_on_monster_hit(at, 7.0, false)
 	_on_monster_killed(monster_id, at, 1)
-	if skill_id != "":
-		_on_skill_charging(skill_id, 0.1)
-		_on_skill_fired(skill_id, at, 2.0)
-		_on_skill_pulsed(skill_id, at, 2.0, false)
-		_on_skill_pulsed(skill_id, at, 2.0, true)
 	_on_blow(at, Vector3.RIGHT, HIT_TEXT_COLOR, 2.0)
 	foes.rehearse(at)
 	towers.rehearse(at)
 	plasma.rehearse(at)
+	_put_away()
+
+
+## 기술 하나의 그림
+func rehearse_skill(at: Vector3, skill_id: String) -> void:
+	_on_skill_charging(skill_id, 0.1)
+	_on_skill_fired(skill_id, at, 2.0)
+	_on_skill_pulsed(skill_id, at, 2.0, false)
+	_on_skill_pulsed(skill_id, at, 2.0, true)
+	_put_away()
+
+
+func _put_away() -> void:
 	_punch_cooldown = 0.0
 	_heavy_this_frame = false
 	_impacts_this_frame = 0

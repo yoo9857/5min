@@ -29,6 +29,8 @@ var _variants: Dictionary = {}
 var _parts: Dictionary = {}
 var _chunks: Array[Callable] = []
 var _worker := -1
+## 심을 수 없는 칸의 바탕 (MapView.fence 를 뒤 스레드에서 미리 잰 것, 비면 그 자리에서 잰다)
+var fenced := PackedByteArray()
 var deferred := false
 
 

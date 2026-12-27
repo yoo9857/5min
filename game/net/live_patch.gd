@@ -13,6 +13,8 @@ const FILES: Array[String] = ["attendance.json", "balance.json", "chapters.json"
 	"upgrades.json", "waves.json", "weapon_types.json", "weapons.json", "wings.json"]
 ## 그림 · 코드가 앱에 있어야 하는 표: 앱이 모르는 id 가 들어 있으면 새 앱이 필요한 묶음이다
 const NEEDS_ART: Array[String] = ["classes.json", "monsters.json", "skills.json", "weapons.json", "weapon_types.json", "tower_parts.json", "towers.json", "hero_towers.json", "chapters.json", "stages.json", "wings.json", "elements.json", "hides.json"]
+## 이름으로 찾아 쓰는 표: 묶음에 없는 이름은 앱에 든 것으로 채운다 (안 채우면 화면에 글 대신 이름이 나오고, 새 화면의 설정이 빈다)
+const FILLED: Array[String] = ["texts.json", "balance.json"]
 const MAX_CRASHES := 3
 const REFUSE_SEC := 86400
 ## 쓰지 않는 까닭 (기록에 남는 짧은 말): unreadable · hash · older_server · missing:<파일> · shape:<파일> · load (읽다가 문제) · crash_loop 와
@@ -70,7 +72,8 @@ static func older(a: String, b: String) -> bool:
 	return false
 
 
-## 서버가 보낸 묶음을 열어 본다 → { files, error }. want = /v1/live 가 말한 지문
+## 서버가 보낸 묶음을 열어 본다 → { files, error }. want = /v1/live 가 말한 지문.
+## 앱에 있는 스테이지 · 마물이 묶음에 없으면 버전 숫자가 같아도 옛 서버다 (배포하기 전에 폰에 깐 시험판): 받으면 새 장이 앱에서 사라진다
 static func open(text: String, want: String) -> Dictionary:
 	var pack: Variant = JsonIO.parse(text, "live")["data"]
 	if not (pack is Dictionary) or not ((pack as Dictionary).get("files") is Dictionary):
@@ -93,7 +96,28 @@ static func open(text: String, want: String) -> Dictionary:
 		for id: String in (theirs as Dictionary):
 			if not mine.has(id):
 				return _no(WHY_NEWER)
+		for id: String in mine if not older(app_version(), str(pack.get("app", ""))) else {}:
+			if not (theirs as Dictionary).has(id):
+				return _no("older_server")
+	for name: String in FILLED:
+		var table: Variant = JsonIO.parse(str(files[name]), name)["data"]
+		if not (table is Dictionary):
+			return _no("shape:" + name)
+		if _fill(table, JsonIO.read(path_of(name))["data"]):
+			files[name] = JSON.stringify(table)
 	return { "files": files, "error": "" }
+
+
+## theirs 에 없는 이름만 mine 에서 (있는 값은 서버 것 그대로). 채운 것이 있으면 true
+static func _fill(theirs: Dictionary, mine: Dictionary) -> bool:
+	var filled := false
+	for key: String in mine:
+		if not theirs.has(key):
+			theirs[key] = mine[key]
+			filled = true
+		elif theirs[key] is Dictionary and mine[key] is Dictionary:
+			filled = _fill(theirs[key], mine[key]) or filled
+	return filled
 
 
 static func _no(why: String) -> Dictionary:
@@ -149,6 +173,14 @@ static func drop() -> void:
 	state.erase("hash")
 	state.erase("tries")
 	_write(state)
+
+
+## 튕김이나 읽다 난 문제로 거절했던 것을 한 번 더 받아 본다: 서버가 값이 다르다고 막는 동안 하루 종일 아무것도 못 사는 것보다 낫다
+static func forgive() -> void:
+	var state := _state()
+	if str(state.get("why", "")) in ["crash_loop", "load"]:
+		state.erase("refused")
+		_write(state)
 
 
 ## 이 묶음은 하루 동안 받지 않는다

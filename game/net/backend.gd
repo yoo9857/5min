@@ -47,7 +47,11 @@ var _raid_starting := false
 var _raid_reporting := 0
 ## local_delay_sec 로 늦춘 요청: [남은 초, op, args]
 var _delayed: Array[Array] = []
-var _last_sync_msec := -1000000
+## 서버 값을 마지막으로 받은 때 (유닉스 초). 켠 뒤의 시계는 아이폰이 잠든 동안 가지 않는다
+var _synced_at := 0.0
+## 끊겨서 못 맞췄으면 로비에서 이만큼 뒤에 다시 (0 = 할 일 없음)
+var _sync_wait := 0.0
+var _sync_pause := 0.0
 
 
 func _ready() -> void:
@@ -258,8 +262,36 @@ func set_nickname(name_text: String, done: Callable) -> void:
 
 ## 서버 값으로 맞춘다 (http: 로그인 · 상태 받기 · 끊겨서 못 보낸 전투 결과 다시 보내기). local 은 바로 끝 → { ok, error }
 func sync(done: Callable = Callable()) -> void:
-	_last_sync_msec = Time.get_ticks_msec()
-	_run("sync", [], done)
+	_sync_wait = 0.0
+	_run("sync", [], func(r: Dictionary) -> void:
+		if str(r.get("error", "")) == "":
+			_synced_at = Time.get_unix_time_from_system()
+			_sync_pause = 0.0
+		elif ServerReply.unsure(str(r["error"])):
+			_sync_pause = clampf(_sync_pause * 3.0, 5.0, 60.0)
+			_sync_wait = _sync_pause
+		if done.is_valid():
+			done.call(r))
+
+
+## 무한 모드를 하다 앱이 뒤로 갈 때 · 돌아왔을 때 (HttpBackend.keep_draft)
+func keep_draft(summary: Dictionary) -> void:
+	if _impl.has_method("keep_draft"):
+		_impl.call("keep_draft", summary)
+
+
+func drop_draft() -> void:
+	if _impl.has_method("drop_draft"):
+		_impl.call("drop_draft")
+
+
+## 복귀한 순간은 망이 아직 안 붙어 있을 때가 많다: 로비에 있는 동안 5 · 15 · 45 · 60초마다 다시 맞춘다
+func _retry_sync(delta: float) -> void:
+	if _sync_wait <= 0.0 or Router.current_path == Routes.BATTLE or Legal.pending():
+		return
+	_sync_wait -= delta
+	if _sync_wait <= 0.0:
+		sync()
 
 
 ## 계정을 지운다 (스토어 정책) → { ok, error }. 성공하면 이 기기의 세이브도 처음으로
@@ -310,7 +342,7 @@ func use_transfer_code(code: String, done: Callable) -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_APPLICATION_RESUMED and what != NOTIFICATION_APPLICATION_FOCUS_IN:
 		return
-	if is_online() and Time.get_ticks_msec() - _last_sync_msec > int(float(GameDB.bal("backend.resync_sec", 60.0)) * 1000.0):
+	if is_online() and absf(Time.get_unix_time_from_system() - _synced_at) > float(GameDB.bal("backend.resync_sec", 60.0)):
 		sync()
 
 
@@ -341,6 +373,7 @@ func _run(op: String, args: Array, done: Callable, raid_report := false) -> void
 
 
 func _process(delta: float) -> void:
+	_retry_sync(delta)
 	var due: Array[Array] = []
 	for job: Array in _delayed:
 		job[0] = float(job[0]) - delta

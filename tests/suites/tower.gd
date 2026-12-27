@@ -324,7 +324,7 @@ func test_tower_craft_flight() -> void:
 func test_tower_cadence() -> void:
 	var beam := UpgradeSystem.compute(GameDB.towers.laser, [], GameDB.bal("towers", {}))
 	beam.damage = 3.5
-	check(Battle.build_info(GameDB.towers.laser, beam).contains("3.5") and Battle.tower_row(beam, beam)[0].text == "3.5",
+	check(Battle.build_info(GameDB.towers.laser, beam).contains("3.5") and BattleLedger.tower_row(beam, beam)[0].text == "3.5",
 			"레이저: 설치 안내와 타워 표는 소수점 위력을 보존")
 	for id: String in ["arrow", "cannon", "laser"]:
 		for speed: int in [1, 2]:

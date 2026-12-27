@@ -5,6 +5,7 @@
 class_name HttpBackend
 extends Node
 
+const WebWindow := preload("res://game/net/web_window.gd")
 const TAG := "HttpBackend"
 const SESSION_PATH := "user://backend_session.json"
 const DEVICE_BYTES := 24
@@ -39,7 +40,11 @@ var _later: Array[Array] = []
 ## 다시 보낼 요청: [남은 초, [method, path, body, done, attempt, authed, request_owner]]
 var _retries: Array[Array] = []
 ## 브라우저 로그인 기다리기 (SignIn.WEB): { provider, state, done, wait } — 비면 기다리는 것 없음
-var _web_login := {}
+var _web_login := {}:
+	set(value):
+		_web_login = value
+		if value.is_empty():
+			WebWindow.close()
 ## 서버에 있다고 아는 장착 묶음 (LoadoutSync.digest). 지금 묶음과 다르면 보낼 것이 있다 — "" = 아직 서버 값을 못 받음
 var _loadout_known := ""
 var _loadout_sending := false
@@ -49,6 +54,8 @@ var _consent_sent := ""
 ## 결과를 모르고 끝난 요청 (끊김): "플레이어|길|내용" → request_id. 똑같은 것을 다시 누르면 같은 id 로 보내 서버가 처음 결과를 그대로 준다
 ## (뽑기 · 강화 · 구매의 값이 두 번 나가지 않고, 쿠폰은 already 대신 성공이 온다)
 var _unsure := {}
+## 하다가 앱이 뒤로 간 무한 모드 판의 지금까지 결과 (keep_draft)
+var _draft := {}
 
 
 func _ready() -> void:
@@ -66,6 +73,9 @@ func _ready() -> void:
 			_raid_report = saved["raid_report"]
 	if _player_id != "" and saved.get("raid_owner") == _player_id:
 		_loadout_known = str(saved.get("loadout_known", ""))
+		if saved.get("draft") is Dictionary and not (saved["draft"] as Dictionary).is_empty():
+			_pending_reports.append((saved["draft"] as Dictionary).duplicate())
+			_save_session()
 	if _device_id == "":
 		_device_id = Crypto.new().generate_random_bytes(DEVICE_BYTES).hex_encode()
 		_save_session()
@@ -122,7 +132,8 @@ func start_battle(stage_id: String, mode: String, class_id: String = "") -> void
 	_ask_battle(body, _battle_turn, Time.get_ticks_msec() + int(_start_grace() * 1000.0))
 
 
-## 시작을 알리지 못하면 서버가 봐주는 동안 되풀이해 알린다. 그 뒤로는 알려도 결과가 거절되므로 그만두고 미리 알려 준다
+## 시작을 알리지 못하면 서버가 봐주는 동안 되풀이해 알린다. 그 뒤로는 알려도 결과가 거절되므로 그만두고 미리 알려 준다.
+## 무한 모드는 오래 버틸수록 늦은 시작을 더 봐주므로 (버틴 시간의 1/10) 알려 준 뒤에도 계속 알린다
 func _ask_battle(body: Dictionary, turn: int, until: int) -> void:
 	if turn != _battle_turn:
 		return
@@ -133,6 +144,10 @@ func _ask_battle(body: Dictionary, turn: int, until: int) -> void:
 			_battle_id = str(r.get("battle_id", ""))
 		elif str(r.get("error", "")) == Backend.ERR_OFFLINE and Time.get_ticks_msec() < until:
 			_later.append([float(GameDB.bal("backend.retry_sec", 1.5)), _ask_battle.bind(body, turn, until)])
+		elif str(body.get("mode", "")) == "endless" and str(r.get("error", "")) == Backend.ERR_OFFLINE:
+			if until >= 0:
+				Events.battle_unrecorded.emit()
+			_later.append([float(GameDB.bal("backend.late_start_sec", 5.0)), _ask_battle.bind(body, turn, -1)])
 		else:
 			Events.battle_unrecorded.emit())
 
@@ -185,7 +200,7 @@ func start_raid(class_id: String, first_side: String, done: Callable) -> void:
 		if r.get("ok", false) and (r.get("first_side") not in ["left", "right"] or str(r.get("battle_id", "")) == ""
 				or r.get("rules_version") != body["rules_version"]):
 			r = { "error": "unavailable" }
-		if r.get("error") not in [Backend.ERR_OFFLINE, "rate_limited"]:
+		if not ServerReply.unsure(str(r.get("error", ""))):
 			_raid_start = {}
 			if not _save_session():
 				done.call({ "error": "save_failed" })
@@ -212,8 +227,7 @@ func _flush_raid(done: Callable) -> void:
 		_raid_waiters.append(done)
 		return
 	if not _save_session():
-		done.call({ "error": "save_failed" })
-		return
+		GameLog.warn(TAG, "보스 판의 결과를 기기에 적지 못함 — 보내기는 한다")
 	_raid_waiters.append(done)
 	var waiting := _raid_waiters
 	var body := _raid_report
@@ -244,16 +258,35 @@ func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: C
 		GameLog.warn(TAG, "전투 시작을 서버에 알리지 못해 결과를 보낼 수 없음 (stage %s)" % stage_id)
 		done.call({ "error": Backend.ERR_OFFLINE, "pending": false })
 		return
-	var body := { "battle_id": _battle_id, "victory": victory, "survived_sec": float(summary.get("survived_sec", 0.0)),
-			"kills": int(summary.get("kills", 0)), "gold_earned": int(summary.get("gold_earned", 0)), "circle_ratio": float(summary.get("circle_ratio", 0.0)),
-			"request_id": _new_request_id() }
+	var body := _report_body(victory, summary)
 	_battle_id = ""
+	_draft = {}
 	_pending_reports.append(body)
 	_save_session()
 	_send_report(body, func(r: Dictionary) -> void:
-		var queued := str(r.get("error", "")) == Backend.ERR_OFFLINE
+		var queued := ServerReply.unsure(str(r.get("error", "")))
 		done.call({ "error": str(r.get("error", "")), "pending": queued, "stars": int(r.get("stars", 0)), "first_clear": bool(r.get("first_clear", false)),
 				"reward": int(r.get("reward", 0)), "next": str(r.get("next", "")), "ad_offer": AdRewardRules.clean_offer(r.get("ad_offer")) }))
+
+
+## 무한 모드를 하다 앱이 뒤로 갔다: 아이폰은 그대로 끝낼 수 있으므로 지금까지의 결과를 적어 둔다. 돌아와 이어 하면 버리고, 다시 켰는데 남아 있으면 그 판의 결과로 보낸다
+func keep_draft(summary: Dictionary) -> void:
+	if _battle_id == "":
+		return
+	_draft = _report_body(false, summary)
+	_save_session()
+
+
+func drop_draft() -> void:
+	if not _draft.is_empty():
+		_draft = {}
+		_save_session()
+
+
+func _report_body(victory: bool, summary: Dictionary) -> Dictionary:
+	return { "battle_id": _battle_id, "victory": victory, "survived_sec": float(summary.get("survived_sec", 0.0)),
+			"kills": int(summary.get("kills", 0)), "gold_earned": int(summary.get("gold_earned", 0)), "circle_ratio": float(summary.get("circle_ratio", 0.0)),
+			"request_id": _new_request_id() }
 
 
 ## 적어 둔 결과를 보낸다. 받아졌거나 서버가 거절했으면(이미 받음 · 말이 안 됨 · 사라진 판) 목록에서 뺀다
@@ -262,7 +295,7 @@ func _send_report(body: Dictionary, done: Callable) -> void:
 	_reporting[id] = true
 	_send(HTTPClient.METHOD_POST, "/v1/battle/report", body, func(r: Dictionary) -> void:
 		_reporting.erase(id)
-		if str(r.get("error", "")) != Backend.ERR_OFFLINE:
+		if not ServerReply.unsure(str(r.get("error", ""))):
 			_pending_reports.erase(body)
 			_save_session()
 		_on_report(r)
@@ -280,7 +313,7 @@ func claim_ad_bonus(offer_id: String, done: Callable) -> void:
 func _send_ad_claim(body: Dictionary, done: Callable) -> void:
 	_send(HTTPClient.METHOD_POST, "/v1/battle/ad_bonus", body, func(r: Dictionary) -> void:
 		var error := str(r.get("error", ""))
-		if error != Backend.ERR_OFFLINE and error != "account_changed":
+		if not ServerReply.unsure(error):
 			_pending_ads.erase(body)
 			_save_session()
 		done.call({ "error": error, "bonus": int(r.get("bonus", 0)), "mult": int(r.get("mult", 0)) }), 0, true, _player_id)
@@ -322,7 +355,7 @@ func _flush_ad_claims() -> void:
 	for body: Variant in _pending_ads.duplicate():
 		_send(HTTPClient.METHOD_POST, "/v1/battle/ad_bonus", body, func(r: Dictionary) -> void:
 			var error := str(r.get("error", ""))
-			if error == Backend.ERR_OFFLINE or error == "account_changed" or error == "not_reported":
+			if ServerReply.unsure(error) or error == "not_reported":
 				return
 			_pending_ads.erase(body)
 			_save_session(), 0, true, _player_id)
@@ -371,10 +404,10 @@ func _start_web_login(provider: String, done: Callable) -> void:
 		if not bool(r["ok"]):
 			done.call({ "error": str(r.get("error", "")) })
 			return
-		if OS.shell_open(str(r.get("url", ""))) != OK:
+		if not WebWindow.open(str(r.get("url", ""))):
 			done.call({ "error": SignIn.ERR_UNAVAILABLE })
 			return
-		_web_login = { "provider": provider, "state": str(r.get("state", "")), "done": done, "wait": _poll_seconds() })
+		_web_login = { "provider": provider, "state": str(r.get("state", "")), "done": done, "wait": WebWindow.poll_seconds() })
 
 
 ## 브라우저 로그인을 그만 기다린다 (계정 창을 닫음) → 기다리던 done 에 cancelled
@@ -386,18 +419,14 @@ func cancel_login() -> void:
 	done.call({ "error": SignIn.ERR_CANCELLED })
 
 
-static func _poll_seconds() -> float:
-	return float(GameDB.bal("account.web_login_poll_seconds", 2.0))
-
-
 func _poll_web_login() -> void:
 	var login := _web_login
 	_send(HTTPClient.METHOD_POST, "/v1/account/%s/poll" % str(login["provider"]), { "state": login["state"] }, func(r: Dictionary) -> void:
 		if _web_login != login:
 			return
 		var status := str(r.get("status", ""))
-		if bool(r["ok"]) and status == "pending":
-			login["wait"] = _poll_seconds()
+		if bool(r["ok"]) and status == "pending" and not WebWindow.shut():
+			login["wait"] = WebWindow.poll_seconds()
 			return
 		_web_login = {}
 		var done: Callable = login["done"]
@@ -407,7 +436,7 @@ func _poll_web_login() -> void:
 			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": login["provider"], "token": str(r.get("token", "")), "device_id": _device_id },
 					func(l: Dictionary) -> void: done.call(_outcome(l)))
 		else:
-			done.call({ "error": SignIn.ERR_CANCELLED if status == "expired" else str(r.get("error", "bad_login")) }))
+			done.call({ "error": SignIn.ERR_CANCELLED if status in ["expired", "pending"] else str(r.get("error", "bad_login")) }))
 
 
 func resolve_account(ticket: String, choice: String, done: Callable) -> void:
@@ -563,7 +592,7 @@ func _mutate(path: String, body: Dictionary, done: Callable) -> void:
 	with_id["request_id"] = _unsure.get(slot, _new_request_id())
 	_unsure[slot] = with_id["request_id"]
 	_send(HTTPClient.METHOD_POST, path, with_id, func(r: Dictionary) -> void:
-		if str(r.get("error", "")) != Backend.ERR_OFFLINE:
+		if not ServerReply.unsure(str(r.get("error", ""))):
 			_unsure.erase(slot)
 		done.call(r))
 
@@ -612,11 +641,12 @@ func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void
 		return
 	Backend.set_gate({})
 	var reply: Dictionary = parsed
-	if code == 401 and bool(job[5]) and int(job[4]) == 0:
+	if code == 401 and bool(job[5]):
 		_token = ""
 		_save_session()
-		_send(int(job[0]), str(job[1]), job[2], done, 1, true, request_owner)
-		return
+		if int(job[4]) == 0:
+			_send(int(job[0]), str(job[1]), job[2], done, 1, true, request_owner)
+			return
 	if code >= 400:
 		if str(reply.get("error", "")) == Backend.ERR_DATA and Backend.live != null:
 			Backend.live.hurry()
@@ -671,7 +701,7 @@ func _login_then(next: Callable, fail: Callable) -> void:
 	if _logging_in:
 		return
 	_logging_in = true
-	var country := OS.get_locale().get_slice("_", 1).to_upper()
+	var country := ServerReply.country_of(OS.get_locale())
 	_send(HTTPClient.METHOD_POST, "/v1/auth/device", { "device_id": _device_id, "country": country }, func(r: Dictionary) -> void:
 		_logging_in = false
 		var waiting := _after_login.duplicate()
@@ -765,4 +795,4 @@ func _save_session() -> bool:
 	if _session == null or _session.path != session_path:
 		_session = SaveStore.new(session_path, 1, {})
 	return _session.save_data({ "device_id": _device_id, "token": _token, "player_id": _player_id, "pending_reports": _pending_reports, "pending_ads": _pending_ads,
-			"raid_owner": _player_id, "raid_start": _raid_start, "raid_report": _raid_report, "loadout_known": _loadout_known })
+			"raid_owner": _player_id, "raid_start": _raid_start, "raid_report": _raid_report, "loadout_known": _loadout_known, "draft": _draft })

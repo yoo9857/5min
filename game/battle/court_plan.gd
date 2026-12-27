@@ -44,6 +44,7 @@ var _shore := PackedFloat32Array()
 var _wall := PackedFloat32Array()
 var _road := PackedFloat32Array()
 var _picture: ImageTexture
+var _sketch: Image
 
 
 func _init(layout: MapLayout, raw: Dictionary) -> void:
@@ -186,8 +187,17 @@ func _span(out: Array[Dictionary], a: Vector2, b: Vector2, main: bool) -> void:
 
 ## 바닥 · 물 셰이더가 읽는 그림: R = 물가까지 (0.5 = 물가), G = 벽까지, B = 등불의 빛, A = 바깥에서 드는 햇빛
 func picture() -> ImageTexture:
-	if _picture != null:
-		return _picture
+	if _picture == null:
+		sketch()
+		_picture = ImageTexture.create_from_image(_sketch)
+		_sketch = null
+	return _picture
+
+
+## 그림의 점을 찍는 일 (13만 칸). 로딩 화면이 멈추지 않게 뒤 스레드에서 미리 부른다 (FieldEntry._sample)
+func sketch() -> void:
+	if _picture != null or _sketch != null:
+		return
 	var data := PackedByteArray()
 	data.resize(_shore.size() * 4)
 	for i: int in _shore.size():
@@ -195,8 +205,7 @@ func picture() -> ImageTexture:
 		data[i * 4 + 1] = clampi(roundi(maxf(_wall[i], 0.0) / REACH * 255.0), 0, 255)
 	_glowing(data, "lamps", 2)
 	_glowing(data, "days", 3)
-	_picture = ImageTexture.create_from_image(Image.create_from_data(_size.x, _size.y, false, Image.FORMAT_RGBA8, data))
-	return _picture
+	_sketch = Image.create_from_data(_size.x, _size.y, false, Image.FORMAT_RGBA8, data)
 
 
 ## 빛 [x, z, 반지름, 세기] 을 그림의 한 칸(channel)에 더한다. 벽 너머로는 덜 샌다

@@ -56,6 +56,12 @@ static func picture_of(card: Dictionary) -> Texture2D:
 	return _pictures.get(id)
 
 
+## 전투를 여는 동안: 나올 수 있는 카드의 그림을 모두 들고 있는다 (작은 그림 14장)
+static func keep_pictures() -> void:
+	for card: Dictionary in GameDB.upgrades:
+		picture_of(card)
+
+
 ## 자동 선택 시간을 깎는다 (멈춘 동안에도 흐른다 — 카드 창이 전투를 멈추므로)
 func tick(delta: float) -> void:
 	if auto_pick_t > 0.0 and not pending_cards.is_empty():

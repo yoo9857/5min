@@ -251,7 +251,7 @@ func _windows() -> void:
 			_hud.pause.show("04:12", "64%", false, 1)
 			await _frames(3)
 			bad.append(_fits("일시정지", least))
-			_hud.show_details(_battle.details())
+			_hud.show_details(BattleLedger.of(_battle))
 			await _frames(3)
 			bad.append(_fits("전투 정보", least))
 			var table: Control = _hud.modal._pair.get_child(0)
@@ -332,7 +332,7 @@ func _picture() -> void:
 		await _frames(3)
 		var volume := _hud.modal.content.find_children("*", "HSlider", true, false)[0].get_parent_control().get_child(1) as Label
 		_check.call(_fits("일시정지", 0.999) == "" and (lang != "ko" or volume.get_line_count() == 1), "%s 세로 일시정지: 줄지 않고 화면 안에, 한국어 소리 크기는 한 줄 %s" % [lang, _fits("일시정지", 0.999)])
-		_hud.show_details(_battle.details())
+		_hud.show_details(BattleLedger.of(_battle))
 		await _frames(4)
 		var list: ScrollContainer = _hud.details.scroll_box.get_parent_control()
 		_check.call(_fits("전투 정보", 0.999) == "" and _hud.details.scroll_box.size.y <= list.size.y + 1.0, "%s 세로 전투 정보: 카드를 고르기 전에는 스크롤 없이 한눈에 %s" % [lang, _fits("전투 정보", 0.999)])

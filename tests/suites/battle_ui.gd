@@ -42,6 +42,16 @@ func test_pause_and_hud() -> void:
 	toggle.set_on(not vib_before)
 	check(switches.size() == 4 and bool(Profile.setting("vibration")) == (not vib_before), "설정 스위치: 누르면 값이 뒤집혀 저장됨")
 	toggle.set_on(vib_before)
+	var finger := InputEventScreenTouch.new()
+	finger.pressed = true
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	add_child(toggle)
+	for event: InputEvent in [click, finger]:
+		toggle._gui_input(event)
+	check(toggle.on == (not vib_before), "설정 스위치: 폰에서 한 번 누르면(터치 + 마우스) 한 번만 뒤집힌다")
+	toggle.set_on(vib_before)
 	toggle.free()
 	battle.resume()
 	check(battle.state == battle.State.RUNNING and not get_tree().paused and not hud.is_modal_open(), "계속하기: RUNNING + 다시 움직임 + 메뉴 닫힘")
@@ -205,7 +215,7 @@ func test_pause_and_hud() -> void:
 	hud.toggle_minimap()
 	Events.gold_changed.emit(37)
 	check(hud.build_bar.gold_label.text == "37", "HUD: 금화 상자의 명판에 지금 골드")
-	var info: Array[Dictionary] = battle.details()
+	var info: Array[Dictionary] = BattleLedger.of(battle)
 	var crit_card: Dictionary = {}
 	for c: Dictionary in GameDB.upgrades:
 		if str(c.get("stat", "")) == "crit_chance":
@@ -214,17 +224,17 @@ func test_pause_and_hud() -> void:
 	battle._upgrades.apply(crit_card)
 	var crit_after := float(battle._tower_stats("arrow")["crit_chance"])
 	var arrow_before: Array = ((info[1]["table"] as Dictionary)["rows"] as Array)[0]["values"]
-	var arrow_after: Array = ((battle.details()[1]["table"] as Dictionary)["rows"] as Array)[0]["values"]
+	var arrow_after: Array = ((BattleLedger.of(battle)[1]["table"] as Dictionary)["rows"] as Array)[0]["values"]
 	check(info.size() == 4 and (info[0]["chips"] as Array).size() == 3 and ((info[1]["table"] as Dictionary)["rows"] as Array).size() >= 5
-			and (((info[2]["table"] as Dictionary)["rows"] as Array)[0]["values"] as Array).size() == Battle.HERO_COLUMNS.size()
-			and arrow_before.size() == Battle.TOWER_COLUMNS.size()
+			and (((info[2]["table"] as Dictionary)["rows"] as Array)[0]["values"] as Array).size() == BattleLedger.HERO_COLUMNS.size()
+			and arrow_before.size() == BattleLedger.TOWER_COLUMNS.size()
 			and str(arrow_before[3]["text"]) == "%d%%" % roundi(crit_before * 100.0) and bool(arrow_before[3]["up"]) == (crit_before > 0.0)
 			and crit_after > crit_before and str(arrow_after[3]["text"]) == "%d%%" % roundi(crit_after * 100.0) and bool(arrow_after[3]["up"])
 			and bool(arrow_after[0]["up"]) == bool(arrow_before[0]["up"])
-			and (battle.details()[3]["lines"] as Array).size() >= maxi(1, (info[3]["lines"] as Array).size()),
+			and (BattleLedger.of(battle)[3]["lines"] as Array).size() >= maxi(1, (info[3]["lines"] as Array).size()),
 			"전투 정보: 기록 3칸 · 타워 표 · 용사 표 · 고른 카드, 치명 카드를 고르면 치명 칸만 오르고 초록 표시 (%s)" % str(arrow_after[3]["text"]))
-	var heal_row := Battle.tower_row({ "attack": "heal", "heal": 12.0, "interval": 2.0, "range": 4.0, "damage": 0.0 }, { "heal": 10.0, "interval": 2.0, "range": 4.0, "damage": 0.0 })
-	var both_row := Battle.tower_row({ "attack": "splash", "damage": 20.0, "interval": 1.0, "range": 4.0, "splash": 1.6, "extra_targets": 2 }, { "damage": 20.0, "interval": 1.0, "range": 4.0, "splash": 1.6 })
+	var heal_row := BattleLedger.tower_row({ "attack": "heal", "heal": 12.0, "interval": 2.0, "range": 4.0, "damage": 0.0 }, { "heal": 10.0, "interval": 2.0, "range": 4.0, "damage": 0.0 })
+	var both_row := BattleLedger.tower_row({ "attack": "splash", "damage": 20.0, "interval": 1.0, "range": 4.0, "splash": 1.6, "extra_targets": 2 }, { "damage": 20.0, "interval": 1.0, "range": 4.0, "splash": 1.6 })
 	check(str(both_row[4]["text"]).length() <= 10 and bool(both_row[4]["up"]), "전투 정보: 폭발 + 연쇄가 함께 있어도 특수 칸 글자가 짧게 (%s)" % str(both_row[4]["text"]))
 	check(str(heal_row[0]["text"]) == "+12" and bool(heal_row[0]["up"]) and not bool(heal_row[1]["up"]) and str(heal_row[3]["text"]) == Hud.DETAILS_NONE and str(heal_row[4]["text"]) == Hud.DETAILS_NONE,
 			"전투 정보: 회복 타워는 위력 칸에 회복량, 치명 · 특수 칸은 비움")
@@ -392,7 +402,7 @@ func test_pause_and_hud() -> void:
 	var cells_fit := true
 	var spilled: Array[String] = []
 	for strip: Node in hud.details.scroll_box.get_children():
-		if not (strip is PanelContainer) or not (strip.get_child(0) is HBoxContainer) or strip.get_child(0).get_child_count() != Battle.TOWER_COLUMNS.size() + 2:
+		if not (strip is PanelContainer) or not (strip.get_child(0) is HBoxContainer) or strip.get_child(0).get_child_count() != BattleLedger.TOWER_COLUMNS.size() + 2:
 			continue
 		var crit_cell: Label = strip.get_child(0).get_child(5)
 		column_x.append(crit_cell.global_position.x)

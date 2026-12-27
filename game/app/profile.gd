@@ -34,8 +34,6 @@ const DEFAULTS := {
 }
 ## 재화: coins = 판에서 번 골드가 쌓인 것 (강화·상점용), gems = 유료 재화, claws · scales = 잿불룡의 발톱(+11 강화) · 비늘(오로라)
 const CURRENCIES: Array[String] = ["coins", "gems", "claws", "scales"]
-## 진동 길이 (ms) — 용사가 맞았을 때
-const HIT_VIBRATE_MS := 40
 const TowerRecord := preload("res://game/app/tower_record.gd")
 
 signal currency_changed(key: String, amount: int)
@@ -484,7 +482,7 @@ func equip_weapon(class_id: String, weapon_id: String) -> bool:
 
 
 func vibrate_hit() -> void:
-	Buzz.play(HIT_VIBRATE_MS, 1.0)
+	Buzz.mark("hit")
 
 
 ## 지금 쓰는 언어: 고른 언어, 안 골랐으면 기기 언어, 그것도 지원하지 않으면 영어(없으면 기본 언어)
@@ -530,7 +528,7 @@ func _mark_paid(what: String) -> bool:
 
 func _apply_settings() -> void:
 	TranslationServer.set_locale(language())
-	Engine.max_fps = FrameRate.cap(str(setting("fps")))
+	FrameRate.hold(FrameRate.cap(str(setting("fps"))))
 	SoundMix.apply()
 
 

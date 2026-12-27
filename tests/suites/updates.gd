@@ -57,6 +57,18 @@ func test_patch_open() -> void:
 	check(LivePatch.open(newer["text"], newer["hash"])["error"] == LivePatch.WHY_NEWER, "데이터 패치: 표의 모양이 새것이면 새 앱이 필요하다")
 	var hero := _pack(_edit("weapons.json", func(t: Dictionary) -> void: t["sword_of_tomorrow"] = t.values()[0]))
 	check(LivePatch.open(hero["text"], hero["hash"])["error"] == LivePatch.WHY_NEWER, "데이터 패치: 앱에 그림이 없는 새 무기가 들었으면 새 앱이 필요하다")
+	var behind := _pack(_edit("stages.json", func(t: Dictionary) -> void: t.erase(t.keys()[-1])))
+	check(LivePatch.open(behind["text"], behind["hash"])["error"] == "older_server", "데이터 패치: 버전이 같아도 앱에 있는 스테이지가 묶음에 없으면 옛 서버다")
+	var bare := _pack(func(files: Dictionary) -> void:
+		_edit("texts.json", func(t: Dictionary) -> void:
+			t.erase("settings.graphics")
+			t["news.title"]["ko"] = "바뀐 소식").call(files)
+		_edit("balance.json", func(t: Dictionary) -> void: (t["gacha"] as Dictionary).erase("ten_count")).call(files))
+	var whole := LivePatch.open(bare["text"], bare["hash"])
+	var words: Dictionary = JSON.parse_string(str((whole["files"] as Dictionary).get("texts.json", "{}")))
+	var rules: Dictionary = JSON.parse_string(str((whole["files"] as Dictionary).get("balance.json", "{}")))
+	check(whole["error"] == "" and words.has("settings.graphics") and words["news.title"]["ko"] == "바뀐 소식" and rules["gacha"].has("ten_count"),
+			"데이터 패치: 묶음에 없는 글 · 설정은 앱에 든 것으로 채우고, 있는 것은 서버 값을 쓴다")
 	var lost := _pack(func(files: Dictionary) -> void: files.erase("shop.json"))
 	check(LivePatch.open(lost["text"], lost["hash"])["error"] == "missing:shop.json", "데이터 패치: 표가 빠졌으면 버린다")
 	var extra := _pack(func(files: Dictionary) -> void: files["tomorrow.json"] = "{}")

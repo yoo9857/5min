@@ -19,10 +19,6 @@ const TRANSITIONS := {
 	State.ENDED: [],
 }
 
-## 전투 정보 창의 표 머리줄 (tower_row · details 의 값 순서와 같다)
-## 전투 정보 표 머리 (글자 표 details.col.<키>)
-const TOWER_COLUMNS: Array[String] = ["power", "interval", "range", "crit", "special"]
-const HERO_COLUMNS: Array[String] = ["hp", "damage", "interval", "range", "move", "pierce"]
 ## 설치 판 설명에 쓰는 공격 방식 이름 (towers.csv attack)
 const ATTACK_LABELS := { "single": "tower.attack.single", "splash": "build.splash", "beam": "tower.attack.beam" }
 
@@ -117,6 +113,7 @@ func _load_hud() -> bool:
 	Engine.time_scale = speed_scale()
 	_hud = Hud.new()
 	_hud.endless = endless()
+	SpikeLog.attach_if_debug(self)
 	add_child(_hud)
 	_hud.lobby_requested.connect(_to_lobby)
 	if raid != null and not raid.prepare():
@@ -127,7 +124,6 @@ func _load_hud() -> bool:
 
 func _connect_stage() -> void:
 	PerfLab.attach_if_asked(self)
-	SpikeLog.attach_if_debug(self)
 	_hud.class_chosen.connect(_start_battle)
 	_hud.upgrade_chosen.connect(_on_upgrade_chosen)
 	_hud.restart_requested.connect(_restart)
@@ -294,8 +290,6 @@ func _load_waves() -> void:
 
 
 func _activate() -> void:
-	RehearsalStage.prepare(self)
-
 	Events.monster_killed.connect(_on_monster_killed)
 	Events.player_downed.connect(_on_player_downed)
 	Events.circle_destroyed.connect(_on_circle_destroyed)
@@ -309,6 +303,7 @@ func _activate() -> void:
 func _setup_towers() -> void:
 	warm_tower_art(_prepare_deck())
 	_show_deck()
+	RehearsalStage.at_once(self)
 
 
 func _prepare_deck() -> Array:
@@ -499,8 +494,11 @@ func _on_upgrade_chosen(card: Dictionary) -> void:
 	if state != State.CHOOSING_UPGRADE:
 		return
 	if _upgrades.apply(card):
+		var now := {}
 		for t: Tower in _towers:
-			t.apply_stats(_tower_stats(t.tower_id))
+			if not now.has(t.tower_id):
+				now[t.tower_id] = _tower_stats(t.tower_id)
+			t.apply_stats(now[t.tower_id])
 	_change_state(State.RUNNING)
 	get_tree().paused = false
 	_offer_upgrade.call_deferred()
@@ -520,12 +518,8 @@ func _on_circle_destroyed() -> void:
 		_end(false, T.t("battle.stone_lost"))
 
 
-func _end(victory: bool, reason: String) -> void:
-	if state == State.ENDED or (not victory and showdown != null and showdown.step == Showdown.Step.WON):
-		return
-	_change_state(State.ENDED)
-	get_tree().paused = true
-	var summary := {
+func tally() -> Dictionary:
+	return {
 		"mode": mode,
 		"survived_sec": elapsed if endless() else minf(elapsed, duration), "finish_sec": elapsed,
 		"kills": kills,
@@ -533,6 +527,14 @@ func _end(victory: bool, reason: String) -> void:
 		"gold_earned": _wallet.earned if _wallet else 0,
 		"towers_built": _towers.size(),
 	}
+
+
+func _end(victory: bool, reason: String) -> void:
+	if state == State.ENDED or (not victory and showdown != null and showdown.step == Showdown.Step.WON):
+		return
+	_change_state(State.ENDED)
+	get_tree().paused = true
+	var summary := tally()
 	if raid != null:
 		raid.summarize(summary)
 	if stage_id != "":
@@ -599,6 +601,8 @@ static func stars_for(circle_ratio: float) -> int:
 
 ## 같은 직업 · 같은 스테이지로 다시 (Router 가 일시정지를 풀고 장면을 새로 만든다)
 func _restart() -> void:
+	if night != null:
+		night.record.settle()
 	var params := { "stage_id": stage_id, "mode": mode }
 	if raid != null:
 		params["first_side"] = raid.first_side
@@ -659,6 +663,8 @@ func _update_hero_reveal() -> void:
 	RenderingServer.global_shader_parameter_set(&"hero_reveal",
 			Vector4(center.x, center.y, center.z, _reveal_radius if hero.is_visible_in_tree() else 0.0))
 func _to_lobby() -> void:
+	if night != null:
+		night.record.settle()
 	var params := { "cleared": _cleared } if _cleared != "" else {}
 	if _gifted:
 		params["notice"] = T.t("mail.clear.notice", [GameDB.stage_code(stage_id)])
@@ -694,87 +700,7 @@ func show_details() -> void:
 		return
 	_change_state(State.PAUSED)
 	get_tree().paused = true
-	_hud.show_details(details())
-
-
-## 전투 정보 창의 내용: 기록 한 줄 · 타워 표(지금 능력치, 카드로 오른 값 표시) · 용사 표 · 고른 보급 카드
-func details() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	out.append({ "chips": [[T.t("details.kills"), str(kills)], [T.t("details.gold"), Hud.format_gold(_wallet.earned if _wallet else 0)], [T.t("details.towers"), str(_towers.size())]] })
-	var tower_rows: Array[Dictionary] = []
-	var deck: Array[Dictionary] = deck_basic()
-	for hero_def: Dictionary in _hero_defs.values():
-		deck.append(hero_def)
-	for def: Dictionary in deck:
-		var id := str(def["id"])
-		var base := UpgradeSystem.compute(GameDB.towers.get(id, _hero_defs.get(id, {})), [], GameDB.bal("towers", {}))
-		tower_rows.append({ "icon": Hud.TOWER_ICON % id, "name": T.data("tower", id, "short", T.data("tower", id, "name", T.data("hero_tower", id, "name", str(def.get("name", id))))), "values": tower_row(_tower_stats(id), base) })
-	out.append({ "title": T.t("details.tower_title"), "table": { "columns": _columns(TOWER_COLUMNS), "rows": tower_rows }, "note": T.t("details.tower_note") })
-	if not _players.is_empty():
-		var hero: Player = _players[0]
-		var st: Dictionary = hero.stats
-		var values: Array[Dictionary] = []
-		for text: String in ["%d/%d" % [ceili(hero.hp), roundi(float(st["max_hp"]))], str(roundi(float(st["damage"]))), T.t("details.sec", [String.num(hero.attack_interval(), 2)]),
-				"%.1f" % float(st["attack_range"]), "%.1f" % float(st["move_speed"]), str(roundi(float(st["pierce"])))]:
-			values.append({ "text": text })
-		out.append({ "title": T.t("details.hero_title", [T.data("class", hero.class_id, "name", str(GameDB.get_class_def(hero.class_id).get("name", hero.class_id)))]), "table": { "columns": _columns(HERO_COLUMNS), "rows": [{ "values": values }] } })
-	var card_lines: Array[Dictionary] = []
-	if _upgrades != null:
-		for t: Dictionary in _upgrades.taken():
-			var card: Dictionary = t["card"]
-			card_lines.append({ "badge": "×%d" % int(t["stack"]), "name": UpgradeSystem.card_name(card), "text": UpgradeSystem.card_desc(card) })
-	out.append({ "title": T.t("details.cards_title"), "lines": card_lines, "empty": T.t("details.cards_empty") })
-	return out
-
-
-static func _columns(keys: Array[String]) -> Array[String]:
-	var out: Array[String] = []
-	for key: String in keys:
-		out.append(T.t("details.col." + key))
-	return out
-
-
-## 타워 표의 한 줄 (TOWER_COLUMNS 순서): 위력 · 간격 · 사거리 · 치명 · 특수. up = 기본값(base)보다 좋아진 값. 그 타워에 없는 능력은 "–"
-static func tower_row(stats: Dictionary, base: Dictionary) -> Array[Dictionary]:
-	var attack := str(stats.get("attack", "single"))
-	var fights := attack != "heal" and attack != "slow"
-	var power := { "text": _power_text(float(stats["damage"])), "up": float(stats["damage"]) > float(base["damage"]) }
-	if attack == "heal":
-		power = { "text": "+" + _power_text(float(stats["heal"])), "up": float(stats["heal"]) > float(base["heal"]) }
-	elif attack == "slow":
-		power = { "text": "%d%%" % roundi(float(stats["slow_ratio"]) * 100.0), "up": float(stats["slow_ratio"]) > float(base["slow_ratio"]) }
-	var crit := float(stats.get("crit_chance", 0.0))
-	var special: Array[String] = []
-	var special_up := false
-	if attack == "slow":
-		special.append(T.t("details.sec", [String.num(float(stats["slow_sec"]), 1)]))
-		special_up = float(stats["slow_sec"]) > float(base["slow_sec"])
-	if float(stats.get("splash", 0.0)) > 0.0:
-		special.append(T.t("details.splash", [String.num(float(stats["splash"]), 1)]))
-		special_up = special_up or float(stats["splash"]) > float(base.get("splash", 0.0))
-	if int(stats.get("extra_targets", 0)) > 0:
-		special.append(T.t("details.chain", [int(stats["extra_targets"])]))
-		special_up = true
-	return [
-		power,
-		{ "text": T.t("details.sec", ["%.2f" % float(stats["interval"])]), "up": float(stats["interval"]) < float(base["interval"]) },
-		{ "text": "%.1f" % float(stats["range"]), "up": float(stats["range"]) > float(base["range"]) },
-		{ "text": "%d%%" % roundi(crit * 100.0) if fights else Hud.DETAILS_NONE, "up": fights and crit > float(base.get("crit_chance", 0.0)) },
-		{ "text": _short_special(special), "up": special_up },
-	]
-
-
-## 특수 칸 글자: 하나면 그대로("폭발 1.6"), 둘 이상이면 첫 글자만 남겨 한 칸에 들어가게("폭 1.6 연 +2")
-static func _short_special(parts: Array[String]) -> String:
-	if parts.is_empty():
-		return Hud.DETAILS_NONE
-	if parts.size() == 1:
-		return parts[0]
-	var out: Array[String] = []
-	for part: String in parts:
-		var words := part.split(" ")
-		out.append(words[0].left(1) + part.trim_prefix(words[0]) if words.size() > 1 else part)
-	return " ".join(out)
+	_hud.show_details(BattleLedger.of(self))
 
 
 func resume() -> void:

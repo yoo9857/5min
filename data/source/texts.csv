@@ -1319,6 +1319,7 @@ account.err.provider_taken,이 계정에는 이미 같은 종류의 다른 로�
 account.err.login_unavailable,이 로그인은 아직 쓸 수 없어요.,This sign-in isn't available yet.,このログインはまだ使えません。,该登录暂不可用。,서버에 그 로그인 설정이 없을 때
 account.err.cancelled,로그인을 취소했어요.,Sign-in cancelled.,ログインをキャンセルしました。,已取消登录。,로그인 창을 닫았을 때
 account.web_wait,"브라우저에서 %s 로그인을 마친 뒤 게임으로 돌아와 주세요.","Finish signing in with %s in your browser, then come back to the game.","ブラウザで%sのログインを済ませてから、ゲームに戻ってください。","请在浏览器中完成%s登录，然后返回游戏。","%s = 로그인 이름 (Google). 웹 로그인으로 브라우저를 열 때"
+account.window_wait,로그인 창에서 %s 로그인을 마치면 저절로 이어져요.,"Finish signing in with %s in the window, and the game will continue by itself.",ログイン画面で%sのログインを済ませると、自動で続きます。,在登录窗口中完成%s登录后，游戏会自动继续。,%s = 로그인 이름 (Google). 게임 위에 뜬 로그인 창 (아이폰)
 account.err.bad_login,로그인을 확인하지 못했어요. 다시 해 주세요.,Couldn't verify the sign-in. Please try again.,ログインを確認できませんでした。もう一度お試しください。,无法验证登录，请重试。,서버가 로그인 토큰을 거절
 account.err.login_expired,로그인이 만료됐어요. 다시 해 주세요.,The sign-in expired. Please try again.,ログインの有効期限が切れました。もう一度お試しください。,登录已过期，请重试。,토큰이 오래됨
 account.err.merge_locked,지금은 합칠 수 없어요. 불러오기만 할 수 있어요.,You can't merge right now. You can only load.,今は統合できません。読み込みのみ可能です。,现在无法合并，只能读取。,30일 제한

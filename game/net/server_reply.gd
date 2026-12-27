@@ -83,6 +83,19 @@ static func gate_of(code: int, raw: PackedByteArray) -> Dictionary:
 	return {}
 
 
+## 언어_글자_나라 에서 나라만: 아이폰의 중국어는 zh_Hans_CN 이라 둘째 칸이 나라가 아니다
+static func country_of(locale: String) -> String:
+	for part: String in locale.get_slice(".", 0).get_slice("@", 0).split("_").slice(1):
+		if part.length() == 2:
+			return part.to_upper()
+	return ""
+
+
+## 서버가 거절한 것이 아니라 결과를 모르는 채 끝난 것인가: 끊김 · 요청이 몰려 잠깐 막힘 · 로그인이 풀림. 이긴 판이나 값이 나간 요청을 지우지 않고 같은 request_id 로 다시 보낸다
+static func unsure(error: String) -> bool:
+	return error in [Backend.ERR_OFFLINE, "rate_limited", "unauthorized", "account_changed"]
+
+
 ## 다시 보내 볼 실패인가: 끊김 · 서버 5xx. 501 = 서버에 아직 없는 기능 (스토어 결제 · 로그인 설정 전) 은 다시 보내도 같으니 아니다
 static func transient(result: int, code: int) -> bool:
 	return result != HTTPRequest.RESULT_SUCCESS or code == 0 or (code >= 500 and code != 501)

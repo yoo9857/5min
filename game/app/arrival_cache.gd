@@ -52,6 +52,7 @@ func _follow_plan() -> void:
 
 
 func terrain(stage: String, hero: String, ground := "") -> void:
+	_supplies()
 	_programs.assign([_const(FIRE,"BODY_SHADER"),_const(FIRE,"UNDER_SHADER"),_const(FIRE,"VEIL_SHADER"),
 		preload("res://game/entities/tower_part.gdshader"),preload("res://game/entities/tower_part_under.gdshader"),preload("res://game/entities/tower_part_veil.gdshader"),
 		_const(FIRE,"BLAST_SHADER"),_const(CIRCLE,"STONE_SHADER"),_const(CIRCLE,"STONE_VEIL_SHADER"),
@@ -87,12 +88,13 @@ func night(hero: String) -> void:
 	_programs.append_array([preload("res://game/battle/rift.gdshader"),preload("res://game/battle/rift_floor.gdshader"),preload("res://game/battle/night_dial.gdshader"),
 		preload("res://game/battle/war_fire.gdshader"),preload("res://game/battle/war_glow.gdshader"),preload("res://game/battle/war_shot.gdshader"),preload("res://game/battle/war_boulder.gdshader"),preload("res://game/battle/war_mist.gdshader")])
 	var sprites := str(_const(MAP,"SPRITE_DIR"))
-	for id: String in EndlessPlan.faces(EndlessPlan.week_of(ServerClock.now()),EndlessPlan.SLOTS,EndlessPlan.EARLY_RINGS):
+	for id: String in EndlessPlan.faces(EndlessPlan.this_week(),EndlessPlan.SLOTS,EndlessPlan.EARLY_RINGS):
 		var sprite := GameDB.FROST.sprite("",id)
 		_queue.append_array(SHARP.pictures(sprites + sprite + "/", sprite.get_file()))
 
 
 func raid(hero: String) -> void:
+	_supplies()
 	_programs.assign([preload("res://game/battle/raid_paving.gdshader"),_const(DRAGON,"SKIN"),
 		preload("res://game/battle/raid_lava.gdshader"),preload("res://game/battle/raid_crossing.gdshader"),
 		_const(ARENA,"SWEEP"),_const(ARENA,"PAD"),_const(ARENA,"STREAM"),preload("res://game/battle/raid_horizon.gdshader"),
@@ -102,6 +104,12 @@ func raid(hero: String) -> void:
 	_queue.append(ROOT+"raid/flight.png")
 	_queue.append(ROOT+"terrain/landmarks/volcanic_guardian.png")
 	_portrait(hero)
+
+
+## 보급 카드의 그림: 창이 열리는 순간 석 장을 읽느라 멈칫하지 않게 (HudUpgradeSheet.keep_pictures 가 이어 든다)
+func _supplies() -> void:
+	for card: Dictionary in GameDB.upgrades:
+		_queue.append(ROOT+"ui/supply/%s.png" % str(card["id"]))
 
 
 func _portrait(hero: String) -> void:
@@ -119,6 +127,11 @@ func _series(pattern: String) -> void:
 	while ResourceLoader.exists(pattern % n):
 		_queue.append(pattern % n)
 		n += 1
+
+
+## 맡긴 그림을 다 읽었나. 덜 읽은 채 전장을 조립하면 같은 그림을 메인 스레드가 읽거나 읽는 스레드를 기다려 로딩 화면이 멈춘다
+func idle() -> bool:
+	return not _plan.is_valid() and _queue.is_empty() and _inflight.is_empty()
 
 
 func warm_one() -> void:

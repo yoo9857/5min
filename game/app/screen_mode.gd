@@ -43,9 +43,10 @@ static func filled() -> bool:
 	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 
-## 다른 창으로 가면 전투를 멈추나 (PC. 폰은 앱이 뒤로 가면 늘 멈춘다). 테스트 · 증거 도구는 멈추지 않는다
+## 다른 창으로 가면 전투를 멈추나 (PC. 폰은 앱이 뒤로 가면 늘 멈춘다). 테스트 · 증거 도구는 멈추지 않는다.
+## 아이폰은 제어 센터 · 알림 · 전화 띠 · Siri 때 앱이 뒤로 갔다고 알리지 않고 이것만 알린다 → 안 멈추면 손을 뗀 채로 바로 이어져 맞는다
 static func stops_away() -> bool:
-	return OS.has_feature("pc") and Legal.live() and bool(Profile.setting("auto_pause"))
+	return FrameRate.apple or OS.has_feature("pc") and Legal.live() and bool(Profile.setting("auto_pause"))
 
 
 ## 설정을 기기에 적용한다. 같은 값이면 아무것도 하지 않는다 (소리 크기를 바꿀 때마다 창이 움직이지 않게)

@@ -12,6 +12,8 @@ signal notice_requested(text: String)
 ## 이 기기의 계정이 바뀌었다 (불러오기 · 합치기) → 로비를 새로 연다
 signal changed(notice: String)
 
+const WebWindow := preload("res://game/net/web_window.gd")
+const SideSkin := preload("res://game/ui/side_skin.gd")
 const TypeLine := preload("res://game/ui/type_line.gd")
 const Opt := preload("res://game/ui/option_skin.gd")
 const ROW_HEIGHT := 60.0
@@ -57,12 +59,16 @@ var _switch_armed := false
 var _unlink_armed := ""
 var _ask := 0
 var _scroll: ScrollContainer
+var _space: SideSkin.Space
 
 
 func _ready() -> void:
 	var outer := Opt.mount(self, "account", T.t("account.title"))
 	var box := Opt.scroll(outer, 940)
 	_scroll = box.get_meta("scroll")
+	_space = outer.get_meta("space")
+	_scroll.resized.connect(_show_entry, Object.CONNECT_DEFERRED)
+	set_process(false)
 	main_view = _build_main()
 	box.add_child(main_view)
 	choose_view = _build_choose()
@@ -72,6 +78,21 @@ func _ready() -> void:
 	close_button.pressed.disconnect(hide)
 	close_button.pressed.connect(close_sheet)
 	_fill({})
+
+
+## 인계 코드를 치는 동안만: 글자판이 올라온 만큼 창을 줄이고 코드 칸이 보이게 민다 (창의 맨 아래라 그대로 두면 가려진다)
+func _process(_delta: float) -> void:
+	_space.lift(ceilf(TypeLine.keyboard(self)))
+
+
+func _show_entry() -> void:
+	if _space.raised > 0.0 and _load_box.is_visible_in_tree():
+		_scroll.ensure_control_visible(_load_box)
+
+
+func _end_entry() -> void:
+	set_process(false)
+	_space.lift(0.0)
 
 
 func open() -> void:
@@ -177,6 +198,9 @@ func _build_main() -> VBoxContainer:
 	row.add_theme_constant_override("separation", 10)
 	_load_box.add_child(row)
 	code_edit = TypeLine.new()
+	code_edit.take_code()
+	code_edit.focus_entered.connect(func() -> void: set_process(DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)))
+	code_edit.focus_exited.connect(_end_entry)
 	Opt.input(code_edit)
 	code_edit.accessibility_name = T.t("account.section.transfer")
 	code_edit.max_length = _code_length() + ceili(_code_length() / float(CODE_GROUP)) - 1
@@ -343,7 +367,7 @@ func link(provider: String) -> void:
 	_set_waiting(true)
 	close_button.disabled = false
 	if SignIn.web(provider):
-		notice_requested.emit(T.t("account.web_wait", [provider_name(provider)]))
+		notice_requested.emit(T.t(WebWindow.waiting_key(), [provider_name(provider)]))
 	Backend.link_account(provider, _on_outcome.bind(provider))
 
 
@@ -398,8 +422,7 @@ func copy_code() -> void:
 func _on_code_typed(text: String) -> void:
 	var shaped := format_code(TypeLine.keys(text))
 	if shaped != text:
-		code_edit.text = shaped
-		code_edit.caret_column = shaped.length()
+		code_edit.rewrite(shaped, shaped.length())
 
 
 ## [불러오기]: 다른 기기에서 만든 인계 코드

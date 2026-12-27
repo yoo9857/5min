@@ -225,8 +225,7 @@ func _changed(raw: String) -> void:
 	var code := normalize(TypeLine.keys(raw))
 	if raw != code:
 		var caret := normalize(TypeLine.keys(raw.substr(0, code_edit.caret_column))).length()
-		code_edit.text = code
-		code_edit.caret_column = mini(caret, code.length())
+		code_edit.rewrite(code, caret)
 	if raw != "":
 		mail_button.hide()
 	var why := check(code)

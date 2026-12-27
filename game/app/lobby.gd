@@ -100,6 +100,7 @@ func enter(params: Dictionary) -> void:
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
+	SpikeLog.attach_if_debug(self)
 	SpriteVisual.keep_monster_art([])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_safe = SafeArea.margins(get_viewport())

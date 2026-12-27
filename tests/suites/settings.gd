@@ -125,6 +125,11 @@ func test_frame_rate() -> void:
 		var want := FrameRate.SMOOTH if choice == FrameRate.AUTO else choice.to_int()
 		check(Engine.max_fps == want, "프레임: '%s' 을 고르면 %d (지금 %d)" % [choice, want, Engine.max_fps])
 	check(FrameRate.cap("240") == FrameRate.MOST and FrameRate.MOST == 120, "프레임: 가장 높은 것은 120")
+	var was := FrameRate.apple
+	FrameRate.apple = true
+	Profile.set_setting("fps", "40")
+	check(Engine.max_fps == 0 and OS.get_environment(FrameRate.PACE) == "40", "프레임: 아이폰은 기다리는 상한을 겹치지 않고 화면 신호를 그 프레임으로 받는다")
+	FrameRate.apple = was
 	Profile.set_setting("fps", FrameRate.AUTO)
 
 

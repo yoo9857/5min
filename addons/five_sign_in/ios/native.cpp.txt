@@ -1,0 +1,105 @@
+// Two things the engine does not offer on iOS. The game talks to them through environment variables, checked four times a second on the main run loop.
+//
+// 1. Screen pace: the engine (4.7.2) draws on every tick of the display link (120 per second on ProMotion phones) and has no way to change it.
+// Waiting inside the frame for a lower rate (Engine.max_fps) misses ticks: 8 ms and 25 ms frames get mixed and a 60 cap falls to 41.
+// game/app/frame_rate.gd writes the wanted rate into FIVE_FPS; this asks the display link itself for that rate.
+//
+// 2. Login window: Google login used to leave for Safari and the player had to find the way back. game/net/web_window.gd writes the address and "open"
+// into FIVE_LOGIN; this shows it over the game (ASWebAuthenticationSession, which knows the logins of Safari) and closes it on "close".
+// FIVE_LOGIN afterwards: shown / closed (the player shut it) / failed (the game falls back to Safari).
+#include <CoreFoundation/CoreFoundation.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+#include <stdlib.h>
+#include <string.h>
+
+static id five_ask(id who, const char *what) {
+	SEL name = sel_registerName(what);
+	if (who == nullptr || !class_respondsToSelector(object_getClass(who), name)) {
+		return nullptr;
+	}
+	return ((id(*)(id, SEL))objc_msgSend)(who, name);
+}
+
+static id five_controller() {
+	return five_ask((id)objc_getClass("GDTAppDelegateService"), "viewController");
+}
+
+static id five_anchor(id, SEL, id) {
+	return five_ask(five_ask(five_controller(), "view"), "window");
+}
+
+static id five_host() {
+	static id host = nullptr;
+	if (host == nullptr) {
+		Class kind = objc_allocateClassPair(objc_getClass("NSObject"), "FiveLoginHost", 0);
+		class_addMethod(kind, sel_registerName("presentationAnchorForWebAuthenticationSession:"), (IMP)five_anchor, "@@:@");
+		objc_registerClassPair(kind);
+		host = five_ask(five_ask((id)kind, "alloc"), "init");
+	}
+	return host;
+}
+
+static id five_session = nullptr;
+
+static bool five_show(const char *address) {
+	Class kind = objc_getClass("ASWebAuthenticationSession");
+	if (kind == nullptr || address == nullptr || five_anchor(nullptr, nullptr, nullptr) == nullptr) {
+		return false;
+	}
+	CFURLRef url = CFURLCreateWithBytes(kCFAllocatorDefault, (const UInt8 *)address, strlen(address), kCFStringEncodingUTF8, nullptr);
+	if (url == nullptr) {
+		return false;
+	}
+	void (^done)(id, id) = ^(id, id) {
+		const char *now = getenv("FIVE_LOGIN");
+		if (now != nullptr && strcmp(now, "shown") == 0) {
+			setenv("FIVE_LOGIN", "closed", 1);
+		}
+	};
+	id made = five_ask((id)kind, "alloc");
+	made = ((id(*)(id, SEL, CFURLRef, CFStringRef, void (^)(id, id)))objc_msgSend)(made, sel_registerName("initWithURL:callbackURLScheme:completionHandler:"), url, CFSTR("fivemin"), done);
+	CFRelease(url);
+	((void (*)(id, SEL, id))objc_msgSend)(made, sel_registerName("setPresentationContextProvider:"), five_host());
+	five_session = made;
+	return ((BOOL(*)(id, SEL))objc_msgSend)(made, sel_registerName("start"));
+}
+
+static void five_login() {
+	const char *asked = getenv("FIVE_LOGIN");
+	if (asked == nullptr) {
+		return;
+	}
+	if (strcmp(asked, "open") == 0) {
+		setenv("FIVE_LOGIN", "shown", 1);
+		if (!five_show(getenv("FIVE_LOGIN_URL"))) {
+			setenv("FIVE_LOGIN", "failed", 1);
+		}
+	} else if (strcmp(asked, "close") == 0) {
+		unsetenv("FIVE_LOGIN");
+		if (five_session != nullptr) {
+			((void (*)(id, SEL))objc_msgSend)(five_session, sel_registerName("cancel"));
+			((void (*)(id, SEL))objc_msgSend)(five_session, sel_registerName("release"));
+			five_session = nullptr;
+		}
+	}
+}
+
+static void five_tick(CFRunLoopTimerRef, void *) {
+	five_login();
+	const char *wanted = getenv("FIVE_FPS");
+	const long fps = wanted != nullptr ? atol(wanted) : 0;
+	id link = five_ask(five_ask(five_controller(), "godotView"), "displayLink");
+	if (fps <= 0 || link == nullptr) {
+		return;
+	}
+	if (((long (*)(id, SEL))objc_msgSend)(link, sel_registerName("preferredFramesPerSecond")) != fps) {
+		((void (*)(id, SEL, long))objc_msgSend)(link, sel_registerName("setPreferredFramesPerSecond:"), fps);
+	}
+}
+
+__attribute__((constructor)) static void five_start() {
+	setenv("FIVE_NATIVE", "1", 1);
+	CFRunLoopTimerRef timer = CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + 0.5, 0.25, 0, 0, five_tick, nullptr);
+	CFRunLoopAddTimer(CFRunLoopGetMain(), timer, kCFRunLoopCommonModes);
+}

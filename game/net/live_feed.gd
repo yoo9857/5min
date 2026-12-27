@@ -29,6 +29,12 @@ func _process(delta: float) -> void:
 		ask()
 
 
+## 로비에 닿기 전에 사람이 앱을 닫은 것은 튕긴 것이 아니다 (세 번 이어지면 멀쩡한 묶음을 버렸다)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and patching:
+		LivePatch.settled()
+
+
 func now() -> int:
 	return ServerClock.now()
 
@@ -36,6 +42,7 @@ func now() -> int:
 ## 돈이 드는 요청이 "값이 다르다" 로 거절됐다
 func hurry() -> void:
 	urgent = true
+	LivePatch.forgive()
 	if not _busy:
 		ask()
 

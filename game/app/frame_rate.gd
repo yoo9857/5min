@@ -13,6 +13,19 @@ const MOST := 120
 const SHARP := "high"
 const PLAIN := "light"
 const GRADES: Array[String] = [AUTO, SHARP, PLAIN]
+## 아이폰의 화면 신호에 바라는 프레임을 적는 곳 (addons/five_sign_in/ios/native.cpp.txt 가 읽는다)
+const PACE := "FIVE_FPS"
+
+## 아이폰 · 아이패드인가 (시험이 바꿔 본다)
+static var apple := OS.has_feature("ios")
+
+
+## 프레임 상한을 건다. 아이폰은 엔진이 화면 신호(120Hz)마다 깨어나는데 거기에 기다리는 상한(max_fps)을 겹치면 신호를 놓쳐
+## 8ms 와 25ms 가 섞이고 60 이 41 로 떨어진다 (2026-12-27 아이폰 16 Pro) → 신호 자체를 그 프레임으로 받는다
+static func hold(fps: int) -> void:
+	if apple:
+		OS.set_environment(PACE, str(fps))
+	Engine.max_fps = 0 if apple else fps
 
 
 ## 고른 값의 프레임 상한 (자동은 60 — 전투에서는 RenderScale 이 기기에 맞춰 낮출 수 있다)

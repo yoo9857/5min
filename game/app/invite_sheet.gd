@@ -231,9 +231,7 @@ func _warn(message: String) -> void:
 func _typed(raw: String) -> void:
 	var code := _normalize(TypeLine.keys(raw))
 	if raw != code:
-		var at := code_edit.caret_column
-		code_edit.text = code
-		code_edit.caret_column = clampi(at + code.length() - raw.length(), 0, code.length())
+		code_edit.rewrite(code, code_edit.caret_column + code.length() - raw.length())
 	_update_input()
 
 
@@ -379,6 +377,7 @@ func _build_redeem() -> Control:
 	_redeem_row.add_theme_constant_override("separation", 9)
 	_redeem_box.add_child(_redeem_row)
 	code_edit = TypeLine.new()
+	code_edit.take_code()
 	code_edit.max_length = PASTE_LIMIT
 	code_edit.placeholder_text = T.t("invite.code_hint", [_length()])
 	code_edit.accessibility_name = T.t("invite.enter")

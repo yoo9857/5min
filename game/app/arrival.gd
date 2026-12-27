@@ -20,6 +20,8 @@ const CREEP_TOP := 0.6
 ## 단계마다 화면 한 장씩 기다리면 할 일이 없어도 스무 장 넘게(약 0.4초) 흘러간다
 const MOUNT_USEC := 6000
 const CALM_USEC := 35000
+## 전장을 조립하기 전에 그림이 다 읽히기를 기다리는 가장 긴 시간 (그 뒤로는 그 자리에서 읽으며 간다)
+const WAIT_ART_SEC := 3.0
 const OPEN := 1.91
 const FOCAL := {
 	"priest":Vector3(65,460,64), "warlock":Vector3(193,387,64),
@@ -50,6 +52,7 @@ var message := ""
 var _age := 0.0
 var _lit := 0.0
 var _assembled := 0.0
+var _waited := 0.0
 var _mounted_at := 0
 var _accent := SKY
 var _night := INK
@@ -128,6 +131,7 @@ func begin(origin: String, destination: String, params: Dictionary) -> float:
 	_age = 0.0
 	_lit = 0.0
 	_assembled = 0.0
+	_waited = 0.0
 	_accent = SKY
 	_night = INK
 	_snow = false
@@ -191,6 +195,9 @@ func mount_step(scene: Node) -> bool:
 	if entry == null:
 		return true
 	var began := Time.get_ticks_usec()
+	if not home and not _cache.idle() and _waited < WAIT_ART_SEC:
+		_waited += get_process_delta_time()
+		return false
 	var calm := not home and began - _mounted_at < CALM_USEC
 	var before := float(entry.call("completion"))
 	var complete := bool(entry.call("advance", scene))

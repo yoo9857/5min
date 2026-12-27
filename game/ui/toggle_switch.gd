@@ -1,5 +1,5 @@
 ## 켜고 끄는 스위치 (설정 줄): 알약 모양 길 위를 구슬이 미끄러진다. 켜지면 길이 금색, 꺼지면 어두운 돌색.
-## 누르면 toggled(on). 구슬은 _process 에서 목표 쪽으로 부드럽게 따라간다 (멈춘 화면에서도 움직이게 늘 처리).
+## 누르면 toggled(on). 손가락으로 한 번 눌러도 엔진은 터치와 마우스를 둘 다 보내므로 (emulate_mouse_from_touch) 마우스만 듣는다: 둘 다 들으면 두 번 뒤집혀 제자리다. 구슬은 _process 에서 목표 쪽으로 부드럽게 따라간다 (멈춘 화면에서도 움직이게 늘 처리).
 class_name ToggleSwitch
 extends Control
 
@@ -47,9 +47,8 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		set_on(not on)
 		return
-	var touch := event as InputEventScreenTouch
 	var click := event as InputEventMouseButton
-	if (touch != null and touch.pressed) or (click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT):
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		set_on(not on)
 

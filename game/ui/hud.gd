@@ -124,6 +124,10 @@ func _ready() -> void:
 	hero.skill_fired.connect(skill_fired.emit)
 	modal.class_chosen.connect(class_chosen.emit)
 	modal.upgrade_chosen.connect(upgrade_chosen.emit)
+	modal.upgrade_chosen.connect(_feel.bind("card").unbind(1))
+	Events.tower_built.connect(_feel.bind("tower").unbind(2))
+	Events.ground_shook.connect(_feel.bind("shake").unbind(2))
+	Buzz.wake()
 	modal.restart_requested.connect(restart_requested.emit)
 	modal.lobby_requested.connect(lobby_requested.emit)
 	modal.resume_requested.connect(resume_requested.emit)
@@ -149,6 +153,11 @@ func _ready() -> void:
 	Events.showdown_started.connect(func(monster_id: String) -> void: notices.show_note(T.t("battle.showdown", [T.foe(header.stage_id, monster_id)]), T.t("battle.showdown_note")))
 	Events.battle_unrecorded.connect(func() -> void: notices.show_note(T.t("battle.unrecorded"), T.t("battle.unrecorded_note")))
 	Events.showdown_won.connect(func() -> void: notices.show_banner(T.t("battle.boss_down")))
+
+
+## 손에 오는 울림 (HUD 가 사라지면 이어 둔 것도 함께 끊긴다)
+func _feel(what: String) -> void:
+	Buzz.mark(what)
 
 
 ## 무한 모드의 상황판을 미니맵 아래에 (Battle 이 NightWatch 를 세운 뒤)

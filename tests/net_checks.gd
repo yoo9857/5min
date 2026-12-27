@@ -30,6 +30,7 @@ func run(check: Callable) -> void:
 	var saved := Profile.data.duplicate(true)
 	var day := Gacha.server_day
 	_report(check)
+	_draft(check)
 	_start(check)
 	_pay(check)
 	_loadout(check)
@@ -137,7 +138,38 @@ func _report(check: Callable) -> void:
 	http.report_battle("forest_1", true, {}, keep)
 	http.answer({ "error": "implausible" })
 	check.call(_filed().is_empty() and not bool(got[1]["pending"]), "결과: 서버가 거절한 것은 되풀이하지 않는다")
+	for passing: String in ["rate_limited", "unauthorized"]:
+		http._battle_id = "b3"
+		http.report_battle("forest_1", true, {}, keep)
+		http.answer({ "error": passing })
+		check.call(_filed().size() == 1 and bool(got[-1]["pending"]), "결과: 잠깐 막힌 것(%s)은 거절이 아니다 — 이긴 판을 지우지 않는다" % passing)
+		http._flush_reports()
+		http.answer({ "stars": 3 })
 	http.free()
+
+
+## 무한 모드를 하다 앱이 뒤로 가고, 아이폰이 그대로 끝냈다
+func _draft(check: Callable) -> void:
+	var http := _http()
+	http._battle_id = "night1"
+	http.keep_draft({ "survived_sec": 900.0, "kills": 400 })
+	http.free()
+	var again := HeldHttp.new()
+	again.session_path = SESSION
+	again._ready()
+	again._flush_reports()
+	check.call(again.sent.size() == 1 and str(again.sent[0][1]["battle_id"]) == "night1" and float(again.sent[0][1]["survived_sec"]) == 900.0, "긴 밤: 뒤에서 꺼진 판은 다시 켰을 때 그때까지의 결과를 보낸다")
+	again.answer({ "stars": 0 })
+	again._battle_id = "night2"
+	again.keep_draft({ "survived_sec": 60.0 })
+	again.drop_draft()
+	again.free()
+	var third := HeldHttp.new()
+	third.session_path = SESSION
+	third._ready()
+	check.call(third.pending_reports() == 0, "긴 밤: 돌아와 이어 하면 적어 둔 것을 버린다")
+	third.free()
+	check.call(ServerReply.country_of("zh_Hans_CN") == "CN" and ServerReply.country_of("ko_KR") == "KR" and ServerReply.country_of("en") == "", "나라: 글자가 끼어 있어도 나라를 읽는다")
 
 
 func _start(check: Callable) -> void:

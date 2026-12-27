@@ -11,6 +11,7 @@ const VIEW_SIZE := Vector2i(160, 160)
 const MASTER_BUS := &"Master"
 
 var _left := FRAMES
+var _acts: Array[Callable] = []
 var _undo: Array[Callable] = []
 var _viewport: SubViewport
 
@@ -68,6 +69,8 @@ func place(node: Node3D, parent: Node, offset := Vector3.ZERO) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _acts.is_empty():
+		return
 	_left -= 1
 	if _left > 0:
 		return
@@ -83,34 +86,65 @@ func _exit_tree() -> void:
 
 
 ## 처음 쓰는 효과의 셰이더 준비를 전투 시작으로 (RehearsalStage): 덱 타워 발사 · 몬스터 그림 두 상태 · 치명타 · 처치 · 기술 · 용사 탄.
-## 폰에서는 처음 그릴 때 효과마다 50~250ms 멈췄다. 화면이 없는 실행(헤드리스 테스트)에서는 그릴 것이 없어 건너뛴다
-static func prepare(battle: Battle) -> void:
+## 폰에서는 처음 그릴 때 효과마다 50~250ms 멈췄다. 화면이 없는 실행(헤드리스 테스트)에서는 그릴 것이 없어 null.
+## 한꺼번에 띄우면 그 한 프레임이 0.9초가 되어 로딩 화면이 멈춘다 (아이폰 16 Pro 첫 판) → 할 일을 줄 세워 두고, 부르는 쪽이 한 프레임에 하나씩 step() 한다
+static func plan(battle: Battle) -> RehearsalStage:
 	if DisplayServer.get_name() == "headless" or battle._players.is_empty():
-		return
+		return null
 	var stage := RehearsalStage.new()
+	stage.process_mode = Node.PROCESS_MODE_ALWAYS
 	battle.add_child(stage)
-	stage.survey(Vector3.ZERO, MapView.extent_of(battle._layout), battle._cam_offset)
-	var aim := RehearsalStage.AT + Vector3(1.5, 0.0, 0.0)
+	var aim := AT + Vector3(1.5, 0.0, 0.0)
+	var fx := battle._fx
+	fx.process_mode = Node.PROCESS_MODE_ALWAYS
+	stage._undo.append(func() -> void:
+		if is_instance_valid(fx):
+			fx.process_mode = Node.PROCESS_MODE_INHERIT)
+	stage._acts.append(func() -> void: stage.survey(Vector3.ZERO, MapView.extent_of(battle._layout), battle._cam_offset))
 	if battle._warm_towers != null:
-		stage.borrow(battle._warm_towers)
 		var marker := Node3D.new()
-		stage.place(marker, battle._world, aim - RehearsalStage.AT)
+		stage._acts.append(func() -> void:
+			stage.borrow(battle._warm_towers)
+			stage.place(marker, battle._world, aim - AT))
 		for tower: Node in battle._warm_towers.get_children():
-			(tower as Tower).rehearse(aim, marker)
+			stage._acts.append(func() -> void: (tower as Tower).rehearse(aim, marker))
 	var ids := battle._wave_monster_ids()
-	var first := GameDB.FROST.sprite(battle.stage_id,str(ids[0])) if not ids.is_empty() else ""
-	for alpha: float in [1.0, 0.5]:
-		var sprite := SpriteVisual.create(first, 1.0) if first != "" else null
-		if sprite != null:
-			sprite.set_alpha(alpha)
-			stage.place(sprite, battle._world, Vector3(-1.0 - alpha, 0.0, 0.0))
-	var skills: Array[String] = battle._skills.skill_ids() if battle._skills != null else []
-	battle._fx.rehearse(aim, first, skills[0] if not skills.is_empty() else "")
-	for i: int in range(1, skills.size()):
-		battle._fx.rehearse(aim, first, skills[i])
+	var first := GameDB.FROST.sprite(battle.stage_id, str(ids[0])) if not ids.is_empty() else ""
+	stage._acts.append(func() -> void:
+		for alpha: float in [1.0, 0.5]:
+			var sprite := SpriteVisual.create(first, 1.0) if first != "" else null
+			if sprite != null:
+				sprite.set_alpha(alpha)
+				stage.place(sprite, battle._world, Vector3(-1.0 - alpha, 0.0, 0.0)))
+	stage._acts.append(func() -> void: fx.rehearse(aim, first))
+	for skill: String in battle._skills.skill_ids() if battle._skills != null else []:
+		stage._acts.append(func() -> void: fx.rehearse_skill(aim, skill))
 	var hero: Player = battle._players[0]
-	hero.rehearse_shot(aim)
-	if hero._sprite != null and hero._sprite.swings_whole():
-		var double := HeroRig.create(hero.class_id, "", 1.0)
-		stage.place(double, battle._world, Vector3(1.0, 0.0, 0.0))
-		double.attack(0.12, Vector2.RIGHT)
+	stage._acts.append(func() -> void:
+		hero.rehearse_shot(aim)
+		if hero._sprite != null and hero._sprite.swings_whole():
+			var double := HeroRig.create(hero.class_id, "", 1.0)
+			stage.place(double, battle._world, Vector3(1.0, 0.0, 0.0))
+			double.attack(0.12, Vector2.RIGHT))
+	return stage
+
+
+## 전환 화면 없이 바로 연 전투(도구 · 시험)는 나눌 프레임이 없어 한꺼번에
+static func at_once(battle: Battle) -> void:
+	var stage := plan(battle)
+	while stage != null and stage.step():
+		pass
+
+
+## 다음 하나를 띄운다. 다 띄웠으면 false
+func step() -> bool:
+	if _acts.is_empty():
+		return false
+	(_acts.pop_front() as Callable).call()
+	_left = FRAMES
+	return true
+
+
+## 띄운 것이 다 그려지고 치워졌나
+func over() -> bool:
+	return _acts.is_empty() and _left <= 0

@@ -2,7 +2,7 @@
 extends RefCounted
 
 enum Step { HUD, FLOOR, SCENERY, CROSSINGS, EFFECTS, SKILLS, PLASMA, CIRCLE, GUARDIAN, SURFACE, CONNECT, ADMISSION, POOLS, PLAYER,
-	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, ACTIVE, DONE }
+	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, REHEARSE, ACTIVE, DONE }
 
 const SKY_COLOR := Color(0.62, 0.78, 0.74)
 const AMBIENT_COLOR := Color(0.72, 0.82, 0.95)
@@ -17,6 +17,12 @@ var _deck: Array = []
 var _tower := 0
 var _admission_since := 0
 var _step := Step.HUD
+var _stage: RehearsalStage
+var _plan: MapLayout
+var _asked := 0
+var _opened := 0
+var _spent := {}
+var _worst := {}
 var _sampled: GroundMesh
 var _planes: Array[Image] = []
 var _view: MapView
@@ -27,6 +33,7 @@ var env: Environment
 ## 바닥 계산은 화면 밖 스레드로 돌려준다. 무한 모드(스테이지 없음)의 기본 맵도 — 빼면 바닥을 까는 순간 로딩 화면이 0.6초 멈춘다
 func prepare(host: Battle) -> Callable:
 	staged = true
+	_asked = Time.get_ticks_usec()
 	if host.raid != null:
 		host._layout = GameDB.layout_for_raid(true)
 		if host._layout == null:
@@ -34,6 +41,7 @@ func prepare(host: Battle) -> Callable:
 		_sampled = GroundMesh.new(host._layout)
 		return _sample.bind(true,RaidArena.needs_flow())
 	host._layout = GameDB.layout_for_endless(true) if host.endless() else GameDB.layout_for_stage(host.stage_id,true)
+	_plan = host._layout
 	_sampled = GroundMesh.new(host._layout)
 	_sampled.deferred = true
 	return _sample.bind(false,RaidArena.needs_flow())
@@ -44,6 +52,9 @@ func _sample(raid: bool, need_flow: bool) -> void:
 		_sampled.sample_arena()
 	else:
 		_sampled.sample_field()
+		_sampled.fenced = MapView.fence(_plan)
+		if _plan.court != null:
+			_plan.court.sketch()
 	if need_flow:
 		_planes = RaidArena.flow_planes()
 
@@ -68,7 +79,27 @@ func admitted() -> bool:
 	return true
 
 
+## 한 단계를 하고, 재는 빌드에서는 단계마다 메인 스레드를 붙든 시간을 남긴다 (길면 그동안 로딩 화면이 멈춘다)
 func advance(host: Battle) -> bool:
+	var step := _step
+	var began := Time.get_ticks_usec()
+	if is_instance_valid(SpikeLog.current):
+		SpikeLog.current.note("load_" + str(Step.keys()[step]))
+	if _opened == 0:
+		_opened = began
+	var done := _advance(host)
+	var ms := (Time.get_ticks_usec() - began) / 1000.0
+	_spent[step] = float(_spent.get(step, 0.0)) + ms
+	_worst[step] = maxf(float(_worst.get(step, 0.0)), ms)
+	if done and staged and SpikeLog.on():
+		var lines := PackedStringArray()
+		for each: int in _spent:
+			lines.append("%s %.0f/%.0f" % [Step.keys()[each], _worst[each], _spent[each]])
+		GameLog.info(SpikeLog.TAG, "entry sample %dms, build %dms, step worst/total ms: %s" % [(_opened - _asked) / 1000, (Time.get_ticks_usec() - _opened) / 1000, ", ".join(lines)])
+	return done
+
+
+func _advance(host: Battle) -> bool:
 	match _step:
 		Step.HUD:
 			_step = Step.FLOOR if host._load_hud() else Step.DONE
@@ -158,11 +189,21 @@ func advance(host: Battle) -> bool:
 				_step = Step.CONTROLS
 		Step.CONTROLS:
 			host._show_deck()
-			_step = Step.ACTIVE
+			HudUpgradeSheet.keep_pictures()
+			_stage = RehearsalStage.plan(host)
+			_step = Step.REHEARSE if _stage != null else Step.ACTIVE
+		Step.REHEARSE:
+			_rehearse()
 		Step.ACTIVE:
 			host._activate()
 			_step = Step.DONE
 	return _step == Step.DONE
+
+
+## 막이 걷히기 전에 끝낸다: 로딩 화면 뒤에서 한 프레임에 하나씩 띄우고 다 그려질 때까지 기다린다
+func _rehearse() -> void:
+	if not is_instance_valid(_stage) or (not _stage.step() and _stage.over()):
+		_step = Step.ACTIVE
 
 
 func _floor(host: Battle) -> void:

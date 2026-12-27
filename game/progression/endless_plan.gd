@@ -75,6 +75,11 @@ static func week_of(unix: float) -> int:
 	return int(floor((unix + float(MONDAY)) / float(WEEK_SEC)))
 
 
+## 지금이 몇 번째 주인가: 서버의 월요일 0시(UTC + day_offset_hours)에 바뀐다. UTC 로 세면 한국의 월요일 0 ~ 9시에 지난주의 밤으로 싸우고 새 주 순위에 들어갔다
+static func this_week() -> int:
+	return week_of(ServerClock.now() + float(GameDB.bal("backend.day_offset_hours", 9)) * 3600.0)
+
+
 ## 그 고리에 열리는 틈: [{ at(판 전체 기준 초), world(GameDB.endless_rifts 의 한 줄), slot(몇 번째 봉인 자리) }] (없으면 빈 배열)
 static func rifts(ring: int, week: int, slots: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
