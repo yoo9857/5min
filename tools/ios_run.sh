@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# 연결된 아이폰에 게임을 빌드해서 설치 · 실행한다. 사용: bash tools/ios_run.sh [godot 실행 파일] [팀 ID] [--debug] [--spikes] [--pay] | --store | --beta
+# 연결된 아이폰에 게임을 빌드해서 설치 · 실행한다. 사용: bash tools/ios_run.sh [godot 실행 파일] [팀 ID] [--debug] [--spikes] [--pay] | --store | --beta | --open
 # 기본은 스토어에 올릴 것과 같은 출시 빌드(느린지 볼 때는 이것으로). --debug = 끊김 기록기 · PerfLab 이 붙는 디버그 빌드 (스크립트가 훨씬 느리다).
 # --store = 폰 대신 App Store 에 올릴 파일을 만든다 → build/ios_store/5min.ipa (Xcode 의 Transporter 나 Organizer 로 올린다). 빌드 번호는 커밋 수라 올릴 때마다 커진다.
 # --beta = 그 파일을 TestFlight 로 바로 올린다. 팀 안의 사람만 받는 판으로 올려 (testFlightInternalTestingOnly) 실수로 심사에 내지 못한다. App Store Connect 에 앱이 있어야 한다.
+# --open = --beta 와 같지만 바깥 사람에게도 열 수 있고 심사에도 낼 수 있는 판 (여는 일 · 심사에 내는 일은 tools/appstore.py beta).
 # --horde = --spikes 에 더해, 켜자마자 무한 모드에서 마물 100 · 150 · 220 마리의 빠르기를 스스로 잰다 (game.log 의 [Horde] 줄, 약 1분 반).
 #   막는 것이 남아 있으면 (python tools/release_check.py ios) 알려 주고 계속한다: 만들어지는지 보는 데도 쓴다.
 # --pay = 진짜 App Store 결제 창 (샌드박스). App Store Connect 에 상품이 있어야 뜬다.
@@ -12,7 +13,7 @@
 # 준비: Xcode 에 Apple ID 로그인, 아이폰을 케이블로 연결 + 신뢰 + 개발자 모드.
 # 팀 ID 를 안 주면 Xcode 에 로그인한 계정에서 찾는다. 결과물은 build/ios* (git 제외).
 set -euo pipefail
-KIND=release CONFIG=Release TAGS=server STORE="" BETA=""
+KIND=release CONFIG=Release TAGS=server STORE="" BETA="" OPEN=""
 ARGS=()
 for a in "$@"; do
   case "$a" in
@@ -22,6 +23,7 @@ for a in "$@"; do
     --pay) TAGS=$TAGS,pay ;;
     --store) STORE=1 ;;
     --beta) STORE=1 BETA=1 ;;
+    --open) STORE=1 BETA=1 OPEN=1 ;;
     *) ARGS+=("$a") ;;
   esac
 done
@@ -81,7 +83,7 @@ if [ -n "$STORE" ]; then
 <plist version="1.0"><dict>
 <key>method</key><string>app-store-connect</string>
 <key>destination</key><string>$([ -n "$BETA" ] && echo upload || echo export)</string>
-<key>testFlightInternalTestingOnly</key>$([ -n "$BETA" ] && echo "<true/>" || echo "<false/>")
+<key>testFlightInternalTestingOnly</key>$([ -n "$BETA" ] && [ -z "$OPEN" ] && echo "<true/>" || echo "<false/>")
 <key>teamID</key><string>$TEAM</string>
 <key>signingStyle</key><string>automatic</string>
 <key>manageAppVersionAndBuildNumber</key><false/>

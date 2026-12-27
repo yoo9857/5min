@@ -1,6 +1,7 @@
 """App Store Connect 의 칸을 채운다: python tools/appstore.py check | plan | apply [info|rating|price|iap|shots|review]
 
 check = 넣을 글과 그림이 규격에 맞는지만 본다 (열쇠 없이). plan = 지금 값과 견주어 무엇이 바뀌는지만 보인다. apply = 넣는다 (심사에 내지는 않는다).
+beta <판 번호> [apply] = 바깥 테스터에게 여는 판: 소개 · 시험할 것 · 묶음을 넣고 **베타 심사에 낸다** (apply 가 없으면 보이기만). 판은 ios_run.sh --open 으로 올린 것, 글은 store/appstore/beta.json.
 열쇠: App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API (역할: 앱 관리자). 저장소 밖에 둔다:
   ~/.5min/appstore.json = { "issuer_id": "…", "key_id": "…" } · ~/.5min/AuthKey_<key_id>.p8
 글의 원본: 이름 · 설명 = docs/STORE_LISTING_*.md, 나머지 선택 = store/appstore/app.json, 상품 = data/source/shop.csv + texts.csv, 그림 = store/appstore/shots/<언어>/*.png
@@ -323,7 +324,46 @@ def put_review(c, app):
     c.fill("심사 연락처 · 메모", "appStoreReviewDetails", row, APP["review"], {"appStoreVersion": ("appStoreVersions", draft["id"])})
 
 
+def put_beta(c, app, number):
+    """바깥 테스터 묶음에 그 판을 넣고 베타 심사에 낸다. 판 번호를 꼭 적는다: 다른 판이 나가지 않게"""
+    beta = json.loads((ROOT / "store/appstore/beta.json").read_text(encoding="utf-8"))
+    builds = c.get(f"/v1/builds?filter[app]={app['id']}&filter[version]={number}&limit=1")
+    if not builds:
+        raise RuntimeError(f"판 {number} 이 아직 없다 (올린 뒤 Apple 이 처리하는 데 몇 분 ~ 한 시간)")
+    build, about = builds[0], builds[0]["attributes"]
+    if about["processingState"] != "VALID" or about["buildAudienceType"] != "APP_STORE_ELIGIBLE":
+        raise RuntimeError(f"판 {number}: {about['processingState']} · {about['buildAudienceType']} (안쪽 전용으로 올린 판은 열 수 없다 → ios_run.sh --open)")
+    rows = by_locale(c.every(f"/v1/apps/{app['id']}/betaAppLocalizations"))
+    for locale, words in beta["description"].items():
+        c.fill(f"베타 소개 {locale}", "betaAppLocalizations", rows.get(locale), {"description": words, "feedbackEmail": beta["feedback"], "marketingUrl": APP["urls"]["marketing"], "privacyPolicyUrl": APP["urls"]["privacy"],
+               **({} if rows.get(locale) else {"locale": locale})}, {} if rows.get(locale) else {"app": ("apps", app["id"])})
+    rows = by_locale(c.every(f"/v1/builds/{build['id']}/betaBuildLocalizations"))
+    for locale, words in beta["whats_new"].items():
+        c.fill(f"시험할 것 {locale}", "betaBuildLocalizations", rows.get(locale), {"whatsNew": words, **({} if rows.get(locale) else {"locale": locale})}, {} if rows.get(locale) else {"build": ("builds", build["id"])})
+    c.fill("베타 심사 연락처 · 메모", "betaAppReviewDetails", c.get(f"/v1/apps/{app['id']}/betaAppReviewDetail"), {**APP["review"], "notes": APP["review"]["notes"] + "\n\n" + beta["notes_more"]})
+    groups = [g for g in c.every(f"/v1/apps/{app['id']}/betaGroups") if g["attributes"]["name"] == beta["group"] and not g["attributes"]["isInternalGroup"]]
+    group = c.fill(f"바깥 묶음 「{beta['group']}」", "betaGroups", groups[0] if groups else None, {"name": beta["group"]}, {} if groups else {"app": ("apps", app["id"])})
+    if not group or number not in [b["attributes"]["version"] for b in c.every(f"/v1/betaGroups/{group}/builds")]:
+        c.change(f"묶음에 판 {number}", "POST", f"/v1/betaGroups/{group}/relationships/builds", {"data": [{"type": "builds", "id": build["id"]}]})
+    sent = c.get(f"/v1/betaAppReviewSubmissions?filter[build]={build['id']}")
+    if not sent:
+        c.change(f"판 {number} 을 베타 심사에 낸다", "POST", "/v1/betaAppReviewSubmissions", {"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build["id"]}}}}})
+        sent = c.get(f"/v1/betaAppReviewSubmissions?filter[build]={build['id']}")
+    for one in sent or []:
+        print(f"  베타 심사: {one['attributes']['betaReviewState']} · 낸 때 {one['attributes'].get('submittedDate')}")
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["beta"]:
+        if len(sys.argv) < 3 or not sys.argv[2].isdigit():
+            sys.exit("쓰는 법: appstore.py beta <판 번호> [apply]")
+        c = Connect(sys.argv[3:] == ["apply"])
+        try:
+            put_beta(c, app_of(c), sys.argv[2])
+        except RuntimeError as why:
+            print(f"✗ 멈춤 (넣은 것은 남아 있다): {why}")
+            return 1
+        return 0
     do, picks = (sys.argv[1] if len(sys.argv) > 1 else "check"), sys.argv[2:] or list(PARTS)
     if do not in ("check", "plan", "apply") or any(p not in PARTS for p in picks):
         sys.exit(__doc__)

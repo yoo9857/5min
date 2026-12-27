@@ -1,0 +1,18 @@
+{
+	"_comment": "TestFlight 바깥 사람에게 여는 베타와 그 심사 (tools/appstore.py beta). 심사 연락처 · 기본 메모는 app.json 의 review. notes_more = 이번 베타에서만 덧붙이는 말",
+	"group": "외부 테스트",
+	"feedback": "hello@signpost.kr",
+	"notes_more": "Beta note: our Paid Apps Agreement is still being processed, so the shop may show no store prices and purchases may be unavailable in this build. Everything else is complete and can be played without paying.",
+	"description": {
+		"ko": "등을 켜는 꼬마 용사가 되어 금이 간 수호석을 딱 5분 동안 지키는 로그라이크 타워 디펜스예요. 용사를 움직이고 타워를 세워 몰려오는 마물을 막아 주세요.\n\n베타라서 바뀌는 것이 있을 수 있어요. 불편한 점은 TestFlight 의 의견 보내기나 hello@signpost.kr 로 알려 주세요.",
+		"en-US": "A roguelike tower defense: be a little lamp-lighter and guard a cracked guardian stone for exactly 5 minutes. Move your hero, build towers and hold back the monsters.\n\nThis is a beta, so things may change. Tell us what you think through TestFlight feedback or hello@signpost.kr.",
+		"ja": "小さな灯火の勇者になって、ひび割れた守護石をちょうど5分間守るローグライク・タワーディフェンスです。勇者を動かし、タワーを建てて、押し寄せる魔物を防いでください。\n\nベータ版のため、内容が変わることがあります。ご意見は TestFlight のフィードバックか hello@signpost.kr までお寄せください。",
+		"zh-Hans": "化身点灯的小勇者，守护出现裂痕的守护石整整5分钟的肉鸽塔防。移动勇者，建造防御塔，挡住涌来的魔物。\n\n这是测试版，内容可能会有变化。欢迎通过 TestFlight 反馈或 hello@signpost.kr 告诉我们。"
+	},
+	"whats_new": {
+		"ko": "· 가로 화면이 더 넓어졌어요\n· 도감과 지도, 설정을 카드 위에서도 밀 수 있어요\n· Apple 과 Google 로그인을 한 계정에 연결할 수 있어요\n· 첫 화면의 로그인 단추를 새로 그렸어요\n\n부탁드려요: 가로로 돌려 보기 · 설정에서 Apple 과 Google 을 차례로 연결해 보기 · 첫 스테이지 5분 버티기",
+		"en-US": "- More room on screen in landscape\n- Collections, the map and settings scroll from anywhere, even over cards\n- Link Apple and Google sign-in to one account\n- New sign-in buttons on the first screen\n\nPlease try: rotating to landscape, linking Apple then Google in Settings, and surviving 5 minutes in the first stage.",
+		"ja": "・横画面が広くなりました\n・図鑑、マップ、設定をカードの上からでもスクロールできます\n・Apple と Google のログインを1つのアカウントに連携できます\n・最初の画面のログインボタンを新しくしました\n\nお試しください：横画面への切り替え、設定で Apple と Google を順に連携、最初のステージで5分耐える",
+		"zh-Hans": "· 横屏显示区域更大\n· 图鉴、地图和设置在卡片上也能滑动\n· 可将 Apple 与 Google 登录绑定到同一账号\n· 首屏登录按钮焕然一新\n\n请试试：切换横屏、在设置中依次绑定 Apple 和 Google、在第一关坚持5分钟"
+	}
+}
