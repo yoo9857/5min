@@ -178,6 +178,10 @@ func _account_shots(code: String) -> void:
 			"mine": { "nickname": "", "stars": 6, "heroes": 2, "gems": 120, "claws": 2, "scales": 5, "last_seen": "2026-12-16", "paid": false },
 			"other": { "nickname": "Dawnstar", "stars": 41, "heroes": 9, "gems": 2350, "claws": 14, "scales": 38, "last_seen": "2026-12-01", "paid": true } })
 	await _shot(code, "account_choose")
+	sheet.show_conflict({ "ticket": "t", "via": "apple", "guest": false, "can_merge": true, "must_merge": false, "merge_ready_at": "",
+			"mine": { "nickname": "Dawnstar", "stars": 41, "heroes": 9, "gems": 2350, "claws": 14, "scales": 38, "last_seen": "2026-12-01", "paid": true },
+			"other": { "nickname": "", "stars": 6, "heroes": 2, "gems": 120, "claws": 2, "scales": 5, "last_seen": "2026-12-16", "paid": false } })
+	await _shot(code, "account_choose_member")
 	sheet.close_sheet()
 	lobby.queue_free()
 	await _wait(0.1)

@@ -50,6 +50,7 @@ test("합치면 버전마다 먼저 동의한 시각으로 모이고, 계정을 
 	const main = await h.login("consent-main-device");
 	await agree(main.token, current);
 	await link(main, "consent-main-device");
+	await h.db.query("UPDATE wallets SET coins = 1 WHERE player_id = $1", [main.playerId]);
 	assert.equal((await h.call("POST", "/v1/gacha/pull", guest.token, { request_id: "consent-merge-pull-0001", pool: "character", count: 1 })).status, 200);
 	const conflict = await link(guest, "consent-guest-device");
 	const merged = await h.call("POST", "/v1/account/resolve", guest.token, { ticket: conflict.body.ticket, choice: "merge" });

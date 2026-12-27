@@ -1,7 +1,7 @@
 # 5분만 버텨! (Hold Out 5 Minutes!)
 
-> 등을 켜는 꼬마 용사가 되어 금이 간 수호석을 딱 5분 동안 지키는 로그라이크 타워 디펜스 모바일 게임. 무료(게임 안 선택 구매 있음), iOS · Android 같은 날 출시 준비 중.
-> A free-to-play roguelike tower defense mobile game: play a little lamp-lighter and guard a cracked guardian stone for exactly 5 minutes. Coming to iOS and Android on the same day.
+> 등을 켜는 꼬마 용사가 되어 금이 간 수호석을 딱 5분 동안 지키는 로그라이크 타워 디펜스 모바일 게임. 무료(게임 안 선택 구매 있음), iOS 먼저, Android 는 이어서 출시 준비 중.
+> A free-to-play roguelike tower defense mobile game: play a little lamp-lighter and guard a cracked guardian stone for exactly 5 minutes. Coming to iOS first, with Android to follow.
 
 ## 한눈에 (At a glance)
 
@@ -14,7 +14,7 @@
 - 가격 (Price): 무료, 게임 안 선택 구매(확률형 아이템 포함). 뽑기 확률은 모두 공개: https://5defense.com/rates/
 - 계정 (Account): Google · Apple 로그인이나 인계 코드로 폰을 바꿔도 기록이 이어진다.
 - 언어 (Languages): 한국어 · English · 日本語 · 简体中文.
-- 출시 (Release): iOS · Android 같은 날. 출시일은 정해지면 공식 홈페이지에 가장 먼저 알린다.
+- 출시 (Release): iOS 먼저, Android 는 이어서. 출시일은 정해지면 공식 홈페이지에 가장 먼저 알린다.
 - 만든 곳 (Developer): 사인포스트 (대한민국).
 
 ## 언어별 공식 페이지 (Official pages)

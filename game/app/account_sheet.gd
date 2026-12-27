@@ -484,8 +484,8 @@ func show_conflict(c: Dictionary) -> void:
 	if must:
 		_choose_note.text = T.t("account.conflict.must_merge")
 	elif can:
-		_choose_note.text = T.t("account.conflict.merge_note", [int(GameDB.bal("account.merge_cooldown_days", 30))])
-	elif guest:
+		_choose_note.text = T.t("account.conflict.merge_note" if guest else "account.conflict.merge_member", [int(GameDB.bal("account.merge_cooldown_days", 30))])
+	elif str(c.get("merge_ready_at", "")) != "":
 		_choose_note.text = T.t("account.conflict.locked", [str(c.get("merge_ready_at", "")).left(10)])
 	else:
 		_choose_note.text = T.t("account.conflict.not_guest")

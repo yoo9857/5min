@@ -198,6 +198,7 @@ describe("합치기", () => {
 		const main = await phone();
 		const sub = `cool-${deviceSeq}`;
 		await linkTest(main, sub);
+		await fund(h, main.playerId, 1, 0);
 		const first = await phone();
 		await play(first);
 		const r1 = await linkTest(first, sub);
@@ -251,6 +252,7 @@ describe("합치기", () => {
 		const main = await phone();
 		const sub = `drop-${deviceSeq}`;
 		await linkTest(main, sub);
+		await fund(h, main.playerId, 1, 0);
 		const guest = await phone();
 		await play(guest);
 		await fund(h, guest.playerId, 0, 999);
@@ -261,7 +263,7 @@ describe("합치기", () => {
 		assert.equal(await exists(guest.playerId), false);
 	});
 
-	test("본 계정끼리는 합치지 않는다: 옮기기만, 원래 계정은 남아 그 로그인으로 다시 갈 수 있다", async () => {
+	test("같은 종류의 로그인을 가진 본 계정끼리는 합치지 않는다: 옮기기만, 원래 계정은 남아 그 로그인으로 다시 갈 수 있다", async () => {
 		const a = await phone();
 		await linkTest(a, `a-${deviceSeq}`);
 		const subA = `a-${deviceSeq}`;
@@ -287,6 +289,7 @@ describe("합치기", () => {
 		const main = await phone();
 		const sub = `ticket-${deviceSeq}`;
 		await linkTest(main, sub);
+		await fund(h, main.playerId, 1, 0);
 		const guest = await phone();
 		await play(guest);
 		const r = await linkTest(guest, sub);
@@ -304,6 +307,7 @@ describe("합치기", () => {
 		const main = await phone();
 		const sub = `mail-${deviceSeq}`;
 		await linkTest(main, sub);
+		await fund(h, main.playerId, 1, 0);
 		const guest = await phone();
 		await play(guest);
 		const sent = await h.app.inject({ method: "POST", url: "/v1/admin/mail", headers: { "x-admin-key": "test-admin-key" }, payload: { to: guest.playerId, title: { ko: "보상" }, body: { ko: "본문" }, gems: 7 } });
@@ -489,6 +493,157 @@ describe("Apple · Google 로그인 토큰", () => {
 		const s2 = await guest();
 		const t2 = signJwt({ iss: "https://accounts.google.com", aud: GOOGLE, sub: "109876543210", exp: nowSec() + 600, nonce: await freshNonce(s2) });
 		assert.equal((await link(s2, "google", t2)).body.result, "switched", "같은 Google 계정 = 같은 플레이어");
+	});
+
+	describe("Apple 계정과 Google 계정이 따로 있을 때 (한 사람에게 하나로)", () => {
+		let who = 0;
+		const sign = async (s: Session, provider: string, sub: string) => {
+			const n = await freshNonce(s);
+			const google = signJwt({ iss: "https://accounts.google.com", aud: GOOGLE, sub, exp: nowSec() + 600, nonce: n });
+			return provider === "apple" ? apple(n, { sub }) : google;
+		};
+		const join = async (s: Session, provider: string, sub: string) => link(s, provider, await sign(s, provider, sub));
+		const pull = async (s: Session) => {
+			await fund(g, s.playerId, 0, 1000);
+			assert.equal((await g.call("POST", "/v1/gacha/pull", s.token, { request_id: requestId(), pool: "character", count: 1 })).status, 200);
+		};
+		const owners = async (...subs: string[]) =>
+			(await g.db.query<{ player_id: string }>("SELECT player_id FROM identities WHERE subject = ANY($1) ORDER BY provider", [subs])).rows.map((r) => r.player_id);
+		const alive = async (id: string) => (await g.db.query("SELECT 1 FROM players WHERE id = $1", [id])).rows.length > 0;
+		const pair = [["google", "apple"], ["apple", "google"]] as const;
+
+		for (const [first, second] of pair) {
+			test(`${first} → ${second}: 처음 쓰는 로그인이면 바로 둘 다 연결되고, 어느 쪽으로 들어와도 같은 계정`, async () => {
+				const id = `new-${++who}`;
+				const s = await guest();
+				await pull(s);
+				assert.equal((await join(s, first, `${first}-${id}`)).body.result, "linked");
+				const r = await join(s, second, `${second}-${id}`);
+				assert.equal(r.body.result, "linked");
+				assert.deepEqual(r.body.account.providers, ["apple", "google"]);
+				for (const provider of [first, second]) {
+					assert.equal((await join(await guest(), provider, `${provider}-${id}`)).body.player_id, s.playerId);
+				}
+			});
+
+			test(`${first} → ${second}: ${second} 쪽이 빈 계정이면 묻지 않고 그 로그인이 이 계정으로 온다`, async () => {
+				const id = `blank-${++who}`;
+				const blank = await guest();
+				await join(blank, second, `${second}-${id}`);
+				const s = await guest();
+				await join(s, first, `${first}-${id}`);
+				await pull(s);
+				const r = await join(s, second, `${second}-${id}`);
+				assert.equal(r.body.result, "linked", JSON.stringify(r.body));
+				assert.deepEqual(r.body.account.providers, ["apple", "google"]);
+				assert.deepEqual(await owners(`apple-${id}`, `google-${id}`), [s.playerId, s.playerId]);
+				assert.equal(await alive(blank.playerId), false);
+				assert.equal((await g.login(blank.device)).playerId, s.playerId, "빈 계정을 쓰던 기기도 이 계정으로");
+			});
+
+			test(`${first} → ${second}: 새 폰에서 ${first} 를 먼저 누른 빈 계정이면 진행이 있는 ${second} 계정으로 가고 둘 다 연결된다`, async () => {
+				const id = `fresh-${++who}`;
+				const main = await guest();
+				await join(main, second, `${second}-${id}`);
+				await pull(main);
+				const s = await guest();
+				await join(s, first, `${first}-${id}`);
+				const r = await join(s, second, `${second}-${id}`);
+				assert.equal(r.body.result, "switched", JSON.stringify(r.body));
+				assert.equal(r.body.player_id, main.playerId);
+				assert.deepEqual(r.body.account.providers, ["apple", "google"]);
+				assert.equal(await alive(s.playerId), false);
+				assert.equal((await g.call("GET", "/v1/state", r.body.token)).status, 200);
+			});
+
+			test(`${first} → ${second}: 둘 다 진행이 있으면 합칠 수 있고, 재화는 더하고 로그인은 둘 다 남는다`, async () => {
+				const id = `both-${++who}`;
+				const other = await guest();
+				await join(other, second, `${second}-${id}`);
+				await pull(other);
+				const s = await guest();
+				await join(s, first, `${first}-${id}`);
+				await pull(s);
+				const gems = async (p: string) => Number((await g.db.query<{ gems: number }>("SELECT gems FROM wallets WHERE player_id = $1", [p])).rows[0].gems);
+				const sum = (await gems(s.playerId)) + (await gems(other.playerId));
+				const r = await join(s, second, `${second}-${id}`);
+				assert.equal(r.body.result, "conflict");
+				assert.equal(r.body.can_merge, true);
+				const m = await g.call("POST", "/v1/account/resolve", s.token, { ticket: r.body.ticket, choice: "merge" });
+				assert.equal(m.body.result, "merged", JSON.stringify(m.body));
+				assert.deepEqual(m.body.account.providers, ["apple", "google"]);
+				assert.equal(await gems(other.playerId), sum);
+				assert.deepEqual(await owners(`apple-${id}`, `google-${id}`), [other.playerId, other.playerId]);
+				assert.equal(await alive(s.playerId), false);
+			});
+		}
+
+		test("재화만 받아 둔 계정은 빈 계정이 아니다: 말없이 지우지 않고 묻는다", async () => {
+			const id = `gift-${++who}`;
+			const gift = await guest();
+			await join(gift, "apple", `apple-${id}`);
+			await fund(g, gift.playerId, 0, 300);
+			const s = await guest();
+			await join(s, "google", `google-${id}`);
+			await pull(s);
+			const r = await join(s, "apple", `apple-${id}`);
+			assert.equal(r.body.result, "conflict");
+			assert.equal(await alive(gift.playerId), true);
+		});
+
+		test("로그인 종류가 겹치면 합치지 않는다 (Google 이 둘): 바꾸기만, 아무것도 잃지 않는다", async () => {
+			const id = `clash-${++who}`;
+			const other = await guest();
+			await join(other, "apple", `apple-${id}`);
+			await join(other, "google", `google-${id}-b`);
+			const s = await guest();
+			await join(s, "google", `google-${id}-a`);
+			await pull(s);
+			const r = await join(s, "apple", `apple-${id}`);
+			assert.equal(r.body.result, "conflict");
+			assert.equal(r.body.can_merge, false);
+			assert.equal((await g.call("POST", "/v1/account/resolve", s.token, { ticket: r.body.ticket, choice: "merge" })).body.error, "not_guest");
+			assert.equal((await owners(`apple-${id}`, `google-${id}-a`, `google-${id}-b`)).length, 3);
+		});
+
+		test("합친 계정은 30일 안에 또 합치지 못한다 (본 계정끼리도, 어느 쪽이 합쳤든)", async () => {
+			const id = `lock-${++who}`;
+			const a = await guest();
+			await join(a, "google", `google-${id}`);
+			await pull(a);
+			const extra = await guest();
+			await pull(extra);
+			const first = await join(extra, "google", `google-${id}`);
+			const merged = await g.call("POST", "/v1/account/resolve", extra.token, { ticket: first.body.ticket, choice: "merge" });
+			const b = await guest();
+			await join(b, "apple", `apple-${id}`);
+			await pull(b);
+			const r = await join({ ...extra, token: merged.body.token, playerId: a.playerId }, "apple", `apple-${id}`);
+			assert.equal(r.body.can_merge, false);
+			assert.notEqual(r.body.merge_ready_at, null);
+			assert.equal((await g.call("POST", "/v1/account/resolve", merged.body.token, { ticket: r.body.ticket, choice: "merge" })).body.error, "merge_locked");
+		});
+
+		test("답을 못 받아 같은 토큰을 다시 보내도 연결됨 · 남이 그 토큰을 보내면 거절", async () => {
+			const id = `retry-${++who}`;
+			const s = await guest();
+			const token = await sign(s, "apple", `apple-${id}`);
+			assert.equal((await link(s, "apple", token)).body.result, "linked");
+			assert.equal((await link(s, "apple", token)).body.result, "linked");
+			assert.equal((await link(await guest(), "apple", token)).body.error, "bad_login");
+		});
+
+		test("두 기기가 한 로그인을 동시에 연결해도 주인은 하나", async () => {
+			const id = `race-${++who}`;
+			const [a, b] = [await guest(), await guest()];
+			await pull(a);
+			await pull(b);
+			const [ta, tb] = [await sign(a, "apple", `apple-${id}`), await sign(b, "apple", `apple-${id}`)];
+			const got = await Promise.all([link(a, "apple", ta), link(b, "apple", tb)]);
+			assert.ok(got.every((r) => r.status < 500), JSON.stringify(got.map((r) => r.body)));
+			assert.equal((await owners(`apple-${id}`)).length, 1);
+			assert.ok((await alive(a.playerId)) && (await alive(b.playerId)));
+		});
 	});
 
 	test("test 로그인을 끈 서버는 test_login_off, 모르는 provider 는 400", async () => {

@@ -2,7 +2,7 @@
 // 규칙 (표마다):
 //   더함    — 지갑(코인 · 보석 · 용의 발톱 · 비늘, 장부도 옮김) · 뽑기권 · 통계(판 · 승 · 처치 · 골드) · 무한 모드 판 수 · 보유 수(겹치면 중복이 늘어 강화 재료)
 //   높은 쪽 — 강화 · 오로라 단계(낮은 쪽에 쓴 중복 · 발톱 · 비늘은 돌려받음) · 뽑기 천장 · 이야기 별 · 최고 기록 · 랭킹 점수
-//   합침    — 별 상자 받은 기록 · 상점 혜택 · 현금 구매 기록(5년 보관도 이어짐) · 초대 관계 · 기기
+//   합침    — 별 상자 받은 기록 · 상점 혜택 · 현금 구매 기록(5년 보관도 이어짐) · 초대 관계 · 기기 · 로그인 (Apple 계정 + Google 계정)
 //   옮김    — 안 받은 우편 (환영 선물 · 본 계정이 이미 가진 전체 우편은 빼고)
 //   본 계정 것 — 출석 · 일일 미션 · 이벤트 · 하루 무료 뽑기 (하루 보상을 두 번 받지 않게) · 닉네임 · 장착 · 초대 코드 (비어 있으면 게스트 것)
 import type { Queryable } from "./db.ts";
@@ -83,6 +83,34 @@ export async function accountSummary(q: Queryable, playerId: string): Promise<Ac
 	};
 }
 
+/** 잃을 것이 하나도 없는 계정: empty 이고 지갑 · 뽑기권 · 별 · 쿠폰 · 안 받은 개인 우편도 없다 → 로그인만 옮기고 묻지 않고 지워도 된다 */
+export async function isBlank(q: Queryable, playerId: string, now: Date): Promise<boolean> {
+	if (!(await accountFacts(q, playerId)).empty) return false;
+	const row = (
+		await q.query<{ kept: boolean }>(
+			`SELECT EXISTS (SELECT 1 FROM wallets WHERE player_id = $1 AND (coins > 0 OR gems > 0 OR claws > 0 OR scales > 0))
+			     OR EXISTS (SELECT 1 FROM gacha_state WHERE player_id = $1 AND tickets > 0)
+			     OR EXISTS (SELECT 1 FROM story_stars WHERE player_id = $1)
+			     OR EXISTS (SELECT 1 FROM coupon_redemptions WHERE player_id = $1)
+			     OR EXISTS (SELECT 1 FROM mails WHERE player_id = $1 AND claimed_at IS NULL AND expires_at > $2 AND kind <> 'welcome' AND broadcast_id IS NULL) AS kept`,
+			[playerId, now],
+		)
+	).rows[0];
+	return !row.kept;
+}
+
+/** 두 계정에 같은 종류의 로그인이 따로 있나 (Google 둘) — 한 계정에 하나뿐이라 하나로 모을 수 없다 */
+export async function loginsClash(q: Queryable, a: string, b: string): Promise<boolean> {
+	return (await q.query("SELECT 1 FROM identities x JOIN identities y ON y.provider = x.provider WHERE x.player_id = $1 AND y.player_id = $2 LIMIT 1", [a, b])).rows.length > 0;
+}
+
+/** 빈 계정(isBlank)의 로그인 · 기기를 다른 계정으로 옮기고 빈 계정을 지운다 */
+export async function absorbBlank(q: Queryable, blankId: string, intoId: string): Promise<void> {
+	await q.query("UPDATE identities SET player_id = $2 WHERE player_id = $1", [blankId, intoId]);
+	await q.query("UPDATE devices SET player_id = $2 WHERE player_id = $1", [blankId, intoId]);
+	await q.query("DELETE FROM players WHERE id = $1", [blankId]);
+}
+
 /** 두 계정을 늘 같은 순서(id)로 잠근다 — 서로 상대를 기다리며 멈추지 않게 */
 export async function lockPlayers(q: Queryable, ids: string[]): Promise<void> {
 	const { rows } = await q.query<{ id: string }>("SELECT id FROM players WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [ids]);
@@ -111,7 +139,7 @@ async function dragonRefund(q: Queryable, data: GameData, fromId: string, intoId
 	};
 }
 
-/** fromId(게스트)를 intoId(본 계정)에 붓고 fromId 를 지운다. 두 계정은 이미 잠겨 있어야 한다 */
+/** fromId 를 intoId(본 계정)에 붓고 fromId 를 지운다. 두 계정은 이미 잠겨 있고, fromId 의 로그인은 intoId 의 것과 겹치지 않아야 한다 (loginsClash) */
 export async function mergeInto(q: Queryable, data: GameData, fromId: string, intoId: string, now: Date): Promise<AccountSummary> {
 	if (fromId === intoId) throw new ApiError(409, "self");
 	const from = await accountSummary(q, fromId);
@@ -257,6 +285,7 @@ export async function mergeInto(q: Queryable, data: GameData, fromId: string, in
 		 FROM players f WHERE i.id = $2 AND f.id = $1`,
 		args,
 	);
+	await q.query("UPDATE identities SET player_id = $2 WHERE player_id = $1", args);
 	await q.query("UPDATE devices SET player_id = $2 WHERE player_id = $1", args);
 	await q.query("INSERT INTO account_merges (into_id, from_id, summary, created_at) VALUES ($1, $2, $3, $4)", [intoId, fromId, JSON.stringify(from), now]);
 	// 나머지(출석 · 일일 · 이벤트 · 요청 기록 · 세션 · 전투 · 우편 남은 것)는 게스트와 함께 지운다

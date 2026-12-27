@@ -1,5 +1,6 @@
 // 계정 잇기 API (docs/SERVER.md "계정"): 게스트(기기 id 뿐)에 Apple · Google 로그인이나 인계 코드를 붙여 폰을 바꿔도 이어지게.
 // 이미 다른 계정에 붙은 로그인 · 코드를 쓰면: 이 기기가 빈 게스트면 묻지 않고 그 계정으로 옮기고, 아니면 대기표를 주고 사람이 고른다 (합치기 · 옮기기).
+// Apple 계정과 Google 계정이 따로 있어도 하나로 모인다: 한쪽이 비었으면 묻지 않고, 둘 다 진행이 있으면 [합치기]. 같은 종류의 로그인이 겹칠 때만 옮기기뿐이다.
 //   GET  /v1/account                → { account }
 //   POST /v1/account/nonce          → { nonce }                    로그인 요청에 붙이는 일회용 값 (nonce_minutes 동안 한 번)
 //   POST /v1/account/link           { provider, token, device_id, code? } → { result: linked | switched | conflict, ... }
@@ -15,7 +16,7 @@ import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { bal, type GameData, type Row } from "./gamedata.ts";
 import type { IdentityVerifier } from "./identity.ts";
-import { accountFacts, accountSummary, lockPlayers, mergeInto, mergeReadyAt } from "./merge.ts";
+import { absorbBlank, accountFacts, accountSummary, isBlank, lockPlayers, loginsClash, mergeInto, mergeReadyAt, type AccountFacts } from "./merge.ts";
 import type { PlayerState } from "./state.ts";
 import { body, CODE_ALPHABET, DEVICE_PATTERN, makeLimiter, randomCode, sha256, text } from "./util.ts";
 
@@ -80,13 +81,38 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 		if (mine.rows.length === 0) throw new ApiError(400, "bad_request", "device_id");
 	}
 
-	/** 이미 주인이 있는 로그인 · 코드를 썼다: 빈 게스트면 바로 옮기고, 아니면 대기표 */
+	/** 합칠 수 있나 · 언제부터: 게스트거나, 로그인으로 왔고 두 계정의 로그인이 겹치지 않는 본 계정. 기간 제한은 두 계정 가운데 늦은 쪽 (결제한 게스트는 받지 않는다) */
+	async function mergeRule(q: Queryable, me: string, target: string, via: string, mine: AccountFacts): Promise<{ joinable: boolean; can: boolean; ready: Date | null }> {
+		const joinable = mine.guest || (via !== TRANSFER && !(await loginsClash(q, me, target)));
+		const waits = [await mergeReadyAt(q, target, cooldown(), now()), mine.guest ? null : await mergeReadyAt(q, me, cooldown(), now())].filter((d) => d !== null);
+		const ready = waits.length === 0 ? null : new Date(Math.max(...waits.map((d) => d.getTime())));
+		return { joinable, can: joinable && (ready === null || (mine.guest && mine.paid)), ready };
+	}
+
+	/** 그 로그인 · 코드가 아직 이 계정을 가리키나 (잠근 뒤에 본다) */
+	async function stillOwns(q: Queryable, target: string, via: string, ref: string): Promise<boolean> {
+		const hit =
+			via === TRANSFER
+				? await q.query("SELECT 1 FROM transfer_codes WHERE player_id = $1 AND code_hash = $2", [target, ref])
+				: await q.query("SELECT 1 FROM identities WHERE provider = $1 AND subject = $2 AND player_id = $3", [via, ref, target]);
+		return hit.rows.length > 0;
+	}
+
+	/** 이미 주인이 있는 로그인 · 코드를 썼다: 빈 게스트면 바로 옮기고, 한쪽이 빈 계정이면 로그인을 모으고, 아니면 대기표 */
 	async function outcome(q: Queryable, me: string, token: string, target: string, deviceId: string, via: string, ref: string): Promise<Row> {
 		await lockPlayers(q, [me, target]);
+		if (!(await stillOwns(q, target, via, ref))) throw new ApiError(409, "busy");
 		await requireDevice(q, deviceId, me);
 		const mine = await accountFacts(q, me);
 		if (mine.guest && mine.empty) return finish(q, me, token, target, deviceId, via, "switch");
-		const ready = await mergeReadyAt(q, target, cooldown(), now());
+		const rule = await mergeRule(q, me, target, via, mine);
+		if (via !== TRANSFER && rule.joinable) {
+			if (!mine.guest && (await isBlank(q, me, now()))) return finish(q, me, token, target, deviceId, via, "absorb");
+			if (await isBlank(q, target, now())) {
+				await absorbBlank(q, target, me);
+				return { result: "linked", account: await info(q, me) };
+			}
+		}
 		const ticket = randomBytes(24).toString("base64url");
 		await q.query("DELETE FROM account_tickets WHERE player_id = $1", [me]);
 		await q.query(
@@ -98,22 +124,25 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 			ticket,
 			via,
 			guest: mine.guest,
-			can_merge: mine.guest && (ready === null || mine.paid),
+			can_merge: rule.can,
 			must_merge: mine.guest && mine.paid,
-			merge_ready_at: ready === null ? null : ready.toISOString(),
+			merge_ready_at: rule.joinable && rule.ready !== null ? rule.ready.toISOString() : null,
 			mine: await accountSummary(q, me),
 			other: await accountSummary(q, target),
 		};
 	}
 
-	/** 고른 대로: merge = 게스트를 target 에 붓고 지운다 / switch = 이 기기를 target 으로 (게스트였으면 지운다). 새 토큰을 준다 */
+	/** 고른 대로: merge = 이 계정을 target 에 붓고 지운다 (로그인도 옮긴다) / absorb = 빈 이 계정의 로그인만 옮긴다 / switch = 이 기기를 target 으로 (게스트였으면 지운다). 새 토큰을 준다 */
 	async function finish(q: Queryable, me: string, token: string, target: string, deviceId: string, via: string, choice: string): Promise<Row> {
 		const mine = await accountFacts(q, me);
 		let merged: Row | null = null;
 		if (choice === "merge") {
-			if (!mine.guest) throw new ApiError(409, "not_guest");
-			if ((await mergeReadyAt(q, target, cooldown(), now())) !== null && !mine.paid) throw new ApiError(409, "merge_locked");
+			const rule = await mergeRule(q, me, target, via, mine);
+			if (!rule.joinable) throw new ApiError(409, "not_guest");
+			if (!rule.can) throw new ApiError(409, "merge_locked");
 			merged = { ...(await mergeInto(q, data, me, target, now())) };
+		} else if (choice === "absorb") {
+			await absorbBlank(q, me, target);
 		} else {
 			if (mine.guest && mine.paid) throw new ApiError(409, "must_merge");
 			await q.query("UPDATE devices SET player_id = $2 WHERE device_id = $1", [deviceId, target]);
@@ -168,9 +197,10 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 		});
 
 		async function join(q: Queryable): Promise<Row> {
-			await useNonce(q, who.playerId, login.nonce);
 			const owner = (await q.query<{ player_id: string }>("SELECT player_id FROM identities WHERE provider = $1 AND subject = $2", [provider, login.subject])).rows[0]?.player_id;
+			// 답을 못 받아 게임이 같은 토큰을 다시 보냈다: 이미 이 계정의 것이라 바뀔 것이 없다 (일회용 값은 처음에 써 버렸다)
 			if (owner === who.playerId) return { result: "linked", account: await info(q, who.playerId) };
+			await useNonce(q, who.playerId, login.nonce);
 			if (owner !== undefined) return outcome(q, who.playerId, bearer(req), owner, deviceId, provider, login.subject);
 			await lockPlayers(q, [who.playerId]);
 			if ((await q.query("SELECT 1 FROM identities WHERE player_id = $1 AND provider = $2", [who.playerId, provider])).rows.length > 0) {
@@ -199,11 +229,7 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 			).rows[0];
 			if (t === undefined || new Date(t.expires_at).getTime() <= now().getTime()) throw new ApiError(409, "ticket_expired");
 			await lockPlayers(q, [who.playerId, t.target_id]);
-			const still =
-				t.via === TRANSFER
-					? await q.query("SELECT 1 FROM transfer_codes WHERE player_id = $1 AND code_hash = $2", [t.target_id, t.ref])
-					: await q.query("SELECT 1 FROM identities WHERE provider = $1 AND subject = $2 AND player_id = $3", [t.via, t.ref, t.target_id]);
-			if (still.rows.length === 0) throw new ApiError(409, "ticket_expired");
+			if (!(await stillOwns(q, t.target_id, t.via, t.ref))) throw new ApiError(409, "ticket_expired");
 			return finish(q, who.playerId, bearer(req), t.target_id, t.device_id, t.via, choice);
 		});
 	});

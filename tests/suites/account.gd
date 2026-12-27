@@ -205,6 +205,11 @@ func test_account() -> void:
 			"고르기: 30일 제한이면 합치기 없이 언제 다시 되는지")
 	sheet.show_conflict({ "ticket": "t", "via": "test", "guest": false, "can_merge": false, "must_merge": false, "merge_ready_at": "", "mine": mine, "other": other })
 	check(sheet.switch_button.text == T.t("account.switch_main") and sheet._choose_note.text == T.t("account.conflict.not_guest"), "고르기: 본 계정끼리는 바꾸기만 (지금 계정은 남는다)")
+	sheet.show_conflict({ "ticket": "t", "via": "apple", "guest": false, "can_merge": true, "must_merge": false, "merge_ready_at": "", "mine": mine, "other": other })
+	check(sheet.merge_button.visible and sheet.switch_button.visible and sheet.switch_button.text == T.t("account.switch_main")
+			and sheet._choose_note.text == T.t("account.conflict.merge_member", [int(GameDB.bal("account.merge_cooldown_days", 30))]), "고르기: Apple 계정과 Google 계정은 합칠 수 있다")
+	sheet.show_conflict({ "ticket": "t", "via": "apple", "guest": false, "can_merge": false, "must_merge": false, "merge_ready_at": "2027-01-15T03:00:00.000Z", "mine": mine, "other": other })
+	check(not sheet.merge_button.visible and sheet._choose_note.text == T.t("account.conflict.locked", ["2027-01-15"]), "고르기: 본 계정끼리도 30일 제한이면 언제 되는지")
 	sheet.cancel_button.pressed.emit()
 	check(sheet.main_view.visible and not sheet.choose_view.visible and sheet.conflict.is_empty() and sheet.close_button.visible, "고르기: [취소] → 처음 화면 ([닫기] 다시 보임)")
 	var changed: Array[String] = []
