@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 게임 서버(Akamai Linode) 관리. 어느 컴퓨터에서든 같은 명령 — docs/SERVER_OPS.md
+#   bash tools/server.sh allow [--yes]    이 컴퓨터의 지금 IP 를 방화벽에 (집 IP 가 바뀌어 접속이 막혔을 때, tools/server_allow.py)
 #   bash tools/server.sh ssh              서버에 접속
 #   bash tools/server.sh status           커밋 · 컨테이너 · 헬스 · 디스크 · 메모리 · 백업 · 경고 · 재부팅 필요
 #   bash tools/server.sh deploy [브랜치] [--gap]   끊김 없이: 백업 → 새 서버를 옆에 띄워 검사 → 바꿈 → 나쁘면 저절로 되돌림 (기본: 마지막 브랜치)
@@ -20,8 +21,22 @@ DEPLOY="$APP/server/deploy"
 STATE=/var/lib/5min-deploy
 WHO="$(scutil --get ComputerName 2>/dev/null || hostname)"
 run() { ssh -o ConnectTimeout=10 "$HOST" "$@"; }
+# 접속이 안 되면 까닭을 바로 말한다: 22번만 막혀 있으면 방화벽에 이 컴퓨터의 IP 가 없는 것이다
+reach() {
+  local ip; ip="$(ssh -G "$HOST" 2>/dev/null | awk '$1 == "hostname" {print $2}')"
+  (exec 3<>"/dev/tcp/$ip/22") 2>/dev/null & local try=$!
+  for _ in 1 2 3 4 5 6 7 8; do kill -0 $try 2>/dev/null || break; sleep 1; done
+  if kill -0 $try 2>/dev/null; then kill $try 2>/dev/null; wait $try 2>/dev/null || true
+  elif wait $try; then return 0; fi
+  echo "서버($ip)의 22번에 닿지 않는다. 서버가 살아 있다면 방화벽에 이 컴퓨터의 IP 가 없는 것이다 → bash tools/server.sh allow" >&2
+  exit 1
+}
+
+case "${1:-}" in ssh|status|deploy|rollback|deploy-log|backup|restore-test|logs|setup|keys|lock|reboot) reach ;; esac
 
 case "${1:-}" in
+  allow)
+    shift; python3 "$(dirname "$0")/server_allow.py" "$@" ;;
   ssh)
     ssh "$HOST" ;;
   status)

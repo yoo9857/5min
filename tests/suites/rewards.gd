@@ -235,7 +235,9 @@ func test_events() -> void:
 	Gacha.date_override = "2026-12-30"
 	check(Profile.event_login_count("winter_login") == days and not Profile.event_login_ready("winter_login") and Profile.tickets("character") == 4,
 			"출석 이벤트: 하루 한 번씩 7일 (같은 날 두 번은 안 됨) · 끝까지 받으면 더 없음 · 7일째 용사 뽑기권 3장")
-	Gacha.date_override = "2027-01-20"
+	Gacha.date_override = "2027-01-15"
+	check(Profile.events_open() == ["launch_login", "launch_trial"], "이벤트: 출시일(2027-01-15)에는 출시 이벤트 둘만 열려 있다 %s" % [Profile.events_open()])
+	Gacha.date_override = "2099-01-01"
 	check(Profile.events_open().is_empty() and not Profile.events_claimable(), "이벤트: 기간이 끝나면 목록에서 빠짐")
 	Gacha.date_override = "2026-12-14"
 	Profile.data["events"] = {}

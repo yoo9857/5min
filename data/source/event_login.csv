@@ -8,3 +8,10 @@ winter_login,4,8000,0,,false
 winter_login,5,0,80,,false
 winter_login,6,0,0,weapon:3,false
 winter_login,7,0,300,character:3,true
+launch_login,1,3000,0,,false
+launch_login,2,0,50,,false
+launch_login,3,0,0,part:5,false
+launch_login,4,8000,0,,false
+launch_login,5,0,80,,false
+launch_login,6,0,0,weapon:3,false
+launch_login,7,0,300,character:3,true

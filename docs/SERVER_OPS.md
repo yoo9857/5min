@@ -96,7 +96,7 @@
 | 배포가 잘못됨 | `deploy-log`, `logs api` | 검사를 못 넘었거나 바로 나빠졌으면 이미 저절로 옛 서버로 돌아가 있다. 나중에 알았으면 `rollback` (몇 초, DB 는 늘리기만 해서 옛 코드도 돈다). 데이터가 망가진 경우에만 §3 되돌리기 |
 | 느려짐 | `logs db` 의 느린 쿼리, `status` 메모리 · swap | 인덱스 추가 (마이그레이션), 그래도면 서버 키우기 (§8) |
 | 디스크 가득 | `ssh` → `du -sh /var/lib/docker /var/backups/5min` | `docker system prune -af` (데이터 볼륨은 안 지움), 백업 보관 일수 줄이기 |
-| SSH 가 안 됨 | 내 IP 가 바뀌었나 (`curl https://api.ipify.org`) | Linode 웹 → Firewalls → 22번 규칙에 새 IP. 키 문제면 LISH 콘솔 |
+| SSH 가 안 됨 | 내 IP 가 바뀌었나 (`server.sh` 가 말해 준다) | `bash tools/server.sh allow` 로 무엇이 바뀌는지 보고 `allow --yes`. 열쇠(Firewalls 만 쓰는 Linode 토큰, `~/.5min/linode.token`)가 없으면 Linode 웹 → Firewalls → 22번 규칙에 새 IP. 키 문제면 LISH 콘솔 |
 | 컴퓨터 분실 | — | 다른 컴퓨터에서 `keys` → 그 키 줄 삭제, 방화벽 IP 삭제. `.env` 비밀 교체 (DB 비밀번호 · ADMIN_KEY) |
 | 서버가 통째로 사라짐 | — | 새 Linode (§1 같은 사양) → `setup_host.sh` → 저장소 받기 → `.env` (비밀번호 관리자의 사본) → Object Storage 의 최근 백업으로 §3 → DNS 를 새 IP 로 |
 

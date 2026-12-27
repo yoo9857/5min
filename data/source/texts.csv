@@ -2140,3 +2140,7 @@ ranking.report.ask,「%s」 이름을 신고할까요?,"Report ""%s""?",「%s」
 ranking.report.yes,신고하고 가리기,Report & hide,通報して隠す,举报并隐藏,단추 (짧게)
 ranking.report.done,신고했어요. 확인하고 처리할게요.,Reported. We'll review it.,通報しました。確認して対応します。,已举报，我们会核查处理。,신고한 뒤 안내
 ranking.report.many,오늘은 더 신고할 수 없어요. 급하면 고객 지원으로 알려 주세요.,You've reached today's report limit. Please contact support if it's urgent.,本日はこれ以上通報できません。お急ぎの場合はサポートへご連絡ください。,今天无法再举报。如有急事请联系客服。,하루 신고 수를 다 썼을 때
+event.launch_login.name,출시 기념 7일 출석,Launch 7-Day Check-in,リリース記念7日出席,上线纪念7日签到,이벤트 이름
+event.launch_login.desc,이벤트 기간 동안 7일을 채우면 용사 뽑기권 3장!,Check in 7 days during the event for 3 Hero summon tickets!,期間中に7日出席すると勇者召喚券3枚！,活动期间签到满7天可获得3张勇者召唤券！,이벤트 설명
+event.launch_trial.name,첫 등불 시련,First Lantern Trial,はじまりの灯の試練,初燃灯火试炼,이벤트 이름 (출시 기념)
+event.launch_trial.desc,첫 등을 켠 용사를 위한 전투 미션이에요.,Battle missions for heroes who just lit their first lantern.,最初の灯をともした勇者のためのバトルミッション。,献给刚点亮第一盏灯的勇者的战斗任务。,이벤트 설명 (출시 기념)

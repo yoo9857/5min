@@ -6,3 +6,5 @@ id,order,kind,start,end,color,art
 frost_trial,1,missions,2026-12-01,2027-01-11,#7fd8ff,season_frost
 winter_login,2,login,2026-12-10,2027-01-11,#ff8fb3,free
 newyear_trial,3,missions,2026-12-28,2027-01-11,#ffc24a,pool_weapon
+launch_login,4,login,2027-01-15,2027-02-11,#ffd06a,free
+launch_trial,5,missions,2027-01-15,2027-02-11,#ff7a3d,season_ember

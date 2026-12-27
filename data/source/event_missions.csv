@@ -10,3 +10,9 @@ frost_trial,attend,6,attendance,7,0,0,weapon:2
 newyear_trial,battles,1,battle,15,10000,0,
 newyear_trial,win,2,win,10,0,100,
 newyear_trial,gold,3,gold,5000,0,0,part:5
+launch_trial,battles,1,battle,10,5000,0,
+launch_trial,win,2,win,5,0,50,
+launch_trial,kills,3,kills,2000,8000,0,
+launch_trial,pulls,4,pull,20,0,0,character:1
+launch_trial,enhance,5,enhance,10,0,80,
+launch_trial,attend,6,attendance,7,0,0,weapon:2
