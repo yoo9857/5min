@@ -11,7 +11,7 @@ const CARD_WIDTH := 110.0
 const CARD_WIDTH_LONG := 136.0
 const CARD_LOW := 92.0
 const CARD_USUAL := 100.0
-## 세로에서 스킬 이름들이 쓰는 높이 (두 줄)
+## 세로에서 스킬 이름들이 놓이는 높이
 const NOTE_TALL := 46.0
 
 
@@ -66,7 +66,6 @@ static func fit(page: WeaponPage) -> void:
 
 static func _open_book(page: WeaponPage) -> void:
 	var high := Spread.BIO_LINE if page.wide else NOTE_TALL
-	page.note.autowrap_mode = TextServer.AUTOWRAP_OFF if page.wide else TextServer.AUTOWRAP_WORD_SMART
 	Spread.lay(page.shelf, page.wide, func(_width: float) -> float: return high, page._return)
 
 

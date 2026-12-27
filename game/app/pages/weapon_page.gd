@@ -159,12 +159,9 @@ func _build_target() -> void:
 	_return.resized.connect(_info._fit.bind(_worn_name, 21))
 
 
-## 스킬 이름들: 가로 = 한 줄, 세로 = 두 줄까지
+## 스킬 이름들은 늘 한 줄: 두 줄로 나누면 이름이 가운데서 잘리고 (Second / Wind) 줄 끝에 점만 남는다
 func _fit_note() -> void:
-	if wide:
-		_info._fit(note, 19)
-	elif note.size.x > 1.0:
-		FitText.pick(note, [19, 18, 17, 16, 15, 14, 13], note.size)
+	_info._fit(note, 19)
 
 
 func _build_roster(col: VBoxContainer) -> void:
