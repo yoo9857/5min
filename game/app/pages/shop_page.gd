@@ -333,7 +333,7 @@ static func price_of(row: Dictionary, id := "") -> String:
 		return StoreDoor.prices[id]
 	if str(row.get("pay", "krw")) == "gems":
 		return T.t("shop.price_gems", [T.number(int(row.get("price", 0)))])
-	return price_text(int(row.get("price", 0)))
+	return "…" if StoreDoor.on() else price_text(int(row.get("price", 0)))
 
 
 ## 목록 · 구매 확인 · 완료 안내가 모두 보너스를 합산한 지급량을 쓴다.

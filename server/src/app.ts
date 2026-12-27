@@ -484,7 +484,43 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		}),
 	);
 
-	// App Store 서버 알림 (Version 2): 환불하면 평생 혜택을 거둔다. 이미 쓴 재화는 건드리지 않는다 (기록만). 서명한 것이 Apple 이므로 로그인은 없다
+	/** 환불한 상품에서 준 것을 거둔다 (환불 정책 제6조): 남아 있는 만큼만 — 지갑은 0 아래로 내려가지 않고, 강화에 써 버린 중복은 두고 간다. 돌려주는 값 = 실제로 거둔 것.
+	 *  복원으로 받은 줄(pay = restore)은 재화를 받은 적이 없으므로 물건만 */
+	async function takeBack(q: Queryable, playerId: string, itemId: string, pay: string): Promise<Row> {
+		const row = (data.shop[itemId] ?? {}) as Row;
+		const out = { coins: 0, gems: 0, tickets: {} as Record<string, number>, items: [] as [string, string][] };
+		if (pay !== "restore") {
+			const have = await wallet(q, playerId);
+			out.coins = Math.min(Number(have.coins), Number(row.coins ?? 0));
+			out.gems = Math.min(Number(have.gems), Number(row.gems ?? 0) + Number(row.bonus ?? 0));
+			await addCurrency(q, playerId, -out.coins, -out.gems, "refund", itemId);
+			for (const [pool, n] of Object.entries(shopTickets(row))) {
+				const g = await gachaRow(q, playerId, pool);
+				out.tickets[pool] = Math.min(g.tickets, n);
+				await saveGachaRow(q, playerId, pool, { ...g, tickets: g.tickets - out.tickets[pool] });
+			}
+		}
+		for (const [pool, item] of shopItems(row)) {
+			const taken = await q.query(
+				"UPDATE inventory SET count = count - 1 WHERE player_id = $1 AND pool = $2 AND item = $3 AND count > 0 AND (count = 1 OR count - 1 > spent_dupes) RETURNING item",
+				[playerId, pool, item],
+			);
+			if (taken.rows.length > 0) out.items.push([pool, item]);
+		}
+		return out;
+	}
+
+	/** 환불이 되돌려졌다: 거둔 만큼 다시 준다 */
+	async function giveBack(q: Queryable, playerId: string, itemId: string, taken: Row): Promise<void> {
+		await addCurrency(q, playerId, Number(taken.coins ?? 0), Number(taken.gems ?? 0), "refund_reversed", itemId);
+		for (const [pool, n] of Object.entries((taken.tickets ?? {}) as Record<string, number>)) {
+			const g = await gachaRow(q, playerId, pool);
+			await saveGachaRow(q, playerId, pool, { ...g, tickets: g.tickets + Number(n) });
+		}
+		for (const [pool, item] of (taken.items ?? []) as [string, string][]) await gain(q, playerId, pool, item);
+	}
+
+	// App Store 서버 알림 (Version 2): 환불하면 그 상품으로 준 것을 거두고, 환불이 되돌려지면 다시 준다. 서명한 것이 Apple 이므로 로그인은 없다. 같은 알림이 또 와도 한 번만
 	app.post("/v1/shop/apple/notify", async (req) => {
 		const note = readSigned(text(body(req), "signedPayload", /^[\w.\-]{20,60000}$/), stores.appleRoot);
 		const kind = String(note.notificationType ?? "");
@@ -493,12 +529,19 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		const paid = stores.apple(inside.signedTransactionInfo);
 		await db.tx(async (q) => {
 			const back = kind === "REFUND_REVERSED";
-			const hit = await q.query<{ player_id: string }>(
-				`UPDATE purchases SET refunded_at = ${back ? "NULL" : "$3"} WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%') ${back ? "" : "AND refunded_at IS NULL"} RETURNING player_id`,
+			await q.query(
+				"SELECT id FROM players WHERE id IN (SELECT player_id FROM purchases WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%')) ORDER BY id FOR UPDATE",
+				[paid.store, paid.storeTx],
+			);
+			const hit = await q.query<{ id: number; player_id: string; pay: string; reclaimed: Row | null }>(
+				`UPDATE purchases SET refunded_at = ${back ? "NULL" : "$3"} WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%') AND refunded_at IS ${back ? "NOT NULL" : "NULL"} RETURNING id, player_id, pay, reclaimed`,
 				back ? [paid.store, paid.storeTx] : [paid.store, paid.storeTx, now()],
 			);
-			for (const { player_id } of hit.rows) {
+			for (const { id, player_id, pay, reclaimed } of hit.rows) {
+				if (!back) await q.query("UPDATE purchases SET reclaimed = $2 WHERE id = $1", [id, JSON.stringify(await takeBack(q, player_id, paid.itemId, pay))]);
 				if (back) {
+					await giveBack(q, player_id, paid.itemId, reclaimed ?? {});
+					await q.query("UPDATE purchases SET reclaimed = NULL WHERE id = $1", [id]);
 					await grantPerks(q, player_id, data.shop[paid.itemId] as Row);
 					continue;
 				}

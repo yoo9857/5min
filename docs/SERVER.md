@@ -214,6 +214,7 @@ Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 
 | 같은 사람의 요청 두 개가 동시에 | 트랜잭션 안에서 `players` 줄을 잠근다 (`SELECT … FOR UPDATE`) |
 | 지갑이 음수 | `UPDATE … WHERE coins + Δ >= 0` + DB `CHECK (coins >= 0)` |
 | 같은 영수증으로 두 번 지급 | `purchases UNIQUE(store, store_tx)` |
+| 사서 쓰고 환불받기 | App Store 의 환불 알림이 오면 준 재화 · 뽑기권 · 물건 · 평생 혜택을 남아 있는 만큼 거두고(`takeBack`, 거둔 것은 `purchases.reclaimed`), 환불이 되돌려지면 거둔 만큼 다시 준다. 지갑은 0 아래로 내려가지 않는다. 환불 정책 제6조와 같다 |
 | 돈의 흐름을 모름 (문의 · 환불) | `ledger` 에 지갑 변화마다 한 줄 (이유 · 근거) |
 | 뽑기 결과 예측 | 서버 암호학적 난수 (`crypto.randomBytes`) |
 | 전투 결과 조작 | `battle/start` 시각을 서버가 적어 두고, 보고가 `survived ÷ 배속 × time_ratio − time_slack` 초보다 빠르면 거절. 초당 처치 · 골드 상한 (`backend.battle`). 한 사람의 판들은 걸린 시간(`battles.span_sec`)이 겹칠 수 없다 → 여러 판을 미리 시작해 두고 한꺼번에 보고하면 한 판만 받는다 |

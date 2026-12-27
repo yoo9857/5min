@@ -136,6 +136,44 @@ describe("복원과 환불", () => {
 		assert.equal((await buy(a, "vip", seal(deal("vip")))).status, 200);
 	});
 
+	test("환불하면 준 보석을 남은 만큼 거두고 (0 아래로는 안 내려간다), 되돌리면 거둔 만큼만. 같은 알림이 두 번 와도 한 번", async () => {
+		const a = await guest();
+		const start = await gems(a);
+		const one = deal("gems_300");
+		const two = deal("gems_300");
+		await buy(a, "gems_300", seal(one));
+		await buy(a, "gems_300", seal(two));
+		assert.equal(await gems(a), start + 660);
+		await notify("REFUND", one);
+		await notify("REFUND", one);
+		assert.equal(await gems(a), start + 330, "하나만 거둔다");
+		await h.db.query("UPDATE wallets SET gems = 100 WHERE player_id = (SELECT player_id FROM purchases WHERE store_tx = $1)", [two.transactionId]);
+		await notify("REFUND", two);
+		assert.equal(await gems(a), 0, "쓴 것은 못 거두고 남은 100 만");
+		await notify("REFUND_REVERSED", two);
+		await notify("REFUND_REVERSED", two);
+		assert.equal(await gems(a), 100);
+	});
+
+	test("환불하면 묶음의 용사 · 뽑기권도 거두고, 되돌리면 돌아온다", async () => {
+		const a = await guest();
+		const state = async () => (await h.call("GET", "/v1/state", a)).body.state.gacha as { owned: Record<string, Record<string, number>>; tickets: Record<string, number> };
+		const heroes = deal("hero_bundle");
+		const tickets = deal("hero_tickets");
+		await buy(a, "hero_bundle", seal(heroes));
+		await buy(a, "hero_tickets", seal(tickets));
+		assert.equal((await state()).owned.character!.knight, 1);
+		assert.equal((await state()).tickets.character, 10);
+		await notify("REFUND", heroes);
+		await notify("REFUND", tickets);
+		assert.ok(!((await state()).owned.character?.knight));
+		assert.ok(!((await state()).tickets.character));
+		await notify("REFUND_REVERSED", heroes);
+		await notify("REFUND_REVERSED", tickets);
+		assert.equal((await state()).owned.character!.knight, 1);
+		assert.equal((await state()).tickets.character, 10);
+	});
+
 	test("Apple 이 서명하지 않은 알림은 받지 않는다", async () => {
 		const sold = deal("vip");
 		const fake = seal({ notificationType: "REFUND", data: { signedTransactionInfo: seal(sold) } }, { key: chain.otherKey });

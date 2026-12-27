@@ -17,8 +17,12 @@ var _buyer := Callable()
 var _restorer := Callable()
 ## 서버에 보내는 중이거나 끊겨서 남은 거래: 거래 번호 → { product, tx, jws }
 var _sending := {}
+## 거래 번호 → 그 결과를 기다리는 곳. 같은 거래가 두 길(구매 창 · 밀린 거래)로 들어와도 누른 사람은 답을 받는다
+var _asked: Dictionary[String, Callable] = {}
 var _left := {}
 var _wait := 0.0
+## 값을 아직 못 받았으면 다시 물을 때까지
+var _price_wait := AGAIN_SEC
 
 
 func _init(http: HttpBackend) -> void:
@@ -58,19 +62,29 @@ func _process(delta: float) -> void:
 		return
 	if _served != _http._player_id:
 		_served = _http._player_id
-		var ids: Array[String] = []
-		for id: String in GameDB.shop:
-			if str(GameDB.shop[id].get("pay", "krw")) == "krw":
-				ids.append(StoreDoor.product_of(id))
-		door.ask({ "op": "products", "ids": ids })
+		_ask_prices()
 		door.ask({ "op": "watch" })
 		door.ask({ "op": "age" })
 	take(door.hear())
+	if StoreDoor.prices.is_empty():
+		_price_wait -= delta
+		if _price_wait <= 0.0:
+			_ask_prices()
 	_wait -= delta
 	if not _left.is_empty() and _wait <= 0.0:
 		_wait = AGAIN_SEC
 		for deal: Dictionary in _left.values():
 			_deliver(deal, Callable())
+
+
+## 켤 때 끊겨 있었으면 값을 못 받는다 → 받을 때까지 가끔 다시 묻는다
+func _ask_prices() -> void:
+	_price_wait = AGAIN_SEC
+	var ids: Array[String] = []
+	for id: String in GameDB.shop:
+		if str(GameDB.shop[id].get("pay", "krw")) == "krw":
+			ids.append(StoreDoor.product_of(id))
+	door.ask({ "op": "products", "ids": ids })
 
 
 func take(answer: Dictionary) -> void:
@@ -100,6 +114,8 @@ func take(answer: Dictionary) -> void:
 ## 증명서를 서버에. 결과를 모르는 채 끊기면 들고 있다가 다시 보낸다
 func _deliver(deal: Dictionary, done: Callable) -> void:
 	var tx := str(deal["tx"])
+	if done.is_valid():
+		_asked[tx] = done
 	if _sending.has(tx):
 		return
 	_sending[tx] = true
@@ -113,8 +129,26 @@ func _deliver(deal: Dictionary, done: Callable) -> void:
 			_left[tx] = deal
 			_wait = AGAIN_SEC
 			error = "pay_later"
-		if done.is_valid():
-			done.call({ "error": error }))
+		if not _asked.has(tx):
+			return
+		var answer := _asked[tx]
+		_asked.erase(tx)
+		if error == "receipt_used":
+			_already(deal, answer)
+		else:
+			answer.call({ "error": error }))
+
+
+## 방금 결제 창을 마쳤는데 서버는 이미 끝난 거래라고 한다. 여러 번 사는 것 = 밀린 거래로 먼저 도착해 지급됐다.
+## 한 번만 사는 것 = 이 Apple 계정이 예전에 (지운 계정 · 다른 계정에서) 산 것이라 장터가 돈을 받지 않고 그때의 거래를 준다 → 복원해 준다
+func _already(deal: Dictionary, answer: Callable) -> void:
+	var item := StoreDoor.item_of(str(deal["product"]))
+	if not bool((GameDB.shop.get(item, {}) as Dictionary).get("once", false)):
+		answer.call({ "error": "" })
+		return
+	_http._mutate("/v1/shop/restore", { "receipts": [str(deal["jws"])] }, func(r: Dictionary) -> void:
+		var error := str(r.get("error", ""))
+		answer.call({ "error": error if error != "" or item in r.get("restored", []) else "receipt_used" }))
 
 
 func _restored(answer: Dictionary) -> void:
