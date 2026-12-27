@@ -88,6 +88,14 @@ func _run() -> void:
 		lobby._shop_page.ask_purchase("starter")
 		await _shot(code, "shop_confirm")
 		lobby._shop_page._cancel()
+		var age: GDScript = load("res://game/net/age_band.gd")
+		age.call("hear", { "said": "shared", "low": 13, "high": 16 })
+		FrameRate.apple = true
+		lobby._shop_page.ask_purchase("starter")
+		await _shot(code, "shop_confirm_minor")
+		lobby._shop_page._cancel()
+		FrameRate.apple = false
+		age.call("hear", { "said": "none" })
 		lobby.queue_free()
 		await _wait(0.1)
 		await _account_shots(code)

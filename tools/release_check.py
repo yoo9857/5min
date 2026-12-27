@@ -82,7 +82,7 @@ CHECKS = [
     (("ios",), False, lambda: False, "App Store Connect 에서 사람이 할 일: 유료 앱 계약 · 은행 · 세금, 앱 등록, 개인정보 라벨, 유럽 거래자 신고, 새로 디자인한 스크린샷 (나머지는 tools/appstore.py 가 넣었다)"),
     (("ios",), True, lambda: {"CHN", "BRA", "BEL", "VNM"} <= set(json.loads(text("store/appstore/app.json"))["not_sold_in"]), "유료 뽑기 · 게임 허가 때문에 팔 수 없는 나라가 판매 지역에 있다 → docs/APPSTORE.md 5장"),
     (("ios",), False, lambda: False, "계정을 지울 때 Apple 로그인을 끊는 키(.p8)를 서버 .env 에 넣었는가 → APPSTORE 2-4 · SERVER 「Apple 로그인 끊기」"),
-    (("ios",), False, lambda: False, "미국 텍사스 · 유타 · 루이지애나의 나이 확인 법이 지금 우리에게 적용되는가 (Declared Age Range) → APPSTORE 5장"),
+    (("ios",), True, lambda: "declared-age-range" in text("export_presets.cfg") and "AgeRangeService" in text("addons/five_sign_in/ios/store.swift"), "미국 텍사스 · 캘리포니아의 나이대 확인이 빠졌다 → APPSTORE 5장"),
     (PHONE, False, lambda: in_code(r"PROVIDER_ADMOB|RewardedAd", "game"), "보상형 광고 SDK 가 없다 (출시 빌드에서는 단추가 숨는다) → docs/ADS.md 5장"),
     (("ios",), True, lambda: bool(bal("app.update_url")["iOS"]), "옛 버전을 막았을 때 [업데이트하러 가기]가 홈페이지로 간다 → 앱 번호를 받으면 balance app.update_url.iOS"),
     (ALL, True, lambda: len(versions()) == 1, "버전이 서로 다르다 (서버의 최소 버전 검사는 project.godot 의 것을 본다) → project.godot config/version 과 Android 프리셋 둘의 version/name 을 같게"),

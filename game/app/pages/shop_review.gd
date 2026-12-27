@@ -1,6 +1,7 @@
 ## 상품 확인. 가격, 결제 안내, 취소와 확정은 고정하고 긴 구성 내역만 스크롤한다.
 extends PanelContainer
 
+const AgeBand := preload("res://game/net/age_band.gd")
 const Gilt := preload("res://game/ui/gilt_frame.gd")
 const Plate := preload("res://game/ui/gilt_plate.gd")
 ## 내용에서 금테까지 (좌우, 위 · 아래) · 제목 명판의 가운데와 글 폭
@@ -98,7 +99,6 @@ func build(view: Control) -> void:
 	test_note = _note(_list, 20, ShopSkin.MINT)
 	test_note.text = T.t("shop.test_note")
 	refund = _note(_list, 18, MUTED)
-	refund.text = T.t("shop.refund_note_apple" if FrameRate.apple else "shop.refund_note")
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 14)
 	_list.add_child(actions)
@@ -118,6 +118,7 @@ func fit_buttons() -> void:
 
 
 func prepare(once: bool, amounts: HBoxContainer) -> void:
+	refund.text = refund_text()
 	_limit.visible = once
 	_scroll.scroll_vertical = 0
 	for child: Node in _items.get_children():
@@ -144,3 +145,9 @@ static func _note(box: VBoxContainer, px: int, tone: Color) -> Label:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(label)
 	return label
+
+
+## 결제 아래 작은 글: 환불하는 곳. Apple 이 미성년자라고 알려 준 사람에게는 보호자 승인 안내를 앞에
+static func refund_text() -> String:
+	var refunds := T.t("shop.refund_note_apple" if FrameRate.apple else "shop.refund_note")
+	return T.t("shop.minor_note") + "\n" + refunds if AgeBand.minor() else refunds

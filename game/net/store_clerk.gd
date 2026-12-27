@@ -3,6 +3,7 @@
 extends Node
 
 const StoreDoor := preload("res://game/net/store_door.gd")
+const AgeBand := preload("res://game/net/age_band.gd")
 ## 서버가 이미 끝낸 거래라는 답: 더 줄 것이 없으니 장터에서도 닫는다
 const CLOSED: Array[String] = ["", "receipt_used", "sold_out", "refunded"]
 const AGAIN_SEC := 30.0
@@ -63,6 +64,7 @@ func _process(delta: float) -> void:
 				ids.append(StoreDoor.product_of(id))
 		door.ask({ "op": "products", "ids": ids })
 		door.ask({ "op": "watch" })
+		door.ask({ "op": "age" })
 	take(door.hear())
 	_wait -= delta
 	if not _left.is_empty() and _wait <= 0.0:
@@ -91,6 +93,8 @@ func take(answer: Dictionary) -> void:
 				done.call({ "error": Backend.ERR_STORE if error == "unavailable" else "pay_" + error })
 		"restored":
 			_restored(answer)
+		"age":
+			AgeBand.hear(answer)
 
 
 ## 증명서를 서버에. 결과를 모르는 채 끊기면 들고 있다가 다시 보낸다

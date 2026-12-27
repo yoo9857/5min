@@ -179,6 +179,18 @@ func _store(check: Callable) -> void:
 	clerk.take({ "op": "paid" }.merged(deal))
 	http.answer({ "error": "receipt_used" })
 	check.call(clerk.door._asks[-1]["op"] == "finish" and clerk._left.is_empty(), "결제: 이미 준 거래가 또 오면 닫기만 한다")
+	const AgeBand := preload("res://game/net/age_band.gd")
+	var minors: Array[bool] = []
+	for told: Dictionary in [{ "said": "shared", "low": 13, "high": 16 }, { "said": "shared", "low": 16, "high": 18 }, { "said": "shared", "low": 18, "high": 0 }, { "said": "declined" }, { "said": "none" }]:
+		clerk.take({ "op": "age" }.merged(told))
+		minors.append(AgeBand.minor())
+	check.call(minors == [true, true, false, false, false], "나이대: Apple 이 미성년자라고 한 때만 미성년자다 (성인 · 거절 · 묻지 않는 곳은 아니다) %s" % [minors])
+	const Review := preload("res://game/app/pages/shop_review.gd")
+	AgeBand.hear({ "said": "shared", "low": 13, "high": 16 })
+	var warned: String = Review.refund_text()
+	AgeBand.hear({ "said": "none" })
+	check.call(warned.begins_with(T.t("shop.minor_note")) and not Review.refund_text().contains(T.t("shop.minor_note")), "나이대: 보호자 승인 안내는 미성년자에게만")
+	check.call(not JSON.stringify(http.sent).contains("age") and not JSON.stringify(Profile.data).contains("\"said\""), "나이대: 서버로 보내지도 저장하지도 않는다")
 	http.restore_purchases(keep)
 	clerk.take({ "op": "restored", "error": "", "list": [{ "product": StoreDoor.product_of("vip"), "tx": "5", "jws": "v" }, { "product": StoreDoor.product_of("starter"), "tx": "6", "jws": "s" }] })
 	http.answer({ "restored": ["vip"], "unclaimed": ["starter"] })

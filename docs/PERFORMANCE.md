@@ -290,6 +290,7 @@ FXAA 의 폰 비용은 아직 못 잼 (Godot 는 톤매핑 단계에서 함께 �
 ## 6. 아직 모르는 것
 
 - **아이폰 16 Pro (2026-12-27, A18 Pro · 1206×2622 · 120Hz, Metal).** 재는 법: `bash tools/ios_run.sh <godot> --spikes` → 폰의 `Documents/logs/game.log` 의 `[Spike]` 줄 (Xcode 의 `devicectl device copy from`).
+  - **마물 떼 (`ios_run.sh --horde`)**: 150마리 60.0fps (느린 1% 19.6ms · 가장 느림 22.7ms), 220마리(상한) 60.0fps (느린 1% 18.0ms · 21.2ms). 25ms 를 넘은 화면 없음, 3D 해상도 0.75.
   | | 디버그 · 폰에서 컴파일 | 출시 빌드 · 미리 구움 |
   |---|---|---|
   | 첫 화면 / 로비까지 | 4.15 / 8.93초 | 0.92 / 4.13초 |
