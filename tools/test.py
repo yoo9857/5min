@@ -157,6 +157,8 @@ def play(godot, area, picks, verbose, homes):
     """영역 하나를 제 세이브 폴더에서. 결과 줄이 없으면(중간에 꺼짐) 종료 코드가 0 이어도 실패다"""
     home = tempfile.mkdtemp(prefix=area + "_", dir=homes)
     env = dict(os.environ, APPDATA=home, XDG_DATA_HOME=home)
+    if sys.platform == "darwin":  # 맥의 Godot 은 HOME 만 본다. 안 나누면 시험이 진짜 세이브 폴더에 쓴다 (device_perf.json → 게임이 가벼운 화면으로)
+        env["HOME"] = home
     code, out, spent = run([godot, "--headless", *([] if area == ALONE else FIXED), "--path", str(ROOT), "res://tests/test_runner.tscn", "--", *picks, *(["--verbose"] if verbose else [])], env)
     result = re.search(r"결과: 통과 (\d+) / 실패 (\d+)", out)
     if not result:
