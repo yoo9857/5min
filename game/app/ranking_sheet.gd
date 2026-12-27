@@ -353,7 +353,7 @@ func show_mode(mode_id: String) -> void:
 		pill.visible = timed
 		pill.select(id==_period)
 	set_process(false)
-	_ends_in = week_left(int(Time.get_unix_time_from_system()))
+	_ends_in = week_left(ServerClock.now())
 	_update_note()
 	_portrait.display(Profile.selected_class())
 	_portrait.mark(true, false)
@@ -367,16 +367,16 @@ func show_mode(mode_id: String) -> void:
 			var record := RaidRules.record(Profile.data.get("raid", {}) as Dictionary)
 			var best := int(record.get("best_ms", 0))
 			_row(T.t("ranking.endless_best"), boss_clock(best) if best > 0 else "—")
-			_row(T.t("ranking.wins"), "%s / %s" % [ShopPage.grouped(int(record.get("wins", 0))), ShopPage.grouped(int(record.get("plays", 0)))])
-			_row(T.t("ranking.kills"), ShopPage.grouped(int(record.get("kills", 0))))
+			_row(T.t("ranking.wins"), "%s / %s" % [T.number(int(record.get("wins", 0))), T.number(int(record.get("plays", 0)))])
+			_row(T.t("ranking.kills"), T.number(int(record.get("kills", 0))))
 		"endless":
 			_row(T.t("ranking.endless_best"), EndlessPlan.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—")
 			_row(T.t("ranking.endless_ring"), T.t("endless.ring", [Profile.endless_best_ring()]) if Profile.endless_best_ring() > 0 else "—")
 		_:
 			_row(T.t("ranking.stars"), "%d" % Profile.total_stars())
 			_row(T.t("ranking.best_time"), clock(Profile.stat("best_sec")))
-			_row(T.t("ranking.wins"), "%s / %s" % [ShopPage.grouped(int(Profile.stat("wins"))), ShopPage.grouped(int(Profile.stat("plays")))])
-			_row(T.t("ranking.kills"), ShopPage.grouped(int(Profile.stat("total_kills"))))
+			_row(T.t("ranking.wins"), "%s / %s" % [T.number(int(Profile.stat("wins"))), T.number(int(Profile.stat("plays")))])
+			_row(T.t("ranking.kills"), T.number(int(Profile.stat("total_kills"))))
 	_load_board()
 
 
@@ -398,8 +398,7 @@ func _update_note() -> void:
 static func _fit(label: Label, room: float, largest: int, smallest: int) -> void:
 	var font := label.get_theme_font("font")
 	var px := largest
-	while px > smallest and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-		px -= 1
+	px = FitText.size(font, label.text, px, smallest, room)
 	label.add_theme_font_size_override("font_size", px)
 
 

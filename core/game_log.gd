@@ -2,14 +2,18 @@
 ## 모든 모듈은 print/push_error 대신 이걸 쓴다. 나중에 서버 전송으로 바꿀 때 여기만 고치면 된다.
 ## - 콘솔 출력 + 파일(user://logs/game.log, 크기가 넘으면 game.1.log 로 밀어냄)
 ## - 최근 RECENT_MAX 줄을 메모리에 보관 → 오류 화면·문의하기에서 그대로 보여 주거나 보낼 수 있다.
+## - 엔진이 알린 오류(스크립트 오류 등)도 같은 파일에 남긴다 (engine_ear.gd).
+## - 켤 때 표시를 두고 제대로 꺼질 때 지운다 → 표시가 남아 있으면 지난번에 튕겼다 (broke_last). 앱이 뒤로 간 동안에는 표시를 지운다: 그때 끄는 것은 기기가 하는 정상적인 일이다.
 extends Node
 
 enum Level { DEBUG, INFO, WARN, ERROR }
 
 const ScriptKind := preload("res://core/script_kind.gd")
+const EngineEar := preload("res://core/engine_ear.gd")
 const LOG_DIR := "user://logs/"
 const LOG_FILE := "game.log"
 const LOG_OLD := "game.1.log"
+const RUNNING := "running"
 const LOG_MAX_BYTES := 512 * 1024
 const RECENT_MAX := 200
 
@@ -23,11 +27,51 @@ var _once_keys: Dictionary = {}
 var _recent: PackedStringArray = []
 var _file: FileAccess
 var _file_broken := false
+## 지난번에 튕겼나 (표시가 남아 있었다)
+var broke_last := false
+var _ear := EngineEar.new()
+## 자동 로드가 시작된 때 (켠 뒤 ms). 그 앞은 엔진이 창과 묶음 파일을 여는 시간이다
+var born_ms := Time.get_ticks_msec()
 
 
 ## 거의 가장 먼저 만들어지는 자동 로드라 여기서 등록한다: 다음 자동 로드부터 모든 스크립트가 빨리 읽힌다
 func _init() -> void:
 	ScriptKind.install()
+	_ear.heard = _on_engine_error
+	OS.add_logger(_ear)
+	if _watched():
+		broke_last = FileAccess.file_exists(LOG_DIR + RUNNING)
+		if broke_last:
+			warn("GameLog", "지난번에 제대로 꺼지지 않았다")
+		_mark(true)
+
+
+func _exit_tree() -> void:
+	OS.remove_logger(_ear)
+	_mark(false)
+
+
+## 화면 없이 도는 시험 · 도구는 여럿이 함께 켜지므로 세지 않는다
+static func _watched() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
+func _mark(running: bool) -> void:
+	if not _watched():
+		return
+	if not running:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(LOG_DIR + RUNNING))
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(LOG_DIR))
+	var f := FileAccess.open(LOG_DIR + RUNNING, FileAccess.WRITE)
+	if f != null:
+		f.close()
+
+
+func _on_engine_error(line: String) -> void:
+	var text := "[ERROR][Engine] " + line
+	_remember("%s %s" % [Time.get_time_string_from_system(), text])
+	_to_file(text, true)
 
 
 func debug(tag: String, msg: String) -> void:
@@ -54,6 +98,15 @@ func warn_once(key: String, tag: String, msg: String) -> void:
 		return
 	_once_keys[key] = true
 	warn(tag, msg)
+
+
+## 최근의 경고 · 오류만 (오래된 것부터). 문의에 붙이는 글이라 기기 사용자의 이름이 든 폴더 길은 user:// 로 바꾼다
+func troubles(count: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line: String in _recent:
+		if line.contains("[WARN]") or line.contains("[ERROR]"):
+			out.append(line.replace(OS.get_user_data_dir(), "user:/").left(200))
+	return out.slice(maxi(0, out.size() - count))
 
 
 ## 최근 로그 (오래된 것부터). 오류 화면에 붙이거나 문의 메일에 첨부할 때 쓴다.
@@ -123,5 +176,11 @@ func _rotate() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_mark(false)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_mark(true)
+	elif what == NOTIFICATION_OS_MEMORY_WARNING:
+		warn("GameLog", "기기의 메모리가 모자란다 (그래픽 %d MB)" % roundi(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0))
 	if (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_PREDELETE) and _file != null:
 		_file.flush()

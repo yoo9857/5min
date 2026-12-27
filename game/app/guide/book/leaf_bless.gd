@@ -22,7 +22,7 @@ func _build() -> void:
 	foot.vertical = not wide
 	foot.add_theme_constant_override("separation", 14)
 	add_child(foot)
-	foot.add_child(Kit.way(load(Kit.SCALE) as Texture2D, T.t("guidebook.bless.scales", [Kit.grouped(Profile.currency("scales"))]), T.t("guidebook.bless.scales_note"), func() -> void: turned.emit("stuff")))
+	foot.add_child(Kit.way(load(Kit.SCALE) as Texture2D, T.t("guidebook.bless.scales", [T.number(Profile.currency("scales"))]), T.t("guidebook.bless.scales_note"), func() -> void: turned.emit("stuff")))
 	var go := Kit.go(T.t("guidebook.bless.go"), func() -> void: left.emit("bless"), 58, 21)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	foot.add_child(go)
@@ -82,7 +82,7 @@ func _blessing(pool: String, id: String) -> Control:
 		price.add_child(Kit.art(Kit.SCALE, 30))
 		price.add_child(Kit.line("×%d" % int((GameDB.bal("aura.scales", []) as Array)[at - 1]), 19))
 		price.add_child(Kit.art(Kit.COIN, 28))
-		price.add_child(Kit.line(Kit.grouped(int((GameDB.bal("aura.coins", []) as Array)[at - 1])), 19))
+		price.add_child(Kit.line(T.number(int((GameDB.bal("aura.coins", []) as Array)[at - 1])), 19))
 		var gain := Kit.line("+%d%%" % Aura.percent(at), 18, Kit.GREEN)
 		gain.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

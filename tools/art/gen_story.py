@@ -105,6 +105,10 @@ def process() -> None:
             solid = img[:, :, 3] > 128
             ys, xs = np.nonzero(solid)
             img, solid = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1], solid[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+            # 그래픽 메모리 압축은 4의 배수라야 한다: 늘어나는 가운데 띠에서 한두 줄을 빼면 모서리 장식은 그대로다
+            for axis in (0, 1):
+                cut = np.arange(img.shape[axis] % 4) + img.shape[axis] // 2
+                img, solid = np.delete(img, cut, axis), np.delete(solid, cut, axis)
             h, w = solid.shape
             mid_row, mid_col = _longest_gap(solid[h // 2]), _longest_gap(solid[:, w // 2])
             if mid_row is None or mid_col is None:

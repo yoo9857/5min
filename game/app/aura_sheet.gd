@@ -434,7 +434,7 @@ func _say(text: String) -> void:
 
 func _show(text: String) -> void:
 	notice.text = text
-	BattlePage.fit_font(notice, [30, 27, 24, 21, 18, 16], Vector2(notice.size.x, 0.0))
+	FitText.pick(notice, [30, 27, 24, 21, 18, 16], Vector2(notice.size.x, 0.0))
 	var fade := create_tween()
 	fade.tween_property(_banner, "scale", Vector2.ONE, 0.32).from(Vector2.ONE * 1.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	fade.parallel().tween_property(_banner, "modulate:a", 1.0, 0.14).from(0.0)

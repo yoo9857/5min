@@ -179,7 +179,7 @@ static func panorama(c: Control, light: Light, tex: Texture2D, id: String, cente
 
 
 static func label(item: Dictionary) -> String:
-	var title := TowerPage.rarity_name(str(item.rarity))
+	var title := Rarity.title(str(item.rarity))
 	if bool(item.get("pickup", false)):
 		title += "  ·  " + T.t("gacha.result.pickup")
 	return title
@@ -187,7 +187,7 @@ static func label(item: Dictionary) -> String:
 
 static func caption(c: Control, light: Light, mid: Vector2, elapsed: float, item: Dictionary, alpha: float) -> void:
 	var type := str(item.rarity)
-	var tint: Color = TowerPage.RARITY_COLORS[type]
+	var tint: Color = Rarity.COLORS[type]
 	if type == "legend":
 		var tone := preload("res://game/app/pages/summon_relics.gd").accent(str(item.item))
 		var t := elapsed - 0.57

@@ -1,4 +1,4 @@
-## 가로 화면의 용사 도감 한 권: 화면 전체에 펼친 책 (그림 art/collection/album/book.png). 왼쪽 장 = 고른 것의 그림, 오른쪽 장 = 읽고 · 고르기 (배치 = collection_spread).
+## 도감 · 타워 · 설정 · 가이드북이 놓이는 책 한 권 (그림 art/collection/album/book.png). 가로 = 화면 전체에 펼친 책 (collection_spread), 세로 = 그 책의 오른쪽 한 쪽 (lay_single, collection_leaf).
 ## 두 장의 너비가 달라도 접힌 자리가 fold 에 오도록, 장마다 가운데 빈 종이만 늘인다 (모서리 장식 · 책갈피는 제 비율).
 extends Control
 
@@ -35,6 +35,8 @@ const EMBLEMS: Array[String] = ["damage", "attack_interval", "attack_range", "pi
 		"max_hp", "move_speed", "collection.stats", "collection.skills", "collection.all", "collection.owned"]
 ## 책 그림에서 세로로 자르는 자리: 왼쪽 장(테 · 빈 종이 · 접힌 쪽) | 접힌 선 | 오른쪽 장
 const CUTS: Array[float] = [0.0, 190.0, 560.0, 748.0, 936.0, 1306.0]
+## 책 그림의 높이 (px). 파일은 VRAM 압축이 4의 배수를 원해 아래에 빈 두 줄을 더했다
+const HIGH := 986.0
 ## 늘어나는 조각을 이보다 좁게 눌러 담지 않는다
 const SQUEEZE := 0.45
 ## 책이 칸 밖으로 넘치는 폭: 표지 가장자리를 조금 잘라 종이를 넓게 쓴다
@@ -45,6 +47,12 @@ const BOTTOM := 60.0
 const OUTER := 60.0
 const RIGHT := 78.0
 const INNER := 34.0
+## 세로 화면 (한 쪽): 화면 왼쪽 밖으로 나가는 왼쪽 장의 폭 · 책을 칸에서 띄우는 만큼(왼쪽 · 위 · 오른쪽 · 아래)
+const SPINE := 420.0
+const SINGLE := Vector4(2.0, 14.0, 10.0, 14.0)
+## 한 쪽의 여백 (왼쪽 · 위 · 오른쪽 · 아래) 과 그것을 잰 책의 높이. 책이 커지면 책장 두께와 금 모서리도 커지므로 함께 는다
+const LEAF := Vector4(28.0, 45.0, 57.0, 62.0)
+const LEAF_HIGH := 870.0
 ## 작은 삽화: 칸 둘레의 여백 · 아래 이름이 쓰는 높이
 const PAD := 4.0
 const CAPTION := 31.0
@@ -63,6 +71,30 @@ var fold := 0.0:
 		queue_redraw()
 
 
+## 세로 화면: 왼쪽 장은 화면 밖으로 나가고 책등이 왼쪽 가장자리에 걸린다 → 글과 그림이 들어가는 자리 (부모 좌표)
+func lay_single(room: Vector2) -> Rect2:
+	ShopSkin.pin(self, SINGLE.x - SPINE, SINGLE.y, -SINGLE.z, -SINGLE.w)
+	fold = SPINE
+	return single(room)
+
+
+static func single(room: Vector2) -> Rect2:
+	var k := room.y / LEAF_HIGH
+	return Rect2(LEAF.x * k, LEAF.y * k, room.x - (LEAF.x + LEAF.z) * k, room.y - (LEAF.y + LEAF.w) * k)
+
+
+## 가로 화면: 접힌 자리가 at 에 오는 펼친 책
+func lay_open(at: float) -> void:
+	ShopSkin.pin(self, 0, 0, 0, 0)
+	fold = at
+
+
+## 가름줄 (부모 좌표). 빈 값 = 없음
+func rule(line: Vector3) -> void:
+	divider = line - Vector3(offset_left, offset_top, offset_left) if line.y > 0.0 else Vector3.ZERO
+	queue_redraw()
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -71,7 +103,7 @@ func _init() -> void:
 func _draw() -> void:
 	var area := Rect2(Vector2.ZERO, size).grow_individual(BLEED.x, BLEED.y, BLEED.x, BLEED.y)
 	var book := BookArt.tex(BookArt.BOOK)
-	var high := book.get_height()
+	var high := HIGH
 	var k := area.size.y / high
 	var ends := CUTS.duplicate()
 	ends.append(float(book.get_width()))
@@ -91,9 +123,10 @@ func _draw() -> void:
 ## 장이 좁아 눌러 담으면 종이 가장자리가 뭉개진다 → 왼쪽 조각을 이어 그리고 오른쪽 조각을 그 위에 서서히 겹친다
 func _melt(book: Texture2D, seat: Rect2, from: float, to: float, k: float) -> void:
 	var wide := seat.size.x / k
-	draw_texture_rect_region(book, seat, Rect2(from, 0, wide, book.get_height()))
+	var low := HIGH / book.get_height()
+	draw_texture_rect_region(book, seat, Rect2(from, 0, wide, HIGH))
 	var shape := PackedVector2Array([seat.position, Vector2(seat.end.x, seat.position.y), seat.end, Vector2(seat.position.x, seat.end.y)])
-	var uv := PackedVector2Array([Vector2((to - wide) / book.get_width(), 0), Vector2(to / book.get_width(), 0), Vector2(to / book.get_width(), 1), Vector2((to - wide) / book.get_width(), 1)])
+	var uv := PackedVector2Array([Vector2((to - wide) / book.get_width(), 0), Vector2(to / book.get_width(), 0), Vector2(to / book.get_width(), low), Vector2((to - wide) / book.get_width(), low)])
 	draw_polygon(shape, PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]), uv, book)
 
 
@@ -207,25 +240,24 @@ static func gilt(id: String) -> AtlasTexture:
 	return cut
 
 
-## 도감의 스크롤바: 책 위에서는 세피아 홈과 남색 물감 손잡이, 세로 화면은 원래대로. 잡히는 자리는 엔진의 손잡이 계산 그대로다
-static func dress_bar(rail: VScrollBar, on: bool) -> void:
-	rail.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if on else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+## 책의 스크롤바: 세피아 홈과 남색 물감 손잡이. 잡히는 자리는 엔진의 손잡이 계산 그대로다
+static func dress_bar(rail: VScrollBar) -> void:
+	rail.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for key: String in ["scroll", "scroll_focus", "grabber", "grabber_highlight", "grabber_pressed"]:
-		rail.remove_theme_stylebox_override(key)
-		if on:
-			var empty := StyleBoxEmpty.new()
-			if key.begins_with("grabber"):
-				empty.content_margin_top = THUMB_LEAST * 0.5
-				empty.content_margin_bottom = THUMB_LEAST * 0.5
-			else:
-				empty.content_margin_left = BAR
-			rail.add_theme_stylebox_override(key, empty)
-	var paint := _draw_bar.bind(rail)
-	if on and not rail.draw.is_connected(paint):
-		rail.draw.connect(paint)
-	elif not on and rail.draw.is_connected(paint):
-		rail.draw.disconnect(paint)
-	rail.queue_redraw()
+		var empty := StyleBoxEmpty.new()
+		if key.begins_with("grabber"):
+			empty.content_margin_top = THUMB_LEAST * 0.5
+			empty.content_margin_bottom = THUMB_LEAST * 0.5
+		else:
+			empty.content_margin_left = BAR
+		rail.add_theme_stylebox_override(key, empty)
+	rail.draw.connect(_draw_bar.bind(rail))
+
+
+## 칸이 바뀌는 도중에 내용의 높이도 바뀌면 (화면을 돌리거나 창을 늘릴 때) 스크롤 길이가 옛 값으로 남는다: 끝까지 못 내려가거나 다 보이는데 막대가 남았다
+## → 높이가 바뀔 때마다 다음 프레임에 한 번 더 잰다
+static func keep_range(area: ScrollContainer, body: Control) -> void:
+	body.minimum_size_changed.connect(func() -> void: area.queue_sort.call_deferred())
 
 
 static func _draw_bar(rail: VScrollBar) -> void:

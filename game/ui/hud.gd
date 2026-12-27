@@ -147,6 +147,7 @@ func _ready() -> void:
 	Events.boss_spawned.connect(_on_boss_spawned)
 	Events.boss_hp_changed.connect(_on_boss_hp)
 	Events.showdown_started.connect(func(monster_id: String) -> void: notices.show_note(T.t("battle.showdown", [T.foe(header.stage_id, monster_id)]), T.t("battle.showdown_note")))
+	Events.battle_unrecorded.connect(func() -> void: notices.show_note(T.t("battle.unrecorded"), T.t("battle.unrecorded_note")))
 	Events.showdown_won.connect(func() -> void: notices.show_banner(T.t("battle.boss_down")))
 
 

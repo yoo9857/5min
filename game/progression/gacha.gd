@@ -181,7 +181,7 @@ static func any_free() -> bool:
 ## 하루가 바뀔 때까지 남은 초: 서버 날짜를 쓰고 있으면 서버 기준(UTC + backend.day_offset_hours 자정), 아니면 기기 자정
 static func seconds_to_next_day() -> int:
 	if server_day != "":
-		var shifted := int(Time.get_unix_time_from_system()) + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
+		var shifted := ServerClock.now() + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
 		return int(DAY_SEC) - shifted % int(DAY_SEC)
 	var now := Time.get_time_dict_from_system()
 	return int(DAY_SEC) - (int(now["hour"]) * 3600 + int(now["minute"]) * 60 + int(now["second"]))
@@ -191,7 +191,7 @@ static func today() -> String:
 	if date_override != "":
 		return date_override
 	if server_day != "":
-		var shifted := int(Time.get_unix_time_from_system()) + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
+		var shifted := ServerClock.now() + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
 		var computed := Time.get_date_string_from_unix_time(shifted)
 		return computed if computed > server_day else server_day
 	return Time.get_date_string_from_system()
@@ -228,6 +228,13 @@ static func _pick(list: Array, rng: RandomNumberGenerator) -> Dictionary:
 ## 뽑기권이 count 장 이상 있으면 재화 대신 쓴다 (상점 스페셜 뽑기권)
 static func ticket_ready(pool: String, count: int) -> bool:
 	return Profile.tickets(pool) >= count
+
+
+## 지금 누르면 무엇으로 치르나: free · ticket · pay (서버가 화면과 다르게 치르지 않게 함께 보낸다)
+static func payment(pool: String, count: int) -> String:
+	if count == 1 and free_ready(pool):
+		return "free"
+	return "ticket" if ticket_ready(pool, count) else "pay"
 
 
 static func pull(pool: String, count: int, rng: RandomNumberGenerator) -> Dictionary:

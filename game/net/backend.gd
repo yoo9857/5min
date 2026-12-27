@@ -21,6 +21,8 @@ const ERR_LOCKED := "locked"
 const ERR_CLOSED := "closed"
 ## 닉네임에 쓸 수 없는 말 (balance.json nickname, 서버가 정한다)
 const ERR_NICKNAME_BANNED := "nickname_banned"
+## 값을 치르는 길이 화면에 보인 것과 다르다 (무료를 이미 씀 · 뽑기권이 없음) → 재화를 쓰지 않고 최신 상태만 받아 온다
+const ERR_CHANGED := "changed"
 ## 화면에 보인 확률 · 가격이 서버와 다르다 (표가 바뀌었다) → LiveFeed 가 새 표를 받아 갈아 끼운다
 const ERR_DATA := "data_outdated"
 ## 서버가 문을 닫은 까닭 (gate.kind, server/src/gate.ts)
@@ -78,6 +80,7 @@ func use_mode(mode_id: String, url: String = "", session_path: String = "") -> v
 	_pending = 0
 	_raid_starting = false
 	_raid_reporting = 0
+	ServerClock.skew = 0
 	set_gate({})
 	_mode = MODE_HTTP if mode_id == MODE_HTTP else MODE_LOCAL
 	if _mode == MODE_HTTP:

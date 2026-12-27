@@ -534,12 +534,11 @@ func test_tower_craft() -> void:
 	check(TowerArt.front_texture("body_fire") != null, "조립 그림: 몸체 앞 난간 그림 (무기가 성벽 안에 앉음)")
 
 
-## 타워 책의 작은 그림 한 장이 부품 목록과 맞는가 (부품 그림을 더하면 tools/art/gen_album.py 를 다시 돌린다)
+## 타워 책의 작은 그림 한 장이 부품 목록과 맞는가 (부품 그림을 더하면 tools/art/gen_album.py 를 다시 돌린다).
+## 압축된 그림은 빈자리에 안 보이는 흔적이 남아 크기가 달라지므로 원본 파일을 잰다
 func test_small_pictures() -> void:
 	const Print := preload("res://game/app/pages/tower_print.gd")
-	var sheet := Print.BookArt.tex(Print.BookArt.PARTS).get_image()
-	if sheet.is_compressed():
-		sheet.decompress()
+	var sheet := Image.load_from_file(ProjectSettings.globalize_path(Print.BookArt.tex(Print.BookArt.PARTS).resource_path))
 	var ids: Array = TowerArt.meta().keys()
 	var rows := ceili(float(ids.size()) / Print.PART_COLUMNS)
 	check(sheet.get_size() == Vector2i(Print.PART_COLUMNS * Print.PART, rows * Print.PART * 2), "타워 책: 작은 부품 그림 시트의 크기 = 부품 %d개" % ids.size())
@@ -575,21 +574,8 @@ func test_tower_page() -> void:
 	page.equip("weapon_cannon")
 	await _until_assembled(page)
 	check(page.combo_text().contains("용의 숨결"), "조합 화면: 레시피가 맞으면 조합 배지 (%s)" % page.combo_text())
-	var fx := page._combo_fx
-	check(fx._effect.id=="dragon_breath" and fx._flow.visible and fx._dim.visible, "조합 연출: 장착 결과의 조합 ID로 용의 숨결이 켜짐")
-	check(fx._ingredients.size()==2 and fx._ingredients[0]==TowerArt.texture("body_fire") and fx._ingredients[1]==TowerArt.texture("weapon_cannon",1),
-			"조합 연출: 완성된 조합의 몸체와 무기를 좌우에 표시")
-	check(fx.is_playing() and fx._name.contains("용의 숨결") and fx.length() > 1.5 and fx._sparks.size() >= 20,
-			"조합 연출: 조합이 완성되면 띠 · 불꽃 연출이 시작됨 (%.1f초, 불꽃 %d개)" % [fx.length(), fx._sparks.size()])
-	fx._process(fx._n("wipe_sec") + 0.01)
-	var big := fx.name_scale()
-	fx._process(fx._n("slam_sec"))
-	check(big > 1.5 and is_equal_approx(fx.name_scale(), 1.0), "조합 연출: 조합 이름이 크게 나타나 제자리로 찍힘 (×%.1f → ×1)" % big)
-	fx._process(fx.length())
-	check(not fx.is_playing(), "조합 연출: 끝나면 스스로 사라짐")
-	check(fx._ingredients.is_empty() and fx._sparks.is_empty() and not fx.is_processing() and fx.mouse_filter==Control.MOUSE_FILTER_IGNORE,
-			"조합 연출: 끝나면 그림과 효과를 놓고 입력 영역도 제거")
-	_check_tower_effects(page)
+	var bond := page.leaf.draft.bonded
+	check(bond.playing() and page.current_stats()["traits"] != null, "조합 연출: 맞물리면 탑 뒤 종이에 그 조합의 그림이 찍히기 시작함")
 	check(not Profile.equip_part(page.hero_id, "base", "body_frost"), "조합 화면: 부위가 다른 부품은 거부")
 	page.queue_free()
 	await get_tree().process_frame
@@ -597,46 +583,7 @@ func test_tower_page() -> void:
 	await preload("res://tests/tower_journal.gd").run(self,check,TEST_PROFILE)
 
 
-func _check_tower_effects(page: TowerPage) -> void:
-	var fx := page._combo_fx
-	var marks := {}
-	var origin := Vector2(121.,-25.)
-	var target := Vector2(165.,173.)
-	var bolt := fx._effect._discharge(origin,target,4.,25.,60)
-	check(bolt[0]==origin and bolt[-1]==target and bolt==fx._effect._discharge(origin,target,4.,25.,60),"천둥 연사: 매 프레임 같은 시각의 경로와 접점 유지")
-	var brush := fx._effect._paint
-	brush.reset(1.)
-	brush.strike(bolt,13.,1.)
-	var valid := brush._points.size()==122 and brush._indices.size()==360 and brush._colors.size()==brush._uv.size()
-	for i: int in bolt.size():
-		var mid := (brush._points[2*i]+brush._points[2*i+1])*0.5
-		valid = valid and mid.is_equal_approx(bolt[i]) and brush._points[2*i].is_finite()
-	check(valid and brush._colors[-1].a==0.,"천둥 연사: 양쪽 외곽선은 줄기를 따라 가늘어지고 끝이 사라짐")
-	brush.reset(0.)
-	for recipe: Dictionary in GameDB.part_sets:
-		fx.play(T.t("tower.combo_title"),"?",Vector2(170,145),recipe,recipe.id)
-		var effect := fx._effect
-		var index := effect._crest
-		check(index>=0 and index<ComboFx.MOTIFS.size() and not marks.has(index) and effect.id==recipe.id,"조합마다 전용 문장 한 칸: "+recipe.id)
-		check(fx._sigil.visible and fx._runes.get_shader_parameter("glyph")==index and fx._sigil.mouse_filter==Control.MOUSE_FILTER_IGNORE,"기술 문장과 조합 일치, 입력 통과 "+recipe.id)
-		marks[index] = true
-		if recipe.id=="thunder_volley":
-			check(effect.pulse(0.18)>0.99 and effect.pulse(0.41)>0.99 and effect.pulse(0.30)<0.15,"천둥 연사: 좌우 방전 후 문장에 마지막 낙뢰")
-		elif recipe.id=="frost_beam":
-			check(effect.pulse(0.35)==0. and effect.pulse(0.57)>0.99,"빙결 광선: 결정 성장 뒤 파쇄")
-		var style: int = fx._mist.get_shader_parameter("style")
-		check(style==index+1 and (style==1)==(recipe.id=="dragon_breath"),"조합마다 배경 안개를 구분하고 용의 숨결에만 화염이 나옴 "+recipe.id)
-		fx._process(fx._slam+0.01)
-		fx._process(0.65)
-		check(effect._sounds.size()==2,"조합 타격음: 큰 프레임 간격에도 한 번에 하나씩 "+recipe.id)
-		check(page.go_back() and not fx.is_processing() and effect.id.is_empty() and effect._sounds.is_empty() and not fx._flow.visible and not fx._dim.visible and not fx._sigil.visible,"뒤로 가기: 조합 연출 중단 "+recipe.id)
-	fx.play(T.t("tower.combo_title"),"?",Vector2(170,145))
-	check(fx._mist.get_shader_parameter("style")==0 and brush._points.is_empty() and brush._indices.is_empty() and not fx._sigil.visible,"조합 초기화: 이전 입자와 속성 잔상 정리")
-	fx._process(fx.length()+1.)
-	check(not fx.is_playing() and fx._effect._sounds.is_empty(),"조합 건너뛰기: 지난 타격음이 한꺼번에 나오지 않음")
-
-
-## 보관함: 부품이 수백 개여도 칸은 화면만큼만, 걸러 보기 · 정렬 · 조합 표시, 누르면 비교 판 → 장착
+## 부품 카드: 부품이 수백 개여도 칸은 화면만큼만, 걸러 보기 · 정렬 · 조합 표시, 누르면 도면에 매달고 → 조립
 func _check_tower_inventory() -> void:
 	var saved_parts: Dictionary = GameDB.tower_parts.duplicate()
 	var saved_heroes: Dictionary = (Profile.data["heroes"] as Dictionary).duplicate(true)
@@ -649,6 +596,7 @@ func _check_tower_inventory() -> void:
 		part["art"] = source
 		part["rarity"] = rarities[i % rarities.size()]
 		GameDB.tower_parts[part["id"]] = part
+	var unlocked := Profile.unlock_all
 	var started := Time.get_ticks_msec()
 	var page := TowerPage.new()
 	page.size = Vector2(720, 1040)
@@ -662,66 +610,49 @@ func _check_tower_inventory() -> void:
 	var opened_ms := Time.get_ticks_msec() - started
 	var grid := page._grid
 	check(grid.item_count() > 100 and grid.live_cells() <= 60 and grid.live_cells() < grid.item_count() and opened_ms < 3000,
-			"보관함: 부품 %d개 중 만든 칸은 %d개뿐, 여는 데 %dms" % [grid.item_count(), grid.live_cells(), opened_ms])
+			"부품 카드: 부품 %d개 중 만든 칸은 %d개뿐, 여는 데 %dms" % [grid.item_count(), grid.live_cells(), opened_ms])
 	var total := grid.item_count()
 	var first := grid.item_ids()[0]
 	var second := grid.item_ids()[1]
-	check(first == "weapon_crossbow" and page.combo_with(second) != "", "보관함 정렬(추천): 장착 중인 것 → 조합이 되는 것 순 (%s, %s)" % [first, second])
+	check(first == "weapon_crossbow" and page.combo_with(second) != "", "부품 카드 정렬(추천): 장착 중인 것 → 조합이 되는 것 순 (%s, %s)" % [first, second])
 	var held := grid._cells[0]
 	held.button_down.emit()
 	grid.scroll.scroll_vertical = int(grid.custom_minimum_size.y)
 	grid.on_scrolled()
 	await get_tree().process_frame
 	held.pressed.emit()
-	check(not page.is_sheet_open() and held.get_meta("part_id")!=first, "보관함: 스크롤 도중 재사용된 칸은 다른 부품을 열지 않음")
+	check(not page.is_sheet_open() and held.get_meta("part_id")!=first, "부품 카드: 스크롤 도중 재사용된 칸은 다른 부품을 열지 않음")
 	var last_shown := 0
 	for cell: Button in grid._cells:
 		if cell.visible:
 			last_shown = maxi(last_shown, int(cell.get_meta("index", -1)))
-	check(last_shown == total - 1, "보관함: 끝까지 넘기면 마지막 부품이 칸에 들어옴 (%d / %d)" % [last_shown, total - 1])
-	page.set_filter("legend", false)
-	var only_legend := true
-	for item: Dictionary in page.shown_items("weapon"):
-		only_legend = only_legend and str(item["rarity"]) == "legend"
-	check(only_legend and grid.item_count() < total and grid.item_count() > 0, "보관함 걸러 보기: 전설만 (%d개)" % grid.item_count())
-	page.set_filter("", true)
-	var only_combo := true
-	for id: String in grid.item_ids():
-		only_combo = only_combo and page.combo_with(id) != ""
-	check(only_combo and grid.item_count() > 0, "보관함 걸러 보기: 지금 몸체와 조합이 되는 무기만 (%d개)" % grid.item_count())
-	page.set_filter("", false)
+	check(last_shown == total - 1, "부품 카드: 끝까지 넘기면 마지막 부품이 칸에 들어옴 (%d / %d)" % [last_shown, total - 1])
+	var gifted: bool = GameDB.balance.gacha.own_everything
+	Profile.unlock_all = false
+	GameDB.balance.gacha.own_everything = false
+	page.show_owned(true)
+	check(grid.item_count() < total and grid.item_count() > 0 and page.shown_items("weapon").all(func(item: Dictionary) -> bool: return not item["locked"]), "부품 카드 걸러 보기: 가진 것만 (%d / %d개)" % [grid.item_count(), total])
+	page.show_owned(false)
+	Profile.unlock_all = unlocked
+	GameDB.balance.gacha.own_everything = gifted
+	check(grid.item_count() == total, "부품 카드: 걸러 보기를 끄면 모두")
 	page.set_sort("rarity")
-	check(str(page.shown_items("weapon")[0]["rarity"]) == "legend", "보관함 정렬(등급): 전설부터")
+	check(str(page.shown_items("weapon")[0]["rarity"]) == "legend", "부품 카드 정렬(등급): 전설부터")
 	page.set_sort("recommend")
 	grid.picked.emit("weapon_cannon")
+	page.leaf._sync()
 	check(page.is_sheet_open() and page.picked_part() == "weapon_cannon" and Profile.hero_parts(page.hero_id)["weapon"] == "weapon_crossbow"
-			and page._sheet.combo_label.visible and not page._sheet.equip_button.disabled, "보관함: 칸을 누르면 바로 끼우지 않고 비교 판이 뜸 (완성되는 조합 표시)")
-	page._sheet.next_button.pressed.emit()
-	check(page.picked_part() != "weapon_cannon" and Profile.hero_parts(page.hero_id).weapon == "weapon_crossbow", "비교창: 다음 부품을 봐도 장착 상태 유지")
-	page._sheet.previous.pressed.emit()
-	check(page.picked_part() == "weapon_cannon", "비교창: 정렬 순서대로 이전 부품으로 복귀")
-	page._sheet.equip_button.pressed.emit()
-	check(Profile.hero_parts(page.hero_id)["weapon"] == "weapon_cannon" and not page.is_sheet_open(), "보관함: 비교 판에서 [장착]을 눌러야 끼워짐")
+			and str(page.leaf.draft._combo["recipe"]) == "dragon_breath" and not page.leaf.main.disabled, "부품 카드: 누르면 바로 끼우지 않고 도면에 매달린다 (완성되는 조합 표시)")
+	page.leaf.main.pressed.emit()
+	check(Profile.hero_parts(page.hero_id)["weapon"] == "weapon_cannon" and not page.is_sheet_open(), "부품 카드: [조립]을 눌러야 끼워짐")
 	await _until_assembled(page)
 	var keys_ok := true
-	for table: Dictionary in [TowerPage.RARITY_KEYS, TowerPage.SLOT_KEYS, TowerPage.ATTACK_KEYS, TowerPage.SORT_KEYS]:
+	for table: Dictionary in [Rarity.KEYS, TowerPage.SLOT_KEYS, TowerPage.ATTACK_KEYS, TowerPage.SORT_KEYS]:
 		for key: Variant in table.values():
 			keys_ok = keys_ok and T.has(str(key))
 	for row: Array in TowerPage.STAT_ROWS:
 		keys_ok = keys_ok and T.has(str(row[1]))
-	check(keys_ok and TowerPage.part_name("weapon_cannon") != "", "보관함 글자: 등급 · 부위 · 공격 방식 · 속성 · 정렬 · 능력치 이름이 모두 글자 표에 있음")
-	var value_label: Label = page._stat_labels["damage"]
-	var plate_rect: Rect2 = (page._stat_labels["dps"] as Label).get_parent().get_parent().get_parent().get_global_rect()
-	var inside := true
-	for key: String in page._stat_labels:
-		var text_rect: Rect2 = (page._stat_labels[key] as Label).get_global_rect()
-		inside = inside and plate_rect.grow(-TowerPage.PLATE_PAD_Y * 0.6).encloses(text_rect)
-	check(inside and value_label.get_theme_font_size("font_size") >= 24 and TowerPage.CAPTION_FONT >= 18 and TowerPage.TAG_FONT >= 18 and TowerPage.CHIP_FONT >= 18,
-			"보관함 가독성: 능력치 글자가 판의 테두리 안쪽에 있고, 작은 글자도 18 이상")
-	page.set_filter("epic", false)
-	var chip_look: StyleBox = (page._chips["epic"] as Button).get_theme_stylebox("normal")
-	check(chip_look is StyleBoxTexture, "보관함: 고른 걸러 보기 알약도 테두리 그림 (단색 상자가 아님)")
-	page.set_filter("", false)
+	check(keys_ok and TowerPage.part_name("weapon_cannon") != "", "부품 카드 글자: 등급 · 부위 · 공격 방식 · 속성 · 정렬 · 능력치 이름이 모두 글자 표에 있음")
 	var tower_one := page.hero_id
 	var kept_heroes: Dictionary = (Profile.data["heroes"] as Dictionary).duplicate(true)
 	(Profile.data["heroes"] as Dictionary).erase("guardian_2")

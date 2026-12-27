@@ -10,7 +10,7 @@ const ROOM := 1240.0
 const MOST := 1.5
 ## 페이지 칸이 이만큼은 옆으로 길어야 가로 배치 (거의 정사각형인 창은 세로 배치 그대로)
 const SHAPE := 1.05
-## 지금 화면에 있는 페이지 수: 모두 떠난 뒤에만 글자 해상도를 되돌린다 (언어를 바꿔 새 로비가 바로 이어질 때 새 화면의 글자가 흐려지지 않게)
+## 지금 화면에 있는 페이지 수: 모두 떠난 뒤에만 책 그림을 놓고 글자 해상도를 되돌린다 (언어를 바꿔 새 로비가 바로 이어질 때 새 화면의 글자가 흐려지지 않게)
 static var _pages := 0
 
 
@@ -62,6 +62,13 @@ static func _engrave(page: Control, k: float) -> void:
 		view.oversampling_override = want
 
 
+## 책 그림을 놓는다. 로비의 페이지가 하나라도 있으면 그 종이도 같은 그림이라 놓지 않는다: 놓으면 뒤에 있던 책이 흰 판이 된다 (설정 · 가이드북을 닫을 때).
+## 전투에서 연 설정 책은 뒤에 페이지가 없으므로 닫으면 바로 놓는다
+static func release_book() -> void:
+	if _pages == 0:
+		BookArt.close()
+
+
 ## 값을 바꾸면 뷰포트가 size_changed 를 알리므로, 화면이 다 빠진 다음 프레임에 되돌린다
 static func _leave(view: Viewport) -> void:
 	_pages -= 1
@@ -70,8 +77,7 @@ static func _leave(view: Viewport) -> void:
 
 
 static func _rest(id: int) -> void:
-	if _pages == 0:
-		BookArt.close()
+	release_book()
 	var view := instance_from_id(id) as Viewport
 	if _pages == 0 and view != null and view.oversampling_override > 0.0:
 		view.oversampling_override = 0.0

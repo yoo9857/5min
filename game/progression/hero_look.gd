@@ -118,10 +118,8 @@ static func face(class_id: String, side: float, eye_share: float) -> Texture2D:
 
 
 static func portrait(class_id: String) -> Texture2D:
-	for path: String in [SPRITE_DIR + "portraits/" + class_id + ".png", SPRITE_DIR + body_id(class_id) + "/portrait.png"]:
-		if ResourceLoader.exists(path):
-			return load(path) as Texture2D
-	return null
+	var path := SPRITE_DIR + "portraits/" + class_id + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 static func held_texture(held: Dictionary) -> Texture2D:

@@ -124,9 +124,9 @@ func throw(stone: Dictionary, at: Vector2) -> void:
 	stone["from"] = Vector3(from.x, 3.0, from.y)
 	stone["to"] = Vector3(at.x, _layout.ground_height_at(at) + 0.24 * size, at.y)
 	stone["apex"] = _rng.randf_range(8.0, 12.0)
-	var ground := _lying(at, size * 3.0)
+	var ground := _layout.lying(at, size * 3.0, 0.06)
 	(stone["floor"] as Node3D).transform = ground
-	(stone["flash"] as Node3D).transform = _lying(at, 5.2)
+	(stone["flash"] as Node3D).transform = _layout.lying(at, 5.2, 0.06)
 	(stone["burst"] as Node3D).transform = Transform3D(Basis.from_scale(Vector3(7.0, 5.0, 1.0) * (size / 1.95)), Vector3(at.x, _layout.ground_height_at(at), at.y))
 	for key: String in ["stone", "burst", "floor"]:
 		_tell(stone, key, "seed", _rng.randf())
@@ -182,12 +182,3 @@ func _beside(at: Vector2) -> bool:
 
 func _tell(stone: Dictionary, key: String, param: String, value: Variant) -> void:
 	((stone[key] as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(param, value)
-
-
-## 땅의 기울기를 따라 눕힌 판
-func _lying(at: Vector2, width: float) -> Transform3D:
-	var base := Basis.from_scale(Vector3(width, 1.0, width))
-	var d := width * 0.3
-	base.x.y = (_layout.ground_height_at(at + Vector2(d, 0)) - _layout.ground_height_at(at - Vector2(d, 0))) * 1.6
-	base.z.y = (_layout.ground_height_at(at + Vector2(0, d)) - _layout.ground_height_at(at - Vector2(0, d))) * 1.6
-	return Transform3D(base, Vector3(at.x, _layout.ground_height_at(at) + 0.06, at.y))

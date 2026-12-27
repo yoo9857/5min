@@ -263,8 +263,7 @@ func _open_painted(heading: String, tint: Color, dim: Color, crest: bool) -> voi
 	title_label.add_theme_color_override("font_color", Art.IVORY)
 	var font := title_label.get_theme_font("font")
 	var px := 43
-	while px > 20 and font.get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 333:
-		px -= 1
+	px = FitText.size(font, heading, px, 20, 333)
 	title_label.add_theme_font_size_override("font_size", px)
 	content.custom_minimum_size.x = Art.WIDTH
 	content.add_theme_constant_override("separation", 12)
@@ -289,10 +288,9 @@ func is_open() -> bool:
 
 
 func show_class_select(classes: Dictionary) -> void:
-	open("직업을 고르세요")
+	open(T.t("battle.pick_hero"))
 	for id: String in classes:
-		var def: Dictionary = classes[id]
-		var btn := button("%s\n체력 %d · 사거리 %.1f" % [def["name"], def["max_hp"], def["attack"]["range"]])
+		var btn := button(T.t("class.%s.name" % id))
 		btn.pressed.connect(func() -> void:
 			close()
 			class_chosen.emit(id))
@@ -300,11 +298,11 @@ func show_class_select(classes: Dictionary) -> void:
 
 
 func show_fatal(msg: String) -> void:
-	open("오류")
+	open(T.t("battle.stopped"))
 	var text := HudKit.label(msg, 24)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(text)
-	var lobby := button("로비로", "home", true)
+	var lobby := button(T.t("result.lobby"), "home", true)
 	lobby.pressed.connect(func() -> void: lobby_requested.emit())
 	content.add_child(lobby)
 

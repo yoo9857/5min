@@ -247,8 +247,7 @@ static func _word(text: String, most: int, least: int, room: float, ink: Color) 
 	label.ready.connect(func() -> void:
 		var font := label.get_theme_font("font")
 		var px := most
-		while px > least and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-			px -= 1
+		px = FitText.size(font, text, px, least, room)
 		label.add_theme_font_size_override("font_size", px))
 	return label
 

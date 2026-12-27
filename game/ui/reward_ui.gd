@@ -24,12 +24,12 @@ const TICKET_ICONS := { "character": "character", "weapon": "weapon", "part": "t
 static func parts(reward: Dictionary) -> Array[Array]:
 	var out: Array[Array] = []
 	if int(reward.get("coins", 0)) > 0:
-		out.append(["coin", UiTheme.GOLD, ShopPage.grouped(int(reward["coins"]))])
+		out.append(["coin", UiTheme.GOLD, T.number(int(reward["coins"]))])
 	if int(reward.get("gems", 0)) > 0:
-		out.append(["gem", GEM, ShopPage.grouped(int(reward["gems"]))])
+		out.append(["gem", GEM, T.number(int(reward["gems"]))])
 	for pair: Array in DRAGON:
 		if int(reward.get(pair[0], 0)) > 0:
-			out.append([pair[1], UiTheme.ACCENT, ShopPage.grouped(int(reward[pair[0]]))])
+			out.append([pair[1], UiTheme.ACCENT, T.number(int(reward[pair[0]]))])
 	var tickets := _tickets(reward)
 	for pool: Variant in tickets:
 		out.append([str(TICKET_ICONS.get(str(pool), "gacha")), UiTheme.GOLD, "x%d" % int(tickets[pool]), _ticket(str(pool), int(tickets[pool]))])
@@ -61,9 +61,9 @@ static func reward_line(reward: Dictionary, points: int = 0, centered: bool = fa
 static func text(reward: Dictionary) -> String:
 	var out: Array[String] = []
 	if int(reward.get("coins", 0)) > 0:
-		out.append(T.t("shop.coins", [ShopPage.grouped(int(reward["coins"]))]))
+		out.append(T.t("shop.coins", [T.number(int(reward["coins"]))]))
 	if int(reward.get("gems", 0)) > 0:
-		out.append(T.t("shop.gems", [ShopPage.grouped(int(reward["gems"]))]))
+		out.append(T.t("shop.gems", [T.number(int(reward["gems"]))]))
 	out.append_array(dragon_words(reward))
 	var tickets := _tickets(reward)
 	for pool: Variant in tickets:
@@ -78,7 +78,7 @@ static func dragon_words(reward: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for pair: Array in DRAGON:
 		if int(reward.get(pair[0], 0)) > 0:
-			out.append("%s %s" % [T.t("item." + str(pair[1])), ShopPage.grouped(int(reward[pair[0]]))])
+			out.append("%s %s" % [T.t("item." + str(pair[1])), T.number(int(reward[pair[0]]))])
 	return out
 
 

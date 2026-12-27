@@ -1,4 +1,4 @@
-## 펼친 책 (가로 화면) — 용사 · 무기 도감이 똑같이 쓰는 배치. 왼쪽 장은 통째로 고른 것의 그림 (화면에서 가장 큰 것 = 주인공).
+## 펼친 책 (가로 화면) — 용사 · 무기 도감이 똑같이 쓰는 배치. 세로는 같은 부품을 한 쪽에 놓는다 (collection_leaf). 왼쪽 장은 통째로 고른 것의 그림 (화면에서 가장 큰 것 = 주인공).
 ## 오른쪽 장은 위에서 아래로 누구인가(봉인 · 이름 · 소개) → 얼마나 센가(두 단) → 무엇을 할까(강화 · 출전/장착) → 다른 것들.
 ## 도감이 두 줄에 다 안 들어가면 [펼치기]로 오른쪽 장 전체를 쓰고, 등급 봉인으로 걸러 본다.
 extends RefCounted
@@ -6,6 +6,7 @@ extends RefCounted
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const Album := preload("res://game/app/pages/collection_album.gd")
 const Blessing := preload("res://game/app/pages/aura_button.gd")
+const Leaf := preload("res://game/app/pages/collection_leaf.gd")
 ## 그림의 세로 비 (2:3 전체). 덜 긴 화면에서 폭이 모자라면 이만큼까지는 옆을 조금 잘라 키운다
 const ART := 1.5
 const ART_CROP := 1.07
@@ -24,32 +25,42 @@ const SIEVE := 42.0
 ## 이름 앞의 봉인 · 봉인과 글 사이
 const SEAL := 76.0
 const SEAL_GAP := 12.0
-## 왼쪽 장에 인쇄한 그림: 왼쪽 위 자리 · 아래 여백 · 접힌 선까지
+## 왼쪽 장에 인쇄한 그림: 왼쪽 위 자리 · 접힌 선까지
 const PLATE := Vector2(40.0, 20.0)
-const PLATE_FOOT := 42.0
 const SPINE := 13.0
 ## 탭 줄: 두 탭의 폭 · 비교 상대의 폭 (좁은 화면, 넓은 화면)
 const TABS := Vector2(238.0, 300.0)
 const RIVAL := Vector2(158.0, 186.0)
 
 
+## 책을 편다: 가로 = 두 장, 세로 = 한 쪽. measure(소개가 쓸 폭) → 소개 글의 높이, rival = 비교 상대 단추, gear = 장착 무기 (용사)
+static func lay(shelf: Shelf, wide: bool, measure: Callable, rival: Control, gear: Control = null) -> void:
+	if wide:
+		var span := leaves(shelf)
+		lines(shelf, span, float(measure.call(span.y)), rival, gear)
+	else:
+		Leaf.lay(shelf, float(measure.call(Leaf.words_wide(shelf.page))), rival, gear)
+	label(shelf)
+	shelf.share_filters()
+
+
 ## 왼쪽 장에 그림 자리를 잡고 접힌 선을 정한다 → (오른쪽 장의 왼쪽 끝, 폭)
 static func leaves(shelf: Shelf) -> Vector2:
 	var page := shelf.page
-	var sheet := Vector2(PLATE.x, page.size.y - PLATE.y - (Blessing.foot() if shelf.aura != null else PLATE_FOOT))
+	var sheet := Vector2(PLATE.x, page.size.y - PLATE.y - Blessing.foot())
 	var most := page.size.x - Album.RIGHT - RIGHT_LEAST - Album.INNER - SPINE - PLATE.x
 	var art := Vector2(minf(sheet.y / ART * ART_CROP, most), 0)
 	art.y = minf(sheet.y, art.x * ART * ART_CROP)
 	var air := maxf(0.0, (most - art.x - (RIGHT_EASY - RIGHT_LEAST)) * 0.3)
-	shelf.album.fold = PLATE.x + art.x + air + SPINE
+	shelf.album.lay_open(PLATE.x + art.x + air + SPINE)
 	var left := shelf.album.fold + Album.INNER
-	shelf.detail.custom_minimum_size = Vector2.ZERO
 	ShopSkin.pin(shelf.detail, Album.OUTER, Album.TOP, -Album.RIGHT, -Album.BOTTOM)
 	var spot := Rect2(Vector2(PLATE.x + air * 0.6, PLATE.y + (sheet.y - art.y) * 0.5), art)
 	var corner := Vector2(Album.OUTER, Album.TOP)
 	ShopSkin.pin(shelf.holder, spot.position.x - corner.x, spot.position.y - corner.y, spot.end.x - corner.x, spot.end.y - corner.y, Rect2())
-	if shelf.aura != null:
-		Blessing.seat(shelf, Rect2(spot.position - corner, spot.size))
+	Blessing.seat(shelf, Rect2(spot.position - corner, spot.size))
+	shelf.holder.show()
+	shelf.aura.show()
 	shelf.album.picture = spot
 	shelf.paint.set_shader_parameter("extent", art)
 	shelf.paint.set_shader_parameter("fold_shade", 0.0 if air > 8.0 else 0.5)
@@ -66,78 +77,74 @@ static func lines(shelf: Shelf, span: Vector2, story: float, rival: Control, gea
 	var ease_in := clampf((span.y - RIGHT_LEAST) / (RIGHT_EASY - RIGHT_LEAST), 0.0, 1.0)
 	var switch := lerpf(TABS.x, TABS.y, ease_in)
 	var rival_wide := lerpf(RIVAL.x, RIVAL.y, ease_in)
-	shelf.info.lay_open(tabs, switch)
+	shelf.info.lay_open(tabs, switch, 46.0, tabs + 54.0, 2)
 	if gear != null:
 		ShopSkin.pin(gear, switch + 16, tabs + 6, -rival_wide - 10, tabs + 40, Rect2(0, 0, 1, 0))
 	else:
 		rival_wide = minf(rival_wide * 1.35, span.y - switch - 16)
 	ShopSkin.pin(rival, -rival_wide, tabs + 4, 0, tabs + 42, Rect2(1, 0, 0, 0))
-	ShopSkin.pin(shelf.info._summary, -rival_wide, tabs + 6, 0, tabs + 40, Rect2(1, 0, 0, 0))
 	ShopSkin.pin(shelf.controls, inside - 4, end + 10, 4, end + 10 + ACTION, Rect2(0, 0, 1, 0))
-	shelf.controls.add_theme_constant_override("separation", 12)
 	for action: Button in shelf.buttons:
 		action.custom_minimum_size.y = ACTION
 	var below := Album.TOP + end + 10.0 + ACTION
 	shelf.info.visible = not shelf.expanded
 	shelf.controls.visible = not shelf.expanded
-	shelf.album.divider = Vector3.ZERO if shelf.expanded else Vector3(span.x, below + RULE * 0.5, span.x + span.y)
-	shelf.album.queue_redraw()
+	shelf.album.rule(Vector3.ZERO if shelf.expanded else Vector3(span.x, below + RULE * 0.5, span.x + span.y))
 	ShopSkin.pin(shelf.column, span.x, Album.TOP if shelf.expanded else below + RULE, -Album.RIGHT, -Album.BOTTOM)
-	shelf.column.add_theme_constant_override("separation", 8)
 	shelf.head.custom_minimum_size.y = HEAD
-	shelf.heading.clip_text = true
-	shelf.heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	shelf.heading.text = "%s   %s" % [T.t(shelf.title), shelf.count.text]
+
+
+## 도감의 머리: 제목과 모은 수, [펼치기], 거르기 단추들, 펼쳤을 때의 등급 줄
+static func label(shelf: Shelf) -> void:
 	_more(shelf)
 	_sieve(shelf)
 	ShopSkin.pin(shelf.heading, 2, 0, -MORE - 12, 0, Rect2(0, 0, 0.42, 1))
-	if not shelf.heading.has_meta("fits"):
-		shelf.heading.set_meta("fits", true)
-		shelf.heading.resized.connect(shelf.info._fit.bind(shelf.heading, 26))
 	shelf.info._fit(shelf.heading, 26)
 	ShopSkin.pin(shelf.filters, 0, 1, 0, -1, Rect2(0.42, 0, 0.58, 1))
 
 
-## 이름 줄: 큰 봉인이 앞에서 이름과 소개 두 줄을 묶고, 강화 단계는 이름 바로 뒤 남색 표, 등급은 소개 앞에 제 색으로. aside = 오른쪽 끝 단추들의 폭
-static func headline(shelf: Shelf, crest: Shelf.Crest, grade: Label, level: Label, note: Label, aside := 0.0) -> void:
-	var title := shelf.info._title
-	var start := SEAL + SEAL_GAP
-	crest.look = Shelf.Crest.Look.SEAL
-	ShopSkin.pin(crest, -2, 0, SEAL - 2, SEAL, Rect2())
+## 이름 줄에 드는 것들의 물감 (한 번): 강화 단계 = 이름 뒤의 남색 표
+static func dye(grade: Label, level: Label) -> void:
+	grade.add_theme_constant_override("outline_size", 0)
+	grade.add_theme_font_size_override("font_size", 20)
 	level.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	level.add_theme_stylebox_override("normal", Album.label_box(Album.TAG, 17, 17))
 	level.add_theme_font_size_override("font_size", 21)
 	level.add_theme_color_override("font_color", Color("ffe9a8"))
 	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var tag := ceilf(_width(level, level.text)) + 38.0 if level.visible else 0.0
-	ShopSkin.pin(title, start, -7, -aside - tag - 12.0, 47, Rect2(0, 0, 1, 0))
-	shelf.info._fit(title, Shelf.Detail.TITLE_OPEN)
-	var reach := start + minf(title.size.x, _width(title, title.text))
-	ShopSkin.pin(level, reach + 11.0, 7, reach + 11.0 + tag, 40, Rect2())
-	grade.add_theme_constant_override("outline_size", 0)
+
+
+## 이름 줄: 큰 봉인이 앞에서 이름과 소개 두 줄을 묶고, 강화 단계는 이름 바로 뒤, 등급은 소개 앞에 제 색으로. aside = 오른쪽 끝의 [원화 보기]
+static func headline(shelf: Shelf, wide: bool, crest: Shelf.Crest, grade: Label, level: Label, note: Label, aside: Control = null) -> void:
 	grade.add_theme_color_override("font_color", (Album.TONES[crest.rarity] as Color).darkened(0.3))
-	grade.add_theme_font_size_override("font_size", 20)
-	var word := ceilf(_width(grade, grade.text)) + 2.0
+	if not wide:
+		Leaf.headline(shelf, crest, grade, level, note, aside)
+		return
+	var title := shelf.info._title
+	var start := SEAL + SEAL_GAP
+	ShopSkin.pin(crest, -2, 0, SEAL - 2, SEAL, Rect2())
+	var room := 0.0
+	if aside != null:
+		room = aside.custom_minimum_size.x + 14.0
+		ShopSkin.pin(aside, -aside.custom_minimum_size.x, 2, 0, 42, Rect2(1, 0, 0, 0))
+	var tag := ceilf(Shelf.Detail._reach(level)) + 38.0 if level.visible else 0.0
+	ShopSkin.pin(title, start, -7, -room - tag - 12.0, 47, Rect2(0, 0, 1, 0))
+	shelf.info._fit(title, Shelf.Detail.TITLE_OPEN)
+	var reach := start + minf(title.size.x, Shelf.Detail._reach(title))
+	ShopSkin.pin(level, reach + 11.0, 7, reach + 11.0 + tag, 40, Rect2())
+	var word := ceilf(Shelf.Detail._reach(grade)) + 2.0
 	ShopSkin.pin(grade, start + 2.0, BIO_TOP, start + 2.0 + word, BIO_TOP + BIO_LINE, Rect2())
 	note.vertical_alignment = VERTICAL_ALIGNMENT_TOP if shelf.story > BIO_LINE else VERTICAL_ALIGNMENT_CENTER
 	ShopSkin.pin(note, start + word + 14.0, BIO_TOP, 0, BIO_TOP + shelf.story, Rect2(0, 0, 1, 0))
 
 
-static func _width(label: Label, text: String) -> float:
-	return label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-
-
-## 비교 상대 단추의 판: 잉크 선 (세로 화면의 판은 페이지가 정한다)
-static func chip(shelf: Shelf, b: Button, on: bool, tall: Callable) -> void:
+## 비교 상대 단추의 판: 잉크 선
+static func chip(b: Button) -> void:
 	for state: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(state, StyleBoxEmpty.new() if on else tall.call(state) as StyleBox)
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if on else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	if not b.has_meta("printed"):
-		b.set_meta("printed", true)
-		b.draw.connect(func() -> void:
-			if shelf.album.visible:
-				Album.strip(b, Rect2(Vector2.ZERO, b.size), false, b.is_hovered()))
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.draw.connect(func() -> void: Album.strip(b, Rect2(Vector2.ZERO, b.size), false, b.is_hovered()))
 
 
 ## 도감이 두 줄에 다 못 들어갈 때만 나오는 단추: 오른쪽 장 전체에 펼친다. 고르거나 다시 누르면 접힌다
@@ -161,10 +168,9 @@ static func expand(shelf: Shelf, on: bool) -> void:
 		return
 	shelf.expanded = on
 	sift(shelf, "")
-	if shelf.album.visible:
-		shelf.reopen.call()
-		shelf.more.queue_redraw()
-		shelf.seek.call_deferred()
+	shelf.reopen.call()
+	shelf.more.queue_redraw()
+	shelf.seek.call_deferred()
 
 
 ## 펼친 도감의 등급 단추: 누르면 그 등급만, 다시 누르면 모두. 수십 개여도 두 번이면 찾는다
@@ -188,12 +194,12 @@ static func _grade_button(shelf: Shelf, grade: String, count: int) -> Button:
 	b.custom_minimum_size.y = SIEVE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	b.accessibility_name = TowerPage.rarity_name(grade)
+	b.accessibility_name = Rarity.title(grade)
 	b.set_meta("grade", grade)
 	ClickFx.sounds(b, "pen_tick")
 	for state: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	var word := ShopSkin.text("%s  %d" % [TowerPage.rarity_name(grade), count], 20, Album.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	var word := ShopSkin.text("%s  %d" % [Rarity.title(grade), count], 20, Album.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	word.add_theme_constant_override("outline_size", 0)
 	ShopSkin.fit(word, 20, 14)
 	ShopSkin.place(b, word, 48, 0, -12, 0)

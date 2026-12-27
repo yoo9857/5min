@@ -75,6 +75,7 @@
 | shader-float-eq | 조각(fragment) 셰이더에서 실수를 `==` · `!=` 로 비교함 — 꼭짓점마다 같은 수를 넣어도 삼각형 안에서 보간되면 6.9999995 처럼 어긋나 픽셀마다 참 · 거짓이 갈리고, 카메라가 움직이면 자글거린다 (2026-12-16 자수정 · 연등 빛 웅덩이). `round()` 해 정수로 비교하거나 범위로 |
 | screen-lossy | 원본 100KB 이상 그림을 무손실(`compress/mode=0`)로 가져옴 → `compress/mode=1` · `lossy_quality=0.92`. 무손실은 JPG 까지 크게 다시 저장해 APK 가 Google Play 기본 모듈 상한 200MB 를 넘었다 (2026-12-17, 예상 다운로드 222 → 174MB). 빼는 것: UI 틀 · 아이콘(`art/ui`), 바닥 섞기 데이터(splat), 픽셀 비교 테스트가 쓰는 초상(`art/sprites/portraits`), 원본(raw) |
 | screen-vram | 늘 들고 있는 화면 그림(뽑기 · 이야기 · 무기 · 스킬 · 도감 작은 카드 · 보스 안내 · 로비 배경 · 보급 카드 · 조합 연출과 켤 때의 큰 장식 SVG)을 WebP 로 가져옴 → `compress/mode=2` · `high_quality=true` (메모리 4배 · 읽을 때 푸는 시간 방지). 새 그림은 가로 · 세로를 4의 배수로 |
+| battle-light | 전투에서 이름 · preload 로 이어지는 길이 로비의 큰 화면(로비 · 전투 준비 · 지도 · 용사 · 무기 · 타워 · 뽑기 · 상점 · 강화 의식 · 축복의 불 · 설정)에 닿음 → 그 화면의 그림이 전투 내내 메모리에 남는다. 함께 쓰는 계산은 가벼운 클래스로 (PERFORMANCE.md 1장 20번) |
 | lobby-light | 로비에서 이름 · preload 로 이어지는 길이 전투 코드(Battle · Hud · Player · HeroRig · Monster · SkillRunner)에 닿음 → 첫 로비가 전투 스크립트를 다 읽을 때까지 뜨지 않는다. 함께 쓰는 계산은 노드를 모르는 클래스로 (PERFORMANCE.md 1장 7번) |
 | unused-art | 게임에 들어가는 그림 · 소리인데 코드 · 데이터에 이름을 부르는 곳이 없음 → 지우거나(깃에 남는다), 원본이면 `raw/` 로, 도구만 쓰면 내보내기에서 뺀다. 이름만 맞춰 보므로 흔한 낱말(path · lobby)은 못 잡는다. `music` 규칙은 아무 장면도 틀지 않는 곡을 잡는다 |
 | background | `core/` · `game/` 에서 `ResourceLoader.load_threaded_request` · `WorkerThreadPool.add_task` 를 바로 부름 → `Background.read` · `Background.run` 을 거친다. 게임이 꺼질 때 기다려야 하는 일을 빠뜨리지 않기 위해서다 (2026-12-22: 로딩 중에 끄면 20번 가운데 13번 비정상 종료, 전투 화면이 뜨는 순간이면 안 꺼짐) |

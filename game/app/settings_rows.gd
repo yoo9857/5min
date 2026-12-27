@@ -9,6 +9,8 @@ const Kit := Paper.Kit
 const SOUND_ART := preload("res://art/ui/settings/sound.jpg")
 ## [처음으로]: 이만큼 안에 한 번 더 누르면 되돌린다
 const SURE_SEC := 3.0
+## 문의에 붙이는 마지막 경고 · 오류의 줄 수
+const REPORT_LINES := 6
 ## [처음으로] 가 건드리지 않는 것: 고른 것이 아니라 겪은 것 · 화면을 통째로 바꾸는 것
 const KEPT: Array[String] = ["language", "guided", "lessons", "screen_picked", "dev_mode", "terms_agreed", "review_asked", "news_seen", "news_update", "news_shut", "landscape", "fullscreen"]
 
@@ -73,16 +75,16 @@ static func choice(sheet: SettingsSheet, parent: Control, key: String, mark: int
 	return pick
 
 
-## 문의할 때 붙여 넣을 것: 버전 · 기기 · 고른 설정. 이름이나 계정은 넣지 않는다
+## 문의할 때 붙여 넣을 것: 버전 · 기기 · 고른 설정 · 마지막 경고와 오류. 이름이나 계정은 넣지 않는다
 static func report() -> String:
 	var window := DisplayServer.window_get_size()
-	return "\n".join([
+	return "\n".join(PackedStringArray([
 		"%s (%s)" % [SettingsSheet.version_text(), "server" if Backend.is_online() else "local"],
 		"%s %s · %s" % [OS.get_name(), OS.get_version(), OS.get_model_name()],
 		"%s · %s · %d×%d · %dHz" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(), window.x, window.y, roundi(DisplayServer.screen_get_refresh_rate())],
 		"fps %s · graphics %s · %s · %s" % [Profile.setting("fps"), Profile.setting("graphics"), "landscape" if bool(Profile.setting("landscape")) else "portrait", Profile.language()],
-		"plays %d · stars %d" % [int(Profile.stat("plays")), Profile.total_stars()],
-	])
+		"plays %d · stars %d%s" % [int(Profile.stat("plays")), Profile.total_stars(), " · crashed last time" if GameLog.broke_last else ""],
+	]) + GameLog.troubles(REPORT_LINES))
 
 
 static func support(sheet: SettingsSheet, grid: GridContainer) -> void:

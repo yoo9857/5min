@@ -666,11 +666,14 @@ static func shop_items(row: Dictionary) -> Array:
 
 ## 상점 상품 id 를 order 순으로
 func shop_ids() -> Array[String]:
+	return _in_order(shop).filter(func(id: String) -> bool: return Edition.sells(shop[id]))
+
+
+## 표의 id 를 order 칸의 차례로
+static func _in_order(table: Dictionary) -> Array[String]:
 	var ids: Array[String] = []
-	for id: String in shop:
-		if Edition.sells(shop[id]):
-			ids.append(id)
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(shop[a]["order"]) < int(shop[b]["order"]))
+	ids.assign(table.keys())
+	ids.sort_custom(func(a: String, b: String) -> bool: return int(table[a]["order"]) < int(table[b]["order"]))
 	return ids
 
 
@@ -697,11 +700,7 @@ func _mission_ok(id: String, row: Dictionary) -> bool:
 
 ## 일일 미션 id 를 order 순으로
 func mission_ids() -> Array[String]:
-	var ids: Array[String] = []
-	for id: String in missions:
-		ids.append(id)
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(missions[a]["order"]) < int(missions[b]["order"]))
-	return ids
+	return _in_order(missions)
 
 
 ## 이벤트 표 셋을 읽고 맞춰 본다: 미션 · 출석 줄은 그 종류의 이벤트에만, 출석 day 는 1 부터 빠짐없이, 뽑기권 종류는 뽑기 표에
@@ -740,11 +739,7 @@ func _load_events() -> void:
 
 ## 이벤트 id 를 order 순으로
 func event_ids() -> Array[String]:
-	var ids: Array[String] = []
-	for id: String in events:
-		ids.append(id)
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(events[a]["order"]) < int(events[b]["order"]))
-	return ids
+	return _in_order(events)
 
 
 ## 미션 이벤트의 미션 한 줄 ({} = 없음)

@@ -6,6 +6,8 @@ const StartStill := preload("res://game/app/start_picture.gd")
 const Plan := preload("res://game/app/arrival_wide.gd")
 const PORTRAIT := Vector2i(720, 1280)
 const SHAPES: Array[Vector2i] = [Vector2i(2276, 1280), Vector2i(2844, 1280), Vector2i(1707, 1280)]
+## 세로 화면: 책의 오른쪽 한 쪽 (collection_leaf · tower_leaf). 가로와 같은 검사를 받는다
+const TALL: Array[Vector2i] = [Vector2i(720, 1280), Vector2i(720, 1600)]
 
 var _view := SubViewport.new()
 var _host := Control.new()
@@ -217,7 +219,7 @@ func _weapons(check: Callable) -> void:
 	page._scroll.scroll_vertical = 0
 	await _still(2)
 	var moved := _moved(before, _snapshot(page))
-	check.call(page.scale == Vector2.ONE and moved == 0 and not page.art_view.standing, "가로 → 세로: 무기 화면이 원래 자리로 (달라진 칸 %d / %d) %s" % [moved, before.size(), _strays.slice(-moved) if moved > 0 else PackedStringArray()])
+	check.call(page.scale == Vector2.ONE and moved == 0, "가로 → 세로: 무기 화면이 원래 자리로 (달라진 칸 %d / %d) %s" % [moved, before.size(), _strays.slice(-moved) if moved > 0 else PackedStringArray()])
 	page.queue_free()
 	await _still(1)
 
@@ -234,24 +236,27 @@ func _clear_art(check: Callable) -> void:
 		var arms := WeaponPage.new()
 		_host.add_child(arms)
 		var wrong := PackedStringArray()
-		for shape: Vector2i in SHAPES:
+		for shape: Vector2i in SHAPES + TALL:
 			arms.hide()
 			await _turn(shape)
 			for id: String in hero.class_buttons:
 				hero.view(id)
 				await _still(1)
 				wrong.append_array(_on_art(hero, hero.shelf.holder, hero._enhance_fx, "%d %s" % [shape.x, id]))
-				if BattlePage.text_need(hero._detail_bio, true) > hero._detail_bio.size.y + 0.5:
+				if FitText.need(hero._detail_bio, true) > hero._detail_bio.size.y + 0.5:
 					wrong.append("%d %s 소개 글 넘침" % [shape.x, id])
 				var aside: Control = hero.zoom
 				var bless := hero.shelf.aura.get_global_rect()
-				if bless.size.y < hero.loadout.enhance_button.get_global_rect().size.y * 0.9 or bless.end.x > (hero.get_global_transform() * Vector2(hero.shelf.album.fold, 0)).x or not hero.get_global_rect().encloses(bless):
+				var brim := hero._info.get_global_rect().position.x
+				if bless.size.y < hero.loadout.enhance_button.get_global_rect().size.y * 0.9 or bless.end.x > brim or not hero.get_global_rect().encloses(bless):
 					wrong.append("%d %s 신의 축복 단추 자리 %s" % [shape.x, id, bless])
-				if hero.get_global_rect().end.y - bless.end.y < 60.0:
+				if not hero.wide and bless.end.y > hero.loadout.enhance_button.get_global_rect().position.y:
+					wrong.append("%d %s 신의 축복 단추가 아래 단추와 겹침" % [shape.x, id])
+				if hero.wide and hero.get_global_rect().end.y - bless.end.y < 60.0:
 					wrong.append("%d %s 신의 축복 단추가 책의 종이 끝에 붙음 %.0f" % [shape.x, id, hero.get_global_rect().end.y - bless.end.y])
-				wrong.append_array(_headed(hero.shelf, hero._crest, hero._level, hero._detail_bio, aside.position.x, "%d %s" % [shape.x, id]))
+				wrong.append_array(_headed(hero.shelf, hero._crest, hero._level, hero._detail_bio, aside.position.x if hero.wide else hero._info.size.x, "%d %s" % [shape.x, id]))
 				for line: Label in [hero._gear_name, hero._return_name, hero._grade, hero._detail_name]:
-					if line.is_visible_in_tree() and BattlePage.text_need(line, false) > line.size.x + 1.0:
+					if line.is_visible_in_tree() and FitText.need(line, false) > line.size.x + 1.0:
 						wrong.append("%d %s 글 넘침 %s" % [shape.x, id, line.text])
 			_click(hero._return.get_global_rect().get_center())
 			await _still(2)
@@ -264,15 +269,15 @@ func _clear_art(check: Callable) -> void:
 				wrong.append_array(_on_art(arms, arms.shelf.holder, arms._enhance_fx, "%d %s" % [shape.x, id]))
 				wrong.append_array(_headed(arms.shelf, arms._crest, arms.level_tag, arms.note, arms._info.size.x, "%d %s" % [shape.x, id]))
 				for line: Label in [arms.note, arms._worn_name, arms._grade, arms._info._title]:
-					if line.is_visible_in_tree() and BattlePage.text_need(line, false) > line.size.x + 1.0:
+					if line.is_visible_in_tree() and FitText.need(line, false) > line.size.x + 1.0:
 						wrong.append("%d %s 글 넘침 %s" % [shape.x, id, line.text])
-		check.call(wrong.is_empty(), "가로 %s: 용사 원화와 무기 전시대 위가 비어 있고, 뺀 글이 제 칸에 %s" % [lang, wrong.slice(0, 4)])
+		check.call(wrong.is_empty(), "책 %s: 용사 원화와 무기 전시대 위가 비어 있고, 뺀 글이 제 칸에 %s" % [lang, wrong.slice(0, 4)])
 		hero.zoom.pressed.emit()
 		await _still(1)
-		check.call(hero.art_open(), "가로 %s: 원화 보기 단추가 원화를 연다" % lang)
+		check.call(hero.art_open(), "책 %s: 원화 보기 단추가 원화를 연다" % lang)
 		hero.close_art()
 		var cramped := PackedStringArray()
-		for shape: Vector2i in SHAPES:
+		for shape: Vector2i in SHAPES + TALL:
 			await _turn(shape)
 			hero.open_art()
 			for id: String in hero.class_buttons:
@@ -280,7 +285,7 @@ func _clear_art(check: Callable) -> void:
 				await _still(1)
 				cramped.append_array(_framed(hero.gallery, "%d %s" % [shape.x, id]))
 			hero.close_art()
-		check.call(cramped.is_empty(), "가로 %s: 원화 보기의 글과 단추가 그림을 가리지 않고 화면 안에 %s" % [lang, cramped.slice(0, 4)])
+		check.call(cramped.is_empty(), "책 %s: 원화 보기의 글과 단추가 그림을 가리지 않고 화면 안에 %s" % [lang, cramped.slice(0, 4)])
 		hero.queue_free()
 		arms.queue_free()
 		await _still(1)
@@ -288,20 +293,25 @@ func _clear_art(check: Callable) -> void:
 	Profile.set_setting("language", was)
 
 
-## 원화 보기: 이름 · 소개 · 단추가 원화 옆 빈자리에 다 들어가는가 (화살표만 그림의 흐린 가장자리에 걸친다)
+## 원화 보기: 이름 · 소개 · 단추가 원화 옆(세로는 아래) 빈자리에 다 들어가는가 (화살표와 세로의 닫기만 그림에 걸친다)
 func _framed(gallery: CharacterPage.Gallery, where: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var room := gallery.side.size
 	var half := room.y * gallery.RATIO * 0.5 * (1.0 - gallery.FEATHER)
 	var art := Rect2(room.x * 0.5 - half, 0, half * 2.0, room.y)
-	for part: Control in [gallery._column, gallery._look, gallery._count, gallery._close]:
+	var parts: Array[Control] = [gallery._column, gallery.inspect]
+	if room.x > room.y:
+		parts.append_array([gallery._count, gallery._close])
+	else:
+		art = Rect2(0, 0, room.x, gallery._poster.offset_bottom)
+	for part: Control in parts:
 		var spot := part.get_rect()
 		if spot.intersects(art) or not Rect2(Vector2.ZERO, room).encloses(spot):
 			out.append("%s 자리 %s" % [where, spot])
 	var line := gallery.words.get_theme_font_size("font_size")
 	if gallery._column.get_combined_minimum_size().y > gallery._column.size.y or gallery.words.get_line_count() > 7 or line < 18:
 		out.append("%s 소개 글 넘침" % where)
-	if BattlePage.text_need(gallery._title, false) > gallery._title.size.x + 1.0:
+	if FitText.need(gallery._title, false) > gallery._title.size.x + 1.0:
 		out.append("%s 이름 넘침 %s" % [where, gallery._title.text])
 	return out
 
@@ -328,17 +338,21 @@ func _towers(check: Callable) -> void:
 		_host.add_child(page)
 		await _turn(PORTRAIT)
 		var before := _snapshot(page)
-		var spinning := (page._assembly._rects["weapon"] as Control).get_instance_id()
 		var wrong := PackedStringArray()
 		for shape: Vector2i in SHAPES + [Vector2i(2048, 1280)] as Array[Vector2i]:
 			await _turn(shape)
-			wrong.append_array(await _tower_book(page, shape.x))
+			wrong.append_array(await _tower_book(page, shape))
 		check.call(wrong.is_empty(), "가로 %s: 타워 책 — 도면의 탑 · 이름표 · 부품 카드가 한 화면에, 글이 칸 안에 %s" % [lang, wrong.slice(0, 4)])
+		wrong.clear()
+		for shape: Vector2i in TALL:
+			await _turn(shape)
+			wrong.append_array(await _tower_book(page, shape))
+		check.call(wrong.is_empty(), "세로 %s: 타워 책 — 큰 탑 옆에 이름표 · 부품 · 능력치, 아래에 부품 카드, 글이 칸 안에 %s" % [lang, wrong.slice(0, 4)])
 		page.select_slot("weapon")
 		await _turn(PORTRAIT)
 		var after := _snapshot(page)
-		before.erase(spinning)
-		after.erase(spinning)
+		for shot: Dictionary in [before, after]:
+			_forget_moving(page, shot)
 		var moved := _moved(before, after)
 		check.call(page.scale == Vector2.ONE and moved == 0, "가로 → 세로 %s: 타워 화면이 원래 자리로 (달라진 칸 %d / %d) %s" % [lang, moved, before.size(), _strays.slice(-2)])
 		page.queue_free()
@@ -347,47 +361,68 @@ func _towers(check: Callable) -> void:
 	Profile.set_setting("language", was)
 
 
-func _tower_book(page: TowerPage, shape: int) -> PackedStringArray:
+## 탑의 부품은 늘 조금씩 흔들리고, 시험 전투의 몬스터는 걸어오고, 특성 이름표는 그때마다 새로 만든다 → 배치가 아니므로 견주지 않는다
+func _forget_moving(page: TowerPage, shot: Dictionary) -> void:
+	for id: int in shot.keys():
+		if not is_instance_id_valid(id) or [page._assembly, page.leaf.changes, page.leaf.draft.tags, page.leaf.draft.trial].any(func(host: Node) -> bool: return host.is_ancestor_of(instance_from_id(id) as Node)):
+			shot.erase(id)
+
+
+func _tower_book(page: TowerPage, view: Vector2i) -> PackedStringArray:
+	var shape := view.x if page.wide else view.y
 	var out := PackedStringArray()
 	var leaf := page.leaf
-	var fold := page.get_global_transform() * Vector2(leaf.album.fold, 0)
+	var edge := (page.get_global_transform() * Vector2(leaf.album.fold, 0)).x if page.wide else _host.get_global_rect().end.x
 	for slot: String in TowerCraft.SLOTS:
 		page.select_slot(slot)
 		await _still(2)
-		if page._grid.custom_minimum_size.y > page._grid.scroll.size.y + 1.0:
+		if page.wide and page._grid.custom_minimum_size.y > page._grid.scroll.size.y + 1.0:
 			out.append("%d %s 부품 카드 넘침" % [shape, slot])
+		if page._grid.scroll.size.y < page._grid.cell_size() * 2.0 + 8.0:
+			out.append("%d %s 부품 카드가 두 줄도 안 보임" % [shape, slot])
 		for id: String in page._grid.item_ids():
 			page.open_sheet(id)
 			leaf._sync()
 			for line: Label in [leaf.title, leaf.note, leaf.grade]:
-				if BattlePage.text_need(line, false) > line.size.x + 1.0:
+				var font := line.get_theme_font("font")
+				var rows := line.text.split("\n")
+				if rows.size() > 2 or Array(rows).any(func(row: String) -> bool: return font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x > line.size.x + 1.0):
 					out.append("%d %s 글 넘침 %s" % [shape, id, line.text])
 			var name_label: Label = leaf.draft.callouts[slot].get_meta("part")
-			if name_label.get_line_count() > 2 or name_label.get_visible_line_count() < name_label.get_line_count() or (name_label.autowrap_mode == TextServer.AUTOWRAP_OFF and BattlePage.text_need(name_label, false) > name_label.size.x + 1.0):
+			if name_label.get_line_count() > 2 or name_label.get_visible_line_count() < name_label.get_line_count() or (name_label.autowrap_mode == TextServer.AUTOWRAP_OFF and FitText.need(name_label, false) > name_label.size.x + 1.0):
 				out.append("%d %s 이름표 글 넘침 %s" % [shape, id, name_label.text])
 			for row: Control in [leaf.changes, leaf.draft.tags]:
 				if row.scale.x < 0.72 or not page.get_global_rect().encloses(row.get_global_rect()):
-					out.append("%d %s 특성 줄이 너무 작거나 벗어남 ×%.2f" % [shape, id, row.scale.x])
+					out.append("%d %s %s 너무 작거나 벗어남 ×%.2f" % [shape, id, "달라지는 특성" if row == leaf.changes else "특성 줄", row.scale.x])
 			for key: String in leaf.values:
 				var cell: Dictionary = leaf.values[key]
 				var room: float = (cell.box as Control).size.x
-				if BattlePage.text_need(cell.value, false) + (BattlePage.text_need(cell.delta, false) if (cell.delta as Label).visible else 0.0) > room:
+				if FitText.need(cell.value, false) + (FitText.need(cell.delta, false) if (cell.delta as Label).visible else 0.0) + (0.0 if page.wide else (cell.caption as Label).position.x + FitText.need(cell.caption, false)) > room:
 					out.append("%d %s %s 수치가 겹침" % [shape, id, key])
 		page.close_sheet()
+	page.show_recipes()
+	await _still(2)
+	var last: Control = leaf.recipe_cards.values()[-1]
+	leaf._journal.ensure_control_visible(last)
+	await _still(2)
+	if not leaf._journal.get_global_rect().grow(1.0).encloses(last.get_global_rect()):
+		out.append("%d 조합 도감의 마지막 칸까지 못 감" % shape)
+	page.select_slot("weapon")
+	await _still(1)
 	for tab: Button in leaf.draft.tabs + [leaf.manual, leaf.browse, leaf.undo, leaf._owned, leaf._sort] as Array[Button]:
 		var word: Label = tab.get_meta("word")
-		if BattlePage.text_need(word, false) > word.size.x + 1.0:
+		if FitText.need(word, false) > word.size.x + 1.0:
 			out.append("%d 탭 글 넘침 %s" % [shape, word.text])
 	page.select_slot("weapon")
 	await _still(2)
 	var tower := page._assembly.get_global_transform() * page._assembly.slot_bounds("weapon").merge(page._assembly.slot_bounds("base"))
-	if tower.size.y < _host.size.y * 0.33 or tower.end.x > fold.x or tower.position.x < _host.global_position.x:
-		out.append("%d 탑이 작거나 왼쪽 장을 벗어남 %s" % [shape, tower])
+	if tower.size.y < _host.size.y * (0.33 if page.wide else 0.2) or tower.end.x > edge or tower.position.x < _host.global_position.x:
+		out.append("%d 탑이 작거나 종이를 벗어남 %s" % [shape, tower])
 	for slot: String in leaf.draft.callouts:
 		var spot := (leaf.draft.callouts[slot] as Control).get_global_rect()
-		if spot.intersects(tower.grow(-4.0)) or spot.end.x > fold.x:
+		if spot.intersects(tower.grow(-4.0)) or spot.end.x > edge:
 			out.append("%d %s 이름표가 탑이나 접힌 선에 걸림" % [shape, slot])
-	_click(page._stage.get_global_transform() * page._assembly.slot_bounds("base").get_center())
+	_click(page.leaf.draft.stage.get_global_transform() * page._assembly.slot_bounds("base").get_center())
 	await _still(2)
 	if page._slot != "base":
 		out.append("%d 탑의 받침을 눌러도 안 골라짐" % shape)
@@ -415,7 +450,7 @@ func _assembling(check: Callable) -> void:
 	check.call(",".join(hoist.hanging) == "weapon" and hoist._dye["weapon"] == 0.0 and hoist._offset["weapon"].y < -30.0 and Profile.hero_parts(hero) == before,
 			"도면: 고른 부품은 잉크 그림으로 매달리기만 한다 (저장 없음)")
 	await _still(1)
-	check.call(not page._sheet.visible and page.leaf.main.visible and not page.leaf.main.disabled and page.picked_part() == "weapon_cannon", "도면: 비교 창이 탑을 가리지 않는다")
+	check.call(page.leaf.main.visible and not page.leaf.main.disabled and page.picked_part() == "weapon_cannon", "도면: 비교 창이 탑을 가리지 않는다")
 	check.call(page.go_back() and hoist.hanging.is_empty() and hoist.part("weapon") == before["weapon"], "도면: 뒤로 가면 원래 조립으로")
 	page.open_sheet("base_stone")
 	for i: int in 40:
@@ -428,19 +463,17 @@ func _assembling(check: Callable) -> void:
 	for i: int in 60:
 		hoist._process(0.05)
 	check.call(not hoist.is_busy() and hoist._offset["weapon"] == Vector2.ZERO and hoist._dye["weapon"] == 1.0 and hoist.hanging.is_empty(), "도면: 맞물린 뒤 물감이 다 차고 제자리에")
-	page._combo_fx.stop()
 	await _still(2)
 	var target := "weapon_crossbow"
 	var card: Button = null
 	for cell: Button in page._grid._cells:
 		if cell.visible and cell.get_meta("part_id", "") == target:
 			card = cell
-	await _haul(card.get_global_rect().get_center(), page._stage.get_global_rect().get_center())
+	await _haul(card.get_global_rect().get_center(), page.leaf.draft.stage.get_global_rect().get_center())
 	check.call(Profile.hero_parts(hero)["weapon"] == target, "도면: 카드를 끌어다 놓으면 조립된다 (%s)" % Profile.hero_parts(hero)["weapon"])
 	hoist.finish_swap()
 	check.call(page.undo() and Profile.hero_parts(hero)["weapon"] == "weapon_cannon", "도면: 되돌리기")
 	hoist.finish_swap()
-	page._combo_fx.stop()
 	await _still(2)
 	page.close_sheet()
 	for press: int in 2:
@@ -453,7 +486,7 @@ func _assembling(check: Callable) -> void:
 	hoist.finish_swap()
 	page.select_preset(1)
 	await _still(2)
-	check.call(not page.is_sheet_open() and page.leaf.draft.title.text == page._headline.text, "도면: 특별 타워를 바꾸면 이름과 탑이 바뀐다")
+	check.call(not page.is_sheet_open() and page.leaf.draft.title.text == page.tower_name(), "도면: 특별 타워를 바꾸면 이름과 탑이 바뀐다")
 	page.select_preset(0)
 	hoist.finish_swap()
 	Profile.equip_part(hero, "body", "body_fire")
@@ -468,8 +501,19 @@ func _assembling(check: Callable) -> void:
 	check.call(Profile.hero_parts(hero)["weapon"] == "weapon_cannon" and Profile.hero_parts(hero)["body"] == "body_fire", "도면: 조합 장착")
 	page.select_slot("weapon")
 	page.open_sheet("weapon_roar")
+	var east := page.leaf.draft.trial.side_of({ "side": 1 })
 	await _turn(PORTRAIT)
-	check.call(not page.wide and not hoist.drafted and hoist._ghosts.is_empty() and hoist.part("weapon") == "weapon_cannon" and (hoist._rects["weapon"] as Control).material == null, "도면: 매달아 둔 채 세로로 돌리면 지금 조립으로 돌아온다")
+	hoist.finish_swap()
+	check.call(not page.wide and hoist.hanging.is_empty() and hoist.part("weapon") == "weapon_cannon" and not page.is_sheet_open(), "도면: 매달아 둔 채 세로로 돌리면 지금 조립으로 돌아온다")
+	for press: int in 2:
+		for cell: Button in page._grid._cells:
+			if cell.visible and cell.get_meta("part_id", "") == target:
+				card = cell
+		_click(card.get_global_rect().get_center())
+		await _still(1)
+		check.call(Profile.hero_parts(hero)["weapon"] == ("weapon_cannon" if press == 0 else target), "세로 도면: 카드를 %d번 누르면 %s" % [press + 1, ["매달리기만", "조립"][press]])
+	hoist.finish_swap()
+	check.call(east > 0.0 and page.leaf.draft.trial.side_of({ "side": 1 }) < 0.0, "세로 도면: 오른쪽에 걸어올 길이 없으면 몬스터는 모두 왼쪽에서 온다")
 	page.queue_free()
 	Profile.data = kept
 	await _still(1)
@@ -579,14 +623,14 @@ func _story_shape(page: BattlePage, width: int) -> PackedStringArray:
 			page.select_stage(id)
 			for section: int in 3:
 				page._change_section(section)
-				var need := BattlePage.text_need(page._stage_text, true)
+				var need := FitText.need(page._stage_text, true)
 				if need > page._text_box.size.y + 0.5:
 					wrong.append("%d %s-%d 글 %.0f > %.0f" % [width, id, section, need, page._text_box.size.y])
-				var bold := BattlePage.text_need(page._stage_name, false)
+				var bold := FitText.need(page._stage_name, false)
 				if bold > page._stage_name.size.x + 1.0:
 					wrong.append("%d %s-%d 이름 %.0f > %.0f" % [width, id, section, bold, page._stage_name.size.x])
 				for line: Label in [page._threat_name, page._stage_note]:
-					if line.is_visible_in_tree() and BattlePage.text_need(line, false) > line.size.x + 1.0:
+					if line.is_visible_in_tree() and FitText.need(line, false) > line.size.x + 1.0:
 						wrong.append("%d %s-%d 칸을 넘는 글 %s" % [width, id, section, line.text])
 		var caption := page.start_button.get_theme_font("font").get_string_size(page.start_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, page.start_button.get_theme_font_size("font_size")).x
 		if caption > page.start_button.size.x - 60.0:
@@ -649,14 +693,14 @@ func _lettering(check: Callable) -> void:
 			await _turn(SHAPES[0])
 			var page: Control = kind.new()
 			_host.add_child(page)
-			for shape: Vector2i in [SHAPES[0], Vector2i(2048, 1280), SHAPES[2]]:
+			for shape: Vector2i in [SHAPES[0], Vector2i(2048, 1280), SHAPES[2]] + TALL:
 				await _turn(shape)
 				await _still(2)
 				for line: String in _cut_words(page):
 					wrong.append("%d %s" % [shape.x, line])
 			page.queue_free()
 			await _host.get_tree().process_frame
-		check.call(wrong.is_empty(), "가로 %s: 캐릭터 · 무기 책의 글자가 잘리거나 겹치지 않는다 (%d) %s" % [lang, wrong.size(), wrong.slice(0, 12)])
+		check.call(wrong.is_empty(), "책 %s: 캐릭터 · 무기 책의 글자가 잘리거나 겹치지 않는다 (%d) %s" % [lang, wrong.size(), wrong.slice(0, 12)])
 	Profile.set_setting("language", was)
 
 
@@ -666,13 +710,13 @@ func _cut_words(page: Control) -> PackedStringArray:
 		var label := node as Label
 		if not label.is_visible_in_tree() or label.text == "" or label.autowrap_mode != TextServer.AUTOWRAP_OFF or label.text.contains("\n"):
 			continue
-		var need := BattlePage.text_need(label, false)
+		var need := FitText.need(label, false)
 		if label.clip_text and need > label.size.x + 1.0:
 			out.append("잘림 %s (%d > %d)" % [label.text, need, label.size.x])
 	var detail: Control = page.get("_info")
-	var strike: Label = detail.get("_strike_low")
+	var strike: Label = detail.get("_strike")
 	var damage: Label = detail.get("_damage")
-	if strike.is_visible_in_tree() and strike.get_global_rect().position.x < damage.get_global_rect().position.x + BattlePage.text_need(damage, false) * damage.get_global_transform().get_scale().x:
+	if strike.is_visible_in_tree() and strike.get_global_rect().position.x < damage.get_global_rect().position.x + FitText.need(damage, false) * damage.get_global_transform().get_scale().x:
 		out.append("겹침 %s · %s" % [damage.text, strike.text])
 	return out
 
@@ -769,7 +813,7 @@ func _sieved(page: CharacterPage) -> PackedStringArray:
 func _headed(shelf: CharacterPage.Shelf, crest: Control, level: Label, note: Label, aside: float, where: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var title: Label = shelf.info._title
-	var ends := title.position.x + BattlePage.text_need(title, false)
+	var ends := title.position.x + FitText.need(title, false)
 	if crest.get_rect().end.x > title.position.x or title.position.x - crest.get_rect().end.x > 20.0:
 		out.append(where + " 봉인이 이름 앞이 아님")
 	if level.visible:
@@ -781,6 +825,14 @@ func _headed(shelf: CharacterPage.Shelf, crest: Control, level: Label, note: Lab
 	if maxf(note.get_rect().end.y, crest.get_rect().end.y) > shelf.info._tab_bar.position.y:
 		out.append(where + " 소개가 탭과 겹침")
 	var print_area := shelf.album.picture
+	if shelf.page.size.x < shelf.page.size.y:
+		var sheet := CharacterPage.Shelf.Album.single(shelf.page.size)
+		if not sheet.grow(0.5).encloses(print_area) or print_area.size.x < shelf.page.size.x * 0.37:
+			out.append(where + " 그림이 종이 밖이거나 작음 %s" % print_area)
+		for part: Control in [shelf.controls, shelf.head, shelf.scroll]:
+			if not sheet.grow(9.0).encloses(shelf.page.get_global_transform().affine_inverse() * part.get_global_rect()):
+				out.append(where + " 종이 밖으로 나간 " + str(part))
+		return out
 	if print_area.position.x < 36.0 or print_area.end.x > shelf.album.fold - 8.0 or print_area.position.y < 14.0 or print_area.end.y > shelf.page.size.y - 36.0:
 		out.append(where + " 그림이 왼쪽 장 밖으로 %s" % print_area)
 	return out

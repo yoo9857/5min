@@ -1,4 +1,4 @@
-## 렌더링 대기 시간은 빼고 같은 부위에서 필터·정렬을 바꿀 때 걸리는 동기 처리 시간을 잰다.
+## 렌더링 대기 시간은 빼고 같은 부위에서 걸러 보기 · 정렬 · 부위를 바꿀 때 걸리는 동기 처리 시간을 잰다.
 extends Node
 
 
@@ -26,9 +26,9 @@ func _bench() -> void:
 	for i: int in 55:
 		var start := Time.get_ticks_usec()
 		match i % 5:
-			0: page.set_filter("epic", false)
-			1: page.set_filter("", true)
-			2: page.set_filter("", false)
+			0: page.show_owned(true)
+			1: page.show_owned(false)
+			2: page.select_slot("weapon" if page._slot == "body" else "body")
 			3: page.set_sort("rarity")
 			4: page.set_sort("recommend")
 		var elapsed := Time.get_ticks_usec() - start

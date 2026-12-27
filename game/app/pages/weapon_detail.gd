@@ -28,6 +28,6 @@ func _partner_skills() -> Array[Dictionary]:
 	return HeroSkills.of(GameDB.classes[_hero], Profile.enhance_level("character", _hero))
 
 
-func display(cls: String, worn: String, id: String, title: String, baseline: String, weapon: Dictionary) -> void:
+func display(cls: String, worn: String, id: String, title: String, weapon: Dictionary) -> void:
 	_hero = cls
-	present(worn, id, title, baseline, weapon)
+	present(worn, id, title, weapon)

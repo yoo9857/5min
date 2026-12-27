@@ -105,8 +105,7 @@ func _fit_tip() -> void:
 		return
 	var font := _cue.get_theme_font("font")
 	var px := 23
-	while px>16 and font.get_string_size(_cue.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>size.x-28:
-		px -= 1
+	px = FitText.size(font, _cue.text, px, 16, size.x-28)
 	_cue.add_theme_font_size_override("font_size",px)
 
 

@@ -460,7 +460,7 @@ func _doors(url: String) -> void:
 	var tag := OS.get_name().to_lower()
 	await _gate(url, { "min_android": "99.0.0" })
 	var open := await ask("sync", [])
-	check(bool(open["ok"]) == (tag != "android"), "문: Android 의 최소 버전은 다른 기기를 막지 않는다 (%s)" % HttpBackend.app_tag())
+	check(bool(open["ok"]) == (tag != "android"), "문: Android 의 최소 버전은 다른 기기를 막지 않는다 (%s)" % ServerReply.app_tag())
 	await _gate(url, { "min_android": "" })
 
 

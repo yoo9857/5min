@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsm8yfmsijobb"
-path="res://.godot/imported/book.png-e79482634519d0ed5eca6a67d095b4fb.ctex"
+path.bptc="res://.godot/imported/book.png-e79482634519d0ed5eca6a67d095b4fb.bptc.ctex"
+path.astc="res://.godot/imported/book.png-e79482634519d0ed5eca6a67d095b4fb.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/collection/album/book.png"
-dest_files=["res://.godot/imported/book.png-e79482634519d0ed5eca6a67d095b4fb.ctex"]
+dest_files=["res://.godot/imported/book.png-e79482634519d0ed5eca6a67d095b4fb.bptc.ctex", "res://.godot/imported/book.png-e79482634519d0ed5eca6a67d095b4fb.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

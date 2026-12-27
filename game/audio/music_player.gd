@@ -8,6 +8,7 @@ class_name MusicPlayer
 extends Node
 
 const TAG := "Music"
+const Background := preload("res://core/background.gd")
 const SPEC_PATH := "res://data/config/music.json"
 const SILENT_DB := -60.0
 
@@ -48,8 +49,8 @@ func _ready() -> void:
 	var modes: Dictionary = _spec.get("boss_modes", {})
 	for track: String in events.values() + bosses.values() + modes.values():
 		var path := str(_spec.get("dir", "")) + track + ".ogg"
-		if track != "" and ResourceLoader.exists(path):
-			_event_streams[track] = load(path) as AudioStream
+		if track != "" and ResourceLoader.exists(path) and Background.read(path) == OK:
+			_event_streams[track] = null
 	for i: int in 2:
 		var deck := AudioStreamPlayer.new()
 		deck.bus = SoundMix.MUSIC
@@ -142,6 +143,8 @@ func play(track: String, fade := -1.0) -> void:
 	_to_db = SILENT_DB
 	if track != "":
 		var def: Dictionary = tracks[track]
+		if _event_streams.has(track) and _event_streams[track] == null:
+			_event_streams[track] = ResourceLoader.load_threaded_get(path) as AudioStream
 		deck.stream = _event_streams[track] if _event_streams.has(track) else load(path) as AudioStream
 		deck.volume_db = SILENT_DB
 		deck.play()

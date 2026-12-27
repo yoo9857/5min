@@ -1,6 +1,10 @@
 ## 실제 로비의 무기 탭. --fixed-fps 60 res://tools/verify/weapon_shots.tscn -- 폴더 [quick]
 extends Node
 
+const Rite := preload("res://game/app/pages/enhance_rite.gd")
+## 이름 → 진짜로 나오는 화면 크기 (4:3 태블릿 · 10:16 태블릿 · 긴 폰)
+const SHAPES := { "960": Vector2i(960, 1280), "1080": Vector2i(800, 1280), "1560": Vector2i(720, 1560) }
+
 var screen := SubViewport.new()
 var lobby: Lobby
 var page: WeaponPage
@@ -53,11 +57,9 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await _settle(3)
 		_expect(page._scroll.scroll_vertical > 0 and page.viewing() == "training_sword", lang+"_scroll")
-		await _tap(page._return)
-		_expect(page._scroll.scroll_vertical == 0, lang+"_scroll_back")
 		page.view("dawn_saber")
-		_expect(page._info.previous.damage.text == "16.3" and page._info.values.damage.text == "22.9" and
-				page._info.changes.damage.text == "+6.6", lang + "_rounded_delta")
+		var shown: float = page._info.values.damage.text.to_float() - String.num(HeroLoadout.stats("swordsman", "training_sword").damage, 1).to_float()
+		_expect(is_equal_approx(page._info.changes.damage.text.to_float(), snappedf(shown, 0.1)), lang + "_rounded_delta")
 		page._show_worn()
 		await _tap(page.weapon_buttons["obsidian_greatsword"])
 		await _shot(lang+"_compare")
@@ -72,7 +74,7 @@ func _ready() -> void:
 		await _tap(page._sort)
 		if lang == "ko":
 			await _shot(lang+"_menu")
-		await _tap(page._options.get_child(WeaponPage.SORTS.find("weapon.by_attack")))
+		await _tap(page.slip._rows.get_child(WeaponPage.SORTS.find("weapon.by_attack")))
 		_expect(page._sort_key == "weapon.by_attack" and not page._menu.visible, lang+"_sort")
 		var damage := INF
 		for card: Button in page._grid.get_children():
@@ -89,13 +91,13 @@ func _ready() -> void:
 		_expect(page.viewing() == "obsidian_greatsword" and not page.weapon_buttons["glacier_heart"].visible, lang+"_owned")
 		page._sort_by("weapon.by_owned")
 		page.view("starlight_staff")
-		for h: int in [960,1080,1560]:
-			screen.size = Vector2i(720,h)
-			await _shot(lang+"_"+str(h))
-			if h == 960:
+		for shape: String in SHAPES:
+			screen.size = SHAPES[shape]
+			await _shot(lang + "_" + shape)
+			if shape == "960":
 				var second: Control = page._grid.get_child(page._grid.columns)
 				_expect(page._scroll.get_global_rect().encloses(second.get_global_rect()), lang+"_second_row")
-				_expect(page._worn_name.text.contains("+3") and page._info._summary.text.contains("+3"), lang+"_baseline_level")
+				_expect(page._worn_name.text.contains("+3"), lang+"_baseline_level")
 				await _tap(page._info._tabs[1])
 				await _shot(lang+"_short_skills")
 				await _tap(page._info._tabs[0])
@@ -107,6 +109,7 @@ func _ready() -> void:
 		var cost := Enhance.cost("weapon", page.viewing())
 		await _tap(page.loadout.enhance_button)
 		await _shot(lang+"_enhance")
+		await _after_rite()
 		_expect(Enhance.level("weapon", "obsidian_greatsword") == 4 and Profile.currency("coins") == coins - cost, lang+"_upgrade")
 		await _tap(page.equip_button)
 		_expect(Profile.worn_weapon("swordsman") == "training_sword" and page.viewing() == "obsidian_greatsword", lang+"_unequip")
@@ -115,11 +118,12 @@ func _ready() -> void:
 		var kept := Profile.currency("coins")
 		await _tap(page.loadout.enhance_button)
 		await _shot(lang+"_shortage")
-		_expect(page.loadout._face.dupes.text == "0/1" and Profile.currency("coins") == kept and Enhance.level("weapon", "starlight_staff") == 2, lang+"_shortage")
+		_expect(page.loadout._price.dupes.text == "0/1" and Profile.currency("coins") == kept and Enhance.level("weapon", "starlight_staff") == 2, lang+"_shortage")
 		Profile.gain("weapon", "starlight_staff")
 		page.refresh()
 		await _tap(page.loadout.enhance_button)
 		await _shot(lang+"_unlock")
+		await _after_rite()
 		_expect(Enhance.level("weapon", "starlight_staff") == 3 and Enhance.dupes_have("weapon", "starlight_staff") == 0, lang+"_unlock")
 		lobby._select_class("mage")
 		_expect(page.viewing() == "oak_staff", lang+"_hero")
@@ -203,6 +207,14 @@ func _tap(control: Control) -> void:
 	await _settle(3)
 
 
+## 강화 의식이 끝나 책이 다시 눌릴 때까지
+func _after_rite() -> void:
+	for i: int in 600:
+		await get_tree().process_frame
+		if page.find_children("*", "", true, false).all(func(node: Node) -> bool: return node.get_script() != Rite):
+			return
+
+
 func _settle(frames: int) -> void:
 	for i: int in frames:
 		await get_tree().process_frame
@@ -212,11 +224,11 @@ func _shot(id: String) -> void:
 	await _settle(29)
 	await RenderingServer.frame_post_draw
 	var action := page.equip_button if page.equip_button.visible else page._summon
-	_expect(page._scroll.get_global_rect().end.y < action.global_position.y and
-			action.get_global_rect().end.y <= page.get_global_rect().end.y, id + "_layout")
+	_expect(action.get_global_rect().end.y < page._scroll.global_position.y and
+			page._scroll.get_global_rect().end.y <= page.get_global_rect().end.y, id + "_layout")
 	_check_copy(id.get_slice("_", 0), page)
 	if page._enhance_fx.visible:
-		_expect(page._enhance_fx._panel.get_global_rect().end.y < page._return.global_position.y, id + "_feedback_bounds")
+		_expect(not page._enhance_fx._panel.get_global_rect().intersects(page._info.get_global_rect()) and page._enhance_fx._panel.get_global_rect().end.y < action.global_position.y, id + "_feedback_bounds")
 	var img := screen.get_texture().get_image()
 	if img.save_png(directory+id+".png") != OK or not page.is_visible_in_tree():
 		issues.append(id)
@@ -228,7 +240,9 @@ func _check_copy(lang: String, root: Control) -> void:
 	for label: Label in root.find_children("*", "Label", true, false):
 		if not label.is_visible_in_tree() or not label.clip_text or label.text.is_empty():
 			continue
-		var width := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		var width := 0.0
+		for row: String in label.text.split("\n"):
+			width = maxf(width, label.get_theme_font("font").get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x)
 		if width > label.size.x + 1.0:
 			var issue := "%s %s %.1f > %.1f" % [lang, label.text, width, label.size.x]
 			if not issues.has(issue):

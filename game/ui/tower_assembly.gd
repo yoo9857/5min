@@ -32,8 +32,6 @@ var _to: Dictionary = {}
 var _lift := 0.
 var _inserted := false
 var _fx: SocketFx
-var _cascade := -1.
-const STAGGER := {"base":0., "body":0.067, "front":0.067, "weapon":0.141, "rune":0.193}
 
 
 func _ready() -> void:
@@ -50,49 +48,20 @@ func _ready() -> void:
 		_stage.add_child(r)
 		_rects[layer] = r
 	resized.connect(func() -> void:
-		if is_busy() or _cascade>=0.:
+		if is_busy():
 			finish_swap()
 		else:
 			_place_all())
 
 
-## 세트 전체는 아래층부터 고정한다. 다음 조작이 들어오면 연출만 정리하고 바로 반영한다.
-func show_parts(parts: Dictionary, cascade := false) -> void:
-	if is_busy() or _cascade>=0.:
+## 이 부품들로 세운다. raise = 기중기로 하나씩 들어 올린다 (도면의 탑만: tower_hoist)
+func show_parts(parts: Dictionary, _raise := false) -> void:
+	if is_busy():
 		finish_swap()
-	var rebuild := cascade and _equipped != parts and is_visible_in_tree()
 	_equipped = parts.duplicate()
 	for layer: String in TowerArt.LAYERS:
 		(_rects[layer] as TextureRect).texture = _texture_for(layer)
 	_place_all()
-	if rebuild:
-		_turn_t = 0.
-		_cascade = 0.
-		for layer: String in TowerArt.LAYERS:
-			_to[layer] = (_rects[layer] as TextureRect).get_rect()
-		_assemble_set(0.)
-
-
-func _assemble_set(delta: float) -> void:
-	_cascade += delta
-	if _cascade>=0.52:
-		finish_swap()
-		return
-	for layer: String in TowerArt.LAYERS:
-		var piece: TextureRect = _rects[layer]
-		var target: Rect2 = _to[layer]
-		var t := _cascade - float(STAGGER[layer])
-		var k := clampf(t/0.15,0.,1.)
-		var drop := 1. - k*k
-		var kick := _kick(t-0.15)
-		piece.pivot_offset = piece.size*Vector2(0.5,0.5 if layer=="rune" else 1.)
-		piece.position = target.position+Vector2.UP*drop*(0. if layer=="rune" else 23.+94.*float(STAGGER[layer]))
-		piece.scale = Vector2(1.+kick*0.055,1.-kick*0.073)
-		if layer=="rune":
-			piece.rotation = -drop*1.63
-			piece.scale *= 1. + drop*0.9
-		var heat := maxf(0.,1.-absf(t-0.15)*11.)
-		piece.modulate = Color(1.+0.6*heat,1.+0.47*heat,1.+0.13*heat,0.2+smoothstep(0.,0.115,t)*0.8)
 
 
 func is_busy() -> bool:
@@ -103,7 +72,6 @@ func is_busy() -> bool:
 func swap(slot: String, part_id: String) -> void:
 	if is_busy() or _equipped.get(slot, "") == part_id:
 		return
-	_cascade = -1.
 	_place_all()
 	_slot = slot
 	_clock = 0.
@@ -135,10 +103,6 @@ func swap(slot: String, part_id: String) -> void:
 
 
 func finish_swap() -> void:
-	if _cascade>=0.:
-		_cascade = -1.
-		_place_all()
-		return
 	if not is_busy():
 		return
 	_busy = 0
@@ -227,9 +191,6 @@ static func _kick(age: float) -> float:
 
 
 func _process(delta: float) -> void:
-	if _cascade>=0.:
-		_assemble_set(delta)
-		return
 	if is_busy():
 		_motion(delta)
 		return

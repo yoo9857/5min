@@ -24,7 +24,7 @@ var rifts: Array[Dictionary] = []
 var sealed := 0
 var missed := 0
 ## 이번 주 번호 (EndlessPlan.week_of). 시험 · 측정에서 바꾼다
-var week := EndlessPlan.week_of(Time.get_unix_time_from_system())
+var week := EndlessPlan.week_of(ServerClock.now())
 var _battle: Battle
 var _slots: Array[String] = []
 var _pending: Array[Dictionary] = []
@@ -54,12 +54,12 @@ func _init(battle: Battle) -> void:
 
 ## 이번 주의 밤에 나오는 종들, 처음 나오는 차례로
 static func faces() -> Array[String]:
-	return EndlessPlan.faces(EndlessPlan.week_of(Time.get_unix_time_from_system()), EndlessPlan.SLOTS)
+	return EndlessPlan.faces(EndlessPlan.week_of(ServerClock.now()), EndlessPlan.SLOTS)
 
 
 ## 그 가운데 로딩 화면에서 읽는 수
 static func early_faces() -> int:
-	return EndlessPlan.faces(EndlessPlan.week_of(Time.get_unix_time_from_system()), EndlessPlan.SLOTS, EndlessPlan.EARLY_RINGS).size()
+	return EndlessPlan.faces(EndlessPlan.week_of(ServerClock.now()), EndlessPlan.SLOTS, EndlessPlan.EARLY_RINGS).size()
 
 
 ## 스포너가 세운 몸마다 부른다. entry 에 born(틈의 시대)이 있으면 그 빛에 물든다

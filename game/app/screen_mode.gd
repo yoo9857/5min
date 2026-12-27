@@ -124,13 +124,3 @@ static func fit_camera(cam: Camera3D, portrait_fov: float, raid := false) -> flo
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	cam.fov = lens
 	return tan(deg_to_rad(frame) * 0.5) / tan(deg_to_rad(lens) * 0.5)
-
-
-## 카드 격자 열 수 (node = 격자를 담은 스크롤): 세로 화면은 기본 열(base) 그대로, 가로 화면에서 카드가 가로 aspect : 세로 1 쯤이 되도록 열을 늘린다
-## (안 늘리면 카드가 길쭉한 띠가 되어 그림이 눈만 보인다). 칸 사이 8
-static func grid_columns(node: Control, card_height: float, base: int, aspect: float, most: int) -> int:
-	if not landscape(node):
-		return base
-	var width := node.size.x
-	return maxi(base, mini(most, roundi((width + 8.0) / (card_height * aspect + 8.0))))
-

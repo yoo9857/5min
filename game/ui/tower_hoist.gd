@@ -1,6 +1,6 @@
-## 도면 위의 조립 (가로 타워 책의 왼쪽 장, tower_draft). 부품을 고르면 그 이음새가 벌어지고 새 부품이 기중기에 잉크 그림으로 매달린다 (hang).
+## 도면 위의 조립 (타워 책, tower_draft). 부품을 고르면 그 이음새가 벌어지고 새 부품이 기중기에 잉크 그림으로 매달린다 (hang).
 ## 들린 것은 하나로 이어진 사슬이다: 도르래 → 밧줄 → 갈고리 → 무기 → 몸체와 룬. 무기 · 룬의 자리는 몸체에서 잰 값(_apart)이라 몸체가 가면 같이 가고, 흔들림도 한 덩어리로 받는다.
-## 끼우면 밧줄을 따라 내려와 맞물리고, 닿은 순간부터 물감이 차오른다 (swap · show_parts). drafted 가 꺼져 있으면 (세로 화면) 원래 조립 연출 그대로.
+## 끼우면 밧줄을 따라 내려와 맞물리고, 닿은 순간부터 물감이 차오른다 (swap · show_parts).
 extends TowerAssembly
 
 ## 통째로 짓기가 끝났다 (추천 장착 · 조합 장착 · 특별 1/2/3)
@@ -42,14 +42,8 @@ const RECOIL_EASE := 11.0
 
 ## 매달려 있는 (아직 끼우지 않은) 부위
 var hanging: Array[String] = []
-var drafted := false:
-	set(value):
-		finish_swap()
-		drafted = value
-		_calm()
-		for layer: String in TowerArt.LAYERS:
-			(_rects[layer] as TextureRect).material = _paint(layer) if value else null
-		_place_all()
+## 이음새가 벌어지는 높이와 갈고리까지의 배율 (세로 화면의 작은 도면은 좁게)
+var snug := 1.0
 ## 부위가 제자리에서 떨어진 거리. _apart = 바로 아래 것에서 잰 값 (무기 · 룬은 몸체에서), _offset = 그것을 더한 화면의 값
 var _offset := {}
 var _apart := {}
@@ -103,6 +97,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	super()
+	for layer: String in TowerArt.LAYERS:
+		(_rects[layer] as TextureRect).material = _paint(layer)
 	_dust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dust.draw.connect(func() -> void:
 		for burst: Dictionary in _bursts:
@@ -187,7 +183,7 @@ func _footing(base: Vector2) -> Vector2:
 func hang(parts: Dictionary, slots: Array[String]) -> void:
 	if is_busy() or (parts == _equipped and hanging == slots):
 		return
-	if _raising >= 0.0 or _cascade >= 0.0:
+	if _raising >= 0.0:
 		finish_swap()
 	var whole := slots.size() == TowerArt.SLOTS.size()
 	_send_off(parts, whole)
@@ -197,7 +193,7 @@ func hang(parts: Dictionary, slots: Array[String]) -> void:
 	if slots.has("weapon"):
 		_dir = TowerArt.SOUTH
 	_retexture()
-	_apart_goal = _open(slots, GAP)
+	_apart_goal = _open(slots, GAP * snug)
 	var spots := _offset.duplicate()
 	_crew.clear()
 	if whole:
@@ -277,7 +273,7 @@ func _read_ahead() -> void:
 
 ## 책을 펼 때: 탑이 도면의 잉크 그림으로 나타나 아래층부터 채색된다 (음수 = 기다리는 시간)
 func reveal() -> void:
-	if not drafted or is_busy() or not hanging.is_empty():
+	if is_busy() or not hanging.is_empty():
 		return
 	_dye["base"] = -0.25
 	_dye["body"] = -0.60
@@ -288,16 +284,13 @@ func reveal() -> void:
 
 ## 손에 든 부품을 놓은 자리에서 내려오게 한다 (끌어다 놓기)
 func from_hand(slot: String, at: Vector2) -> void:
-	if drafted and hanging.has(slot):
+	if hanging.has(slot):
 		var spots := _offset.duplicate()
 		spots[slot] = (at - (_home[slot] as Rect2).get_center()).clamp(size * -0.7, size * 0.7)
 		_seat(spots)
 
 
-func show_parts(parts: Dictionary, cascade := false) -> void:
-	if not drafted:
-		super(parts, cascade)
-		return
+func show_parts(parts: Dictionary, raise := false) -> void:
 	if not hanging.is_empty() and parts == _equipped and is_visible_in_tree():
 		if not is_busy():
 			_slot = hanging.back()
@@ -311,7 +304,7 @@ func show_parts(parts: Dictionary, cascade := false) -> void:
 	for slot: String in TowerArt.SLOTS:
 		if _equipped.get(slot, "") != parts.get(slot, ""):
 			changed.append(slot)
-	if cascade and not _equipped.is_empty() and is_visible_in_tree() and (whole or not changed.is_empty()):
+	if raise and not _equipped.is_empty() and is_visible_in_tree() and (whole or not changed.is_empty()):
 		if whole or changed.size() >= MANY_PARTS:
 			changed.assign(TowerArt.SLOTS)
 		hanging.clear()
@@ -325,9 +318,6 @@ func show_parts(parts: Dictionary, cascade := false) -> void:
 
 
 func swap(slot: String, part_id: String) -> void:
-	if not drafted:
-		super(slot, part_id)
-		return
 	if _raising >= 0.0:
 		finish_swap()
 	if is_busy() or (_equipped.get(slot, "") == part_id and not hanging.has(slot)):
@@ -380,7 +370,7 @@ func _descend(delta: float) -> void:
 	for i: int in range(1, _beats.size()):
 		var from: Vector2 = _apart_from[_beats[i]]
 		var j := clampf((_lowering - LOWER_SEC - NEXT_SEC * (i - 1)) / NEXT_SEC, 0.0, 1.0)
-		_apart[_beats[i]] = Vector2(from.x * slide, lerpf(clampf(from.y, -GAP, 0.0), from.y, fall) * (1.0 - pow(j, 1.9)))
+		_apart[_beats[i]] = Vector2(from.x * slide, lerpf(clampf(from.y, -GAP * snug, 0.0), from.y, fall) * (1.0 - pow(j, 1.9)))
 	if _crew.has("base"):
 		var j := clampf((_lowering - _rune_at()) / NEXT_SEC, 0.0, 1.0)
 		_apart["rune"] = (_apart_from["rune"] as Vector2) * (1.0 - j * j)
@@ -411,9 +401,6 @@ func _strike(joint: String) -> void:
 
 
 func finish_swap() -> void:
-	if not drafted or _cascade >= 0.0:
-		super()
-		return
 	var whole := _raising >= 0.0
 	if not is_busy() and not whole:
 		return
@@ -433,16 +420,6 @@ func finish_swap() -> void:
 
 
 func _process(delta: float) -> void:
-	if not drafted:
-		super(delta)
-		return
-	if _cascade >= 0.0:
-		for layer: String in ["base", "body", "weapon"]:
-			var land := 0.15 + float(STAGGER[layer])
-			if _cascade < land and _cascade + delta >= land:
-				Sfx.play("part_join")
-		_assemble_set(delta)
-		return
 	if _equipped.is_empty():
 		return
 	_read_ahead()
@@ -519,7 +496,7 @@ func _measure() -> void:
 
 func _place_all() -> void:
 	super()
-	if drafted and not _equipped.is_empty():
+	if not _equipped.is_empty():
 		_measure()
 		_pose()
 
@@ -593,7 +570,7 @@ func _reel(delta: float) -> void:
 
 ## 부품이 다 맞물려 물감이 차오르기 시작했나 (조합의 연출이 이어받는 때)
 func fitted() -> bool:
-	return drafted and not _equipped.is_empty() and not is_busy() and hanging.is_empty() and TowerArt.SLOTS.all(func(slot: String) -> bool: return float(_dye[slot]) >= 0.4)
+	return not _equipped.is_empty() and not is_busy() and hanging.is_empty() and TowerArt.SLOTS.all(func(slot: String) -> bool: return float(_dye[slot]) >= 0.4)
 
 
 ## 조합을 이룬 두 부품을 타고 오르는 물빛 (0 · 1 = 없음)
@@ -610,7 +587,7 @@ func thump() -> void:
 
 ## 조립이 끝나 물감까지 다 찼나 (시험 전투을 해도 되나)
 func settled() -> bool:
-	if not drafted or _equipped.is_empty() or is_busy() or _cascade >= 0.0 or not hanging.is_empty():
+	if _equipped.is_empty() or is_busy() or not hanging.is_empty():
 		return false
 	return TowerArt.SLOTS.all(func(slot: String) -> bool: return float(_dye[slot]) >= 1.0)
 
@@ -630,10 +607,8 @@ func muzzle(tip: Vector2) -> Vector2:
 
 
 func _fit_scale() -> float:
-	if not drafted:
-		return super()
 	super()
-	var tall := size.y - BOTTOM_MARGIN - GAP * 2.0 - REACH
+	var tall := size.y - BOTTOM_MARGIN - (GAP * 2.0 + REACH) * snug
 	return maxf(0.05, minf(tall / maxf(1.0, _max_height), size.x / 470.0))
 
 
@@ -655,7 +630,7 @@ func part(slot: String) -> String:
 ## 갈고리가 있을 자리: 들린 것이 있으면 그 꼭대기 위, 없으면 도르래 가까이
 func _hook_goal() -> Vector2:
 	var top := (_home["weapon"] as Rect2).position.y + (_offset["weapon"] as Vector2).y
-	return Vector2(size.x * 0.5, maxf(4.0, top - REACH) if _held() else minf(6.0, top - REACH - 26.0))
+	return Vector2(size.x * 0.5, maxf(4.0, top - REACH * snug) if _held() else minf(6.0, top - REACH * snug - 26.0))
 
 
 func hook() -> Vector2:
@@ -742,7 +717,7 @@ func joints() -> Array[PackedVector2Array]:
 
 ## 이음새가 움직이는 중인가 (지시선을 다시 그릴 때)
 func stirring() -> bool:
-	if _lowering >= 0.0 or _cascade >= 0.0 or _slack > 0.0 or not hanging.is_empty():
+	if _lowering >= 0.0 or _slack > 0.0 or not hanging.is_empty():
 		return true
 	for slot: String in TowerArt.SLOTS:
 		if (_apart[slot] as Vector2).distance_squared_to(_apart_goal[slot]) > 0.02:

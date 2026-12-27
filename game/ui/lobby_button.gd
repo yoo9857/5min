@@ -25,7 +25,7 @@ const PALETTE := {
 	Face.BLESS: [Color("54469f"), Color("1c1450")],
 }
 
-## 책 위(가로 도감)의 글자색. 붉은 물감은 하나뿐 — 고르는 단추
+## 책 위의 글자색. 붉은 물감은 하나뿐 — 고르는 단추
 const PRINT := {
 	Face.ENHANCE: Color("fff3d6"), Face.DEPLOY: Color("fff3d6"), Face.SUMMON: Color("fff3d6"), Face.BLESS: Color("fff0c4"),
 	Face.ACTIVE: Color("4a2c17"), Face.LOCKED: Color("8b6238"),
@@ -146,8 +146,7 @@ func _layout() -> void:
 	_symbol.visible = side > 0
 	var room := size.x - (92 if paper and side > 0 else 66 if paper else 44) - side - gap
 	var font := _caption.get_theme_font("font")
-	while px > 14 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-		px -= 1
+	px = FitText.size(font, text, px, 14, room)
 	var width := ceili(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 2
 	var left := roundf((size.x - side - gap - width) * 0.5)
 	_symbol.position = Vector2(left, roundf((size.y - side) * 0.5) - 1)

@@ -13,8 +13,6 @@ const MASTER_BUS := &"Master"
 var _left := FRAMES
 var _undo: Array[Callable] = []
 var _viewport: SubViewport
-var _bus := -1
-var _bus_was_muted := false
 
 
 func _ready() -> void:
@@ -27,9 +25,7 @@ func _ready() -> void:
 	cam.position = AT + Vector3(0.0, 6.0, 7.0)
 	cam.look_at(AT + Vector3(0.0, 0.8, 0.0))
 	cam.current = true
-	_bus = AudioServer.get_bus_index(MASTER_BUS)
-	_bus_was_muted = AudioServer.is_bus_mute(_bus)
-	AudioServer.set_bus_mute(_bus, true)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index(MASTER_BUS), true)
 
 
 ## 맵 전체를 위에서 덮는 두 번째 작은 화면 (직교 카메라, 전투 카메라와 같은 방향): 카메라가 처음 가는 구역의 바닥 사본 · 물 · 소품 ·
@@ -78,8 +74,12 @@ func _process(_delta: float) -> void:
 	for undo: Callable in _undo:
 		undo.call()
 	_undo.clear()
-	AudioServer.set_bus_mute(_bus, _bus_was_muted)
 	queue_free()
+
+
+## 소리는 처음 값이 아니라 지금 설정대로 되돌린다: 리허설 사이에 창을 떠났다 돌아왔거나, 다 끝나기 전에 전투를 떠나도 조용한 채로 남지 않는다
+func _exit_tree() -> void:
+	SoundMix.apply()
 
 
 ## 처음 쓰는 효과의 셰이더 준비를 전투 시작으로 (RehearsalStage): 덱 타워 발사 · 몬스터 그림 두 상태 · 치명타 · 처치 · 기술 · 용사 탄.

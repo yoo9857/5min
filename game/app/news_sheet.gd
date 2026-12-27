@@ -148,7 +148,7 @@ func _fill() -> void:
 			OS.shell_open(GateSheet.update_url()))
 		card.add_child(update_button)
 	for notice: Dictionary in feed.news["notices"]:
-		var at := Time.get_datetime_dict_from_unix_time(HttpBackend.unix_of(str(notice.get("at", ""))) + bias * 60)
+		var at := Time.get_datetime_dict_from_unix_time(ServerReply.unix_of(str(notice.get("at", ""))) + bias * 60)
 		_card(Opt.Mark.TOOLS if str(notice.get("kind", "")) == "update" else Opt.Mark.STONE, MailSheet.render(notice.get("title")), MailSheet.render(notice.get("body")), "%d/%d" % [at["month"], at["day"]])
 	if list.get_child_count() == 0:
 		var none := Opt.ink(T.t("news.empty"), 25)

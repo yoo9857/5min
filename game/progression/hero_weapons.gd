@@ -1,13 +1,10 @@
 ## 용사 무기: weapons.csv 의 mods 를 용사 능력치(Player.stats)에 적용한다. 노드를 모르는 계산은 순수 함수라 테스트에서 그대로 검증.
-## 전투 용사의 최종 능력치는 HeroLoadout 이 combine 으로 한 번에 정하고, 로비 [무기] 탭은 preview 로 바뀌는 값을 보여 준다.
+## 전투 용사의 최종 능력치도 로비 책이 보여 주는 값도 HeroLoadout 이 combine 으로 한 번에 정한다.
 class_name HeroWeapons
 extends RefCounted
 
 const STATS: Array[String] = ["max_hp", "move_speed", "damage", "attack_interval", "attack_range", "projectile_speed", "projectile_count", "pierce",
 	"crit_chance", "guard", "skill_rate"]
-## [능력치, 보여 줄 이름, 소수 자리, 큰 값이 좋은가]
-const SHOWN := [["damage", "공격력", 0, true], ["attack_interval", "공격 간격", 2, false], ["attack_range", "사거리", 1, true],
-	["projectile_count", "투사체", 0, true], ["pierce", "관통", 0, true], ["max_hp", "체력", 0, true], ["move_speed", "이동", 1, true]]
 
 
 static func mods(weapon: Dictionary) -> Array[Dictionary]:
@@ -51,15 +48,4 @@ static func combine(base: Dictionary, all: Array[Dictionary]) -> Dictionary:
 	out["crit_chance"] = clampf(float(out["crit_chance"]), 0.0, 0.75)
 	out["guard"] = clampf(float(out["guard"]), 0.0, 0.6)
 	out["skill_rate"] = clampf(float(out["skill_rate"]), 0.5, 3.0)
-	return out
-
-
-## 무기를 끼우면 바뀌는 값 { stat: [전, 후] } (바뀌는 것만, 그 용사의 기본 능력치 기준)
-static func preview(class_def: Dictionary, weapon: Dictionary) -> Dictionary:
-	var before := base_stats(class_def)
-	var after := combine(before, mods(weapon))
-	var out := {}
-	for k: String in before:
-		if not is_equal_approx(float(before[k]), float(after[k])):
-			out[k] = [before[k], after[k]]
 	return out

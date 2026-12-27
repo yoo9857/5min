@@ -1,194 +1,124 @@
-## 캐릭터 탭의 배치 (공용 틀 = collection_layout).
-## 가로 = 펼친 책 (공용 배치 = collection_spread). 여기에는 용사에게만 있는 것: 소개 글, [원화 보기], 장착 무기, 얼굴 카드.
+## 캐릭터 탭의 배치 (공용 틀 = collection_layout, 자리 = collection_spread · collection_leaf).
+## 여기에는 용사에게만 있는 것: 소개 글, [원화 보기], 장착 무기, 얼굴 카드.
 extends RefCounted
 
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const Spread := preload("res://game/app/pages/collection_spread.gd")
+const AuraButton := preload("res://game/app/pages/aura_button.gd")
 const CARD_GAP := Shelf.CARD_GAP
 const CARD_MIN := 78.0
 ## 카드의 가장 낮은 높이 (두 줄 · 모두 펼쳤을 때). 이보다 낮아져야 다 들어간다면 크기를 지키고 민다
 const CARD_LOW := 100.0
 const CARD_LOW_ALL := 86.0
 const CARD_USUAL := Vector2(94.0, 118.0)
-const AuraButton := preload("res://game/app/pages/aura_button.gd")
-## 이름 줄의 오른쪽 끝: [원화 보기]
+## [원화 보기]의 폭
 const ZOOM := 146.0
-const BIO_TALL := Rect2(0, 1, 1, 0)
+## 소개 한 줄의 높이 (세로는 두세 줄로 접는다)
+const TALE_LINE := 23.0
 
 
-static func arrange(page: CharacterPage, on: bool) -> void:
-	page._picture.sharpen(on)
-	if page.shelf.speck == null:
-		page.shelf.speck = Shelf.Album.ink_plate(3.5, 4.5)
-		page.shelf.speck.set_shader_parameter("spread", 90.0)
-	if page.shelf.album == null:
-		_bind(page)
-	page.shelf.arrange(on)
-	page._picture.material = page.shelf.paint if on else null
-	page.shelf.hang(page._crest, page._grade, page._art_button, Rect2(17, 0, 84, 94), Vector3(6, 44, 72), on)
-	for veil: Control in page._veils:
-		veil.visible = not on
-	page._enhance_fx.settle(34.0 if on else 131.0, on)
-	_bio(page, on)
-	AuraButton.mount(page, on)
-	_gear(page, on)
-	_rival(page, on)
-	seat(page)
-	if page._viewing != "":
-		page._present()
-
-
-static func _bind(page: CharacterPage) -> void:
+static func bind(page: CharacterPage) -> void:
 	var shelf := page.shelf
-	shelf.bind_album(shelf.panels)
 	shelf.cards = page.class_buttons
 	shelf.scroll = page._scroll
 	shelf.grid = page._grid
-	shelf.count = page._list_title
 	shelf.refresh = page._refresh_roster
 	shelf.seek = page._show_card
 	shelf.reopen = _open_book.bind(page)
+	shelf.bind()
+	AuraButton.mount(page)
+	page._picture.material = shelf.paint
+	page._grid.draw.connect(_vacant.bind(page))
+	page._grid.sort_children.connect(page._grid.queue_redraw)
+	for card: Button in page.class_buttons.values():
+		(card.get_meta("art") as Control).material = shelf.speck
+	Spread.dye(page._grade, page._level)
+	_zoom(page)
+	for label: Label in [page._detail_bio, page._gear_name, page._return_name]:
+		Shelf.ink(label)
+	Spread.chip(page._return)
+	ShopSkin.pin(page._return_mask, 4, 4, 43, 43, Rect2())
+	page._return_mask.scale = Vector2.ONE * 0.69
+	ShopSkin.pin(page._return_name, 35, 0, -8, 0)
+	ShopSkin.pin(page._gear_icon, 0, 3, 28, 31, Rect2())
+	ShopSkin.pin(page._gear_name, 32, 0, 0, 0)
 
 
-## 이름 줄. 세로 = 이름과 끝의 강화 단계
-static func seat(page: CharacterPage) -> void:
-	var level := page._level
-	if page.wide:
-		Spread.headline(page.shelf, page._crest, page._grade, level, page._detail_bio, ZOOM + 14.0)
-		return
-	level.texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	level.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	level.add_theme_font_size_override("font_size", 26)
-	level.add_theme_color_override("font_color", UiTheme.PAPER_ACCENT)
-	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ShopSkin.pin(level, -54, 0, -2, 36, Rect2(1, 0, 0, 0))
-	page.shelf.seat(page._grade, level)
-
-
-static func _bio(page: CharacterPage, on: bool) -> void:
-	var bio := page._detail_bio
-	bio.reparent((page._info as Control) if on else (page._art_button as Control), false)
-	bio.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on else HORIZONTAL_ALIGNMENT_CENTER
-	Shelf.ink(bio, on, ShopSkin.IVORY, 2)
-	if page.zoom == null:
-		page.zoom = Button.new()
-		page.zoom.text = T.t("collection.gallery")
-		page.zoom.focus_mode = Control.FOCUS_NONE
-		page.zoom.add_theme_font_size_override("font_size", 17)
-		page.zoom.pressed.connect(page.open_art)
-		ClickFx.sounds(page.zoom, "")
-		page.zoom.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_dye(page.zoom)
-		page.zoom.icon = Shelf.Album.gilt("gallery")
-		page.zoom.add_theme_constant_override("icon_max_width", 28)
-		page.zoom.add_theme_constant_override("h_separation", 5)
-		page._info.add_child(page.zoom)
-		ShopSkin.pin(page.zoom, -ZOOM, 2, 0, 42, Rect2(1, 0, 0, 0))
-	page.zoom.visible = on
-	if not on:
-		bio.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		ShopSkin.pin(bio, 12, -113, -22, -53, BIO_TALL)
+## 화면을 돌렸다: 부품은 그대로, 자리는 바로 뒤의 fit 이 잡는다
+static func turn(page: CharacterPage) -> void:
+	page.shelf.fold()
 	if page._viewing != "":
 		tell(page, page._viewing)
 
 
-## 소개 글: 세로의 그림 위에서는 문장마다 줄을 바꾸고, 책에서는 한 줄로 잇는다
-static func tell(page: CharacterPage, id: String) -> void:
-	Spread.expand(page.shelf, false)
-	AuraButton.tell(page.shelf)
-	page._detail_bio.text = _story(id, page.wide)
-	page._detail_bio.visible = page._detail_bio.text != ""
-	page._fit_copy()
-
-
-static func _story(id: String, one_line: bool) -> String:
-	var hero := T.data("class", id, "hero", "")
-	var bio := T.data("class", id, "bio", "")
-	if not one_line and TranslationServer.get_locale().begins_with("ko"):
-		bio = bio.replace(". ", ".\n")
-	return hero + (" · " if hero != "" and bio != "" else "") + bio
-
-
-## 가장 긴 소개가 한 줄에 들어가면 한 줄, 아니면 두 줄 (용사를 바꿔도 아래 줄이 움직이지 않게 모두 같은 높이)
-static func _bio_height(page: CharacterPage, width: float) -> float:
-	var font := page._detail_bio.get_theme_font("font")
-	var lead := Spread.SEAL + Spread.SEAL_GAP + 18.0 + Spread._width(page._grade, TowerPage.rarity_name("legend"))
-	for id: String in page.source:
-		if font.get_string_size(_story(id, true), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > width - lead:
-			return Spread.BIO_LINE * 1.75
-	return Spread.BIO_LINE
-
-
-## 책 위의 작은 단추: 고른 탭과 같은 남색 물감
-static func _dye(b: Button) -> void:
+static func _zoom(page: CharacterPage) -> void:
+	var zoom := page.zoom
+	zoom.text = T.t("collection.gallery")
+	zoom.focus_mode = Control.FOCUS_NONE
+	zoom.custom_minimum_size.x = ZOOM
+	zoom.add_theme_font_size_override("font_size", 17)
+	zoom.add_theme_constant_override("outline_size", 0)
+	zoom.pressed.connect(page.open_art)
+	ClickFx.sounds(zoom, "")
+	zoom.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for state: String in ["normal", "hover", "pressed"]:
 		var box := Shelf.Album.plate_box(Shelf.Album.TAB, Vector2.ZERO, Color.WHITE if state == "normal" else Color(1.15, 1.15, 1.15) if state == "hover" else Color(0.8, 0.8, 0.8))
 		box.content_margin_left = 17
 		box.content_margin_right = 14
-		b.add_theme_stylebox_override(state, box)
-	b.add_theme_constant_override("outline_size", 0)
+		zoom.add_theme_stylebox_override(state, box)
+	zoom.icon = Shelf.Album.gilt("gallery")
+	zoom.add_theme_constant_override("icon_max_width", 28)
+	zoom.add_theme_constant_override("h_separation", 5)
+	page._info.add_child(zoom)
 
 
-static func _gear(page: CharacterPage, on: bool) -> void:
-	page._portrait_bar.reparent((page._info as Control) if on else (page._art_button as Control), false)
-	Shelf.ink(page._gear_name, on, ShopSkin.GOLD, 2)
-	if on:
-		ShopSkin.pin(page._gear_icon, 0, 3, 28, 31, Rect2())
-		ShopSkin.pin(page._gear_name, 32, 0, 0, 0)
-	else:
-		ShopSkin.pin(page._portrait_bar, 14, -51, -116, -7, BIO_TALL)
-		ShopSkin.pin(page._gear_icon, 0, 3, 38, 41, Rect2())
-		ShopSkin.pin(page._gear_name, 40, 0, 0, 0)
+static func seat(page: CharacterPage) -> void:
+	Spread.headline(page.shelf, page.wide, page._crest, page._grade, page._level, page._detail_bio, page.zoom)
 
 
-static func pill(state: String) -> StyleBox:
-	return UiTheme.box(Color("10162bef") if state == "normal" else Color("26375a"), ShopSkin.GOLD, 1, 0, 22)
+static func tell(page: CharacterPage, id: String) -> void:
+	Spread.expand(page.shelf, false)
+	AuraButton.tell(page.shelf)
+	page._detail_bio.text = _story(id) if page.wide else _story(id).replace(". ", ".\n").replace("。", "。\n").strip_edges()
+	page._detail_bio.visible = page._detail_bio.text != ""
+	page._fit_copy()
 
 
-## 비교 상대(출전 중인 용사)로 돌아가는 단추: 가로에서는 "검사 +2 대비" 글이 곧 단추다
-static func _rival(page: CharacterPage, on: bool) -> void:
-	page._return.reparent((page._info as Control) if on else page.shelf.holder, false)
-	page._return_note.visible = not on
-	page._return_mask.scale = Vector2.ONE * (0.69 if on else 1.0)
-	Shelf.ink(page._return_name, on, ShopSkin.IVORY, 2)
-	Spread.chip(page.shelf, page._return, on, pill)
-	if on:
-		ShopSkin.pin(page._return_mask, 4, 4, 43, 43, Rect2())
-		ShopSkin.pin(page._return_name, 35, 0, -8, 0)
-	else:
-		ShopSkin.pin(page._return, -201, 9, -27, 62, Rect2(1, 0, 0, 0))
-		ShopSkin.pin(page._return_mask, 7, 7, 46, 46, Rect2())
-		ShopSkin.pin(page._return_name, 46, 23, -10, 47, Rect2(0, 0, 1, 0))
+static func _story(id: String) -> String:
+	var hero := T.data("class", id, "hero", "")
+	var bio := T.data("class", id, "bio", "")
+	return hero + (" · " if hero != "" and bio != "" else "") + bio
+
+
+## 가장 긴 소개가 들어가는 높이 (용사를 바꿔도 아래 줄이 움직이지 않게 모두 같은 높이). 가로 = 한 줄이나 두 줄, 세로 = 두 줄이나 세 줄
+static func _bio_height(width: float, page: CharacterPage) -> float:
+	var font := page._detail_bio.get_theme_font("font")
+	var longest := 0.0
+	for id: String in page.source:
+		longest = maxf(longest, font.get_string_size(_story(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	if not page.wide:
+		return TALE_LINE * (2.0 if longest < width * 1.8 else 3.0)
+	var lead := Spread.SEAL + Spread.SEAL_GAP + 18.0 + font.get_string_size(Rarity.title("legend"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	return Spread.BIO_LINE * (1.75 if longest > width - lead else 1.0)
 
 
 static func fit(page: CharacterPage) -> void:
-	AuraButton.mount(page, page.wide)
-	if not page.wide:
-		page.shelf.fit_tall()
-		return
 	_open_book(page)
 	seat(page)
 
 
 static func _open_book(page: CharacterPage) -> void:
-	var span := Spread.leaves(page.shelf)
-	Spread.lines(page.shelf, span, _bio_height(page, span.y), page._return, page._portrait_bar)
+	Spread.lay(page.shelf, page.wide, _bio_height.bind(page), page._return, page._portrait_bar)
 
 
-## 용사가 바뀔 때: 책 = 물감이 번지며 새 원화가 드러난다, 세로 = 짧게 밝아지며 자리를 잡는다
+## 용사가 바뀔 때: 물감이 번지며 새 원화가 드러난다
 static func reveal(page: CharacterPage) -> void:
 	if page.shelf.swap != null:
 		page.shelf.swap.kill()
-	page.shelf.swap = page.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).set_parallel()
-	page.shelf.swap.tween_property(page._info, "modulate:a", 1.0, 0.16).from(0.55 if page.wide else 1.0)
-	if page.wide:
-		page._picture.melt()
-		Sfx.play("ink_bloom")
-		return
-	page._picture.pivot_offset = page._picture.size * Vector2(0.5, 0.28)
-	page.shelf.swap.tween_property(page._picture, "modulate:a", 1.0, 0.16).from(0.7)
-	page.shelf.swap.tween_property(page._picture, "scale", Vector2.ONE, 0.22).from(Vector2.ONE * 1.045)
+	page.shelf.swap = page.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	page.shelf.swap.tween_property(page._info, "modulate:a", 1.0, 0.16).from(0.55)
+	page._picture.melt()
+	Sfx.play("ink_bloom")
 
 
 static func grid(room: Vector2, count: int, low := CARD_LOW) -> Dictionary:
@@ -197,32 +127,20 @@ static func grid(room: Vector2, count: int, low := CARD_LOW) -> Dictionary:
 
 static func fit_roster(page: CharacterPage) -> void:
 	var room := page._scroll.size
-	var count := page.class_buttons.size()
-	var columns := CharacterPage.GRID_COLUMNS
-	var height := 0.0
-	if page.wide:
-		var look := grid(room, count, CARD_LOW_ALL if page.shelf.expanded else CARD_LOW)
-		if page.shelf.more != null:
-			page.shelf.more.visible = page.shelf.expanded or not bool(look["all"])
-		columns = int(look["columns"])
-		height = float(look["height"])
-	else:
-		var rows := clampi(floori((room.y + 8) / 102.0), 2, 4)
-		height = clampf(floorf((room.y + 8) / rows) - 8, 88, 154)
-		var need := ceili(float(count) / columns)
-		if need < rows:
-			height = minf(floorf((room.y + 8) / need) - 8, height * 1.6)
+	var look := grid(room, page.class_buttons.size(), CARD_LOW_ALL if page.shelf.expanded else CARD_LOW)
+	if page.shelf.more != null:
+		page.shelf.more.visible = page.shelf.expanded or not bool(look["all"])
+	var columns := int(look["columns"])
+	var height := float(look["height"])
 	page._grid.columns = columns
-	if page.wide:
-		var each := (room.x - (0.0 if page._grid.get_combined_minimum_size().y <= room.y else Shelf.Album.BAR) - CARD_GAP * (columns - 1)) / columns
-		page.shelf.speck.set_shader_parameter("extent", Vector2(each - Shelf.Album.PAD * 2.0, height - Shelf.Album.PAD - Shelf.Album.CAPTION))
-	if not page._grid.draw.is_connected(_vacant.bind(page)):
-		page._grid.draw.connect(_vacant.bind(page))
+	var each := (room.x - (0.0 if page._grid.get_combined_minimum_size().y <= room.y else Shelf.Album.BAR) - CARD_GAP * (columns - 1)) / columns
+	page.shelf.speck.set_shader_parameter("extent", Vector2(each - Shelf.Album.PAD * 2.0, height - Shelf.Album.PAD - Shelf.Album.CAPTION))
 	page._grid.queue_redraw()
 	for id: String in page.class_buttons:
-		var card: Button = page.class_buttons[id]
-		card.custom_minimum_size.y = height
-		(card.get_meta("art") as Shelf.Artwork).pasted = page.wide
+		(page.class_buttons[id] as Button).custom_minimum_size.y = height
+		var label: Label = page._card_names[id]
+		label.offset_left = -3.0 if page.wide else 0.0
+		label.offset_right = -label.offset_left
 		page._mark_focus(id)
 
 
@@ -235,66 +153,45 @@ static func _vacant(page: CharacterPage) -> void:
 			count += 1
 			if last == null or card.get_index() > last.get_index():
 				last = card
-	if not page.wide or last == null or count <= page._grid.columns:
+	if last == null or count <= page._grid.columns:
 		return
 	var left := (page._grid.columns - count % page._grid.columns) % page._grid.columns
 	for i: int in left:
-		Shelf.Album.vacant(page._grid, Rect2(last.position + Vector2((last.size.x + page._grid.get_theme_constant("h_separation")) * (i + 1), 0), last.size))
+		Shelf.Album.vacant(page._grid, Rect2(last.position + Vector2((last.size.x + page._grid.get_theme_constant("h_separation")) * (i + 1), 0), last.size - Vector2(0, Shelf.Album.CAPTION - Shelf.Album.PAD)))
 
 
-## 도감 칸의 등급 봉인 (책 위에서만) 과, 고른 칸의 금박
+## 도감 칸에 찍는 것: 등급 봉인, 고른 칸의 금박, 출전 표(붉은 물감)와 강화 단계(남색 물감)
 static func stamp(page: CharacterPage, card: Button, id: String) -> void:
 	var mark := Shelf.Crest.new()
-	card.set_meta("seal", mark)
-	mark.look = Shelf.Crest.Look.SEAL
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.display(Enhance.rarity("character", id))
-	mark.hide()
 	ShopSkin.place(card, mark, -34, -Shelf.Album.CAPTION - 30, -8, -Shelf.Album.CAPTION - 4, Rect2(1, 1, 0, 0))
-	card.resized.connect(func() -> void:
-		if page.wide and page.class_buttons.has(id):
-			_badges(page, id))
+	card.resized.connect(_badge.bind(page, id))
 	card.draw.connect(func() -> void:
-		if page.wide and id == page._viewing:
+		if id == page._viewing:
 			Shelf.Album.gild(card, Rect2(1, 1, card.size.x - 2, card.size.y - Shelf.Album.CAPTION + 1)))
+	for label: Label in [page._tags[id], page._ranks[id]]:
+		label.add_theme_font_size_override("font_size", 15)
+		label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		label.add_theme_stylebox_override("normal", Shelf.Album.label_box(Shelf.Album.LABEL if label == page._tags[id] else Shelf.Album.TAG, 9, 9))
 
 
-## 도감 칸 이름: 책 위에서는 사진 아래에 잉크로, 세로 화면에서는 그림 위에 밝게
+## 도감 칸 이름: 사진 아래에 잉크로
 static func caption(page: CharacterPage, id: String, owned: bool) -> void:
-	var label: Label = page._card_names[id]
-	var chosen := id == page._viewing
-	var tone := Color("432109") if chosen else ShopSkin.IVORY if owned else Color("cbd4e9")
-	if page.wide:
-		tone = Color("9a2020") if chosen else Shelf.Album.INK if owned else Shelf.Album.FAINT
-		(page.class_buttons[id] as Button).queue_redraw()
-	label.add_theme_color_override("font_color", tone)
-	label.add_theme_constant_override("outline_size", 0 if chosen or page.wide else 4)
-	ShopSkin.pin(label, -3 if page.wide else 6, -29 if page.wide else -34, 3 if page.wide else -6, -1 if page.wide else -5, Rect2(0, 1, 1, 0))
-	_badges(page, id)
+	var tone := Color("9a2020") if id == page._viewing else Shelf.Album.INK if owned else Shelf.Album.FAINT
+	(page._card_names[id] as Label).add_theme_color_override("font_color", tone)
+	(page.class_buttons[id] as Button).queue_redraw()
+	_badge(page, id)
 
 
-## 출전 · 강화 단계: 책 위에서는 삽화 안에, 붉은 물감과 남색 물감으로
-static func _badges(page: CharacterPage, id: String) -> void:
-	var on := page.wide
+## 좁은 칸에서도 출전 표가 사진 밖으로 나가지 않고, 세로에서 둘이 나란히 못 서면 강화 단계가 아랫줄로 내려간다
+static func _badge(page: CharacterPage, id: String) -> void:
+	if not page.class_buttons.has(id):
+		return
 	var tag: Label = page._tags[id]
-	var rank: Label = page._ranks[id]
-	tag.position = Vector2(12, 11) if on else Vector2(7, 7)
-	ShopSkin.pin(rank, -54 if on else -72, 11 if on else 7, -13 if on else -34, 32 if on else 31, Rect2(1, 0, 0, 0))
-	for label: Label in [tag, rank]:
-		label.add_theme_font_size_override("font_size", 15 if on else 17 if label == tag else 18)
-		label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if on else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	var flag: StyleBox = Shelf.Album.label_box(Shelf.Album.LABEL, 9, 9)
-	var brass: StyleBox = Shelf.Album.label_box(Shelf.Album.TAG, 9, 9)
-	if not on:
-		flag = UiTheme.box(Color("a12831"), ShopSkin.GOLD, 1, 3, 5)
-		brass = UiTheme.box(Color("142141"), Color("dda54d"), 1, 3, 5)
-	tag.add_theme_stylebox_override("normal", flag)
-	rank.add_theme_stylebox_override("normal", brass)
 	tag.reset_size()
-	if on:
-		tag.position.x = clampf((page.class_buttons[id] as Button).size.x - Shelf.Album.PAD - tag.size.x, 1.0, 12.0)
-	var art: Control = page.class_buttons[id].get_meta("art")
-	var pad := Shelf.Album.PAD if on else 0.0
-	ShopSkin.pin(art, pad, pad, -pad, -Shelf.Album.CAPTION if on else 0.0)
-	art.material = page.shelf.speck if on else null
-	(page.class_buttons[id].get_meta("seal") as Control).visible = on
+	var wide := (page.class_buttons[id] as Button).size.x
+	tag.position = Vector2(clampf(wide - Shelf.Album.PAD - tag.size.x, 1.0, 12.0), 11)
+	var rank: Label = page._ranks[id]
+	var low := 23.0 if not page.wide and tag.visible and tag.position.x + tag.size.x > wide - 56.0 else 0.0
+	rank.offset_top = 11.0 + low
+	rank.offset_bottom = 32.0 + low

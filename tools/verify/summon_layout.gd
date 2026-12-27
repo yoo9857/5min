@@ -114,8 +114,8 @@ func _scenario(lang: String) -> void:
 		Profile.record_gacha(id, 8, Gacha.today())
 		page._refresh()
 		await _frames(3)
-		_expect(page._one_face.cost_text == ShopPage.grouped(Gacha.cost(id, 1)), "single " + id)
-		_expect(page._ten_face.cost_text == ShopPage.grouped(Gacha.cost(id, Gacha.ten_count())), "ten " + id)
+		_expect(page._one_face.cost_text == T.number(Gacha.cost(id, 1)), "single " + id)
+		_expect(page._ten_face.cost_text == T.number(Gacha.cost(id, Gacha.ten_count())), "ten " + id)
 		await _capture(id + "_paid")
 		if id == "weapon":
 			await _held(page.one_button, "one_down")

@@ -239,7 +239,7 @@ func _draw() -> void:
 	_draw_chain()
 	if _priced:
 		_draw_cost(0, SCALE, str(_scales), Profile.currency("scales") < _scales)
-		_draw_cost(1, COIN, ShopPage.grouped(_coins), Profile.currency("coins") < _coins)
+		_draw_cost(1, COIN, T.number(_coins), Profile.currency("coins") < _coins)
 
 
 ## 세로 화면: 세 칸에는 설명이 들어가지 않아 보고 있는 단계의 것만 아래 한 줄로

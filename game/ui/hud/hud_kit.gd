@@ -37,22 +37,11 @@ static func plain(text: String, size: int, tone: Color) -> Label:
 	return l
 
 
-## 12480 → "12,480"
-static func comma(n: int) -> String:
-	var digits := str(absi(n))
-	var out := ""
-	for i: int in digits.length():
-		if i > 0 and (digits.length() - i) % 3 == 0:
-			out += ","
-		out += digits[i]
-	return "-" + out if n < 0 else out
-
-
 ## 골드를 명판 폭 안에 들어가는 글자로 (버림): 10만 미만은 쉼표로 다. 그 위는 그 언어의 큰 단위로 — 만 · 억 (99.9만 · 1234만 · 1.2억), 영어는 K · M (999K · 12.3M)
 static func gold(amount: int) -> String:
 	var n := maxi(0, amount)
 	if n < GOLD_PLAIN_BELOW:
-		return comma(n)
+		return T.number(n)
 	var small := MAN
 	var large := EOK
 	if TranslationServer.get_locale().begins_with("en"):

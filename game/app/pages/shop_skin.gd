@@ -140,7 +140,7 @@ static func amounts(purse: Dictionary) -> HBoxContainer:
 		var token := IconView.create(coin, 28, Color.WHITE, false)
 		token.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(token)
-		var label := text(ShopPage.grouped(amount), 23, IVORY)
+		var label := text(T.number(amount), 23, IVORY)
 		label.clip_text = false
 		line.add_child(label)
 	return line

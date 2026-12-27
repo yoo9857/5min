@@ -552,6 +552,10 @@ func test_clear_gift_review() -> void:
 	Profile.save_now()
 
 
+func test_network() -> void:
+	preload("res://tests/net_checks.gd").new().run(check)
+
+
 func test_coupons() -> void:
 	await preload("res://tests/coupon_checks.gd").new().run(check, self)
 

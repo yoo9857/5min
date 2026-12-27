@@ -29,7 +29,7 @@ func _init() -> void:
 	mix.shader = preload("res://game/ui/light_mix.gdshader")
 	_glory.material = mix
 	_orb.shader = Rung.FIRE
-	_orb.set_shader_parameter("orb_fire", Rung.FLAME)
+	_orb.set_shader_parameter("orb_fire", load(Rung.FLAME))
 	_bead.material = _orb
 	_gold.shader = GOLD
 	_letters.material = _gold

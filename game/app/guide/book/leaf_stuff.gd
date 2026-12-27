@@ -78,7 +78,7 @@ func _token(id: String) -> Button:
 		var side := tex.get_size() * 58.0 / maxf(tex.get_width(), tex.get_height())
 		b.draw_texture_rect(tex, Rect2(Vector2(box.get_center().x, box.position.y + 40.0) - side * 0.5, side), false)
 		Kit.Print.say(b, b.accessibility_name, Rect2(6, 75, b.size.x - 12, 26), 19, Kit.RED if id == item else Kit.INK)
-		Kit.Print.say(b, T.t("guidebook.have", [Kit.grouped(held(id))]), Rect2(6, 102, b.size.x - 12, 22), 15, Kit.FAINT))
+		Kit.Print.say(b, T.t("guidebook.have", [T.number(held(id))]), Rect2(6, 102, b.size.x - 12, 22), 15, Kit.FAINT))
 	b.pressed.connect(func() -> void:
 		item = id
 		rebuild())
@@ -148,11 +148,11 @@ static func _note(road: String) -> String:
 			var gift: Dictionary = GameDB.bal("boss.clear_reward", {})
 			args = [int(gift.get("claws", 0)), int(gift.get("scales", 0)), int(gift.get("gems", 0)), int(GameDB.bal("boss.clears_per_day", 0))]
 		"hero_pull":
-			args = [Kit.grouped(Gacha.cost("character", 1))]
+			args = [T.number(Gacha.cost("character", 1))]
 		"weapon_pull":
-			args = [Kit.grouped(Gacha.cost("weapon", 1))]
+			args = [T.number(Gacha.cost("weapon", 1))]
 		"part_pull":
-			args = [Kit.grouped(Gacha.cost("part", 1))]
+			args = [T.number(Gacha.cost("part", 1))]
 		"stars":
 			args = (GameDB.bal("story.chests", []) as Array).map(func(chest: Dictionary) -> int: return int(chest.stars))
 		"enhance_twin":

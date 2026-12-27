@@ -7,6 +7,14 @@ launch.return,마을로 돌아가는 중,Returning to town,町に戻っていま
 launch.lobby,로비를 불러오는 중,Loading the lobby,ロビーを読み込み中,正在载入大厅,로비 갱신
 launch.error,게임 데이터를 불러오지 못했어요.,Game data could not be loaded.,ゲームデータを読み込めません。,无法载入游戏数据。,시작 오류
 launch.retry,다시 시도,Try again,再試行,重试,시작 오류 복구
+launch.trouble,화면을 불러오지 못했어요. 눌러서 다시 시도해 주세요.,This screen could not be loaded. Tap to try again.,画面を読み込めません。タップして再試行してください。,无法载入画面。点击重试。,장면을 못 열었을 때 화면 가운데 (누르면 다시)
+save.restored,저장 데이터가 손상되어 백업에서 복구했어요.,Your save was damaged. We restored it from a backup.,セーブデータが壊れていたため、バックアップから復元しました。,存档已损坏，已从备份恢复。,로비 안내 (한 번)
+save.reset,저장 데이터를 읽지 못해 새로 시작했어요.,Your save could not be read. Starting fresh.,セーブデータを読み込めず、新しく始めました。,无法读取存档，已重新开始。,로비 안내 (한 번)
+save.failed,진행을 저장하지 못했어요. 저장 공간을 확인해 주세요.,Your progress could not be saved. Please check your storage space.,進行状況を保存できませんでした。空き容量を確認してください。,无法保存进度，请检查存储空间。,로비 안내 (저장이 계속 안 될 때)
+lobby.no_hero,고를 수 있는 용사가 없어요.,No hero is available.,選べる勇者がいません。,没有可选的勇者。,로비 안내 (데이터가 깨졌을 때만)
+battle.pick_hero,용사를 고르세요,Choose a hero,勇者を選んでください,选择勇者,용사 없이 전투에 들어갔을 때의 창 제목
+battle.stopped,전투를 멈췄어요,Battle stopped,戦闘を中断しました,战斗已中止,전투를 열 수 없을 때의 창 제목
+battle.broken,전투를 준비하지 못했어요. 로비로 돌아가 다시 시도해 주세요.,The battle could not be prepared. Go back to the lobby and try again.,戦闘を準備できませんでした。ロビーに戻って再試行してください。,战斗准备失败。请返回大厅重试。,전투를 열 수 없을 때의 설명
 nav.tower,타워,Towers,タワー,防御塔,하단 탭
 nav.battle,전투,Battle,バトル,战斗,하단 탭
 nav.weapon,무기,Weapons,武器,武器,하단 탭
@@ -112,6 +120,8 @@ battle.stone_lost,온빛 수호석이 깨졌다...,The Hearthlight Stone shatter
 battle.stone_ready,봉인 완성!,Seal complete!,封印完成！,封印完成！,다섯 번째 고리가 켜지면 표시
 battle.boss_down,보스를 쓰러뜨렸다! 봉인 완성!,Boss defeated! Seal complete!,ボスを倒した！封印完成！,击败首领！封印完成！,5분을 버티고 보스까지 쓰러뜨렸을 때의 띠 · 결과 문구
 battle.showdown,마지막 결전 · %s,Final Showdown · %s,最後の決戦 · %s,最后决战 · %s,5:00 에 보스가 살아 있을 때의 띠 제목. %s = 보스 이름
+battle.unrecorded,서버와 연결되지 않았어요,Not connected to the server,サーバーに接続できません,未连接到服务器,"전투 시작을 서버에 끝내 알리지 못했을 때 전투 위쪽 알림의 제목"
+battle.unrecorded_note,이번 판은 기록과 보상이 남지 않아요,This run won't be recorded or rewarded,今回は記録と報酬が残りません,本局不会保存记录和奖励,"battle.unrecorded 아래 한 줄"
 battle.showdown_note,작은 마물은 빛에 쓸려 갔어요. 보스를 쓰러뜨리면 이겨요!,The light swept the small ones away. Beat the boss to win!,小さな魔物は光に消えたよ。ボスを倒せば勝ち！,小怪已被光芒扫清，击倒首领就赢了！,마지막 결전 띠의 부제 (짧게)
 battle.boss_weak,보스 약점,Weak to,弱点,弱点,보스와 싸우는 동안 약점 쪽지의 말 (옆에 속성 메달 두 개)
 battle.gold,골드,Gold,ゴールド,金币,건설 터 금화 상자 명판의 윗줄 (아주 짧게 · 아래 줄이 금액)
@@ -493,17 +503,13 @@ tower.trait.ramp,광선 가속 %s,Beam ramp %s,ビーム加速 %s,光束加速 %
 tower.combo,조합: %s,Combo: %s,コンボ: %s,组合: %s,%s = 조합 이름. 금색 배지
 tower.badge.combo,조합,Combo,コンボ,组合,격자 칸의 작은 꼬리표 (2~5글자)
 tower.badge.on,장착,On,装備,已装,격자 칸의 작은 꼬리표 (2~3글자)
-tower.sort_label,정렬 %s,Sort %s,並び %s,排序 %s,%s = 정렬 방식 이름. 작은 단추
 tower.sort.recommend,추천,Best,おすすめ,推荐,정렬 방식 (짧게)
 tower.sort.rarity,등급,Rarity,レア度,品质,정렬 방식
 tower.sort.name,이름,Name,名前,名称,정렬 방식
-tower.filter.combo,발견한 짝,Known pair,発見済み,已知搭配,발견한 짝만 걸러 보기
-tower.filter.title,필터,Filter,絞り込み,筛选,목록 필터 열고 닫기
 tower.role.crit,치명타,Critical,会心,暴击,부품 주요 특성
 tower.role.chain,연쇄,Chain,連鎖,连锁,부품 주요 특성
 tower.role.speed,공격 속도,Attack speed,攻撃速度,攻击速度,부품 주요 특성
 tower.role.blast,폭발,Blast,爆発,爆炸,부품 주요 특성
-tower.empty,조건에 맞는 부품이 없어요,No parts match,条件に合うパーツがありません,没有符合条件的部件,걸러 본 결과가 비었을 때
 tower.book,조합 도감 %d/%d,Journal %d/%d,図鑑 %d/%d,组合图鉴 %d/%d,발견한 짝과 전체 수
 tower.manual,직접 조립,Workshop,組み立て,自由组装,개별 부품 탐색
 tower.undo,되돌리기,Undo,元に戻す,撤销,이전 조립 복원
@@ -528,42 +534,23 @@ tower.clue.afterglow,여름밤을 나는 작은 빛이 둘을 비춘다,A tiny s
 tower.clue.briar_crown,붉은 꽃잎이 한꺼번에 터지는 순간,Scarlet petals burst open together,紅の花びらが一度に弾ける瞬間,绯红花瓣一齐绽开的瞬间,장미
 tower.clue.northern_star,가장 먼 곳을 보려면 한쪽 눈을 감아 봐,Close one eye to see the farthest point,片目を閉じていちばん遠くを見よう,闭上一只眼望向最远处,별자리
 tower.book_tip,발견한 기술,Discovered skills,発見した技,已发现技能,조합 목록 제목
-tower.book_ready,장착 가능만,Ready only,装備可能のみ,仅可装备,완성 가능한 조합만 표시
-tower.book_locked,미보유 %d개,Need %d,不足 %d個,缺少%d件,모자란 부품 수
-tower.book_missing,미보유,Missing,未所持,未拥有,없는 재료
-tower.book_have,보유,Owned,所持,已拥有,가진 재료
-tower.book_view,미리보기,Preview,プレビュー,预览,조합 비교 열기
 tower.book_apply,조합 장착,Equip combo,コンボを装備,装备组合,부품 두 개 장착
-tower.book_keep,받침과 룬은 그대로 유지돼요,Base and rune stay equipped,土台とルーンはそのままです,保留当前底座和符文,변경되는 부위 안내
-tower.book_touch,탑을 눌러 부품 교체,Tap the tower to edit,塔をタップして交換,点击塔更换部件,모형 직접 조작 안내
-tower.book_empty,발견한 기술이 이곳에 기록돼요,Discovered skills will appear here,発見した技がここに記録されます,发现的技能将记录在这里,발견 전 안내
-tower.book_none,지금 장착할 수 있는 조합이 없어요,No pairs ready to equip,装備できるコンボがありません,暂无可装备的组合,보유 조합이 없을 때
 tower.book_edit,%s 교체,Change %s,%s交換,更换%s,부위별 교체 제목
-tower.book_match,조합 보기,View combo,コンボを見る,查看组合,비교창에서 짝 보기
-tower.book_manage,세트 변경,Switch set,セット切替,切换方案,프리셋 선택
 tower.owned_only,보유만,Owned,所持のみ,已拥有,가진 부품 필터
-tower.reset_filter,필터 초기화,Clear filters,絞り込みを解除,重置筛选,목록을 다시 표시
-tower.compare,부품 비교,Compare parts,パーツ比較,部件对比,타워 부품 비교
-tower.equipped_now,현재 장착,Equipped,装備中,当前装备,비교 기준 부품
-tower.preview,교체 후,After swap,交換後,更换后,장착 전 미리보기 수치
-tower.difference,변화,Change,変化,变化,미리보기 수치 차이
 tower.lost_combo,조합 해제 · %s,Combo lost · %s,コンボ解除 · %s,组合解除 · %s,장착 시 사라지는 세트
 tower.fitted,추천 장착 완료 · %d개 교체,Auto equip · %d changed,おすすめ装備 · %d個変更,推荐装备 · 已更换%d件,자동 장착 결과
 tower.best,추천 교체 없음,No upgrade found,おすすめ変更なし,暂无推荐更换,추천 장착 변화 없음
-tower.compare_dps,초당 피해 변화,DPS change,秒間ダメージの変化,每秒伤害变化,보관함 화살표 범례
 tower.match,조합 상대 · %s,Pairs with %s,相性パーツ · %s,搭配部件 · %s,현재 부품과 짝인 부품
 tower.summon,부품 뽑기로,Summon parts,パーツ召喚へ,前往部件召唤,미보유 부품 획득 화면 열기
-tower.sheet.equip,장착,Equip,装備する,装备,상세 판의 큰 단추
 tower.sheet.equipped,장착 중,Equipped,装備中,已装备,상세 판의 큰 단추 (이미 낀 부품)
-tower.sheet.close,닫기,Close,閉じる,关闭,상세 판 단추
 tower.sheet.forms,조합 완성: %s,Completes combo: %s,コンボ完成: %s,可完成组合: %s,%s = 조합 이름
 tower.preset,특별 %d,Special %d,特別 %d,特别 %d,%d = 특별 타워 번호 (1~3). 작은 알약 단추 · 전투의 설치 칸과 같은 이름
-tower.assemble,조립,Assemble,組み立てる,组装,도면에 매달린 부품을 탑에 끼우는 큰 단추 (가로 화면)
+tower.assemble,조립,Assemble,組み立てる,组装,도면에 매달린 부품을 탑에 끼우는 큰 단추
 tower.drag_hint,끌어다 도면에 놓거나 한 번 더 누르면 조립돼요,"Drag a part onto the plan, or press it again",図面へドラッグするか、もう一度押すと組み立てます,拖到图纸上，或再点一次即可组装,부품 이름 아래의 작은 안내 (가로 화면)
-tower.trial,시험 전투,Test battle,試し戦い,试战,들보 아래의 작은 글: 누르면 지금 탑이 도면 위의 몬스터와 싸운다 (가로 화면 · 짧게)
+tower.tap_hint,부품을 한 번 더 누르면 조립돼요,Press a part again to assemble it,部品をもう一度押すと組み立てます,再次点击部件即可组装,타워 책 (세로 화면): 카드를 누르면 매달리고 한 번 더 누르면 조립 (짧게)
+tower.trial,시험 전투,Test battle,試し戦い,试战,들보 아래의 작은 글: 누르면 지금 탑이 도면 위의 몬스터와 싸운다 (짧게)
 tower.trial_count,%d마리,%d down,%d体,%d只,시험 전투가 끝나고 도면에 적는 쓰러뜨린 수 (짧게)
 tower.auto,추천 장착,Auto equip,おすすめ装備,推荐装备,가진 부품으로 초당 피해가 가장 높게 맞추는 단추
-tower.combo_title,조합 완성!,COMBO COMPLETE!,コンボ完成！,组合完成！,"조합 완성 연출의 작은 제목 (띠 위쪽, 그 아래 조합 이름이 크게 찍힌다)"
 gacha.pool.character,캐릭터,Heroes,キャラ,角色,뽑기 탭 위쪽의 종류 칸 (짧게)
 gacha.pool.weapon,무기,Weapons,武器,武器,뽑기 종류 칸
 gacha.pool.part,타워 재료,Tower Parts,タワー素材,塔材料,뽑기 종류 칸 (특별 타워를 조립하는 부품)
@@ -604,7 +591,6 @@ collection.field,출전,Active,出撃,出战,카드에 표시
 collection.active,출전 중,In party,出撃中,已出战,현재 용사
 collection.choose,출전 용사로,Deploy,出撃する,选择出战,출전 용사 선택
 collection.compare,%s 대비,vs %s,%sと比較,与%s对比,현재 출전 용사와의 능력치 차이
-collection.equipped,장비 · 강화 적용,With gear & upgrades,装備・強化込み,含装备和强化,전투에서 적용되는 수치
 collection.unowned,미보유,Not owned,未所持,未拥有,아직 얻지 못한 용사
 collection.unlocked,%s 해금,%s unlocked,%s 解放,解锁%s,강화로 새로 열린 스킬
 collection.more_coins,코인 %d개 부족,Need %d more coins,コインが%d枚不足,还差%d金币,강화에 모자란 코인
@@ -711,7 +697,6 @@ weapon.bell_staff.name,초승달 종 지팡이,Crescent Bell Staff,三日月の�
 weapon.archive_quill.name,기록관의 깃펜,Archivist's Quill,記録官の羽ペン,记录官羽毛笔,무기 이름 (weapons.csv)
 weapon.inkpot_wand.name,먹물병 완드,Inkpot Wand,墨壺のワンド,墨水瓶魔杖,무기 이름 (weapons.csv)
 weapon.inkcloud_brush.name,먹구름 붓,Inkcloud Brush,墨雲の筆,墨云之笔,무기 이름 (weapons.csv)
-weapon.target,%s · 장착 중,%s · Equipped,%s · 装備中,%s · 已装备,%s = 지금 출전 용사 이름. 무기 탭 상세 판
 weapon.equip,장착,Equip,装備,装备,무기 탭 실행 단추
 weapon.unequip,해제,Unequip,外す,卸下,무기 탭 실행 단추 (장착 중인 무기)
 weapon.default,기본 무기,Default,初期装備,默认武器,무기 탭 실행 단추 (그 용사의 기본 무기를 보고 있을 때 — 누를 수 없음)
@@ -937,6 +922,7 @@ shop.badge.bundle,한정,Limited,限定,限定,카드 모서리 띠 (짧게)
 gacha.pull.ticket,뽑기권 %d장,Ticket x%d,チケット%d枚,抽取券 ×%d,%d = 이번에 사용할 뽑기권 수. 보유량과 별도
 net.offline,서버에 연결할 수 없어요. 잠시 뒤 다시 해 주세요,Can't reach the server. Please try again shortly.,サーバーに接続できません。しばらくしてからもう一度お試しください,无法连接服务器，请稍后再试,서버 요청이 끝내 실패했을 때 안내
 net.failed,처리하지 못했어요 (%s),Something went wrong (%s),処理できませんでした (%s),处理失败 (%s),%s = 서버 오류 코드 (짧은 영문)
+net.changed,방금 상태가 바뀌었어요. 다시 확인하고 눌러 주세요,Something just changed. Please check and try again.,状態が変わりました。確認してもう一度押してください,状态刚刚有变化，请确认后再点一次,"화면에 보인 무료 · 뽑기권이 이미 쓰였을 때 (재화는 나가지 않았다)"
 net.implausible,이번 판 기록이 맞지 않아 저장하지 못했어요,This run's record didn't check out and wasn't saved,今回の記録が正しくないため保存できませんでした,本局记录异常，未能保存,서버가 전투 보고를 거절했을 때
 ranking.loading,순위를 불러오는 중...,Loading ranking...,ランキングを読み込み中...,正在加载排名...,랭킹 창 순위 자리
 ranking.empty,아직 순위에 오른 용사가 없어요,No one on the board yet,まだランキングに誰もいません,暂时还没有人上榜,랭킹 창: 서버에 기록이 없을 때
@@ -1616,7 +1602,6 @@ guide.step.equip,장착 누르기,Tap Equip,装備を押す,点击装备,할 일
 guide.step.pair,짝이 되는 무기 장착하기,Equip the matching weapon,相性の合う武器を装備する,装备配对的武器,할 일 목록 (짧게)
 guide.step.pull_part,무료로 타워 부품 뽑기,Pull a tower part for free,無料でタワーの部品を引く,免费抽取塔部件,할 일 목록 (짧게)
 guide.step.go_tower,타워 방으로 가기,Go to Towers,タワーの部屋へ行く,前往防御塔页面,할 일 목록 (짧게)
-guide.step.sets,세트 목록 열기,Open the set list,セット一覧を開く,打开套装列表,할 일 목록 (짧게)
 guide.step.craft,추천 장착 누르기,Tap Auto equip,おすすめ装備を押す,点击推荐装备,할 일 목록 (짧게)
 guide.say.start,여기를 눌러 첫 번째 밤으로 떠나요!,Tap here and set out into the first night!,ここを押して最初の夜へ出発！,点这里，向第一个夜晚出发！,누를 곳을 비추며 하는 말
 guide.say.mail,우편함에 선물이 와 있어요. 먼저 코인을 받아요!,A gift is waiting in your mail. Collect the coins first!,メールに贈り物が届いているよ。先にコインを受け取ろう！,邮箱里有礼物。先去领取金币！,누를 곳을 비추며 하는 말
@@ -1630,7 +1615,6 @@ guide.say.equip,장착을 눌러요! 능력치가 이만큼 바뀌어요,Tap Equ
 guide.say.pair,금빛 고리가 짝이라는 표시예요. 장착해 봐요!,The golden ring marks a match. Equip it!,金色の輪が相性の印だよ。装備してみよう！,金色光环就是配对的标记。装备试试！,누를 곳을 비추며 하는 말
 guide.say.pull_part,타워 부품도 하루에 한 번 무료예요!,Tower parts have a free pull every day too!,タワーの部品も1日1回無料だよ！,塔部件每天也能免费抽一次！,누를 곳을 비추며 하는 말
 guide.say.go_tower,타워 방에서 부품을 끼울 수 있어요,You can fit parts in the Towers room,タワーの部屋で部品をはめられるよ,在防御塔页面可以装上部件,누를 곳을 비추며 하는 말
-guide.say.sets,세트 목록을 열면 추천 장착이 있어요,Open the set list to find Auto equip,セット一覧の中におすすめ装備があるよ,打开套装列表就能看到推荐装备,누를 곳을 비추며 하는 말
 guide.say.craft,가진 부품 가운데 가장 센 것으로 맞춰 줘요!,It fits the strongest parts you own!,持っている中で一番強い部品にしてくれるよ！,会自动换上你拥有的最强部件！,누를 곳을 비추며 하는 말
 guide.fight.done,잘 다녀왔어요!,Welcome back!,おかえりなさい！,欢迎回来！,도장을 찍으며 하는 말
 guide.enhance.done,강해졌어요! 무기도 똑같이 강화할 수 있어요.,Stronger already! Weapons can be enhanced the same way.,強くなったね！武器も同じように強化できるよ。,变强了！武器也可以这样强化。,도장을 찍으며 하는 말
@@ -1781,7 +1765,6 @@ strike.pierce,찌르기,Pierce,突き,穿刺,때리는 방식: 화살 · 창 · 
 strike.slash,베기,Slash,斬り,斩击,때리는 방식: 검 · 도끼 (짧게)
 strike.crush,부수기,Crush,打撃,粉碎,때리는 방식: 캐논 · 망치 (짧게)
 strike.magic,마법,Magic,魔法,魔法,때리는 방식: 레이저 · 지팡이 · 완드 (짧게)
-strike.attack,%s 공격,%s attack,%s攻撃,%s攻击,용사 화면: 기본 공격이 때리는 방식 (%s = strike.*)
 element.mist.name,안개,Mist,霧,雾,속성 이름 (아주 짧게)
 element.sound.name,소리,Sound,音,声,속성 이름 (아주 짧게)
 element.wind.over.mist,흩어 버려요,blows it away,吹きはらう,吹散它,속성표: 이기는 까닭 한마디 (메달 사이, 아주 짧게)

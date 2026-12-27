@@ -45,9 +45,11 @@ func _run() -> void:
 	lobby._attendance.hide()
 	lobby.consent.hide()
 	print("memory: 로비 %s" % _text(_now()))
+	var seen := 0
 	for id: String in cases:
 		if not args.is_empty() and id not in args:
 			continue
+		seen += 1
 		var before := _now()
 		var shelf := _pictures() if naming else {}
 		var after: Array[Vector2] = []
@@ -64,7 +66,7 @@ func _run() -> void:
 		for path: String in held:
 			if float(held[path]) - float(shelf.get(path, 0.0)) >= NAMED:
 				print("    남음 %5.1f MB  %s" % [float(held[path]) - float(shelf.get(path, 0.0)), path])
-	get_tree().quit(_bad)
+	get_tree().quit(_bad if seen > 0 else 1)
 
 
 ## { 그림 경로: MB } 지금 읽혀 있는 그림 파일들

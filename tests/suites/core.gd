@@ -161,6 +161,70 @@ func test_save_store() -> void:
 	_clear_save(TEST_SAVE)
 
 
+## 깨진 본 파일은 살려 준 백업을 덮지 않고, 바꿔 끼우다 꺼졌으면 다 쓴 임시 파일이 이어받는다
+func test_save_survives() -> void:
+	_clear_save(TEST_SAVE)
+	var st := SaveStore.new(TEST_SAVE, 1, { "a": 0 })
+	st.save_data({ "a": 1 })
+	st.save_data({ "a": 2 })
+	_write(TEST_SAVE, "")
+	check(int(st.load_data()["a"]) == 1, "세이브: 빈 파일이 되면 백업에서")
+	st.save_data({ "a": 3 })
+	_write(TEST_SAVE, "{")
+	check(int(st.load_data()["a"]) == 1 and FileAccess.file_exists(TEST_SAVE + SaveStore.KEPT_SUFFIX), "세이브: 깨진 파일은 따로 치워 두고 백업은 그대로 둔다 (또 깨져도 살아난다)")
+	st.save_data({ "a": 4 })
+	st.save_data({ "a": 5 })
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(TEST_SAVE), ProjectSettings.globalize_path(TEST_SAVE + SaveStore.TEMP_SUFFIX))
+	var swapped := st.load_data()
+	check(int(swapped["a"]) == 5 and st.last_source == SaveStore.SOURCE_TEMP and st.last_error == "", "세이브: 바꿔 끼우는 사이에 꺼졌으면 다 쓴 임시 파일이 이어받는다")
+	_clear_save(TEST_SAVE)
+
+
+func _write(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+## 플레이어 기기에서 난 스크립트 오류도 기록에 남고, 되풀이되는 것은 한 번만, 우리가 남긴 오류는 두 번 적히지 않는다
+func test_engine_errors_are_kept() -> void:
+	var ear := GameLog.EngineEar.new()
+	var lines: Array[String] = []
+	ear.heard = func(line: String) -> void: lines.append(line)
+	for i: int in 3:
+		ear._log_error("_draw", "res://game/a.gd", 7, "", "Invalid access", false, Logger.ERROR_TYPE_SCRIPT, [])
+	ear._log_error("push_error", "core.cpp", 1, "[ERROR][Save] 저장 실패", "", false, Logger.ERROR_TYPE_ERROR, [])
+	ear._log_error("_ready", "res://game/b.gd", 1, "", "느림", false, Logger.ERROR_TYPE_WARNING, [])
+	await get_tree().process_frame
+	check(lines == ["Invalid access (res://game/a.gd:7 _draw)"], "기록: 엔진 오류는 같은 말이면 한 번만 %s" % str(lines))
+	GameLog._on_engine_error("Failed %s/logs/x (a.gd:1 f)" % OS.get_user_data_dir())
+	var told := GameLog.troubles(1)
+	check(told.size() == 1 and told[0].contains("[ERROR][Engine] Failed user://logs/x"), "문의: 마지막 오류를 붙이고, 사용자 이름이 든 폴더 길은 가린다 %s" % str(told))
+
+
+## 저장이 막히면 다시 해 보고, 그래도 안 되면 한 번 알리고, 풀리면 스스로 저장한다
+func test_blocked_save() -> void:
+	open_fresh_profile()
+	var store := Profile.store
+	var warned: Array[bool] = []
+	var heard := func() -> void: warned.append(true)
+	Profile.keeper.stuck.connect(heard)
+	Profile.keeper.set_process(false)
+	_write(TEST_SAVE, "파일이 폴더 자리를 막고 있다")
+	Profile.store = SaveStore.new(TEST_SAVE + "/x.json", Profile.VERSION, Profile.DEFAULTS)
+	check(not Profile.save_now() and Profile.unsaved, "저장: 못 쓰면 못 쓴 것으로 남는다")
+	for i: int in 40:
+		Profile.keeper._process(5.0)
+	check(warned.size() == 1 and Profile.keeper.blocked, "저장: 계속 막히면 한 번만 알린다 (%d번)" % warned.size())
+	Profile.store = store
+	for i: int in 13:
+		Profile.keeper._process(5.0)
+	check(not Profile.unsaved and not Profile.keeper.blocked, "저장: 풀리면 스스로 저장한다")
+	_clear_save(TEST_SAVE)
+	Profile.keeper.stuck.disconnect(heard)
+	Profile.keeper.set_process(true)
+
+
 func test_profile() -> void:
 	var cls: String = GameDB.classes.keys()[0]
 	Profile.select_class(cls)

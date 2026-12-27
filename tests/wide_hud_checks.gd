@@ -286,7 +286,7 @@ func _supply() -> void:
 			var spot: Rect2 = (spots[i] as Button).get_global_rect()
 			row = row and is_equal_approx(spot.position.y, (spots[0] as Button).global_position.y) and (i == 0 or spot.position.x > (spots[i - 1] as Button).get_global_rect().end.x)
 			for line: Label in spots[i].find_children("*", "Label", true, false):
-				if line.autowrap_mode != TextServer.AUTOWRAP_OFF and BattlePage.text_need(line, true) > line.size.y + 1.0:
+				if line.autowrap_mode != TextServer.AUTOWRAP_OFF and FitText.need(line, true) > line.size.y + 1.0:
 					cut += 1
 		_check.call(row and cut == 0 and _fits("보급") == "", "가로 %s: 보급 카드 세 장이 나란히, 효과 글이 잘리지 않음 (잘린 글 %d)" % [lang, cut])
 		_tap((spots[2] as Button).get_global_rect().get_center())

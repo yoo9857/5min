@@ -8,6 +8,9 @@ const DOWN := Color("b32922")
 const BRIGHT := Color("ffe9b8")
 const NAVY := Color("27406b")
 const CAPTION := 25.0
+## 이름표 줄을 이보다 작게 줄여야 하면 두 줄로
+const FOLD_AT := 0.78
+const TAG_HIGH := 24.0
 ## 작은 부품 그림 한 장 (tools/art/gen_album.py parts): 위 절반 = 채색, 아래 절반 = 도면의 잉크 그림. 칸의 차례 = parts.json
 const BookArt := preload("res://game/app/pages/book_art.gd")
 const PART := 144
@@ -77,6 +80,26 @@ static func write(label: Label, caption: String, px: int, least := 13) -> void:
 	ShopSkin.fit_now(label, px, least)
 
 
+## 두 줄까지: 한 줄에 읽을 만한 크기로 안 들어가면 가운데에 가까운 띄어쓰기에서 꺾는다 (저절로 꺾으면 한글은 낱말이 갈라지고 한 글자만 남기도 한다).
+## 띄어쓰기가 없는 말(일본어 · 중국어)은 글자에서
+static func fold(label: Label, words: String, px: int, single := 16, least := 12) -> void:
+	var font := label.get_theme_font("font")
+	var wide := func(text: String, at: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, at).x
+	var lines := PackedStringArray([words])
+	if wide.call(words, single) > label.size.x:
+		var cut := -1
+		var spaced := words.contains(" ")
+		for i: int in range(1, words.length()):
+			if (words[i] == " " or not spaced) and (cut < 0 or absf(i - words.length() * 0.5) < absf(cut - words.length() * 0.5)):
+				cut = i
+		lines = PackedStringArray([words.left(cut), words.substr(cut).strip_edges()])
+	while px > least and Array(lines).any(func(line: String) -> bool: return wide.call(line, px) > label.size.x):
+		px -= 1
+	label.text = "\n".join(lines)
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_constant_override("line_spacing", -2)
+
+
 ## 어두운 판의 이름표들(Forge.tag)을 종이 위의 잉크 이름표로
 static func reprint(box: Container) -> void:
 	for node: Node in box.get_children():
@@ -96,19 +119,55 @@ static func reprint(box: Container) -> void:
 		tag.add_theme_constant_override("outline_size", 0)
 
 
-## 이름표 줄이 자리보다 길면 (특성이 많은 조합 · 긴 영어) 두 줄로 꺾지 않고 통째로 줄인다
-static func squeeze(row: HBoxContainer, room: float) -> void:
-	var need := row.get_combined_minimum_size().x
-	row.size.x = need
+## 이름표 줄의 본디 길이 (한 줄로 늘어놓았을 때)
+static func natural(row: Container) -> float:
+	var need := 0.0
+	for node: Node in row.get_children():
+		need += (node as Control).get_combined_minimum_size().x + (6.0 if need > 0.0 else 0.0)
+	return need
+
+
+## 이름표 줄이 자리보다 길면 (특성이 많은 조합 · 긴 영어) 통째로 줄인다. fold = 읽기 힘들 만큼 줄어들 바에는 두 줄로
+static func squeeze(row: Container, room: float, fold_up := false) -> void:
+	var need := natural(row)
+	var k := minf(1.0, room / maxf(1.0, need))
+	var folded := fold_up and k < FOLD_AT
+	var high := 0.0 if folded else TAG_HIGH
+	for node: Node in row.get_children():
+		(node as Control).custom_minimum_size.y = high
+		high = maxf(high, (node as Control).get_combined_minimum_size().y)
+	if folded:
+		k = minf(FOLD_AT, room / maxf(1.0, _halves(row)))
+		row.size = Vector2(room / k, high * 2.0 + 3.0)
+	else:
+		row.size = Vector2(need + 1.0, high)
 	row.pivot_offset = Vector2(0, row.size.y * 0.5)
-	row.scale = Vector2.ONE * minf(1.0, room / maxf(1.0, need))
+	row.scale = Vector2.ONE * k
 
 
+## 두 줄로 나눌 때 더 긴 줄의 길이
+static func _halves(row: Container) -> float:
+	var whole := natural(row)
+	var best := whole
+	var run := 0.0
+	for node: Node in row.get_children():
+		run += (node as Control).get_combined_minimum_size().x + (6.0 if run > 0.0 else 0.0)
+		if run < whole:
+			best = minf(best, maxf(run, whole - run - 6.0))
+	return best
+
+
+## 칸에 맞춰 적는다. 가장 작은 글자로도 넘치면 자르지 않고 폭만 좁힌다 (영어의 긴 부품 이름)
 static func say(c: Control, value: String, box: Rect2, px: int, tone: Color, alignment := HORIZONTAL_ALIGNMENT_CENTER, least := 12) -> void:
 	var font := c.get_theme_default_font()
-	while px > least and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > box.size.x:
-		px -= 1
+	px = FitText.size(font, value, px, least, box.size.x)
 	var line := box.get_center().y + (font.get_ascent(px) - font.get_descent(px)) * 0.5
+	var need := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if need > box.size.x:
+		c.draw_set_transform(Vector2(box.position.x, line).round(), 0.0, Vector2(box.size.x / need, 1.0))
+		c.draw_string(font, Vector2.ZERO, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, tone)
+		c.draw_set_transform(Vector2.ZERO)
+		return
 	c.draw_string(font, Vector2(box.position.x, line).round(), value, alignment, box.size.x, px, tone)
 
 
@@ -131,7 +190,8 @@ static func part_card(cell: Button, item: Dictionary, chosen: bool) -> void:
 		Album.specimen(cell, room)
 		if hover:
 			cell.draw_style_box(UiTheme.box(Color(Album.FAINT, 0.10), Color(Album.FAINT, 0.7), 1, 0, 7), room)
-	Album.seal(cell, Rect2(room.end - Vector2(28, 28), Vector2.ONE * 24.0), str(item.rarity))
+	var mark := minf(24.0, room.size.y * 0.47)
+	Album.seal(cell, Rect2(room.end - Vector2.ONE * (mark + minf(4.0, room.size.y * 0.06)), Vector2.ONE * mark), str(item.rarity))
 	if item.combo:
 		Forge.medallion(cell, item.recipe, Vector2(room.end.x - 42.0, room.end.y - 16.0), 20.0)
 	var tone := Color("9a2020") if chosen else Album.FAINT if item.locked else Album.INK

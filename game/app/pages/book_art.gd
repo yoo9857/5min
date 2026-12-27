@@ -1,5 +1,5 @@
-## 가로 화면의 책에만 쓰는 큰 그림 (모두 약 39MB). 스크립트 상수(preload)로 두면 책을 펼치지 않는 세로 화면과 전투에서도 늘 메모리에 있다.
-## 그래서 책을 펼칠 때 읽고(open), 로비를 떠나면 놓는다(close). 가로 화면은 로딩 화면이 미리 읽는다 (arrival_cache.lobby) — 재는 도구 = tools/verify/texture_list
+## 로비의 책(용사 · 무기 · 타워 · 설정 · 가이드북)에만 쓰는 큰 그림 (모두 약 11 MB). 스크립트 상수(preload)로 두면 전투에서도 늘 메모리에 있다.
+## 그래서 책을 펼칠 때 읽고(open), 로비를 떠나면 놓는다(close). 로딩 화면이 미리 읽는다 (arrival_cache.lobby) — 재는 도구 = tools/verify/texture_list
 extends RefCounted
 
 const DIR := "res://art/collection/album/"
@@ -28,6 +28,7 @@ static func open() -> void:
 		tex(file)
 
 
+## 부르는 곳은 WidePage.release_book 하나: 아직 책을 펴 둔 화면이 있는지 거기서 센다
 static func close() -> void:
 	cuts.clear()
 	_held.clear()

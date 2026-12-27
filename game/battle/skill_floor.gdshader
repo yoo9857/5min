@@ -25,12 +25,6 @@ float pen(float d,float w,float aa) {
 	return 1.-smoothstep(max(0.,w-aa),w+aa,abs(d));
 }
 
-vec2 fold(vec2 p, float theta, float n) {
-	float s=TAU/n;
-	float a=mod(theta+s*.5,s)-s*.5;
-	return vec2(cos(a),sin(a))*length(p);
-}
-
 float hash(float p) { return fract(sin(p*48.21)*1547.51); }
 
 // Ink wash (Rowen, styles 17 · 18): value noise from the shared lattice, a few octaves of it, and one filled ink shape.

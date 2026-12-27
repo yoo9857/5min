@@ -13,6 +13,7 @@ const AdRewardRules := preload("res://game/net/ad_reward_rules.gd")
 
 var base_url := ""
 var session_path := SESSION_PATH
+var _session: SaveStore
 var _device_id := ""
 var _token := ""
 ## 이 기기가 마지막으로 로그인한 플레이어 (다시 로그인했을 때 계정이 바뀌었는지 보려고)
@@ -20,8 +21,12 @@ var _player_id := ""
 var _logging_in := false
 var _after_login: Array[Array] = []
 var _battle_id := ""
-## 끊겨서 못 보낸 전투 결과 (request_id 포함, 세션 파일에 남겨 다음 sync 때 다시 보낸다 — 번 코인을 잃지 않게)
+## 전투 시작의 차례 번호 (늦게 온 옛 판의 답이 지금 판을 덮지 않게)
+var _battle_turn := 0
+## 서버가 받았다고 답하지 않은 전투 결과 (request_id 포함). 보내기 전에 세션 파일에 적어, 답을 기다리다 앱이 꺼져도 다음 sync 때 다시 보낸다
 var _pending_reports: Array = []
+## 지금 보내는 중인 결과의 request_id (sync 가 같은 것을 겹쳐 보내지 않게)
+var _reporting := {}
 ## 광고를 끝까지 봤는데 서버가 받았는지 모르는 광고 보상 요청 (request_id 포함, 세션 파일에 남겨 다음 sync 때 같은 id 로 — 본 광고의 보상을 잃지 않고 두 번 받지도 않게)
 var _pending_ads: Array = []
 ## 레이드는 승인·보고 본문을 계정과 함께 먼저 저장한다. 진행 중 강제 종료는 새 판, 끝난 판은 먼저 복구.
@@ -29,6 +34,8 @@ var _raid_start := {}
 var _raid_report := {}
 var _raid_id := ""
 var _raid_waiters: Array[Callable] = []
+## 조금 뒤에 할 일: [남은 초, Callable]
+var _later: Array[Array] = []
 ## 다시 보낼 요청: [남은 초, [method, path, body, done, attempt, authed, request_owner]]
 var _retries: Array[Array] = []
 ## 브라우저 로그인 기다리기 (SignIn.WEB): { provider, state, done, wait } — 비면 기다리는 것 없음
@@ -39,14 +46,14 @@ var _loadout_sending := false
 var _loadout_wait := 0.0
 ## 이번 실행에서 서버에 남긴 약관 동의 "플레이어|버전" (서버가 거절해도 되풀이하지 않게)
 var _consent_sent := ""
-## 결과를 모르고 끝난 쿠폰 등록 (끊김): "플레이어|코드" → request_id. 다시 누르면 같은 id 로 보내 서버가 처음 결과를 그대로 준다 (already 대신 성공)
-var _coupon_requests := {}
+## 결과를 모르고 끝난 요청 (끊김): "플레이어|길|내용" → request_id. 똑같은 것을 다시 누르면 같은 id 로 보내 서버가 처음 결과를 그대로 준다
+## (뽑기 · 강화 · 구매의 값이 두 번 나가지 않고, 쿠폰은 already 대신 성공이 온다)
+var _unsure := {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var read: Variant = JsonIO.read(session_path)["data"]
-	var saved: Dictionary = read if read is Dictionary else {}
+	var saved := _open_session()
 	_device_id = str(saved.get("device_id", ""))
 	_token = str(saved.get("token", ""))
 	_player_id = str(saved.get("player_id", ""))
@@ -57,6 +64,8 @@ func _ready() -> void:
 			_raid_start = saved["raid_start"]
 		if saved.get("raid_report") is Dictionary:
 			_raid_report = saved["raid_report"]
+	if _player_id != "" and saved.get("raid_owner") == _player_id:
+		_loadout_known = str(saved.get("loadout_known", ""))
 	if _device_id == "":
 		_device_id = Crypto.new().generate_random_bytes(DEVICE_BYTES).hex_encode()
 		_save_session()
@@ -71,8 +80,11 @@ func logged_in() -> bool:
 
 
 func pull(pool: String, count: int, done: Callable) -> void:
-	_mutate("/v1/gacha/pull", { "pool": pool, "count": count }, func(r: Dictionary) -> void:
+	_mutate("/v1/gacha/pull", { "pool": pool, "count": count, "expect": Gacha.payment(pool, count) }, func(r: Dictionary) -> void:
 		if not bool(r["ok"]):
+			if str(r.get("error", "")) == Backend.ERR_CHANGED:
+				sync(func(_state: Dictionary) -> void: done.call(r))
+				return
 			done.call(r)
 			return
 		var items: Array[Dictionary] = []
@@ -103,12 +115,32 @@ func raise_aura(pool: String, item: String, done: Callable) -> void:
 
 func start_battle(stage_id: String, mode: String, class_id: String = "") -> void:
 	_battle_id = ""
+	_battle_turn += 1
 	var body := { "stage_id": stage_id, "mode": mode }
 	if mode == "endless" and class_id != "":
 		body["class_id"] = class_id
+	_ask_battle(body, _battle_turn, Time.get_ticks_msec() + int(_start_grace() * 1000.0))
+
+
+## 시작을 알리지 못하면 서버가 봐주는 동안 되풀이해 알린다. 그 뒤로는 알려도 결과가 거절되므로 그만두고 미리 알려 준다
+func _ask_battle(body: Dictionary, turn: int, until: int) -> void:
+	if turn != _battle_turn:
+		return
 	_send(HTTPClient.METHOD_POST, "/v1/battle/start", body, func(r: Dictionary) -> void:
+		if turn != _battle_turn:
+			return
 		if bool(r["ok"]):
-			_battle_id = str(r.get("battle_id", "")))
+			_battle_id = str(r.get("battle_id", ""))
+		elif str(r.get("error", "")) == Backend.ERR_OFFLINE and Time.get_ticks_msec() < until:
+			_later.append([float(GameDB.bal("backend.retry_sec", 1.5)), _ask_battle.bind(body, turn, until)])
+		else:
+			Events.battle_unrecorded.emit())
+
+
+## 전투 시작을 늦게 알려도 결과가 받아지는 시간 (초). 서버의 셈과 같다 (server/src/app.ts battle/report: 걸린 시간 ÷ 배속 × time_ratio − time_slack_sec)
+static func _start_grace() -> float:
+	var span := float(GameDB.bal("battle_duration_sec", 300)) / float(GameDB.bal("shop.battle_speed", 2.0))
+	return span * (1.0 - float(GameDB.bal("backend.battle.time_ratio", 0.9))) + float(GameDB.bal("backend.battle.time_slack_sec", 5))
 
 
 func raid_pending() -> bool:
@@ -216,14 +248,25 @@ func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: C
 			"kills": int(summary.get("kills", 0)), "gold_earned": int(summary.get("gold_earned", 0)), "circle_ratio": float(summary.get("circle_ratio", 0.0)),
 			"request_id": _new_request_id() }
 	_battle_id = ""
-	_send(HTTPClient.METHOD_POST, "/v1/battle/report", body, func(r: Dictionary) -> void:
+	_pending_reports.append(body)
+	_save_session()
+	_send_report(body, func(r: Dictionary) -> void:
 		var queued := str(r.get("error", "")) == Backend.ERR_OFFLINE
-		if queued:
-			_pending_reports.append(body)
-			_save_session()
-		_on_report(r)
 		done.call({ "error": str(r.get("error", "")), "pending": queued, "stars": int(r.get("stars", 0)), "first_clear": bool(r.get("first_clear", false)),
 				"reward": int(r.get("reward", 0)), "next": str(r.get("next", "")), "ad_offer": AdRewardRules.clean_offer(r.get("ad_offer")) }))
+
+
+## 적어 둔 결과를 보낸다. 받아졌거나 서버가 거절했으면(이미 받음 · 말이 안 됨 · 사라진 판) 목록에서 뺀다
+func _send_report(body: Dictionary, done: Callable) -> void:
+	var id := str(body["request_id"])
+	_reporting[id] = true
+	_send(HTTPClient.METHOD_POST, "/v1/battle/report", body, func(r: Dictionary) -> void:
+		_reporting.erase(id)
+		if str(r.get("error", "")) != Backend.ERR_OFFLINE:
+			_pending_reports.erase(body)
+			_save_session()
+		_on_report(r)
+		done.call(r))
 
 
 ## 광고 보상 받기 (POST /v1/battle/ad_bonus). 보내기 전에 세션에 적어 두고, 답이 오면(받음 · 거절) 지운다. 끊기면 남겨 sync 때 같은 request_id 로
@@ -267,15 +310,11 @@ func sync(done: Callable) -> void:
 		done.call({ "error": str(r.get("error", "")) }))
 
 
-## 밀린 전투 결과를 같은 request_id 로 다시 보낸다. 받아졌거나 서버가 거절했으면(이미 받음 · 말이 안 됨 · 사라진 판) 목록에서 뺀다
+## 밀린 전투 결과를 같은 request_id 로 다시 보낸다
 func _flush_reports() -> void:
-	for body: Variant in _pending_reports.duplicate():
-		_send(HTTPClient.METHOD_POST, "/v1/battle/report", body, func(r: Dictionary) -> void:
-			if str(r.get("error", "")) == Backend.ERR_OFFLINE:
-				return
-			_pending_reports.erase(body)
-			_save_session()
-			_on_report(r))
+	for body: Dictionary in _pending_reports.duplicate():
+		if not _reporting.has(str(body["request_id"])):
+			_send_report(body, func(_r: Dictionary) -> void: pass)
 
 
 ## 밀린 광고 보상 요청을 같은 request_id 로 (서버가 두 번 주지 않는다). 전투 결과보다 늦게 도착하면 서버가 not_reported 로 거절 → 다음 sync 때 다시
@@ -292,14 +331,7 @@ func _flush_ad_claims() -> void:
 func delete_account(done: Callable) -> void:
 	_send(HTTPClient.METHOD_DELETE, "/v1/account", { "confirm": "DELETE" }, func(r: Dictionary) -> void:
 		if bool(r["ok"]):
-			_token = ""
-			_player_id = ""
-			_battle_id = ""
-			_pending_reports.clear()
-			_pending_ads.clear()
-			_clear_raid()
-			_save_session()
-			Profile.wipe()
+			_start_over({})
 		done.call({ "error": str(r.get("error", "")) }), 0, true, _player_id)
 
 
@@ -310,7 +342,7 @@ func account_info(done: Callable) -> void:
 		if str(r.get("error", "")) == "account_changed" and _player_id != asked_as:
 			account_info(done)
 			return
-		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }), 0, true, _player_id)
+		done.call({ "error": str(r.get("error", "")), "account": ServerReply.account_of(r.get("account")) }), 0, true, _player_id)
 
 
 ## 서버가 준 일회용 값 → 기기의 로그인 창 → 서버에 토큰.
@@ -384,12 +416,12 @@ func resolve_account(ticket: String, choice: String, done: Callable) -> void:
 
 func unlink_account(provider: String, force: bool, done: Callable) -> void:
 	_send(HTTPClient.METHOD_POST, "/v1/account/unlink", { "provider": provider, "force": force }, func(r: Dictionary) -> void:
-		done.call({ "error": str(r.get("error", "")), "account": account_of(r.get("account")) }))
+		done.call({ "error": str(r.get("error", "")), "account": ServerReply.account_of(r.get("account")) }))
 
 
 func make_transfer_code(done: Callable) -> void:
 	_send(HTTPClient.METHOD_POST, "/v1/account/transfer_code", {}, func(r: Dictionary) -> void:
-		done.call({ "error": str(r.get("error", "")), "code": str(r.get("code", "")), "account": account_of(r.get("account")) }))
+		done.call({ "error": str(r.get("error", "")), "code": str(r.get("code", "")), "account": ServerReply.account_of(r.get("account")) }))
 
 
 func use_transfer_code(code: String, done: Callable) -> void:
@@ -398,55 +430,35 @@ func use_transfer_code(code: String, done: Callable) -> void:
 
 ## 연결 · 불러오기 응답 → { error, result, account, conflict }. 이 기기가 다른 계정이 됐으면 새 토큰을 쓰고 기기 세이브를 그 계정 것으로
 func _outcome(r: Dictionary) -> Dictionary:
-	var out := { "error": str(r.get("error", "")), "result": str(r.get("result", "")), "account": account_of(r.get("account")), "conflict": {} }
+	var out := { "error": str(r.get("error", "")), "result": str(r.get("result", "")), "account": ServerReply.account_of(r.get("account")), "conflict": {} }
 	if str(out["error"]) != "":
 		return out
 	match str(out["result"]):
 		"switched", "merged":
-			_adopt(r)
+			_start_over(r)
 		"conflict":
 			out["conflict"] = { "ticket": str(r.get("ticket", "")), "via": str(r.get("via", "")), "guest": bool(r.get("guest", false)),
 					"can_merge": bool(r.get("can_merge", false)), "must_merge": bool(r.get("must_merge", false)),
 					"merge_ready_at": str(r.get("merge_ready_at")) if r.get("merge_ready_at") is String else "",
-					"mine": summary_of(r.get("mine")), "other": summary_of(r.get("other")) }
+					"mine": ServerReply.summary_of(r.get("mine")), "other": ServerReply.summary_of(r.get("other")) }
 	return out
 
 
-## 이 기기가 다른 계정이 됐다: 새 토큰 · 그 계정의 서버 값 (이전 계정의 밀린 전투 결과는 그 판과 함께 사라졌다)
-func _adopt(r: Dictionary) -> void:
+## 이 기기의 계정이 바뀌었다 (연결 · 불러오기 · 다른 기기가 가져감 · 지움): 이전 계정의 밀린 것과 기기 세이브를 모두 비우고 새 계정의 토큰 · 서버 값으로.
+## r = 서버의 답 { token, player_id, state }, 지웠으면 {}
+func _start_over(r: Dictionary) -> void:
 	_token = str(r.get("token", ""))
 	_player_id = str(r.get("player_id", ""))
 	_battle_id = ""
+	_battle_turn += 1
 	_pending_reports.clear()
 	_pending_ads.clear()
 	_clear_raid()
+	_loadout_known = ""
 	_save_session()
 	Profile.wipe()
-	_loadout_known = ""
 	if r.get("state") is Dictionary:
 		_apply_state(r["state"])
-
-
-## 서버의 account → 게임이 쓰는 모양 (빠진 칸은 기본값)
-static func account_of(raw: Variant) -> Dictionary:
-	var a: Dictionary = raw if raw is Dictionary else {}
-	return { "guest": bool(a.get("guest", true)), "providers": _strings(a.get("providers", [])), "transfer_code": bool(a.get("transfer_code", false)),
-			"available": _strings(a.get("available", [])), "merge_ready_at": str(a.get("merge_ready_at")) if a.get("merge_ready_at") is String else "" }
-
-
-## '합칠까요?' 창의 계정 요약 (JSON 숫자 → 정수, 마지막 접속은 날짜만)
-static func summary_of(raw: Variant) -> Dictionary:
-	var a: Dictionary = raw if raw is Dictionary else {}
-	return { "nickname": str(a.get("nickname", "")), "stars": int(a.get("stars", 0)), "heroes": int(a.get("heroes", 0)), "plays": int(a.get("plays", 0)),
-			"paid": bool(a.get("paid", false)), "last_seen": str(a.get("last_seen", "")).left(10) }.merged(GameDB.reward_amounts(a))
-
-
-static func _strings(raw: Variant) -> Array[String]:
-	var out: Array[String] = []
-	if raw is Array:
-		for v: Variant in raw:
-			out.append(str(v))
-	return out
 
 
 func claim_chest(chapter_id: String, index: int, done: Callable) -> void:
@@ -455,33 +467,23 @@ func claim_chest(chapter_id: String, index: int, done: Callable) -> void:
 
 
 func claim_daily(mission_id: String, done: Callable) -> void:
-	_mutate("/v1/daily/claim", { "mission_id": mission_id }, func(r: Dictionary) -> void: done.call(_reward(r)))
+	_mutate("/v1/daily/claim", { "mission_id": mission_id }, func(r: Dictionary) -> void: done.call(ServerReply.reward(r)))
 
 
 func claim_daily_chest(index: int, done: Callable) -> void:
-	_mutate("/v1/daily/chest", { "index": index }, func(r: Dictionary) -> void: done.call(_reward(r)))
+	_mutate("/v1/daily/chest", { "index": index }, func(r: Dictionary) -> void: done.call(ServerReply.reward(r)))
 
 
 func claim_event_mission(event_id: String, mission_id: String, done: Callable) -> void:
-	_mutate("/v1/event/claim", { "event_id": event_id, "mission_id": mission_id }, func(r: Dictionary) -> void: done.call(_reward(r)))
+	_mutate("/v1/event/claim", { "event_id": event_id, "mission_id": mission_id }, func(r: Dictionary) -> void: done.call(ServerReply.reward(r)))
 
 
 func claim_event_login(event_id: String, done: Callable) -> void:
-	_mutate("/v1/event/login", { "event_id": event_id }, func(r: Dictionary) -> void: done.call(_reward(r)))
-
-
-## 보상 응답 → { error, 재화들, tickets } (JSON 숫자 → 정수)
-static func _reward(r: Dictionary) -> Dictionary:
-	var tickets := {}
-	var raw: Variant = r.get("tickets", {})
-	if raw is Dictionary:
-		for pool: Variant in raw:
-			tickets[str(pool)] = int((raw as Dictionary)[pool])
-	return { "error": str(r.get("error", "")), "tickets": tickets, "day": int(r.get("day", 0)) }.merged(GameDB.reward_amounts(r))
+	_mutate("/v1/event/login", { "event_id": event_id }, func(r: Dictionary) -> void: done.call(ServerReply.reward(r)))
 
 
 func claim_attendance(done: Callable) -> void:
-	_mutate("/v1/attendance/claim", {}, func(r: Dictionary) -> void: done.call(_reward(r)))
+	_mutate("/v1/attendance/claim", {}, func(r: Dictionary) -> void: done.call(ServerReply.reward(r)))
 
 
 func mail_list(done: Callable) -> void:
@@ -491,17 +493,17 @@ func mail_list(done: Callable) -> void:
 			var m: Dictionary = raw
 			mails.append({ "id": int(m.get("id", 0)), "kind": str(m.get("kind", "")), "title": m.get("title", {}), "body": m.get("body", {}),
 					"tickets": str(m.get("tickets", "")), "items": str(m.get("items", "")),
-					"created": unix_of(str(m.get("created_at", ""))), "expires": unix_of(str(m.get("expires_at", ""))), "claimed": bool(m.get("claimed", false)) }.merged(GameDB.reward_amounts(m)))
+					"created": ServerReply.unix_of(str(m.get("created_at", ""))), "expires": ServerReply.unix_of(str(m.get("expires_at", ""))), "claimed": bool(m.get("claimed", false)) }.merged(GameDB.reward_amounts(m)))
 		done.call({ "error": str(r.get("error", "")), "mails": mails }))
 
 
 func claim_mail(mail_id: int, done: Callable) -> void:
-	_mutate("/v1/mail/claim", { "mail_id": mail_id }, func(r: Dictionary) -> void: done.call(_reward(r)))
+	_mutate("/v1/mail/claim", { "mail_id": mail_id }, func(r: Dictionary) -> void: done.call(ServerReply.reward(r)))
 
 
 func claim_all_mail(done: Callable) -> void:
 	_mutate("/v1/mail/claim_all", {}, func(r: Dictionary) -> void:
-		var out := _reward(r)
+		var out := ServerReply.reward(r)
 		out["count"] = int(r.get("count", 0))
 		done.call(out))
 
@@ -530,23 +532,11 @@ func redeem_invite(code: String, done: Callable) -> void:
 
 
 func redeem_coupon(code: String, done: Callable) -> void:
-	var slot := _player_id + "|" + code
-	var request_id: String = _coupon_requests.get(slot, _new_request_id())
-	_coupon_requests[slot] = request_id
-	_send(HTTPClient.METHOD_POST, "/v1/coupon/redeem", { "code": code, "request_id": request_id }, func(r: Dictionary) -> void:
+	_mutate("/v1/coupon/redeem", { "code": code }, func(r: Dictionary) -> void:
 		var error := str(r.get("error", ""))
-		if error != Backend.ERR_OFFLINE:
-			_coupon_requests.erase(slot)
 		var reward: Dictionary = r.get("reward") if r.get("reward") is Dictionary else {}
 		done.call({ "error": error, "code": str(r.get("code", code)), "mail_id": int(r.get("mail_id", 0)),
 				"reward": { "tickets": str(reward.get("tickets", "")), "items": str(reward.get("items", "")) }.merged(GameDB.reward_amounts(reward)) }))
-
-
-## "2026-12-14T03:00:00.000Z" → 유닉스 초 (못 읽으면 0)
-static func unix_of(iso: String) -> int:
-	if iso.length() < 19:
-		return 0
-	return int(Time.get_unix_time_from_datetime_string(iso.substr(0, 19)))
 
 
 func ranking(board: String, period: String, done: Callable) -> void:
@@ -554,27 +544,11 @@ func ranking(board: String, period: String, done: Callable) -> void:
 	_send(HTTPClient.METHOD_GET, path, {}, func(r: Dictionary) -> void:
 		var me: Variant = null
 		if r.get("me") is Dictionary:
-			me = _rank_line(r["me"])
+			me = ServerReply.rank_line(r["me"])
 		if me is Dictionary and bool((r["me"] as Dictionary).get("hidden", false)):
 			(me as Dictionary)["hidden"] = true
 		done.call({ "error": str(r.get("error", "")), "board": str(r.get("board", "")), "total": int(r.get("total", 0)), "ends_in": int(r.get("ends_in", 0)),
-				"top": _rank_lines(r.get("top", [])), "me": me, "around": _rank_lines(r.get("around", [])) }))
-
-
-## 서버 줄을 정해진 모양으로 (모르는 용사 id 는 빈칸 → 화면이 기본 얼굴)
-static func _rank_line(row: Dictionary) -> Dictionary:
-	var hero := str(row.get("class_id", ""))
-	return { "rank": int(row.get("rank", 0)), "nickname": str(row.get("nickname", "")), "score": float(row.get("score", 0.0)),
-			"tiebreak": float(row.get("tiebreak", 0.0)), "class_id": hero if GameDB.classes.has(hero) else "", "me": bool(row.get("me", false)) }
-
-
-static func _rank_lines(raw: Variant) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if raw is Array:
-		for row: Variant in raw:
-			if row is Dictionary:
-				out.append(_rank_line(row))
-	return out
+				"top": ServerReply.rank_lines(r.get("top", [])), "me": me, "around": ServerReply.rank_lines(r.get("around", [])) }))
 
 
 func set_nickname(name_text: String, done: Callable) -> void:
@@ -582,11 +556,16 @@ func set_nickname(name_text: String, done: Callable) -> void:
 		done.call({ "error": str(r.get("error", "")) }), 0, true, _player_id)
 
 
-## 바꾸는 요청: request_id 를 한 번 만들어 다시 보낼 때도 같은 것을 쓴다
+## 바꾸는 요청: request_id 를 한 번 만들어 다시 보낼 때도, 끊긴 뒤 사람이 똑같이 다시 누를 때도 같은 것을 쓴다
 func _mutate(path: String, body: Dictionary, done: Callable) -> void:
+	var slot := "%s|%s|%s" % [_player_id, path, JSON.stringify(body)]
 	var with_id := body.duplicate()
-	with_id["request_id"] = _new_request_id()
-	_send(HTTPClient.METHOD_POST, path, with_id, done)
+	with_id["request_id"] = _unsure.get(slot, _new_request_id())
+	_unsure[slot] = with_id["request_id"]
+	_send(HTTPClient.METHOD_POST, path, with_id, func(r: Dictionary) -> void:
+		if str(r.get("error", "")) != Backend.ERR_OFFLINE:
+			_unsure.erase(slot)
+		done.call(r))
 
 
 func _new_request_id() -> String:
@@ -606,7 +585,7 @@ func _send(method: int, path: String, body: Dictionary, done: Callable, attempt:
 	req.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, raw: PackedByteArray) -> void:
 		req.queue_free()
 		_on_reply(result, code, raw, [method, path, body, done, attempt, authed, request_owner]))
-	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json", "X-App: " + app_tag(), "X-Data: " + GameDB.data_hash])
+	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json", "X-App: " + ServerReply.app_tag(), "X-Data: " + GameDB.data_hash])
 	if authed:
 		headers.append("Authorization: Bearer " + _token)
 	var payload := "" if method == HTTPClient.METHOD_GET else JSON.stringify(body)
@@ -615,48 +594,24 @@ func _send(method: int, path: String, body: Dictionary, done: Callable, attempt:
 		_retry_or_fail([method, path, body, done, attempt, authed, request_owner])
 
 
-## 서버가 옛 버전을 가려낼 수 있게 늘 보내는 이름표: "android/1.2.0" (버전 뒤에 붙인 말은 빼고)
-static func app_tag() -> String:
-	return OS.get_name().to_lower() + "/" + str(ProjectSettings.get_setting("application/config/version", "0")).get_slice(" ", 0)
-
-
-## 서버가 문을 닫았다는 답인가 → Backend.gate 의 모양 (아니면 {}). 배포 중 Caddy 가 주는 503 은 본문이 없어 여느 끊김이다
-static func gate_of(code: int, raw: PackedByteArray) -> Dictionary:
-	if code not in [426, 503] or raw.is_empty() or raw[0] != "{".unicode_at(0):
-		return {}
-	var parsed: Variant = JSON.parse_string(raw.get_string_from_utf8())
-	var reply: Dictionary = parsed if parsed is Dictionary else {}
-	match str(reply.get("error", "")):
-		"maintenance":
-			return { "kind": Backend.GATE_MAINTENANCE, "until": unix_of(str(reply["until"])) if reply.get("until") is String else 0 }
-		"update_required":
-			return { "kind": Backend.GATE_UPDATE, "until": 0 }
-	return {}
-
-
-## 다시 보내 볼 실패인가: 끊김 · 서버 5xx. 501 = 서버에 아직 없는 기능 (스토어 결제 · 로그인 설정 전) 은 다시 보내도 같으니 아니다
-static func transient(result: int, code: int) -> bool:
-	return result != HTTPRequest.RESULT_SUCCESS or code == 0 or (code >= 500 and code != 501)
-
-
 func _on_reply(result: int, code: int, raw: PackedByteArray, job: Array) -> void:
 	var done: Callable = job[3]
 	var request_owner := str(job[6])
 	if request_owner != "" and _player_id != request_owner:
 		done.call({ "ok": false, "error": "account_changed" })
 		return
-	var shut := gate_of(code, raw) if result == HTTPRequest.RESULT_SUCCESS else {}
+	var shut := ServerReply.gate_of(code, raw) if result == HTTPRequest.RESULT_SUCCESS else {}
 	if not shut.is_empty():
 		Backend.set_gate(shut)
 		done.call({ "ok": false, "error": Backend.ERR_OFFLINE })
 		return
-	if transient(result, code):
+	var parsed: Variant = ServerReply.read(raw)
+	if ServerReply.transient(result, code) or parsed == null:
 		GameLog.warn(TAG, "%s 실패 (result %d, http %d) — 시도 %d" % [str(job[1]), result, code, int(job[4]) + 1])
 		_retry_or_fail(job)
 		return
 	Backend.set_gate({})
-	var parsed: Variant = JSON.parse_string(raw.get_string_from_utf8())
-	var reply: Dictionary = parsed if parsed is Dictionary else {}
+	var reply: Dictionary = parsed
 	if code == 401 and bool(job[5]) and int(job[4]) == 0:
 		_token = ""
 		_save_session()
@@ -690,6 +645,11 @@ func _process(delta: float) -> void:
 		_web_login["wait"] = float(_web_login["wait"]) - delta
 		if float(_web_login["wait"]) <= 0.0:
 			_poll_web_login()
+	for wait: Array in _later.duplicate():
+		wait[0] = float(wait[0]) - delta
+		if float(wait[0]) <= 0.0:
+			_later.erase(wait)
+			(wait[1] as Callable).call()
 	var due: Array[Array] = []
 	for wait: Array in _retries:
 		wait[0] = float(wait[0]) - delta
@@ -716,8 +676,8 @@ func _login_then(next: Callable, fail: Callable) -> void:
 		_logging_in = false
 		var waiting := _after_login.duplicate()
 		_after_login.clear()
-		if bool(r["ok"]):
-			_token = str(r.get("token", ""))
+		if bool(r["ok"]) and str(r.get("token", "")) != "" and str(r.get("player_id", "")) != "":
+			_token = str(r["token"])
 			var before := _player_id
 			_player_id = str(r.get("player_id", ""))
 			if before != "" and before != _player_id:
@@ -734,15 +694,7 @@ func _login_then(next: Callable, fail: Callable) -> void:
 ## 다시 로그인했더니 이 기기가 새 게스트가 됐다: 예전 계정의 기기 세이브 · 밀린 결과를 비우고 새 계정의 서버 값으로
 func _lost_account(r: Dictionary) -> void:
 	GameLog.info(TAG, "이 기기의 계정이 바뀜 (다른 기기로 옮겨졌거나 지워짐) → 새 게스트")
-	_battle_id = ""
-	_pending_reports.clear()
-	_pending_ads.clear()
-	_clear_raid()
-	_save_session()
-	Profile.wipe()
-	_loadout_known = ""
-	if r.get("state") is Dictionary:
-		_apply_state(r["state"])
+	_start_over(r)
 	Backend.account_lost.emit()
 
 
@@ -754,7 +706,8 @@ func _apply_state(state: Dictionary) -> void:
 		if not unsent and not (server as Dictionary).is_empty():
 			LoadoutSync.unpack(Profile.data, server)
 		if not unsent:
-			_loadout_known = LoadoutSync.digest(server)
+			_know_loadout(LoadoutSync.digest(server))
+	ServerClock.learn(str(state.get("now", "")))
 	Profile.apply_server_state(state)
 	_push_consent(state)
 
@@ -784,13 +737,32 @@ func _push_loadout(delta: float) -> void:
 	_send(HTTPClient.METHOD_PUT, "/v1/profile", { "loadout": loadout }, func(r: Dictionary) -> void:
 		_loadout_sending = false
 		if bool(r["ok"]):
-			_loadout_known = digest)
+			_know_loadout(digest))
+
+
+## 서버에 있는 장착을 세션 파일에도 적는다: 바꾸자마자 앱을 끄면 다음에 켰을 때 "아직 안 보낸 변경" 을 알아보고, 서버의 옛 장착으로 되돌리지 않는다
+func _know_loadout(digest: String) -> void:
+	if digest == _loadout_known:
+		return
+	_loadout_known = digest
+	_save_session()
+
+
+## 세션 파일의 기기 번호가 게스트 계정의 하나뿐인 열쇠다: 쓰다가 꺼져도 잃지 않게 세이브와 같은 방식(임시 파일 · 백업 · 체크섬)으로 둔다.
+## 2026-12-27 전의 파일은 겉봉 없이 내용만 있다
+func _open_session() -> Dictionary:
+	_session = SaveStore.new(session_path, 1, {})
+	var bare: Variant = JsonIO.read(session_path)["data"]
+	if bare is Dictionary and (bare as Dictionary).has("device_id"):
+		return bare
+	var saved := _session.load_data()
+	if _session.last_error != "":
+		GameLog.warn(TAG, "세션 문제 → %s 에서 시작: %s" % [_session.last_source, _session.last_error])
+	return saved
 
 
 func _save_session() -> bool:
-	var data := { "device_id": _device_id, "token": _token, "player_id": _player_id, "pending_reports": _pending_reports, "pending_ads": _pending_ads,
-			"raid_owner": _player_id, "raid_start": _raid_start, "raid_report": _raid_report }
-	var tmp := session_path + ".tmp"
-	if JsonIO.write(tmp, data, false) != "" or not JsonIO.read(tmp)["data"] is Dictionary:
-		return false
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(session_path)) == OK
+	if _session == null or _session.path != session_path:
+		_session = SaveStore.new(session_path, 1, {})
+	return _session.save_data({ "device_id": _device_id, "token": _token, "player_id": _player_id, "pending_reports": _pending_reports, "pending_ads": _pending_ads,
+			"raid_owner": _player_id, "raid_start": _raid_start, "raid_report": _raid_report, "loadout_known": _loadout_known })

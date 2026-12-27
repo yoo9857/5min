@@ -158,8 +158,7 @@ static func _light(c: Control, at: Vector2, extent: Vector2, tint: Color) -> voi
 
 
 static func _fitted(font: Font, words: String, px: int, room: float) -> int:
-	while px > 12 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-		px -= 1
+	px = FitText.size(font, words, px, 12, room)
 	return px
 
 

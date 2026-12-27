@@ -16,7 +16,6 @@ const FRAME_PAD := 6
 const TITLE_FONTS: Array[int] = [40, 34, 28]
 const NAME_FONTS: Array[int] = [30, 26, 22, 18]
 const PULL_HEIGHT := 114.0
-const PRICE_ICON := 30.0
 const RATES_HEIGHT := 56.0
 const RATES_WIDTH := 168.0
 const GAUGE_HEIGHT := 18.0
@@ -36,8 +35,6 @@ const NUDGE_PX := 10.0
 ## 가로 화면의 오른쪽 단: 뒤로 + 세 묶음 탭 + 뽑기 단추
 const PANEL_WIDTH := 336.0
 const BACK_HEIGHT := 78.0
-## 재화 이름(Profile) → 아이콘 이름(IconView)
-const CURRENCY_ICONS := { "coins": "coin", "gems": "gem" }
 
 var wide := false
 var _inset := float(SIDE)
@@ -157,7 +154,7 @@ func _fit_detail() -> void:
 	var widths: Array[int] = [32, 28, 24]
 	if not tight:
 		widths = TITLE_FONTS
-	BattlePage.fit_font(_title, widths, Vector2(size.x - _inset * 2.0 - RATES_WIDTH - 65 - (PANEL_WIDTH if wide else 0.0), 0))
+	FitText.pick(_title, widths, Vector2(size.x - _inset * 2.0 - RATES_WIDTH - 65 - (PANEL_WIDTH if wide else 0.0), 0))
 	ShopSkin.fit_now(_sub, 18 if tight else 21)
 
 
@@ -340,7 +337,7 @@ func _build_back() -> Button:
 func _fit_banner(id: String) -> void:
 	var cell: Button = banner_buttons.get(id)
 	if cell != null and cell.size.x > 48.0:
-		BattlePage.fit_font(_banner_labels[id], BANNER_FONTS, Vector2(cell.size.x - 24.0, 0.0))
+		FitText.pick(_banner_labels[id], BANNER_FONTS, Vector2(cell.size.x - 24.0, 0.0))
 
 
 func _dot() -> Panel:
@@ -454,51 +451,6 @@ func _build_pull_row() -> BoxContainer:
 	return row
 
 
-## 값이 적힌 단추 얼굴: 위 줄 = 하는 일, 아래 줄 = 재화 그림 + 값. on_light = 밝은 판 위(진한 글자, 외곽선 없음)
-static func price_face(button: Button, on_light: bool) -> Dictionary:
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 0)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(box)
-	var ink := UiTheme.INK if on_light else UiTheme.TEXT
-	var title := UiTheme.label("", UiTheme.FONT_SIZE + 4, ink)
-	box.add_child(title)
-	var line := HBoxContainer.new()
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_theme_constant_override("separation", 6)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(line)
-	var cost := UiTheme.label("", UiTheme.FONT_SIZE, ink)
-	line.add_child(cost)
-	if on_light:
-		title.add_theme_constant_override("outline_size", 0)
-		cost.add_theme_constant_override("outline_size", 0)
-	return { "title": title, "cost": cost, "line": line, "light": on_light, "currency": "" }
-
-
-## 단추 얼굴을 채운다. currency "" = 재화 그림 없음(무료). 모자라면 값이 빨갛게
-static func set_price(face: Dictionary, title: String, cost_text: String, currency: String, tone: Color) -> void:
-	(face["title"] as Label).text = title
-	var cost: Label = face["cost"]
-	cost.text = cost_text
-	cost.add_theme_color_override("font_color", tone)
-	if str(face["currency"]) == currency:
-		return
-	face["currency"] = currency
-	var line: HBoxContainer = face["line"]
-	if face.get("icon") is IconView:
-		(face["icon"] as IconView).queue_free()
-		face.erase("icon")
-	if currency != "":
-		var icon := IconView.create(str(CURRENCY_ICONS.get(currency, currency)), PRICE_ICON)
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(icon)
-		line.move_child(icon, 0)
-		face["icon"] = icon
-
-
 func _on_currency(key: String, _amount: int) -> void:
 	if not is_visible_in_tree() or _pool.is_empty():
 		return
@@ -529,7 +481,7 @@ func _refresh_featured() -> void:
 		_owned.text = ""
 		return
 	var rarity := stage.featured_rarity()
-	_feature_tags.add_child(TowerPage.tag_label(TowerPage.rarity_name(rarity), TowerPage.RARITY_COLORS.get(rarity, Color.WHITE)))
+	_feature_tags.add_child(TowerPage.tag_label(Rarity.title(rarity), Rarity.COLORS.get(rarity, Color.WHITE)))
 	if stage.featured_pickup():
 		var up := TowerPage.tag_label(T.t("gacha.pickup"), UiTheme.DANGER)
 		up.add_theme_color_override("font_color", Color.WHITE)
@@ -558,7 +510,7 @@ func _refresh() -> void:
 	_gauge.visible = limit > 0
 	_step.visible = limit > 0
 	if limit > 0:
-		_pity.text = T.t("gacha.pity", [TowerPage.rarity_name(Gacha.top_rarity(_pool)), Gacha.pity_left(_pool)])
+		_pity.text = T.t("gacha.pity", [Rarity.title(Gacha.top_rarity(_pool)), Gacha.pity_left(_pool)])
 		ShopSkin.fit_now(_pity, 22)
 		_step.text = "%d / %d" % [limit - Gacha.pity_left(_pool), limit]
 		_gauge.queue_redraw()
@@ -642,7 +594,7 @@ func _fill_sheet() -> void:
 		var rarity := str(row["rarity"])
 		if rarity != last:
 			last = rarity
-			_sheet_rows.add_child(_sheet_line(TowerPage.tag_label(TowerPage.rarity_name(rarity), TowerPage.RARITY_COLORS.get(rarity, Color.WHITE)), "", "",
+			_sheet_rows.add_child(_sheet_line(TowerPage.tag_label(Rarity.title(rarity), Rarity.COLORS.get(rarity, Color.WHITE)), "", "",
 					float(by_rarity[rarity]), "accent"))
 		var item := str(row["item"])
 		var have := Profile.owned(_pool, item)
@@ -655,7 +607,7 @@ func _fill_sheet() -> void:
 	if Gacha.pickup(_pool) != "":
 		lines.append(T.t("gacha.rates.pickup", [Gacha.item_name(_pool, Gacha.pickup(_pool)), str(snappedf(float(Gacha.season().get("boost", 1.0)), 0.1)).trim_suffix(".0")]))
 	if Gacha.pity_limit(_pool) > 0:
-		lines.append(T.t("gacha.rates.rule", [TowerPage.rarity_name(Gacha.top_rarity(_pool)), Gacha.pity_limit(_pool)]))
+		lines.append(T.t("gacha.rates.rule", [Rarity.title(Gacha.top_rarity(_pool)), Gacha.pity_limit(_pool)]))
 	if bool(GameDB.bal("gacha.free_daily", false)):
 		lines.append(T.t("gacha.rates.free"))
 	_sheet_rule.text = "\n".join(lines)

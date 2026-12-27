@@ -84,7 +84,7 @@ func test_shop() -> void:
 	var g1 := Profile.currency("gems")
 	shop.ask_purchase("coins_55k")
 	check(shop._accept.text == T.t("shop.exchange") and not shop._confirm_note.visible and not shop.confirm_refund.visible
-			and shop._difference.text == T.t("shop.gem_after", [ShopPage.grouped(g1 - 250)]), "상점: 교환에 원화 결제 안내 없이 잔액을 미리 표시")
+			and shop._difference.text == T.t("shop.gem_after", [T.number(g1 - 250)]), "상점: 교환에 원화 결제 안내 없이 잔액을 미리 표시")
 	check(shop.confirm_purchase() and Profile.currency("gems") == g1 - 250 and Profile.currency("coins") == c0 + 55000, "상점: 코인 55,000 = 보석 250 빠지고 코인 지급")
 	Profile.data["wallet"]["gems"] = 10
 	var c1 := Profile.currency("coins")

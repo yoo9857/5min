@@ -346,8 +346,7 @@ func _fit_points() -> void:
 		return
 	var font := _points.get_theme_font("font")
 	var px := _score_px
-	while px > 16 and font.get_string_size(_points.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _points.size.x:
-		px -= 1
+	px = FitText.size(font, _points.text, px, 16, _points.size.x)
 	if px != _points.get_theme_font_size("font_size"):
 		_points.add_theme_font_size_override("font_size", px)
 

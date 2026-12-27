@@ -43,7 +43,7 @@ static func create(title: String, action: String, have: int, goal: int, reward: 
 	row.set_meta("icon", icon)
 	head.add_child(name_label)
 	var shown := clampi(have, 0, goal)
-	var count := "%s / %s" % [ShopPage.grouped(shown), ShopPage.grouped(goal)]
+	var count := "%s / %s" % [T.number(shown), T.number(goal)]
 	var color := HONEY if ready_row else MINT if done else ICE
 	var progress := UiTheme.label(count, 20, color)
 	progress.add_theme_constant_override("outline_size", 3)
@@ -132,7 +132,6 @@ static func fit_title(label: Label) -> void:
 		return
 	var font := label.get_theme_font("font")
 	var px := int(label.get_meta("px", TITLE_PX))
-	while px > 16 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x:
-		px -= 1
+	px = FitText.size(font, label.text, px, 16, label.size.x)
 	if px != label.get_theme_font_size("font_size"):
 		label.add_theme_font_size_override("font_size", px)

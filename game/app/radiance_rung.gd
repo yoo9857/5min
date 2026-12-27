@@ -5,7 +5,7 @@ extends Button
 const Album := preload("res://game/app/pages/collection_album.gd")
 const Ink := preload("res://game/app/radiance_ink.gd")
 const FIRE := preload("res://game/ui/aura_orb.gdshader")
-const FLAME := preload("res://art/fx/fire_wall.png")
+const FLAME := "res://art/fx/fire_wall.png"
 const BEZEL := preload("res://art/skills/special/frame.png")
 const CRESTS := [preload("res://art/ui/battle/crest_bronze.png"), preload("res://art/ui/battle/crest_silver.png"), preload("res://art/ui/battle/crest_gold.png")]
 const GLOW := preload("res://art/gacha/spark_dot.png")
@@ -57,7 +57,7 @@ func _init(p_step: int, p_picture: Texture2D = null) -> void:
 	_fire = ShaderMaterial.new()
 	_fire.shader = FIRE
 	_fire.set_shader_parameter("grade", float(step))
-	_fire.set_shader_parameter("orb_fire", FLAME)
+	_fire.set_shader_parameter("orb_fire", load(FLAME))
 	_orb = ColorRect.new()
 	_orb.material = _fire
 	_orb.mouse_filter = Control.MOUSE_FILTER_IGNORE

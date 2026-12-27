@@ -20,6 +20,7 @@ var _turning := 0.0
 
 func _ready() -> void:
 	set_process(false)
+	GameLog.info(TAG, "첫 장면 %.2f초 (엔진 %.2f · 자동 로드와 첫 스크립트 %.2f)" % [Time.get_ticks_msec() / 1000.0, GameLog.born_ms / 1000.0, (Time.get_ticks_msec() - GameLog.born_ms) / 1000.0])
 	theme = UiTheme.get_theme()
 	var opened := DisplayServer.window_get_size()
 	ScreenMode.first_launch()
@@ -54,6 +55,7 @@ func _ready() -> void:
 	for t: Variant in GameDB.bal("app.tips", []):
 		tips.append(str(t))
 	Router.configure(Routes.LOBBY, float(GameDB.bal("app.fade_sec", 0.25)), float(GameDB.bal("app.min_loading_sec", 0.0)), tips, theme)
+	Router.trouble_key = "launch.trouble"
 	DevReload.before_reenter = _on_dev_reload
 	_check_and_go.call_deferred()
 

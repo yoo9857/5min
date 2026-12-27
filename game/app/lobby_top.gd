@@ -82,7 +82,7 @@ static func ledger(b: LobbyButton, art: Texture2D, title: String) -> Label:
 	caption.resized.connect(func() -> void:
 		if absf(fitted[0] - caption.size.x) > 0.5:
 			fitted[0] = caption.size.x
-			BattlePage.fit_font(caption, [21, 19, 17, 15, 13], Vector2(caption.size.x, 0.0)))
+			FitText.pick(caption, [21, 19, 17, 15, 13], Vector2(caption.size.x, 0.0)))
 	row.add_child(caption)
 	var amount := _amount(23, Color("ffe6a4"), HORIZONTAL_ALIGNMENT_RIGHT)
 	amount.size_flags_horizontal = Control.SIZE_SHRINK_END

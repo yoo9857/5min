@@ -401,6 +401,15 @@ func height_at(p: Vector2) -> float:
 	return _sample(_height_grid, p)
 
 
+## 땅의 기울기를 따라 눕힌 판 (빛 웅덩이 · 그을음), lift = 땅에서 띄우는 높이 (m)
+func lying(at: Vector2, width: float, lift: float) -> Transform3D:
+	var base := Basis.from_scale(Vector3(width, 1.0, width))
+	var d := width * 0.3
+	base.x.y = (ground_height_at(at + Vector2(d, 0)) - ground_height_at(at - Vector2(d, 0))) * 1.6
+	base.z.y = (ground_height_at(at + Vector2(0, d)) - ground_height_at(at - Vector2(0, d))) * 1.6
+	return Transform3D(base, Vector3(at.x, ground_height_at(at) + lift, at.y))
+
+
 ## 바닥 메시의 높이: height_at 과 같되 다리 밑은 메우지 않는다 (강물이 다리 아래로 이어져 흐르게). 유닛은 height_at(다리 상판 높이)으로 걷는다.
 func ground_height_at(p: Vector2) -> float:
 	if _bed_grid.is_empty():

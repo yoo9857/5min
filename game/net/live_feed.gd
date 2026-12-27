@@ -21,8 +21,6 @@ var needs_app := false
 var patching := LivePatch.enabled()
 var _wait := 0.0
 var _busy := false
-## 서버 시계 − 이 기기의 시계 (초)
-var _skew := 0
 
 
 func _process(delta: float) -> void:
@@ -32,7 +30,7 @@ func _process(delta: float) -> void:
 
 
 func now() -> int:
-	return int(Time.get_unix_time_from_system()) + _skew
+	return ServerClock.now()
 
 
 ## 돈이 드는 요청이 "값이 다르다" 로 거절됐다
@@ -57,11 +55,11 @@ func take(text: String) -> void:
 	if not (got is Dictionary):
 		return
 	var reply: Dictionary = got
-	_skew = HttpBackend.unix_of(str(reply.get("now", ""))) - int(Time.get_unix_time_from_system())
+	ServerClock.learn(str(reply.get("now", "")))
 	var shut: Variant = reply.get("maintenance")
 	var plan := {}
 	if shut is Dictionary:
-		plan = { "from": HttpBackend.unix_of(str(shut["from"])), "until": HttpBackend.unix_of(str(shut["until"])) if shut.get("until") is String else 0 }
+		plan = { "from": ServerReply.unix_of(str(shut["from"])), "until": ServerReply.unix_of(str(shut["until"])) if shut.get("until") is String else 0 }
 	news = { "latest": str(reply.get("latest", "")), "maintenance": plan, "notices": reply["notices"] if reply.get("notices") is Array else [] }
 	changed.emit()
 	var data: Variant = reply.get("data")
@@ -124,7 +122,7 @@ func _fetch(path: String, done: Callable) -> void:
 		req.queue_free()
 		_busy = false
 		done.call(code if result == HTTPRequest.RESULT_SUCCESS else 0, raw.get_string_from_utf8()))
-	if req.request(base_url + path, PackedStringArray(["Accept: application/json", "X-App: " + HttpBackend.app_tag()])) != OK:
+	if req.request(base_url + path, PackedStringArray(["Accept: application/json", "X-App: " + ServerReply.app_tag()])) != OK:
 		req.queue_free()
 		_busy = false
 		_wait = float(GameDB.bal("live.retry_sec", 60.0))

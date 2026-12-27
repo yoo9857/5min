@@ -91,8 +91,7 @@ func _fit_pickup() -> void:
 	if _up.size.x > 0 and not _up.text.is_empty():
 		var font := _up.get_theme_font("font")
 		var px := 23 if _hero and size.y >= 195 else 20
-		while px > 14 and font.get_string_size(_up.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > _up.size.x:
-			px -= 1
+		px = FitText.size(font, _up.text, px, 14, _up.size.x)
 		if _up.get_theme_font_size("font_size") != px:
 			_up.add_theme_font_size_override("font_size", px)
 
@@ -108,7 +107,7 @@ func display(banner: Texture2D, item: String, boosted: bool, highlight: Color) -
 	var limit := Gacha.pity_limit(pool)
 	var left := Gacha.pity_left(pool)
 	_pity.visible = limit > 0
-	_pity.text = T.t("gacha.pity", [TowerPage.rarity_name(Gacha.top_rarity(pool)), left]) if limit > 0 else ""
+	_pity.text = T.t("gacha.pity", [Rarity.title(Gacha.top_rarity(pool)), left]) if limit > 0 else ""
 	ShopSkin.fit_now(_pity, 19)
 	_track.max_value = maxi(1, limit)
 	_track.value = limit - left

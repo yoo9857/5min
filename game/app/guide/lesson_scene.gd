@@ -3,6 +3,7 @@
 class_name LessonScene
 extends Control
 
+const WeaponCard := preload("res://game/app/pages/weapon_card.gd")
 const SLOT := preload("res://game/ui/hud/build_slot.gd")
 const AREA := Vector2(520, 220)
 const SCENES := { "fight": 4.2, "build": 4.6, "supply": 3.8, "mix": 4.5, "enhance": 4.8, "summon": 4.2, "weapon": 4.0, "resonance": 5.0, "craft": 5.0, "stars": 4.2,
@@ -69,10 +70,10 @@ static func pair_of(hero: String) -> String:
 	var best := ""
 	var top := 0
 	for id: String in GameDB.weapons:
-		var bond := WeaponPage.resonance_of(hero, id)
-		if bool(GameDB.weapons[id].get("starter", false)) or bond == WeaponPage.WeaponCard.Resonance.NONE:
+		var bond := WeaponCard.resonance_of(hero, id)
+		if bool(GameDB.weapons[id].get("starter", false)) or bond == WeaponCard.Resonance.NONE:
 			continue
-		var score := 1 + int(bond == WeaponPage.WeaponCard.Resonance.NOW) + 2 * int(Profile.owned("weapon", id) > 0)
+		var score := 1 + int(bond == WeaponCard.Resonance.NOW) + 2 * int(Profile.owned("weapon", id) > 0)
 		if score > top:
 			best = id
 			top = score

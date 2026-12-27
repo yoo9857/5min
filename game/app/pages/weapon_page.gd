@@ -19,16 +19,16 @@ const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const WidePage := preload("res://game/app/wide_page.gd")
 const Layout := preload("res://game/app/pages/weapon_layout.gd")
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
-const COLUMNS := 5
 const WEAPON := preload("res://art/ui/icons/weapon.png")
 ## 타워 부품 격자의 미보유 실루엣에도 사용한다.
-const LOCKED_TINT := Color(0.16, 0.16, 0.22, 0.85)
 const SORTS := ["weapon.by_owned", "weapon.by_rarity", "weapon.by_level", "weapon.by_attack", "weapon.by_name"]
 const TOP := Rect2(0, 0, 1, 0)
 const LEFT := Rect2(0, 0, 0, 1)
 
-## 가로 배치에서 자리를 옮기는 부품은 모두 shelf 가 들고 있다
+## 가로 화면의 펼친 책인가 (아니면 한 쪽). 자리를 옮기는 부품은 모두 shelf 가 들고 있다
 var wide := false
+## 이름이 긴 언어 (카드를 넓게)
+var long_names := false
 var shelf := Shelf.new()
 var scenery: TextureRect
 var source: Dictionary = {}
@@ -48,30 +48,22 @@ var _detail := Control.new()
 var _column := VBoxContainer.new()
 var _head := Control.new()
 var _info := Detail.new()
-var _target: Label
 var _target_icon: TextureRect
-var _equipped_art: TextureRect
 var _return := Button.new()
 var _worn_name: Label
 var mask: Control
-## 펼친 책의 이름 줄: 강화 단계 · 스킬 이름들
+## 이름 줄: 강화 단계 · 스킬 이름들
 var level_tag := ShopSkin.text("", 21, ShopSkin.GOLD)
 var note := ShopSkin.text("", 17, Shelf.INK)
-var _ring: TextureRect
 var _crest := Crest.new()
 var _grade: Label
 var _scroll := ScrollContainer.new()
 var _grid := GridContainer.new()
-var _base_columns := COLUMNS
 var _filters: Array[Choice] = []
 var _sort := Choice.new()
 var _menu := Control.new()
-## 가로 화면의 정렬 목록: 책에 끼운 종이 쪽지
+## 정렬 목록: 책에 끼운 종이 쪽지
 var slip := Slip.new()
-var _dusk := ShopSkin.panel(Color("05081d78"), Color.TRANSPARENT, 0, 0)
-var _options := VBoxContainer.new()
-var _count: Label
-var _progress := ProgressBar.new()
 var _summon := LobbyButton.new()
 
 
@@ -82,18 +74,18 @@ func _ready() -> void:
 		source = GameDB.weapons
 	ShopSkin.place(self, ShopSkin.panel(Color("0b1223cc"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
 	ShopSkin.place(self, _column, 16, 12, -16, -11)
-	_column.add_child(_detail)
+	add_child(_detail)
 	_build_detail()
 	_build_roster(_column)
-	_build_actions(_column)
+	_build_actions()
 	_build_menu()
 	shelf.page = self
 	shelf.column = _column
 	shelf.detail = _detail
 	shelf.info = _info
 	shelf.head = _head
-	shelf.tallest = 509.0
 	shelf.buttons = [loadout.enhance_button, equip_button, _summon]
+	Layout.bind(self)
 	resized.connect(_resize)
 	WidePage.follow(self, _fit_screen)
 	visibility_changed.connect(_visibility)
@@ -107,7 +99,7 @@ func _fit_screen() -> void:
 	var on := WidePage.suits(self)
 	if on != wide:
 		wide = on
-		Layout.arrange(self, on)
+		shelf.fold()
 	WidePage.place(self, on)
 	_resize()
 
@@ -125,38 +117,21 @@ func _visibility() -> void:
 
 
 func _build_detail() -> void:
-	var paper := Panel.new()
-	paper.add_theme_stylebox_override("panel", UiTheme.skin_or("panel", UiTheme.box(Color("ffe19c"), ShopSkin.GOLD, 3)))
-	ShopSkin.place(_detail, paper, 0, 0, 0, 0)
 	var stage := shelf.holder
-	ShopSkin.place(_detail, stage, 12, 12, 12, -12, Rect2(0, 0, 0.47, 1))
-	scenery = _image(preload("res://art/gacha/summon_bg.jpg"))
+	ShopSkin.place(_detail, stage, 0, 0, 0, 0)
+	scenery = _image(null)
 	ShopSkin.place(stage, scenery, 0, 0, 0, 0)
 	art_view = WeaponArtView.new()
 	ShopSkin.place(stage, art_view, 0, 0, 0, 0)
-	shelf.blend = 38.0
-	shelf.seam = Artwork.blend_into_paper(_detail, stage, shelf.blend)
-	_crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(stage, _crest, 16, 0, 100, 92, Rect2())
-	_grade = ShopSkin.text("", 19, ShopSkin.IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	_grade.add_theme_constant_override("outline_size", 4)
-	ShopSkin.place(_crest, _grade, 5, 43, -5, 71, TOP)
-	_build_target(stage)
-	_enhance_fx.bottom_inset = 104
 	ShopSkin.place(stage, _enhance_fx, 0, 0, 0, 0)
-	ShopSkin.place(_detail, _info, 17, 21, -31, -19, Rect2(0.47, 0, 0.53, 1))
+	ShopSkin.place(_detail, _info, 0, 0, 0, 0)
+	_grade = ShopSkin.text("", 20, Shelf.INK)
+	level_tag.hide()
+	for part: Control in [_crest, _grade, level_tag, note]:
+		_info.add_child(part)
 	for label: Label in [level_tag, note]:
-		label.hide()
-		_info.add_child(label)
-	var frame := NinePatchRect.new()
-	frame.texture = StoryArt.tex("frame_map")
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var corner := int(StoryArt.meta("frame_map").get("corner", 198))
-	for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		frame.set_patch_margin(side, corner)
-	frame.scale = Vector2.ONE * 0.25
-	ShopSkin.place(_detail, frame, 0, 0, 0, 0, Rect2(0, 0, 4, 4))
-	shelf.panels = [paper, frame]
+		label.add_theme_constant_override("outline_size", 0)
+	_build_target()
 
 
 func _image(tex: Texture2D) -> TextureRect:
@@ -167,63 +142,35 @@ func _image(tex: Texture2D) -> TextureRect:
 	return image
 
 
-func _build_target(stage: Control) -> void:
+## 지금 장착한 무기: "○○ 대비" 단추
+func _build_target() -> void:
 	_return.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		_return.add_theme_stylebox_override(state, plate(state))
 	_return.pressed.connect(_show_worn)
 	ClickFx.sounds(_return, "page_pick")
-	ShopSkin.place(stage, _return, 18, -80, -30, -14, Rect2(0, 1, 1, 0))
+	_info.add_child(_return)
 	mask = ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 27, 0)
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
-	ShopSkin.place(_return, mask, 7, 7, 59, 59, Rect2())
+	_return.add_child(mask)
 	_target_icon = _image(null)
 	_target_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	ShopSkin.place(mask, _target_icon, 0, 0, 0, 0)
-	_ring = _image(preload("res://art/collection/trim/portrait_ring.svg"))
-	_ring.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	ShopSkin.place(_return, _ring, 1, 1, 65, 65, Rect2())
-	_target = ShopSkin.text("", 18, ShopSkin.GOLD)
-	ShopSkin.place(_return, _target, 69, 6, -57, 30, TOP)
-	_worn_name = ShopSkin.text("", 21, ShopSkin.IVORY)
-	ShopSkin.place(_return, _worn_name, 69, 28, -57, 58, TOP)
-	_equipped_art = _image(null)
-	_equipped_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ShopSkin.place(_return, _equipped_art, -54, 8, -7, -8, Rect2(1, 0, 0, 1))
-	_return.resized.connect(_fit_target)
+	_worn_name = ShopSkin.text("", 21, Shelf.INK)
+	_return.add_child(_worn_name)
+	_return.resized.connect(_info._fit.bind(_worn_name, 21))
 
 
-func plate(state: String) -> StyleBox:
-	return UiTheme.box(Color("0a112bea") if state == "normal" else Color("243357"), ShopSkin.GOLD, 1, 0, 12)
-
-
-func _fit_target() -> void:
-	_info._fit(_target, 18)
-	_info._fit(_worn_name, 21)
+## 스킬 이름들: 가로 = 한 줄, 세로 = 두 줄까지
+func _fit_note() -> void:
+	if wide:
+		_info._fit(note, 19)
+	elif note.size.x > 1.0:
+		FitText.pick(note, [19, 18, 17, 16, 15, 14, 13], note.size)
 
 
 func _build_roster(col: VBoxContainer) -> void:
 	var head := _head
-	head.custom_minimum_size.y = 62
 	col.add_child(head)
-	var plaque := shelf.plaque
-	ShopSkin.place(head, plaque, 0, 0, 307, 0, LEFT)
-	ShopSkin.place(plaque, _image(preload("res://art/ui/kit_battle/ribbon.png")), 0, 1, 307, 0, LEFT)
-	ShopSkin.place(plaque, _image(WEAPON), 3, -7, 73, 63, Rect2())
-	var heading := ShopSkin.text(T.t("weapon.roster"), 25, Color("fff2c7"), HORIZONTAL_ALIGNMENT_CENTER)
-	heading.add_theme_constant_override("outline_size", 4)
-	heading.add_theme_color_override("font_outline_color", Color("611524"))
-	ShopSkin.place(plaque, heading, 71, 0, 186, -2, LEFT)
-	ShopSkin.fit(heading, 25, 19)
-	_count = ShopSkin.text("", 20, ShopSkin.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	ShopSkin.place(plaque, _count, 187, 6, 270, 39, Rect2())
-	_progress.show_percentage = false
-	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_progress.add_theme_stylebox_override("background", UiTheme.box(Color("321423"), Color("6d211c"), 1, 0, 4))
-	_progress.add_theme_stylebox_override("fill", UiTheme.box(Color("ffc64f"), Color("ffe8a0"), 1, 0, 4))
-	ShopSkin.place(plaque, _progress, 188, 39, 269, 46, Rect2())
 	var filters := shelf.filters
-	ShopSkin.place(head, filters, 314, 2, 0, -1)
 	for key: String in ["collection.all", "collection.owned"]:
 		var filter := Choice.new()
 		filter.setup(key)
@@ -238,21 +185,18 @@ func _build_roster(col: VBoxContainer) -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.scroll_deadzone = 8
 	col.add_child(_scroll)
-	_grid.columns = _base_columns
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.add_child(_grid)
 	for id: String in source:
 		var card := WeaponCard.new()
-		card.setup(weapon_name(id), art(id), _color(id), str(source[id].get("rarity", "common")))
+		card.setup(weapon_name(id), art(id), str(source[id].get("rarity", "common")))
 		card.pressed.connect(view.bind(id))
 		ClickFx.sounds(card, "page_pick")
 		weapon_buttons[id] = card
 		_grid.add_child(card)
-		if card.minimum_caption_width() > 116.0:
-			_base_columns = 4
-			_grid.columns = 4
+		long_names = long_names or card.minimum_caption_width() > 116.0
 	_scroll.resized.connect(_fit_grid)
 
 
@@ -260,11 +204,10 @@ func _fit_grid() -> void:
 	Layout.fit_roster(self)
 
 
-func _build_actions(col: VBoxContainer) -> void:
+func _build_actions() -> void:
 	var actions := shelf.controls
-	col.add_child(actions)
+	_detail.add_child(actions)
 	loadout = LoadoutBox.new()
-	loadout.collection_mode = true
 	loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	loadout.enhance_started.connect(func(id: String) -> void:
 		_enhance_fx.stop()
@@ -276,7 +219,6 @@ func _build_actions(col: VBoxContainer) -> void:
 	actions.add_child(loadout)
 	equip_button = LobbyButton.new()
 	for button: LobbyButton in [equip_button, _summon]:
-		button.custom_minimum_size.y = 90
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(button)
 	equip_button.pressed.connect(_on_equip_pressed)
@@ -294,42 +236,29 @@ func _build_menu() -> void:
 	for state: String in ["normal", "hover", "pressed"]:
 		outside.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	ShopSkin.place(_menu, outside, 0, 0, 0, 0)
-	ShopSkin.place(outside, _dusk, 0, 0, 0, 0)
+	ShopSkin.place(outside, ShopSkin.panel(Color("2b140830"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
 	_menu.add_child(slip)
 	slip.chosen.connect(_sort_by)
-	_menu.add_child(_options)
-	_options.add_theme_constant_override("separation", 2)
-	for key: String in SORTS:
-		var item := LobbyButton.new()
-		item.custom_minimum_size = Vector2(224, 64)
-		item.pressed.connect(_sort_by.bind(key))
-		_options.add_child(item)
 	_close_menu()
 
 
 func _open_menu() -> void:
-	_options.visible = not wide
-	slip.visible = wide
-	_dusk.self_modulate = Color("2b1408", 0.4) if wide else Color.WHITE
-	if wide:
-		_menu.show()
-		slip.offer(SORTS, _sort_key, WidePage.spot(self, _sort), size.y - Slip.Album.BOTTOM)
-		set_process_input(true)
-		return
-	for i: int in SORTS.size():
-		var item: LobbyButton = _options.get_child(i)
-		item.display(LobbyButton.Face.DEPLOY if SORTS[i] == _sort_key else LobbyButton.Face.LOCKED, T.t(SORTS[i]))
-	var at := WidePage.spot(self, _sort).position
-	_options.size = _options.get_combined_minimum_size()
-	_options.position.x = at.x + _sort.size.x - _options.size.x
-	_options.position.y = at.y - _options.size.y - 4 if at.y + _sort.size.y + _options.size.y > size.y else at.y + _sort.size.y + 4
 	_menu.show()
+	slip.offer(SORTS, _sort_key, WidePage.spot(self, _sort), size.y - Slip.Album.BOTTOM)
 	set_process_input(true)
 
 
 func _close_menu() -> void:
 	_menu.hide()
 	set_process_input(false)
+
+
+## 뒤로 가기: 정렬 목록 → 펼친 도감. 덮을 것이 없으면 거짓
+func go_back() -> bool:
+	if not _menu.visible:
+		return shelf.shut_roster()
+	_close_menu()
+	return true
 
 
 func _input(event: InputEvent) -> void:
@@ -351,7 +280,7 @@ func _set_filter(only_owned: bool) -> void:
 	_owned = only_owned
 	if _owned and not Profile.has("weapon", _viewing):
 		view(_worn)
-	_sync_cards(true)
+	_sync_cards()
 	_reveal.call_deferred()
 
 
@@ -387,28 +316,26 @@ func _order() -> void:
 
 
 func _color(id: String) -> Color:
-	return TowerPage.RARITY_COLORS.get(str(source[id].get("rarity", "common")), Color.WHITE)
+	return Rarity.COLORS.get(str(source[id].get("rarity", "common")), Color.WHITE)
 
 
 func _sync_card(id: String) -> void:
 	var card: WeaponCard = weapon_buttons[id]
 	var owned := Profile.has("weapon", id)
 	card.visible = (owned or not _owned) and shelf.only_grade in ["", str(source[id].get("rarity", "common"))]
-	card.set_resonance(resonance_of(_hero, id))
+	card.set_resonance(WeaponCard.resonance_of(_hero, id))
 	card.update_state(id == _viewing, id == _worn, owned, Enhance.level("weapon", id))
 
 
-func _sync_cards(animate := false) -> void:
+func _sync_cards() -> void:
 	var count := 0
 	for id: String in source:
 		_sync_card(id)
 		if Profile.has("weapon", id):
 			count += 1
-	_count.text = T.t("story.progress", [count, source.size()])
-	_progress.max_value = source.size()
-	_progress.value = count
-	_filters[0].highlight(not _owned, animate)
-	_filters[1].highlight(_owned, animate)
+	shelf.tally = T.t("story.progress", [count, source.size()])
+	_filters[0].highlight(not _owned)
+	_filters[1].highlight(_owned)
 
 
 func _show_worn() -> void:
@@ -450,8 +377,8 @@ func _show_detail() -> void:
 	_shine()
 	Layout.AuraButton.tell(shelf)
 	_crest.display(rarity)
-	_grade.text = TowerPage.rarity_name(rarity)
-	_info.display(_hero, _worn, _viewing, _enhanced_name(_viewing), _enhanced_name(_worn), w)
+	_grade.text = Rarity.title(rarity)
+	_info.display(_hero, _worn, _viewing, weapon_name(_viewing), w)
 	Layout.seat(self)
 	loadout.show_item("weapon", _viewing)
 	var mine := Profile.has("weapon", _viewing)
@@ -493,11 +420,8 @@ func refresh() -> void:
 		_target_icon.texture = Artwork.avatar(cls)
 		_viewing = _worn if source.has(_worn) else str(source.keys().front()) if not source.is_empty() else ""
 		_scroll.scroll_vertical = 0
-	_target.text = T.t("weapon.target", [Gacha.item_name("character", cls)])
 	_worn_name.text = _enhanced_name(_worn)
-	_equipped_art.texture = art(_worn)
 	_return.accessibility_name = T.t("weapon.worn") + " " + _worn_name.text
-	_fit_target()
 	_order()
 	_sync_cards()
 	_show_detail()
@@ -565,17 +489,6 @@ func card_count() -> int:
 	return _grid.get_child_count()
 
 
-## 그 용사가 이 무기를 끼우면 공명 필살기가 되나 (같은 자동 스킬): 지금 / 강화하면 / 없음 (카드의 금빛 겹고리)
-static func resonance_of(cls: String, weapon: String) -> WeaponCard.Resonance:
-	if not GameDB.classes.has(cls) or not GameDB.weapons.has(weapon):
-		return WeaponCard.Resonance.NONE
-	var mates := HeroSkills.shared(HeroSkills.of(GameDB.weapons[weapon], Profile.enhance_level("weapon", weapon)),
-			HeroSkills.of(GameDB.classes[cls], Profile.enhance_level("character", cls)), ["auto"])
-	if mates.is_empty():
-		return WeaponCard.Resonance.NONE
-	return WeaponCard.Resonance.NOW if mates.values().has(true) else WeaponCard.Resonance.LATER
-
-
 ## 장착 대상: 지금 출전 용사
 static func target() -> String:
 	return Profile.selected_class()
@@ -583,17 +496,6 @@ static func target() -> String:
 
 static func weapon_name(id: String) -> String:
 	return T.data("weapon", id, "name", str((GameDB.weapons.get(id, {}) as Dictionary).get("name", id)))
-
-
-## 능력치 변화 문구: "공격력 14 → 18.9 · 사거리 4.0 → 4.4" (그 용사의 기본 능력치 기준)
-static func change_text(class_id: String, weapon: Dictionary) -> String:
-	var diff := HeroWeapons.preview(GameDB.classes.get(class_id, {}), weapon)
-	var lines := PackedStringArray()
-	for row: Array in HeroWeapons.SHOWN:
-		if diff.has(row[0]):
-			var fmt := "%." + str(row[2]) + "f"
-			lines.append("%s %s → %s" % [row[1], fmt % float(diff[row[0]][0]), fmt % float(diff[row[0]][1])])
-	return "\n".join(lines)
 
 
 static func art(id: String) -> Texture2D:

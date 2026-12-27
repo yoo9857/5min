@@ -13,12 +13,13 @@ const SEGMENTS := 18
 const ROWS: Array[int] = [3, 9]
 const LANES := 8
 ## 키만큼 솟는 불 · 천장까지 솟는 불 · 입에서 뿜는 불숨 · 길을 따라 흐르는 긴 불줄기. rise · root 는 굽는 도구가 알려 주는 값, bite = 뜨거운 결과 식은 결의 차이
+## 그림은 이름만 적고 불을 만들 때 읽는다: 상수로 읽어 두면 이 스크립트를 아는 모든 화면이 늘 들고 있다 (docs/PERFORMANCE.md §1 의 20)
 enum { WALL, COLUMN, BREATH, RIBBON }
 const SHEETS: Array[Dictionary] = [
-	{ "tex": preload("res://art/fx/fire_wall.png"), "frames": 24, "rise": Vector2(0.056, 0.126), "root": 0.957, "bite": 1.1 },
-	{ "tex": preload("res://art/fx/fire_column.png"), "frames": 24, "rise": Vector2(0.068, 0.147), "root": 0.966, "bite": 1.9 },
-	{ "tex": preload("res://art/fx/fire_breath.png"), "frames": 24, "rise": Vector2(0.096, -0.034), "root": 0.962, "bite": 1.0 },
-	{ "tex": preload("res://art/fx/fire_ribbon.png"), "frames": 24, "rise": Vector2(0.063, -0.010), "root": 0.979, "bite": 1.0 }]
+	{ "tex": "res://art/fx/fire_wall.png", "frames": 24, "rise": Vector2(0.056, 0.126), "root": 0.957, "bite": 1.1 },
+	{ "tex": "res://art/fx/fire_column.png", "frames": 24, "rise": Vector2(0.068, 0.147), "root": 0.966, "bite": 1.9 },
+	{ "tex": "res://art/fx/fire_breath.png", "frames": 24, "rise": Vector2(0.096, -0.034), "root": 0.962, "bite": 1.0 },
+	{ "tex": "res://art/fx/fire_ribbon.png", "frames": 24, "rise": Vector2(0.063, -0.010), "root": 0.979, "bite": 1.0 }]
 ## 단계의 불빛: 테두리 · 몸통 · 속 · 심지 (방에 그려진 촛불의 색에서). 차례 = 불씨 · 황금 불꽃 · 용의 불 · 신성한 불
 const TONES := [
 	[Color("e0641a"), Color("ff9a34"), Color("ffc35c"), Color("fff3cc")],
@@ -79,7 +80,7 @@ func _init() -> void:
 		_plates.append(_plate(_ovens[near]))
 		layer.add_child(_plates[near])
 		for look: Dictionary in SHEETS:
-			var sheet := Sheet.new(look["tex"])
+			var sheet := Sheet.new(load(str(look["tex"])) as Texture2D)
 			var mat := ShaderMaterial.new()
 			mat.shader = SHADER
 			mat.set_shader_parameter("flame_count", float(look["frames"]))

@@ -28,8 +28,6 @@ const STACK := 0.008
 ## 섬 위의 길 빛깔 (data/config/terrain/isle.json road) · 상판은 길보다 이만큼 옅게 잡아야 같은 빛으로 보인다
 const ISLE_ROAD := Color(0.92, 0.86, 0.86)
 const DECK_PALE := 0.82
-## 벽의 끝과 모퉁이에 서는 기둥이 벽보다 두껍고 높은 만큼
-const POST := Vector2(0.34, 0.30)
 ## 등불의 빛깔 (선형)
 const LAMP := Color(1.0, 0.36, 0.075)
 enum { FLAT, FACE, ARCH }

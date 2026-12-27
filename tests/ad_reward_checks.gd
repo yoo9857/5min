@@ -132,8 +132,7 @@ func _http(check: Callable) -> void:
 	var keep := func(r: Dictionary) -> void: got.append(r)
 	http.replies = [{ "ok": false, "error": Backend.ERR_OFFLINE }]
 	http.claim_ad_bonus("00000000-0000-4000-8000-000000000001", keep)
-	var saved: Variant = JsonIO.read(TEST_SESSION)["data"]
-	var kept: Array = (saved as Dictionary).get("pending_ads", []) if saved is Dictionary else []
+	var kept: Array = SaveStore.new(TEST_SESSION, 1, {}).load_data().get("pending_ads", [])
 	check.call(got.size() == 1 and str(got[0]["error"]) == Backend.ERR_OFFLINE and http.pending_ad_claims() == 1 and kept.size() == 1
 			and str(http.sent[0][0]) == "/v1/battle/ad_bonus" and str((http.sent[0][1] as Dictionary)["battle_id"]) == "00000000-0000-4000-8000-000000000001",
 			"광고 보상 http: 보내기 전에 세션 파일에 적고, 끊기면 남긴다 (광고를 본 보상을 잃지 않게)")
@@ -144,8 +143,8 @@ func _http(check: Callable) -> void:
 			"광고 보상 http: sync 때 같은 request_id 로 다시 (서버가 두 번 주지 않음) · 결과보다 먼저 닿으면 not_reported → 남겨 둔다")
 	http.replies = [{ "ok": true, "error": "" }, { "ok": true, "error": "", "bonus": 300, "mult": 2 }]
 	http.sync(func(_r: Dictionary) -> void: pass)
-	saved = JsonIO.read(TEST_SESSION)["data"]
-	check.call(http.pending_ad_claims() == 0 and ((saved as Dictionary).get("pending_ads", [1]) as Array).is_empty(), "광고 보상 http: 받아지면 목록 · 세션에서 지운다")
+	kept = SaveStore.new(TEST_SESSION, 1, {}).load_data().get("pending_ads", [1])
+	check.call(http.pending_ad_claims() == 0 and kept.is_empty(), "광고 보상 http: 받아지면 목록 · 세션에서 지운다")
 	http.replies = [{ "ok": false, "error": AdRewardRules.ERR_CLAIMED }]
 	got.clear()
 	http.claim_ad_bonus("00000000-0000-4000-8000-000000000002", keep)

@@ -14,7 +14,7 @@
 | 그림 통일성 | 5 → 6 | `stage_map_shots` compare_landmark · bridge, `hud_shots` gate_visible | 스테이지별 전장·관문 연결 검사 | 실제 휴대폰에서 물가와 포탈의 움직임 확인 |
 | 로비 이야기 화면 (챕터 지도) | 3 → 8 | `story_shots` (`evidence/story_*/`, 언어 4개) | 테스트 "이야기" · "지도 연출" · "별 상자" · "이야기 화면 배치", lint `story-art` | 2 · 3장 스테이지, 스테이지별 적 구성 |
 | 로비 UI 일관성 | 6 → 8 | `story_shots` tab_* · settings | lint `ui-kit` | 전투 HUD 세트를 같은 계열로, 캐릭터 탭 이름 가독성 |
-| 타워 탭 보관함 (부품 100개 이상) | 5 → 8 | `tower_shots` (부품 412개, `evidence/tower_*/`) | 테스트 "보관함" 10개 · "부품 그림" | 부품 보유 · 획득처, 조립 프리셋, 추천 장착 (뽑기와 같이) |
+| 타워 탭 보관함 (부품 100개 이상) | 5 → 8 | `tower_shots` (부품 412개, `evidence/tower_*/`) | 테스트 "부품 카드" 10개 · "부품 그림" | 부품 보유 · 획득처, 조립 프리셋, 추천 장착 (뽑기와 같이) |
 | 뽑기 탭 (시즌 · 캐러셀 · 이벤트 · 목록 → 무대 → 소환 연출 · 컷인) | 0 → 8.5 | `gacha_shots` (`evidence/gacha_*/`, 시즌 4개 · 언어 4개) | 테스트 "뽑기" · "보유" | 보석 얻는 곳, 히어로 타워 뽑기, 실기기에서 손맛 · 소리 확인, 결과 카드의 무기 · 부품 그림 크기 맞추기 |
 | 다국어 · 글자 관리 | 0 → 6 | `story_shots` lang_* · english, `field_lineup` intro_* | lint `texts` · `i18n`, 테스트 "글자 표" · "글꼴" · "언어" | 남은 문구는 `tools/i18n_baseline.json` 참고. 아이템 이름, 원어민 검수 (docs/TEXT_SYSTEM.md) |
 | 스테이지 난이도 | 기준 선수로 측정 (사람 기록은 아직) | `python tools/balance.py sim` (`evidence/balance/*.json`), 규칙 = 시험 `balance` | — | docs/BALANCE.md · BALANCE_LOG.md. 테스터 기록이 생기면 목표를 그것으로 |
@@ -35,8 +35,10 @@
 | `godot --path . res://tools/verify/gacha_shots.tscn` | 뽑기 홈 · 3종 미리보기와 인사, 밀어 넘기기 · 확률표 · 단일 및 10회 봉인과 등장 · 건너뛰기 · 용사 다시 보기 · 재화 부족 · 시즌 4종 · 언어 4개 | `evidence/gacha_<시각>/` |
 | `godot --path . res://tools/verify/summon_shots.tscn -- [wide] [lang=ko] [size=1680x720]` (가로는 `--resolution 1280x720` 을 같이) | 소환 연출을 정해진 순간마다: 사슬 세 번 · 암전 · 금 · 폭발 · 카드 날아옴 · 떨리는 카드 · 봉인 · 그림자 · 컷인 · 결과, 세 가지 뽑기 한 장씩. GPU 시간 · 그리기 호출 · 화면 밖 단추 | `evidence/summon_<시각>_tall\|wide/` |
 | `godot --path . --fixed-fps 60 --write-movie evidence/gacha_reel.avi res://tools/verify/gacha_reel.tscn` | 검증용 프로필에서 홈, 용사 2명과 인사, 전설 1회, 영웅 포함 10회, 드루이드 다시 보기를 재생한다. 획득 결과는 촬영용으로 고정했다. | `evidence/gacha_reel.avi` |
+| `godot --path . res://tools/verify/return_sweep.tscn [-- wide] [탭]` | 창에 다녀오거나 화면을 돌린 뒤 로비가 하얗게 비지 않나: 탭 다섯 × 창 열셋. 종료 코드 = 어긋난 수. 여러 화면이 함께 쓰는 그림을 놓는 곳을 고치면 돌린다 | 콘솔 |
+| `python tools/verify/ime_type.py --godot <godot> [--rounds 3] [--gap 60] [--raw]` | 진짜 한글 자판으로 입력 칸(`TypeLine`)에 낱말을 쳐서 글자가 빠지지 않나 (제 시험 창이 앞에 있을 때만 누른다. 사람이 PC 를 쓰지 않을 때). `--raw` = 엔진의 입력 칸 그대로: 엔진이 고쳐졌는지 본다 | 콘솔 |
 | `python tools/verify/stage_sweep.py --godot <godot>` | 스테이지 10개를 자동 조종으로 한 판씩: 승패 · 별 · 남은 마법진 체력 | `evidence/sweep_<시각>.json` |
-| `godot --path . res://tools/verify/tower_shots.tscn` | 타워 탭: 진짜 부품 12개 / 가짜 400개를 더한 보관함 · 넘김 · 걸러 보기 · 정렬 · 비교 판 · 장착 | `evidence/tower_<시각>/` |
+| `godot --path . res://tools/verify/tower_shots.tscn` | 타워 탭: 진짜 부품 12개 / 가짜 400개를 더한 부품 카드 · 넘김 · 가진 것만 · 정렬 · 매달기 · 조립 · 조합 도감 | `evidence/tower_<시각>/` |
 | `godot --path . res://tools/verify/hud_shots.tscn` | HUD 25장. 관문 한 곳·여러 곳·화면 안·모서리·확대 지도와 보스·결과 상태를 재현한다. | `evidence/hud_<시각>/` |
 | `godot --path . --resolution 720x1280 res://tools/verify/stage_map_shots.tscn` | 1-1~1-10 입장·마법진·대표 장식물, 1-5 다리와 비교표 3장. 총 34장 | `evidence/stage_maps_<시각>/` |
 | `godot --path . --resolution 720x1280 res://tools/verify/field_lineup.tscn` | 12직업 대기·공격 비교표, 검사·마법사 가장자리, 4개 언어 입장 화면. 실제 공격 신호도 검사한다. | `evidence/lineup_<시각>/` |

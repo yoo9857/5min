@@ -349,8 +349,7 @@ static func _fit_label(label: Label, start: int, minimum: int, detail := "") -> 
 	var px := start
 	var lines := PackedStringArray()
 	for row: String in (detail if detail != "" else label.text).split("\n"):
-		while px > minimum and font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
-			px -= 1
+		px = FitText.size(font, row, px, minimum, width)
 		if detail != "" and font.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
 			lines.append_array(row.rsplit(" ", false, 1))
 		else:

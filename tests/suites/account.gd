@@ -147,11 +147,11 @@ func test_account() -> void:
 	SignIn.request(SignIn.APPLE, "n", func(r: Dictionary) -> void: box["r"] = r)
 	check(str((box["r"] as Dictionary)["error"]) == SignIn.ERR_UNAVAILABLE, "로그인 창: 안 되는 로그인은 login_unavailable")
 	SignIn.test_subject = ""
-	var blank := HttpBackend.account_of(null)
-	var read := HttpBackend.summary_of({ "nickname": "용사", "stars": 12.0, "heroes": 3.0, "gems": 50.0, "paid": true, "last_seen": "2026-12-16T03:00:00.000Z" })
+	var blank := ServerReply.account_of(null)
+	var read := ServerReply.summary_of({ "nickname": "용사", "stars": 12.0, "heroes": 3.0, "gems": 50.0, "paid": true, "last_seen": "2026-12-16T03:00:00.000Z" })
 	check(bool(blank["guest"]) and (blank["providers"] as Array).is_empty() and int(read["stars"]) == 12 and str(read["last_seen"]) == "2026-12-16" and bool(read["paid"]),
 			"계정: 서버 응답 읽기 (빠진 칸은 게스트 · 숫자는 정수 · 마지막 접속은 날짜만)")
-	check(not HttpBackend.transient(HTTPRequest.RESULT_SUCCESS, 501) and HttpBackend.transient(HTTPRequest.RESULT_SUCCESS, 503) and HttpBackend.transient(HTTPRequest.RESULT_CANT_CONNECT, 0),
+	check(not ServerReply.transient(HTTPRequest.RESULT_SUCCESS, 501) and ServerReply.transient(HTTPRequest.RESULT_SUCCESS, 503) and ServerReply.transient(HTTPRequest.RESULT_CANT_CONNECT, 0),
 			"Backend: 501(서버에 아직 없는 기능)은 다시 보내지 않고 바로 오류, 503 · 끊김은 다시")
 	check(AccountSheet.format_code("abcd efgh2345jklm") == "ABCD-EFGH-2345-JKLM" and AccountSheet.format_code("ab0O1Icd") == "ABCD",
 			"인계 코드: 대문자 · 네 글자씩 · 헷갈리는 0 O 1 I 는 뺀다")
@@ -332,7 +332,7 @@ func test_gate() -> void:
 	lobby.queue_free()
 	Backend.use_mode(Backend.MODE_LOCAL)
 	await get_tree().process_frame
-	check(HttpBackend.app_tag().begins_with(OS.get_name().to_lower() + "/0") and not " " in HttpBackend.app_tag(), "문: 요청마다 기기와 버전을 알린다 (%s)" % HttpBackend.app_tag())
+	check(ServerReply.app_tag().begins_with(OS.get_name().to_lower() + "/0") and not " " in ServerReply.app_tag(), "문: 요청마다 기기와 버전을 알린다 (%s)" % ServerReply.app_tag())
 	var noon := int(Time.get_unix_time_from_datetime_string("2026-12-24T03:00:00"))
 	check(GateSheet.clock(noon + 5400, noon, 540) == "13:30" and GateSheet.clock(noon + 43200, noon, 540) == "12/25 00:00" and GateSheet.clock(noon - 1, noon, 540) == "",
 			"문: 예상 끝은 이 기기의 시각으로, 날이 다르면 날짜까지, 지났으면 안 보인다")
@@ -403,6 +403,68 @@ func test_korean_nickname() -> void:
 	await _tap((sheet._undo as Control).get_global_rect().get_center())
 	check(edit.text == "별" and save.disabled, "한글 이름: 되돌리면 조합 중이던 글자도 사라진다 (%s)" % edit.text)
 	sheet.queue_free()
+	await get_tree().process_frame
+
+
+## 엔진이 잃어버린 한글 되살리기: 입력기가 보이는 조합 글자가 차례로 바뀌는 대로 넣으면 친 글이 그대로 남는다 (진짜 자판으로는 tools/verify/ime_type.py)
+func test_lost_hangul() -> void:
+	const TypeLine := preload("res://game/ui/type_line.gd")
+	var spelled := {
+		"닉네임": "ㄴ 니 닉 ㄴ 네 넹 이 임", "값이": "ㄱ 가 갑 값 ㅇ 이", "갑시": "ㄱ 가 갑 값 시", "값도": "ㄱ 가 갑 값 ㄷ 도", "각가": "ㄱ 가 각 ㄱ 가", "까치": "ㄲ 까 깣 치", "과자": "ㄱ 고 과 괒 자",
+		"닭갈비": "ㄷ 다 달 닭 ㄱ 가 갈 갋 비", "ㄹ용": "ㄹ ㅇ 요 용", "ㅏㅣ": "ㅏ ㅣ", "나": "ㄴ 나 낭 나", "ㄴ": "ㄴ 니 닉 니 ㄴ",
+	}
+	var wrong := []
+	for want: String in spelled:
+		var edit := TypeLine.new()
+		add_child(edit)
+		edit.leaky = true
+		edit.max_length = 8
+		var live := ""
+		for step: String in (spelled[want] as String).split(" "):
+			edit.compose(step)
+			live = step
+		if edit.text + live != want or edit.caret_column != edit.text.length():
+			wrong.append([want, edit.text + live])
+		edit.queue_free()
+	var signals := { "닉네임": "ㄴ 니 닉 . ㄴ 네 넹 . 이 임", "값이": "ㄱ 가 갑 값 . ㅇ 이", "ㅋㅋㅋ": "ㅋ . ㅋ . ㅋ", "각각": "ㄱ 가 각 . ㄱ 가 각", "아이": "ㅇ 아 앙 . 이" }
+	for want: String in signals:
+		var edit := TypeLine.new()
+		add_child(edit)
+		edit.leaky = true
+		var live := ""
+		for step: String in (signals[want] as String).split(" "):
+			live = "" if step == "." else step
+			edit.compose(live)
+		if edit.text + live != want:
+			wrong.append([want, edit.text + live])
+		edit.queue_free()
+	check(wrong.is_empty(), "한글 되살리기: 조합이 다음 글자로 넘어가면 앞 글자가 글에 남고, 낱자를 더하거나 지울 때는 넣지 않는다 %s" % [wrong])
+	var late := TypeLine.new()
+	add_child(late)
+	late.leaky = true
+	late.grab_focus()
+	late.compose("닉")
+	late.compose("")
+	late.compose("ㄴ")
+	await _key(KEY_NONE, "닉".unicode_at(0))
+	check(late.text == "닉", "한글 되살리기: 엔진이 그 글자를 늦게 보내도 두 번 들어가지 않는다 (%s)" % late.text)
+	await _key(KEY_NONE, "닉".unicode_at(0))
+	check(late.text == "닉닉", "한글 되살리기: 그다음에 친 같은 글자는 들어간다 (%s)" % late.text)
+	late.compose("")
+	await get_tree().process_frame
+	late.compose("ㅋ")
+	late.compose("")
+	await get_tree().process_frame
+	late.compose("ㄱ")
+	check(late.text == "닉닉", "한글 되살리기: 지워서 없앤 낱자는 다음 글자를 칠 때 되살아나지 않는다 (%s)" % late.text)
+	late.queue_free()
+	var sound := TypeLine.new()
+	add_child(sound)
+	sound.leaky = false
+	sound.compose("닉")
+	sound.compose("ㄴ")
+	check(sound.text == "", "한글 되살리기: 고쳐진 엔진 · 다른 기기에서는 끼어들지 않는다")
+	sound.queue_free()
 	await get_tree().process_frame
 
 

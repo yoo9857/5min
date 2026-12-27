@@ -3,8 +3,6 @@ extends Control
 
 const ROOT := "res://art/collection/"
 const GOLD := Color("ffda68")
-const PAPER := Color("fedf92")
-const EDGE_OVERLAP := 3.0
 const LIGHT := preload("res://art/gacha/spark_dot.png")
 ## 물감이 번져 새 그림이 다 드러나는 시간
 const MELT_SEC := 0.75
@@ -28,14 +26,13 @@ const EYES := {
 static var _live_cards: Dictionary = {}
 
 var thumbnail := false
-## 가로 화면의 도감 칸: 책에 인쇄한 작은 삽화 (이름은 그림 아래 종이에)
+## 도감 칸: 책에 인쇄한 작은 삽화 (이름은 그림 아래 종이에)
 var pasted := false:
 	set(value):
 		pasted = value
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if value else CanvasItem.TEXTURE_FILTER_LINEAR
 		queue_redraw()
-## 가로 화면처럼 크게 걸 때: 축소본을 먼저 보이고 원본을 뒤에서 읽어 바꿔 끼운다
-var sharp := false
+## 크게 걸 때(thumbnail 이 아니면): 축소본을 먼저 보이고 원본을 뒤에서 읽어 바꿔 끼운다
 var _waits := false
 var texture: Texture2D
 var tint := Color.WHITE
@@ -49,26 +46,6 @@ var _live: Dictionary = {}
 var _live_t := 0.0
 var _live_frame := 0
 var _melt := 1.0
-
-
-## 잘림 경계와 그림 끝이 서로 다른 픽셀에 반올림돼도 마지막 열이 비치지 않게, 바깥 패널에서 경계 양쪽을 덮는다.
-static func blend_into_paper(detail: Control, holder: Control, width: float) -> TextureRect:
-	var fade := GradientTexture1D.new()
-	fade.gradient = Gradient.new()
-	fade.gradient.colors = PackedColorArray([Color(PAPER, 0.0), PAPER, PAPER])
-	fade.gradient.offsets = PackedFloat32Array([0.0, (width - EDGE_OVERLAP) / (width + EDGE_OVERLAP), 1.0])
-	var seam := TextureRect.new()
-	seam.texture = fade
-	seam.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	detail.add_child(seam)
-	follow_edge(seam, holder, width)
-	return seam
-
-
-static func follow_edge(seam: Control, holder: Control, width: float) -> void:
-	ShopSkin.pin(seam, holder.offset_right - width, holder.offset_top,
-			holder.offset_right + EDGE_OVERLAP, holder.offset_bottom, Rect2(holder.anchor_right, 0, 0, 1))
 
 
 static func full(id: String) -> Texture2D:
@@ -129,7 +106,7 @@ func display(id: String, prepared: Texture2D = null) -> void:
 	_original = texture != null
 	if not _original:
 		texture = HeroLook.portrait(id)
-	tint = TowerPage.RARITY_COLORS.get(Enhance.rarity("character", id), GOLD)
+	tint = Rarity.COLORS.get(Enhance.rarity("character", id), GOLD)
 	_load_live(id)
 	queue_redraw()
 
@@ -147,7 +124,7 @@ func _load_live(id: String) -> void:
 		if not card.is_empty() and ResourceLoader.exists(path):
 			_live = card.duplicate()
 			_live["sheet"] = load(path) as Texture2D
-	_waits = sharp and _original and not thumbnail and _live.is_empty()
+	_waits = _original and not thumbnail and _live.is_empty()
 	_awake()
 
 
@@ -198,20 +175,6 @@ func _awake() -> void:
 func _cut(area: Rect2, room: Vector2) -> Rect2:
 	var span := room * minf(area.size.x / room.x, area.size.y / room.y)
 	return Rect2(area.position + (area.size - span) * Vector2(0.5, 0.1), span)
-
-
-## 화면을 돌렸을 때: 지금 용사부터 원본(가로) · 축소본(세로)으로 다시 건다
-func sharpen(on: bool) -> void:
-	if sharp == on:
-		return
-	sharp = on
-	var id := hero
-	if id != "":
-		if _waits:
-			LateArt.drop(ROOT + id + ".png")
-			_waits = false
-		hero = ""
-		display(id)
 
 
 func _take_original() -> void:
@@ -274,7 +237,7 @@ func _draw() -> void:
 	if pasted:
 		inner = rect
 		tone = Color("a79a8c") if dim else Color.WHITE if focused else Color("f3ebe0")
-	elif not sharp:
+	elif thumbnail:
 		draw_rect(rect, Color("111931"))
 	if texture != null:
 		var picture := _picture()
@@ -294,14 +257,12 @@ func _draw() -> void:
 		if dim:
 			_lock()
 		return
-	if sharp and not thumbnail:
+	if not thumbnail:
 		return
-	var top := inner.end.y - (48.0 if thumbnail else 112.0)
+	var top := inner.end.y - 48.0
 	var dark := Color("060b1bfa")
 	draw_polygon(PackedVector2Array([Vector2(inner.position.x, top), Vector2(inner.end.x, top), inner.end, Vector2(inner.position.x, inner.end.y)]),
 			PackedColorArray([Color(dark, 0), Color(dark, 0), dark, dark]))
-	if not thumbnail:
-		return
 	var rim := GOLD if focused else tint.lerp(Color("29364d"), 0.58 if dim else 0.23)
 	draw_rect(rect.grow(-1.5), rim, false, 3.0)
 	if focused:

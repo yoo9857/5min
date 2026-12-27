@@ -3,7 +3,7 @@
 ## 진입 규약: 새 장면에 enter(params) 가 있으면 트리에 넣기 "전에" 부른다 → 장면은 _ready 에서 params 를 쓴다.
 ## 안전장치: 전환 중 같은 곳으로 또 goto 하면 거절(연타 방지), 다른 곳이면 하나만 예약했다가 지금 전환이 끝나면 이어서 간다
 ## (예: 새로 들어온 장면이 _ready 에서 바로 다음 장면으로 보낼 때. 예약은 마지막 것만 남음). 로드·생성 실패면 transition_failed 후 fallback_path 로, 그것도 실패하면
-## 화면에 오류 문구를 남긴다 (검은 화면에 갇히지 않음). 전환은 항상 일시정지를 푼 상태에서 끝난다.
+## 화면에 오류 문구를 남기고, 누르면 다시 시도한다 (검은 화면에 갇히지 않음). 전환은 항상 일시정지를 푼 상태에서 끝난다.
 ## stage 가 있으면 current_scene 대신 그 노드의 자식을 바꿔 끼운다 (테스트 러너가 지워지지 않게).
 extends CanvasLayer
 
@@ -17,6 +17,8 @@ signal progress_changed(ratio: float)
 const OVERLAY_LAYER := 100
 const OVERLAY_COLOR := Color(0.04, 0.03, 0.1)
 const PROGRESS_SHOW_DELAY := 0.15
+## 장면을 이만큼 읽고도 못 끝냈으면 기록에 남긴다
+const SLOW_LOAD_SEC := 20.0
 const LoadingView := preload("res://core/loading_view.gd")
 const Background := preload("res://core/background.gd")
 
@@ -27,12 +29,17 @@ var current_path := ""
 ## 지금 장면에 들어올 때 받은 params (set_param 으로 갱신 가능). 같은 장면에 다시 들어갈 때(개발용 자동 갱신 등) 그대로 쓴다.
 var current_params: Dictionary = {}
 var fallback_path := ""
+## 대체 화면도 못 열었을 때 보일 글의 이름 (번역 키, 게임이 정한다)
+var trouble_key := ""
 var fade_sec := 0.25
 var min_loading_sec := 0.0
 var tips: PackedStringArray = []
 ## 테스트처럼 current_scene 을 건드리면 안 될 때 장면을 넣을 부모
 var stage: Node = null
 var last_error := ""
+var _broken := ""
+## 이번 전환에서 장면 파일을 읽는 데 든 시간 (ms)
+var _read_ms := 0
 ## 전환 중 들어온 다른 목적지 [path, params] (없으면 빈 배열)
 var _pending: Array = []
 var _target := ""
@@ -84,6 +91,14 @@ func _ready() -> void:
 	_status.anchor_right = 0.9
 	_status.visible = false
 	_overlay.add_child(_status)
+	_overlay.gui_input.connect(_on_overlay_input)
+
+
+## 오류 문구가 떠 있을 때 아무 데나 누르면 대체 화면부터 다시
+func _on_overlay_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if _status.visible and not busy and press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+		goto(fallback_path if fallback_path != "" else _broken)
 
 
 ## 게임이 꺼질 때 자동 로드가 사라지기 전에 온다: 뒤에서 읽던 장면 · 그림을 마무리하고 나간다 (Background 머리말).
@@ -138,6 +153,7 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 	busy = true
 	_target = path
 	last_error = ""
+	var asked := Time.get_ticks_msec()
 	transition_started.emit(path)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_status.visible = false
@@ -153,7 +169,7 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 		await get_tree().process_frame
 	else:
 		await _fade_to(1.0)
-	get_tree().paused = false
+	_leave_still()
 	var ok := await _load_and_swap(path, params)
 	if not ok:
 		var recovered := false
@@ -165,7 +181,8 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 		if not recovered:
 			if is_instance_valid(_view):
 				_view.finish()
-			_show_status("화면을 불러오지 못했어요.\n앱을 다시 시작해 주세요.\n(%s)" % last_error)
+			_broken = path
+			_show_status(tr(trouble_key) if trouble_key != "" else last_error)
 			busy = false
 			_target = ""
 			_pending = []
@@ -185,9 +202,27 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 	busy = false
 	_target = ""
 	if ok:
+		var now := Time.get_ticks_msec()
+		GameLog.info("Router", "%s 열림 %.2f초 (읽기 %.2f · 켠 뒤 %.2f)" % [path.get_file(), (now - asked) / 1000.0, _read_ms / 1000.0, now / 1000.0])
 		transition_finished.emit(path)
 	_run_pending()
 	return ok
+
+
+## 멈춰 둔 장면을 떠난다: 새 장면을 읽는 동안 옛 장면이 다시 움직이지 않게 재우고 나서 멈춤을 푼다.
+## 그냥 풀면 읽는 사이에 전투가 이어져 용사가 쓰러지고, 그 끝이 다시 멈춤을 걸어 새 화면이 얼어붙은 채로 열린다
+func _leave_still() -> void:
+	var old := _shown()
+	if get_tree().paused and old != null:
+		old.process_mode = Node.PROCESS_MODE_DISABLED
+	get_tree().paused = false
+
+
+## 지금 보이는 장면 (없으면 null)
+func _shown() -> Node:
+	if not is_instance_valid(stage):
+		return get_tree().current_scene
+	return stage.get_child(stage.get_child_count() - 1) if stage.get_child_count() > 0 else null
 
 
 ## 지금 장면의 상태 중 다시 들어올 때 살릴 것을 적어 둔다 (예: 로비가 보던 탭)
@@ -210,6 +245,7 @@ func _run_pending() -> void:
 func _load_and_swap(path: String, params: Dictionary) -> bool:
 	var started := Time.get_ticks_msec()
 	var packed := await _load(path)
+	_read_ms = Time.get_ticks_msec() - started
 	if packed == null:
 		return _fail(path, last_error)
 	var scene := packed.instantiate()
@@ -257,6 +293,7 @@ func _load(path: String) -> PackedScene:
 		return null
 	var progress := []
 	var waited := 0.0
+	var told := false
 	while true:
 		var status := ResourceLoader.load_threaded_get_status(path, progress)
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
@@ -265,6 +302,9 @@ func _load(path: String) -> PackedScene:
 			last_error = "로드 실패 (상태 %d): %s" % [status, path]
 			return null
 		waited += get_process_delta_time()
+		if waited >= SLOW_LOAD_SEC and not told:
+			told = true
+			GameLog.warn("Router", "'%s' 를 %d초째 읽는 중 (%d%%)" % [path, int(waited), roundi(float(progress[0]) * 100.0) if not progress.is_empty() else 0])
 		if not is_instance_valid(_view) and waited >= PROGRESS_SHOW_DELAY and not _loading_box.visible:
 			_show_loading()
 		_set_progress(float(progress[0]) if not progress.is_empty() else 0.0)
@@ -278,11 +318,7 @@ func _load(path: String) -> PackedScene:
 
 func _swap(scene: Node) -> void:
 	var parent: Node = stage if is_instance_valid(stage) else get_tree().root
-	var old: Node = null
-	if is_instance_valid(stage):
-		old = stage.get_child(stage.get_child_count() - 1) if stage.get_child_count() > 0 else null
-	else:
-		old = get_tree().current_scene
+	var old := _shown()
 	if old != null:
 		old.queue_free()
 	parent.add_child(scene)

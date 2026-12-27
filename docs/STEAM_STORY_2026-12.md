@@ -67,7 +67,7 @@
 
 **영상**
 - 전에 정한 원칙: 실제 게임 플레이 녹화이고 AI 영상이 아니다 (docs/LAUNCH.md 5-4).
-- 녹화는 Godot 의 `--write-movie` 와 `--fixed-fps`, 장면은 `tools/verify/` 의 `store_shots` · `boss_shots` · `combo_reel` 을 가져다 쓴다. ffmpeg 이 깔려 있다.
+- 녹화는 Godot 의 `--write-movie` 와 `--fixed-fps`, 장면은 `tools/verify/` 의 `store_shots` · `boss_shots` · `tower_shots` 를 가져다 쓴다. ffmpeg 이 깔려 있다.
 
 ## 5. 검사 결과
 

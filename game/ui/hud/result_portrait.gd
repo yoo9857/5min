@@ -55,7 +55,6 @@ func _exit_tree() -> void:
 
 func _portrait(hero: String, won: bool) -> Control:
 	_art = Artwork.new()
-	_art.sharp = true
 	_art.display(hero)
 	_art.mark(false, not won)
 	return _art

@@ -61,6 +61,8 @@ signal boss_hp_changed(current: float, maximum: float)
 ## 시간이 다 됐는데 보스가 살아 있다: 수호석의 빛이 작은 마물을 쓸고 마지막 결전이 이어진다 · 그 보스가 쓰러졌다 (Showdown)
 signal showdown_started(monster_id: String)
 signal showdown_won
+## 이 판의 시작을 서버에 끝내 알리지 못했다 → 기록 · 보상이 남지 않는다 (HttpBackend, 알게 된 때 바로)
+signal battle_unrecorded
 signal wave_started(label: String)
 ## 무한 모드: 새 고리가 켜졌다 · 매 프레임 버틴 시간 · 지금 고리 · 다음 고리까지 남은 초
 signal ring_started(ring: int)

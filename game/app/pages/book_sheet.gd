@@ -3,6 +3,7 @@
 extends ColorRect
 
 const Kit := preload("res://game/app/guide/book/guide_kit.gd")
+const WidePage := preload("res://game/app/wide_page.gd")
 ## 가로 화면: 책이 편하게 들어가는 칸 · 가장 크게 키우는 배율 · 책의 가장 넓은 폭과 높이 (4:3 에서는 위아래가 남는다) · 접힌 자리
 const ROOM := Vector2(1400, 853)
 const MOST := 1.5
@@ -67,7 +68,7 @@ func _bind(caption: String, ids: Array) -> void:
 	_dress_close()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 9
-	Kit.Album.dress_bar(scroll.get_v_scroll_bar(), true)
+	Kit.Album.dress_bar(scroll.get_v_scroll_bar())
 	for part: Control in [_name, _nav, _head, scroll, close_button]:
 		_stage.add_child(part)
 	resized.connect(_fit)

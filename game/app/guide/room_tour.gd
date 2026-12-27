@@ -52,16 +52,13 @@ static func places(lobby: Lobby, id: String) -> Dictionary:
 			return { "map": [home.stage_map.scroll], "weak": [home._card.foe_name, home._card.weak], "daily": ["attendance", "daily", "event", "mail"].map(func(key: String) -> Control: return home.side_buttons[key]) }
 		"character":
 			var hero := lobby._character_page
-			return { "info": _figures(hero._info), "element": _figures(hero._info), "bless": [hero.shelf.aura], "list": [hero._list_title, hero._scroll] }
+			return { "info": _figures(hero._info), "element": _figures(hero._info), "bless": [hero.shelf.aura], "list": [hero.shelf.heading, hero._scroll] }
 		"weapon":
 			var rack := lobby._weapon_page
-			return { "list": [rack._count, rack._scroll], "info": _figures(rack._info), "act": [rack.loadout.enhance_button, rack.equip_button] }
+			return { "list": [rack.shelf.heading, rack._scroll], "info": _figures(rack._info), "act": [rack.loadout.enhance_button, rack.equip_button] }
 		"tower":
-			var bench := lobby._tower_page
-			if bench.wide:
-				var leaf := bench.leaf
-				return { "sets": leaf.draft.tabs, "parts": leaf.draft.callouts.values(), "element": leaf.draft.tags.get_children(), "recipes": [leaf.browse] }
-			return { "sets": [bench._preset_button], "parts": [bench._slots], "element": bench._traits_box.get_children(), "recipes": [bench._browse] }
+			var leaf := lobby._tower_page.leaf
+			return { "sets": leaf.draft.tabs, "parts": leaf.draft.callouts.values(), "element": leaf.draft.tags.get_children(), "recipes": [leaf.browse] }
 		"gacha":
 			var shop := lobby._shop_page
 			return { "pools": shop.gacha.home.rows.values(), "free": [shop.gacha.home.free_button], "menu": shop._chips.values().filter(func(chip: Control) -> bool: return chip != shop._chips.get("gacha")) }

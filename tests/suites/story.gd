@@ -108,8 +108,8 @@ func test_story_layout_stable() -> void:
 						seen[part] = rects[part]
 					elif not (seen[part] as Rect2).is_equal_approx(rects[part]):
 						moved.append("%s[%s #%d] %s → %s" % [part, code, i, str(seen[part]), str(rects[part])])
-			var need := BattlePage.text_need(page._stage_text, true)
-			var title_w := BattlePage.text_need(page._title, false)
+			var need := FitText.need(page._stage_text, true)
+			var title_w := FitText.need(page._title, false)
 			if need > page._text_box.size.y + 0.5 or title_w > page._title_room() + 0.5:
 				cramped.append("%s #%d (글 %.0f / 칸 %.0f, 제목 %.0f / %.0f)" % [code, i, need, page._text_box.size.y, title_w, page._title_room()])
 		## 지도 양옆의 단추가 짧은 화면에서 출전을 하단 탭 뒤로 밀어내지 않는다.

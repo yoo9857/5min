@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkgn12rjbrhwd"
-path="res://.godot/imported/frame_map.png-b1b5b7b6730cfb8266028aabd5646cb9.ctex"
+path.bptc="res://.godot/imported/frame_map.png-b1b5b7b6730cfb8266028aabd5646cb9.bptc.ctex"
+path.astc="res://.godot/imported/frame_map.png-b1b5b7b6730cfb8266028aabd5646cb9.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/story/frame_map.png"
-dest_files=["res://.godot/imported/frame_map.png-b1b5b7b6730cfb8266028aabd5646cb9.ctex"]
+dest_files=["res://.godot/imported/frame_map.png-b1b5b7b6730cfb8266028aabd5646cb9.bptc.ctex", "res://.godot/imported/frame_map.png-b1b5b7b6730cfb8266028aabd5646cb9.astc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

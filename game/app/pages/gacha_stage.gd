@@ -240,7 +240,7 @@ func preview_extent() -> Vector2:
 
 
 func _tint() -> Color:
-	var grade: Color = TowerPage.RARITY_COLORS.get(featured_rarity(), UiTheme.GOLD)
+	var grade: Color = Rarity.COLORS.get(featured_rarity(), UiTheme.GOLD)
 	var hue: Color = Signature.TINT.get(featured(), pool_color())
 	return grade.lerp(hue, 0.53)
 

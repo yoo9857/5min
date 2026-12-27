@@ -112,8 +112,8 @@ func _check_copy(tag: String) -> void:
 	for label: Label in [page._stage_name, page._stage_note, page._threat_name, page._title, page._stage_code, page._card._danger]:
 		if not label.visible:
 			continue
-		_expect(BattlePage.text_need(label, false) <= label.size.x + 1.0, tag + " " + label.text)
-	_expect(BattlePage.text_need(page._stage_text, true) <= page._text_box.size.y + 1.0, tag + "_body")
+		_expect(FitText.need(label, false) <= label.size.x + 1.0, tag + " " + label.text)
+	_expect(FitText.need(page._stage_text, true) <= page._text_box.size.y + 1.0, tag + "_body")
 	_expect(page._stage_text.text.replace("\n", " ") == page._card.synopsis.replace("\n", " "), tag + "_copy")
 
 

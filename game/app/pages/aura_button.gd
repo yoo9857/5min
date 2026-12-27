@@ -1,12 +1,10 @@
 ## 용사 · 무기 탭의 「신의 축복」 단추. [강화] · [출전] 과 같은 큰 단추이고 날개 뒤에서 빛살이 천천히 돈다.
-## 가로 = 왼쪽 장의 그림 바로 아래, 세로 = 행동 단추 바로 위의 한 줄. 누르면 그 탭의 칸이 골라진 채 창이 열리고, 지금 올릴 수 있는 칸이 있으면 빨간 점이 뜬다
+## 가로 · 세로 모두 그림 바로 아래. 누르면 그 탭의 칸이 골라진 채 창이 열리고, 지금 올릴 수 있는 칸이 있으면 빨간 점이 뜬다
 extends RefCounted
 
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
-const TALL := 66.0
-const TALL_COMPACT := 56.0
-## 책: 높이 · 책 아래에서 떨어진 만큼 · 폭 (그림 폭의 몫, 가장 좁게 · 넓게)
+## 가로 책: 높이 · 책 아래에서 떨어진 만큼 · 폭 (그림 폭의 몫, 가장 좁게 · 넓게)
 const BOOK_HIGH := 66.0
 const BOOK_FOOT := 66.0
 const BOOK_WIDE := Vector3(0.84, 270.0, 400.0)
@@ -84,23 +82,13 @@ class Entry extends LobbyButton:
 			_halo.draw_texture_rect(STAR, Rect2(spot - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(SPARK, sin(life * PI) * 0.8))
 
 
-static func mount(page: Control, on: bool) -> void:
+static func mount(page: Control) -> void:
 	var shelf := _shelf(page)
-	var b := shelf.aura as Entry
-	if b == null:
-		b = Entry.new(_ready_to_raise.bind(page))
-		b.pressed.connect(func() -> void: page.emit_signal("aura_requested", _pair(page)["character"], _pair(page)["weapon"], "character" if page is CharacterPage else Aura.STRIKE))
-		shelf.aura = b
-		shelf.detail.add_child(b)
-	var home: Control = shelf.detail if on else shelf.column as Control
-	if not home.get_children().has(b):
-		b.reparent(home, false)
-	b.paper = on
-	b.custom_minimum_size.y = 0.0 if on else TALL_COMPACT if page.size.y < 800 else TALL
-	if not on:
-		var under := shelf.controls.get_index()
-		shelf.column.move_child(b, under - 1 if b.get_index() < under else under)
-	b.refresh()
+	var b := Entry.new(_ready_to_raise.bind(page))
+	b.paper = true
+	b.pressed.connect(func() -> void: page.emit_signal("aura_requested", _pair(page)["character"], _pair(page)["weapon"], "character" if page is CharacterPage else Aura.STRIKE))
+	shelf.aura = b
+	shelf.detail.add_child(b)
 
 
 static func _shelf(page: Control) -> Shelf:
@@ -133,5 +121,4 @@ static func _ready_to_raise(page: Control) -> bool:
 
 ## 보고 있는 것이 바뀌었다 → 빨간 점을 다시 본다
 static func tell(shelf: Shelf) -> void:
-	if shelf.aura != null:
-		(shelf.aura as Entry).refresh()
+	(shelf.aura as Entry).refresh()

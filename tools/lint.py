@@ -751,10 +751,10 @@ def lint_screen_lossy():
 ## WebP(mode 0 · 1)는 파일만 작고, 읽을 때 CPU 가 풀어 메모리를 4배 쓴다 — 2026-12-22 로비 282 → 193MB, 그 그림들 읽기 1226 → 293ms.
 ## 가로 · 세로가 4의 배수일 때만 안전하다: 아니면 엔진이 크기를 맞추면서 픽셀 자리가 밀린다 (frame_map 은 모서리를 픽셀로 자르므로 뺀다).
 SCREEN_VRAM = (r"art/(?:(?:gacha/[^/]+|story/[^/]+|raid/[^/]+|skills/[^/]+|skills/special/[^/]+|weapons/[^/]+|collection/cards/[^/]+|ui/lobby_bg|ui/supply/[^/]+"
-               r"|ui/battle/crest_[^/]+)\.(?:png|jpg|webp)"
-               r"|(?:collection/trim/(?:combo_[^/]+|forge_combo|forge_ledger|forge_hammer|lobby_ring)|app/launch/(?:astrolabe|skyblade)|raid/impact_sigil|shop/vip_badge|ui/icons/story_tabs)"
+               r"|ui/battle/crest_[^/]+|fx/fire_[^/]+|fx/rite_digits|collection/album/(?:book|parts|bonds|draft|plate)|ui/settings/(?:account|desk|guide|sound|world))\.(?:png|jpg|webp)"
+               r"|(?:collection/trim/(?:combo_[^/]+|lobby_ring)|app/launch/(?:astrolabe|skyblade)|raid/impact_sigil|shop/vip_badge|ui/icons/story_tabs)"
                r"\.(?:png|svg))\.import")
-SCREEN_VRAM_SKIP = ("art/gacha/spark_dot.png", "art/story/frame_map.png")
+SCREEN_VRAM_SKIP = ("art/gacha/spark_dot.png",)
 
 
 def lint_screen_vram():
@@ -1112,6 +1112,20 @@ def lint_lobby_light():
                   "첫 로비가 {what} 을 다 읽을 때까지 뜨지 않는다: {chain}. 노드를 모르는 가벼운 클래스로 옮겨 부른다 (docs/PERFORMANCE.md \"첫 화면\")")
 
 
+## 전투는 로비의 큰 화면을 부르지 않는다: 스크립트를 부르면 그 스크립트가 상수로 읽어 둔 그림까지 전투 내내 메모리에 남는다.
+## 작은 계산 하나(공명 · 쉼표 숫자 · 글자 맞추기 · 등급 색)를 화면 스크립트에서 빌려 써서 로비 화면 90개와 그림 60 MB 가 전투에 딸려 왔다 (2026-12-27)
+BATTLE_HEAVY = {"game/app/lobby.gd": "로비", "game/app/pages/battle_page.gd": "전투 준비 화면", "game/app/pages/stage_map.gd": "이야기 지도",
+                "game/app/pages/character_page.gd": "용사 화면", "game/app/pages/weapon_page.gd": "무기 화면", "game/app/pages/tower_page.gd": "타워 화면",
+                "game/app/pages/gacha_page.gd": "뽑기 화면", "game/app/pages/shop_page.gd": "상점 화면", "game/app/pages/enhance_rite.gd": "강화 의식",
+                "game/app/radiance_blaze.gd": "축복의 불", "game/app/settings_sheet.gd": "설정 창"}
+
+
+def lint_battle_light():
+    deps = _gd_graph()
+    _report_heavy("battle-light", BATTLE_HEAVY, _reached(["game/battle/battle.gd"], deps), deps,
+                  "전투하는 동안 {what} 과 그 그림이 메모리에 남는다: {chain}. 함께 쓰는 계산은 T · FitText · Rarity · WeaponCard 처럼 가벼운 곳에 두고 부른다 (docs/PERFORMANCE.md §1 의 20)")
+
+
 ## 게임에 들어가는 그림 · 소리인데 이름을 부르는 곳이 없음: 새 그림으로 바꾸고 옛 파일을 남겨 두면 빌드만 커진다 (2026-12-22 정리 때 17개).
 ## 이름 끝 번호(_2 · frame_03)는 떼고 본다. "vo_skill_" + 용사처럼 이어 붙여 부르는 이름은 앞부분과 뒷부분이 따로 나오면 통과.
 ART_SUFFIXES = {".png", ".jpg", ".webp", ".svg", ".ogg", ".wav", ".mp3"}
@@ -1354,6 +1368,7 @@ def main():
     lint_skill_art()
     lint_boot_light()
     lint_lobby_light()
+    lint_battle_light()
     lint_background()
     lint_unused_art()
     lint_texture_size()

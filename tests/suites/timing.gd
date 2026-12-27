@@ -48,6 +48,54 @@ func test_router() -> void:
 	await get_tree().process_frame
 
 
+## 멈춘 전투에서 나갈 때: 새 화면을 읽는 동안 옛 전투가 다시 움직이면, 그 사이 진 판이 멈춤을 다시 걸어 새 화면이 얼어붙었다 (2026-12-27)
+## 대체 화면까지 못 열면 고른 언어로 알리고, 누르면 다시 시도한다
+func test_nowhere_to_go() -> void:
+	var stage := Node.new()
+	add_child(stage)
+	Router.stage = stage
+	var home := Router.fallback_path
+	var key := Router.trouble_key
+	Router.fallback_path = "res://scenes/none.tscn"
+	Router.trouble_key = "launch.trouble"
+	var went: bool = await Router.goto("res://scenes/no_such_scene.tscn")
+	check(not went and Router._status.visible and Router._status.text == T.t("launch.trouble") and not Router.busy, "전환: 갈 곳이 없으면 안내 글 (검은 화면 금지)")
+	Router.fallback_path = Routes.LOBBY
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	Router._overlay.gui_input.emit(press)
+	while Router.busy:
+		await get_tree().process_frame
+	check(Router.current_path == Routes.LOBBY and not Router._status.visible and is_zero_approx(Router._overlay.modulate.a), "전환: 안내 글을 누르면 다시 열린다")
+	Router.fallback_path = home
+	Router.trouble_key = key
+	Router.stage = null
+	stage.queue_free()
+	await get_tree().process_frame
+
+
+func test_leaving_paused() -> void:
+	var stage := Node.new()
+	var old := Node.new()
+	add_child(stage)
+	stage.add_child(old)
+	var left: Array[Node.ProcessMode] = []
+	old.tree_exiting.connect(func() -> void: left.append(old.process_mode))
+	Router.stage = stage
+	get_tree().paused = true
+	Router.goto(Routes.LOBBY)
+	while left.is_empty():
+		await get_tree().process_frame
+	check(left == [Node.PROCESS_MODE_DISABLED], "전환: 멈춰 둔 장면은 새 장면을 읽는 동안에도 멈춰 있다")
+	while Router.busy:
+		await get_tree().process_frame
+	check(not get_tree().paused and not is_instance_valid(old), "전환: 새 화면은 멈춤 없이 열린다")
+	Router.stage = null
+	stage.queue_free()
+	await get_tree().process_frame
+
+
 func test_attack_timing() -> void:
 	for cls: String in ["swordsman", "mage"]:
 		Profile.equip_weapon(cls, "")

@@ -230,8 +230,8 @@ func _visibility() -> void:
 		_show_page(Page.GAME)
 	else:
 		_fold_choices()
-		if not _handing and not ScreenMode.landscape(self):
-			Kit.Album.BookArt.close()
+		if not _handing:
+			WidePage.release_book()
 		_request += 1
 		_confirmed = Callable()
 		_confirm.hide()

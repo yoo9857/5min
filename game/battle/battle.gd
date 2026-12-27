@@ -142,7 +142,7 @@ func _connect_stage() -> void:
 	apply_speed()
 	_hud.skill_requested.connect(_on_skill_requested)
 	if GameDB.classes.is_empty():
-		_fail_fast("직업 데이터가 없습니다. data/classes.json 을 확인하세요.")
+		_fail_fast(T.t("battle.broken"))
 		return
 	var routed := str(_route_params.get("class_id", ""))
 	if GameDB.classes.has(routed):

@@ -94,11 +94,11 @@ func fit(view: Vector2, center: Vector2, width: float) -> void:
 func tint(t: float) -> Color:
 	var color := PALE
 	for i: int in plan.strikes.size():
-		var tone: Color = TowerPage.RARITY_COLORS[plan.tiers[i]] if plan.tiers[i] != "common" else PALE.lerp(TowerPage.RARITY_COLORS["common"], 0.6)
+		var tone: Color = Rarity.COLORS[plan.tiers[i]] if plan.tiers[i] != "common" else PALE.lerp(Rarity.COLORS["common"], 0.6)
 		color = color.lerp(tone, smoothstep(0.0, 0.14, t - plan.strikes[i]))
 	if plan.hush_at >= 0.0:
 		var from := plan.burst_at - _n("crack_sec")
-		color = color.lerp(TowerPage.RARITY_COLORS["legend"], smoothstep(from, from + 0.1, t))
+		color = color.lerp(Rarity.COLORS["legend"], smoothstep(from, from + 0.1, t))
 	return color
 
 
@@ -194,7 +194,7 @@ func _draw_pane() -> void:
 	var after := _t - plan.burst_at
 	if split <= 0.0 or after > AFTER_SEC:
 		return
-	var gold: Color = TowerPage.RARITY_COLORS["legend"]
+	var gold: Color = Rarity.COLORS["legend"]
 	var reach := size.length() * 0.5
 	if after < 0.0:
 		_pane.draw_rect(Rect2(Vector2.ZERO, size), gold.darkened(0.55 - 0.35 * split))
@@ -249,8 +249,8 @@ func shine(c: Control, light: Light) -> void:
 		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(color.lightened(0.6), 0.2 * strong * pow(maxf(0.0, 1.0 - age / 0.13), 2.0) * Calm.light()))
 	if plan.hush_at >= 0.0:
 		var split := smoothstep(plan.burst_at - _n("crack_sec"), plan.burst_at, t)
-		light.flare(_center, _width * 1.3 * split, Color(TowerPage.RARITY_COLORS["legend"], 0.8 * split * over))
-		light.rays(_center, _clock * 1.2, size.length() * 0.62, Color(TowerPage.RARITY_COLORS["legend"], 0.42 * split * split * over))
+		light.flare(_center, _width * 1.3 * split, Color(Rarity.COLORS["legend"], 0.8 * split * over))
+		light.rays(_center, _clock * 1.2, size.length() * 0.62, Color(Rarity.COLORS["legend"], 0.42 * split * split * over))
 
 
 func _shock(c: Control, r: float, color: Color, turn: int) -> void:

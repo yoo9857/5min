@@ -39,11 +39,13 @@ func _run() -> void:
 		"battle": _battle.bind({ "stage_id": "forest_3" }), "snow": _battle.bind({ "stage_id": "pass_7" }), "isle": _battle.bind({ "stage_id": "isle_7" }), "sluice": _battle.bind({ "stage_id": "isle_1" }),
 		"boss": _battle.bind({ "mode": "boss" }), "endless": _battle.bind({ "mode": "endless" }), "fight": _fight, "result": _result, "turn": _turn,
 	}
+	var seen := 0
 	for id: String in _cases:
 		if wanted.is_empty() or id in wanted:
+			seen += 1
 			await _measure(id, _cases[id])
-	print("leak_hunt: 새는 화면 %d · 기록된 오류 %d" % [_leaks, GameLog.error_count])
-	get_tree().quit(_leaks)
+	print("leak_hunt: 화면 %d개 중 새는 화면 %d · 기록된 오류 %d" % [seen, _leaks, GameLog.error_count])
+	get_tree().quit(_leaks if seen > 0 else 1)
 
 
 func _measure(id: String, act: Callable) -> void:

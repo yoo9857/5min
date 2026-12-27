@@ -1,4 +1,4 @@
-## 용사 초상화나 무기 전시대 안에서만 재생하는 강화 결과.
+## 용사 초상화나 무기 전시대 안에서만 재생하는 강화 결과: 그림에 칠한 물감 띠.
 extends Control
 
 const Glyph := preload("res://game/app/pages/collection_glyph.gd")
@@ -11,10 +11,14 @@ const GOLD := Color("ffdc79")
 const TOP := Rect2(0, 0, 1, 0)
 const HOLD := 1.85
 
-var bottom_inset := 68.0
-## 책 위(가로 화면): 금속 판 대신 그림에 칠한 물감 띠
-var _paper := false
-var _frame: StyleBox
+## 그림 맨 아래에서 띄우는 높이 · 띠의 양옆 · 글의 양옆 (좁은 그림에서는 줄인다)
+const FOOT := 34.0
+const SIDE := 26.0
+const SIDE_NARROW := 8.0
+const TEXT := 58.0
+const TEXT_NARROW := 40.0
+const NARROW := 330.0
+
 var _panel: Control
 var _title: Label
 var _gains: HBoxContainer
@@ -25,26 +29,22 @@ var _clock := 0.0
 var _motion: Tween
 
 
-## 결과 판을 그림 아래에서 얼마나 띄울까 (세로 = 그림 위 글을 피해서, 가로 = 그림 맨 아래)
-func settle(inset: float, paper := false) -> void:
-	bottom_inset = inset
-	_paper = paper
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if paper else CanvasItem.TEXTURE_FILTER_PARENT_NODE
-	ShopSkin.pin(_panel, 26 if paper else 8, -inset - 100, -26 if paper else -20, -inset, Rect2(0, 1, 1, 0))
+func _seat() -> void:
+	var side := SIDE_NARROW if size.x < NARROW else SIDE
+	var text := TEXT_NARROW if size.x < NARROW else TEXT
+	_panel.offset_left = side
+	_panel.offset_right = -side
 	for label: Label in [_title, _extra]:
-		if label != null:
-			label.offset_left = 58 if paper else 31
-			label.offset_right = -58 if paper else -31
-			label.add_theme_constant_override("outline_size", 0 if paper else 4)
+		label.offset_left = text
+		label.offset_right = -text
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frame = UiTheme.skin_or("chip", UiTheme.box(Color("111939"), GOLD, 2, 0, 16))
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_panel = Control.new()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(self, _panel, 0, 0, 0, 0)
-	settle(bottom_inset)
+	ShopSkin.place(self, _panel, SIDE, -FOOT - 100, -SIDE, -FOOT, Rect2(0, 1, 1, 0))
 	_title = _line(29, GOLD, 9, 51)
 	_gains = HBoxContainer.new()
 	_gains.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -67,13 +67,14 @@ func _ready() -> void:
 		_gains.add_child(amount)
 		_values.append(amount)
 	_extra = _line(21, ShopSkin.MINT, 75, 107)
+	resized.connect(_seat)
 	hide()
 
 
 func _line(px: int, tone: Color, top: float, bottom: float) -> Label:
 	var label := ShopSkin.text("", px, tone, HORIZONTAL_ALIGNMENT_CENTER)
-	label.add_theme_constant_override("outline_size", 4)
-	ShopSkin.place(_panel, label, 31, top, -31, bottom, TOP)
+	label.add_theme_constant_override("outline_size", 0)
+	ShopSkin.place(_panel, label, TEXT, top, -TEXT, bottom, TOP)
 	return label
 
 
@@ -105,7 +106,7 @@ func _play() -> void:
 	while _success and px_gain > 15:
 		for value: Label in _values:
 			value.add_theme_font_size_override("font_size", px_gain)
-		if _gains.get_combined_minimum_size().x <= _panel.size.x - (112 if _paper else 56):
+		if _gains.get_combined_minimum_size().x <= _panel.size.x - _title.offset_left * 2.0 + 4.0:
 			break
 		px_gain -= 1
 	_extra.visible = not _extra.text.is_empty()
@@ -113,8 +114,7 @@ func _play() -> void:
 	var font := _title.get_theme_font("font")
 	for label: Label in [_title, _extra]:
 		var px := 21 if label == _extra else 29 if _success else 24
-		while px > 15 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x - 2:
-			px -= 1
+		px = FitText.size(font, label.text, px, 15, label.size.x - 2)
 		label.add_theme_font_size_override("font_size", px)
 	show()
 	_tick(0)
@@ -143,11 +143,8 @@ func _draw() -> void:
 	var r := _panel.get_rect()
 	if _success:
 		_sparks(r)
-	if _paper:
-		var tex := BAND if _success else BAND_SHORT
-		Album.piece(self, tex, r, Vector2(76, 68), r.size.y / tex.get_height())
-	else:
-		draw_style_box(_frame, r)
+	var tex := BAND if _success else BAND_SHORT
+	Album.piece(self, tex, r, Vector2(76, 68), r.size.y / tex.get_height())
 	if not _success:
 		return
 	var shine := sin(PI * clampf((_clock - 0.1) / 0.74, 0, 1))
@@ -156,7 +153,7 @@ func _draw() -> void:
 	_light(GLOW, p, Vector2(117, 18), Color(GOLD, shine))
 	_light(STAR, p, Vector2.ONE * 61, Color(Color.WHITE, shine))
 	for sign_x: float in [-1.0, 1.0]:
-		var jewel := Vector2(r.get_center().x + sign_x * (_title_half() + 26.0 if _paper else 113.0), r.position.y + 29)
+		var jewel := Vector2(r.get_center().x + sign_x * (_title_half() + 26.0), r.position.y + 29)
 		_light(GLOW, jewel, Vector2(52, 36), Color(GOLD, 0.42))
 		_light(STAR, jewel, Vector2.ONE * (32 + 8 * shine), GOLD)
 		_light(STAR, jewel + Vector2(sign_x * 13.0, 7), Vector2.ONE * 17, Color.WHITE)

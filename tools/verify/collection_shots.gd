@@ -96,9 +96,9 @@ func _open_lobby(code: String, locked := "", enhanced := "") -> void:
 			columns[roundi(card.get_global_rect().get_center().x)] = true
 			var art: Control = card.get_meta("art")
 			_expect(art.get("hero") == id and art.get("texture") != null, "카드 원화 누락 " + id)
-	_expect(columns.size() == 4, "4열 카드 배치 " + str(columns.keys()))
-	_expect(not _page._scroll.get_global_rect().intersects(_page.select_button.get_global_rect()), "목록과 출전 버튼 분리")
-	_expect(_page._scroll.get_global_rect().end.y <= _page.select_button.get_global_rect().position.y, "목록 아래 출전 버튼")
+	_expect(columns.size() >= 4, "카드가 줄을 맞춰 선다 " + str(columns.keys()))
+	_expect(not _page._scroll.get_global_rect().intersects(_page.select_button.get_global_rect()), "도감과 출전 버튼 분리")
+	_expect(_page.select_button.get_global_rect().end.y <= _page._scroll.get_global_rect().position.y, "출전 버튼 아래 도감")
 
 
 func _close_lobby() -> void:

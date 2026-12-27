@@ -54,7 +54,7 @@ class Card extends Control:
 		var claim: bool = row["ready"]
 		_title.text = row["title"]
 		_when.text = row["when"]
-		_gems.text = ShopPage.grouped(int(row["gems"]))
+		_gems.text = T.number(int(row["gems"]))
 		_open.visible = claim
 		_wait.visible = not claim
 		(_open.get_child(0) as Label).text = T.t("shop.earn.ready")

@@ -1,5 +1,5 @@
 ## 용사 원화를 크게 본다. 확대 중에는 로비 입력을 가린다. 좌우 탐색은 출전 선택이나 현재 상세를 바꾸지 않는다.
-## 세로 = 위 이름줄과 아래 단추. 가로 = 원화가 제 빛(흐린 같은 그림) 속에 놓이고, 이름 · 소개는 왼쪽 아래, 단추는 오른쪽 아래.
+## 원화가 제 빛(흐린 같은 그림) 속에 놓인다. 가로 = 이름 · 소개는 원화의 왼쪽 아래, 단추는 오른쪽 아래. 세로 = 원화 아래의 빈자리에 이름 · 소개와 단추.
 extends CanvasLayer
 
 signal inspected(id: String)
@@ -19,22 +19,21 @@ const SWAP_SEC := 0.6
 const FEATHER := 0.14
 const MARGIN := 44.0
 const ARROW := 66.0
+## 세로: 원화 아래에 남기는 글의 자리 · 원화의 아래 끝이 빛 속으로 스미는 몫
+const TALE := 236.0
+const FOOT := 0.10
 
-var inspect := LobbyButton.new()
 var current := ""
-## 가로 화면의 글과 단추. 도감 책과 같은 배율로 키운다
+## 글과 단추. 가로 화면에서는 도감 책과 같은 배율로 키운다
 var side := Control.new()
 var arrows: Array[Button] = []
 var words: Label
-var _look := LobbyButton.new()
+var inspect := LobbyButton.new()
 var _ids: Array[String] = []
-var _wide := false
 var _theater := ColorRect.new()
 var _mist := TextureRect.new()
 var _mist_last := TextureRect.new()
 var _poster := TextureRect.new()
-var _tall := Control.new()
-var _caption: Label
 var _close: Button
 var _crest := Crest.new()
 var _title: Label
@@ -64,39 +63,12 @@ func _ready() -> void:
 	_paint.shader = EDGE
 	_paint.set_shader_parameter("fibre", Album.FIBRE)
 	_poster.material = _paint
-	_build_tall()
 	_build_side()
 	_theater.resized.connect(_fit)
 
 
 func _exit_tree() -> void:
 	_forget()
-
-
-func _build_tall() -> void:
-	_tall.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(_theater, _tall, 0, 0, 0, 0)
-	var safe := SafeArea.margins(get_viewport())
-	var head := ShopSkin.panel(Color("0b1427cc"), Color("796045"), 12)
-	ShopSkin.place(_tall, head, 18, 15 + float(safe["top"]), -18, 83 + float(safe["top"]), Rect2(0, 0, 1, 0))
-	_caption = ShopSkin.text("", 25, ShopSkin.IVORY)
-	ShopSkin.place(head, _caption, 20, 0, -158, 0)
-	var close := UiTheme.button(T.t("settings.close"), 52)
-	ShopSkin.action(close, 21, true)
-	close.pressed.connect(shut)
-	ClickFx.sounds(close, "")
-	ShopSkin.place(head, close, -144, 6, -9, -9, Rect2(1, 0, 0, 1))
-	var bottom := -18.0 - float(safe["bottom"])
-	inspect.display(LobbyButton.Face.DEPLOY, T.t("collection.inspect"))
-	inspect.pressed.connect(_choose)
-	ClickFx.sounds(inspect, "")
-	ShopSkin.place(_tall, inspect, -143, bottom - 73, 143, bottom, Rect2(0.5, 1, 0, 0))
-	for right: bool in [false, true]:
-		var button := UiTheme.button(T.t("collection.next" if right else "collection.prev"), 60)
-		ShopSkin.action(button, 21, true)
-		button.pressed.connect(cycle.bind(1 if right else -1))
-		ClickFx.sounds(button, "")
-		ShopSkin.place(_tall, button, -159 if right else 22, bottom - 60, -22 if right else 159, bottom, Rect2(1.0 if right else 0.0, 1, 0, 0))
 
 
 func _build_side() -> void:
@@ -112,12 +84,12 @@ func _build_side() -> void:
 	_close.accessibility_name = T.t("settings.close")
 	_close.pressed.connect(shut)
 	ClickFx.sounds(_close, "")
-	_look.paper = true
-	_look.deploy_mark = "gallery"
-	_look.display(LobbyButton.Face.DEPLOY, T.t("collection.inspect"))
-	_look.pressed.connect(_choose)
-	ClickFx.sounds(_look, "")
-	side.add_child(_look)
+	inspect.paper = true
+	inspect.deploy_mark = "gallery"
+	inspect.display(LobbyButton.Face.DEPLOY, T.t("collection.inspect"))
+	inspect.pressed.connect(_choose)
+	ClickFx.sounds(inspect, "")
+	side.add_child(inspect)
 	_count = ShopSkin.text("", 19, CREAM, HORIZONTAL_ALIGNMENT_CENTER)
 	_count.add_theme_constant_override("outline_size", 0)
 	_count.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -131,7 +103,6 @@ func _build_side() -> void:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_theme_constant_override("separation", 14)
 	_column.add_child(head)
-	_crest.look = Crest.Look.SEAL
 	_crest.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_crest.custom_minimum_size = Vector2(66, 66)
 	_crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -184,11 +155,10 @@ func _cross(button: Button) -> void:
 		button.draw_line(at + Vector2(-8, -8 * way), at + Vector2(8, 8 * way), Color("ffe2a0"), 3.2, true)
 
 
-func open(id: String, ids: Array[String], wide: bool) -> void:
+func open(id: String, ids: Array[String]) -> void:
 	_ids = ids
-	_wide = wide
 	show()
-	_dress()
+	side.show()
 	_fit()
 	display(id, false)
 
@@ -208,45 +178,70 @@ func shut() -> void:
 
 
 ## 보는 중에 화면을 돌렸거나 목록이 바뀌었을 때
-func renew(ids: Array[String], fallback: String, wide: bool) -> void:
+func renew(ids: Array[String], fallback: String) -> void:
 	if visible:
-		open(current if current in ids else fallback, ids, wide)
-
-
-func _dress() -> void:
-	_tall.visible = not _wide
-	side.visible = _wide
-	for sheet: TextureRect in [_mist, _mist_last]:
-		sheet.visible = _wide
-	_paint.set_shader_parameter("feather", FEATHER if _wide else 0.0)
+		open(current if current in ids else fallback, ids)
 
 
 func _fit() -> void:
-	if not _wide or _theater.size.y < 1.0:
+	if _theater.size.y < 1.0 or not visible:
 		return
-	var k := WidePage.zoom(_theater.size)
+	var wide := _theater.size.x > _theater.size.y
+	var k := WidePage.zoom(_theater.size) if wide else 1.0
 	var room := _theater.size / k
 	side.scale = Vector2.ONE * k
 	side.size = room
 	var safe := SafeArea.margins(get_viewport())
-	var left := MARGIN + float(safe["left"]) / k
-	var right := room.x - MARGIN - float(safe["right"]) / k
+	var hem := Vector4(float(safe["left"]), float(safe["top"]), float(safe["right"]), float(safe["bottom"])) / k
+	_paint.set_shader_parameter("feather", FEATHER if wide else 0.0)
+	_paint.set_shader_parameter("foot", 0.0 if wide else FOOT)
+	_poster.anchor_bottom = 1.0 if wide else 0.0
+	_poster.offset_top = 0.0
+	_poster.offset_bottom = 0.0
+	if wide:
+		_fit_wide(room, hem)
+	else:
+		_fit_tall(room, hem)
+	ShopSkin.fit_now(_title, 46, 22)
+
+
+func _fit_wide(room: Vector2, hem: Vector4) -> void:
+	var left := MARGIN + hem.x
+	var right := room.x - MARGIN - hem.z
 	var half := minf(room.y * RATIO, room.x) * 0.5
 	var middle := room.x * 0.5
-	var foot := room.y - 40.0 - float(safe["bottom"]) / k
+	var foot := room.y - 40.0 - hem.w
 	for i: int in 2:
 		arrows[i].size = Vector2.ONE * ARROW
 		arrows[i].position = Vector2(middle + (half + 4.0) * (i * 2.0 - 1.0) - ARROW * 0.5, (room.y - ARROW) * 0.5)
 	_close.size = Vector2.ONE * 58.0
 	_close.position = Vector2(right - 58.0, 34.0)
-	var wide := minf(250.0, right - middle - half - 14.0)
-	_look.size = Vector2(wide, 66.0)
-	_look.position = Vector2(right - wide, foot - 66.0)
+	var span := minf(250.0, right - middle - half - 14.0)
+	inspect.size = Vector2(span, 66.0)
+	inspect.position = Vector2(right - span, foot - 66.0)
 	_count.position = Vector2(left, 38.0)
 	_count.size = Vector2(124.0, 46.0)
 	_column.position = Vector2(left, foot - 340.0)
 	_column.size = Vector2(minf(430.0, middle - half - left - 14.0), 340.0)
-	ShopSkin.fit_now(_title, 46, 22)
+
+
+## 세로: 원화는 위에서부터 온 폭으로, 그 아래 빈자리(화면이 길수록 넓다)에 이름 · 소개와 단추. 화살표는 원화의 양옆 가장자리에
+func _fit_tall(room: Vector2, hem: Vector4) -> void:
+	var foot := room.y - 26.0 - hem.w
+	var art := minf(room.x / RATIO, room.y - hem.w - TALE)
+	_poster.offset_bottom = art
+	for i: int in 2:
+		arrows[i].size = Vector2.ONE * ARROW
+		arrows[i].position = Vector2(12.0 if i == 0 else room.x - ARROW - 12.0, (art - ARROW) * 0.5)
+	_close.size = Vector2.ONE * 58.0
+	_close.position = Vector2(room.x - 78.0, 22.0 + hem.y)
+	_count.position = Vector2(20.0, 28.0 + hem.y)
+	_count.size = Vector2(124.0, 46.0)
+	var high := minf(foot - art, 260.0)
+	inspect.size = Vector2(236.0, 66.0)
+	inspect.position = Vector2(room.x - 236.0 - 26.0, foot - 66.0)
+	_column.position = Vector2(30.0, foot - high)
+	_column.size = Vector2(room.x - 236.0 - 26.0 - 30.0 - 18.0, high)
 
 
 func display(id: String, melts := true) -> void:
@@ -263,8 +258,7 @@ func display(id: String, melts := true) -> void:
 	elif ResourceLoader.exists(full):
 		_waits = full
 		set_process(true)
-	if _wide:
-		_mist.texture = haze(small)
+	_mist.texture = haze(small)
 	_tell(id)
 	_swap(melts)
 
@@ -273,8 +267,6 @@ func _tell(id: String) -> void:
 	var hero := T.data("class", id, "hero", "")
 	var kind := T.data("class", id, "name", str((GameDB.classes.get(id, {}) as Dictionary).get("name", id)))
 	var place := _ids.find(id) + 1
-	_caption.text = "%02d / %02d    %s  ·  %s" % [place, _ids.size(), hero, kind]
-	ShopSkin.fit_now(_caption, 25, 15)
 	_count.text = "%d / %d" % [place, _ids.size()]
 	_title.text = kind
 	ShopSkin.fit_now(_title, 46, 22)
@@ -377,8 +369,7 @@ func _touch(event: InputEvent) -> void:
 		if absf(diff.x) > maxf(48.0, absf(diff.y)):
 			cycle(-1 if diff.x > 0 else 1)
 		elif diff.length() < 20.0:
-			var bar := side if _wide else _tall
-			bar.visible = not bar.visible
+			side.visible = not side.visible
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

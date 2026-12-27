@@ -165,7 +165,7 @@ func _build_tabs() -> void:
 
 func _fit_tab(chip: Button) -> void:
 	var sizes: Array[int] = [24, 22, 20, 18, 16]
-	BattlePage.fit_font(chip.get_meta("title"), sizes, Vector2(chip.size.x - (Layout.TAB_SIDE * 2.0 if wide else 66.0), 0))
+	FitText.pick(chip.get_meta("title"), sizes, Vector2(chip.size.x - (Layout.TAB_SIDE * 2.0 if wide else 66.0), 0))
 	if chip == _chips[_section]:
 		_marker.size = chip.size
 		_marker.position = chip.position
@@ -295,7 +295,7 @@ func _refresh_balance() -> void:
 	var amount := Profile.currency("gems")
 	if _balance.get_meta("amount", -1) != amount:
 		_balance.set_meta("amount", amount)
-		_balance.text = T.t("shop.gem_balance", [grouped(amount)])
+		_balance.text = T.t("shop.gem_balance", [T.number(amount)])
 
 
 ## 같은 혜택만 주는 상품은 다른 묶음으로 혜택을 모두 받았을 때도 잠근다.
@@ -326,7 +326,7 @@ static func _test_store() -> bool:
 ## 가격 단추 글: 원 상품은 "19,000원", 보석 상품은 "보석 250"
 static func price_of(row: Dictionary) -> String:
 	if str(row.get("pay", "krw")) == "gems":
-		return T.t("shop.price_gems", [grouped(int(row.get("price", 0)))])
+		return T.t("shop.price_gems", [T.number(int(row.get("price", 0)))])
 	return price_text(int(row.get("price", 0)))
 
 
@@ -335,24 +335,13 @@ static func title_of(item_id: String) -> String:
 	var row: Dictionary = GameDB.shop.get(item_id, {})
 	if str(row.get("kind", "")) == "currency":
 		if int(row.get("gems", 0)) > 0:
-			return T.t("shop.gems", [grouped(_gem_total(row))])
-		return T.t("shop.coins", [grouped(int(row.get("coins", 0)))])
+			return T.t("shop.gems", [T.number(_gem_total(row))])
+		return T.t("shop.coins", [T.number(int(row.get("coins", 0)))])
 	return T.t("shop.%s.name" % item_id)
 
 
 static func price_text(won: int) -> String:
-	return T.t("shop.price", [grouped(won)])
-
-
-## 1234567 → "1,234,567"
-static func grouped(n: int) -> String:
-	var digits := str(absi(n))
-	var out := ""
-	for i: int in digits.length():
-		if i > 0 and (digits.length() - i) % 3 == 0:
-			out += ","
-		out += digits[i]
-	return ("-" if n < 0 else "") + out
+	return T.t("shop.price", [T.number(won)])
 
 
 ## 상품 카드에 보일 줄: 평생 혜택 → 재화 → 함께 주는 물건
@@ -363,11 +352,11 @@ static func contents(item_id: String, review := false) -> Array[String]:
 		var held := "  ·  " + T.t("shop.owned") if review and Profile.has_perk(perk) else ""
 		out.append(T.t("shop.perk." + perk) + held)
 	if int(row.get("gems", 0)) > 0:
-		out.append(T.t("shop.gems", [grouped(_gem_total(row))]))
+		out.append(T.t("shop.gems", [T.number(_gem_total(row))]))
 	if int(row.get("bonus", 0)) > 0:
-		out.append(T.t("shop.gem_base", [grouped(int(row["gems"])), grouped(int(row["bonus"]))]))
+		out.append(T.t("shop.gem_base", [T.number(int(row["gems"])), T.number(int(row["bonus"]))]))
 	if int(row.get("coins", 0)) > 0:
-		out.append(T.t("shop.coins", [grouped(int(row["coins"]))]))
+		out.append(T.t("shop.coins", [T.number(int(row["coins"]))]))
 	var tickets := GameDB.shop_tickets(row)
 	for pool: String in tickets:
 		out.append(T.t("shop.tickets", [T.t("gacha.pool." + pool), int(tickets[pool])]))
@@ -418,19 +407,19 @@ func _refresh_review() -> void:
 	ShopSkin.fit_now(_confirm_title, 33)
 	var lines := contents(_pending, true)
 	if _separate_amounts(row):
-		lines.erase(T.t("shop.gems", [grouped(_gem_total(row))]))
-		lines.erase(T.t("shop.coins", [grouped(int(row["coins"]))]))
+		lines.erase(T.t("shop.gems", [T.number(_gem_total(row))]))
+		lines.erase(T.t("shop.coins", [T.number(int(row["coins"]))]))
 	if row["kind"] == "currency":
 		lines.pop_front()
 		if lines.is_empty():
-			lines.append(T.t("shop.gem_balance", [grouped(Profile.currency("gems"))]))
+			lines.append(T.t("shop.gem_balance", [T.number(Profile.currency("gems"))]))
 	_confirm_body.text = "\n".join(lines)
 	_confirm_body.add_theme_font_size_override("font_size", 22 if lines.size() > 2 else 25)
 	_difference.visible = not cash or GameDB.shop_perks(row).any(Profile.has_perk)
 	_difference.text = T.t("shop.no_stack")
 	var short := not cash and remaining < 0
 	if not cash:
-		_difference.text = T.t("shop.gem_short", [grouped(-remaining)]) if short else T.t("shop.gem_after", [grouped(remaining)])
+		_difference.text = T.t("shop.gem_short", [T.number(-remaining)]) if short else T.t("shop.gem_after", [T.number(remaining)])
 	_difference.add_theme_color_override("font_color", GOLD if cash else Color("ffaca4") if short else ShopSkin.MINT)
 	_price_caption.text = T.t("shop.pay_total" if cash else "shop.gem_cost")
 	_confirm_price.text = price_of(row)
@@ -717,9 +706,9 @@ func _build_currency(col: VBoxContainer) -> void:
 		var gem := Display.create("gems", 250, Color("ff6487").lerp(GOLD, tier * 0.14))
 		grid.add_child(gem)
 		ShopSkin.place(gem, ShopArt.create("gems", Color("ff7393"), tier), 10, 5, -10, -147)
-		_caption(gem, grouped(_gem_total(row)), 34, IVORY, -147, -103)
+		_caption(gem, T.number(_gem_total(row)), 34, IVORY, -147, -103)
 		if int(row["bonus"]) > 0:
-			_caption(gem, T.t("shop.included", [grouped(int(row["bonus"]))]), 19, ShopSkin.MINT, -107, -78)
+			_caption(gem, T.t("shop.included", [T.number(int(row["bonus"]))]), 19, ShopSkin.MINT, -107, -78)
 		ShopSkin.place(gem, _buy(id), 9, -77, -9, -10, Rect2(0, 1, 1, 0))
 	var lead: Array[Control] = [head_gems, GemSources.instead(grid, self) if Edition.steam else grid]
 	splits["currency"] = Layout.Split.new(col, lead)

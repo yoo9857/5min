@@ -149,9 +149,6 @@ func _lobby_shots(code: String) -> void:
 	await _open(guide, "craft", code + "_09_craft")
 	Profile.gain("part", str(GameDB.tower_parts.keys()[-1]))
 	lobby.select_tab("tower")
-	await _follow(guide, code + "_09_craft_sets")
-	if lobby._tower_page._preset_button.is_visible_in_tree():
-		lobby._tower_page._preset_button.pressed.emit()
 	await _follow(guide, code + "_09_craft_do")
 	await _open(guide, "stars", code + "_10_stars")
 	guide.note.graduate()

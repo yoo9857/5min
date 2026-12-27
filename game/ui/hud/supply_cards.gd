@@ -151,7 +151,7 @@ static func _line(card: Button, text: String, sizes: Array[int], area: Rect2, wr
 	card.add_child(line)
 	line.position = area.position
 	line.size = area.size
-	line.ready.connect(func() -> void: BattlePage.fit_font(line, sizes, Vector2(area.size.x, area.size.y if wrap else 0.0)))
+	line.ready.connect(func() -> void: FitText.pick(line, sizes, Vector2(area.size.x, area.size.y if wrap else 0.0)))
 	return line
 
 

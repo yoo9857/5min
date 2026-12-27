@@ -89,6 +89,10 @@ func _heroes(lobby: Lobby, prefix: String) -> void:
 	page.show_skills(true)
 	await _shot(prefix + "hero_skills")
 	page.show_skills(false)
+	page.open_art()
+	await get_tree().create_timer(0.5).timeout
+	await _shot(prefix + "hero_art")
+	page.gallery.shut()
 	page.view("frost_witch")
 	await _shot(prefix + "hero_locked")
 
@@ -128,15 +132,17 @@ func _weapons(lobby: Lobby, prefix: String) -> void:
 	page._close_menu()
 	page.view("dawn_saber")
 	await _shot(prefix + "weapon_locked")
+	WeaponPage.Layout.Spread.expand(page.shelf, true)
+	await _shot(prefix + "weapon_all")
+	WeaponPage.Layout.Spread.expand(page.shelf, false)
 
 
 func _towers(lobby: Lobby, prefix: String) -> void:
 	lobby.select_tab("tower", false)
 	var page := lobby._tower_page
 	await _shot(prefix + "tower_open")
-	page._toggle_filters()
-	await _shot(prefix + "tower_filters")
-	page._toggle_filters()
+	page.open_sheet("base_stone")
+	await _shot(prefix + "tower_base")
 	page.open_sheet("weapon_cannon")
 	await _shot(prefix + "tower_compare")
 	page.close_sheet()
@@ -153,18 +159,14 @@ func _towers(lobby: Lobby, prefix: String) -> void:
 			break
 		await get_tree().process_frame
 	await _shot(prefix + "tower_combo")
-	page._combo_fx.stop()
 	page.show_recipes()
 	await _shot(prefix + "tower_book")
-	page._book.present("dragon_breath")
+	page.leaf.pick_recipe("dragon_breath")
 	await _shot(prefix + "tower_recipe")
-	page._book.dismiss()
 	page.select_slot("body")
-	page._open_sort()
+	page.leaf._offer_sorts()
 	await _shot(prefix + "tower_sort")
-	page._open_presets()
-	await _shot(prefix + "tower_presets")
-	page._sort_panel.hide()
+	page.leaf.fold()
 
 
 func _story(lobby: Lobby, prefix: String) -> void:

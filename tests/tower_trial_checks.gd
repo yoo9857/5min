@@ -1,4 +1,4 @@
-## 가로 타워 책의 조립 사슬과 시험 전투 (tests/suites/landscape_pages.gd 가 부른다). 한 장면씩 넘기며 움직임을 잰다.
+## 타워 책의 조립 사슬과 시험 전투 (tests/suites/landscape_pages.gd 가 부른다). 한 장면씩 넘기며 움직임을 잰다.
 extends RefCounted
 
 const Hoist := preload("res://game/ui/tower_hoist.gd")
@@ -15,7 +15,6 @@ static func _stand(root: Node) -> Hoist:
 	hoist.set_process(false)
 	hoist.pulley = Vector2(150, -10)
 	hoist.show_parts({ "base": "base_oak", "body": "body_fire", "weapon": "weapon_crossbow", "rune": "rune_chain" })
-	hoist.drafted = true
 	return hoist
 
 

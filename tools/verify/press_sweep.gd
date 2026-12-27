@@ -34,7 +34,7 @@ func _run() -> void:
 	for line: String in _bad:
 		print("✗ ", line, "  (", _bad[line], ")")
 	print("press_sweep: 단추 %d개를 짚어 어긋난 것 %d개 · 기록된 오류 %d" % [_seen, _bad.size(), GameLog.error_count])
-	get_tree().quit(mini(_bad.size(), 100))
+	get_tree().quit(mini(_bad.size(), 100) if _seen > 0 else 1)
 
 
 func _fresh(grown: bool, lang: String) -> void:

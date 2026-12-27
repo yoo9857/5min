@@ -103,7 +103,7 @@ func display(pool: String, count: int) -> void:
 	else:
 		_currency = Gacha.currency(pool)
 		var price := Gacha.cost(pool, count)
-		cost_text = ShopPage.grouped(price)
+		cost_text = T.number(price)
 		short = Profile.currency(_currency) < price
 	var summary := caption
 	if _role in [Role.CARD, Role.PAIR]:

@@ -79,8 +79,7 @@ class Tile extends Control:
 	func _word(words: String, middle: Vector2, px: int, ink: Color, alpha: float) -> void:
 		var font := get_theme_font("font")
 		var room := size.x - (10.0 if big else 48.0)
-		while px > 11 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-			px -= 1
+		px = FitText.size(font, words, px, 11, room)
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var at := Vector2(roundf(middle.x - wide * 0.5), roundf(middle.y + (font.get_ascent(px) - font.get_descent(px)) * 0.5))
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(0.05, 0.03, 0.08, 0.9 * alpha))

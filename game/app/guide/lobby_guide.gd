@@ -405,7 +405,7 @@ func _steps(id: String) -> Array[Dictionary]:
 			_show_weapon(best)
 			out.append_array([_pull("weapon", best != ""), _go("weapon"), { "name": "equip", "done": _did(id), "at": _lobby._weapon_page.equip_button }])
 		"resonance":
-			if _mate == "" or WeaponPage.resonance_of(_hero(), _mate) != WeaponPage.WeaponCard.Resonance.NOW:
+			if _mate == "" or WeaponPage.WeaponCard.resonance_of(_hero(), _mate) != WeaponPage.WeaponCard.Resonance.NOW:
 				return out
 			_show_weapon(_mate)
 			out.append_array([_go("weapon"), { "name": "pair", "done": Profile.worn_weapon(_hero()) == _mate, "at": _lobby._weapon_page.equip_button }])
@@ -414,8 +414,7 @@ func _steps(id: String) -> Array[Dictionary]:
 			if not got and not Gacha.free_ready("part"):
 				return out
 			var bench := _lobby._tower_page
-			var listed := bench._auto.is_visible_in_tree()
-			out.append_array([_pull("part", got), _go("tower"), { "name": "sets", "done": listed or _fitted, "at": bench._preset_button }, { "name": "craft", "done": _fitted, "at": bench._auto }])
+			out.append_array([_pull("part", got), _go("tower"), { "name": "craft", "done": _fitted, "at": bench._auto }])
 	return out
 
 
@@ -469,9 +468,9 @@ static func _best_weapon() -> String:
 ## 지금 용사와 바로 공명하는 가진 무기 (이미 들었거나 없으면 "" — 읽는 장)
 static func _find_mate() -> String:
 	var hero := _hero()
-	if WeaponPage.resonance_of(hero, Profile.worn_weapon(hero)) == WeaponPage.WeaponCard.Resonance.NOW:
+	if WeaponPage.WeaponCard.resonance_of(hero, Profile.worn_weapon(hero)) == WeaponPage.WeaponCard.Resonance.NOW:
 		return ""
 	for id: String in GameDB.weapons:
-		if Profile.owned("weapon", id) > 0 and WeaponPage.resonance_of(hero, id) == WeaponPage.WeaponCard.Resonance.NOW:
+		if Profile.owned("weapon", id) > 0 and WeaponPage.WeaponCard.resonance_of(hero, id) == WeaponPage.WeaponCard.Resonance.NOW:
 			return id
 	return ""

@@ -80,7 +80,7 @@ static func clear_cache() -> void:
 	_recent_bodies.clear()
 
 
-## 전장을 옮길 때 이전 마물 시트를 전역 캐시에 쌓지 않는다. 사용 중인 노드의 참조는 유지한다.
+## 전장을 옮기거나 로비로 돌아올 때 이전 마물 시트를 전역 캐시에 쌓아 두지 않는다 (긴 밤 뒤에는 30 ~ 50 MB). 사용 중인 노드의 참조는 유지한다.
 static func keep_monster_art(active: Array[String]) -> void:
 	for id: String in _cache.keys():
 		if (GameDB.FROST.is_kin(id) or GameDB.monsters.has(id)) and not id in active:

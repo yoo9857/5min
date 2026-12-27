@@ -143,7 +143,7 @@ func begin(origin: String, destination: String, params: Dictionary) -> float:
 	if home:
 		message = T.t("launch.home") if first else (T.t("launch.return") if origin == Routes.BATTLE else T.t("launch.lobby"))
 		_home_art()
-		_cache.lobby(Profile.selected_class(), ScreenMode.landscape(self))
+		_cache.lobby(Profile.selected_class())
 		var logo := "res://art/app/logo_ko.png" if lang == "ko" else ROOT + "title_" + lang + ".webp"
 		_title = load(logo if ResourceLoader.exists(logo) else ROOT + "title_en.webp")
 	else:
@@ -284,6 +284,7 @@ func _drop(path: String) -> void:
 
 func _release() -> void:
 	_cache.release(_pending)
+	_blurred.clear()
 	_drop(_poster)
 	_drop(_scenery)
 	_poster = ""

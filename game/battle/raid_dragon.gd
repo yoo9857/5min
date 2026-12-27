@@ -38,7 +38,6 @@ const CARD := Vector2i(25, 25)
 const BODY_X := 449.0
 
 static var _meta := {}
-static var _sheets: Array[Texture2D] = []
 static var _card: ArrayMesh
 
 var heart := 0.0
@@ -87,15 +86,17 @@ var _pose := Vector4(1.0, 1.0, 1.0, 0.0)
 var _drift := Vector4.ZERO
 var _entry := {}
 var _entry_sheets: Array[Texture2D] = []
+## 몸 그림 세 장. 용이 사라지면 함께 놓인다 (정적으로 두면 첫 보스전 뒤 로비 · 다음 전투까지 17 MB 를 들고 있는다)
+var _sheets: Array[Texture2D] = []
 
 
 func _init() -> void:
 	BreathRig.prepare()
 	if _meta.is_empty():
 		_meta = JSON.parse_string(FileAccess.get_file_as_string(META))
-		for i: int in int(_meta.sheets):
-			_sheets.append(load(SHEET % i) as Texture2D)
 		_card = _build_card()
+	for i: int in int(_meta.sheets):
+		_sheets.append(load(SHEET % i) as Texture2D)
 	_quad.mesh = _card
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_quad.custom_aabb = AABB(Vector3(-11, -11, -11), Vector3.ONE * 22)

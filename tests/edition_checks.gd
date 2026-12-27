@@ -64,7 +64,7 @@ func _earn(check: Callable, host: Node, shop: ShopPage) -> void:
 	check.call(cards.keys() == expected, "스팀판: 보석 모으기 카드 = 출석 · 일일 미션 · 열린 이벤트 %s" % [cards.keys()])
 	var sum := func(total: int, row: Dictionary) -> int: return total + int(row.get("gems", 0))
 	var week: int = GameDB.attendance.reduce(sum, 0)
-	check.call(week > 0 and cards["attendance"]._gems.text == ShopPage.grouped(week), "스팀판: 카드의 보석 양은 출석 표의 합 (%d)" % week)
+	check.call(week > 0 and cards["attendance"]._gems.text == T.number(week), "스팀판: 카드의 보석 양은 출석 표의 합 (%d)" % week)
 	var asked: Array[String] = []
 	shop.earn_requested.connect(func(id: String) -> void: asked.append(id))
 	for id: String in cards:

@@ -16,6 +16,12 @@ const FRAME := Color(0.05, 0.04, 0.1, 0.95)
 const PICTURES := "res://art/ui/minimap/%s.jpg"
 const BAKED := "res://art/ui/minimap/baked.json"
 const GLOW := preload("res://art/gacha/spark_dot.png")
+## 하얀 동그라미와 마름모 한 장. 표식마다 도형으로 그리면 마물 200마리가 그리기 호출 400번이 되지만, 같은 그림에서 떼면 모두 한 번에 나간다
+const MARKS := preload("res://art/ui/minimap/marks.svg")
+const DISC := Rect2(0, 0, 64, 64)
+const GEM := Rect2(64, 0, 64, 64)
+## 칸의 절반 ÷ 그 안에 그린 표식의 반지름
+const CELL_REACH := 32.0 / 28.0
 ## 테가 지도 둘레로 나오는 폭 · 이보다 넓으면 펼친 지도
 const RIM := 6.0
 const BIG := 200.0
@@ -225,8 +231,8 @@ func _draw_live() -> void:
 	for m: Monster in Foes.all(get_tree()):
 		var at := _to_px(Vector2(m.global_position.x, m.global_position.z))
 		var r := (3.4 if big else 2.2) * (1.9 if m.monster_id == _boss_id else 1.0)
-		_live.draw_circle(at, r + 1.2, FRAME)
-		_live.draw_circle(at, r, MONSTER)
+		_mark(_live, DISC, at, r + 1.2, FRAME)
+		_mark(_live, DISC, at, r, MONSTER)
 	if raid != null:
 		for i: int in 2:
 			var p := _to_px(raid.pads[i])
@@ -252,24 +258,28 @@ func _draw_live() -> void:
 		_view_marks(Rect2(_to_px(focus - VIEW_HALF), VIEW_HALF * 2.0 * _scale()).intersection(Rect2(Vector2.ZERO, size).grow(-3.0)))
 
 
-## 지도 밑의 종이
+func _mark(on: Control, cell: Rect2, at: Vector2, r: float, tone: Color) -> void:
+	var half := Vector2.ONE * r * CELL_REACH
+	on.draw_texture_rect_region(MARKS, Rect2(at - half, half * 2.0), cell, tone)
+
+
+## 테두리와 반짝임이 있는 구슬
 func _dot(on: Control, at: Vector2, r: float, tone: Color) -> void:
-	on.draw_circle(at, r + 1.4, FRAME, true, -1, true)
-	on.draw_circle(at, r, tone, true, -1, true)
-	on.draw_circle(at - Vector2.ONE * r * 0.28, r * 0.34, Color(1.0, 1.0, 1.0, 0.75), true, -1, true)
+	_mark(on, DISC, at, r + 1.4, FRAME)
+	_mark(on, DISC, at, r, tone)
+	_mark(on, DISC, at - Vector2.ONE * r * 0.28, r * 0.34, Color(1.0, 1.0, 1.0, 0.75))
 
 
 ## 지은 타워: 금빛 마름모
 func _tower(at: Vector2, r: float) -> void:
 	for step: Array in [[r + 1.6, FRAME], [r, SITE], [r * 0.45, Color("fffbe0")]]:
-		var d := float(step[0])
-		_live.draw_colored_polygon(PackedVector2Array([at + Vector2.UP * d, at + Vector2.RIGHT * d, at + Vector2.DOWN * d, at + Vector2.LEFT * d]), step[1])
+		_mark(_live, GEM, at, float(step[0]), step[1])
 
 
 ## 용사: 숨은 곳에서도 눈에 띄게 푸른 빛을 두른 구슬
 func _hero(at: Vector2, k: float) -> void:
 	_live.draw_texture_rect(GLOW, Rect2(at - Vector2.ONE * 14.0 * k, Vector2.ONE * 28.0 * k), false, Color(PLAYER, 0.9))
-	_live.draw_circle(at, 5.6 * k, Color("fff3d2"), true, -1, true)
+	_mark(_live, DISC, at, 5.6 * k, Color("fff3d2"))
 	_dot(_live, at, 3.6 * k, Color("2f8fff"))
 
 
@@ -294,9 +304,9 @@ func _draw_top() -> void:
 	var r := _mark_radius()
 	for id: String in _marked:
 		var at := _to_px(_layout.gate_position(id))
-		_top.draw_circle(at, r + 2.0, FRAME, true, -1, true)
-		_top.draw_circle(at, r, _hues.get(id, GATE), true, -1, true)
-		_top.draw_circle(at, r * 0.55, Color("fff2a0"), true, -1, true)
+		_mark(_top, DISC, at, r + 2.0, FRAME)
+		_mark(_top, DISC, at, r, _hues.get(id, GATE))
+		_mark(_top, DISC, at, r * 0.55, Color("fff2a0"))
 
 
 ## 경고 중인 관문에서 퍼지며 흐려지는 고리 (경고가 있는 동안 매 프레임)

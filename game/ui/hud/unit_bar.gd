@@ -134,7 +134,7 @@ func call_it(words: String) -> void:
 func set_hp(current: float, maximum: float) -> void:
 	HudKit.set_bar(bar, current, maximum)
 	ratio = clampf(current / maxf(1.0, maximum), 0.0, 1.0)
-	count(HudKit.comma(ceili(maxf(0.0, current))), " / " + HudKit.comma(roundi(maximum)))
+	count(T.number(ceili(maxf(0.0, current))), " / " + T.number(roundi(maximum)))
 
 
 ## 이름 맞은편의 숫자와 그 옆의 작은 글

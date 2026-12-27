@@ -311,7 +311,7 @@ func _set_marks() -> void:
 	var h := 43.0 if _solo else 24.0
 	_rail = Rect2(_slot.position + Vector2(edge, top), Vector2(_slot.size.x - edge * 2, h))
 	if _solo:
-		_marks.append(Inscription.new(TowerPage.rarity_name(_got.rarity), RIMS[_got.rarity][0]))
+		_marks.append(Inscription.new(Rarity.title(_got.rarity), RIMS[_got.rarity][0]))
 	var fresh := bool(_got.get("new", false))
 	var status := Inscription.new(T.t("gacha.new"), NEW_GOLD, Mark.NEW) if fresh else Inscription.new(T.t("gacha.owned", [_owned]), OWNED, Mark.OWNED_CARDS)
 	_marks.append(status)

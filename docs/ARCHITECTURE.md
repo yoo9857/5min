@@ -2,10 +2,21 @@
 
 > 게임 규칙·덱·타워 체계는 `docs/DESIGN.md`. 이 문서는 코드 구조.
 
+## 0. 기술 스택
+
+| 자리 | 쓰는 것 | 까닭 · 지킬 것 |
+|---|---|---|
+| 게임 | Godot **4.7.2** (`.godot-version`), GDScript, Mobile 렌더러 (Vulkan · Metal, 옛 폰은 OpenGL) | 한 코드로 안드로이드 · iOS · 스팀. 경고도 오류로 컴파일한다. 엔진을 올리면 `core/script_kind.gd`(읽기 빠르게) · `game/ui/type_line.gd`(한글 입력 보호) · 셰이더 모양을 다시 본다 |
+| 서버 | Node **22** (타입스크립트를 그대로 실행), Fastify 5, `pg` 8 → PostgreSQL. 실행에 쓰는 바깥 부품은 이 둘뿐 | 부품이 적을수록 고칠 것도 뚫릴 곳도 적다. `cd server && npm audit` · `npm outdated` 를 달마다 본다. 시험은 PGlite(같은 PostgreSQL 을 Node 안에서)로 DB 없이 돈다 |
+| 운영 | Docker Compose + Caddy (Akamai 오사카), 무중단 배포 · 되돌리기 (`tools/server.sh`) | docs/SERVER_OPS.md |
+| 웹 | 정적 HTML · CSS · JS (빌드 도구 없음) | web/README.md |
+| 검사 | `tools/lint.py`(규칙) · 엄격 컴파일 · `tools/test.py`(영역별) · CI 가 같은 것을 돌린다 | docs/QUALITY.md |
+
 ## 1. 시리즈 구조 (분할 설계)
 ```
 core/            시리즈 공용 엔진 계층 — 게임 내용을 모른다. 후속작에 그대로 복사/서브모듈로 재사용
   game_log.gd      로그 (autoload GameLog): 콘솔 + 파일(user://logs, 크기 제한·교체) + 최근 200줄 보관
+  engine_ear.gd    엔진이 알린 오류(스크립트 오류 · 못 읽은 그림)를 받아 GameLog 에 남긴다
   scene_router.gd  장면 전환 (autoload Router): 비동기 로딩·진행률·페이드·연타 거절·예약·실패 시 대체 화면
   background.gd   뒤에서 하는 일(파일 읽기 · 계산)의 창구: 시작한 일을 적어 두고, 꺼질 때 Router 가 settle() 로 끝까지 기다린다 (안 기다리면 로딩 중에 끌 때 비정상 종료)
   safe_area.gd     노치·홈 바를 피한 안전 영역 여백
@@ -65,9 +76,13 @@ GDScript 에는 try/catch 가 없으므로 **"검증하고, 기록하고, 안전
 | 상태 전이 | `battle.gd` 상태 머신. 승리·패배 동시 발생해도 `_end()` 는 1회만 |
 | 앱 생명주기 | 백그라운드 전환 시 자동 일시정지, 터치 입력 초기화 |
 | 치명 오류 | 부팅 때 `Boot.fatal_problems()` → 오류 화면 + [다시 시도]. 전투 중이면 `Hud.show_fatal()` + [로비로] |
-| 장면 전환 | `Router.goto` 만 사용. 연타 거절, 전환 중 다른 목적지는 1개 예약, 실패하면 로비로, 그것도 실패하면 화면에 안내 (검은 화면 금지) |
-| 세이브 | `SaveStore`: 임시 파일 → 백업 → 교체. 읽기는 본 파일 → 백업 → 기본값. 깨진 세이브는 복구 안내를 로비에서 1회 |
-| 저장 시점 | 값이 바뀌면 즉시. 실패하면 앱이 백그라운드로 가거나 닫힐 때 재시도 |
+| 장면 전환 | `Router.goto` 만 사용. 연타 거절, 전환 중 다른 목적지는 1개 예약, 실패하면 로비로, 그것도 실패하면 화면에 안내하고 누르면 다시 시도 (검은 화면 금지). 20초 넘게 읽으면 기록에 남긴다 |
+| 세이브 | `SaveStore`: 임시 파일 → 백업 → 교체. 읽기는 본 파일 → 임시 파일 → 백업 → 기본값. 못 읽은 본 파일은 `.kept` 로 치워 백업을 덮지 않는다. 깨진 세이브는 복구 안내를 로비에서 1회 |
+| 서버 세션 | 게스트 계정의 열쇠는 `http_session.json` 의 기기 번호뿐 → 같은 `SaveStore` 로 둔다 (깨져도 백업에서) |
+| 저장 시점 | 값이 바뀌면 즉시. 실패하면 `Profile.keeper`(save_keeper.gd)가 3초 뒤부터 간격을 늘려 다시 쓰고, 두 번째도 안 되면 로비에서 저장 공간을 확인하라고 알린다. 앱이 백그라운드로 가거나 닫힐 때도 한 번 더 |
+| 서버의 답 | JSON 묶음이 아니면(앞에 선 장비의 안내 페이지 · 잘린 글) 성공도 거절도 아닌 **끊김**으로 다룬다 (`ServerReply.read`) — 이긴 판을 지우거나 기기 진행을 비우지 않는다 |
+| 튕김 | 켤 때 `user://logs/running` 표시를 두고 제대로 꺼지면 지운다 → 남아 있으면 지난번에 튕겼다 (`GameLog.broke_last`). 설정의 「문의용 정보 복사」에 이 사실과 마지막 경고 · 오류 여섯 줄이 같이 담긴다 (이름 · 계정 없음) |
+| 서버 트랜잭션 | 되돌리기까지 실패하면 처음 오류를 던지고 그 연결은 버린다 (`db.ts` `runTx`) |
 | 로그 | `print` 금지. `GameLog.debug/info/warn/error/warn_once` 만 사용. 배포판도 INFO 이상은 파일에 남는다 (`GameLog.log_path()`, `recent()`) |
 
 ## 4. 성능 원칙 (모바일)

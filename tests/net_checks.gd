@@ -1,0 +1,219 @@
+## 끊김 · 되풀이 · 기기 시계 (HttpBackend, 2026-12-27 출시 전 점검): 이긴 판을 잃지 않고, 「무료」 라고 보인 단추가 보석을 쓰지 않고, 값이 두 번 나가지 않는다.
+## 서버 쪽 규칙은 server/test/fair_play.test.ts
+extends RefCounted
+
+const SESSION := "user://test_net_session.json"
+
+
+## 답을 하나로 정해 둔 HttpBackend: 되풀이 · 로그인까지 진짜 길을 지나간다
+class FixedHttp extends HttpBackend:
+	var code := 200
+	var raw := ""
+
+	func _send(method: int, path: String, body: Dictionary, done: Callable, attempt: int = 0, authed: bool = true, request_owner := "") -> void:
+		_on_reply(HTTPRequest.RESULT_SUCCESS, code, raw.to_utf8_buffer(), [method, path, body, done, attempt, authed, request_owner])
+
+
+## 답을 손에 쥔 HttpBackend: 보낸 [길, 본문, 답할 곳] 을 모아 두고 시험이 답한다
+class HeldHttp extends HttpBackend:
+	var sent: Array[Array] = []
+
+	func _send(_method: int, path: String, body: Dictionary, done: Callable, _attempt: int = 0, _authed: bool = true, _request_owner := "") -> void:
+		sent.append([path, body, done])
+
+	func answer(reply: Dictionary) -> void:
+		var last: Array = sent.pop_front()
+		(last[2] as Callable).call({ "ok": str(reply.get("error", "")) == "", "error": "" }.merged(reply, true))
+
+
+func run(check: Callable) -> void:
+	var saved := Profile.data.duplicate(true)
+	var day := Gacha.server_day
+	_report(check)
+	_start(check)
+	_pay(check)
+	_loadout(check)
+	_clock(check)
+	_strangers(check)
+	_session(check)
+	Profile.data = saved
+	Gacha.server_day = day
+	ServerClock.skew = 0
+	_clear()
+
+
+func _clear() -> void:
+	for suffix: String in ["", SaveStore.BACKUP_SUFFIX, SaveStore.TEMP_SUFFIX, SaveStore.KEPT_SUFFIX]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SESSION + suffix))
+
+
+func _http() -> HeldHttp:
+	_clear()
+	var http := HeldHttp.new()
+	http.session_path = SESSION
+	http._player_id = "p1"
+	http._token = "t"
+	return http
+
+
+func _filed() -> Array:
+	return SaveStore.new(SESSION, 1, {}).load_data().get("pending_reports", [])
+
+
+## 우리 서버가 아닌 것의 답 (앞에 선 장비의 안내 페이지 · 잘린 글 · 빈 답): 성공도 거절도 아니다
+func _strangers(check: Callable) -> void:
+	for odd: Array in [[200, "<html>login</html>"], [200, ""], [403, "Forbidden"], [200, "[1,2]"], [404, "{\"error\""]]:
+		var http := FixedHttp.new()
+		_clear()
+		http.session_path = SESSION
+		http._player_id = "p1"
+		http._token = "t"
+		http._battle_id = "b9"
+		http.code = int(odd[0])
+		http.raw = str(odd[1])
+		var got: Array[Dictionary] = []
+		http.report_battle("forest_1", true, { "survived_sec": 300.0 }, func(r: Dictionary) -> void: got.append(r))
+		for i: int in 6:
+			http._process(10.0)
+		check.call(got.size() == 1 and bool(got[0]["pending"]) and _filed().size() == 1, "낯선 답 %s: 이긴 판을 지우지 않고 다음에 다시 보낸다" % str(odd))
+		http.free()
+	var guest := FixedHttp.new()
+	guest.session_path = SESSION
+	guest._player_id = "p1"
+	guest.raw = "{}"
+	var before := JSON.stringify(Profile.data)
+	var said: Array[Dictionary] = []
+	guest._login_then(func() -> void: pass, func(r: Dictionary) -> void: said.append(r))
+	check.call(said.size() == 1 and guest._player_id == "p1" and JSON.stringify(Profile.data) == before, "로그인: 계정이 빠진 답에 이 기기의 진행을 비우지 않는다")
+	guest.free()
+
+
+## 게스트 계정의 열쇠는 이 파일의 기기 번호뿐이다
+func _session(check: Callable) -> void:
+	_clear()
+	var http := HeldHttp.new()
+	http.session_path = SESSION
+	http._ready()
+	var id := http.device_id()
+	http._save_session()
+	http.free()
+	FileAccess.open(SESSION, FileAccess.WRITE).close()
+	var again := HeldHttp.new()
+	again.session_path = SESSION
+	again._ready()
+	check.call(id.length() > 16 and again.device_id() == id, "세션: 쓰다가 꺼져 빈 파일이 돼도 같은 계정으로 이어진다")
+	again.free()
+	_clear()
+	JsonIO.write(SESSION, { "device_id": "old-device", "token": "t1", "player_id": "p7" }, false)
+	var moved := HeldHttp.new()
+	moved.session_path = SESSION
+	moved._ready()
+	check.call(moved.device_id() == "old-device" and moved._player_id == "p7", "세션: 예전 모양의 파일도 읽는다")
+	moved._save_session()
+	moved.free()
+	var kept := HeldHttp.new()
+	kept.session_path = SESSION
+	kept._ready()
+	check.call(kept.device_id() == "old-device" and kept._token == "t1", "세션: 새 모양으로 옮겨 적어도 그대로")
+	kept.free()
+
+
+func _report(check: Callable) -> void:
+	var http := _http()
+	var got: Array[Dictionary] = []
+	var keep := func(r: Dictionary) -> void: got.append(r)
+	http._battle_id = "b1"
+	http.report_battle("forest_1", true, { "survived_sec": 300.0, "kills": 9 }, keep)
+	check.call(_filed().size() == 1 and str(_filed()[0]["battle_id"]) == "b1", "결과: 답을 기다리는 동안 이미 파일에 있다 (결과 화면에서 앱을 꺼도 남는다)")
+	http._flush_reports()
+	check.call(http.sent.size() == 1, "결과: 보내는 중인 것을 sync 가 겹쳐 보내지 않는다")
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	check.call(bool(got[0]["pending"]) and _filed().size() == 1, "결과: 끊기면 「나중에 저장」 으로 남는다")
+	http._flush_reports()
+	check.call(http.sent.size() == 1 and str(http.sent[0][1]["request_id"]) == str(_filed()[0]["request_id"]), "결과: 다음 sync 때 같은 request_id 로")
+	http.answer({ "stars": 3 })
+	check.call(_filed().is_empty() and http.pending_reports() == 0, "결과: 받아지면 파일에서 지운다")
+	http._battle_id = "b2"
+	http.report_battle("forest_1", true, {}, keep)
+	http.answer({ "error": "implausible" })
+	check.call(_filed().is_empty() and not bool(got[1]["pending"]), "결과: 서버가 거절한 것은 되풀이하지 않는다")
+	http.free()
+
+
+func _start(check: Callable) -> void:
+	var http := _http()
+	var warned: Array[bool] = []
+	var warn := func() -> void: warned.append(true)
+	Events.battle_unrecorded.connect(warn)
+	http.start_battle("forest_1", "story")
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	http._process(10.0)
+	check.call(http.sent.size() == 1 and warned.is_empty(), "시작: 끊기면 조금 뒤 다시 알린다")
+	var stale: Callable = http.sent[0][2]
+	http.start_battle("forest_2", "story")
+	http.sent.remove_at(0)
+	http.answer({ "battle_id": "new" })
+	stale.call({ "ok": true, "error": "", "battle_id": "old" })
+	check.call(http._battle_id == "new", "시작: 늦게 온 옛 판의 답이 지금 판을 덮지 않는다")
+	http.start_battle("forest_1", "story")
+	http.sent.clear()
+	http._ask_battle({}, http._battle_turn, Time.get_ticks_msec() - 1)
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	http._process(10.0)
+	check.call(warned.size() == 1 and http.sent.is_empty(), "시작: 봐주는 시간이 지나면 그만두고 바로 알려 준다")
+	check.call(is_equal_approx(HttpBackend._start_grace(), 20.0), "시작: 봐주는 시간은 서버의 셈과 같다 (2배속 300초 → %.1f초)" % HttpBackend._start_grace())
+	Events.battle_unrecorded.disconnect(warn)
+	http.free()
+
+
+func _pay(check: Callable) -> void:
+	var http := _http()
+	var got: Array[Dictionary] = []
+	var keep := func(r: Dictionary) -> void: got.append(r)
+	Profile.data["gacha"] = { "owned": {}, "pity": {}, "free": {}, "tickets": {} }
+	check.call(Gacha.payment("part", 1) == "free" and Gacha.payment("part", 10) == "pay", "값: 오늘 무료 → free, 열 번 → pay")
+	Profile.add_tickets("part", 10)
+	check.call(Gacha.payment("part", 10) == "ticket", "값: 뽑기권이 되면 ticket")
+	http.pull("part", 1, keep)
+	check.call(http.sent[0][1]["expect"] == "free", "값: 화면에 보인 길을 함께 보낸다")
+	var first := str(http.sent[0][1]["request_id"])
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	http.pull("part", 1, keep)
+	check.call(str(http.sent[0][1]["request_id"]) == first, "값: 끊긴 뒤 똑같이 다시 누르면 같은 요청이다 (두 번 치르지 않는다)")
+	http.answer({ "error": Backend.ERR_CHANGED })
+	check.call(got.size() == 1 and http.sent[0][0] == "/v1/state", "값: 이미 쓴 무료면 최신 상태부터 받아 온다")
+	http.answer({})
+	check.call(got.size() == 2 and str(got[1]["error"]) == Backend.ERR_CHANGED and NetText.error(Backend.ERR_CHANGED) == T.t("net.changed"), "값: 그 다음에 까닭을 알려 준다")
+	http.sent.clear()
+	http.pull("part", 1, keep)
+	check.call(str(http.sent[0][1]["request_id"]) != first, "값: 답을 받은 뒤의 요청은 새 요청이다")
+	http.free()
+
+
+func _loadout(check: Callable) -> void:
+	var http := _http()
+	var mine := LoadoutSync.pack(Profile.data)
+	http._apply_state({ "loadout": mine })
+	http.free()
+	var other := "mage" if Profile.selected_class() != "mage" else "swordsman"
+	Profile.data["selected_class"] = other
+	var again := HeldHttp.new()
+	again.session_path = SESSION
+	again._ready()
+	again._apply_state({ "loadout": mine })
+	check.call(str(Profile.data["selected_class"]) == other, "장착: 바꾸자마자 앱을 껐다 켜도 서버의 옛 장착으로 되돌아가지 않는다")
+	again._push_loadout(10.0)
+	check.call(again.sent.size() == 1 and str(again.sent[0][1]["loadout"]["selected_class"]) == other, "장착: 켜자마자 못 보낸 장착을 보낸다")
+	again.free()
+
+
+func _clock(check: Callable) -> void:
+	var real := int(Time.get_unix_time_from_system())
+	var server := real - 86400
+	Gacha.server_day = Time.get_date_string_from_unix_time(server + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600)
+	ServerClock.skew = 0
+	var fooled := Gacha.today()
+	ServerClock.learn(Time.get_datetime_string_from_unix_time(server) + ".000Z")
+	check.call(fooled != Gacha.server_day and Gacha.today() == Gacha.server_day, "시계: 기기가 하루 빨라도 오늘은 서버의 오늘 (일일 미션이 비워지지 않게)")
+	ServerClock.learn("")
+	check.call(absi(ServerClock.now() - server) <= 2, "시계: 못 읽은 답은 알던 값을 그대로 둔다")

@@ -65,7 +65,7 @@ func build(layout: MapLayout, fires: Array[Dictionary], falls := PackedVector2Ar
 	for i: int in fires.size():
 		var at: Vector2 = fires[i]["at"]
 		var wide := POOL * float(fires[i]["size"]) * (1.25 if float(fires[i].get("lift", 0.0)) > 0.0 else 1.0)
-		var pool := _lying(at, wide)
+		var pool := _layout.lying(at, wide, 0.05)
 		if fires[i].has("level"):
 			pool = Transform3D(Basis.from_scale(Vector3(wide, 1.0, wide)), Vector3(at.x, float(fires[i]["level"]), at.y))
 		pools.set_instance_transform(i, pool)
@@ -121,15 +121,6 @@ func _batch(mesh: Mesh, count: int) -> MultiMesh:
 	node.extra_cull_margin = 8.0
 	add_child(node)
 	return mm
-
-
-## 땅의 기울기를 따라 눕힌 판
-func _lying(at: Vector2, width: float) -> Transform3D:
-	var base := Basis.from_scale(Vector3(width, 1.0, width))
-	var d := width * 0.3
-	base.x.y = (_layout.ground_height_at(at + Vector2(d, 0)) - _layout.ground_height_at(at - Vector2(d, 0))) * 1.6
-	base.z.y = (_layout.ground_height_at(at + Vector2(0, d)) - _layout.ground_height_at(at - Vector2(0, d))) * 1.6
-	return Transform3D(base, Vector3(at.x, _layout.ground_height_at(at) + 0.05, at.y))
 
 
 func _on_ring(ring: int) -> void:

@@ -398,19 +398,19 @@ func _fit_card_text() -> void:
 	if _fitting or _text_box == null or _head_box == null or _title == null or _subtitle == null or _stage_name == null or _stage_text == null:
 		return
 	_fitting = true
-	fit_font(_threat_name, FOE_SIZES if wide else NOTE_SIZES, Vector2(_threat_name.size.x, 0))
-	fit_font(_stage_code, NOTE_SIZES, Vector2(_stage_code.size.x - 13, 0))
-	fit_font(_stage_note, NOTE_SIZES, Vector2(_stage_note.size.x, 0))
-	fit_font(_card.goal, NOTE_SIZES, Vector2(_card.goal.size.x, 0))
-	fit_font(_stage_name, SHORT_NAME_SIZES if _card.size.y < 218 else NAME_SIZES, Vector2(_stage_name.size.x, 0.0))
+	FitText.pick(_threat_name, FOE_SIZES if wide else NOTE_SIZES, Vector2(_threat_name.size.x, 0))
+	FitText.pick(_stage_code, NOTE_SIZES, Vector2(_stage_code.size.x - 13, 0))
+	FitText.pick(_stage_note, NOTE_SIZES, Vector2(_stage_note.size.x, 0))
+	FitText.pick(_card.goal, NOTE_SIZES, Vector2(_card.goal.size.x, 0))
+	FitText.pick(_stage_name, SHORT_NAME_SIZES if _card.size.y < 218 else NAME_SIZES, Vector2(_stage_name.size.x, 0.0))
 	_stage_text.text = _card.synopsis
 	if wide:
 		_fit_story()
 	else:
-		fit_font(_stage_text, COMPACT_SIZES if _card.size.y < 218 else TEXT_SIZES, _text_box.size)
+		FitText.pick(_stage_text, COMPACT_SIZES if _card.size.y < 218 else TEXT_SIZES, _text_box.size)
 	_card.balance_lines()
-	fit_font(_title, TITLE_SIZES, Vector2(_title_room(), 0.0))
-	fit_font(_subtitle, SUBTITLE_SIZES, Vector2(_subtitle.size.x, 0.0))
+	FitText.pick(_title, TITLE_SIZES, Vector2(_title_room(), 0.0))
+	FitText.pick(_subtitle, SUBTITLE_SIZES, Vector2(_subtitle.size.x, 0.0))
 	_fitting = false
 
 
@@ -419,7 +419,7 @@ func _fit_story() -> void:
 	for px: int in TALL_SIZES:
 		_stage_text.text = _card.phrased(px)
 		_stage_text.add_theme_font_size_override("font_size", px)
-		if text_need(_stage_text, true) <= _text_box.size.y:
+		if FitText.need(_stage_text, true) <= _text_box.size.y:
 			break
 	_card.even_out(_stage_text.get_theme_font_size("font_size"))
 
@@ -429,27 +429,6 @@ func _title_room() -> float:
 	if wide:
 		return _head_box.size.x
 	return maxf(0.0, _head_box.size.x - _tag.size.x - HEAD_GAP)
-
-
-## label 의 글이 room 에 들어가는 가장 큰 글자 크기를 sizes(큰 것부터)에서 고른다. room.y 가 0 이면 한 줄의 너비만 본다.
-## 여러 줄은 라벨이 실제로 나눈 줄 수로 잰다 (글꼴로 따로 계산하면 줄 간격 · 줄바꿈 규칙이 달라 넘치는 것을 놓친다)
-static func fit_font(label: Label, sizes: Array[int], room: Vector2) -> int:
-	var picked: int = sizes[sizes.size() - 1]
-	for font_size: int in sizes:
-		label.add_theme_font_size_override("font_size", font_size)
-		if room.x <= 0.0 or text_need(label, room.y > 0.0) <= (room.y if room.y > 0.0 else room.x):
-			picked = font_size
-			break
-	label.add_theme_font_size_override("font_size", picked)
-	return picked
-
-
-## 지금 글자 크기에서 글이 차지하는 크기: 여러 줄이면 높이(줄 수 × 줄 높이 + 줄 간격), 한 줄이면 너비
-static func text_need(label: Label, lines: bool) -> float:
-	if not lines:
-		return label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-	var count := label.get_line_count()
-	return count * label.get_line_height() + maxi(0, count - 1) * label.get_theme_constant("line_spacing")
 
 
 ## 같은 장의 첫 전투부터 보스까지 위협 칸을 나눈다. 다음 장의 첫 전투부터 모두 만점이 되는 것을 막는다.

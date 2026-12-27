@@ -15,7 +15,6 @@ const Focus := preload("res://game/app/pages/summon_focus.gd")
 const Lens := preload("res://game/app/pages/summon_camera.gd")
 const FOIL := preload("res://game/app/pages/gacha_foil.gdshader")
 const DIM := Color(0.03, 0.02, 0.08)
-const HOT := Color(1.0, 0.97, 0.85)
 const Card := preload("res://game/app/pages/summon_card.gd")
 const Fx := preload("res://game/app/pages/summon_impact.gd")
 const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
@@ -593,7 +592,7 @@ func _art_rect(i: int, tex: Texture2D) -> Rect2:
 
 
 func _rarity_color(rarity: String) -> Color:
-	return TowerPage.RARITY_COLORS.get(rarity, Color.WHITE)
+	return Rarity.COLORS.get(rarity, Color.WHITE)
 
 
 func _draw() -> void:

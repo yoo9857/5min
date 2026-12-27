@@ -1,4 +1,4 @@
-## 캐릭터 탭. 위쪽 도감과 아래쪽 행동은 고정하고 가운데 용사 목록만 스크롤한다.
+## 캐릭터 탭. 책 한 권에 그림 · 능력치 · 행동을 고정하고 용사 목록만 스크롤한다 (배치 = character_layout).
 class_name CharacterPage
 extends Control
 
@@ -21,8 +21,6 @@ const HeroOrder := preload("res://game/app/pages/hero_order.gd")
 const WidePage := preload("res://game/app/wide_page.gd")
 const Layout := preload("res://game/app/pages/character_layout.gd")
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
-const GRID_COLUMNS := 4
-const GOLD := ShopSkin.GOLD
 const IVORY := ShopSkin.IVORY
 const INK := UiTheme.PAPER_TEXT
 const TOP := Rect2(0, 0, 1, 0)
@@ -39,10 +37,7 @@ var _gear_name: Label
 var _return := Button.new()
 var _return_face := TextureRect.new()
 var _return_mask: Control
-var _return_note: Label
-## 세로에서만 원화 위에 까는 것 (그늘 · 줄 · 원화 보기 딱지)
-var _veils: Array[Control] = []
-var zoom: Button
+var zoom := Button.new()
 var _return_name: Label
 var _card_names := {}
 var _sort_badges := {}
@@ -51,7 +46,7 @@ var _portrait_bar := Control.new()
 var _biography_sizes := {}
 var _equipped := {}
 
-## 가로 배치에서 자리를 옮기는 부품은 모두 shelf 가 들고 있다
+## 가로 화면의 펼친 책인가 (아니면 한 쪽). 자리를 옮기는 부품은 모두 shelf 가 들고 있다
 var wide := false
 var shelf := Shelf.new()
 var source: Dictionary = {}
@@ -64,7 +59,6 @@ var _selected := ""
 var _detail: Control
 var _detail_name: Label
 var _detail_bio: Label
-var _list_title: Label
 var _grid: GridContainer
 var _scroll: ScrollContainer
 var _stats_labels: Dictionary = {}
@@ -85,7 +79,6 @@ var _before: Dictionary = {}
 var _pulse: Tween
 var _ranks: Dictionary = {}
 var _crest: Crest
-var _progress: ProgressBar
 var gallery := Gallery.new()
 
 
@@ -100,10 +93,10 @@ func _ready() -> void:
 	ShopSkin.place(self, ShopSkin.panel(Color("0b1223cc"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
 	ShopSkin.place(self, _column, 16, 12, -16, -11)
 	_detail = Control.new()
-	_column.add_child(_detail)
+	add_child(_detail)
 	_build_detail()
 	_build_roster(_column)
-	_build_actions(_column)
+	_build_actions()
 	ShopSkin.place(self, _order, 0, 0, 0, 0)
 	_order.chosen.connect(_on_order)
 	add_child(gallery)
@@ -114,6 +107,7 @@ func _ready() -> void:
 	shelf.info = _info
 	shelf.head = _head
 	shelf.buttons = [loadout.enhance_button, select_button, _summon]
+	Layout.bind(self)
 	resized.connect(_fit_detail)
 	WidePage.follow(self, _fit_screen)
 	visibility_changed.connect(_on_shown)
@@ -144,8 +138,8 @@ func _fit_screen() -> void:
 	var on := WidePage.suits(self)
 	if on != wide:
 		wide = on
-		Layout.arrange(self, on)
-		gallery.renew(_visible_ids, _viewing, on)
+		Layout.turn(self)
+		gallery.renew(_visible_ids, _viewing)
 	WidePage.place(self, on)
 	_fit_detail()
 
@@ -191,7 +185,7 @@ func view(id: String) -> void:
 	var level := Enhance.level("character", id)
 	var rarity := Enhance.rarity("character", id)
 	_crest.display(rarity)
-	_grade.text = TowerPage.rarity_name(rarity)
+	_grade.text = Rarity.title(rarity)
 	_level.visible = Profile.has("character", id) and level > 0
 	_level.text = T.t("enhance.level", [level])
 	_show_gear(id)
@@ -200,7 +194,7 @@ func view(id: String) -> void:
 	if is_visible_in_tree():
 		EnhanceRite.prepare(level)
 		var art: Artwork = class_buttons[id].get_meta("art")
-		if wide and previous != id:
+		if previous != id:
 			_picture.keep()
 		_picture.display(id, art.texture if art.hero == id and art._original else null)
 		if previous != id:
@@ -219,10 +213,9 @@ func _with_level(id: String) -> String:
 
 func _present() -> void:
 	var base := _selected if source.has(_selected) else _viewing
-	_info.present(base, _viewing, _name_of(_viewing), _with_level(base), source[_viewing])
+	_info.present(base, _viewing, _name_of(_viewing), source[_viewing])
 	_return.visible = _viewing != base
-	_info._summary.self_modulate.a = 0.0 if wide and _return.visible else 1.0
-	_return_name.text = T.t("collection.compare", [_with_level(base)]) if wide else _with_level(base)
+	_return_name.text = T.t("collection.compare", [_with_level(base)])
 	_info._fit(_return_name, 17)
 	Layout.seat(self)
 	if _return.visible and _return.get_meta("hero", "") != base:
@@ -256,7 +249,7 @@ func refresh_look() -> void:
 	_refresh_roster()
 	if is_visible_in_tree():
 		view(_viewing)
-		gallery.renew(_visible_ids, _viewing, wide)
+		gallery.renew(_visible_ids, _viewing)
 
 
 func mark_selected(id: String) -> void:
@@ -275,26 +268,12 @@ func mark_selected(id: String) -> void:
 
 
 func _build_detail() -> void:
-	var paper := Panel.new()
-	paper.add_theme_stylebox_override("panel", UiTheme.skin_or("panel", UiTheme.box(Color("ffe19c"), GOLD, 3)))
-	ShopSkin.place(_detail, paper, 0, 0, 0, 0)
-	ShopSkin.place(_detail, shelf.holder, 12, 12, 12, -12, Rect2(0, 0, 0.47, 1))
+	ShopSkin.place(_detail, shelf.holder, 0, 0, 0, 0)
 	_build_art(shelf.holder)
-	shelf.seam = Artwork.blend_into_paper(_detail, shelf.holder, shelf.blend)
 	_enhance_fx = EnhanceFx.new()
-	_enhance_fx.bottom_inset = 131
 	ShopSkin.place(shelf.holder, _enhance_fx, 0, 0, 0, 0)
-	ShopSkin.place(_detail, _info, 17, 21, -31, -19, Rect2(0.47, 0, 0.53, 1))
+	ShopSkin.place(_detail, _info, 0, 0, 0, 0)
 	_build_info()
-	var frame := NinePatchRect.new()
-	frame.texture = StoryArt.tex("frame_map")
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var corner := int(StoryArt.meta("frame_map").get("corner", 198))
-	for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		frame.set_patch_margin(side, corner)
-	frame.scale = Vector2.ONE * 0.25
-	ShopSkin.place(_detail, frame, 0, 0, 0, 0, Rect2(0, 0, 4, 4))
-	shelf.panels = [paper, frame]
 
 
 func _build_art(parent: Control) -> void:
@@ -309,50 +288,36 @@ func _build_art(parent: Control) -> void:
 	ShopSkin.place(parent, _art_button, 0, 0, 0, 0)
 	_picture = Artwork.new()
 	ShopSkin.place(_art_button, _picture, 0, 0, 0, 0)
-	_crest = Crest.new()
-	_crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(_art_button, _crest, 17, 0, 101, 94, Rect2())
-	_grade = ShopSkin.text("", 20, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	_grade.add_theme_constant_override("outline_size", 4)
-	ShopSkin.place(_crest, _grade, 6, 44, -6, 72, TOP)
 	_art_button.accessibility_name = T.t("collection.gallery")
-	var shade := TextureRect.new()
-	var gradient := GradientTexture2D.new()
-	gradient.gradient = Gradient.new()
-	gradient.gradient.offsets = PackedFloat32Array([0.0, 0.38, 1.0])
-	gradient.gradient.colors = PackedColorArray([Color("060b1b00"), Color("060b1bcd"), Color("080f21fa")])
-	gradient.fill_to = Vector2.DOWN
-	shade.texture = gradient
-	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(_art_button, shade, 0, -162, 0, 0, Rect2(0, 1, 1, 0))
-	_detail_bio = ShopSkin.text("", 18, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## 이름 줄과 능력치. 자리는 배치(character_layout)가 정한다
+func _build_info() -> void:
+	_crest = Crest.new()
+	_info.add_child(_crest)
+	_grade = ShopSkin.text("", 20, INK)
+	_info.add_child(_grade)
+	_level = ShopSkin.text("", 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_level.add_theme_constant_override("outline_size", 0)
+	_info.add_child(_level)
+	_detail_bio = ShopSkin.text("", 18, INK)
 	_detail_bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_bio.add_theme_constant_override("line_spacing", 0)
 	_detail_bio.resized.connect(_fit_copy)
-	ShopSkin.place(_art_button, _detail_bio, 12, -113, -22, -53, Rect2(0, 1, 1, 0))
-	var rule := ShopSkin.panel(Color("e8c07a82"), Color.TRANSPARENT, 0, 0)
-	ShopSkin.place(_art_button, rule, 20, -53, -31, -52, Rect2(0, 1, 1, 0))
+	_info.add_child(_detail_bio)
 	_portrait_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(_art_button, _portrait_bar, 14, -51, -116, -7, Rect2(0, 1, 1, 0))
+	_info.add_child(_portrait_bar)
 	_gear_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_gear_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_gear_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ShopSkin.place(_portrait_bar, _gear_icon, 0, 3, 38, 41, CORNER)
-	_gear_name = ShopSkin.text("", 19, GOLD)
+	_gear_name = ShopSkin.text("", 19, INK)
 	ShopSkin.place(_portrait_bar, _gear_name, 40, 0, 0, 0)
 	_gear_name.resized.connect(_info._fit.bind(_gear_name, 19))
-	var expand := ShopSkin.text(T.t("collection.gallery"), 17, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	expand.add_theme_stylebox_override("normal", UiTheme.box(Color("182342ed"), Color("dcbc82d9"), 1, 0, 15))
-	ShopSkin.place(_art_button, expand, -111, -47, -24, -12, Rect2(1, 1, 0, 0))
-	ShopSkin.fit(expand, 17, 14)
-	_veils = [shade, rule, expand]
 	_return.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		_return.add_theme_stylebox_override(state, Layout.pill(state))
 	_return.pressed.connect(_return_to_active)
 	ClickFx.sounds(_return, "page_pick")
-	ShopSkin.place(parent, _return, -201, 9, -27, 62, RIGHT)
+	_info.add_child(_return)
 	var mask := ShopSkin.panel(Color.WHITE, Color.TRANSPARENT, 19, 0)
 	_return_mask = mask
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
@@ -361,24 +326,10 @@ func _build_art(parent: Control) -> void:
 	_return_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_return_face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	ShopSkin.place(mask, _return_face, 0, 0, 0, 0)
-	var active := ShopSkin.text(T.t("collection.active"), 15, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_return_note = active
-	ShopSkin.place(_return, active, 46, 4, -10, 25, TOP)
-	_return_name = ShopSkin.text("", 17, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	ShopSkin.place(_return, _return_name, 46, 23, -10, 47, TOP)
+	_return_name = ShopSkin.text("", 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	ShopSkin.place(_return, _return_name, 35, 0, -8, 0)
 	_return_name.resized.connect(_info._fit.bind(_return_name, 17))
-
-
-func _return_to_active() -> void:
-	view(_selected)
-	_show_card.call_deferred()
-
-
-func _build_info() -> void:
 	_detail_name = _info._title
-	_level = ShopSkin.text("", 26, UiTheme.PAPER_ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
-	_level.add_theme_constant_override("outline_size", 0)
-	ShopSkin.place(_info, _level, -54, 0, -2, 36, RIGHT)
 	_delta = _info.changes
 	_stats_labels = _info.values
 	_skills = _info._skills
@@ -388,21 +339,26 @@ func _build_info() -> void:
 		_skill_rows.append(row.slice(1))
 
 
+func _return_to_active() -> void:
+	view(_selected)
+	_show_card.call_deferred()
+
+
 func _fit_copy() -> void:
 	if _detail_bio == null or _detail_bio.size.x < 1 or _detail_bio.text.is_empty():
 		return
 	var key := str(_detail_bio.size) + _detail_bio.text
 	if not _biography_sizes.has(key):
-		BattlePage.fit_font(_detail_bio, [19, 18, 17, 16, 15, 14], _detail_bio.size)
+		FitText.pick(_detail_bio, [19, 18, 17, 16, 15, 14], _detail_bio.size)
 		_biography_sizes[key] = _detail_bio.get_theme_font_size("font_size")
 	else:
 		if _detail_bio.get_theme_font_size("font_size") != _biography_sizes[key]:
 			_detail_bio.add_theme_font_size_override("font_size", _biography_sizes[key])
 
 
-func _highlight(group: Array[Button], second: bool, animate: bool) -> void:
-	for i: int in group.size():
-		(group[i] as Choice).highlight(i == int(second), animate)
+func _highlight(second: bool) -> void:
+	for i: int in _filters.size():
+		(_filters[i] as Choice).highlight(i == int(second))
 
 
 func show_skills(on: bool) -> void:
@@ -412,31 +368,6 @@ func show_skills(on: bool) -> void:
 func _build_roster(col: VBoxContainer) -> void:
 	var head := _head
 	col.add_child(head)
-	ShopSkin.place(head, shelf.plaque, 0, 0, 307, 0, Rect2(0, 0, 0, 1))
-	var ribbon := TextureRect.new()
-	ribbon.texture = preload("res://art/ui/kit_battle/ribbon.png")
-	ribbon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(shelf.plaque, ribbon, 0, 1, 307, 0, Rect2(0, 0, 0, 1))
-	var book := TextureRect.new()
-	book.texture = preload("res://art/collection/trim/codex.svg")
-	book.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	book.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShopSkin.place(shelf.plaque, book, 0, -6, 74, 66, CORNER)
-	var title := ShopSkin.text(T.t("collection.roster"), 25, Color("fff2c7"), HORIZONTAL_ALIGNMENT_CENTER)
-	title.add_theme_constant_override("outline_size", 4)
-	title.add_theme_color_override("font_outline_color", Color("611524"))
-	ShopSkin.fit(title, 25, 19)
-	ShopSkin.place(shelf.plaque, title, 73, 0, 187, -2, Rect2(0, 0, 0, 1))
-	_list_title = ShopSkin.text("", 20, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	ShopSkin.place(shelf.plaque, _list_title, 188, 5, 270, 37, CORNER)
-	_progress = ProgressBar.new()
-	_progress.show_percentage = false
-	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_progress.add_theme_stylebox_override("background", UiTheme.box(Color("321423"), Color("6d211c"), 1, 0, 4))
-	_progress.add_theme_stylebox_override("fill", UiTheme.box(Color("ffc64f"), Color("ffe8a0"), 1, 0, 4))
-	ShopSkin.place(shelf.plaque, _progress, 190, 37, 268, 44, CORNER)
-	ShopSkin.place(head, shelf.filters, 314, 2, 0, -1)
 	for key: String in ["collection.all", "collection.owned"]:
 		var tab := Choice.new()
 		tab.setup(key)
@@ -444,14 +375,13 @@ func _build_roster(col: VBoxContainer) -> void:
 		shelf.filters.add_child(tab)
 		_filters.append(tab)
 	shelf.filters.add_child(_order.button)
-	_highlight(_filters, false, false)
+	_highlight(false)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.scroll_deadzone = 8
 	col.add_child(_scroll)
 	_grid = GridContainer.new()
-	_grid.columns = GRID_COLUMNS
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
@@ -459,7 +389,6 @@ func _build_roster(col: VBoxContainer) -> void:
 	for id: String in source:
 		_grid.add_child(_card(id))
 	_scroll.resized.connect(_fit_roster)
-	_fit_roster()
 
 
 func _card(id: String) -> Button:
@@ -474,33 +403,30 @@ func _card(id: String) -> Button:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	var art := Artwork.new()
 	art.thumbnail = true
+	art.pasted = true
 	art.prepare(id)
-	ShopSkin.place(button, art, 0, 0, 0, 0)
+	ShopSkin.place(button, art, Shelf.Album.PAD, Shelf.Album.PAD, -Shelf.Album.PAD, -Shelf.Album.CAPTION)
 	button.set_meta("art", art)
-	var caption := ShopSkin.text(_name_of(id), 21, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
-	caption.add_theme_constant_override("outline_size", 5)
-	caption.add_theme_color_override("font_outline_color", Color("080f20"))
+	var caption := ShopSkin.text(_name_of(id), 21, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	caption.add_theme_constant_override("outline_size", 0)
 	ShopSkin.fit(caption, 21, 13)
-	ShopSkin.place(button, caption, 6, -34, -6, -5, Rect2(0, 1, 1, 0))
+	ShopSkin.place(button, caption, -3, -29, 3, -1, Rect2(0, 1, 1, 0))
 	_card_names[id] = caption
-	var score := ShopSkin.text("", 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	score.add_theme_stylebox_override("normal", UiTheme.box(Color("121929ed"), GOLD, 1, 0, 6))
+	var score := ShopSkin.text("", 16, ShopSkin.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	score.add_theme_stylebox_override("normal", UiTheme.box(Color("121929ed"), ShopSkin.GOLD, 1, 0, 6))
 	ShopSkin.place(button, score, -57, -57, -6, -34, Rect2(1, 1, 0, 0))
 	score.hide()
 	_sort_badges[id] = score
 	var tag := ShopSkin.text("", 17, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	tag.add_theme_constant_override("outline_size", 1)
 	tag.clip_text = false
-	tag.add_theme_stylebox_override("normal", UiTheme.box(Color("a12831"), GOLD, 1, 3, 5))
-	tag.position = Vector2(7, 7)
 	button.add_child(tag)
 	_tags[id] = tag
-	var rank := ShopSkin.text("", 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var rank := ShopSkin.text("", 15, ShopSkin.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	rank.clip_text = false
 	rank.add_theme_constant_override("outline_size", 1)
-	rank.add_theme_stylebox_override("normal", UiTheme.box(Color("142141"), Color("dda54d"), 1, 3, 5))
 	rank.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	ShopSkin.place(button, rank, -72, 7, -34, 31, RIGHT)
+	ShopSkin.place(button, rank, -54, 11, -13, 32, RIGHT)
 	_ranks[id] = rank
 	Layout.stamp(self, button, id)
 	class_buttons[id] = button
@@ -509,7 +435,7 @@ func _card(id: String) -> Button:
 
 func _set_filter(owned: bool) -> void:
 	_owned_only = owned
-	_highlight(_filters, owned, true)
+	_highlight(owned)
 	_refresh_roster()
 	if owned and not Profile.has("character", _viewing) and _selected != "":
 		view(_selected)
@@ -545,9 +471,7 @@ func _refresh_roster() -> void:
 		if Profile.has("character", id):
 			count += 1
 		_mark_card(id)
-	_list_title.text = T.t("story.progress", [count, source.size()])
-	_progress.max_value = source.size()
-	_progress.value = count
+	shelf.tally = T.t("story.progress", [count, source.size()])
 	_sort_cards()
 
 
@@ -579,10 +503,9 @@ func _mark_focus(id: String) -> void:
 	Layout.caption(self, id, owned)
 
 
-func _build_actions(col: VBoxContainer) -> void:
-	col.add_child(shelf.controls)
+func _build_actions() -> void:
+	_detail.add_child(shelf.controls)
 	loadout = LoadoutBox.new()
-	loadout.collection_mode = true
 	loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	loadout.enhance_started.connect(_remember_stats)
 	loadout.enhanced.connect(_on_enhanced)
@@ -669,7 +592,6 @@ func _on_shortage(item: String, reason: String) -> void:
 
 func _action() -> LobbyButton:
 	var button := LobbyButton.new()
-	button.custom_minimum_size.y = 90
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return button
 
@@ -689,11 +611,22 @@ func open_art() -> void:
 		return
 	_stop_enhance()
 	Sfx.play("page_turn")
-	gallery.open(_viewing, _visible_ids, wide)
+	gallery.open(_viewing, _visible_ids)
 
 
 func close_art() -> void:
 	gallery.shut()
+
+
+## 뒤로 가기: 원화 → 정렬 목록 → 펼친 도감 순으로 하나씩 덮는다. 덮을 것이 없으면 거짓
+func go_back() -> bool:
+	if art_open():
+		close_art()
+	elif _order.visible:
+		_order.close()
+	else:
+		return shelf.shut_roster()
+	return true
 
 
 func art_open() -> bool:

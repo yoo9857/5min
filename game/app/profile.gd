@@ -1,6 +1,6 @@
 ## 플레이어 프로필 (autoload Profile): 설정 · 누적 기록 · 마지막으로 고른 직업 · 재화(코인·보석). user://profile.json (SaveStore).
 ## 값이 바뀌면 바로 저장하고, 저장이 실패하면 dirty 로 남겨 앱이 백그라운드로 가거나 닫힐 때 한 번 더 시도한다.
-## 세이브가 깨져 백업·기본값으로 시작했으면 recovered_notice 에 안내 문구를 남긴다 (로비가 한 번 보여 준다).
+## 세이브가 깨져 백업·기본값으로 시작했으면 recovered_notice 에 안내 글의 이름을 남긴다 (로비가 한 번 보여 준다).
 extends Node
 
 const TAG := "Profile"
@@ -47,11 +47,14 @@ var store: SaveStore
 var recovered_notice := ""
 ## 뽑지 않은 것도 모두 가진 것으로 본다 (저장하지 않는다 — 테스트 · 증거 도구가 켠다)
 var unlock_all := false
-var _dirty := false
+## 아직 파일에 쓰지 못한 것이 있다 (keeper 가 다시 쓴다)
+var unsaved := false
+var keeper := preload("res://game/app/save_keeper.gd").new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(keeper)
 	open(PATH)
 
 
@@ -66,14 +69,13 @@ func open(path: String) -> void:
 	recovered_notice = ""
 	if store.last_error != "":
 		GameLog.warn(TAG, "세이브 문제 → %s 에서 시작: %s" % [store.last_source, store.last_error])
-		recovered_notice = "저장 데이터가 손상되어 백업에서 복구했어요." if store.last_source == SaveStore.SOURCE_BACKUP \
-				else "저장 데이터를 읽지 못해 새로 시작했어요."
+		recovered_notice = "save.reset" if store.last_source == SaveStore.SOURCE_DEFAULT else "save.restored"
 	_apply_settings()
 
 
 func save_now() -> bool:
-	_dirty = not store.save_data(data)
-	return not _dirty
+	unsaved = not store.save_data(data)
+	return not unsaved
 
 
 func setting(key: String) -> Variant:
@@ -530,11 +532,6 @@ func _apply_settings() -> void:
 	TranslationServer.set_locale(language())
 	Engine.max_fps = FrameRate.cap(str(setting("fps")))
 	SoundMix.apply()
-
-
-func _notification(what: int) -> void:
-	if _dirty and (what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST):
-		save_now()
 
 
 ## 상점: 이 상품을 몇 번 샀나

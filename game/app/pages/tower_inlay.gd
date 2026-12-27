@@ -1,4 +1,4 @@
-## 부품 하나가 결합되는 순간에만 보관함 테두리를 따라간다. 칸이 재사용되면 원래 부품과 함께 사라진다.
+## 부품 하나가 결합되는 순간에만 그 부품 카드의 테두리를 따라간다. 칸이 재사용되면 원래 부품과 함께 사라진다.
 extends Control
 
 const STAR := preload("res://art/gacha/spark_star.png")

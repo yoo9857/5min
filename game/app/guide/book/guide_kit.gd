@@ -188,8 +188,8 @@ static func cost(tex: Texture2D, need: int, have: int, px := 24) -> HBoxContaine
 	box.add_child(picture(tex, px * 2.0))
 	var words := column(0, box)
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_child(line(grouped(need), px, INK if have >= need else RED))
-	words.add_child(line(T.t("guidebook.have", [grouped(have)]), px - 8, GREEN if have >= need else RED))
+	words.add_child(line(T.number(need), px, INK if have >= need else RED))
+	words.add_child(line(T.t("guidebook.have", [T.number(have)]), px - 8, GREEN if have >= need else RED))
 	var gauge := Control.new()
 	gauge.custom_minimum_size = Vector2(px * 3.6, 12)
 	gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -201,17 +201,6 @@ static func cost(tex: Texture2D, need: int, have: int, px := 24) -> HBoxContaine
 			gauge.draw_style_box(UiTheme.box(GREEN if full >= 1.0 else RED, Color.TRANSPARENT, 0, 0, 4), Rect2(bar.position, Vector2(maxf(7.0, bar.size.x * full), bar.size.y))))
 	words.add_child(gauge)
 	return box
-
-
-static func grouped(value: int) -> String:
-	var digits := str(value)
-	var out := ""
-	for i: int in digits.length():
-		out += digits[i]
-		var left := digits.length() - 1 - i
-		if left > 0 and left % 3 == 0:
-			out += ","
-	return out
 
 
 ## 알릴 것이 있다: 붉은 점

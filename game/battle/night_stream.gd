@@ -21,6 +21,13 @@ func waiting() -> int:
 	return _queue.size() + int(_now != "")
 
 
+## 읽는 도중에 전투를 떠나면 맡긴 그림을 받아 놓아준다 (받지 않으면 엔진이 앱을 끌 때까지 들고 있다)
+func _exit_tree() -> void:
+	for path: String in _files:
+		ResourceLoader.load_threaded_get(path)
+	_files.clear()
+
+
 func _process(_delta: float) -> void:
 	if _now == "":
 		if _queue.is_empty():

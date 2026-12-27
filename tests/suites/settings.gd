@@ -292,8 +292,90 @@ func test_gem_guard() -> void:
 	page.queue_free()
 
 
+func test_back_button() -> void:
+	var kept: Dictionary = Profile.data.duplicate(true)
+	var screen := SubViewport.new()
+	screen.size = Vector2i(720, 1280)
+	add_child(screen)
+	var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
+	lobby.enter({ "tab": "character" })
+	screen.add_child(lobby)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	lobby._attendance.hide()
+	lobby.consent.hide()
+	var heroes := lobby._character_page
+	heroes.open_art()
+	heroes.gallery.side.hide()
+	lobby.go_back()
+	check(not heroes.art_open() and lobby.current_tab() == "character", "뒤로 가기: 원화만 덮고 용사 책에 남는다")
+	heroes.open_art()
+	check(heroes.gallery.side.visible, "원화 보기: 단추를 숨긴 채 나왔어도 다시 열면 단추가 보인다")
+	lobby.go_back()
+	heroes._order.open()
+	lobby.go_back()
+	check(not heroes._order.visible and lobby.current_tab() == "character", "뒤로 가기: 정렬 목록만 접는다")
+	lobby.select_tab("weapon", false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var arms := lobby._weapon_page
+	arms.shelf.more.pressed.emit()
+	arms._open_menu()
+	lobby.go_back()
+	check(not arms._menu.visible and arms.shelf.expanded, "뒤로 가기: 펼친 도감 위의 정렬 목록부터 접는다")
+	lobby.go_back()
+	check(not arms.shelf.expanded and lobby.current_tab() == "weapon", "뒤로 가기: 펼친 무기 도감을 접고 무기 책에 남는다")
+	lobby.go_back()
+	check(lobby.current_tab() == Lobby.HOME_TAB, "뒤로 가기: 접을 것이 없으면 전투 탭으로")
+	screen.queue_free()
+	await get_tree().process_frame
+	Profile.data = kept
+
+
+## 설정 · 가이드북은 로비의 책과 같은 그림을 쓴다: 닫을 때 놓아 버리면 뒤에 펴 둔 용사 · 무기 · 타워의 종이가 하얘진다 (화면으로 보는 검사 = tools/verify/return_sweep)
+func test_shared_book() -> void:
+	const BookArt := preload("res://game/app/pages/book_art.gd")
+	var kept: Dictionary = Profile.data.duplicate(true)
+	for shape: Vector2i in [Vector2i(720, 1280), Vector2i(2276, 1280)]:
+		var screen := SubViewport.new()
+		screen.size = shape
+		add_child(screen)
+		var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
+		lobby.enter({ "tab": "character" })
+		screen.add_child(lobby)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var paper: Texture2D = BookArt.tex(BookArt.BOOK)
+		lobby._settings.visible = true
+		await get_tree().process_frame
+		lobby._settings.close_sheet()
+		await get_tree().process_frame
+		check(BookArt._held.get(BookArt.BOOK) == paper, "책 그림 %d: 설정을 닫아도 뒤에 펴 둔 책의 종이를 놓지 않는다" % shape.x)
+		var guide := lobby.entry.guide
+		guide.open_book()
+		await get_tree().process_frame
+		guide.book.shut()
+		await get_tree().process_frame
+		check(BookArt._held.get(BookArt.BOOK) == paper, "책 그림 %d: 가이드북을 닫아도 뒤에 펴 둔 책의 종이를 놓지 않는다" % shape.x)
+		screen.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(BookArt._held.is_empty(), "책 그림 %d: 로비를 떠나면 모두 놓는다" % shape.x)
+		var alone := SettingsSheet.new()
+		add_child(alone)
+		alone.show()
+		alone.hide()
+		check(BookArt._held.is_empty(), "책 그림 %d: 뒤에 책이 없으면(전투) 설정을 닫을 때 바로 놓는다" % shape.x)
+		alone.queue_free()
+		await get_tree().process_frame
+	Profile.data = kept
+
+
 func test_report() -> void:
 	open_fresh_profile()
 	Profile.data["nickname"] = "비밀이름"
+	GameLog._on_engine_error("시험용 오류 (a.gd:1 f)")
 	var words := Rows.report()
-	check(words.split("\n").size() == 5 and "fps auto" in words and not "비밀이름" in words, "문의용 정보: 버전 · 기기 · 설정만 담고 닉네임은 넣지 않는다")
+	var lines := words.split("\n")
+	check(lines.size() in range(6, 6 + Rows.REPORT_LINES) and "fps auto" in lines[3] and "시험용 오류" in lines[-1] and not "비밀이름" in words,
+			"문의용 정보: 버전 · 기기 · 설정 다섯 줄 + 마지막 경고와 오류, 닉네임은 넣지 않는다")

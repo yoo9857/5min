@@ -93,8 +93,7 @@ func _layout() -> void:
 func _fit(label: Label, start: int, room: float) -> void:
 	var font := label.get_theme_font("font")
 	var px := start
-	while px > 16 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-		px -= 1
+	px = FitText.size(font, label.text, px, 16, room)
 	label.add_theme_font_size_override("font_size", px)
 
 

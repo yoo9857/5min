@@ -4,11 +4,11 @@ extends RefCounted
 
 const Blaze := preload("res://game/app/radiance_blaze.gd")
 const SHADER := preload("res://game/ui/radiance_smoke.gdshader")
-const PIC := preload("res://art/fx/fire_smoke.png")
+const PIC := "res://art/fx/fire_smoke.png"
 const TILT := 0.30
 
-var behind := Blaze.Sheet.new(PIC)
-var front := Blaze.Sheet.new(PIC)
+var behind := Blaze.Sheet.new(load(PIC) as Texture2D)
+var front := Blaze.Sheet.new(load(PIC) as Texture2D)
 ## 앞의 연기가 비켜 가는 자리 (x · y = 가운데, z = 반지름, px): 얼굴을 덮지 않게
 var shy := Vector3.ZERO
 ## 뒤의 연기까지 비켜 가는 자리 (같은 꼴): 용의 얼굴

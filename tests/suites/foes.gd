@@ -24,9 +24,9 @@ func test_every_look() -> void:
 		var def := fx.spec_of(look)
 		if def.is_empty() or (def.get("parts", []) as Array).size() < 3:
 			missing.append(look + " 효과")
-		if not Sfx._streams.has("foe_" + look):
+		if not Sfx._has("foe_" + look):
 			missing.append(look + " 공격 소리")
-		if not Sfx._streams.has("kill_" + look):
+		if not Sfx._has("kill_" + look):
 			missing.append(look + " 처치 소리")
 		var big := bool(def.get("grand", false))
 		if big != def.has("kick") or big != def.has("rise"):

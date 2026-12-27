@@ -1,6 +1,6 @@
 ## 타워 탭 실행 검증: 부품을 100개 넘게 넣은 상태에서 보관함을 찍는다. 화면이 필요하므로 --headless 없이:
 ##   godot --path . res://tools/verify/tower_shots.tscn
-## 결과: evidence/tower_<날짜_시각>/ (real · many · scrolled · filter · sheet · equipped · empty .png, summary.json)
+## 결과: evidence/tower_<날짜_시각>/ (real · many · scrolled · owned · sort_rarity · hung · combo_burst · combo_print · equipped · journal · rune · auto_set2 .png, summary.json)
 ## 가짜 부품은 진짜 부품을 복제해 등급 · 수치만 바꾼 것 (그림은 원본 것, 저장 데이터는 건드리지 않는다)
 extends Node
 
@@ -31,35 +31,29 @@ func _ready() -> void:
 	page._grid.scroll.scroll_vertical = 900
 	await _shot("scrolled")
 	page._grid.scroll.scroll_vertical = 0
-	page.set_filter("epic", false)
-	await _shot("filter")
-	page.set_filter("", true)
-	await _shot("combo_only")
-	page.set_filter("", false)
+	page.show_owned(true)
+	await _shot("owned")
+	page.show_owned(false)
 	page.set_sort("rarity")
 	await _shot("sort_rarity")
 	page.set_sort("recommend")
 	var pick := "weapon_cannon"
 	page.open_sheet(pick)
-	await _shot("sheet")
+	await _shot("hung")
 	page.equip(pick)
 	var waited := 0.0
-	while not page._combo_fx.is_playing() and waited < 3.0:
+	while not page.leaf.draft.bonded.playing() and waited < 3.0:
 		await _wait(0.05)
 		waited += 0.05
-	await _wait(0.12)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(_dir + "combo_burst.png")
-	await _wait(0.3)
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(_dir + "combo_slam.png")
-	_shots.append_array(["combo_burst", "combo_slam"])
+	await _wait(0.45)
+	await _shot("combo_burst")
+	await _wait(0.6)
+	await _shot("combo_print")
 	await _wait(2.0)
 	await _shot("equipped")
-	page.set_filter("legend", true)
-	await _shot("empty")
+	page.show_recipes()
+	await _shot("journal")
 	page.select_slot("rune")
-	page.set_filter("", false)
 	await _shot("rune")
 	page.select_preset(1)
 	page.auto_equip()

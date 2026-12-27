@@ -10,7 +10,6 @@ const ROOT := "res://art/"
 ## 전장 쪽 상수(셰이더 · 그림 경로)는 클래스 이름으로 부르지 않고 스크립트에서 꺼낸다: 첫 실행 로딩 화면(Arrival)이 이 파일을 읽으므로,
 ## 이름으로 부르면 전투 전체가 별자리 하늘보다 먼저 줄줄이 읽혀 실행 직후 멈춘다. 전장으로 갈 때도 전투 장면이 다 읽힌 다음에만(when_ready) 값을 꺼낸다 (docs/PERFORMANCE.md)
 const FIRE := "res://game/entities/tower_fire_fx.gd"
-const TOWER := "res://game/entities/tower.gd"
 const CIRCLE := "res://game/entities/magic_circle.gd"
 const MAP := "res://game/battle/map_view.gd"
 const DRAGON := "res://game/battle/raid_dragon.gd"
@@ -24,11 +23,10 @@ var _programs: Array[Shader] = []
 var _plan := Callable()
 
 
-## wide = 가로 화면: 용사 · 무기 · 타워 탭이 책이라 책의 큰 그림도 미리 읽는다
-func lobby(hero: String, wide := false) -> void:
-	if wide:
-		for file: String in BOOK.ALL:
-			_queue.append(BOOK.DIR + file)
+## 용사 · 무기 · 타워 탭은 책이라 책의 큰 그림도 미리 읽는다
+func lobby(hero: String) -> void:
+	for file: String in BOOK.ALL:
+		_queue.append(BOOK.DIR + file)
 	_queue.append(ROOT+"ui/lobby_bg.jpg")
 	_queue.append(ROOT+"story/frame_map.png")
 	_portrait(hero)
@@ -89,7 +87,7 @@ func night(hero: String) -> void:
 	_programs.append_array([preload("res://game/battle/rift.gdshader"),preload("res://game/battle/rift_floor.gdshader"),preload("res://game/battle/night_dial.gdshader"),
 		preload("res://game/battle/war_fire.gdshader"),preload("res://game/battle/war_glow.gdshader"),preload("res://game/battle/war_shot.gdshader"),preload("res://game/battle/war_boulder.gdshader"),preload("res://game/battle/war_mist.gdshader")])
 	var sprites := str(_const(MAP,"SPRITE_DIR"))
-	for id: String in EndlessPlan.faces(EndlessPlan.week_of(Time.get_unix_time_from_system()),EndlessPlan.SLOTS,EndlessPlan.EARLY_RINGS):
+	for id: String in EndlessPlan.faces(EndlessPlan.week_of(ServerClock.now()),EndlessPlan.SLOTS,EndlessPlan.EARLY_RINGS):
 		var sprite := GameDB.FROST.sprite("",id)
 		_queue.append_array(SHARP.pictures(sprites + sprite + "/", sprite.get_file()))
 

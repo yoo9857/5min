@@ -44,7 +44,7 @@ func _hero() -> String:
 ## 어떤 종류의 스킬을 같이 가진 무기 (바로 공명하는 것) — 없으면 ""
 func _mate_now() -> String:
 	for id: String in GameDB.weapons:
-		if not bool(GameDB.weapons[id].get("starter", false)) and WeaponPage.resonance_of(_hero(), id) == WeaponPage.WeaponCard.Resonance.NOW:
+		if not bool(GameDB.weapons[id].get("starter", false)) and WeaponPage.WeaponCard.resonance_of(_hero(), id) == WeaponPage.WeaponCard.Resonance.NOW:
 			return id
 	return ""
 
@@ -330,10 +330,7 @@ func test_craft() -> void:
 	guide.look()
 	guide.note.begin_button.pressed.emit()
 	var page := lobby._tower_page
-	check(_now(guide) == "sets" and guide.note.target == page._preset_button, "공책: 추천 장착이 든 목록부터 연다")
-	page._preset_button.pressed.emit()
-	guide.look()
-	check(_now(guide) == "craft" and guide.note.target == page._auto and page._auto.is_visible_in_tree(), "공책: 열리면 추천 장착 단추를 비춘다")
+	check(_now(guide) == "craft" and guide.note.target == page._auto and page._auto.is_visible_in_tree(), "공책: 타워 책이 열리면 추천 장착 단추를 비춘다")
 	page._auto.pressed.emit()
 	guide.look()
 	check(Guide.learned("craft"), "공책: 이미 가장 센 부품이라 바뀐 것이 없어도 넘어간다")

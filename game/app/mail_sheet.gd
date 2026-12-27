@@ -200,7 +200,7 @@ const KEEP_DAYS := 3650
 
 ## 남은 일수는 올림한다. 마지막 24시간에는 시각 대신 만료까지 남은 시간을 표시한다.
 static func days_left_text(expires_unix: int) -> String:
-	var left := maxi(0, expires_unix - int(Time.get_unix_time_from_system()))
+	var left := maxi(0, expires_unix - ServerClock.now())
 	if left > KEEP_DAYS * DAY:
 		return T.t("mail.keep")
 	return T.t("mail.days_left", [ceili(float(left) / DAY)]) if left > DAY else GachaHome.clock_text(left)
@@ -215,7 +215,7 @@ func _update_clock() -> void:
 func _process(_delta: float) -> void:
 	if Time.get_ticks_msec() < _next_tick or _waiting:
 		return
-	var now := int(Time.get_unix_time_from_system())
+	var now := ServerClock.now()
 	if _earliest_expiry <= now:
 		reload(true)
 		return
@@ -233,7 +233,7 @@ func _show(list: Array, status: String, failed := false) -> void:
 	_mails = list
 	_earliest_expiry = 0
 	var pending := 0
-	var now := int(Time.get_unix_time_from_system())
+	var now := ServerClock.now()
 	for m: Dictionary in list:
 		if bool(m.get("claimed", false)):
 			continue
@@ -311,7 +311,7 @@ func _row(mail: Dictionary) -> Control:
 	top.add_child(title)
 	if not done:
 		var expires := int(mail.get("expires", 0))
-		var future := expires > int(Time.get_unix_time_from_system())
+		var future := expires > ServerClock.now()
 		var left := UiTheme.label(days_left_text(expires) if future else T.t("mail.today"), 22, ShopSkin.GOLD)
 		left.add_theme_constant_override("outline_size", 3)
 		left.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

@@ -135,8 +135,7 @@ class Action extends Button:
 		var px := mini(get_theme_font_size("font_size"), 23)
 		var badge := taken and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 44 < size.x
 		var offset := 13.0 if badge else 0.0
-		while px > 13 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x - 24 - 2 * offset:
-			px -= 1
+		px = FitText.size(font, text, px, 13, size.x - 24 - 2 * offset)
 		var center := size * 0.5 - Vector2(0, 1)
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var at := Vector2(roundf(center.x - width * 0.5 + offset), roundf(center.y + (font.get_ascent(px) - font.get_descent(px)) * 0.5))
@@ -227,8 +226,7 @@ static func mount(sheet: ColorRect, id: String, title: String, closable := true,
 	frame.caption = caption
 	var font := caption.get_theme_font("font")
 	var px := 38
-	while px > 20 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > TITLE_ROOM:
-		px -= 1
+	px = FitText.size(font, title, px, 20, TITLE_ROOM)
 	caption.add_theme_font_size_override("font_size", px)
 	frame.receipt = UiTheme.label("", 26, Color("ffe499"))
 	frame.receipt.add_theme_constant_override("outline_size", 4)

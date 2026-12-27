@@ -79,7 +79,7 @@ func refresh() -> void:
 	_title.text = T.t(words + "title")
 	_body.text = T.t(words + "body")
 	var bias := int(Time.get_time_zone_from_system()["bias"])
-	var at := "" if old else clock(int(Backend.gate["until"]), int(Time.get_unix_time_from_system()), bias)
+	var at := "" if old else clock(int(Backend.gate["until"]), ServerClock.now(), bias)
 	_until.text = T.t("gate.until", [at]) if at != "" else ""
 	_until.visible = at != ""
 	update.visible = old

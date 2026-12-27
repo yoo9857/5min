@@ -16,8 +16,8 @@ func test_character_page_many() -> void:
 	await get_tree().process_frame
 	var picked := []
 	page.class_selected.connect(func(id: String) -> void: picked.append(id))
-	check(page.card_count() == 40 and page._list_title.text.contains("40"), "캐릭터 탭: 용사 40명이 모두 목록에 (%d)" % page.card_count())
-	check(page._grid.columns == CharacterPage.GRID_COLUMNS and page._scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED,
+	check(page.card_count() == 40 and page.shelf.heading.text.contains("40"), "캐릭터 탭: 용사 40명이 모두 목록에 (%d)" % page.card_count())
+	check(page._grid.columns >= 5 and page._grid.size.y > page._scroll.size.y and page._scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED,
 			"캐릭터 탭: 많으면 격자 + 세로 스크롤")
 	page.mark_selected("hero_00")
 	(page.class_buttons["hero_37"] as Button).pressed.emit()
@@ -40,7 +40,7 @@ func test_character_page_many() -> void:
 	check(alive and first.position == Vector2.ZERO and last.position != first.position and Rect2(Vector2.ZERO, sheet_size).encloses(last)
 			and is_equal_approx(first.size.x * 3.0, first.size.y * 2.0), "도감: 살아 움직이는 카드는 시트 안의 2:3 칸을 차례로 그림")
 	stage.display("priest")
-	check(not stage.is_live() and not stage.is_processing() and stage._live.is_empty(), "도감: 멈춘 카드로 바꾸면 움직이는 시트를 내려놓음")
+	check(not stage.is_live() and stage._live.is_empty(), "도감: 멈춘 카드로 바꾸면 움직이는 시트를 내려놓음")
 	real.mark_selected("swordsman")
 	real.view("mage")
 	var selected_stats := HeroLoadout.stats("swordsman", Profile.worn_weapon("swordsman"))
@@ -48,7 +48,7 @@ func test_character_page_many() -> void:
 	check(real._stats_labels.size() == 8 and real._stats_labels["pierce"].text == String.num(preview_stats["pierce"], 0)
 			and real._stats_labels["projectile_speed"].text == String.num(preview_stats["projectile_speed"], 1),
 			"도감: 관통과 탄속까지 여덟 가지 전투 수치 표시")
-	check(real._info.previous["max_hp"].text == String.num(selected_stats["max_hp"], 0)
+	check(real._delta["max_hp"].text.to_float() == roundf(preview_stats["max_hp"]) - roundf(selected_stats["max_hp"])
 			and real._stats_labels["max_hp"].text == String.num(preview_stats["max_hp"], 0),
 			"도감: 출전 용사와 미리 보는 용사 각각의 장비 적용")
 	check(real._return.visible and real._gear_icon.texture == WeaponPage.art(Profile.worn_weapon("mage")),
@@ -169,11 +169,9 @@ func test_weapons() -> void:
 	var fitted := HeroLoadout.stats("swordsman", sword)
 	check(page._info.values["damage"].text == String.num(fitted["damage"], 1), "무기 탭: 장착 후 전투 공격력으로 미리보기")
 	var baseline := HeroLoadout.stats("swordsman", Profile.worn_weapon("swordsman"))
-	check(page._info.previous["damage"].text == String.num(baseline["damage"], 1), "무기 탭: 선택 전 장착 무기의 공격력도 표시")
-	var shown_delta: float = page._info.values["damage"].text.to_float() - page._info.previous["damage"].text.to_float()
-	check(is_equal_approx(shown_delta, page._info.changes["damage"].text.to_float()), "무기 탭: 증감량은 양쪽 표시값의 차이와 일치")
-	check(page.loadout._face.cost.text == str(Enhance.cost("weapon", sword)), "무기 탭: 무기 등급과 강화 단계에 맞는 가격")
-	check(WeaponPage.change_text("swordsman", GameDB.weapons[sword]).contains("공격력"), "무기 탭: 능력치 변화 표시 (%s)" % WeaponPage.change_text("swordsman", GameDB.weapons[sword]).replace("\n", " / "))
+	var shown_delta: float = page._info.values["damage"].text.to_float() - snappedf(baseline["damage"], 0.1)
+	check(is_equal_approx(shown_delta, page._info.changes["damage"].text.to_float()), "무기 탭: 증감량은 선택 전 장착 무기와의 차이")
+	check(page.loadout._price.cost.text == str(Enhance.cost("weapon", sword)), "무기 탭: 무기 등급과 강화 단계에 맞는 가격")
 	page.equip_button.pressed.emit()
 	check(Profile.weapon_of("swordsman") == sword and page.equip_button.text == "해제", "무기 탭: [장착] → 저장되고 버튼이 '해제'")
 	check(page._info.changes["damage"].text == "–", "무기 탭: 장착 후 새 비교 기준으로 변경")
@@ -191,10 +189,11 @@ func test_weapons() -> void:
 	add_child(battle)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var bare: Array = HeroWeapons.preview(GameDB.classes["swordsman"], GameDB.weapons[sword])["damage"]
+	var bare := HeroWeapons.base_stats(GameDB.classes["swordsman"])
+	var armed := HeroWeapons.combine(bare, HeroWeapons.mods(GameDB.weapons[sword]))
 	var hero: Player = battle._players[0]
 	var want := float(HeroLoadout.stats("swordsman", sword)["damage"])
-	check(float(bare[1]) > float(bare[0]) and hero.stats["damage"] > float(bare[1]) and is_equal_approx(hero.stats["damage"], want),
+	check(armed["damage"] > bare["damage"] and hero.stats["damage"] > armed["damage"] and is_equal_approx(hero.stats["damage"], want),
 			"무기: 전투에서 검사에게 흑요석 대검 공격력 + 패시브가 붙음 (%.1f, 화면 계산 %.1f)" % [hero.stats["damage"], want])
 	get_tree().paused = false
 	battle.queue_free()

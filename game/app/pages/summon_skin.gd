@@ -97,8 +97,7 @@ static func small_button(b: Button, back: bool, primary := false) -> void:
 	var font := b.get_theme_font("font")
 	var px := 26 if primary else 19 if back else 21
 	var caption := b.accessibility_name
-	while px > 14 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > r.size.x - 12:
-		px -= 1
+	px = FitText.size(font, caption, px, 14, r.size.x - 12)
 	var y := r.get_center().y + (15 if back else 0) + (font.get_ascent(px) - font.get_descent(px)) * 0.5
 	var at := Vector2(r.position.x, roundf(y))
 	if not primary:
@@ -193,9 +192,9 @@ static func results(c: Control, pool: String, items: Array[Dictionary], top: flo
 
 static func _total(c: Control, font: Font, mid: Vector2, width: float, key: String, amount: int) -> void:
 	var rank := Gacha.rank(key)
-	var text := TowerPage.rarity_name(key)
+	var text := Rarity.title(key)
 	var quantity := str(amount)
-	var tone: Color = TowerPage.RARITY_COLORS[key]
+	var tone: Color = Rarity.COLORS[key]
 	var crest_width := Plate.SIGILS[rank].get_width() * 0.25
 	var k := 0.85 if width > 160 else 0.74
 	var px := 22

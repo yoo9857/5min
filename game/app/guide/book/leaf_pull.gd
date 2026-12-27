@@ -95,7 +95,7 @@ func _promise() -> Control:
 	var card := Kit.plate(Vector2(16, 12), Color("b08a45"), 0.14)
 	var col := Kit.column(6)
 	card.add_child(col)
-	col.add_child(Kit.text(T.t("guidebook.pull.promise", [limit, TowerPage.rarity_name(Gacha.top_rarity(pool))]), 25, Kit.RED))
+	col.add_child(Kit.text(T.t("guidebook.pull.promise", [limit, Rarity.title(Gacha.top_rarity(pool))]), 25, Kit.RED))
 	var gauge := Control.new()
 	gauge.custom_minimum_size.y = 30
 	gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -112,7 +112,7 @@ func _promise() -> Control:
 	for count: int in [1, Gacha.ten_count()]:
 		price.add_child(Kit.line(T.t("guidebook.pull.times", [count]), 19, Kit.FAINT))
 		price.add_child(Kit.picture(coin, 30))
-		var sum := Kit.line(Kit.grouped(Gacha.cost(pool, count)), 21)
+		var sum := Kit.line(T.number(Gacha.cost(pool, count)), 21)
 		sum.custom_minimum_size.x = 74
 		price.add_child(sum)
 	var free := Gacha.free_ready(pool)
@@ -126,11 +126,11 @@ func _odds() -> Control:
 	bands.clear()
 	var rates := Gacha.rates(pool)
 	var sums := Gacha.rarity_rates(pool)
-	for grade: String in TowerPage.RARITIES:
+	for grade: String in Rarity.ORDER:
 		if not sums.has(grade):
 			continue
 		bands[grade] = float(sums[grade])
-		var tone: Color = (TowerPage.RARITY_COLORS[grade] as Color).darkened(0.42)
+		var tone: Color = (Rarity.COLORS[grade] as Color).darkened(0.42)
 		var band := Kit.plate(Vector2(14, 5), tone, 0.12)
 		col.add_child(band)
 		var row := Kit.row(8)
@@ -138,7 +138,7 @@ func _odds() -> Control:
 		var words := Kit.column(-3, row)
 		words.custom_minimum_size.x = 112
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		words.add_child(Kit.line(TowerPage.rarity_name(grade), 22, tone))
+		words.add_child(Kit.line(Rarity.title(grade), 22, tone))
 		words.add_child(Kit.line(Gacha.percent_text(float(sums[grade])), 21))
 		var list := HFlowContainer.new()
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL

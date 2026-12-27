@@ -188,8 +188,7 @@ func _fit_item(label: Label) -> void:
 		return
 	var font := label.get_theme_font("font")
 	var px := 21
-	while px > 14 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > label.size.x - 4:
-		px -= 1
+	px = FitText.size(font, label.text, px, 14, label.size.x - 4)
 	if label.get_theme_font_size("font_size") != px:
 		label.add_theme_font_size_override("font_size", px)
 

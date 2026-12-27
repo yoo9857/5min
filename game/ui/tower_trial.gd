@@ -1,4 +1,4 @@
-## 도면 위의 시험 전투 (가로 타워 책의 왼쪽 장, tower_draft). 조립을 마치면 잉크로 그려진 몬스터가 종이 위를 걸어와 탑으로 몰려들고, 탑이 전투와 같은 규칙으로 쏜다.
+## 도면 위의 시험 전투 (타워 책, tower_draft). 조립을 마치면 잉크로 그려진 몬스터가 종이 위를 걸어와 탑으로 몰려들고, 탑이 전투와 같은 규칙으로 쏜다.
 ## 정한 시간 동안 무리가 양쪽에서 끊이지 않고 온다. 한 바퀴를 돌 때마다 단단해지므로, 센 탑일수록 더 많이 쓰러뜨린다 (수는 tower_tally 가 센다).
 ## 피해가 곧 물감이다: 맞은 만큼 발끝부터 채색되고, 다 칠해지면 물감으로 터져 종이에 얼룩이 남는다. 걷기 · 공격 그림은 전투의 것 (SpriteVisual).
 ## 간격 · 연쇄 · 폭발 반경 · 둔화 · 광선 누적은 game/entities/tower.gd 와 같은 값, 몰려드는 무리와 한 칸의 크기는 data/config/tower_fx.json 의 trial.
@@ -182,6 +182,12 @@ func halt() -> void:
 		_hoist.aim = -1
 
 
+## 종이가 바뀌었다 (화면을 돌렸다): 길이 달라졌으므로 걸어 나가기를 기다리지 않고 바로 지운다
+func clear() -> void:
+	halt()
+	_clear_foes()
+
+
 static func element_tone(element: String) -> Color:
 	return Color.html(str((GameDB.elements.get(element, {}) as Dictionary).get("color", "#d9a05b")))
 
@@ -218,7 +224,7 @@ func _add_foe(one: Dictionary, group: int, tough: float) -> void:
 	piece.hide()
 	_crowd.add_child(piece)
 	var tall := float(one["tall"]) * _cell
-	var side := float(one["side"])
+	var side := side_of(one)
 	var fit_scale := tall / float(moves["content_h"])
 	piece.size = Vector2(float(moves["frame_w"]), float(moves["frame_h"])) * fit_scale
 	piece.pivot_offset = Vector2(piece.size.x * 0.5, piece.size.y)
@@ -228,6 +234,11 @@ func _add_foe(one: Dictionary, group: int, tough: float) -> void:
 	_foes.append({ "id": id, "piece": piece, "ink": ink, "frames": moves["frames"], "side": side, "tall": tall, "at": edge,
 			"wait": float(one["at"]) / hurry, "group": group + int(one.get("group", 0)), "hp": float(one["hp"]) * tough, "full": float(one["hp"]) * tough, "speed": float(row.get("move_speed", 2.0)) * _cell * float(_spec.get("pace", 0.55)) * hurry,
 			"lane": float(one.get("lane", 0.0)), "out": false, "seen": 0.0, "dye": 0.0, "step": _rng.randf() * 12.0, "since": 9.0, "gone": -1.0, "leaving": false })
+
+
+## 어느 쪽에서 오나. 오른쪽에 걸어올 길이 없는 도면(세로 화면)에서는 모두 왼쪽에서
+func side_of(one: Dictionary) -> float:
+	return float(one["side"]) if _path.y - _axis > _stop * 2.0 else -1.0
 
 
 func _clear_foes() -> void:

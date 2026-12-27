@@ -29,7 +29,6 @@ func _init(key: String, ids: Array[String], now: String) -> void:
 	_page.add_child(slip)
 	slip.chosen.connect(func(picked: String) -> void: pick(picked.trim_prefix(_key + ".")))
 	button.setup(key, true)
-	button.paper = true
 	button.custom_minimum_size = Vector2(264, 50)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER

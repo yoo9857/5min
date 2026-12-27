@@ -240,6 +240,8 @@ func test_pause_and_hud() -> void:
 	Events.monster_hit.disconnect(listen)
 	check(heard.size() == 1 and is_equal_approx(float(heard[0][0]), 3.0) and bool(heard[0][1]) and fx.shown_texts() == texts_before + 1,
 			"전투 연출: 몬스터가 맞으면 monster_hit 신호(피해량 · 치명타) + 피해 숫자 하나")
+	while Sfx._reading >= 0:
+		await get_tree().process_frame
 	check(int(Sfx.played.get("hit", 0)) + int(Sfx.played.get("crit", 0)) >= hits_before and Sfx._sounds.size() >= 10 and Sfx._streams.size() == Sfx._sounds.size(),
 			"효과음: 목록의 소리 파일이 모두 로드됨 (%d / %d)" % [Sfx._streams.size(), Sfx._sounds.size()])
 	var hit_takes: Array = Sfx._streams.get("hit", [])

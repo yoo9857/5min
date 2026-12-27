@@ -1,6 +1,6 @@
-## 조합의 인쇄 (가로 타워 책의 왼쪽 장, tower_draft). 조합이 되는 두 부품을 매달면 그 조합의 그림이 탑 뒤에 잉크 선으로 비치고, 맞물리면 물감이 터지며 채색되어 조합을 쓰는 동안 종이에 남는다.
+## 조합의 인쇄 (타워 책의 도면, tower_draft). 조합이 되는 두 부품을 매달면 그 조합의 그림이 탑 뒤에 잉크 선으로 비치고, 맞물리면 물감이 터지며 채색되어 조합을 쓰는 동안 종이에 남는다.
 ## 차례: 두 이름표에서 물감이 흘러 몸체와 무기로 → 컴퍼스가 탑을 두르고 → 물감이 터지며 그림이 찍히고 → 둘째 울림. 탑을 가리거나 책을 어둡게 하지 않고, 누르는 것도 막지 않는다.
-## 터지는 꼴과 날리는 조각은 data/config/tower_fx.json 의 bonds, 색과 소리는 세로 화면의 조합 연출과 같은 것 (combo_effects.gd 의 SETS).
+## 터지는 꼴과 날리는 조각은 data/config/tower_fx.json 의 bonds, 색과 소리는 combo_effects.gd 의 SETS.
 extends Control
 
 const Effects := preload("res://game/app/pages/combo_effects.gd")

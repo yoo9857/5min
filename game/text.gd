@@ -23,6 +23,17 @@ static func t(key: String, args: Array = []) -> String:
 	return text % args
 
 
+## 1234567 → "1,234,567"
+static func number(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	for i: int in digits.length():
+		if i > 0 and (digits.length() - i) % 3 == 0:
+			out += ","
+		out += digits[i]
+	return "-" + out if n < 0 else out
+
+
 static func has(key: String) -> bool:
 	return str(TranslationServer.translate(key)) != key
 

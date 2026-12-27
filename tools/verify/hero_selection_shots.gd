@@ -1,6 +1,10 @@
 ## 로비 용사 선택 화면의 반복 가능한 비교용 시나리오. 별도 로컬 저장만 사용한다.
 extends Node
 
+const Rite := preload("res://game/app/pages/enhance_rite.gd")
+## 이름 → 진짜로 나오는 화면 크기 (4:3 태블릿 · 10:16 태블릿 · 긴 폰)
+const SHAPES := { "960": Vector2i(960, 1280), "1080": Vector2i(800, 1280), "1560": Vector2i(720, 1560) }
+
 var screen := SubViewport.new()
 var lobby: Lobby
 var page: CharacterPage
@@ -62,12 +66,12 @@ func _ready() -> void:
 		await _shot(lang + "_locked")
 		page.view("bellkeeper")
 		await _shot(lang + "_live")
-		for h: int in [960,1080,1560]:
-			screen.size = Vector2i(720,h)
+		for shape: String in SHAPES:
+			screen.size = SHAPES[shape]
 			await _settle(5)
 			page._show_card()
-			await _shot(lang + "_" + str(h))
-			if h == 960:
+			await _shot(lang + "_" + shape)
+			if shape == "960":
 				page.show_skills(true)
 				await _shot(lang + "_short_skills")
 				page.show_skills(false)
@@ -134,7 +138,7 @@ func _exercise(lang: String) -> void:
 	_expect(page.viewing() == "swordsman" and not page._picture.is_live(), lang+"_back")
 	await _tap(page._order.button)
 	await _shot(lang + "_menu")
-	await _tap(page._order.options.get_child(4))
+	await _tap(page._order.slip._rows.get_child(page._order.KEYS.find("weapon.by_attack")))
 	_expect(page._order.key == "weapon.by_attack" and not page._order.visible, lang+"_order")
 	await _shot(lang+"_attack")
 	await _tap(page._filters[1])
@@ -180,10 +184,11 @@ func _exercise(lang: String) -> void:
 	page.refresh_look()
 	await _tap(page.loadout.enhance_button)
 	await _shot(lang+"_enhance")
+	await _after_rite()
 	_expect(Enhance.level("character", "knight") == 3 and Profile.currency("coins") == coins - price and page._enhance_fx._extra.visible, lang+"_upgrade")
 	await _tap(page._filters[0])
-	for h: int in [960,1280]:
-		screen.size = Vector2i(720, h)
+	for shape: Vector2i in [SHAPES["960"], Vector2i(720, 1280)]:
+		screen.size = shape
 		await _settle(8)
 		for id: String in GameDB.classes:
 			page.view(id)
@@ -204,7 +209,7 @@ func _check_layout(lang: String, id: String) -> void:
 	var tag := lang + "_" + id
 	_expect(page._picture.hero == id and page._picture.texture != null, tag+"_picture")
 	_expect(page._scroll.get_global_rect().encloses(page.class_buttons[id].get_global_rect()), tag+"_selected")
-	_expect(page._scroll.get_global_rect().end.y <= page.loadout.global_position.y, tag+"_actions")
+	_expect(page.loadout.get_global_rect().end.y <= page._scroll.global_position.y, tag+"_actions")
 	if not page._skills.visible:
 		var stats := HeroLoadout.stats(id, Profile.worn_weapon(id))
 		for entry: Array in page.STATS:
@@ -216,9 +221,20 @@ func _check_layout(lang: String, id: String) -> void:
 		if not label.is_visible_in_tree() or label.text.is_empty() or not label.clip_text:
 			continue
 		var wrapped := label.autowrap_mode != TextServer.AUTOWRAP_OFF
-		var width := BattlePage.text_need(label, wrapped)
+		var width := FitText.need(label, wrapped) if wrapped else 0.0
+		if not wrapped:
+			for row: String in label.text.split("\n"):
+				width = maxf(width, label.get_theme_font("font").get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x)
 		var room := label.size.y if wrapped else label.size.x
 		_expect(width <= room + 1, "%s %s %d > %d" % [lang, label.text, width, room])
+
+
+## 강화 의식이 끝나 책이 다시 눌릴 때까지
+func _after_rite() -> void:
+	for i: int in 600:
+		await get_tree().process_frame
+		if page.find_children("*", "", true, false).all(func(node: Node) -> bool: return node.get_script() != Rite):
+			return
 
 
 func _settle(frames: int) -> void:

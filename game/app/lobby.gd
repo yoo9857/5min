@@ -100,6 +100,7 @@ func enter(params: Dictionary) -> void:
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
+	SpriteVisual.keep_monster_art([])
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_safe = SafeArea.margins(get_viewport())
 	_build_background()
@@ -233,6 +234,7 @@ func _mount_session() -> void:
 func _enter_home() -> void:
 	Profile.currency_changed.connect(func(_k: String, _v: int) -> void: _refresh_wallet())
 	Profile.server_state_applied.connect(_on_server_state)
+	Profile.keeper.stuck.connect(func() -> void: show_notice(T.t("save.failed")))
 	_refresh_wallet()
 	_refresh_attendance_dot()
 	Backend.sync()
@@ -242,7 +244,7 @@ func _enter_home() -> void:
 	_maybe_auto_attendance()
 	var notice := str(_params.get("notice", ""))
 	if notice == "" and Profile.recovered_notice != "":
-		notice = Profile.recovered_notice
+		notice = T.t(Profile.recovered_notice)
 		Profile.recovered_notice = ""
 	if notice != "":
 		show_notice(notice)
@@ -582,7 +584,7 @@ func _refresh_wallet() -> void:
 
 
 func _set_amount(button: LobbyButton, label: Label, amount: int, key: String) -> void:
-	var exact := T.t(key, [ShopPage.grouped(amount)])
+	var exact := T.t(key, [T.number(amount)])
 	if button.accessibility_name != "" and button.accessibility_name != exact and button.is_visible_in_tree():
 		button.flash()
 	button.accessibility_name = exact
@@ -681,7 +683,7 @@ func _on_start() -> void:
 		return
 	var id := Profile.selected_class()
 	if id == "":
-		show_notice("고를 수 있는 용사가 없어요")
+		show_notice(T.t("lobby.no_hero"))
 		return
 	if Router.busy:
 		return
@@ -743,9 +745,8 @@ func _close_side_menu() -> bool:
 		if sheet != null and sheet.visible:
 			sheet.hide()
 			return true
-	if _tab == "tower" and _tower_page != null and _tower_page.go_back():
-		return true
-	return _shop_page != null and _tab == "gacha" and _shop_page.go_back()
+	var page: Control = { "character": _character_page, "tower": _tower_page, "weapon": _weapon_page, "gacha": _shop_page }.get(_tab)
+	return page != null and bool(page.call("go_back"))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -767,9 +768,7 @@ func go_back() -> void:
 	var shut := not Backend.gate.is_empty()
 	if not shut and (entry.close_news() or _close_side_menu()):
 		return
-	if not shut and _character_page != null and _character_page.art_open():
-		_character_page.close_art()
-	elif not shut and _tab != HOME_TAB:
+	if not shut and _tab != HOME_TAB:
 		select_tab(HOME_TAB)
 	elif leaving.again(NOTICE_SEC):
 		show_notice(T.t("lobby.leave_again"))

@@ -109,8 +109,7 @@ func _rift(rift: Dictionary, y: float) -> void:
 	var clock_w := font.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, CLOCK_FONT).x
 	var room := plate.end.x - 18.0 - clock_w - 6.0 - text_x
 	var px := NAME_FONT
-	while px > 12 and font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
-		px -= 1
+	px = FitText.size(font, name_text, px, 12, room)
 	_write(font, Vector2(text_x, plate.position.y + 21.0), name_text, px, PALE)
 	var beat := 1.0 + 0.16 * heat * maxf(0.0, sin(float(rift["left"]) * TAU))
 	_write(font, Vector2(plate.end.x - 18.0 - clock_w * beat, plate.position.y + 23.0), clock, roundi(CLOCK_FONT * beat), PALE.lerp(DANGER, heat))

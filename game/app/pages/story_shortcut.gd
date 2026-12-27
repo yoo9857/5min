@@ -219,8 +219,7 @@ func _name_plate(r: Rect2, active: bool) -> void:
 	draw_texture_rect(LIT if active else PLATE, r, false)
 	var font := get_theme_font("font")
 	var px := 18
-	while px > 12 and font.get_string_size(tooltip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > size.x - 16:
-		px -= 1
+	px = FitText.size(font, tooltip_text, px, 12, size.x - 16)
 	var baseline := r.get_center().y + (font.get_ascent(px) - font.get_descent(px)) * 0.5
 	var origin := Vector2(0, roundf(baseline))
 	if not active:

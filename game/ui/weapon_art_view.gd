@@ -1,4 +1,4 @@
-## 무기 전시대. 고정 배경 위에서만 광원과 무기를 그린다.
+## 책에 인쇄한 무기 전시대: 무기를 세워 방 한가운데 크게 띄우고 그 둘레의 빛을 그린다.
 class_name WeaponArtView
 extends Control
 
@@ -14,18 +14,6 @@ const REACH := 0.72
 const UPRIGHT := -0.42
 const CIRCLE := 0.707
 
-## 키 큰 전시대: 무기를 세워 방 한가운데 크게 띄운다 (가로 화면). 끄면 세로 화면의 낮은 전시대
-var standing := false:
-	set(value):
-		standing = value
-		material = null
-		if value:
-			var ink := ShaderMaterial.new()
-			ink.shader = INK
-			material = ink
-		_front.use_parent_material = value
-		if _light.material != null:
-			(_light.material as ShaderMaterial).set_shader_parameter("cover", 1.0 if value else 0.0)
 ## 세운 무기의 그림자가 떨어지는 높이 (배경 그림의 바닥)
 var ground := CIRCLE
 var _tex: Texture2D
@@ -42,6 +30,10 @@ var _flare := 0.0
 
 
 func _init() -> void:
+	var ink := ShaderMaterial.new()
+	ink.shader = INK
+	material = ink
+	_front.use_parent_material = true
 	_light.mesh = QuadMesh.new()
 	_light.hide()
 	add_child(_light)
@@ -67,7 +59,7 @@ func show_weapon(tex: Texture2D, glow: Color, tone := Color.WHITE, power := 0.0)
 	if power > 0.0 and (tex != _tex or power != _power or _light.material == null):
 		_whole = tex.get_size() * REACH / maxf(tex.get_width(), tex.get_height())
 		_light.material = AuraLook.blade(LIGHT, tex, _whole, tone, power)
-		(_light.material as ShaderMaterial).set_shader_parameter("cover", 1.0 if standing else 0.0)
+		(_light.material as ShaderMaterial).set_shader_parameter("cover", 1.0)
 	_power = power
 	_light.visible = power > 0.0
 	if tex != _tex:
@@ -126,14 +118,14 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if size.x < 2.0 or size.y < 2.0 or _tex == null:
 		return
-	var floor_y := size.y * ground if standing else minf(size.y * 0.81, size.y - 98)
-	var center := Vector2(size.x * (0.5 if standing else 0.48), (floor_y + 46) * 0.5)
+	var floor_y := size.y * ground
+	var center := Vector2(size.x * 0.5, (floor_y + 46) * 0.5)
 	var span := minf(size.x, size.y) * 0.94
-	var rays := minf(size.x * 0.5, center.y) if standing else span
+	var rays := minf(size.x * 0.5, center.y)
 	var pop := sin(PI * maxf(_equip_t, 0) / EQUIP_SEC)
 	var glow := _glow.lerp(Color("fff4c0"), pop)
 	var floor_at := Vector2(center.x, floor_y)
-	draw_texture_rect(GLOW, Rect2(floor_at - Vector2(92, 15), Vector2(184, 30)), false, Color("5a301299") if standing else Color("080624cb"))
+	draw_texture_rect(GLOW, Rect2(floor_at - Vector2(92, 15), Vector2(184, 30)), false, Color("5a301299"))
 	draw_texture_rect(GLOW, Rect2(floor_at - Vector2(110, 9), Vector2(220, 18)), false, Color(glow, 0.67))
 	draw_set_transform(center, _t * 0.12)
 	draw_texture_rect(RAYS, Rect2(-rays, -rays, rays * 2, rays * 2), false, Color(glow, 0.31 + pop * 0.35))
@@ -148,20 +140,20 @@ func _draw() -> void:
 
 ## 지금의 [자리, 기울기, 그림 크기] (이 노드 안)
 func _pose() -> Array:
-	var floor_y := size.y * ground if standing else minf(size.y * 0.81, size.y - 98)
+	var floor_y := size.y * ground
 	var pop := sin(PI * maxf(_equip_t, 0) / EQUIP_SEC)
 	var start := pow(1.0 - _entrance, 3)
-	var fit := minf((size.x * 1.1 if standing else size.x - 49) / _tex.get_width(), (floor_y - 48) * (0.86 if standing else 1.0) / _tex.get_height())
-	return [Vector2(size.x * (0.5 if standing else 0.48), (floor_y + 46) * 0.5 + sin(_t * 2.15) * 5 + 10 * start),
-			(UPRIGHT if standing else 0.0) + sin(_t * 1.3) * 0.027 - 0.08 * start, _tex.get_size() * fit * (1.0 + 0.095 * pop - 0.13 * start)]
+	var fit := minf(size.x * 1.1 / _tex.get_width(), (floor_y - 48) * 0.86 / _tex.get_height())
+	return [Vector2(size.x * 0.5, (floor_y + 46) * 0.5 + sin(_t * 2.15) * 5 + 10 * start),
+			UPRIGHT + sin(_t * 1.3) * 0.027 - 0.08 * start, _tex.get_size() * fit * (1.0 + 0.095 * pop - 0.13 * start)]
 
 
 ## 무기와 그 둘레의 빛
 func _draw_weapon() -> void:
 	if size.x < 2.0 or size.y < 2.0 or _tex == null:
 		return
-	var floor_y := size.y * ground if standing else minf(size.y * 0.81, size.y - 98)
-	var center := Vector2(size.x * (0.5 if standing else 0.48), (floor_y + 46) * 0.5)
+	var floor_y := size.y * ground
+	var center := Vector2(size.x * 0.5, (floor_y + 46) * 0.5)
 	var span := minf(size.x, size.y) * 0.94
 	var pop := sin(PI * maxf(_equip_t, 0) / EQUIP_SEC)
 	var pose := _pose()
@@ -170,8 +162,7 @@ func _draw_weapon() -> void:
 	var pic: Vector2 = pose[2]
 	_shine(place, turn, pic)
 	_front.draw_set_transform(place, turn)
-	if _power <= 0.0 or standing:
-		_front.draw_texture_rect(_tex, Rect2(-pic * 0.5 + Vector2(0, 8), pic), false, Color("5a30124d") if standing else Color("0608228c"))
+	_front.draw_texture_rect(_tex, Rect2(-pic * 0.5 + Vector2(0, 8), pic), false, Color("5a30124d"))
 	_front.draw_texture_rect(_tex, Rect2(-pic * 0.5, pic), false)
 	if pop > 0.0:
 		_front.draw_texture_rect(_tex, Rect2(-pic * 0.5, pic), false, Color(2.5, 2.0, 1.6, 0.6 * pop))

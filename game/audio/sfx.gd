@@ -1,10 +1,12 @@
 ## 효과음 (autoload: Sfx). 목록은 data/config/sfx.json, 파일은 art/audio/sfx/<이름>.wav — ElevenLabs 로 만든 소리(tools/audio/gen_sfx_eleven.py,
 ## docs/SOUND.md) 또는 합성음(tools/audio/gen_sfx.py). <이름>_2.wav · _3.wav 가 있으면 번갈아 튼다 (방금 튼 것은 건너뜀 — 자주 나는 소리의 반복 피로).
 ## 전투 신호(Events)를 듣고 알아서 틀고, 화면 쪽은 Sfx.play("click") 처럼 이름으로 부른다. 크기는 설정의 효과음 · 용사 목소리(SoundMix)를 따른다.
+## 소리 파일 수백 개는 켠 뒤 다른 스레드에서 읽는다 (첫 화면이 그만큼 먼저 뜬다). 다 읽기 전에 부른 소리는 그것만 바로 읽는다.
 ## 같은 소리는 min_gap_sec 안에 다시 틀지 않는다 (수십 마리가 한꺼번에 맞아도 한 번만). 파일이 없으면 경고 한 번 남기고 조용히 넘어간다.
 extends Node
 
 const TAG := "Sfx"
+const Background := preload("res://core/background.gd")
 const SPEC_PATH := "res://data/config/sfx.json"
 ## tools/audio/render_skill_mix.py 에서 스킬 원음에 재질별 울림과 초기 반사를 합친다.
 const SKILL_MIX := "res://art/audio/skill_mix/"
@@ -30,6 +32,9 @@ var _fell_as: Dictionary = {}
 var _sounds: Dictionary = {}
 ## 이름 → 후보 소리들 (Array[AudioStream]) · 이름 → 방금 튼 후보 번호
 var _streams: Dictionary = {}
+var _dir := ""
+## 뒤에서 읽는 일의 번호 (-1 = 다 읽음)
+var _reading := -1
 var _last_pick: Dictionary = {}
 var _last_ms: Dictionary = {}
 var _voices: Array[Voice] = []
@@ -62,18 +67,9 @@ func _ready() -> void:
 		return
 	var spec: Dictionary = read["data"]
 	_sounds = spec.get("sounds", {})
-	for id: String in _sounds:
-		var base := str(spec.get("dir", "")) + id
-		var takes: Array[AudioStream] = []
-		for k: int in range(1, MAX_VARIANTS + 1):
-			var path := base + (".wav" if k == 1 else "_%d.wav" % k)
-			if id.begins_with("skill_") and ResourceLoader.exists(SKILL_MIX + path.get_file()):
-				path = SKILL_MIX + path.get_file()
-			if not ResourceLoader.exists(path):
-				break
-			takes.append(load(path) as AudioStream)
-		if not takes.is_empty():
-			_streams[id] = takes
+	_dir = str(spec.get("dir", ""))
+	var got := {}
+	_reading = Background.run(_read_all.bind(got), "Sfx")
 	_fell_as = spec.get("fell_as", {})
 	_left_bus = _pan_bus(&"Battle Left", -PAN)
 	_right_bus = _pan_bus(&"Battle Right", PAN)
@@ -118,6 +114,42 @@ func _ready() -> void:
 	Events.player_downed.connect(func(_player: Node) -> void: _voice("down"))
 
 
+## 다른 스레드: 목록의 소리를 모두 읽어 got 에 담고, 담은 것은 메인 스레드가 가져간다
+func _read_all(got: Dictionary) -> void:
+	for id: String in _sounds:
+		got[id] = _read(id)
+	_take.call_deferred(got)
+
+
+func _read(id: String) -> Array[AudioStream]:
+	var takes: Array[AudioStream] = []
+	for k: int in range(1, MAX_VARIANTS + 1):
+		var path := _dir + id + (".wav" if k == 1 else "_%d.wav" % k)
+		if id.begins_with("skill_") and ResourceLoader.exists(SKILL_MIX + path.get_file()):
+			path = SKILL_MIX + path.get_file()
+		if not ResourceLoader.exists(path):
+			break
+		takes.append(load(path) as AudioStream)
+	return takes
+
+
+func _take(got: Dictionary) -> void:
+	Background.join(_reading)
+	_reading = -1
+	for id: String in got:
+		if not (got[id] as Array).is_empty():
+			_streams[id] = got[id]
+
+
+## 소리가 있나 (아직 읽는 중이면 이것만 바로 읽는다)
+func _has(sound: String) -> bool:
+	if not _streams.has(sound) and _reading >= 0:
+		var takes := _read(sound)
+		if not takes.is_empty():
+			_streams[sound] = takes
+	return _streams.has(sound)
+
+
 ## 먼저 적중 위치에 스킬 본음을 확보한다. 기합과 시전음은 용사 쪽에서 들린다.
 ## 공명 필살기(용사 · 무기가 같은 스킬)면 금빛 화음을 위에 겹친다 — 스킬 소리가 간격에 막혀도 공명음은 난다
 func _on_skill(skill_id: String, at: Vector3, _radius: float) -> void:
@@ -150,7 +182,7 @@ func play(sound: String, at := Vector3.INF, pitch := 1.0) -> bool:
 	var now := Time.get_ticks_msec()
 	if _last_ms.has(sound) and now - int(_last_ms[sound]) < int(float(def.get("min_gap_sec", 0.0)) * 1000.0):
 		return false
-	if not _streams.has(sound) or _voices.is_empty():
+	if not _has(sound) or _voices.is_empty():
 		GameLog.warn_once("sfx-file:" + sound, TAG, "효과음 파일 '%s.wav' 없음 → python tools/audio/gen_sfx.py" % sound)
 		return false
 	var layer := _layer(sound)

@@ -78,8 +78,7 @@ func shut() -> void:
 	_drop()
 	_wanted.clear()
 	_shelf.clear()
-	if not ScreenMode.landscape(self):
-		Kit.Album.BookArt.close()
+	WidePage.release_book()
 
 
 ## 장마다 여러 장씩 쓰는 그림을 뒤에서 미리 읽는다: 넘길 때마다 그 자리에서 읽으면 한 장에 30ms 씩 멈칫했다

@@ -55,7 +55,7 @@ func test_lobby() -> void:
 	check(Profile.selected_class() == other and lobby._battle_page.hero_text().contains(str(GameDB.classes[other]["name"])),
 			"로비: [출전 용사로] 를 누르면 저장되고 전투 탭 출전 용사에 반영")
 	check(lobby._character_page.select_button.disabled and lobby._character_page.select_button.text == "출전 중", "로비: 이미 출전 중인 용사는 버튼이 '출전 중'")
-	check(lobby._weapon_page._target.text == T.t("weapon.target", [Gacha.item_name("character", other)]),
+	check(WeaponPage.target() == other and lobby._weapon_page.viewing() == Profile.worn_weapon(other),
 			"로비: 출전을 바꾼 직후 무기 장착 대상도 동기화")
 	lobby._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(lobby.current_tab() == Lobby.HOME_TAB, "로비: 뒤로 가기 → 전투 탭")
@@ -499,18 +499,17 @@ func test_enhance_price() -> void:
 	var cut := PackedStringArray()
 	for code: String in GameDB.locales():
 		Profile.set_setting("language", code)
-		for shape: Vector3 in [Vector3(294, 68, 1), Vector3(374, 68, 1), Vector3(335, 90, 0)]:
+		for shape: Vector2 in [Vector2(294, 68), Vector2(374, 68), Vector2(335, 90)]:
 			var button := LoadoutBox.LobbyButton.new()
 			var price := LoadoutBox.CollectionPrice.new()
 			add_child(button)
 			button.size = Vector2(shape.x, shape.y)
-			ShopSkin.place(button, price, 16, 0, -17, -2)
-			price.print_on(shape.z > 0.0)
+			ShopSkin.place(button, price, 46, 0, -48, -2)
 			for level: int in range(0, Enhance.max_level()):
 				Profile.data["enhance"] = { "levels": { "character": { "swordsman": level } }, "spent": {}, "aura": {} }
 				price.display(button, "swordsman", level, "character")
 				var where := "%s %d +%d" % [code, int(shape.x), level]
-				if BattlePage.text_need(price.title, false) > price.title.size.x + 1.0:
+				if FitText.need(price.title, false) > price.title.size.x + 1.0:
 					cut.append(where)
 				for pill: Panel in [price._coins, price._copies]:
 					if not pill.visible:
@@ -523,7 +522,7 @@ func test_enhance_price() -> void:
 						if absf(picture.get_rect().get_center().x - round_end) > 1.0 or reach > round_end or not Rect2(Vector2.ZERO, pill.size).encloses(picture.get_rect()):
 							outside.append(where)
 					var amount := price.cost if pill == price._coins else price.dupes
-					if BattlePage.text_need(amount, false) > amount.size.x + 1.0:
+					if FitText.need(amount, false) > amount.size.x + 1.0:
 						cut.append(where + " " + amount.text)
 			button.free()
 	check(outside.is_empty(), "강화 가격표: 재료 그림이 알약의 둥근 끝 안에 있다 %s" % [outside.slice(0, 4)])
@@ -557,7 +556,7 @@ func test_pouch() -> void:
 	for key: String in pouch.chips:
 		var chip := pouch.chips[key]
 		var line := chip.get_child(0) as HBoxContainer
-		fits = fits and room.encloses(chip.get_global_rect()) and line.size.x <= chip.size.x - 40.0 and BattlePage.text_need(line.get_child(1) as Label, false) <= (line.get_child(1) as Control).size.x + 1.0 and chip.accessibility_name.ends_with(str(Profile.currency(key)))
+		fits = fits and room.encloses(chip.get_global_rect()) and line.size.x <= chip.size.x - 40.0 and FitText.need(line.get_child(1) as Label, false) <= (line.get_child(1) as Control).size.x + 1.0 and chip.accessibility_name.ends_with(str(Profile.currency(key)))
 	check(pouch.opened and pouch.chips.keys() == Materials.all().map(func(item: Dictionary) -> String: return str(item["id"])) and fits, "재화 서랍: 펼치면 재화마다 칩이 있고 화면 안에 들어간다")
 	var plate := Rect2((lobby._wallet_buttons["coin"] as Control).global_position, Vector2(pouch.Top.PLATE_WIDTH, pouch.Top.PLATE.y))
 	var sheet := pouch._fold.get_global_rect()
