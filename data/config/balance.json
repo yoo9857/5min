@@ -211,7 +211,7 @@
 	"legal": {
 		"_comment": "약관 · 정책 (web/landing, docs/SERVER_OPS.md). site: 웹사이트 주소 — 설정 창 · 처음 동의 창의 링크가 site + /terms/ · /privacy/ · /refund/ · /support/ 를 연다. terms_version: 약관 · 개인정보 처리방침을 크게 바꾸면 올린다 → 다음 실행 때 동의 창이 다시 뜬다. business_*: 설정 창 맨 아래 사업자 표시 (xel.kr 과 같은 사업자, 웹사이트 맨 아래와 같아야 한다)",
 		"site": "https://5defense.com",
-		"terms_version": "2026-12-16",
+		"terms_version": "2027-01-15",
 		"business_name": "사인포스트",
 		"business_reg": "753-18-02714",
 		"mail_order": "2026-경기안산-0170"

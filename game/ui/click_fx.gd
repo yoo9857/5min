@@ -127,8 +127,9 @@ func _on_up(button: BaseButton) -> void:
 	tw.tween_property(button, "scale", Vector2.ONE, _n("settle_sec")).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## 마우스가 없는 아이폰에서는 자리를 묻지 않는다 (엔진 오류가 남는다)
 func _inside(button: BaseButton) -> bool:
-	return button.get_global_rect().has_point(get_global_mouse_position())
+	return DisplayServer.has_feature(DisplayServer.FEATURE_MOUSE) and button.get_global_rect().has_point(get_global_mouse_position())
 
 
 ## 단추마다 움직임은 하나만 (빠르게 여러 번 눌러도 겹쳐 떨리지 않게 앞의 것을 끊는다)

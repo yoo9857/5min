@@ -268,8 +268,9 @@ export function registerRanking(app: FastifyInstance, ctx: RankingContext): void
 		const p = pick(data, b, at);
 		const today = (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM name_reports WHERE reporter_id = $1 AND created_at > $2", [who.playerId, new Date(at.getTime() - 86400_000)])).rows[0].n;
 		if (Number(today) >= Number(bal(data, "ranking.report_daily", 20))) throw new ApiError(429, "too_many_tries");
-		const target = (await db.query<{ player_id: string; nickname: string }>("SELECT r.player_id, p.nickname FROM rankings r JOIN players p ON p.id = r.player_id WHERE r.board = $1", [p.board]))
-			.rows.find((r) => rankRef(r.player_id) === ref);
+		const target = (await db.query<{ player_id: string; nickname: string }>(
+			// rankRef 와 같은 셈을 DB 에서 (판의 사람을 모두 가져오지 않게)
+			"SELECT r.player_id, p.nickname FROM rankings r JOIN players p ON p.id = r.player_id WHERE r.board = $1 AND left(encode(sha256(convert_to('rank-ref:' || r.player_id::text, 'UTF8')), 'hex'), 24) = $2", [p.board, ref])).rows[0];
 		if (target === undefined || target.player_id === who.playerId) throw new ApiError(404, "not_found");
 		await db.query(
 			`INSERT INTO name_reports (target_id, reporter_id, nickname, created_at) VALUES ($1, $2, $3, $4)

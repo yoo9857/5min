@@ -7,6 +7,7 @@
 #   bash tools/server.sh rollback         바로 앞 배포로 되돌리기 (몇 초)
 #   bash tools/server.sh deploy-log       지금 도는 · 마지막 배포의 기록
 #   bash tools/server.sh backup           지금 DB 백업
+#   bash tools/server.sh backup-pull      가장 최근 백업을 이 컴퓨터에도 (~/.5min/backups, 최근 14개). 서버가 통째로 사라져도 남게
 #   bash tools/server.sh restore-test     가장 최근 백업을 임시 DB 에 되살려 확인 (진짜 DB 는 안 건드림)
 #   bash tools/server.sh logs [api|db|caddy]   로그 따라 보기 (기본 api)
 #   bash tools/server.sh setup            서버 기본 설정 다시 적용 (setup_host.sh, 몇 번 돌려도 같음)
@@ -32,7 +33,7 @@ reach() {
   exit 1
 }
 
-case "${1:-}" in ssh|status|deploy|rollback|deploy-log|backup|restore-test|logs|setup|keys|lock|reboot) reach ;; esac
+case "${1:-}" in ssh|status|deploy|rollback|deploy-log|backup|restore-test|logs|setup|keys|lock|reboot|backup-pull) reach ;; esac
 
 case "${1:-}" in
   allow)
@@ -78,6 +79,15 @@ REMOTE
     run "cat $STATE/last.log; echo \"종료 코드: \$(cat $STATE/last.code 2>/dev/null || echo '아직 도는 중')\"; tail -5 /var/log/5min-deploy.log" ;;
   backup)
     run "$DEPLOY/backup.sh" ;;
+  backup-pull)
+    KEEP="${FIVEMIN_HOME:-$HOME/.5min}/backups"; mkdir -p "$KEEP"; chmod 700 "$KEEP"
+    LAST="$(run "ls -1t /var/backups/5min/game-*.sql.gz | head -1")"; NAME="$(basename "$LAST")"
+    ( umask 077; run "cat '$LAST'" > "$KEEP/$NAME.part" )
+    WANT="$(run "sha256sum '$LAST'" | cut -d' ' -f1)"
+    [ "$(shasum -a 256 "$KEEP/$NAME.part" | cut -d' ' -f1)" = "$WANT" ] && gzip -t < "$KEEP/$NAME.part" || { rm -f "$KEEP/$NAME.part"; echo "받은 백업이 원본과 다르다"; exit 1; }
+    mv "$KEEP/$NAME.part" "$KEEP/$NAME"
+    ls -1t "$KEEP"/game-*.sql.gz | tail -n +15 | while read -r old; do rm -f "$old"; done
+    echo "받았다: $KEEP/$NAME ($(du -h "$KEEP/$NAME" | cut -f1 | tr -d ' ')) · 가진 것 $(ls "$KEEP"/game-*.sql.gz | wc -l | tr -d ' ')개" ;;
   restore-test)
     run "$DEPLOY/restore_test.sh" ;;
   logs)
