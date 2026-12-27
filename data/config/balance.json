@@ -190,7 +190,7 @@
 		"transfer_tries": { "burst": 10, "per_hour": 10 },
 		"nonce_minutes": 10,
 		"ticket_minutes": 15,
-		"apple_audiences": [],
+		"apple_audiences": ["kr.signpost.fivemin"],
 		"google_audiences": ["172086423751-bjojj3994jtvov06ue72k36vo21iljni.apps.googleusercontent.com"],
 		"google_server_client_id": "172086423751-bjojj3994jtvov06ue72k36vo21iljni.apps.googleusercontent.com",
 		"web_login_poll_seconds": 2

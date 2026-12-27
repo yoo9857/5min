@@ -389,7 +389,7 @@ func link_account(provider: String, done: Callable) -> void:
 			done.call({ "error": str(r.get("error", "")) })
 			return
 		SignIn.request(provider, str(r.get("nonce", "")), func(login: Dictionary) -> void:
-			if str(login.get("error", "")) == SignIn.ERR_UNAVAILABLE and SignIn.native(provider):
+			if str(login.get("error", "")) == SignIn.ERR_UNAVAILABLE and provider == SignIn.GOOGLE and SignIn.native(provider):
 				_start_web_login(provider, done)
 				return
 			if str(login.get("error", "")) != "":
@@ -609,7 +609,7 @@ func _send(method: int, path: String, body: Dictionary, done: Callable, attempt:
 		_login_then(func() -> void: _send(method, path, body, done, attempt, authed, request_owner), done)
 		return
 	var req := HTTPRequest.new()
-	req.timeout = float(GameDB.bal("backend.timeout_sec", 10.0))
+	req.timeout = float(GameDB.bal("backend.timeout_sec", 10.0)) * maxf(1.0, Engine.time_scale)
 	add_child(req)
 	req.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, raw: PackedByteArray) -> void:
 		req.queue_free()
@@ -668,8 +668,9 @@ func _retry_or_fail(job: Array) -> void:
 	_retries.append([float(GameDB.bal("backend.retry_sec", 1.5)), job])
 
 
-## 다시 보낼 때가 된 요청 (임시 타이머 대신 남은 시간을 깎는다)
+## 다시 보낼 때가 된 요청 (임시 타이머 대신 남은 시간을 깎는다). 전투 2배속에서도 진짜 시간으로
 func _process(delta: float) -> void:
+	delta /= maxf(Engine.time_scale, 0.01)
 	_push_loadout(delta)
 	if not _web_login.is_empty() and float(_web_login["wait"]) > 0.0:
 		_web_login["wait"] = float(_web_login["wait"]) - delta

@@ -12,6 +12,8 @@ const MASTER_BUS := &"Master"
 
 var _left := FRAMES
 var _acts: Array[Callable] = []
+var _views: Array[SubViewport] = []
+var _looking := false
 var _undo: Array[Callable] = []
 var _viewport: SubViewport
 
@@ -19,7 +21,8 @@ var _viewport: SubViewport
 func _ready() -> void:
 	_viewport = SubViewport.new()
 	_viewport.size = VIEW_SIZE
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_views.append(_viewport)
 	var cam := Camera3D.new()
 	_viewport.add_child(cam)
 	add_child(_viewport)
@@ -35,7 +38,8 @@ func _ready() -> void:
 func survey(center: Vector3, half: Vector2, look: Vector3) -> void:
 	var view := SubViewport.new()
 	view.size = VIEW_SIZE
-	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_views.append(view)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = maxf(half.x, half.y) * 2.6
@@ -69,7 +73,7 @@ func place(node: Node3D, parent: Node, offset := Vector3.ZERO) -> void:
 
 
 func _process(_delta: float) -> void:
-	if not _acts.is_empty():
+	if not _looking:
 		return
 	_left -= 1
 	if _left > 0:
@@ -134,6 +138,8 @@ static func at_once(battle: Battle) -> void:
 	var stage := plan(battle)
 	while stage != null and stage.step():
 		pass
+	if stage != null:
+		stage.unveil()
 
 
 ## 다음 하나를 띄운다. 다 띄웠으면 false
@@ -143,6 +149,14 @@ func step() -> bool:
 	(_acts.pop_front() as Callable).call()
 	_left = FRAMES
 	return true
+
+
+## 이제 그린다. 그 전까지는 띄우기만 해서 엔진이 뒤에서 준비하게 둔다 (ScoutView)
+func unveil() -> void:
+	_looking = true
+	_left = FRAMES
+	for view: SubViewport in _views:
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
 ## 띄운 것이 다 그려지고 치워졌나

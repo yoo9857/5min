@@ -151,6 +151,8 @@ function validate(b: Row, rules: Rules, realMs: number) {
 	return { ms, ratio, victory, kills };
 }
 
+const REPORT_DAYS = 7;
+
 export async function reportRaid(q: Queryable, id: string, battle: string, b: Row, now: Date): Promise<Row> {
 	const run = (await q.query<{ raid_config: Rules; raid_receipt: Row | null; started_at: Date }>(
 		"SELECT raid_config, raid_receipt, started_at FROM battles WHERE id = $1 AND player_id = $2 AND mode = 'boss' FOR UPDATE", [battle, id],
@@ -158,7 +160,8 @@ export async function reportRaid(q: Queryable, id: string, battle: string, b: Ro
 	if (!run) throw new ApiError(404, "not_found");
 	if (run.raid_receipt) return { ...run.raid_receipt, replayed: true };
 	const realMs = now.getTime() - new Date(run.started_at).getTime();
-	if (realMs > 86400_000) throw new ApiError(410, "expired");
+	// 이긴 채 끊긴 사람이 다음 날 더 늦게 열어도 받게: 보고 없는 판을 지우는 때(app.ts cleanup, 7일)와 같다. 규칙은 입장할 때 것으로 고정돼 있다
+	if (realMs > REPORT_DAYS * 86400_000) throw new ApiError(410, "expired");
 	const rules = run.raid_config;
 	const { ms, ratio, victory, kills } = validate(b, rules, realMs);
 	const key = [id, rules.raid_id, rules.difficulty];

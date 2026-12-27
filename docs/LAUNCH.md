@@ -100,6 +100,7 @@
 - `tools/ios_run.sh` 는 기기를 JSON 으로 찾는다 (Xcode 27.3 에서 표 모양이 바뀌어 못 찾았다).
 
 ### 5-1. Sign in with Apple — iOS 출시 필수 (Mac 필요)
+**2026-12-27 앱 쪽 완성** (`apple_window.gd` · `native.cpp.txt` · 앱 ID 권한 등록). 남은 것: 서버 배포 · 실기기 확인 · 계정 삭제 때 토큰 폐기. 순서와 넣을 값은 [APPSTORE.md](APPSTORE.md). 아래는 만들기 전의 메모다.
 Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있어야 한다. 서버 쪽(토큰 확인 · Apple 알림)은 이미 있다. 남은 것: `native/ios` 플러그인(AuthenticationServices, nonce 의 sha256) · iOS Google 창(같은 플러그인에, 사파리로 내보내지 않고 ASWebAuthenticationSession 으로 — 지침 4.0 거절 사례) · 계정 삭제 때 Apple 토큰 폐기 · `balance account.apple_audiences` = 번들 id `kr.signpost.fivemin`. docs/SERVER.md "2단계".
 
 ### 5-2. 실제 스토어 결제

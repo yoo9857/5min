@@ -261,3 +261,18 @@ func test_story_order_is_shared() -> void:
 		joined.append_array(GameDB.stage_ids(chapter))
 	check(all.is_read_only() and GameDB.chapter_ids().is_read_only() and is_same(all, GameDB.stage_ids()) and all == joined,
 			"이야기 순서: 한 번 만든 목록을 다시 쓰고, 챕터를 이어 붙인 것과 같다")
+
+
+## 읽다 실패한 파일은 거둬야 다시 읽을 수 있다 (두고 가면 [다시 시도] 가 옛 실패만 받는다)
+func test_read_again() -> void:
+	const Background := preload("res://core/background.gd")
+	var path := "user://test_read_again.tres"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[gd_resource type=\"Gradient\" format=3]\n\n[resource]\n")
+	file.close()
+	var asked := Background.read(path)
+	var first := Background.take(path)
+	check(asked == OK and first is Gradient and Background.take(path) == null, "뒤에서 읽기: 한 번 받은 것은 비어 있고, 맡기지 않은 것을 받아도 멈추지 않는다")
+	var again := Background.read(path)
+	check(again == OK and Background.take(path) is Gradient, "뒤에서 읽기: 거둔 뒤에는 다시 읽는다")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

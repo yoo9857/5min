@@ -35,7 +35,7 @@ python tools/social.py check|text <곳>|preview                      # 공식 X 
 python web/check.py                                                 # 웹사이트 검사 (번역 키 · 링크 · --release 면 TODO)
 python tools/release_check.py [android|ios|steam]                   # 출시를 막는 것: 켜 둔 개발 설정 · 빈 값 · 없는 기능 (새로 알게 되면 CHECKS 에 넣는다)
 python tools/verify/script_profile.py --godot <godot>               # 느린 함수 찾기 (함수마다 프레임당 ms, 구간별)
-bash tools/ios_run.sh <godot> [--debug] [--spikes]  # 연결된 아이폰에 출시와 같은 빌드를 설치 · 실행 (Xcode 에 Apple ID 로그인 · Metal 도구 필요, 셰이더를 굽느라 몇 분)
+bash tools/ios_run.sh <godot> [--debug] [--spikes] | --store  # 연결된 아이폰에 출시와 같은 빌드를 설치 · 실행 (Xcode 에 Apple ID 로그인 · Metal 도구 필요, 셰이더를 굽느라 몇 분)
 ```
 
 - iOS: 공식 템플릿의 시뮬레이터 엔진은 x86_64 뿐이라 Apple Silicon 의 iOS 시뮬레이터에서는 못 돌린다 → 실제 아이폰으로 본다.
@@ -87,6 +87,7 @@ bash tools/ios_run.sh <godot> [--debug] [--spikes]  # 연결된 아이폰에 출
 | 성능 예산 · 측정 · 커질 때 무엇을 (몬스터 · 필살기 · 이펙트 · 텍스처) | docs/PERFORMANCE.md |
 | 갤럭시 S20+ 렉 · 프레임 최적화 기록 (2026-12-16~17: 원인 · 한 일 · 버그 · 남은 일) | docs/S20_OPTIMIZATION_2026-12.md |
 | **출시 준비 현황** (로그인 · 결제 · 쿠폰 · 영상 · 대시보드 · 남은 일 · 비밀 값 위치) | docs/LAUNCH.md |
+| **아이폰 출시** (App Store Connect 에 넣을 글 · 상품 · 설문 답, 사람이 할 일, 올릴 파일 만들기) | docs/APPSTORE.md |
 | 다음에 이어 할 일 (작업지시서: 결정 · 성능 · CI · 기기 측정) | docs/WORK_ORDER.md |
 | 가로 모드 · 스팀 · 능력치 합산 규칙 · 패시브 공명 (2026-12-21~22: 한 일 · 남은 일 · 커밋 범위) | docs/LANDSCAPE_AND_STATS_2026-12.md |
 | 스팀판 · 체험판 (다른 점 · 내보내기 · 상점 문구 4개 언어 · 그림 규격 · 등록 순서) | docs/STEAM.md |

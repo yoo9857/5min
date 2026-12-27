@@ -178,7 +178,7 @@ test("포기·패배 무보상, 24시간 뒤 미정산 거절, 정산된 판은 
 	assert.equal(defeat.body.reward, 0);
 	assert.equal(defeat.body.state.raid.records[version()].best_ms, 0);
 	const expired = await run(token);
-	tick(86400000);
+	tick(7 * 86400000);
 	assert.equal((await report(token, expired)).body.error, "expired");
 	assert.equal((await report(token, lost)).body.reward, 0);
 });

@@ -18,6 +18,13 @@ static func read(path: String, type: String = "", split: bool = false) -> Error:
 	return err
 
 
+## 다 읽은 것을 받는다 (아직 읽는 중이면 기다린다). 실패한 것도 반드시 거둔다: 두고 가면 엔진이 그 실패를 기억해 다시 읽어 달라고 해도 옛 실패만 돌려준다
+static func take(path: String) -> Resource:
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return null
+	return ResourceLoader.load_threaded_get(path)
+
+
 ## 계산을 다른 스레드에서 시작한다. 돌려준 번호는 반드시 join() 으로 마무리한다
 static func run(job: Callable, label: String = "") -> int:
 	var id := WorkerThreadPool.add_task(job, false, label)

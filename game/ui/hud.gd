@@ -290,7 +290,7 @@ func _process(delta: float) -> void:
 	hero.update_skill_runs(delta)
 	hero.update_auto_skills()
 	header.tick_boss(step)
-	upgrade.tick(delta)
+	upgrade.tick(delta / maxf(Engine.time_scale, 0.01))
 
 
 func _on_time(remaining: float, total: float) -> void:

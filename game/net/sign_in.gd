@@ -2,11 +2,12 @@
 ## 순서: 서버가 준 일회용 값(nonce) → 로그인 창 → 토큰 → HttpBackend 가 서버에 보낸다. Apple 은 nonce 의 sha256 을, Google 은 nonce 를 그대로 청에 넣는다.
 ## Google: Android 는 게임 위 계정 고르기 창 (네이티브 플러그인 FiveSignIn = native/android/sign_in, Credential Manager).
 ## 그 플러그인이 없는 곳(PC · iOS 플러그인 전)이나 창이 안 되는 기기는 웹 로그인: 브라우저로 서버가 준 주소를 열고, 서버가 받은 토큰을 HttpBackend 가 물어 가져온다.
-## Apple 은 네이티브 플러그인이 붙어야 된다 (GodotApplePlugins 의 AuthenticationServices). 그전에는 supported = false 라 계정 창에 그 줄이 없다.
+## Apple 은 아이폰에서만 (AppleWindow). 다른 기기에서는 supported = false 라 계정 창에 그 줄이 없다.
 ## test = 개발 서버 전용 가짜 로그인 (서버 ALLOW_TEST_LOGIN=1 일 때만 서버가 받는다). 디버그 실행에서만 — 출시 빌드에는 없다.
 class_name SignIn
 extends RefCounted
 
+const AppleWindow := preload("res://game/net/apple_window.gd")
 const APPLE := "apple"
 const GOOGLE := "google"
 const TEST := "test"
@@ -34,7 +35,7 @@ static func web(provider: String) -> bool:
 
 ## 게임 안 창으로 하는 로그인인가 (이 기기에 그 플러그인이 있다)
 static func native(provider: String) -> bool:
-	return provider == GOOGLE and Engine.has_singleton(NATIVE)
+	return (provider == GOOGLE and Engine.has_singleton(NATIVE)) or (provider == APPLE and AppleWindow.ready())
 
 
 ## 서버가 받고 이 기기에서도 되는 로그인 (보일 순서대로)
@@ -48,6 +49,9 @@ static func usable(server_available: Array) -> Array[String]:
 
 ## 로그인 창을 띄워 토큰을 받는다 → done({ error, token }). 사람이 창을 닫으면 error = cancelled
 static func request(provider: String, nonce: String, done: Callable) -> void:
+	if provider == APPLE and AppleWindow.ready():
+		AppleWindow.ask(nonce, done)
+		return
 	if native(provider):
 		var plugin := Engine.get_singleton(NATIVE)
 		var client := str(GameDB.bal("account.google_server_client_id", ""))

@@ -343,8 +343,9 @@ func _idle() -> bool:
 
 
 func _collect_field() -> void:
-	if _field_asked and _field_scene == null and ResourceLoader.load_threaded_get_status(Routes.BATTLE) == ResourceLoader.THREAD_LOAD_LOADED:
-		_field_scene = ResourceLoader.load_threaded_get(Routes.BATTLE) as PackedScene
+	if _field_asked and _field_scene == null and ResourceLoader.load_threaded_get_status(Routes.BATTLE) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_field_scene = Background.take(Routes.BATTLE) as PackedScene
+		_field_asked = _field_scene != null
 
 
 func _process(delta: float) -> void:

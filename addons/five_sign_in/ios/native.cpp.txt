@@ -1,4 +1,4 @@
-// Two things the engine does not offer on iOS. The game talks to them through environment variables, checked four times a second on the main run loop.
+// Three things the engine does not offer on iOS. The game talks to them through environment variables, checked four times a second on the main run loop.
 //
 // 1. Screen pace: the engine (4.7.2) draws on every tick of the display link (120 per second on ProMotion phones) and has no way to change it.
 // Waiting inside the frame for a lower rate (Engine.max_fps) misses ticks: 8 ms and 25 ms frames get mixed and a 60 cap falls to 41.
@@ -7,6 +7,9 @@
 // 2. Login window: Google login used to leave for Safari and the player had to find the way back. game/net/web_window.gd writes the address and "open"
 // into FIVE_LOGIN; this shows it over the game (ASWebAuthenticationSession, which knows the logins of Safari) and closes it on "close".
 // FIVE_LOGIN afterwards: shown / closed (the player shut it) / failed (the game falls back to Safari).
+//
+// 3. Sign in with Apple: game/net/apple_window.gd writes the nonce into FIVE_APPLE_NONCE and "ask" into FIVE_APPLE.
+// FIVE_APPLE afterwards: shown / done (the token is in FIVE_APPLE_TOKEN) / cancelled / failed. Name and mail are not asked for.
 #include <CoreFoundation/CoreFoundation.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -85,8 +88,75 @@ static void five_login() {
 	}
 }
 
+static void five_apple_done(id, SEL, id, id authorization) {
+	id token = five_ask(five_ask(authorization, "credential"), "identityToken");
+	CFDataRef data = (CFDataRef)token;
+	CFStringRef text = data == nullptr ? nullptr : CFStringCreateFromExternalRepresentation(kCFAllocatorDefault, data, kCFStringEncodingUTF8);
+	char out[8192];
+	const bool good = text != nullptr && CFStringGetCString(text, out, sizeof(out), kCFStringEncodingUTF8);
+	if (text != nullptr) {
+		CFRelease(text);
+	}
+	if (good) {
+		setenv("FIVE_APPLE_TOKEN", out, 1);
+	}
+	setenv("FIVE_APPLE", good ? "done" : "failed", 1);
+}
+
+static void five_apple_error(id, SEL, id, id error) {
+	const long code = error == nullptr ? 0 : ((long (*)(id, SEL))objc_msgSend)(error, sel_registerName("code"));
+	setenv("FIVE_APPLE", code == 1001 ? "cancelled" : "failed", 1);
+}
+
+static id five_apple_host() {
+	static id host = nullptr;
+	if (host == nullptr) {
+		Class kind = objc_allocateClassPair(objc_getClass("NSObject"), "FiveAppleHost", 0);
+		class_addMethod(kind, sel_registerName("authorizationController:didCompleteWithAuthorization:"), (IMP)five_apple_done, "v@:@@");
+		class_addMethod(kind, sel_registerName("authorizationController:didCompleteWithError:"), (IMP)five_apple_error, "v@:@@");
+		class_addMethod(kind, sel_registerName("presentationAnchorForAuthorizationController:"), (IMP)five_anchor, "@@:@");
+		objc_registerClassPair(kind);
+		host = five_ask(five_ask((id)kind, "alloc"), "init");
+	}
+	return host;
+}
+
+static bool five_apple_show(const char *nonce) {
+	id provider = five_ask(five_ask((id)objc_getClass("ASAuthorizationAppleIDProvider"), "alloc"), "init");
+	id request = five_ask(provider, "createRequest");
+	if (request == nullptr || nonce == nullptr || five_anchor(nullptr, nullptr, nullptr) == nullptr) {
+		return false;
+	}
+	CFStringRef once = CFStringCreateWithCString(kCFAllocatorDefault, nonce, kCFStringEncodingUTF8);
+	((void (*)(id, SEL, CFStringRef))objc_msgSend)(request, sel_registerName("setNonce:"), once);
+	CFRelease(once);
+	const void *asked[] = { request };
+	CFArrayRef requests = CFArrayCreate(kCFAllocatorDefault, asked, 1, &kCFTypeArrayCallBacks);
+	static id controller = nullptr;
+	if (controller != nullptr) {
+		((void (*)(id, SEL))objc_msgSend)(controller, sel_registerName("release"));
+	}
+	controller = ((id(*)(id, SEL, CFArrayRef))objc_msgSend)(five_ask((id)objc_getClass("ASAuthorizationController"), "alloc"), sel_registerName("initWithAuthorizationRequests:"), requests);
+	CFRelease(requests);
+	((void (*)(id, SEL, id))objc_msgSend)(controller, sel_registerName("setDelegate:"), five_apple_host());
+	((void (*)(id, SEL, id))objc_msgSend)(controller, sel_registerName("setPresentationContextProvider:"), five_apple_host());
+	((void (*)(id, SEL))objc_msgSend)(controller, sel_registerName("performRequests"));
+	return true;
+}
+
+static void five_apple() {
+	const char *asked = getenv("FIVE_APPLE");
+	if (asked != nullptr && strcmp(asked, "ask") == 0) {
+		setenv("FIVE_APPLE", "shown", 1);
+		if (!five_apple_show(getenv("FIVE_APPLE_NONCE"))) {
+			setenv("FIVE_APPLE", "failed", 1);
+		}
+	}
+}
+
 static void five_tick(CFRunLoopTimerRef, void *) {
 	five_login();
+	five_apple();
 	const char *wanted = getenv("FIVE_FPS");
 	const long fps = wanted != nullptr ? atol(wanted) : 0;
 	id link = five_ask(five_ask(five_controller(), "godotView"), "displayLink");

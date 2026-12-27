@@ -39,9 +39,7 @@ static func _sweep() -> void:
 
 static func _finish(path: String) -> Texture2D:
 	_jobs.erase(path)
-	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_FAILED:
-		return null
-	return ResourceLoader.load_threaded_get(path) as Texture2D
+	return Background.take(path) as Texture2D
 
 
 ## 화면을 떠날 때: 읽던 것을 모두 받아 버린다 (남겨 두면 종료 때 새는 것으로 남는다)

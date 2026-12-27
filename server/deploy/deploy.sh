@@ -145,7 +145,7 @@ preflight() {
 	flock -n 9 || stop "다른 곳에서 배포 중이다"
 	mkdir -p "$STATE"
 	[ -f "$DEPLOY/.env" ] || stop "$DEPLOY/.env 가 없다"
-	[ "$(df --output=avail -k / | tail -1)" -gt $MIN_FREE_KB ] || stop "디스크가 3GB 도 남지 않았다 → docker system prune"
+	[ "$(df -Pk / | awk 'NR == 2 { print $4 }')" -gt $MIN_FREE_KB ] || stop "디스크가 3GB 도 남지 않았다 → docker system prune"
 }
 
 check_gap() {

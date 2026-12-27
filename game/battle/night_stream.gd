@@ -42,8 +42,9 @@ func _process(_delta: float) -> void:
 		var status := ResourceLoader.load_threaded_get_status(_files[i])
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
-		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			_held.append(ResourceLoader.load_threaded_get(_files[i]))
+		var art := Background.take(_files[i])
+		if art != null:
+			_held.append(art)
 		_files.remove_at(i)
 	SpriteVisual.frames_of(_now)
 	_held.clear()

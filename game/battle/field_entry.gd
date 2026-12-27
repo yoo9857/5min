@@ -2,8 +2,9 @@
 extends RefCounted
 
 enum Step { HUD, FLOOR, SCENERY, CROSSINGS, EFFECTS, SKILLS, PLASMA, CIRCLE, GUARDIAN, SURFACE, CONNECT, ADMISSION, POOLS, PLAYER,
-	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, REHEARSE, ACTIVE, DONE }
+	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, REHEARSE, SETTLE, SHOW, ACTIVE, DONE }
 
+const Scout := preload("res://game/battle/scout_view.gd")
 const SKY_COLOR := Color(0.62, 0.78, 0.74)
 const AMBIENT_COLOR := Color(0.72, 0.82, 0.95)
 const AMBIENT_ENERGY := 0.55
@@ -18,6 +19,7 @@ var _tower := 0
 var _admission_since := 0
 var _step := Step.HUD
 var _stage: RehearsalStage
+var _scout: Scout
 var _plan: MapLayout
 var _asked := 0
 var _opened := 0
@@ -104,6 +106,9 @@ func _advance(host: Battle) -> bool:
 		Step.HUD:
 			_step = Step.FLOOR if host._load_hud() else Step.DONE
 		Step.FLOOR:
+			if staged and DisplayServer.get_name() != "headless":
+				_scout = Scout.new(host.get_viewport())
+				host.add_child(_scout)
 			_floor(host)
 			_step = Step.SCENERY
 		Step.SCENERY:
@@ -193,17 +198,22 @@ func _advance(host: Battle) -> bool:
 			_stage = RehearsalStage.plan(host)
 			_step = Step.REHEARSE if _stage != null else Step.ACTIVE
 		Step.REHEARSE:
-			_rehearse()
+			if not _stage.step():
+				_step = Step.SETTLE
+		Step.SETTLE:
+			if _scout == null or _scout.settled():
+				if _scout != null:
+					_scout.free()
+					_scout = null
+				_stage.unveil()
+				_step = Step.SHOW
+		Step.SHOW:
+			if not is_instance_valid(_stage) or _stage.over():
+				_step = Step.ACTIVE
 		Step.ACTIVE:
 			host._activate()
 			_step = Step.DONE
 	return _step == Step.DONE
-
-
-## 막이 걷히기 전에 끝낸다: 로딩 화면 뒤에서 한 프레임에 하나씩 띄우고 다 그려질 때까지 기다린다
-func _rehearse() -> void:
-	if not is_instance_valid(_stage) or (not _stage.step() and _stage.over()):
-		_step = Step.ACTIVE
 
 
 func _floor(host: Battle) -> void:

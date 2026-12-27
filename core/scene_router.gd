@@ -299,6 +299,7 @@ func _load(path: String) -> PackedScene:
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			break
 		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			Background.take(path)
 			last_error = "로드 실패 (상태 %d): %s" % [status, path]
 			return null
 		waited += get_process_delta_time()
