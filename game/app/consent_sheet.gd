@@ -14,7 +14,7 @@ signal load_requested
 ## 동의하고 그 로그인으로 시작하겠다 (로비가 계정 창의 연결을 창 없이 돌린다)
 signal login_requested(provider: String)
 
-const AppleButton := preload("res://game/ui/apple_button.gd")
+const SignButton := preload("res://game/ui/sign_button.gd")
 const Opt := preload("res://game/ui/option_skin.gd")
 const LINK_HEIGHT := 60.0
 const TICK_HEIGHT := 66.0
@@ -126,9 +126,7 @@ func _on_synced(result: Dictionary) -> void:
 
 
 func _login_button(provider: String, words: String) -> Button:
-	if provider == SignIn.APPLE:
-		return AppleButton.new(words, AGREE_HEIGHT)
-	return Opt.action(words, AGREE_HEIGHT, true)
+	return SignButton.new(provider, words, AGREE_HEIGHT)
 
 
 ## 시작 화면에 보일 로그인: 서버 모드이고 이 기기에서 창을 띄울 수 있는 것 (test 는 개발용이라 빼고)
