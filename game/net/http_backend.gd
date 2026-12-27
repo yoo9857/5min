@@ -399,7 +399,7 @@ func link_account(provider: String, done: Callable) -> void:
 			if str(login.get("error", "")) != "":
 				done.call({ "error": str(login["error"]) })
 				return
-			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": provider, "token": str(login["token"]), "device_id": _device_id },
+			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": provider, "token": str(login["token"]), "code": str(login.get("code", "")), "device_id": _device_id },
 					func(l: Dictionary) -> void: done.call(_outcome(l)))))
 
 
@@ -568,14 +568,12 @@ func redeem_coupon(code: String, done: Callable) -> void:
 
 func ranking(board: String, period: String, done: Callable) -> void:
 	var path := "/v1/ranking?board=%s&period=%s&limit=%d" % [board.uri_encode(), period.uri_encode(), int(GameDB.bal("ranking.rows", 50))]
-	_send(HTTPClient.METHOD_GET, path, {}, func(r: Dictionary) -> void:
-		var me: Variant = null
-		if r.get("me") is Dictionary:
-			me = ServerReply.rank_line(r["me"])
-		if me is Dictionary and bool((r["me"] as Dictionary).get("hidden", false)):
-			(me as Dictionary)["hidden"] = true
-		done.call({ "error": str(r.get("error", "")), "board": str(r.get("board", "")), "total": int(r.get("total", 0)), "ends_in": int(r.get("ends_in", 0)),
-				"top": ServerReply.rank_lines(r.get("top", [])), "me": me, "around": ServerReply.rank_lines(r.get("around", [])) }))
+	_send(HTTPClient.METHOD_GET, path, {}, func(r: Dictionary) -> void: done.call(ServerReply.ranking(r)))
+
+
+func report_name(board: String, period: String, ref: String, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/ranking/report", { "board": board, "period": period, "ref": ref }, func(r: Dictionary) -> void:
+		done.call({ "error": str(r.get("error", "")) }))
 
 
 func set_nickname(name_text: String, done: Callable) -> void:

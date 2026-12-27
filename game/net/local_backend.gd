@@ -29,7 +29,7 @@ func buy(item_id: String, done: Callable) -> void:
 		done.call({ "error": "not_found" })
 		return
 	var in_gems := str(row.get("pay", "krw")) == "gems"
-	if not in_gems and not bool(GameDB.bal("shop.test_purchase", true)):
+	if not in_gems and not bool(GameDB.bal("shop.test_purchase", true)) and not DevReload.enabled:
 		done.call({ "error": Backend.ERR_STORE })
 		return
 	if bool(row.get("once", false)) and Profile.bought(item_id) > 0:
@@ -221,6 +221,10 @@ func claim_chest(chapter_id: String, index: int, done: Callable) -> void:
 ## 순위는 서버에만 있다 (폰 안 기록은 랭킹 창의 '내 기록')
 func ranking(_board: String, _period: String, done: Callable) -> void:
 	done.call({ "error": Backend.ERR_OFFLINE, "top": [], "me": null, "around": [], "total": 0, "ends_in": 0 })
+
+
+func report_name(_board: String, _period: String, _ref: String, done: Callable) -> void:
+	done.call({ "error": Backend.ERR_OFFLINE })
 
 
 func set_nickname(name_text: String, done: Callable) -> void:

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { buildApp } from "../src/app.ts";
 import { migrate, openDb, type Db } from "../src/db.ts";
 import { loadGameData, type GameData } from "../src/gamedata.ts";
+import type { AppleLogin } from "../src/apple_login.ts";
 import { makeIdentityVerifier, type Jwk } from "../src/identity.ts";
 import { makeStoreVerifier } from "../src/stores.ts";
 import type { WebLoginOptions } from "../src/web_login.ts";
@@ -44,11 +45,13 @@ export function requestId(): string {
 	return `req-${process.pid}-${seq}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export async function harness(opts: { allowTest?: boolean; appleRoot?: string; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
+export async function harness(opts: { allowTest?: boolean; apple?: AppleLogin; appleRoot?: string; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
 	const db = await openDb("", "");
 	await migrate(db, join(ROOT, "server", "migrations"));
 	const data = loadGameData(ROOT);
 	((data.balance.backend as Record<string, unknown>).rate as Record<string, number>).burst = 1e9;
+	// 출시 설정은 아무것도 안 가진 채 시작한다. 시험은 저마다 필요한 것을 가졌다고 보고, 「안 가진 것」 은 그 시험이 끈다
+	(data.balance.gacha as Record<string, unknown>).own_everything = true;
 	opts.data?.(data);
 	const clock = { now: new Date("2026-12-14T03:00:00Z") };
 	const randoms: number[] = [];
@@ -59,6 +62,7 @@ export async function harness(opts: { allowTest?: boolean; appleRoot?: string; a
 		identity: makeIdentityVerifier({ data, allowTest: opts.allowTestLogin ?? true, now: () => clock.now, fetchJwks: async () => ({ keys: [TEST_JWK] }) }),
 		random: () => (randoms.length > 0 ? (randoms.shift() as number) : 0.5),
 		now: () => clock.now,
+		apple: opts.apple,
 		devUnlock: opts.devUnlock ?? false,
 		adminKey: "test-admin-key",
 		webLogin: opts.webLogin,

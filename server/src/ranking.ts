@@ -6,8 +6,11 @@
 //
 //   GET  /v1/ranking?board=boss|endless|stars&period=week|all&limit=   → { board, period, ends_in, total, top, me, around, last_week }
 //        last_week (이번 주 판만) = 지난주 정산에서 내 자리 { rank, total, tier, mailed } | null — 정산 · 보상은 ranking_rewards.ts
+//   POST /v1/ranking/report { board, period, ref }                      그 이름을 신고하고 내 화면에서 가린다 (지침 1.2). ref = 순위 줄에 담긴 표 (계정 번호는 내보내지 않는다)
+//   GET  /v1/admin/ranking/names                                        (x-admin-key) 신고된 이름 · POST /v1/admin/ranking/name { player_id, keep } 괜찮음(신고를 거둠) / 이름을 비움
 //   GET  /v1/admin/ranking?board=&period=                               (x-admin-key) 위 100명 + 숨긴 사람 + 이상 기록 표시
 //   POST /v1/admin/ranking/hide { player_id, hidden }                   (x-admin-key) 순위에서 빼기 · 되돌리기 (기록은 남는다)
+import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
@@ -162,15 +165,18 @@ interface Line {
 	tiebreak: number;
 	class_id: string;
 	updated_at: Date;
+	reports: number;
 }
 
 /** 판의 순서 (랭킹 창 · 주간 보상 정산 ranking_rewards.ts 가 같이 쓴다) */
 export const ORDER = "r.score DESC, r.tiebreak DESC, r.updated_at ASC, r.player_id ASC";
-const COLUMNS = "r.player_id, p.nickname, p.loadout->>'selected_class' AS loadout_class, r.score, r.tiebreak, r.class_id, r.updated_at";
+const COLUMNS = "r.player_id, p.nickname, p.loadout->>'selected_class' AS loadout_class, r.score, r.tiebreak, r.class_id, r.updated_at, (SELECT count(*)::int FROM name_reports n WHERE n.target_id = r.player_id AND n.nickname = p.nickname AND NOT n.cleared) AS reports";
 
 /** 게임에 보낼 한 줄: 보스는 ms 로 되돌린다. 금칙어에 걸린 옛 닉네임은 비운다 (게임이 기본 이름을 쓴다). 용사를 모르면 그 사람이 고른 용사 */
-function line(data: GameData, kind: Kind, r: Line, rank: number, me: string): Row {
-	const nickname = nicknameBanned(data, r.nickname) ? "" : r.nickname;
+function line(data: GameData, kind: Kind, r: Line, rank: number, me: string, blocked = NOBODY): Row {
+	const mine = r.player_id === me;
+	const held = Number(r.reports) >= Number(bal(data, "ranking.report_hide", 3));
+	const nickname = nicknameBanned(data, r.nickname) || held || blocked.has(r.player_id) ? "" : r.nickname;
 	const hero = r.class_id !== "" ? r.class_id : String(r.loadout_class ?? "");
 	return {
 		rank,
@@ -178,8 +184,16 @@ function line(data: GameData, kind: Kind, r: Line, rank: number, me: string): Ro
 		score: kind === "boss" ? -Number(r.score) : Number(r.score),
 		tiebreak: Number(r.tiebreak),
 		class_id: Object.hasOwn(data.classes, hero) ? hero : "",
-		me: r.player_id === me,
+		me: mine,
+		ref: mine || nickname === "" ? "" : rankRef(r.player_id),
 	};
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/** 신고할 때 그 줄을 가리키는 표. 계정 번호(무작위 122비트)를 되짚을 수 없다 */
+export function rankRef(playerId: string): string {
+	return createHash("sha256").update(`rank-ref:${playerId}`).digest("hex").slice(0, 24);
 }
 
 export function registerRanking(app: FastifyInstance, ctx: RankingContext): void {
@@ -197,6 +211,7 @@ export function registerRanking(app: FastifyInstance, ctx: RankingContext): void
 		const limit = Math.min(100, Math.max(1, Math.floor(Number(query.limit ?? 50)) || 50));
 		const visible = "r.board = $1 AND NOT p.rank_hidden";
 		const top = await db.query<Line>(`SELECT ${COLUMNS} FROM rankings r JOIN players p ON p.id = r.player_id WHERE ${visible} ORDER BY ${ORDER} LIMIT $2`, [p.board, limit]);
+		const blocked = new Set((await db.query<{ target_id: string }>("SELECT target_id FROM name_reports WHERE reporter_id = $1", [who.playerId])).rows.map((r) => r.target_id));
 		const total = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM rankings r JOIN players p ON p.id = r.player_id WHERE ${visible}`, [p.board])).rows[0].n);
 		const mine = (await db.query<Line & { rank_hidden: boolean }>(
 			`SELECT ${COLUMNS}, p.rank_hidden FROM rankings r JOIN players p ON p.id = r.player_id WHERE r.board = $1 AND r.player_id = $2`, [p.board, who.playerId],
@@ -204,7 +219,7 @@ export function registerRanking(app: FastifyInstance, ctx: RankingContext): void
 		let me: Row | null = null;
 		let around: Row[] = [];
 		if (mine !== undefined && mine.rank_hidden) {
-			me = { ...line(data, p.kind, mine, 0, who.playerId), hidden: true };
+			me = { ...line(data, p.kind, mine, 0, who.playerId, blocked), hidden: true };
 		} else if (mine !== undefined) {
 			const ahead = await db.query<{ n: number }>(
 				`SELECT count(*)::int AS n FROM rankings r JOIN players p ON p.id = r.player_id WHERE ${visible}
@@ -212,14 +227,14 @@ export function registerRanking(app: FastifyInstance, ctx: RankingContext): void
 				[p.board, mine.score, mine.tiebreak, mine.updated_at, mine.player_id],
 			);
 			const rank = Number(ahead.rows[0].n) + 1;
-			me = line(data, p.kind, mine, rank, who.playerId);
+			me = line(data, p.kind, mine, rank, who.playerId, blocked);
 			if (rank > limit) {
 				const from = Math.max(limit + 1, rank - AROUND);
 				const near = await db.query<Line>(
 					`SELECT ${COLUMNS} FROM rankings r JOIN players p ON p.id = r.player_id WHERE ${visible} ORDER BY ${ORDER} OFFSET $2 LIMIT $3`,
 					[p.board, from - 1, rank + AROUND - from + 1],
 				);
-				around = near.rows.map((r, i) => line(data, p.kind, r, from + i, who.playerId));
+				around = near.rows.map((r, i) => line(data, p.kind, r, from + i, who.playerId, blocked));
 			}
 		}
 		let lastWeek: Row | null = null;
@@ -236,7 +251,7 @@ export function registerRanking(app: FastifyInstance, ctx: RankingContext): void
 			period: p.period,
 			ends_in: p.endsAt === null ? 0 : Math.max(0, Math.round((p.endsAt.getTime() - at.getTime()) / 1000)),
 			total,
-			top: top.rows.map((r, i) => line(data, p.kind, r, i + 1, who.playerId)),
+			top: top.rows.map((r, i) => line(data, p.kind, r, i + 1, who.playerId, blocked)),
 			me,
 			around,
 			last_week: lastWeek,
@@ -244,6 +259,47 @@ export function registerRanking(app: FastifyInstance, ctx: RankingContext): void
 	});
 
 	// 운영자: 위 100명 (숨긴 사람 포함). suspicious = 이번 주 판에서 지난주 1위보다 크게 앞선 기록 (ranking.flag_endless_ratio 배 넘게 버팀 · 보스는 flag_boss_ratio 배보다 빠름)
+	app.post("/v1/ranking/report", async (req) => {
+		const who = await ctx.auth(req);
+		const b = body(req);
+		const ref = typeof b.ref === "string" && /^[0-9a-f]{24}$/.test(b.ref) ? b.ref : "";
+		if (ref === "") throw new ApiError(400, "bad_request", "ref");
+		const at = now();
+		const p = pick(data, b, at);
+		const today = (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM name_reports WHERE reporter_id = $1 AND created_at > $2", [who.playerId, new Date(at.getTime() - 86400_000)])).rows[0].n;
+		if (Number(today) >= Number(bal(data, "ranking.report_daily", 20))) throw new ApiError(429, "too_many_tries");
+		const target = (await db.query<{ player_id: string; nickname: string }>("SELECT r.player_id, p.nickname FROM rankings r JOIN players p ON p.id = r.player_id WHERE r.board = $1", [p.board]))
+			.rows.find((r) => rankRef(r.player_id) === ref);
+		if (target === undefined || target.player_id === who.playerId) throw new ApiError(404, "not_found");
+		await db.query(
+			`INSERT INTO name_reports (target_id, reporter_id, nickname, created_at) VALUES ($1, $2, $3, $4)
+			 ON CONFLICT (target_id, reporter_id) DO UPDATE SET nickname = $3, created_at = $4, cleared = false WHERE name_reports.nickname <> $3`,
+			[target.player_id, who.playerId, target.nickname, at],
+		);
+		return { reported: true };
+	});
+
+	app.get("/v1/admin/ranking/names", async (req) => {
+		guard(req);
+		const rows = await db.query(
+			`SELECT n.target_id AS player_id, p.nickname, count(*)::int AS reports, max(n.created_at) AS last FROM name_reports n JOIN players p ON p.id = n.target_id
+			 WHERE n.nickname = p.nickname AND NOT n.cleared GROUP BY n.target_id, p.nickname ORDER BY reports DESC, last DESC LIMIT 100`,
+		);
+		return { hide_at: Number(bal(data, "ranking.report_hide", 3)), rows: rows.rows };
+	});
+
+	app.post("/v1/admin/ranking/name", async (req) => {
+		guard(req);
+		const b = body(req);
+		const playerId = typeof b.player_id === "string" && UUID.test(b.player_id) ? b.player_id : "";
+		if (playerId === "" || typeof b.keep !== "boolean") throw new ApiError(400, "bad_request");
+		const done = b.keep
+			? await db.query("UPDATE name_reports SET cleared = true WHERE target_id = $1 RETURNING target_id", [playerId])
+			: await db.query("UPDATE players SET nickname = '' WHERE id = $1 RETURNING id", [playerId]);
+		if (done.rows.length === 0) throw new ApiError(404, "not_found");
+		return { player_id: playerId, keep: b.keep };
+	});
+
 	app.get("/v1/admin/ranking", async (req) => {
 		guard(req);
 		const query = (req.query ?? {}) as Row;

@@ -253,6 +253,8 @@ tr.pick { background: #12232a !important; }
 						<span class="coupon-msg" id="rank-msg" role="status"></span>
 					</div></div>
 				<div class="card-b scroll"><table id="rank-table"><thead><tr><th class="r">순위</th><th>닉네임</th><th class="r">기록</th><th>용사</th><th>세운 때</th><th>상태</th><th>플레이어</th><th></th></tr></thead><tbody></tbody></table></div>
+				<div class="card-h"><div><h2>신고된 이름</h2><p>신고한 사람에게는 바로 가려져요 · <b id="name-limit">3</b>명이 신고하면 모두에게 가려져요 · 괜찮은 이름이면 거두고, 아니면 비워요 (이름이 기본값으로 돌아가요)</p></div></div>
+				<div class="card-b scroll"><table id="name-table"><thead><tr><th>닉네임</th><th class="r">신고</th><th>마지막 신고</th><th>플레이어</th><th></th></tr></thead><tbody></tbody></table></div>
 			</section>
 			<section class="card" id="door">
 				<div class="card-h"><div><h2>문</h2><p>점검 중에는 게임 요청을 모두 막고 안내 창을 띄워요 · 예약하면 게임이 미리 알리고 그때 저절로 닫혀요 · 여는 것은 늘 직접 · 하던 판은 끊기지 않고, 결과는 문이 열리면 들어와요</p></div>
@@ -540,7 +542,25 @@ tr.pick { background: #12232a !important; }
 	// ── 랭킹 (server/src/ranking.ts)
 	const clockMs = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}.${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}`; };
 	const clockSec = (sec) => { const s = Math.floor(sec); const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return (h > 0 ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(s % 60).padStart(2, "0")}`; };
+	async function loadNames() {
+		try {
+			const out = await couponApi("/v1/admin/ranking/names");
+			$("#name-limit").textContent = int(out.hide_at);
+			$("#name-table tbody").innerHTML = out.rows.length === 0 ? `<tr><td colspan="5" style="color:var(--dim)">신고된 이름이 없어요</td></tr>` : out.rows.map((r) => `<tr>
+				<td>${esc(r.nickname)}</td><td class="r num">${int(r.reports)}${r.reports >= out.hide_at ? ` <span class="pill off">가려짐</span>` : ""}</td><td class="num">${esc(local(r.last))}</td>
+				<td class="num" style="color:var(--dim)">${esc(r.player_id.slice(0, 8))}</td>
+				<td><button class="btn" data-name="${esc(r.player_id)}" data-keep="1">괜찮음</button> <button class="btn" data-name="${esc(r.player_id)}" data-keep="0">비우기</button></td></tr>`).join("");
+		} catch (err) { $("#rank-msg").textContent = `신고를 불러오지 못했어요: ${err.message}`; $("#rank-msg").className = "coupon-msg err"; }
+	}
+	$("#name-table").addEventListener("click", async (e) => {
+		const b = e.target.closest("button[data-name]"); if (!b) return;
+		const keep = b.dataset.keep === "1";
+		if (!keep && !confirm("이 플레이어의 이름을 비울까요? (되돌릴 수 없고, 본인이 다시 지을 수 있어요)")) return;
+		try { await couponApi("/v1/admin/ranking/name", { player_id: b.dataset.name, keep }); loadNames(); loadRanking(); }
+		catch (err) { $("#rank-msg").textContent = err.message; $("#rank-msg").className = "coupon-msg err"; }
+	});
 	async function loadRanking() {
+		loadNames();
 		const board = $("#rank-board").value, period = $("#rank-period").value;
 		try {
 			const out = await couponApi(`/v1/admin/ranking?board=${board}&period=${period}`);

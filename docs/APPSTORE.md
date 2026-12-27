@@ -2,20 +2,32 @@
 
 2026-12-27. 위에서부터 차례로. 막는 것이 남았는지는 늘 `python tools/release_check.py ios` 가 맞다.
 
+## 0. 출시일 2027-01-15 (금) 까지
+
+심사는 보통 하루 이틀이지만 거절되면 고쳐 다시 내야 하니 일주일을 남긴다.
+
+| 언제까지 | 할 일                                                                                                                                       | 누가        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 12월 안  | 유료 앱 계약 · 은행 · 세금 · 유럽 거래자 신고, 개인정보 라벨, Apple 로그인 키                                                               | 사람        |
+| 1월 3일  | 서버 · 웹 배포 (약관 날짜 · 신고 · Apple 로그인 · 결제 확인). `legal.terms_version` 을 `2027-01-15` 로 함께 올린다 (서버가 먼저, 앱이 나중) | 다른 컴퓨터 |
+| 1월 5일  | 샌드박스 결제 · 복원 · Apple 로그인 · 계정 삭제를 폰에서 확인, 새 스크린샷, 출시 이벤트                                                     | 함께        |
+| 1월 7일  | 버전 1.0.0 을 올리고 심사에 낸다 (`release` = MANUAL 이라 통과해도 저절로 나가지 않는다)                                                    | 함께        |
+| 1월 15일 | App Store Connect 에서 [출시] 를 누른다                                                                                                     | 사람        |
+
 ## 1. 지금 되는 것
 
-| 무엇 | 상태 |
-|---|---|
-| 앱 ID `kr.signpost.fivemin` · Apple 로그인 권한 | 개발자 계정(개인 팀 `XSD82KP9Q6`)에 등록됨 |
-| 올릴 파일 | `bash tools/ios_run.sh <godot> --store` → `build/ios_store/5min.ipa` (출시 서명 · 385MB, 빌드 번호 = 커밋 수) |
-| Apple 로그인 | 앱 쪽 완성. **서버를 배포해야 받아진다** (`balance account.apple_audiences`) · 실기기 확인 전 |
-| 구글 로그인 | 게임 위 창 (`web_window.gd`) · 실기기 확인 전 |
+| 무엇                                            | 상태                                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 앱 ID `kr.signpost.fivemin` · Apple 로그인 권한 | 개발자 계정(개인 팀 `XSD82KP9Q6`)에 등록됨                                                                    |
+| 올릴 파일                                       | `bash tools/ios_run.sh <godot> --store` → `build/ios_store/5min.ipa` (출시 서명 · 385MB, 빌드 번호 = 커밋 수) |
+| Apple 로그인                                    | 앱 쪽 완성. **서버를 배포해야 받아진다** (`balance account.apple_audiences`) · 실기기 확인 전                 |
+| 구글 로그인                                     | 게임 위 창 (`web_window.gd`) · 실기기 확인 전                                                                 |
 
 판매자 이름은 개발자 계정의 개인 이름으로 보인다. 운영자가 개인사업자이면 Apple 은 조직이 아니라 개인으로 받는다 (조직 계정은 법인 등록이 있어야 한다).
 
 ## 1-1. 베타 (TestFlight)
 
-1. App Store Connect 에 앱이 한 번은 만들어져 있어야 한다 (아래 2-2). 없으면 `App record … not found` 로 멈춘다 (2026-12-27 에 여기까지 확인: 묶기와 서명은 되고 등록만 남았다).
+1. 앱은 등록돼 있다 (2026-12-27, Xcode Organizer 의 「TestFlight Internal Only」 가 등록과 첫 올리기를 함께 했다: 0.1.0 (110)). 등록 이름은 `5min`, SKU 는 `kr.signpost.fivemin`, 기본 언어 한국어 — **이름은 App Store Connect 의 앱 정보에서 아래 3장의 것으로 바꾼다.** SKU 는 못 바꾸지만 밖에 보이지 않는다.
 2. `bash tools/ios_run.sh <godot> --beta` → 묶어서 바로 올린다. 팀 안의 사람만 받는 판이라 심사가 없고, 이 판은 심사에 낼 수도 없다.
 3. App Store Connect → TestFlight → 내부 테스팅 → 그룹을 만들고 사람을 넣는다 → 받는 사람은 TestFlight 앱으로 깐다.
 4. 같은 빌드 번호(커밋 수)는 두 번 올릴 수 없다: 고친 것을 커밋한 뒤 다시 올린다.
@@ -24,20 +36,43 @@
 ## 2. 사람이 할 일 (App Store Connect 웹)
 
 1. **계약**: 비즈니스 → 유료 앱 계약에 동의, 은행 · 세금 정보. 이것이 끝나야 상품이 팔리고 샌드박스 결제도 시험된다. 시간이 걸리니 가장 먼저.
-2. **앱 만들기**: 나의 앱 → + → iOS / 기본 언어 한국어 / 번들 ID `kr.signpost.fivemin` / SKU `fivemin`.
-3. **API 키**: 사용자 및 액세스 → 통합 → App Store Connect API → 키 만들기 (역할: 앱 관리자). 받은 `.p8` 은 저장소 밖 `~/.5min/` 에 둔다. 이 키가 있으면 올리기 · 상품 등록 · 글 넣기를 명령으로 할 수 있다.
-4. **Apple 로그인 키**: 개발자 사이트 → Certificates, Identifiers & Profiles → Keys → Sign in with Apple. 계정을 지울 때 Apple 토큰을 폐기하는 데 쓴다 (심사 지침 5.1.1(v)). 서버 코드는 키를 받은 뒤에 만든다.
-5. **서버 알림**: 앱 정보 → App Store 서버 알림 → 운영 · 샌드박스 주소 둘 다 `https://api.5defense.com/v1/shop/apple/notify` (Version 2). 환불을 알려 준다.
-6. **앱 번호**가 나오면 `balance app.update_url.iOS` 에 `https://apps.apple.com/app/id<번호>`.
+2. ~~앱 만들기~~ 됨 (1-1). 이름만 3장의 것으로 바꾼다.
+3. **API 키**: 사용자 및 액세스 → 통합 → App Store Connect API → 키 만들기 (역할: 앱 관리자). 받은 `.p8` 은 저장소 밖 `~/.5min/` 에 둔다. `~/.5min/appstore.json` 에 `{ "issuer_id": "…", "key_id": "…" }` 를 적으면 아래 2-1 의 명령이 돈다.
+4. **Apple 로그인 키**: 개발자 사이트 → Certificates, Identifiers & Profiles → Keys → Sign in with Apple. 계정을 지울 때 Apple 토큰을 폐기하는 데 쓴다 (심사 지침 5.1.1(v)). 서버 코드는 있다 (`server/src/apple_login.ts`): 키를 서버 `.env` 의 `APPLE_TEAM_ID` · `APPLE_LOGIN_KEY_ID` · `APPLE_LOGIN_KEY` 에 넣고 다시 띄우면 켜진다 (docs/SERVER.md).
+5. ~~서버 알림~~ · ~~앱 번호~~ 됨 (`appstore.py apply info` · `balance app.update_url.iOS`).
+6. **거래자 신고** (유럽연합): 비즈니스 → 디지털 서비스법에서 거래자인지 답한다. 유료 상품을 파니 거래자이고, 주소 · 전화 · 메일이 유럽의 상품 페이지에 보인다. 답하지 않으면 유럽연합에 올라가지 않는다.
+
+## 2-1. 칸 채우기 (tools/appstore.py)
+
+`python tools/appstore.py check` (열쇠 없이 규격만) → `plan` (바뀔 것만 보기) → `apply [info|rating|price|iap|shots|review]` (넣기, 심사에 내지는 않는다). 여러 번 돌려도 다른 것만 고친다.
+
+- 고르고 적는 값: `store/appstore/app.json` (카테고리 · 연령 답 · 판매 지역 · 심사 메모 · 부제 · 키워드 · 상품 설명). 이름 · 설명은 docs/STORE*LISTING*\*.md, 상품 이름 · 값은 shop.csv.
+- 앱 번호 6852662057. 열쇠의 역할은 관리자(Admin)라 필요보다 넓다 → 출시 등록이 끝나면 폐기하고 앱 관리로 다시 만든다.
+- 넣기 전에 늘 `plan` 부터 본다. 상품 ID 는 한 번 만들면 지워도 다시 쓸 수 없다.
+- 개인정보 라벨은 Apple 이 API 를 열지 않아 사람이 고른다 (5장).
+
+**스크린샷**: 게임 화면을 찍고 → 합성한다. 다 찍었으면 문구(`store/appstore/captions.json`)나 배치(`scenes.json`)만 고쳐 다시 합성하면 된다. 심사에 내기 전에는 언제든, 출시 뒤에는 새 버전을 올릴 때 바꿀 수 있다.
+
+```bash
+godot --path . --fixed-fps 30 res://tools/verify/store_shots.tscn -- --lang=ko --iphone              # 기본 장면
+godot --path . --fixed-fps 30 res://tools/verify/store_shots.tscn -- --lang=ko --iphone --only=war   # 마물 떼 · 기술 (이어 찍어 고른다)
+godot --path . --fixed-fps 60 res://tools/verify/boss_shots.tscn -- iphone_ko swordsman 1560 ko clear iphone
+uv run --with pillow python tools/store/appstore_shots.py ko                                         # → store/appstore/shots/ko/
+```
+
+지금은 한국어 8장뿐이다 (임시). 그림이 없는 언어에는 기본 언어의 그림이 보인다. 상위 게임에서 배운 틀: 아래 띠의 두 단 문구 · 장마다 다른 색 · 띠에 걸친 인물 · 한 장에 한 가지.
+
+**2026-12-27 임시 등록함** (심사에는 내지 않음): 5개 언어 이름 · 부제 · 설명 · 키워드, 카테고리, 무료 · 중국 본토 뺀 174곳, 연령 답 (Apple 이 매긴 등급 9+ · 한국 전체이용가), 심사 연락처, 한국어 스크린샷 8장, 상품 14개. 스크린샷과 글자 디자인은 사용자가 다시 만든다 → `store/appstore/shots/ko/` 에 1320×2868 PNG 로 넣고 `apply shots`.
+설명에는 그림 문자를 넣을 수 없어 도구가 기호로 바꾼다. 용사 · 무기의 수는 계속 늘어나니 글과 그림에 적지 않는다.
 
 ## 3. 글 (이름 30자 · 부제 30자 · 키워드 100자)
 
-| 언어 | 이름 | 부제 | 키워드 |
-|---|---|---|---|
-| 한국어 | 5분만 버텨! : 로그라이크 타워 디펜스 | 달리고 짓고 버티는 5분 디펜스 | 디펜스,타워디펜스,로그라이크,생존,액션,꼬마용사,뽑기,수집,보스,5분게임,캐주얼,판타지,무한모드,랭킹 |
-| 영어 | Hold Out 5 Minutes! Defense | 5-minute roguelike towers | tower,survival,action,hero,boss,endless,cute,fantasy,casual,build,summon,collect,wave,quick,pixel |
-| 일본어 | 5分だけ耐えろ！- ローグライクタワーディフェンス | 走って建てて耐える5分間 | タワーディフェンス,ローグライク,サバイバル,アクション,勇者,ガチャ,ボス,収集,短時間,ファンタジー,放置なし,ランキング |
-| 중국어 간체 | 坚持5分钟！- 小勇者肉鸽塔防 | 边跑边建的5分钟塔防 | 塔防,肉鸽,生存,动作,勇者,抽卡,首领,收集,休闲,奇幻,无尽,排行,五分钟 |
+| 언어        | 이름                                            | 부제                          | 키워드                                                                                                              |
+| ----------- | ----------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 한국어      | 5분만 버텨! : 로그라이크 타워 디펜스            | 달리고 짓고 버티는 5분 디펜스 | 디펜스,타워디펜스,로그라이크,생존,액션,꼬마용사,뽑기,수집,보스,5분게임,캐주얼,판타지,무한모드,랭킹                  |
+| 영어        | Hold Out 5 Minutes! Defense                     | 5-minute roguelike towers     | tower,survival,action,hero,boss,endless,cute,fantasy,casual,build,summon,collect,wave,quick,pixel                   |
+| 일본어      | 5分だけ耐えろ！- ローグライクタワーディフェンス | 走って建てて耐える5分間       | タワーディフェンス,ローグライク,サバイバル,アクション,勇者,ガチャ,ボス,収集,短時間,ファンタジー,放置なし,ランキング |
+| 중국어 간체 | 坚持5分钟！- 小勇者肉鸽塔防                     | 边跑边建的5分钟塔防           | 塔防,肉鸽,生存,动作,勇者,抽卡,首领,收集,休闲,奇幻,无尽,排行,五分钟                                                  |
 
 설명은 [STORE_LISTING_KO.md](STORE_LISTING_KO.md) · [STORE_LISTING_GLOBAL.md](STORE_LISTING_GLOBAL.md) 의 「자세한 설명」을 그대로 쓰되, Google Play 를 말하는 줄이 없는지 본다.
 주소: 지원 `https://5defense.com/support` · 개인정보 `https://5defense.com/privacy` (열리는지 확인). 카테고리: 게임 → 전략 · 액션.
@@ -46,35 +81,55 @@
 
 가격은 표의 원화와 같은 값, 없으면 가장 가까운 값을 고른다. 비소모성 = 한 번만 사는 것 → [구매 복원]이 되살린다.
 
-| 제품 ID | 종류 | 가격 | 한국어 | 영어 | 일본어 | 중국어 |
-|---|---|---|---|---|---|---|
-| `kr.signpost.fivemin.vip` | 비소모성 | 14,900원 | 평생! VIP | Lifetime VIP | 永久VIP | 终身VIP |
-| `kr.signpost.fivemin.starter` | 비소모성 | 3,900원 | 스타터 패키지 | Starter Pack | スターターパック | 新手礼包 |
-| `kr.signpost.fivemin.all_in_one` | 비소모성 | 19,900원 | 올인원 패키지 | All-in-One Pack | オールインワンパック | 全能礼包 |
-| `kr.signpost.fivemin.gems_60` | 소모성 | 1,200원 | 보석 60개 | 60 Gems | ジェム 60個 | 宝石 60颗 |
-| `kr.signpost.fivemin.gems_300` | 소모성 | 5,900원 | 보석 330개 | 330 Gems | ジェム 330個 | 宝石 330颗 |
-| `kr.signpost.fivemin.gems_650` | 소모성 | 11,900원 | 보석 750개 | 750 Gems | ジェム 750個 | 宝石 750颗 |
-| `kr.signpost.fivemin.gems_1400` | 소모성 | 24,900원 | 보석 1,700개 | 1,700 Gems | ジェム 1,700個 | 宝石 1,700颗 |
-| `kr.signpost.fivemin.gems_3000` | 소모성 | 49,900원 | 보석 3,800개 | 3,800 Gems | ジェム 3,800個 | 宝石 3,800颗 |
-| `kr.signpost.fivemin.gems_6500` | 소모성 | 99,000원 | 보석 8,500개 | 8,500 Gems | ジェム 8,500個 | 宝石 8,500颗 |
-| `kr.signpost.fivemin.hero_bundle` | 비소모성 | 4,900원 | 용사 묶음 | Hero Bundle | 勇者セット | 勇者合集 |
-| `kr.signpost.fivemin.hero_tickets` | 소모성 | 9,900원 | 용사 소환권 10장 | Hero Summon x10 | 勇者召喚券 10枚 | 勇者召唤券 10张 |
-| `kr.signpost.fivemin.weapon_tickets` | 소모성 | 7,900원 | 무기 단조권 10장 | Weapon Forge x10 | 武器鍛造券 10枚 | 武器锻造券 10张 |
-| `kr.signpost.fivemin.gold_chest` | 소모성 | 4,900원 | 골드 상자 | Gold Chest | ゴールド箱 | 金币宝箱 |
-| `kr.signpost.fivemin.ruby_chest` | 소모성 | 19,900원 | 붉은 보석 상자 | Ruby Chest | 赤い宝石箱 | 红宝石宝箱 |
+| 제품 ID                              | 종류     | 가격     | 한국어           | 영어             | 일본어               | 중국어          |
+| ------------------------------------ | -------- | -------- | ---------------- | ---------------- | -------------------- | --------------- |
+| `kr.signpost.fivemin.vip`            | 비소모성 | 14,900원 | 평생! VIP        | Lifetime VIP     | 永久VIP              | 终身VIP         |
+| `kr.signpost.fivemin.starter`        | 비소모성 | 3,900원  | 스타터 패키지    | Starter Pack     | スターターパック     | 新手礼包        |
+| `kr.signpost.fivemin.all_in_one`     | 비소모성 | 19,900원 | 올인원 패키지    | All-in-One Pack  | オールインワンパック | 全能礼包        |
+| `kr.signpost.fivemin.gems_60`        | 소모성   | 1,200원  | 보석 60개        | 60 Gems          | ジェム 60個          | 宝石 60颗       |
+| `kr.signpost.fivemin.gems_300`       | 소모성   | 5,900원  | 보석 330개       | 330 Gems         | ジェム 330個         | 宝石 330颗      |
+| `kr.signpost.fivemin.gems_650`       | 소모성   | 11,900원 | 보석 750개       | 750 Gems         | ジェム 750個         | 宝石 750颗      |
+| `kr.signpost.fivemin.gems_1400`      | 소모성   | 24,900원 | 보석 1,700개     | 1,700 Gems       | ジェム 1,700個       | 宝石 1,700颗    |
+| `kr.signpost.fivemin.gems_3000`      | 소모성   | 49,900원 | 보석 3,800개     | 3,800 Gems       | ジェム 3,800個       | 宝石 3,800颗    |
+| `kr.signpost.fivemin.gems_6500`      | 소모성   | 99,000원 | 보석 8,500개     | 8,500 Gems       | ジェム 8,500個       | 宝石 8,500颗    |
+| `kr.signpost.fivemin.hero_bundle`    | 비소모성 | 4,900원  | 용사 묶음        | Hero Bundle      | 勇者セット           | 勇者合集        |
+| `kr.signpost.fivemin.hero_tickets`   | 소모성   | 9,900원  | 용사 소환권 10장 | Hero Summon x10  | 勇者召喚券 10枚      | 勇者召唤券 10张 |
+| `kr.signpost.fivemin.weapon_tickets` | 소모성   | 7,900원  | 무기 단조권 10장 | Weapon Forge x10 | 武器鍛造券 10枚      | 武器锻造券 10张 |
+| `kr.signpost.fivemin.gold_chest`     | 소모성   | 4,900원  | 골드 상자        | Gold Chest       | ゴールド箱           | 金币宝箱        |
+| `kr.signpost.fivemin.ruby_chest`     | 소모성   | 19,900원 | 붉은 보석 상자   | Ruby Chest       | 赤い宝石箱           | 红宝石宝箱      |
 
 ## 5. 설문 답
 
 - **개인정보**: 추적 안 함. 사용자에게 연결되는 것 = 사용자 ID · 게임 콘텐츠 · 구매 기록(앱 기능), 제품 상호작용(분석: 접속한 날짜). 앱 안의 `PrivacyInfo.xcprivacy` 와 같은 답이다 (프리셋 「iOS」 `privacy/collected_data/*`). 처리방침이 바뀌면 셋을 함께 고친다.
 - **암호화**: 면제되는 것만 쓴다 (HTTPS). 앱에 이미 적혀 있어 묻지 않는다.
-- **연령**: [RATING.md](RATING.md) 2장.
-- **판매 지역**: 중국 본토는 판호가 없으면 뺀다.
+- **연령**: [RATING.md](RATING.md) 2장. 벨라 카드를 바꾸기 전이라 「성숙하거나 선정적인 주제」 = 가끔 (등록 결과: 9+ · 한국 전체이용가). 카드를 바꾸면 `app.json` 의 `matureOrSuggestiveThemes` 를 `NONE` 으로.
+- **판매 지역**: 171곳. 뺀 곳과 까닭 (2026-12-27 확인, `app.json` 의 `not_sold_in`):
+  - 중국 본토: 게임 출판 허가(판호)가 있어야 한다.
+  - 브라질: 미성년자가 접할 수 있는 게임의 유료 뽑기를 금지한다 (법 15.211, 2026-03-17 시행). Apple 도 뽑기가 있다고 답한 앱은 브라질에서 18+ 로 올린다 ([Apple 공지](https://developer.apple.com/news/?id=f5zj08ey)).
+  - 벨기에: 규제 기관이 유료 뽑기를 허가받을 수 없는 도박으로 본다.
+  - 베트남: 게임 허가 번호를 설명에 적어야 한다 ([Apple 공지](https://developer.apple.com/news/?id=06h4gf33)).
+  - 다시 넣으려면: 허가를 받거나, 그 나라에서만 유료 뽑기를 끄는 기능을 만든 뒤.
+- **나이 확인 법** (미국 텍사스 · 유타 · 루이지애나): 새 Apple 계정의 나이대를 앱이 `Declared Age Range` 로 물어볼 수 있어야 한다고 개발자에게 책임을 지운다. 시행일과 범위가 주마다 바뀌고 있어 **출시 전에 다시 확인할 것** (아직 만들지 않았다).
 - **심사 메모**: 로그인 없이 [게스트로 시작]으로 모든 기능을 볼 수 있다. 계정 삭제 = 설정 → 계정 · 데이터.
+
+## 5-1. 심사 지침 대조 (2026-10-16 판, 2026-12-27 에 원문과 맞춰 봄)
+
+| 지침                   | 요구                                          | 우리                                                                                                                          |
+| ---------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1.2 남에게 보이는 글   | 거르기 · 신고 · 가리기 · 연락처               | 닉네임뿐. 금칙어 · 랭킹에서 눌러 신고하면 바로 가려짐 · 3명이면 모두에게 · 운영자 화면 · 고객 지원 메일 (docs/RANKING.md 3장) |
+| 2.1 완성된 앱          | 자리만 잡은 글이 없어야                       | 시행일 2027-01-15 로 채웠다 → **웹을 올려야** 공개된 페이지의 「TODO」 가 사라진다 (서버 배포와 같은 길)                      |
+| 2.3.3 · 2.3.8 스크린샷 | 앱을 쓰는 모습 · 4세가 봐도 되는 그림         | 게임 화면이 바탕, 꼬마 용사 그림만 (새로 디자인할 때도 벨라 카드처럼 노출 있는 그림은 쓰지 않는다)                            |
+| 2.3.7 키워드           | 정확한 말만, 값 · 남의 이름 금지              | 없는 특징(pixel)과 이름에 이미 있는 말을 뺐다                                                                                 |
+| 2.3.10                 | 다른 장터 · 기기 이름 금지                    | 설명 · 게임 글에 없음 (`appstore.py check`)                                                                                   |
+| 3.1.1 결제             | 앱 내 구입 · 복원 · 뽑기 확률을 사기 전에     | StoreKit 2 · [구매 복원] · [확률 보기] 와 5defense.com/rates                                                                  |
+| 4.8 로그인             | 다른 회사 로그인이 있으면 대등한 것도         | Apple 로그인                                                                                                                  |
+| 5.1.1(v) 계정          | 로그인 없이 쓰기 · 앱 안 삭제                 | 게스트 · 설정에서 삭제 · Apple 연결도 끊음                                                                                    |
+| 5.3 대회               | 규칙을 알리고 Apple 이 후원하지 않는다고 밝힘 | 약관 제6조 (주간 랭킹 보상)                                                                                                   |
 
 ## 6. 심사 전에 남은 개발
 
 1. ~~StoreKit 결제 · 구매 복원 · 서버 영수증 확인~~ 만들었다 (LAUNCH 5-2) → 상품을 등록하고 서버를 배포한 뒤 샌드박스 계정으로 사 본다 (`ios_run.sh --pay`)
 2. 개발 설정 끄기: `gacha.own_everything` · `shop.test_purchase` → 서버와 함께 배포
-3. 계정 삭제 때 Apple 토큰 폐기 (위 2-4 의 키)
+3. ~~계정 삭제 때 Apple 토큰 폐기~~ 만들었다 → 키만 넣으면 된다 (위 2-4)
 4. ~~환불 안내 글~~ 아이폰은 Apple 에 신청하는 글로 바꿨다
-5. 스크린샷 6.9인치 (1320×2868) 언어마다
+5. 스크린샷 6.9인치 (1320×2868): 한국어 8장 됨 (2-1). 영어 · 일본어 · 중국어는 문구를 정하고 같은 틀로

@@ -1,0 +1,402 @@
+{
+	"_comment": "App Store 스크린샷의 배치 (tools/store/appstore_shots.py). 순서 = 올리는 순서. shot = 게임 화면 이름, zoom · look = 당기는 배율과 볼 곳(비율), to = 그곳이 올 자리, behind = 띠 뒤 · front = 띠 앞에 얹는 것",
+	"scenes": {
+		"war": {
+			"tone": "royal",
+			"shot": "war_whirl_03",
+			"zoom": 1.34,
+			"look": [
+				0.5,
+				0.44
+			],
+			"to": [
+				0.5,
+				0.47
+			],
+			"dim": "radial-gradient(ellipse at 50% 46%,transparent 34%,#0b0a2ab0 92%),linear-gradient(#0a0f2ee6,#0a0f2e88 17%,transparent 30%)",
+			"sizes": [
+				232,
+				244
+			],
+			"behind": [
+				{
+					"kind": "logo",
+					"x": 290,
+					"y": 84,
+					"w": 740
+				}
+			],
+			"front": [
+				{
+					"art": "swordsman_blade",
+					"h": 800,
+					"x": 40,
+					"bottom": 664,
+					"turn": -3
+				}
+			]
+		},
+		"raid": {
+			"tone": "fire",
+			"shot": "raid/hit_rake_1",
+			"zoom": 1.0,
+			"look": [
+				0.5,
+				0.42
+			],
+			"to": [
+				0.5,
+				0.4
+			],
+			"dim": "radial-gradient(ellipse at 50% 38%,transparent 45%,#2a0208b0 98%)",
+			"sizes": [
+				206,
+				236
+			],
+			"front": [
+				{
+					"art": "lancer",
+					"h": 820,
+					"x": -24,
+					"bottom": 650,
+					"turn": -4
+				}
+			]
+		},
+		"night": {
+			"tone": "violet",
+			"shot": "war_void_09",
+			"zoom": 1.42,
+			"look": [
+				0.5,
+				0.44
+			],
+			"to": [
+				0.5,
+				0.4
+			],
+			"dim": "radial-gradient(ellipse at 50% 38%,transparent 38%,#0c0326c8 96%)",
+			"sizes": [
+				216,
+				250
+			],
+			"front": [
+				{
+					"art": "warlock",
+					"h": 900,
+					"x": 690,
+					"bottom": 640,
+					"turn": 3,
+					"flip": true
+				}
+			]
+		},
+		"run": {
+			"tone": "sky",
+			"shot": "war_snow_04",
+			"zoom": 1.22,
+			"look": [
+				0.5,
+				0.44
+			],
+			"to": [
+				0.5,
+				0.4
+			],
+			"dim": "radial-gradient(ellipse at 50% 36%,transparent 44%,#03183aa0 98%)",
+			"sizes": [
+				206,
+				240
+			],
+			"front": [
+				{
+					"art": "swordsman_dash",
+					"h": 940,
+					"x": -170,
+					"bottom": 655,
+					"turn": 4,
+					"css": "opacity:.22;filter:blur(7px) brightness(1.7) saturate(1.6);"
+				},
+				{
+					"art": "swordsman_dash",
+					"h": 960,
+					"x": 20,
+					"bottom": 652,
+					"turn": 4,
+					"css": "opacity:.42;filter:blur(4px) brightness(1.5) saturate(1.5);"
+				},
+				{
+					"art": "swordsman_dash",
+					"h": 980,
+					"x": 230,
+					"bottom": 648,
+					"turn": 4
+				}
+			]
+		},
+		"cards": {
+			"tone": "gold",
+			"shot": "02_fight",
+			"zoom": 1.1,
+			"look": [
+				0.5,
+				0.5
+			],
+			"dim": "radial-gradient(ellipse at 50% 38%,#1a0f3ab0,#0a0620f2 85%)",
+			"css": "filter:blur(7px) saturate(.9)",
+			"rays": [
+				0.55,
+				50,
+				40
+			],
+			"sizes": [
+				212,
+				250
+			],
+			"behind": [
+				{
+					"kind": "crop",
+					"shot": "03_cards",
+					"box": [
+						96,
+						904,
+						1224,
+						1296
+					],
+					"x": 20,
+					"y": 190,
+					"w": 1180,
+					"turn": -5,
+					"clip": "0 11.5%, 41% 11.5%, 41% 0, 59.5% 0, 59.5% 11.5%, 100% 11.5%, 100% 100%, 0 100%"
+				},
+				{
+					"kind": "crop",
+					"shot": "03_cards",
+					"box": [
+						96,
+						1726,
+						1224,
+						2072
+					],
+					"x": 60,
+					"y": 1420,
+					"w": 1180,
+					"turn": -3.5
+				},
+				{
+					"kind": "crop",
+					"shot": "03_cards",
+					"box": [
+						96,
+						1338,
+						1224,
+						1684
+					],
+					"x": 28,
+					"y": 800,
+					"w": 1264,
+					"turn": 3,
+					"css": "filter:drop-shadow(0 0 16px #fff) drop-shadow(0 0 60px #ffd54a) drop-shadow(0 30px 30px #000c);"
+				}
+			],
+			"front": [
+				{
+					"art": "mage",
+					"h": 690,
+					"x": 900,
+					"bottom": 668,
+					"turn": 5,
+					"flip": true
+				}
+			]
+		},
+		"golem": {
+			"tone": "stone",
+			"shot": "04_boss",
+			"zoom": 1.0,
+			"look": [
+				0.5,
+				0.45
+			],
+			"dim": "radial-gradient(ellipse at 50% 34%,#04201c22 20%,#021513d8 92%)",
+			"rays": [
+				0.5,
+				54,
+				40
+			],
+			"sizes": [
+				222,
+				250
+			],
+			"behind": [
+				{
+					"art": "golem_punch",
+					"h": 1360,
+					"x": 30,
+					"y": 520,
+					"turn": -3,
+					"kind": "pop"
+				}
+			],
+			"front": [
+				{
+					"art": "knight",
+					"h": 820,
+					"x": 760,
+					"bottom": 650,
+					"turn": 4,
+					"flip": true
+				}
+			]
+		},
+		"tower": {
+			"tone": "leaf",
+			"shot": "05_tower",
+			"zoom": 1.0,
+			"look": [
+				0.5,
+				0.5
+			],
+			"dim": "radial-gradient(ellipse at 50% 40%,#02201488,#02140dee 86%)",
+			"css": "filter:blur(5px) saturate(.9)",
+			"rays": [
+				0.6,
+				50,
+				40
+			],
+			"sizes": [
+				222,
+				250
+			],
+			"behind": [
+				{
+					"kind": "pop",
+					"art": "base_amethyst",
+					"h": 620,
+					"x": 330,
+					"y": 1440
+				},
+				{
+					"kind": "pop",
+					"art": "body_lion",
+					"h": 660,
+					"x": 434,
+					"y": 900
+				},
+				{
+					"kind": "pop",
+					"art": "weapon_roar_se",
+					"h": 590,
+					"x": 420,
+					"y": 270
+				},
+				{
+					"kind": "pop",
+					"art": "rune_comet",
+					"h": 300,
+					"x": 950,
+					"y": 1040,
+					"turn": 8
+				},
+				{
+					"kind": "label",
+					"key": "tower.slot.weapon",
+					"x": 130,
+					"y": 520,
+					"turn": -4
+				},
+				{
+					"kind": "label",
+					"key": "tower.slot.body",
+					"x": 110,
+					"y": 1130,
+					"turn": -4
+				},
+				{
+					"kind": "label",
+					"key": "tower.slot.rune",
+					"x": 1030,
+					"y": 1370,
+					"turn": 4
+				},
+				{
+					"kind": "label",
+					"key": "tower.slot.base",
+					"x": 1000,
+					"y": 1740,
+					"turn": 4
+				}
+			],
+			"front": [
+				{
+					"art": "druid",
+					"h": 700,
+					"x": -20,
+					"bottom": 655,
+					"turn": -3
+				}
+			]
+		},
+		"heroes": {
+			"tone": "rose",
+			"shot": "08_enhance",
+			"zoom": 1.0,
+			"look": [
+				0.5,
+				0.5
+			],
+			"dim": "radial-gradient(ellipse at 50% 40%,#2a083a99,#160320f2 86%)",
+			"css": "filter:blur(6px)",
+			"rays": [
+				0.8,
+				50,
+				40
+			],
+			"sizes": [
+				212,
+				250
+			],
+			"behind": [
+				{
+					"kind": "card",
+					"art": "archivist",
+					"x": 40,
+					"y": 210,
+					"w": 600,
+					"h": 840,
+					"turn": -8,
+					"back": "radial-gradient(circle at 50% 35%,#a9b8ff,#2a2f9c 75%)"
+				},
+				{
+					"kind": "card",
+					"art": "bellkeeper",
+					"x": 690,
+					"y": 210,
+					"w": 600,
+					"h": 840,
+					"turn": 8,
+					"back": "radial-gradient(circle at 50% 35%,#ffe3ff,#8a3bb0 75%)"
+				},
+				{
+					"kind": "card",
+					"art": "pyromancer",
+					"x": 400,
+					"y": 960,
+					"w": 720,
+					"h": 1010,
+					"turn": 3,
+					"back": "radial-gradient(circle at 50% 35%,#ffe08a,#c2330c 75%)"
+				}
+			],
+			"front": [
+				{
+					"art": "swordsman_cheer",
+					"h": 780,
+					"x": -60,
+					"bottom": 655,
+					"turn": -4
+				}
+			]
+		}
+	}
+}

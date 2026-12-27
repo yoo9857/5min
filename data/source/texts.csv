@@ -2135,3 +2135,8 @@ settings.restore,설정 처음으로,Reset settings,設定を初期化,恢复默
 settings.restore_sure,한 번 더 누르면 처음으로,Tap again to reset,もう一度押すと初期化,再按一次恢复默认,단추 (확인 단계)
 settings.restore_done,설정을 처음으로 되돌렸어요,Settings are back to default,設定を初期化しました,已恢复默认设置,안내 글
 gacha.pull.sure,한 번 더 누르면 뽑기,Tap again to pull,もう一度押して引く,再按一次抽取,보석을 쓰기 전 확인 얼굴 (설정 「보석 쓸 때 한 번 더 묻기」)
+ranking.report.hint,불쾌한 이름은 눌러서 신고할 수 있어요,Tap an offensive name to report it,不快な名前はタップして通報できます,点击令人不适的昵称即可举报,랭킹 목록 맨 아래 작은 안내 한 줄
+ranking.report.ask,「%s」 이름을 신고할까요?,"Report ""%s""?",「%s」を通報しますか？,要举报“%s”吗？,%s = 닉네임. 남의 순위 줄을 눌렀을 때 창 아래 (두 줄까지)
+ranking.report.yes,신고하고 가리기,Report & hide,通報して隠す,举报并隐藏,단추 (짧게)
+ranking.report.done,신고했어요. 확인하고 처리할게요.,Reported. We'll review it.,通報しました。確認して対応します。,已举报，我们会核查处理。,신고한 뒤 안내
+ranking.report.many,오늘은 더 신고할 수 없어요. 급하면 고객 지원으로 알려 주세요.,You've reached today's report limit. Please contact support if it's urgent.,本日はこれ以上通報できません。お急ぎの場合はサポートへご連絡ください。,今天无法再举报。如有急事请联系客服。,하루 신고 수를 다 썼을 때

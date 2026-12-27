@@ -36,6 +36,11 @@
 - 비교 전 정리: 전각 영문 → 반각 · 소문자 · 빈칸 · 기호 · 숫자 · 보이지 않는 글자 빼기. `banned` = 들어 있으면 안 됨, `reserved` = 정리한 이름 전체가 같으면 안 됨 (운영자 사칭: gm · staff …).
 - 이미 저장된 옛 닉네임이 걸리면 랭킹은 빈칸으로 보내고 게임이 기본 이름을 보인다.
 
+**신고 · 가리기** (App Store 지침 1.2): 남의 줄을 누르면 내 순위 칸 자리에 「○○ 이름을 신고할까요?」 가 뜬다 (`game/app/name_report.gd`).
+- `POST /v1/ranking/report { board, period, ref }`. `ref` 는 순위 줄에 담긴 표로, 계정 번호를 되짚을 수 없다. 내 줄과 이미 가려진 줄에는 없다.
+- 신고한 사람에게는 그 계정의 이름이 늘 가려진다 (이름을 바꿔도). 서로 다른 `ranking.report_hide`(3)명이 신고하면 모두에게 가려지고, 이름을 바꾸면 풀린다. 가려진 줄은 기본 이름으로 보이고 기록은 그대로다. 하루 `ranking.report_daily`(20)번까지.
+- `/admin` 「신고된 이름」: **괜찮음** = 신고를 거둔다 (모두에게 다시 보임) · **비우기** = 이름을 지운다.
+
 ## 4. API
 
 `GET /v1/ranking?board=boss|endless|stars&period=week|all&limit=50` (옛 `board=endless_best` 도 받음, 별은 늘 역대)

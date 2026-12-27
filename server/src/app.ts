@@ -3,6 +3,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { registerAccount } from "./account.ts";
+import { flushRevocations, makeAppleLogin, queueRevocation, type AppleLogin } from "./apple_login.ts";
 import { offerAdBonus, registerAdReward } from "./ad_reward.ts";
 import { registerAdmin } from "./admin.ts";
 import { registerCoupon } from "./coupon.ts";
@@ -44,6 +45,8 @@ export interface AppOptions {
 	stores: StoreVerifier;
 	/** 로그인 토큰 확인 (Apple · Google · test). 기본 = 진짜 공개 키로, test 로그인은 끔 */
 	identity?: IdentityVerifier;
+	/** 계정을 지울 때 Apple 로그인을 끊는 열쇠 (없으면 끊지 않는다) */
+	apple?: AppleLogin;
 	/** 0 이상 1 미만 난수 (기본 = 암호학적 난수). 테스트가 정해진 수열을 넣는다 */
 	random?: gacha.Random;
 	/** 지금 시각 (테스트가 하루 넘기기 · 전투 시간을 흉내 낸다) */
@@ -204,10 +207,12 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		return reply.status(ready ? 200 : 503).send({ ready, able, release, data: live.hash });
 	});
 
+	const apple = opts.apple ?? makeAppleLogin({ teamId: "", keyId: "", key: "", clientId: "", now });
 	registerAccount(app, {
 		db,
 		data,
 		now,
+		apple,
 		identity: opts.identity ?? makeIdentityVerifier({ data, allowTest: false, now }),
 		auth,
 		openSession,
@@ -900,8 +905,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				 ON CONFLICT (store, store_tx) DO NOTHING`,
 				[who.playerId],
 			);
+			await queueRevocation(q, who.playerId, now());
 			await q.query("DELETE FROM players WHERE id = $1", [who.playerId]);
 		});
+		// Apple 쪽 연결도 끊는다 (지침 5.1.1). 지금 안 되면 한 시간마다 다시 한다
+		await flushRevocations(db, apple).catch((err: unknown) => req.log.error(err));
 		return { deleted: true };
 	});
 

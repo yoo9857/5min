@@ -25,6 +25,9 @@ x-api: &api
     NOTICE_WEBHOOK: "${NOTICE_WEBHOOK:-}"
     NEWS_ROLES: "${NEWS_ROLES:-}"
     GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+    APPLE_TEAM_ID: "${APPLE_TEAM_ID:-}"
+    APPLE_LOGIN_KEY_ID: "${APPLE_LOGIN_KEY_ID:-}"
+    APPLE_LOGIN_KEY: "${APPLE_LOGIN_KEY:-}"
   depends_on:
     db:
       condition: service_healthy

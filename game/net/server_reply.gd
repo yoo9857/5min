@@ -58,7 +58,8 @@ static func unix_of(iso: String) -> int:
 static func rank_line(row: Dictionary) -> Dictionary:
 	var hero := str(row.get("class_id", ""))
 	return { "rank": int(row.get("rank", 0)), "nickname": str(row.get("nickname", "")), "score": float(row.get("score", 0.0)),
-			"tiebreak": float(row.get("tiebreak", 0.0)), "class_id": hero if GameDB.classes.has(hero) else "", "me": bool(row.get("me", false)) }
+			"tiebreak": float(row.get("tiebreak", 0.0)), "class_id": hero if GameDB.classes.has(hero) else "", "me": bool(row.get("me", false)),
+			"ref": str(row.get("ref", "")) }
 
 
 static func rank_lines(raw: Variant) -> Array[Dictionary]:
@@ -68,6 +69,17 @@ static func rank_lines(raw: Variant) -> Array[Dictionary]:
 			if row is Dictionary:
 				out.append(rank_line(row))
 	return out
+
+
+## GET /v1/ranking 의 답 → 랭킹 창이 쓰는 모양
+static func ranking(r: Dictionary) -> Dictionary:
+	var me: Variant = null
+	if r.get("me") is Dictionary:
+		me = rank_line(r["me"])
+		if bool((r["me"] as Dictionary).get("hidden", false)):
+			(me as Dictionary)["hidden"] = true
+	return { "error": str(r.get("error", "")), "board": str(r.get("board", "")), "total": int(r.get("total", 0)), "ends_in": int(r.get("ends_in", 0)),
+			"top": rank_lines(r.get("top", [])), "me": me, "around": rank_lines(r.get("around", [])), "last_week": r.get("last_week") }
 
 
 ## 서버가 옛 버전을 가려낼 수 있게 늘 보내는 이름표: "android/1.2.0" (버전 뒤에 붙인 말은 빼고)

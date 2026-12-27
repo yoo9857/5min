@@ -1,5 +1,5 @@
 ## 레이드 한 판을 실제 이동·자동 공격·설치로 검증한다. --fixed-fps 60 권장. stand는 발판과 설치만 하고 추가 공격을 피하지 않는다.
-## -- [폴더] [swordsman|mage] [960|1280|1560] [ko|en|ja|zh] [clear|miss|idle|stand|focus] [motion|reel|intro|retry|skip|gems|gpu|bridges|showcase|sigil|review|embers]
+## -- [폴더] [swordsman|mage] [960|1280|1560] [ko|en|ja|zh] [clear|miss|idle|stand|focus] [iphone|motion|reel|intro|retry|skip|gems|gpu|bridges|showcase|sigil|review|embers]
 ## motion 은 --fixed-fps 24 로 실행한다. <폴더>_motion/에 착지·포효 66장과 첫 숨·반사·개방 126장을 이어서 저장한다.
 ## intro · retry · skip 은 첫 등장 · 재도전 · 건너뛰기부터 전투 시계가 시작되는 순간까지 전 프레임을 담는다.
 ## gems 는 --fixed-fps 24 에서 전투 시작 후 수호나무와 두 수정을 6초간 담는다.
@@ -52,6 +52,10 @@ func _run_battle() -> void:
 		_screen.size = Vector2i(1440, 1080)
 	if args.size() > 5 and args[5] == "wide":
 		_screen.size = Vector2i(2276, 1280)
+	if args.size() > 5 and args[5] == "iphone":
+		_screen.size = Vector2i(1320, 2868)
+		_screen.size_2d_override = Vector2i(720, 1564)
+		_screen.size_2d_override_stretch = true
 	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_screen.own_world_3d = true
 	add_child(_screen)

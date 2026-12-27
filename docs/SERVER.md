@@ -195,8 +195,10 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 Google 콘솔에 **Android 클라이언트**(패키지 `kr.signpost.fivemin` + 서명 SHA-1)가 있어야 창이 뜬다: 디버그 키 · 출시(업로드) 키 · Play 앱 서명 키의 SHA-1 을 각각 등록. iOS 는 아직 웹 로그인 (Mac 에서 `native/ios` 플러그인 예정).
 **웹 로그인 (예비 · PC)**: Google 은 웹 로그인으로도 됨 (`server/src/web_login.ts`, 네이티브 플러그인 없이 iOS · Android · PC 같은 코드). 게임은 `OS.shell_open` 으로 브라우저를 열고 `account.web_login_poll_seconds` 마다 서버에 묻는다. 계정 창을 닫으면 `Backend.cancel_login`.
 켜는 법: Google Cloud 콘솔 → OAuth 동의 화면(범위 `openid` 만) → 사용자 인증 정보 → **웹 애플리케이션** 클라이언트, 승인된 리디렉션 URI = `https://api.5defense.com/v1/account/google/callback` → 클라이언트 id 를 balance `account.google_server_client_id` 와 `google_audiences` 에, 비밀을 서버 `.env` `GOOGLE_CLIENT_SECRET` 에 (`PUBLIC_URL` 은 compose 가 `https://${DOMAIN}` 으로 넣는다).
-Apple 은 아직: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (nonce 의 sha256 을 청에). 붙기 전에는 `SignIn.supported` 가 false 라 계정 창에 그 줄이 없다. **앱스토어 규정상 Google 로그인을 내놓으면 Sign in with Apple 도 같이 내놓아야 한다** → iOS 출시 전 필수.
+Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 예전 계획: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (nonce 의 sha256 을 청에). 붙기 전에는 `SignIn.supported` 가 false 라 계정 창에 그 줄이 없다. **앱스토어 규정상 Google 로그인을 내놓으면 Sign in with Apple 도 같이 내놓아야 한다** → iOS 출시 전 필수.
 필요한 것: `balance account.apple_audiences`(번들 id) · `google_audiences`(웹 · iOS 클라이언트 id) · `google_server_client_id`, Apple 의 Sign in with Apple 키(.p8 · Key ID · Team ID) → 연결 때 authorization code 를 refresh token 으로 바꿔 두고 **계정 삭제 때 Apple `/auth/revoke`** (애플 규정), Apple 계정 알림 주소 = `https://api.5defense.com/v1/account/apple/notify`.
+
+**Apple 로그인 끊기** (지침 5.1.1(v), `src/apple_login.ts`): 로그인 때 게임이 보낸 `code` 를 연결 값으로 바꿔 `identities.apple_refresh` 에 두고, 계정을 지우거나 연결을 풀면 Apple 의 `/auth/revoke` 로 끊는다. Apple 이 답하지 않으면 `apple_revocations` 에 남겨 한 시간마다 다시 한다. 켜는 법: Apple 개발자 사이트 → Keys → Sign in with Apple 키(.p8)를 만들고 서버 `.env` 에 `APPLE_TEAM_ID` · `APPLE_LOGIN_KEY_ID` · `APPLE_LOGIN_KEY`(= `base64 -i AuthKey_XXXX.p8 | tr -d '\n'`). 비어 있으면 로그인은 되고 끊기만 하지 않는다.
 
 ## 5. 안전 장치
 
@@ -311,7 +313,7 @@ Host 5min
 |---|---|---|
 | 1 | 스토어 결제 확인 | 구글: Play Developer API `purchases.products.get` + 확인(acknowledge) / 애플: App Store Server API. `shop.csv` 에 스토어 상품 id 칸, `server/src/stores.ts` 에 확인기. 그때까지 원 상품은 `test` 만 |
 | 2 | 장착 동기화 | 닉네임은 됨. 장착(고른 용사 · 무기 · 탑 부품)은 서버 `PUT /profile` 의 `loadout` 이 준비됨 — 게임이 바뀔 때 보내고 로그인 때 받기 |
-| 3 | 계정 잇기 | (1단계 됨) 연결 · 인계 코드 · 합치기 · 서버의 Apple/Google 토큰 확인 · Apple 알림 — 위 "계정". 남은 것: 2단계 네이티브 로그인 창 · Apple 토큰 폐기 |
+| 3 | 계정 잇기 | (1단계 됨) 연결 · 인계 코드 · 합치기 · 서버의 Apple/Google 토큰 확인 · Apple 알림 · Apple 연결 끊기 — 위 "계정". 남은 것: Apple 키를 .env 에 |
 | 4 | 운영 도구 | 플레이어 찾기 · 장부 보기 · 보상 지급 (우편함과 함께) |
 | 5 | (됨) 우편함 · 친구 초대 | 운영자 우편 보내기 예: `curl -X POST https://api.<도메인>/v1/admin/mail -H "x-admin-key: $ADMIN_KEY" -H "content-type: application/json" -d '{"to":"all","title":{"ko":"점검 보상"},"body":{"ko":"기다려 줘서 고마워요"},"gems":100}'`. 출석 체크(`attendance.csv`) · 일일 미션(`missions.csv`) · 이벤트(`events.csv` · `event_missions.csv` · `event_login.csv`)는 됨. 행동 하나는 일일 미션과 열린 미션 이벤트에 함께 센다 (`bumpActions` · `Profile.daily_bump`). 같은 틀로 서버의 "오늘"(`backend.day_offset_hours`) 기준 |
 | 6 | 실시간 협동 | 필요해지면 별도 실시간 서버 |

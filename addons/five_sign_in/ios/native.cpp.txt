@@ -10,7 +10,7 @@
 //
 // 3. Sign in with Apple: game/net/apple_window.gd writes the nonce into FIVE_APPLE_NONCE and "ask" into FIVE_APPLE.
 // Payments live in store.swift (StoreKit 2 is Swift only); this only gives it a heartbeat.
-// FIVE_APPLE afterwards: shown / done (the token is in FIVE_APPLE_TOKEN) / cancelled / failed. Name and mail are not asked for.
+// FIVE_APPLE afterwards: shown / done (the token is in FIVE_APPLE_TOKEN, the one-time code in FIVE_APPLE_CODE) / cancelled / failed. Name and mail are not asked for.
 #include <CoreFoundation/CoreFoundation.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -89,9 +89,9 @@ static void five_login() {
 	}
 }
 
-static void five_apple_done(id, SEL, id, id authorization) {
-	id token = five_ask(five_ask(authorization, "credential"), "identityToken");
-	CFDataRef data = (CFDataRef)token;
+/** One of the two texts Apple hands over (NSData, UTF-8) into an environment variable */
+static bool five_apple_keep(id credential, const char *what, const char *where) {
+	CFDataRef data = (CFDataRef)five_ask(credential, what);
 	CFStringRef text = data == nullptr ? nullptr : CFStringCreateFromExternalRepresentation(kCFAllocatorDefault, data, kCFStringEncodingUTF8);
 	char out[8192];
 	const bool good = text != nullptr && CFStringGetCString(text, out, sizeof(out), kCFStringEncodingUTF8);
@@ -99,9 +99,16 @@ static void five_apple_done(id, SEL, id, id authorization) {
 		CFRelease(text);
 	}
 	if (good) {
-		setenv("FIVE_APPLE_TOKEN", out, 1);
+		setenv(where, out, 1);
 	}
-	setenv("FIVE_APPLE", good ? "done" : "failed", 1);
+	return good;
+}
+
+static void five_apple_done(id, SEL, id, id authorization) {
+	const id credential = five_ask(authorization, "credential");
+	// The code lets the server cut the link at Apple when the account is deleted (guideline 5.1.1)
+	five_apple_keep(credential, "authorizationCode", "FIVE_APPLE_CODE");
+	setenv("FIVE_APPLE", five_apple_keep(credential, "identityToken", "FIVE_APPLE_TOKEN") ? "done" : "failed", 1);
 }
 
 static void five_apple_error(id, SEL, id, id error) {

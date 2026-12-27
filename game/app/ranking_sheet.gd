@@ -9,6 +9,7 @@ const SideSkin := preload("res://game/ui/side_skin.gd")
 const Portrait := preload("res://game/app/pages/collection_art.gd")
 const StoryShortcut := preload("res://game/app/pages/story_shortcut.gd")
 const RaidRules := preload("res://game/net/raid_rules.gd")
+const NameReport := preload("res://game/app/name_report.gd")
 const MODES: Array[String] = ["boss", "endless", "story"]
 const PERIODS: Array[String] = ["week", "all"]
 ## 창의 칸 → 서버 판 (Backend.ranking 의 board)
@@ -49,6 +50,10 @@ var _space: Control
 var _column: VBoxContainer
 var _body: VBoxContainer
 var _avatars := {}
+var report: NameReport
+var _hint: Label
+## 내 순위 칸이 있을 자리인가 (신고 줄이 열린 동안은 그 줄이 대신한다)
+var _docked := false
 ## 이번 주가 끝날 때까지 남은 초 (서버 답, 없으면 이 기기 시계로 셈)
 var _ends_in := 0
 ## 창을 다시 열거나 다른 칸 · 기간을 고르면 이전 응답은 버린다.
@@ -142,15 +147,28 @@ func _ready() -> void:
 	_around = VBoxContainer.new()
 	_around.add_theme_constant_override("separation",5)
 	lines.add_child(_around)
+	_hint = ShopSkin.text(T.t("ranking.report.hint"),18,Art.ICE,HORIZONTAL_ALIGNMENT_CENTER)
+	_hint.custom_minimum_size.y = 36.
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_fit(_hint,560.,18,13)
+	lines.add_child(_hint)
 	_retry = Art.Selector.new(T.t("side.reload"),64.)
 	_retry.pressed.connect(func() -> void: show_mode(_mode))
 	body.add_child(_retry)
 	box.add_child(_pinned())
+	report = NameReport.new()
+	report.reported.connect(_load_board)
+	report.visibility_changed.connect(_swap_dock)
+	box.add_child(report)
 	bar.value_changed.connect(_update_jump,CONNECT_DEFERRED)
 	bar.changed.connect(_refresh_jump,CONNECT_DEFERRED)
 	_board.sort_children.connect(_refresh_jump,CONNECT_DEFERRED)
 	visibility_changed.connect(_visibility)
 	set_process(false)
+
+
+func _swap_dock() -> void:
+	_dock.visible = _docked and not report.visible
 
 
 func _fit_window() -> void:
@@ -344,6 +362,7 @@ func rows() -> Array:
 
 func show_mode(mode_id: String) -> void:
 	_mode = mode_id
+	report.hide()
 	_scroll.scroll_vertical = 0
 	for id: String in _chips:
 		(_chips[id] as Art.Selector).select(id==mode_id)
@@ -453,6 +472,7 @@ func _clear_board() -> void:
 	_target = null
 	_avatars.clear()
 	_stats.show()
+	_docked = false
 	_dock.hide()
 	_records_button.hide()
 	_records_button.select(false)
@@ -537,7 +557,8 @@ func _show_board(result: Dictionary) -> void:
 	_stats.hide()
 	_board_note.hide()
 	_scores.show()
-	_dock.show()
+	_docked = true
+	_swap_dock()
 	_records_button.show()
 	_jump.hide()
 	_heading.text = T.t("ranking.board")
@@ -560,6 +581,7 @@ func _show_board(result: Dictionary) -> void:
 			_around.add_child(row)
 			if bool(entry.get("me",false)) or int(entry.rank)==place:
 				_target = row
+	_hint.visible = top.any(func(entry: Dictionary) -> bool: return str(entry.get("ref","")) != "")
 	_around.visible = _around.get_child_count()>0
 	_fit_rows()
 	_board.update_minimum_size()
@@ -638,7 +660,24 @@ func _board_row(entry: Dictionary,podium: bool) -> Control:
 		var value := ShopSkin.text(_score(entry),26,tone,HORIZONTAL_ALIGNMENT_RIGHT)
 		ShopSkin.place(strip,value,-190.,0.,-46.,0.,Rect2(1,0,0,1))
 		ShopSkin.place(strip,_unit_icon(),-38.,-15.,-8.,15.,Rect2(1,0.5,0,0))
+	if str(entry.get("ref","")) != "":
+		ShopSkin.place(strip,_report_key(entry,nickname),0.,0.,0.,0.,Rect2(0,0,1,1))
 	return strip
+
+
+## 남의 줄 전체가 신고 단추다 (밀어서 넘기는 것은 목록이 받는다)
+func _report_key(entry: Dictionary,nickname: String) -> Button:
+	var key := Button.new()
+	key.flat = true
+	key.mouse_filter = Control.MOUSE_FILTER_PASS
+	key.accessibility_name = T.t("ranking.report.ask",[nickname])
+	for state: String in ["normal","focus","disabled","pressed","hover","hover_pressed"]:
+		key.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	var board: String = BOARDS[current_mode()]
+	var period := current_period()
+	key.pressed.connect(func() -> void:
+		report.ask(nickname,func(done: Callable) -> void: Backend.report_name(board,period,str(entry["ref"]),done)))
+	return key
 
 
 ## 줄 왼쪽 동그란 얼굴: 그 기록을 세운 용사 (서버가 모르면 처음 용사)

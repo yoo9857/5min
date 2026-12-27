@@ -21,7 +21,10 @@ var _verbose := false
 var _watch := ErrorWatch.new()
 
 
+## 시험에는 장터가 없다: 출시 설정(진짜 결제)이어도 상점 시험은 테스트 결제로 산다. 진짜 결제의 길은 net_checks 의 _store 가 본다
 func _ready() -> void:
+	(GameDB.balance["shop"] as Dictionary)["test_purchase"] = true
+	(GameDB.balance["backend"] as Dictionary)["store"] = "test"
 	var picks: Array[String] = []
 	var listing := false
 	for arg: String in OS.get_cmdline_user_args():

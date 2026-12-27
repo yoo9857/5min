@@ -51,7 +51,7 @@ Your picks create a completely different build every time.
 Swap the Base, Body, Weapon and Rune to change both power and looks.
 Match the right parts for set bonuses!
 
-⚔️ 12 heroes, 30+ weapons
+⚔️ Collect heroes and weapons, each with a style of its own
 Swordsman, Mage, Knight, Berserker, Lancer, Paladin, Assassin, Priest, Warlock, Frost Witch, Druid and Pyromancer!
 Every hero fights differently. Hand them your favorite weapons and find your own combo.
 Upgrades unlock auto skills, and an upgrade never breaks or downgrades anything.
@@ -123,7 +123,7 @@ Your picks create a completely different build every time.
 Swap the Base, Body, Weapon and Rune to change both power and looks.
 Match the right parts for set bonuses!
 
-⚔️ 12 heroes, 30+ weapons
+⚔️ Collect heroes and weapons, each with a style of its own
 Swordsman, Mage, Knight, Berserker, Lancer, Paladin, Assassin, Priest, Warlock, Frost Witch, Druid and Pyromancer!
 Every hero fights differently. Hand them your favorite weapons and find your own combo.
 Upgrades unlock auto skills, and an upgrade never breaks or downgrades anything.
@@ -195,7 +195,7 @@ Languages: English, 한국어, 日本語, 简体中文
 土台・本体・武器・ルーンの4部位を付け替えると、性能も見た目も変化。
 パーツの組み合わせをそろえればセットボーナスも！
 
-⚔️ 勇者12人、武器30種以上
+⚔️ 個性あふれる勇者と武器を集めよう
 剣士、魔法使い、騎士、狂戦士、槍騎士、聖騎士、暗殺者、司祭、黒魔術師、氷結術師、ドルイド、炎術師！
 勇者ごとに違う戦い方に、お気に入りの武器を持たせて自分だけの組み合わせを。
 強化するほど自動スキルが解放され、強化しても破壊・ダウンはありません。
@@ -267,7 +267,7 @@ Languages: English, 한국어, 日本語, 简体中文
 底座、塔身、武器、符文4个部位自由更换，属性与外观随之改变。
 凑齐部件组合，还有套装加成！
 
-⚔️ 12位勇者，30多种武器
+⚔️ 收集个性十足的勇者与武器
 剑士、法师、骑士、狂战士、枪骑士、圣骑士、刺客、祭司、黑魔法师、冰结术士、德鲁伊、炎术士！
 每位勇者战斗方式各不相同，配上心仪的武器，组出属于你的阵容。
 强化越高越能解锁自动技能，强化不会损毁、不会降级。
@@ -339,7 +339,7 @@ Languages: English, 한국어, 日本語, 简体中文
 底座、塔身、武器、符文4個部位自由更換，屬性與外觀隨之改變。
 湊齊部件組合，還有套裝加成！
 
-⚔️ 12位勇者，30多種武器
+⚔️ 收集個性十足的勇者與武器
 劍士、法師、騎士、狂戰士、槍騎士、聖騎士、刺客、祭司、黑魔法師、冰結術士、德魯伊、炎術士！
 每位勇者戰鬥方式各不相同，配上心儀的武器，組出屬於你的陣容。
 強化越高越能解鎖自動技能，強化不會損毀、不會降級。

@@ -1,10 +1,12 @@
 ## 스토어(Google Play) 스크린샷 장면 8개를 한 언어로 찍는다 (캡션 · 틀 합성은 docs/STORE_ASSETS.md).
 ## 화면이 필요하므로 --headless 없이, 모니터에 들어가는 9:16 창으로:
-##   godot --path . --resolution 792x1408 res://tools/verify/store_shots.tscn -- --lang=ko [--only=boss,legend]
-## 결과: evidence/store_<언어>_<날짜_시각>/ (01_start · 02_fight · 03_cards · 04_boss · 05_tower · 06_legend · 07_endless · 08_enhance · 09_frost .png, summary.json). 종료 코드 = 어긋난 수
+##   godot --path . --resolution 792x1408 res://tools/verify/store_shots.tscn -- --lang=ko [--only=boss,legend] [--iphone]   (--fixed-fps 30 … --only=war 또는 war_snow,war_void = 전쟁 장면 연속 촬영)
+## 결과: evidence/store_<언어>_<날짜_시각>/ (01_start · 02_fight · 03_cards · 04_boss · 05_tower · 06_legend · 07_endless · 08_enhance · 09_frost · 10_shop(App Store 상품 심사용) .png, summary.json). 종료 코드 = 어긋난 수
 ## 장면 만들기는 hud_shots · combat_shots · story_shots · gacha_shots · endless_run 과 같다.
 extends Node
 
+## App Store 6.9인치 (화면보다 길어 테두리 없는 창으로)
+const IPHONE := Vector2i(1320, 2868)
 const TOWER_SPOTS := 5
 const SPOT_GAP := 3.5
 const ROAD_REACH := 3.5
@@ -22,6 +24,20 @@ const BOSS_SEC := 0.7
 ## 무리를 이만큼 뒤에 세우고, 타워 설치 띠가 사라질 때까지 싸우게 둔 뒤 찍는다
 const CROWD_BACK := 5
 const CROWD_SEC := 3.2
+## 전쟁 장면 (--only=war): 길마다 떼로 몰려오는 마물 사이에서 그 용사가 실제로 가진 기술이 터지는 순간을 이어서 찍어 고른다. 이름 → 용사 · 무기 · 자리 (endless = 무한 모드)
+const WARS := {
+	"war_fire": ["pyromancer", "inferno_core", "isle_8"], "war_ink": ["archivist", "inkcloud_brush", "forest_10"],
+	"war_void": ["warlock", "void_scepter", "endless"], "war_whirl": ["swordsman", "royal_blade", "forest_10"],
+	"war_frost": ["frost_witch", "glacier_heart", "pass_10"], "war_night": ["pyromancer", "inferno_core", "endless"],
+	"war_snow": ["swordsman", "royal_blade", "pass_10"],
+}
+const HORDE := 150
+const WAR_FRAMES := 14
+const ARMY_ARC := 200.0
+const ARMY_AHEAD := 5.4
+const ROW_GAP := 1.05
+const SEAT_GAP := 1.15
+const WAR_STEP := 3
 
 var _dir := ""
 var _lang := "ko"
@@ -41,6 +57,11 @@ func _run() -> void:
 			_lang = arg.trim_prefix("--lang=")
 		elif arg.begins_with("--only="):
 			_only = arg.trim_prefix("--only=").split(",")
+		elif arg == "--iphone":
+			get_window().borderless = true
+			get_window().size = IPHONE
+			await _wait(0.3)
+			_expect(get_window().size == IPHONE, "창이 %s 로 커짐 (지금 %s)" % [IPHONE, get_window().size])
 	_dir = "res://evidence/store_%s_%s/" % [_lang, Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	_errors_before = GameLog.error_count
@@ -51,8 +72,10 @@ func _run() -> void:
 	Profile.data["wallet"] = WALLET.duplicate()
 	var scenes := { "start": _start_shot, "fight": _fight_shot, "cards": _cards_shot, "boss": _boss_shot,
 			"lobby": _lobby_shots, "legend": _legend_shot, "endless": _endless_shot, "frost": _frost_shot }
+	if not _only.is_empty() and _only[0].begins_with("war"):
+		scenes = { "war": _war_shots }
 	for scene: String in scenes:
-		if _only.is_empty() or scene in _only:
+		if _only.is_empty() or scene in _only or scene == "war":
 			await (scenes[scene] as Callable).call()
 	var result := { "lang": _lang, "size": get_viewport().get_visible_rect().size, "shots": _shots, "problems": _problems,
 			"errors_logged": GameLog.error_count - _errors_before }
@@ -108,6 +131,9 @@ func _lobby_shots() -> void:
 	await _shot("05_tower")
 	lobby.select_tab("character", false)
 	await _shot("08_enhance")
+	lobby.select_tab("gacha", false)
+	lobby._shop_page.show_section("currency")
+	await _shot("10_shop", 0.8)
 	lobby.queue_free()
 	await _wait(0.2)
 
@@ -157,6 +183,54 @@ func _frost_shot() -> void:
 	await _play(battle, CROWD_SEC)
 	await _shot("09_frost", 0.0)
 	await _close(battle)
+
+
+func _war_shots() -> void:
+	for label: String in WARS.keys().filter(func(id: String) -> bool: return "war" in _only or id in _only):
+		var plan: Array = WARS[label]
+		Profile.gain("weapon", plan[1])
+		Profile.equip_weapon(plan[0], plan[1])
+		var params := { "class_id": plan[0] }
+		params.merge({ "mode": EndlessPlan.MODE } if plan[2] == "endless" else { "stage_id": plan[2] })
+		var battle := await _battle(params)
+		_crowd(battle, false, CROWD_BACK * 4)
+		await _play(battle, 3.0)
+		_horde(battle)
+		await _play(battle, 0.5)
+		for run: Dictionary in battle._skills._runs:
+			battle._skills.fire(run)
+		for n: int in WAR_FRAMES:
+			for skip: int in WAR_STEP:
+				await get_tree().process_frame
+			await _snap("%s_%02d" % [label, n])
+		await _close(battle)
+
+
+## 용사 앞(화면 위쪽)을 메우고 밀고 내려오는 군대: 용사를 가운데로 한 부채꼴에 줄지어 세우고 수호석으로 걷게 한다
+func _horde(battle: Battle) -> void:
+	var kinds: Array = GameDB.monsters.keys().filter(func(id: String) -> bool: return battle._spawner._pools.has(id) and not bool(GameDB.monsters[id].get("is_boss", false)))
+	var gates: Array = battle._layout.common_gate_ids()
+	var hero: Player = battle._players[0]
+	var core := battle._circle.global_position
+	hero.global_position = Vector3(core.x + 0.6, 0.0, core.z - ARMY_AHEAD)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var made := 0
+	var row := 0
+	while made < HORDE and row < 30:
+		var far := 2.9 + row * ROW_GAP
+		var wide := deg_to_rad(ARMY_ARC)
+		var seats := maxi(3, int(far * wide / SEAT_GAP))
+		for seat: int in seats:
+			var m := battle._spawner.call_one({ "monster": kinds[rng.randi() % kinds.size()], "hp": 3.0 }, 0.0, str(gates[made % gates.size()]))
+			if m == null:
+				return
+			made += 1
+			var a := -PI * 0.5 + wide * ((seat + 0.5 + rng.randf_range(-0.3, 0.3)) / seats - 0.5)
+			var at := Vector2(hero.global_position.x + cos(a) * far, hero.global_position.z + sin(a) * far + rng.randf_range(-0.3, 0.3))
+			m._path_i = m._path.size() - 1
+			m.global_position = Vector3(at.x, battle._layout.height_at(at), at.y)
+		row += 1
 
 
 ## combat_shots 와 같은 배치: 마법진 둘레에 타워 5개, 관문마다 몬스터 무리를 마법진 가까이에 둔다. boss 면 골렘을 맨 앞에.

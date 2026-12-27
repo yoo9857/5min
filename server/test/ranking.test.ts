@@ -267,3 +267,63 @@ describe("계정 합치기 · 보스 기록 옮겨 담기", () => {
 		assert.deepEqual(row.map((r) => [r.board, Number(r.score), Number(r.tiebreak), r.class_id]), [[key, -79000, 0.8, "mage"]]);
 	});
 });
+
+describe("닉네임 신고 · 가리기 (App Store 지침 1.2)", () => {
+	const lines = async (token: string) => (await board(token, "board=endless&period=week&limit=100")).body.top as { nickname: string; me: boolean; ref: string; rank: number }[];
+	const report = (token: string, ref: string) => h.call("POST", "/v1/ranking/report", token, { board: "endless", period: "week", ref });
+
+	test("신고한 사람에게는 바로 · 세 사람이 신고하면 모두에게 가린다 · 이름을 바꾸면 풀리지만 신고한 사람에게는 계속", async () => {
+		h.clock.now = new Date("2027-03-02T03:00:00Z");
+		const bad = await player("나쁜이름");
+		await endless(bad.token, 500, 5);
+		const seen = [];
+		for (const n of ["하나", "둘", "셋", "넷"]) seen.push(await player(n));
+		const [a, b, c, d] = seen;
+		const row = (await lines(a.token)).find((r) => r.nickname === "나쁜이름")!;
+		assert.match(row.ref, /^[0-9a-f]{24}$/);
+		assert.ok(!JSON.stringify(row).includes(bad.playerId), "계정 번호는 내보내지 않는다");
+		assert.equal((await lines(bad.token)).find((r) => r.me)!.ref, "", "내 줄은 신고할 수 없다");
+		assert.equal((await report(a.token, row.ref)).status, 200);
+		assert.equal((await report(a.token, row.ref)).status, 200, "두 번 눌러도 한 번");
+		assert.ok(!(await lines(a.token)).some((r) => r.nickname === "나쁜이름"), "신고한 사람에게는 바로 가려진다");
+		assert.ok((await lines(b.token)).some((r) => r.nickname === "나쁜이름"), "한 사람의 신고로는 남에게 가려지지 않는다");
+		await report(b.token, row.ref);
+		await report(c.token, row.ref);
+		assert.ok(!(await lines(d.token)).some((r) => r.nickname === "나쁜이름"), "세 사람이면 모두에게");
+		const list = (await h.app.inject({ method: "GET", url: "/v1/admin/ranking/names", headers: ADMIN })).json();
+		assert.deepEqual([list.hide_at, list.rows[0].nickname, list.rows[0].reports], [3, "나쁜이름", 3]);
+		await h.call("PUT", "/v1/profile", bad.token, { nickname: "착한이름" });
+		assert.ok((await lines(d.token)).some((r) => r.nickname === "착한이름"), "이름을 바꾸면 풀린다");
+		assert.ok(!(await lines(a.token)).some((r) => r.nickname === "착한이름"), "신고한 사람에게는 계속 가린다");
+	});
+
+	test("운영자: 괜찮음 = 모두에게 다시 보임 · 비움 = 이름이 없어짐, 열쇠가 없으면 401", async () => {
+		const target = await player("괜찮은이름");
+		await endless(target.token, 450, 5);
+		const eyes = await player("구경꾼");
+		const ref = (await lines(eyes.token)).find((r) => r.nickname === "괜찮은이름")!.ref;
+		for (const n of ["ㄱ", "ㄴ", "ㄷ"]) await report((await player(n)).token, ref);
+		assert.ok(!(await lines(eyes.token)).some((r) => r.nickname === "괜찮은이름"));
+		const act = (payload: object, headers: Record<string, string> = ADMIN) => h.app.inject({ method: "POST", url: "/v1/admin/ranking/name", headers, payload });
+		assert.equal((await act({ player_id: target.playerId, keep: true }, {})).statusCode, 401);
+		assert.equal((await act({ player_id: target.playerId, keep: true })).statusCode, 200);
+		assert.ok((await lines(eyes.token)).some((r) => r.nickname === "괜찮은이름"));
+		assert.equal((await act({ player_id: target.playerId, keep: false })).statusCode, 200);
+		assert.equal((await h.db.query<{ nickname: string }>("SELECT nickname FROM players WHERE id = $1", [target.playerId])).rows[0].nickname, "");
+	});
+
+	test("모르는 표 · 틀린 모양 · 하루 상한", async () => {
+		const p = await player("신고쟁이");
+		assert.equal((await report(p.token, "0".repeat(24))).status, 404);
+		assert.equal((await report(p.token, "x")).status, 400);
+		const others = [];
+		for (let n = 0; n < 3; n++) { const o = await player(`이름${"가나다"[n]}`); await endless(o.token, 460 + n, 1); others.push(o); }
+		const rules = h.data.balance.ranking as Record<string, number>, before = rules.report_daily;
+		rules.report_daily = 2;
+		try {
+			const refs = (await lines(p.token)).filter((r) => r.nickname.startsWith("이름")).map((r) => r.ref);
+			assert.equal(refs.length, 3);
+			assert.deepEqual([(await report(p.token, refs[0])).status, (await report(p.token, refs[1])).status, (await report(p.token, refs[2])).body.error], [200, 200, "too_many_tries"]);
+		} finally { rules.report_daily = before; }
+	});
+});

@@ -2,7 +2,7 @@
 // 이미 다른 계정에 붙은 로그인 · 코드를 쓰면: 이 기기가 빈 게스트면 묻지 않고 그 계정으로 옮기고, 아니면 대기표를 주고 사람이 고른다 (합치기 · 옮기기).
 //   GET  /v1/account                → { account }
 //   POST /v1/account/nonce          → { nonce }                    로그인 요청에 붙이는 일회용 값 (nonce_minutes 동안 한 번)
-//   POST /v1/account/link           { provider, token, device_id } → { result: linked | switched | conflict, ... }
+//   POST /v1/account/link           { provider, token, device_id, code? } → { result: linked | switched | conflict, ... }
 //   POST /v1/account/resolve        { ticket, choice: merge | switch } → { result: merged | switched, token, player_id, state, merged? }
 //   POST /v1/account/unlink         { provider, force? }           → { account }  (마지막 수단이면 force 없이는 last_login)
 //   POST /v1/account/transfer_code  → { code, account }            새로 만들면 예전 코드는 무효
@@ -10,6 +10,7 @@
 //   POST /v1/account/apple/notify   { payload }                    Apple 이 보내는 계정 알림 (동의 철회 · Apple 계정 삭제 → 연결을 끊는다)
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { flushRevocations, queueRevocation, type AppleLogin } from "./apple_login.ts";
 import type { Db, Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { bal, type GameData, type Row } from "./gamedata.ts";
@@ -22,6 +23,7 @@ export interface AccountContext {
 	db: Db;
 	data: GameData;
 	identity: IdentityVerifier;
+	apple: AppleLogin;
 	now: () => Date;
 	auth(req: FastifyRequest): Promise<{ playerId: string }>;
 	/** 새 로그인 토큰 (세션) */
@@ -156,7 +158,16 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 		const token = text(b, "token");
 		const deviceId = text(b, "device_id", DEVICE_PATTERN);
 		const login = await identity.verify(provider, token);
+		// Apple 이 함께 준 코드 → 나중에 연결을 끊을 때 쓰는 값. 못 받아도 로그인은 된다
+		const code = provider === "apple" && typeof b.code === "string" && b.code.length <= 2048 ? b.code : "";
+		const refresh = code === "" ? "" : await ctx.apple.exchange(code);
 		return db.tx(async (q) => {
+			const result = await join(q);
+			if (refresh !== "") await q.query("UPDATE identities SET apple_refresh = $2 WHERE provider = 'apple' AND subject = $1", [login.subject, refresh]);
+			return result;
+		});
+
+		async function join(q: Queryable): Promise<Row> {
 			await useNonce(q, who.playerId, login.nonce);
 			const owner = (await q.query<{ player_id: string }>("SELECT player_id FROM identities WHERE provider = $1 AND subject = $2", [provider, login.subject])).rows[0]?.player_id;
 			if (owner === who.playerId) return { result: "linked", account: await info(q, who.playerId) };
@@ -171,7 +182,7 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 			);
 			if (added.rows.length === 0) throw new ApiError(409, "busy");
 			return { result: "linked", account: await info(q, who.playerId) };
-		});
+		}
 	});
 
 	app.post("/v1/account/resolve", async (req) => {
@@ -201,7 +212,7 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 		const who = await ctx.auth(req);
 		const b = body(req);
 		const provider = text(b, "provider", PROVIDER_PATTERN);
-		return db.tx(async (q) => {
+		const out = await db.tx(async (q) => {
 			await lockPlayers(q, [who.playerId]);
 			const has = await q.query("SELECT 1 FROM identities WHERE player_id = $1 AND provider = $2", [who.playerId, provider]);
 			if (has.rows.length === 0) throw new ApiError(404, "not_found");
@@ -213,9 +224,12 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 				)
 			).rows[0].n;
 			if (Number(left) === 0 && b.force !== true) throw new ApiError(409, "last_login");
+			if (provider === "apple") await queueRevocation(q, who.playerId, now());
 			await q.query("DELETE FROM identities WHERE player_id = $1 AND provider = $2", [who.playerId, provider]);
 			return { account: await info(q, who.playerId) };
 		});
+		if (provider === "apple") await flushRevocations(db, ctx.apple).catch((err: unknown) => req.log.error(err));
+		return out;
 	});
 
 	app.post("/v1/account/transfer_code", async (req) => {

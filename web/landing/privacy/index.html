@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
-<!-- 법률 검토 전 초안. 서버가 실제로 저장하는 것(server/migrations)과 맞춰 쓴다 — 서버에 저장 항목을 더하면 여기도. 노란 TODO 는 출시 전에 채운다 (python web/check.py --release 가 막는다). -->
+<!-- 법률 검토 전 초안. 서버가 실제로 저장하는 것(server/migrations)과 맞춰 쓴다 — 서버에 저장 항목을 더하면 여기도. -->
 <header class="top">
 	<div class="wrap">
 		<a class="brand" href="/"><img src="/img/icon-64.png" alt="" width="34" height="34"><span>5defense</span></a>
@@ -40,7 +40,7 @@
 		<article class="paper">
 			<section id="ko">
 				<h1>개인정보 처리방침</h1>
-				<p class="meta">게임 「5분만 버텨!」와 웹사이트 5defense.com · 시행일 <span class="todo">TODO: 출시일</span></p>
+				<p class="meta">게임 「5분만 버텨!」와 웹사이트 5defense.com · 시행일 2027년 1월 15일</p>
 
 				<p>「5분만 버텨!」 운영자(사인포스트, 대표자 오한빈, 이하 "운영자")는 게임과 웹사이트를 이용하는 분의 개인정보를 소중히 다루며, 꼭 필요한 정보만 받습니다.</p>
 
@@ -49,7 +49,8 @@
 					<tr><th>정보</th><th>언제</th><th>왜</th></tr>
 					<tr><td>기기 ID — 앱이 처음 켜질 때 만드는 무작위 값 (기기 고유번호 · 광고 ID 가 아님)</td><td>게임 시작</td><td>손님 계정을 알아보기 위해</td></tr>
 					<tr><td>닉네임</td><td>정할 때</td><td>게임 안 표시 · 랭킹 · 친구 초대</td></tr>
-					<tr><td>로그인 연결 정보 — Apple · Google 이 주는 계정 번호 (이메일 · 이름은 저장하지 않음), 인계 코드 (되돌릴 수 없게 바꾼 값만)</td><td>계정을 연결하거나 인계 코드를 만들 때</td><td>폰을 바꾸거나 앱을 다시 설치해도 같은 계정을 이어 주기 위해</td></tr>
+					<tr><td>로그인 연결 정보 — Apple · Google 이 주는 계정 번호 (이메일 · 이름은 저장하지 않음), 인계 코드 (되돌릴 수 없게 바꾼 값만), Apple 연결을 끊을 때 쓰는 값</td><td>계정을 연결하거나 인계 코드를 만들 때</td><td>폰을 바꾸거나 앱을 다시 설치해도 같은 계정을 이어 주기 위해</td></tr>
+					<tr><td>닉네임 신고 — 신고한 계정, 신고받은 계정, 그때의 닉네임</td><td>랭킹에서 이름을 신고할 때</td><td>부적절한 이름을 가리고 확인하기 위해</td></tr>
 					<tr><td>국가 · 지역 코드 (기기 언어 설정에서)</td><td>게임 시작</td><td>지역에 맞는 운영 · 통계</td></tr>
 					<tr><td>게임 기록 — 재화, 가진 아이템, 이야기 진행, 전투 결과, 랭킹 점수, 우편, 초대</td><td>플레이 중</td><td>게임 제공 · 부정 이용 방지 · 문의 대응</td></tr>
 					<tr><td>접속한 날짜 (하루 한 번, 시각 없음)</td><td>게임 시작</td><td>이용자 수 · 재방문 통계 (서비스 운영 · 개선)</td></tr>
@@ -116,7 +117,7 @@
 
 			<section id="en" lang="en">
 				<h1>Privacy Policy</h1>
-				<p class="meta">The game "Hold Out 5 Minutes!" and the website 5defense.com · Effective <span class="todo">TODO: launch date</span></p>
+				<p class="meta">The game "Hold Out 5 Minutes!" and the website 5defense.com · Effective January 15, 2027</p>
 
 				<p>The operator of "Hold Out 5 Minutes!" (Signpost / 사인포스트, represented by 오한빈, "we") collects only the information needed to run the game and website, and handles it with care.</p>
 
@@ -125,7 +126,8 @@
 					<tr><th>Information</th><th>When</th><th>Why</th></tr>
 					<tr><td>Device ID — a random value the app creates on first launch (not a hardware ID or advertising ID)</td><td>On first play</td><td>To recognize your guest account</td></tr>
 					<tr><td>Nickname</td><td>When you set it</td><td>Shown in game, rankings, and invites</td></tr>
-					<tr><td>Sign-in link — the account number Apple or Google gives us (we do not store your email or name), and transfer codes (stored only as a one-way hash)</td><td>When you link an account or create a transfer code</td><td>To keep the same account when you change phones or reinstall</td></tr>
+					<tr><td>Sign-in link — the account number Apple or Google gives us (we do not store your email or name), and transfer codes (stored only as a one-way hash), and a value used to disconnect Apple sign-in</td><td>When you link an account or create a transfer code</td><td>To keep the same account when you change phones or reinstall</td></tr>
+					<tr><td>Name reports — the reporting account, the reported account, and the nickname at that time</td><td>When you report a name in the ranking</td><td>To hide and review inappropriate names</td></tr>
 					<tr><td>Country/region code (from your device's language settings)</td><td>On first play</td><td>Regional operation and statistics</td></tr>
 					<tr><td>Game records — currencies, items, story progress, battle results, ranking scores, mail, invites</td><td>While playing</td><td>Providing the game, preventing abuse, support</td></tr>
 					<tr><td>Days you played (once a day, no time)</td><td>When the game starts</td><td>Player count and return-rate statistics (running and improving the service)</td></tr>
@@ -189,7 +191,7 @@
 
 			<section id="ja" lang="ja">
 			<h1>プライバシーポリシー</h1>
-			<p class="meta">ゲーム「5分だけ耐えろ！」とウェブサイト 5defense.com · 施行日 <span class="todo">TODO: リリース日</span></p>
+			<p class="meta">ゲーム「5分だけ耐えろ！」とウェブサイト 5defense.com · 施行日 2027年1月15日</p>
 
 			<p>「5分だけ耐えろ！」の運営者（사인포스트（サインポスト）、代表者 오한빈（オ・ハンビン）、以下「当社」）は、ゲームとウェブサイトの運営に必要な情報だけを受け取り、大切に扱います。韓国語版と日本語版の内容が異なる場合は、韓国語版が優先します。</p>
 
@@ -198,7 +200,8 @@
 			<tr><th>情報</th><th>いつ</th><th>目的</th></tr>
 			<tr><td>端末 ID — アプリが初回起動時に作るランダムな値（端末固有番号・広告 ID ではありません）</td><td>初回プレイ時</td><td>アカウントを識別するため</td></tr>
 			<tr><td>ニックネーム</td><td>設定したとき</td><td>ゲーム内表示・ランキング・友だち招待</td></tr>
-			<tr><td>ログイン連携情報 — Apple・Google が提供するアカウント番号（メールアドレス・氏名は保存しません）、引き継ぎコード（元に戻せない値でのみ保存）</td><td>アカウント連携・引き継ぎコード作成時</td><td>機種変更や再インストール後も同じアカウントを続けるため</td></tr>
+			<tr><td>ログイン連携情報 — Apple・Google が提供するアカウント番号（メールアドレス・氏名は保存しません）、引き継ぎコード（元に戻せない値でのみ保存）、Apple 連携を解除するときに使う値</td><td>アカウント連携・引き継ぎコード作成時</td><td>機種変更や再インストール後も同じアカウントを続けるため</td></tr>
+			<tr><td>ニックネームの通報 — 通報したアカウント、通報されたアカウント、そのときのニックネーム</td><td>ランキングで名前を通報したとき</td><td>不適切な名前を隠して確認するため</td></tr>
 			<tr><td>国・地域コード（端末の言語設定から）</td><td>初回プレイ時</td><td>地域に合わせた運営・統計</td></tr>
 			<tr><td>ゲーム記録 — 通貨、所持アイテム、ストーリー進行、バトル結果、ランキングスコア、メール、招待</td><td>プレイ中</td><td>ゲームの提供・不正防止・お問い合わせ対応</td></tr>
 			<tr><td>プレイした日（1日1回、時刻なし）</td><td>ゲーム起動時</td><td>利用者数・再訪問の統計（サービスの運営・改善）</td></tr>
@@ -262,7 +265,7 @@
 
 			<section id="zh" lang="zh-Hans">
 			<h1>隐私政策</h1>
-			<p class="meta">游戏《坚持5分钟！》与网站 5defense.com · 生效日期 <span class="todo">TODO: 上线日期</span></p>
+			<p class="meta">游戏《坚持5分钟！》与网站 5defense.com · 生效日期 2027年1月15日</p>
 
 			<p>《坚持5分钟！》的运营方（사인포스트（Signpost），代表 오한빈，以下简称"我们"）只收集运营游戏和网站所必需的信息，并妥善保护。韩文版与中文版内容不一致时，以韩文版为准。</p>
 
@@ -271,7 +274,8 @@
 			<tr><th>信息</th><th>时间</th><th>用途</th></tr>
 			<tr><td>设备 ID — 应用首次启动时生成的随机值（不是设备硬件编号或广告 ID）</td><td>首次游玩时</td><td>识别你的账号</td></tr>
 			<tr><td>昵称</td><td>设置时</td><td>游戏内显示、排行榜、邀请好友</td></tr>
-			<tr><td>登录绑定信息 — Apple 或 Google 提供的账号编号（不保存邮箱和姓名）、转移码（只保存不可还原的值）</td><td>绑定账号或创建转移码时</td><td>更换手机或重新安装后继续使用同一账号</td></tr>
+			<tr><td>登录绑定信息 — Apple 或 Google 提供的账号编号（不保存邮箱和姓名）、转移码（只保存不可还原的值），以及用于断开 Apple 关联的值</td><td>绑定账号或创建转移码时</td><td>更换手机或重新安装后继续使用同一账号</td></tr>
+			<tr><td>昵称举报 — 举报的账号、被举报的账号、当时的昵称</td><td>在排行榜举报昵称时</td><td>为了隐藏并核查不当昵称</td></tr>
 			<tr><td>国家/地区代码（来自设备的语言设置）</td><td>首次游玩时</td><td>按地区运营和统计</td></tr>
 			<tr><td>游戏记录 — 货币、持有道具、剧情进度、战斗结果、排行榜分数、邮件、邀请</td><td>游玩时</td><td>提供游戏、防止滥用、处理咨询</td></tr>
 			<tr><td>游玩日期（每天一次，不含时刻）</td><td>启动游戏时</td><td>用户数与回访统计（运营和改进服务）</td></tr>

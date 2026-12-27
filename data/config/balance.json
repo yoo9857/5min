@@ -59,7 +59,7 @@
 	"towers": { "affordable_by_sec": 120, "splash_ratio": 0.5, "crit_mult": 2.5, "beam_max_mult": 2.4, "beam_hold_gap": 0.55 },
 	"circle": { "max_hp": 2000, "hit_radius": 1.6, "danger_ratio": 0.3 },
 	"app": { "data_api": 2, "_comment": "update_url: 옛 버전이 막혔을 때 [업데이트하러 가기]가 여는 곳 (OS.get_name() 마다, 비어 있으면 legal.site). iOS 는 앱 번호를 받으면 https://apps.apple.com/app/id<번호>",
-		"update_url": { "Android": "https://play.google.com/store/apps/details?id=kr.signpost.fivemin", "iOS": "" },
+		"update_url": { "Android": "https://play.google.com/store/apps/details?id=kr.signpost.fivemin", "iOS": "https://apps.apple.com/app/id6852662057" },
 		"fade_sec": 0.25, "min_loading_sec": 0.4, "tips": [
 		"타워를 한 번 누르면 사거리를 보고, 한 번 더 누르면 설치해요.",
 		"보급 카드는 1분마다, 그리고 보스를 쓰러뜨리면 도착해요.",
@@ -117,7 +117,7 @@
 		"pools": { "character": { "currency": "gems", "one": 100, "ten": 900, "pity": 30 },
 			"weapon": { "currency": "gems", "one": 80, "ten": 720, "pity": 30 },
 			"part": { "currency": "coins", "one": 1000, "ten": 9000, "pity": 20 } },
-		"ten_count": 10, "free_daily": true, "starter_class": "swordsman", "own_everything": true,
+		"ten_count": 10, "free_daily": true, "starter_class": "swordsman", "own_everything": false,
 		"home": { "slide_sec": 4.0, "move_sec": 0.45 },
 		"stage": { "motif_count": 34, "feature_sec": 3.6, "swap_sec": 0.34, "manual_sec": 7.0, "react_sec": 2.35, "swipe_px": 46, "ray_spin": 0.22, "rays": 12, "bob_px": 9, "bob_sec": 2.6},
 		"reveal": { "z": 120, "ready_auto_sec": 5.0, "dim_sec": 0.2, "_plan": "별을 묶은 사슬 셋 → 터짐 → 카드 → 공개 (game/app/pages/summon_plan.gd). strike_first_sec 첫 누름 뒤 첫 사슬, strike_gaps 누르지 않을 때의 간격, strike_min_sec 연달아 누를 수 있는 간격, hush_sec 전설의 암전, crack_sec 그 끝에 갈라지는 시간, gather_sec 높은 카드만 남아 떠는 시간, *_tease_sec 그림자, *_hold_sec 충격 때 멈칫", "strike_first_sec": 0.05, "strike_gaps": [1.0, 1.2], "strike_min_sec": 0.32, "burst_lag_sec": 0.46, "hush_sec": 1.75, "crack_sec": 0.36,
@@ -152,7 +152,7 @@
 		"steps": 3, "reset_sec": 1.4, "finisher_scale": 1.45, "finisher_push": 1.7 },
 	"shop": {
 		"_comment": "상점 (로비 [상점] 탭). test_purchase: 구매 단추가 결제 없이 바로 지급 (스토어 결제를 붙이기 전 테스트판). battle_speed: 2배속 혜택의 전투 시간 배율",
-		"test_purchase": true,
+		"test_purchase": false,
 		"apple": { "_comment": "App Store 상품 (server/src/stores.ts · game/net/store_door.gd): 제품 ID = prefix + shop.csv 의 id", "bundle": "kr.signpost.fivemin", "prefix": "kr.signpost.fivemin." },
 		"battle_speed": 2.0
 	},
@@ -176,7 +176,7 @@
 		"busy_hint_sec": 0.6,
 		"resync_sec": 60.0,
 		"late_start_sec": 5.0,
-		"store": "test",
+		"store": "store",
 		"local_delay_sec": 0.0,
 		"day_offset_hours": 9,
 		"session_days": 90,
@@ -362,6 +362,9 @@
 		"rows": 50,
 		"flag_endless_ratio": 2.0,
 		"flag_boss_ratio": 0.8,
+		"_report": "닉네임 신고 (App Store 지침 1.2): report_hide = 이만큼 서로 다른 사람이 신고한 이름은 모두에게 가린다 (이름을 바꾸거나 운영자가 거두면 풀린다), report_daily = 한 사람이 하루에 신고할 수 있는 수",
+		"report_hide": 3,
+		"report_daily": 20,
 		"rewards": {
 			"_comment": "주간 랭킹 보상 (docs/RANKING.md 6장, server/src/ranking_rewards.ts). 월요일 0시(서버 날짜) 뒤 첫 요청 · 운영자 POST /v1/admin/ranking/settle 이 지난주 판을 한 번 정산해 우편(kind ranking)으로. boards = 정산하는 판 종류 (endless · boss). 순위 = 랭킹 창 순서 그대로 (점수 → 동점 값 → 먼저 세운 쪽), 숨긴 계정 · endless_min_ring 고리에 못 닿은 무한 모드 기록은 빼고 센다 (그 사람 수 = 대상 인원). tiers = 좋은 구간부터: rank = 그 순위까지, percent = 대상 인원 × % 를 올림한 순위까지 (정수 %), 한 사람은 처음 맞는 구간 하나. 보상 = coins · gems · tickets(pool:장수) · items(pool:id). catch_up_weeks = 서버가 멈춰 있었으면 몇 주 전 판까지 밀린 정산을 하나",
 			"boards": ["endless", "boss"],

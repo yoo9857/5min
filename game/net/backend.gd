@@ -262,6 +262,11 @@ func ranking(board: String, period: String, done: Callable) -> void:
 	_run("ranking", [board, period], done)
 
 
+## 순위에서 본 이름을 신고한다 (ref = 그 줄의 표). 신고한 이름은 서버가 나에게 늘 가려서 보낸다
+func report_name(board: String, period: String, ref: String, done: Callable) -> void:
+	_run("report_name", [board, period, ref], done)
+
+
 ## 닉네임을 정한다 → { ok, error }
 func set_nickname(name_text: String, done: Callable) -> void:
 	_run("set_nickname", [name_text], done)

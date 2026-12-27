@@ -1,0 +1,162 @@
+{
+	"_comment": "App Store Connect 에 넣을 선택 · 글 (tools/appstore.py). 이름 · 설명은 docs/STORE_LISTING_*.md, 부제 · 키워드는 여기. 연령 답의 까닭은 docs/RATING.md, 개인정보 라벨은 API 로 못 넣어 docs/APPSTORE.md 5장을 보고 사람이 고른다",
+	"bundle": "kr.signpost.fivemin",
+	"version": "1.0.0",
+	"copyright": "2026 Signpost",
+	"release": "MANUAL",
+	"content_rights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+	"category": {
+		"primary": "GAMES",
+		"one": "GAMES_STRATEGY",
+		"two": "GAMES_ACTION"
+	},
+	"not_sold_in": [
+		"CHN",
+		"BRA",
+		"BEL",
+		"VNM"
+	],
+	"urls": {
+		"support": "https://5defense.com/support/",
+		"marketing": "https://5defense.com/",
+		"privacy": "https://5defense.com/privacy/",
+		"notify": "https://api.5defense.com/v1/shop/apple/notify"
+	},
+	"rating": {
+		"advertising": false,
+		"gambling": false,
+		"lootBox": true,
+		"messagingAndChat": false,
+		"parentalControls": false,
+		"ageAssurance": false,
+		"healthOrWellnessTopics": false,
+		"unrestrictedWebAccess": false,
+		"userGeneratedContent": true,
+		"socialMedia": false,
+		"sharedLocation": false,
+		"datingAndRelationships": false,
+		"alcoholTobaccoOrDrugUseOrReferences": "NONE",
+		"contests": "INFREQUENT_OR_MILD",
+		"gamblingSimulated": "NONE",
+		"gunsOrOtherWeapons": "INFREQUENT_OR_MILD",
+		"medicalOrTreatmentInformation": "NONE",
+		"profanityOrCrudeHumor": "NONE",
+		"sexualContentGraphicAndNudity": "NONE",
+		"sexualContentOrNudity": "NONE",
+		"horrorOrFearThemes": "NONE",
+		"matureOrSuggestiveThemes": "INFREQUENT_OR_MILD",
+		"violenceCartoonOrFantasy": "INFREQUENT_OR_MILD",
+		"violenceRealisticProlongedGraphicOrSadistic": "NONE",
+		"violenceRealistic": "NONE"
+	},
+	"review": {
+		"contactFirstName": "Hanbin",
+		"contactLastName": "Oh",
+		"contactEmail": "hello@signpost.kr",
+		"contactPhone": "+821082169857",
+		"demoAccountRequired": false,
+		"notes": "No account is needed: tap \"게스트로 시작\" (Play as guest) after ticking the two consent boxes, and everything is available.\n\n- Language: follows the device (Korean, English, Japanese, Simplified Chinese). It can be changed in Settings.\n- Sign in with Apple / Google is optional and only keeps progress across devices.\n- Delete account: Settings (gear) > Account & data > Delete account.\n- Restore purchases: Settings > Account & data > Restore purchases.\n- Odds of every random item: the odds button on the summon screen, and https://5defense.com/rates/\n- In-app purchases are verified on our server; sandbox purchases are granted.\n- User generated content is limited to an 8-letter nickname shown in rankings. It is filtered. Players report it by tapping a row in Ranking (trophy icon): the name is hidden for them at once, and for everyone after three reports. Contact: hello@signpost.kr"
+	},
+	"subtitle": {
+		"ko": "달리고 짓고 버티는 5분 디펜스",
+		"en-US": "5-minute roguelike towers",
+		"ja": "走って建てて耐える5分間",
+		"zh-Hans": "边跑边建的5分钟塔防",
+		"zh-Hant": "邊跑邊建的5分鐘塔防"
+	},
+	"keywords": {
+		"ko": "생존,액션,꼬마용사,뽑기,수집,보스,레이드,무한모드,랭킹,캐주얼,판타지,방어,전략,영웅,소환,강화,드래곤,귀여운,슬라임,골렘,무기,카드",
+		"en-US": "tower,survival,action,hero,boss,endless,cute,fantasy,casual,build,summon,collect,wave,raid,dragon",
+		"ja": "サバイバル,アクション,勇者,ガチャ,ボス,レイド,収集,短時間,ファンタジー,ランキング,無限,戦略,かわいい,ドラゴン,召喚,強化,防衛,カジュアル,スライム",
+		"zh-Hans": "生存,动作,勇者,抽卡,首领,收集,休闲,奇幻,无尽,排行,策略,召唤,巨龙,防守,可爱,史莱姆,强化,武器,卡牌,团战",
+		"zh-Hant": "生存,動作,勇者,抽卡,首領,收集,休閒,奇幻,無盡,排行,策略,召喚,巨龍,防守,可愛,史萊姆,強化,武器,卡牌,團戰"
+	},
+	"iap": {
+		"vip": {
+			"ko": "광고 없이, 전투 2배속까지 평생.",
+			"en-US": "No ads and 2x battle speed, forever.",
+			"ja": "広告なしと戦闘2倍速がずっと続きます。",
+			"zh-Hans": "永久免广告并开启2倍速战斗。"
+		},
+		"starter": {
+			"ko": "흑요석 대검과 보석, 골드를 한 번에.",
+			"en-US": "Obsidian Greatsword, gems and gold.",
+			"ja": "黒曜石の大剣とジェム、ゴールドのセット。",
+			"zh-Hans": "黑曜石大剑、宝石和金币一次到手。"
+		},
+		"all_in_one": {
+			"ko": "성기사, 여명의 검, 치명 룬과 보석.",
+			"en-US": "Paladin, Dawnbreaker, a rune and gems.",
+			"ja": "聖騎士と暁の剣、ルーン、ジェムのセット。",
+			"zh-Hans": "圣骑士、黎明之剑、符文和宝石。"
+		},
+		"hero_bundle": {
+			"ko": "용사 네 명을 바로 데려와요.",
+			"en-US": "Four heroes join you right away.",
+			"ja": "勇者4人がすぐに仲間になります。",
+			"zh-Hans": "四位勇者立即加入。"
+		},
+		"hero_tickets": {
+			"ko": "용사를 열 번 부를 수 있어요.",
+			"en-US": "Summon heroes ten times.",
+			"ja": "勇者を10回召喚できます。",
+			"zh-Hans": "可召唤勇者十次。"
+		},
+		"weapon_tickets": {
+			"ko": "무기를 열 번 벼릴 수 있어요.",
+			"en-US": "Forge weapons ten times.",
+			"ja": "武器を10回鍛造できます。",
+			"zh-Hans": "可锻造武器十次。"
+		},
+		"gold_chest": {
+			"ko": "강화에 쓰는 골드 200,000.",
+			"en-US": "200,000 gold for upgrades.",
+			"ja": "強化に使うゴールド200,000。",
+			"zh-Hans": "用于强化的200,000金币。"
+		},
+		"ruby_chest": {
+			"ko": "보석 1,500개와 골드 50,000.",
+			"en-US": "1,500 gems and 50,000 gold.",
+			"ja": "ジェム1,500個とゴールド50,000。",
+			"zh-Hans": "1,500颗宝石和50,000金币。"
+		},
+		"gems_60": {
+			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
+			"en-US": "Gems for summoning heroes and weapons.",
+			"ja": "勇者や武器の召喚に使うジェムです。",
+			"zh-Hans": "用于召唤勇者和武器的宝石。"
+		},
+		"gems_300": {
+			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
+			"en-US": "Gems for summoning heroes and weapons.",
+			"ja": "勇者や武器の召喚に使うジェムです。",
+			"zh-Hans": "用于召唤勇者和武器的宝石。"
+		},
+		"gems_650": {
+			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
+			"en-US": "Gems for summoning heroes and weapons.",
+			"ja": "勇者や武器の召喚に使うジェムです。",
+			"zh-Hans": "用于召唤勇者和武器的宝石。"
+		},
+		"gems_1400": {
+			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
+			"en-US": "Gems for summoning heroes and weapons.",
+			"ja": "勇者や武器の召喚に使うジェムです。",
+			"zh-Hans": "用于召唤勇者和武器的宝石。"
+		},
+		"gems_3000": {
+			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
+			"en-US": "Gems for summoning heroes and weapons.",
+			"ja": "勇者や武器の召喚に使うジェムです。",
+			"zh-Hans": "用于召唤勇者和武器的宝石。"
+		},
+		"gems_6500": {
+			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
+			"en-US": "Gems for summoning heroes and weapons.",
+			"ja": "勇者や武器の召喚に使うジェムです。",
+			"zh-Hans": "用于召唤勇者和武器的宝石。"
+		}
+	},
+	"_not_sold_in": "CHN 판호 · BRA 미성년이 접할 수 있는 게임의 유료 뽑기 금지 (법 15.211, 2026-03-17) 이고 Apple 도 18+ 로 올린다 · BEL 유료 뽑기 = 불법 도박 · VNM 게임 허가 번호가 있어야 한다. 까닭과 출처는 docs/APPSTORE.md 5장",
+	"_keywords": "100자. 이름 · 부제에 이미 있는 말은 넣지 않는다 (함께 검색된다). 게임에 없는 것 · 남의 게임 이름은 지침 2.3.7 위반"
+}

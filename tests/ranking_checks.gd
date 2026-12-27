@@ -23,10 +23,15 @@ class FakeHttp extends HttpBackend:
 class FakeBoard extends LocalBackend:
 	var reply := {}
 	var asked: Array = []
+	var report_error := ""
 
 	func ranking(board: String, period: String, done: Callable) -> void:
 		asked.append([board, period])
 		done.call(reply.duplicate(true))
+
+	func report_name(board: String, period: String, ref: String, done: Callable) -> void:
+		asked.append([board, period, ref])
+		done.call({ "error": report_error })
 
 
 func run(check: Callable, root: Node) -> void:
@@ -93,11 +98,41 @@ func _backend(check: Callable) -> void:
 			and int((first["me"] as Dictionary)["rank"]) == 57 and (first["around"] as Array).size() == 1,
 			"랭킹 http: 답 모양 { total, ends_in, top, me, around } · 모르는 용사는 빈칸 · 깨진 줄은 버림")
 	check.call(bool((got[1]["me"] as Dictionary).get("hidden", false)) and (got[1]["around"] as Array).is_empty(), "랭킹 http: 운영자가 뺀 내 기록은 hidden 으로")
+	http.replies = [{ "ok": true, "error": "", "top": [{ "rank": 1, "nickname": "가", "ref": "abc" }], "last_week": { "rank": 12, "mailed": true } }, { "ok": false, "error": "too_many_tries" }]
+	http.ranking("boss", "week", keep)
+	http.report_name("boss", "week", "abc", keep)
+	check.call(str(((got[2]["top"] as Array)[0] as Dictionary)["ref"]) == "abc" and int((got[2]["last_week"] as Dictionary)["rank"]) == 12,
+			"랭킹 http: 신고할 줄의 표(ref)와 지난주 순위(last_week)를 창까지 넘긴다")
+	check.call(http.paths[3] == "/v1/ranking/report" and http.sent[3] == { "board": "boss", "period": "week", "ref": "abc" } and str(got[3]["error"]) == "too_many_tries",
+			"닉네임 신고 http: 판 · 기간 · 표를 보내고 오류를 돌려준다")
+	http.sent = [{}, {}]
 	http.start_battle("", EndlessPlan.MODE, "mage")
 	http.start_battle("forest_1", "story", "mage")
 	check.call(str(http.sent[2].get("class_id", "")) == "mage" and not http.sent[3].has("class_id"),
 			"무한 모드 시작에만 출전 용사를 보낸다 (서버가 보유를 확인해 랭킹 줄 얼굴로)")
 	http.free()
+
+
+## 남의 줄을 누르면 묻고, 신고하면 다시 불러온다 (App Store 지침 1.2)
+func _report(check: Callable, sheet: RankingSheet, fake: FakeBoard, top: Array[Dictionary]) -> void:
+	var marked: Array[Dictionary] = [top[0].merged({ "ref": "r0" }), top[2].merged({ "ref": "", "me": true })]
+	fake.reply = { "error": "", "total": 2, "top": marked, "me": null, "around": [] }
+	sheet.show_mode("boss")
+	var keys := sheet._board.find_children("*", "Button", true, false)
+	check.call(keys.size() == 1 and sheet._hint.visible and sheet.report.text() == "", "닉네임 신고: 남의 줄만 누를 수 있고 (내 줄은 표가 없다) 목록 아래 안내가 보인다")
+	(keys[0] as Button).pressed.emit()
+	check.call(sheet.report.text() == T.t("ranking.report.ask", ["용사0"]), "닉네임 신고: 누르면 그 이름으로 묻는다 [%s]" % sheet.report.text())
+	fake.report_error = "too_many_tries"
+	sheet.report.yes.pressed.emit()
+	check.call(sheet.report.text() == T.t("ranking.report.many") and not sheet.report.yes.disabled, "닉네임 신고: 하루 상한이면 안내하고 단추가 풀린다")
+	fake.report_error = ""
+	fake.asked.clear()
+	sheet.report.yes.pressed.emit()
+	check.call(fake.asked == [["boss", sheet.current_period(), "r0"], ["boss", sheet.current_period()]] and sheet.report.text() == T.t("ranking.report.done"),
+			"닉네임 신고: 보낸 뒤 순위를 다시 불러오고 고맙다는 말이 남는다 %s" % [fake.asked])
+	sheet.show_mode("endless")
+	check.call(sheet.report.text() == "", "닉네임 신고: 다른 칸으로 가면 줄이 닫힌다")
+	sheet.show_mode("boss")
 
 
 func _sheet(check: Callable, root: Node) -> void:
@@ -150,6 +185,7 @@ func _sheet(check: Callable, root: Node) -> void:
 	check.call(fake.asked.back() == ["stars", "all"] and not (sheet._pills["week"] as Control).visible and sheet.note_text() == T.t("ranking.story_note") and sheet.rows().size() == 4,
 			"랭킹 창 이야기: 별 판(역대만) · 기간 알약 없음 · 내 기록 4줄")
 
+	_report(check, sheet, fake, top)
 	fake.reply = { "error": "", "total": 5, "top": top, "me": null, "around": [] }
 	sheet.show_mode("boss")
 	check.call(sheet.rank_text() == T.t("ranking.unranked"), "랭킹 창: 이 판에 내 기록이 없으면 '순위 밖'")

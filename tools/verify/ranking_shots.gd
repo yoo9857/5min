@@ -67,7 +67,7 @@ class FakeBoard extends LocalBackend:
 				tiebreak = 900 - place * 7
 			_:
 				score = maxf(1.0, 90.0 - place)
-		return { "rank": place, "nickname": nickname, "score": score, "tiebreak": tiebreak, "class_id": hero, "me": mine }
+		return { "rank": place, "nickname": nickname, "score": score, "tiebreak": tiebreak, "class_id": hero, "me": mine, "ref": "" if mine else "r%d" % place }
 
 
 var _dir := ""
@@ -149,7 +149,11 @@ func _run() -> void:
 		await _shot("boss_all")
 		_sheet._scroll.scroll_vertical = 100000
 		await _shot("boss_around")
+		_tap(_sheet._around.get_child(1))
+		await _shot("report")
+		_expect(_sheet.report.visible, "신고 줄: 남의 줄을 누르면 묻는다")
 		(_sheet._pills["week"] as Button).pressed.emit()
+		_expect(not _sheet.report.visible, "신고 줄: 다른 판으로 가면 닫힌다")
 		(_sheet._chips["endless"] as Button).pressed.emit()
 		await _shot("endless_week")
 		_sheet._scroll.scroll_vertical = 100000
