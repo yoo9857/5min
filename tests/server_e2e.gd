@@ -259,6 +259,11 @@ func _run() -> void:
 	get_tree().quit(_fails)
 
 
+## 세션 파일에 지금 적힌 것 (게임과 같은 길로 읽는다)
+func _held(path: String) -> Dictionary:
+	return SaveStore.new(path, 1, {}).load_data()
+
+
 ## 입장과 보고를 보낸 직후 앱을 껐다고 가정하고 응답 전 세션 파일로 재시작한다.
 func _raid(url: String) -> void:
 	if url == "":
@@ -270,8 +275,9 @@ func _raid(url: String) -> void:
 	var start := {}
 	Backend.start_raid("swordsman", func(r: Dictionary) -> void: start.merge(r))
 	var awaiting_start: Dictionary = JsonIO.read(RAID_SESSION)["data"]
+	var held_start: Dictionary = _held(RAID_SESSION).get("raid_start", {})
 	var second_start := await ask("start_raid", ["swordsman"])
-	check(second_start.get("error") == Backend.ERR_BUSY and not awaiting_start.get("raid_start", {}).is_empty(), "레이드: 승인 전 저장과 중복 입장 차단")
+	check(second_start.get("error") == Backend.ERR_BUSY and not held_start.is_empty(), "레이드: 승인 전 저장과 중복 입장 차단")
 	while start.is_empty():
 		await get_tree().process_frame
 	check(start.get("ok", false) and start.get("first_side") == "left" and start.get("rules_version") == int(GameDB.bal("boss.rules_version", 0)),
@@ -291,7 +297,7 @@ func _raid(url: String) -> void:
 	var receipt := {}
 	Backend.report_battle("", true, summary, func(r: Dictionary) -> void: receipt.merge(r))
 	var pending: Dictionary = JsonIO.read(RAID_SESSION)["data"]
-	check(Backend.raid_pending() and pending.get("raid_report", {}).has("request_id") and Profile.currency("coins") == 0,
+	check(Backend.raid_pending() and _held(RAID_SESSION).get("raid_report", {}).has("request_id") and Profile.currency("coins") == 0,
 			"레이드: 보고 전 본문 저장, 코인 선지급 없음")
 	while receipt.is_empty():
 		await get_tree().process_frame
