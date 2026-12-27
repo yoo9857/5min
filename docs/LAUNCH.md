@@ -91,8 +91,14 @@
 - (없음) 산 것 복원 — 스토어 결제(5-2)와 같이 만든다.
 - `gacha.own_everything` 이 켜져 있어 지금은 모든 용사 · 무기 · 부품을 가진 채 시작한다. 끄고 처음부터 **사람이** 해 봐야 한다 (첫 10판의 재미 · 난이도가 달라진다). 자동 조종(`stage_sweep.py --fresh --immortal`)으로는 가려지지 않았다: 1-1 만 이기고 1-3 부터 지는데, 모두 가진 상태에서도 1-3 · 1-5 를 똑같이 진다 (타워를 한두 개밖에 못 짓는다).
 
+### 5-1a. iOS 빌드 상태 (2026-12-27, 맥 · Xcode 27.3)
+- 출시용 설정(`--export-release "iOS"`)으로 내보내기 → Release 컴파일까지 됨 (서명 없이 확인. 스토어용 서명 · 업로드는 아직). ipa 약 330MB, 그중 게임 묶음 476MB(풀었을 때) 의 대부분이 ASTC 그림.
+- 개발자 계정은 유료 개인 팀 → App Store 판매자 이름이 개인 이름으로 보인다. 회사 이름으로 내려면 조직 계정이 있어야 한다 (**사용자 결정**, Apple 로그인 키 · 상품을 만들기 전에).
+- 홈 화면 이름은 언어마다 (`addons/five_sign_in/ios/names`), 엔진이 품은 마이크 · 카메라 · 사진 API 의 설명 글은 프리셋 「iOS」의 `privacy/*`. 아이콘은 투명 없음 · 모든 크기 확인.
+- `tools/ios_run.sh` 는 기기를 JSON 으로 찾는다 (Xcode 27.3 에서 표 모양이 바뀌어 못 찾았다).
+
 ### 5-1. Sign in with Apple — iOS 출시 필수 (Mac 필요)
-Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있어야 한다. 서버 쪽(토큰 확인 · Apple 알림)은 이미 있다. 남은 것: `native/ios` 플러그인(AuthenticationServices, nonce 의 sha256) · iOS Google 창(같은 플러그인에) · 계정 삭제 때 Apple 토큰 폐기 · `balance account.apple_audiences` = 번들 id `kr.signpost.fivemin`. docs/SERVER.md "2단계".
+Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있어야 한다. 서버 쪽(토큰 확인 · Apple 알림)은 이미 있다. 남은 것: `native/ios` 플러그인(AuthenticationServices, nonce 의 sha256) · iOS Google 창(같은 플러그인에, 사파리로 내보내지 않고 ASWebAuthenticationSession 으로 — 지침 4.0 거절 사례) · 계정 삭제 때 Apple 토큰 폐기 · `balance account.apple_audiences` = 번들 id `kr.signpost.fivemin`. docs/SERVER.md "2단계".
 
 ### 5-2. 실제 스토어 결제
 지금 `backend.store = test`. Google Play Billing · StoreKit 붙이기 → 서버 영수증 확인(`server/src/stores.ts`) → 실제 통화 · 금액 저장 → 환불 알림. 그 뒤 `shop.test_purchase = false`.

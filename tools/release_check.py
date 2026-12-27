@@ -76,6 +76,8 @@ CHECKS = [
     (("android",), True, lambda: upload_key(), "출시 서명 키가 없다: Play 에 올릴 AAB 는 디버그 키로 서명할 수 없다 → 업로드 키를 만들고 Godot 의 프리셋 「Android (Play 출시)」에 넣는다 (LAUNCH 5-5). 잃어버리면 앱을 업데이트하지 못하니 저장소 밖 두 곳에 보관"),
     (("ios",), True, lambda: bool(bal("account.apple_audiences")), "Apple 로그인이 없다 (Google 로그인을 넣은 앱은 필수) → LAUNCH 5-1"),
     (("ios",), True, lambda: Path(ROOT / "native/ios").exists(), "iOS 플러그인 폴더(native/ios)가 없다: 로그인 창 · 결제가 모두 여기 들어간다"),
+    (("ios",), True, lambda: in_code(r"ASWebAuthenticationSession|GIDSignIn", "native"), "Google 로그인이 사파리로 나갔다 온다 (심사에서 지침 4.0 으로 거절된 사례가 많다) → native/ios 에서 게임 안 창(ASWebAuthenticationSession)으로"),
+    (("ios",), False, lambda: False, "App Store Connect 에서 사람이 할 일: 유료 앱 계약 · 은행 · 세금, 앱 등록, 상품 등록(shop.csv 에서 pay = krw 인 것 모두), 개인정보 라벨, 연령 설문(docs/RATING.md), 중국 본토는 판호가 없으면 판매 지역에서 빼기"),
     (PHONE, False, lambda: in_code(r"PROVIDER_ADMOB|RewardedAd", "game"), "보상형 광고 SDK 가 없다 (출시 빌드에서는 단추가 숨는다) → docs/ADS.md 5장"),
     (("ios",), True, lambda: bool(bal("app.update_url")["iOS"]), "옛 버전을 막았을 때 [업데이트하러 가기]가 홈페이지로 간다 → 앱 번호를 받으면 balance app.update_url.iOS"),
     (ALL, True, lambda: len(versions()) == 1, "버전이 서로 다르다 (서버의 최소 버전 검사는 project.godot 의 것을 본다) → project.godot config/version 과 Android 프리셋 둘의 version/name 을 같게"),

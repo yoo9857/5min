@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="5분만 버텨! (FIVE MINUTES : LITTLE HEROES)"
+config/name.ios="Hold Out 5 Minutes!"
 config/version="0.1.0"
 config/version.tester="0.1.0 PC 1225.2"
 config/use_custom_user_dir.tester=true

@@ -17,7 +17,19 @@ if [ -z "$TEAM" ]; then
 fi
 [ -n "$TEAM" ] || { echo "팀 ID 를 못 찾았다 → Xcode > Settings > Accounts 에서 Apple ID 로그인, 또는 두 번째 인자로 팀 ID"; exit 1; }
 
-DEVICE=$(xcrun devicectl list devices 2>/dev/null | grep -v simulated | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1 || true)
+# 화면에 찍는 표는 Xcode 마다 모양이 달라진다 (27.3 은 번호가 UDID 로 바뀌어 못 찾았다) → JSON 으로 읽는다
+FOUND=$(mktemp)
+xcrun devicectl list devices --json-output "$FOUND" >/dev/null 2>&1 || true
+DEVICE=$(python3 -c '
+import json, sys
+try:
+    rows = json.load(open(sys.argv[1]))["result"]["devices"]
+except (OSError, ValueError, KeyError):
+    rows = []
+phones = [r["hardwareProperties"] for r in rows if r.get("connectionProperties", {}).get("pairingState") == "paired"]
+print(next((p["udid"] for p in phones if p.get("reality") == "physical" and p.get("platform") == "iOS"), ""))
+' "$FOUND")
+rm -f "$FOUND"
 [ -n "$DEVICE" ] || { echo "연결된 아이폰이 없다 → 케이블 연결 · 잠금 해제 · '신뢰' · 개발자 모드"; exit 1; }
 echo "팀 $TEAM · 기기 $DEVICE · 앱 $BUNDLE"
 
