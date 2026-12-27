@@ -96,6 +96,14 @@ func test_away() -> void:
 	var quiet := _mute(&"Master")
 	SoundMix.leave(false)
 	check(quiet and not _mute(&"Master"), "소리: 켜 두면 떠난 동안 조용하고 돌아오면 다시 들린다")
+	var read := Profile.data
+	Profile.data = {}
+	SoundMix.leave(true)
+	Profile.data = read
+	var early := _mute(&"Master")
+	SoundMix.apply()
+	check(not early and _mute(&"Master"), "소리: 프로필을 읽기 전에 창을 떠나면 기억했다가 읽은 뒤에 조용해진다")
+	SoundMix.leave(false)
 	var was := DevReload.enabled
 	DevReload.enabled = true
 	var stops := ScreenMode.stops_away()

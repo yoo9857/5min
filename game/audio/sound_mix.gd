@@ -11,7 +11,7 @@ const LEVELS := { "volume": &"Master", "music_volume": MUSIC, "effects_volume": 
 const SILENT_DB := -80.0
 
 static var _soft_db := 0.0
-static var _away := false
+static var _gone := false
 
 
 static func apply() -> void:
@@ -25,16 +25,18 @@ static func soften(db: float) -> void:
 	_set_level("music_volume")
 
 
-## 창을 떠났다 · 돌아왔다: 설정 「다른 창을 볼 때 소리 끄기」가 켜져 있으면 조용해진다
+## 창을 떠났다 · 돌아왔다: 설정 「다른 창을 볼 때 소리 끄기」가 켜져 있으면 조용해진다.
+## 켜는 동안에는 프로필을 읽기 전에도 불린다 (맥은 창을 만들며 떠남 · 돌아옴을 알린다) → 기억만 하고, 프로필이 열리며 apply 할 때 따른다
 static func leave(gone: bool) -> void:
-	_away = gone and bool(Profile.setting("mute_away"))
-	_set_level("volume")
+	_gone = gone
+	if not Profile.data.is_empty():
+		_set_level("volume")
 
 
 static func _set_level(key: String) -> void:
 	var bus := AudioServer.get_bus_index(LEVELS[key])
 	var level := clampf(float(Profile.setting(key)), 0.0, 1.0) if bool(Profile.setting(key + "_on")) else 0.0
-	if key == "volume" and _away:
+	if key == "volume" and _gone and bool(Profile.setting("mute_away")):
 		level = 0.0
 	AudioServer.set_bus_volume_db(bus, linear_to_db(level) - (_soft_db if key == "music_volume" else 0.0) if level > 0.0 else SILENT_DB)
 	AudioServer.set_bus_mute(bus, level <= 0.0)
