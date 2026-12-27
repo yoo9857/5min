@@ -280,6 +280,26 @@ func test_legal() -> void:
 		labels.append((node as Button).text)
 	check(labels.has(T.t("legal.terms")) and labels.has(T.t("legal.privacy")) and labels.has(T.t("legal.refund")) and labels.has(T.t("legal.support")),
 			"약관: 설정 창에 이용약관 · 개인정보 · 환불 · 고객 지원 링크")
+	var notice := LicenseSheet.notice()
+	check(labels.has(T.t("legal.licenses")) and notice.contains("Permission is hereby granted") and notice.contains("SIL OPEN FONT LICENSE") and notice.contains("FreeType"),
+			"약관: 설정 창의 오픈소스 라이선스에 엔진(MIT) · 글꼴(OFL) · 부품의 전문이 있다")
+	var sheet := LicenseSheet.open(lobby._settings)
+	for _wait: int in 300:
+		if sheet.words.is_finished() and sheet.words.get_v_scroll_bar().max_value > 2000.0:
+			break
+		OS.delay_msec(10)
+		await get_tree().process_frame
+	var push := InputEventMouseMotion.new()
+	push.button_mask = MOUSE_BUTTON_MASK_LEFT
+	push.relative = Vector2(0, -300)
+	sheet.words.gui_input.emit(push)
+	check(sheet.words.get_v_scroll_bar().value >= 299.0, "약관: 라이선스 글을 손가락으로 밀어 넘긴다 (%.0f)" % sheet.words.get_v_scroll_bar().value)
+	sheet.hide()
+	await get_tree().process_frame
+	check(not is_instance_valid(sheet), "약관: 라이선스 창은 닫으면 사라진다")
+	for font: String in DirAccess.get_files_at("res://art/fonts"):
+		if font.ends_with(".ttf"):
+			check(LicenseSheet.FONTS.keys().any(func(id: String) -> bool: return font.begins_with(id.replace(" ", ""))), "약관: 글꼴 %s 의 저작권 표시가 라이선스 창에 있다" % font)
 	lobby.select_tab("gacha", false)
 	var shop: ShopPage = lobby._shop_page
 	Profile.data["shop"] = { "bought": {}, "perks": [] }

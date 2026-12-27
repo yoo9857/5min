@@ -1253,6 +1253,7 @@ legal.terms,이용약관,Terms of Service,利用規約,服务条款,설정 창 �
 legal.privacy,개인정보 처리방침,Privacy Policy,プライバシーポリシー,隐私政策,링크 단추
 legal.refund,환불 정책,Refund Policy,返金ポリシー,退款政策,링크 단추
 legal.support,고객 지원,Support,サポート,客服支持,링크 단추
+legal.licenses,오픈소스 라이선스,Open-source licenses,オープンソースライセンス,开源许可,설정 창 링크 단추 · 창 제목 (엔진 · 글꼴의 사용 허락 글)
 legal.business,%s · 사업자등록번호 %s,%s · Business reg. %s,%s・事業者登録番号 %s,%s · 营业执照号 %s,설정 창 맨 아래 사업자 표시 첫 줄. %s = 상호 · 사업자등록번호 (balance legal)
 legal.mail_order,통신판매업 신고 %s,Mail-order reg. %s,通信販売業 %s,通信销售业 %s,사업자 표시 둘째 줄. %s = 통신판매업 신고번호
 legal.consent_title,시작하기 전에,Before you start,はじめる前に,开始之前,처음 동의 창 제목

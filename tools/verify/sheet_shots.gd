@@ -127,6 +127,12 @@ func _account_shots(code: String) -> void:
 	await _shot(code, "lobby")
 	lobby.open_community()
 	await _shot(code, "community")
+	lobby._community.hide()
+	lobby._settings.show()
+	var licenses := LicenseSheet.open(lobby._settings)
+	await _shot(code, "licenses")
+	licenses.hide()
+	lobby._settings.hide()
 	lobby._community.queue_free()
 	lobby._community = null
 	# 디스코드를 열기 전
