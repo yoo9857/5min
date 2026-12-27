@@ -100,7 +100,7 @@ uv run --with pillow python tools/store/appstore_shots.py ko                    
 
 ## 5. 설문 답
 
-- **개인정보**: 추적 안 함. 사용자에게 연결되는 것 = 사용자 ID · 게임 콘텐츠 · 구매 기록(앱 기능), 제품 상호작용(분석: 접속한 날짜). 앱 안의 `PrivacyInfo.xcprivacy` 와 같은 답이다 (프리셋 「iOS」 `privacy/collected_data/*`). 처리방침이 바뀌면 셋을 함께 고친다.
+- **개인정보**: 추적 안 함. 사용자에게 연결되는 것 = 사용자 ID · 게임 콘텐츠 · 구매 기록(앱 기능), 제품 상호작용(분석: 접속한 날짜), 기타 데이터(앱 기능 · 분석: 국가 코드, 90일 두는 접속 IP). 2026-12-27 에 App Store Connect 에 게시했다. 앱 안의 `PrivacyInfo.xcprivacy` 와 같은 답이다 (프리셋 「iOS」 `privacy/collected_data/*`). 처리방침이 바뀌면 셋을 함께 고친다.
 - **암호화**: 면제되는 것만 쓴다 (HTTPS). 앱에 이미 적혀 있어 묻지 않는다.
 - **연령**: [RATING.md](RATING.md) 2장. 벨라 카드를 바꾸기 전이라 「성숙하거나 선정적인 주제」 = 가끔 (등록 결과: 9+ · 한국 전체이용가). 카드를 바꾸면 `app.json` 의 `matureOrSuggestiveThemes` 를 `NONE` 으로.
 - **판매 지역**: 171곳. 뺀 곳과 까닭 (2026-12-27 확인, `app.json` 의 `not_sold_in`):
