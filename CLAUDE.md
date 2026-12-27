@@ -87,6 +87,7 @@ bash tools/ios_run.sh <godot> [--debug] [--spikes] [--pay] | --store | --beta  #
 | 성능 예산 · 측정 · 커질 때 무엇을 (몬스터 · 필살기 · 이펙트 · 텍스처) | docs/PERFORMANCE.md |
 | 갤럭시 S20+ 렉 · 프레임 최적화 기록 (2026-12-16~17: 원인 · 한 일 · 버그 · 남은 일) | docs/S20_OPTIMIZATION_2026-12.md |
 | **출시 준비 현황** (로그인 · 결제 · 쿠폰 · 영상 · 대시보드 · 남은 일 · 비밀 값 위치) | docs/LAUNCH.md |
+| **지금 상태 · 이어서 할 일 · 디자이너팀 지침** (2026-12-27, 출시 2027-01-15) | docs/HANDOFF_2026-12-27.md |
 | **아이폰 출시** (App Store Connect 에 넣을 글 · 상품 · 설문 답, 사람이 할 일, 올릴 파일 만들기) | docs/APPSTORE.md |
 | 다음에 이어 할 일 (작업지시서: 결정 · 성능 · CI · 기기 측정) | docs/WORK_ORDER.md |
 | 가로 모드 · 스팀 · 능력치 합산 규칙 · 패시브 공명 (2026-12-21~22: 한 일 · 남은 일 · 커밋 범위) | docs/LANDSCAPE_AND_STATS_2026-12.md |
