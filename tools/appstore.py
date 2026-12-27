@@ -19,7 +19,7 @@ SHOT_KIND, SHOT_SIZES = "APP_IPHONE_67", {(1320, 2868), (1290, 2796), (1260, 273
 LISTING = {"ko": None, "en-US": "en-US", "ja": "ja-JP", "zh-Hans": "zh-CN", "zh-Hant": "zh-TW"}
 TEXT_COLUMN = {"ko": 1, "en-US": 2, "ja": 3, "zh-Hans": 4}
 PARTS = ("info", "rating", "price", "iap", "shots", "review")
-LIMITS = {"name": 30, "subtitle": 30, "keywords": 100, "description": 4000}
+LIMITS = {"name": 30, "subtitle": 30, "keywords": 100, "description": 4000, "promo": 170}
 
 
 def plain(text):
@@ -39,7 +39,7 @@ def listing(locale):
         text = re.search(rf"(?ms)^## {LISTING[locale]}\n(.*?)(?=^## |\Z)", whole)[1]
         name, body = r"### 앱 이름\n+([^\n]+)", r"### 자세한 설명\n+(.*?)(?=\n### |\Z)"
     return {"name": re.search(name, text)[1].strip(), "description": plain(re.search(body, text, re.S)[1].strip()),
-            "subtitle": APP["subtitle"][locale], "keywords": APP["keywords"][locale]}
+            "subtitle": APP["subtitle"][locale], "keywords": APP["keywords"][locale], "promo": APP["promo"][locale]}
 
 
 def products():
@@ -53,6 +53,8 @@ def products():
         for locale, column in TEXT_COLUMN.items():
             own = texts.get(f"shop.{row['id']}.name")
             names[locale] = own[column] if own else texts["shop.gems"][column].replace("%s", f"{int(row['gems']) + int(row['bonus']):,}")
+        hant = APP["iap_hant"]
+        names["zh-Hant"] = hant[row["id"]] if row["id"] in hant else hant["gems"].replace("%s", f"{int(row['gems']) + int(row['bonus']):,}")
         yield {"id": prefix + row["id"], "kind": "NON_CONSUMABLE" if row["once"] == "true" else "CONSUMABLE", "won": int(row["price"]), "names": names, "words": APP["iap"].get(row["id"], {})}
 
 
@@ -199,7 +201,7 @@ def put_info(c, app):
     texts = by_locale(c.every(f"/v1/appStoreVersions/{version}/appStoreVersionLocalizations")) if version else {}
     for locale in LISTING:
         text = listing(locale)
-        c.fill(f"{locale} 설명 · 키워드", "appStoreVersionLocalizations", texts.get(locale), {**({} if locale in texts else {"locale": locale}), "description": text["description"], "keywords": text["keywords"], "supportUrl": APP["urls"]["support"], "marketingUrl": APP["urls"]["marketing"]},
+        c.fill(f"{locale} 설명 · 키워드", "appStoreVersionLocalizations", texts.get(locale), {**({} if locale in texts else {"locale": locale}), "description": text["description"], "keywords": text["keywords"], "promotionalText": text["promo"], "supportUrl": APP["urls"]["support"], "marketingUrl": APP["urls"]["marketing"]},
                {"appStoreVersion": ("appStoreVersions", version)})
 
 

@@ -76,87 +76,121 @@
 			"ko": "광고 없이, 전투 2배속까지 평생.",
 			"en-US": "No ads and 2x battle speed, forever.",
 			"ja": "広告なしと戦闘2倍速がずっと続きます。",
-			"zh-Hans": "永久免广告并开启2倍速战斗。"
+			"zh-Hans": "永久免广告并开启2倍速战斗。",
+			"zh-Hant": "永久免廣告並開啟2倍速戰鬥。"
 		},
 		"starter": {
 			"ko": "흑요석 대검과 보석, 골드를 한 번에.",
 			"en-US": "Obsidian Greatsword, gems and gold.",
 			"ja": "黒曜石の大剣とジェム、ゴールドのセット。",
-			"zh-Hans": "黑曜石大剑、宝石和金币一次到手。"
+			"zh-Hans": "黑曜石大剑、宝石和金币一次到手。",
+			"zh-Hant": "黑曜石大劍、寶石和金幣一次到手。"
 		},
 		"all_in_one": {
 			"ko": "성기사, 여명의 검, 치명 룬과 보석.",
 			"en-US": "Paladin, Dawnbreaker, a rune and gems.",
 			"ja": "聖騎士と暁の剣、ルーン、ジェムのセット。",
-			"zh-Hans": "圣骑士、黎明之剑、符文和宝石。"
+			"zh-Hans": "圣骑士、黎明之剑、符文和宝石。",
+			"zh-Hant": "聖騎士、黎明之劍、符文和寶石。"
 		},
 		"hero_bundle": {
 			"ko": "용사 네 명을 바로 데려와요.",
 			"en-US": "Four heroes join you right away.",
 			"ja": "勇者4人がすぐに仲間になります。",
-			"zh-Hans": "四位勇者立即加入。"
+			"zh-Hans": "四位勇者立即加入。",
+			"zh-Hant": "四位勇者立即加入。"
 		},
 		"hero_tickets": {
 			"ko": "용사를 열 번 부를 수 있어요.",
 			"en-US": "Summon heroes ten times.",
 			"ja": "勇者を10回召喚できます。",
-			"zh-Hans": "可召唤勇者十次。"
+			"zh-Hans": "可召唤勇者十次。",
+			"zh-Hant": "可召喚勇者十次。"
 		},
 		"weapon_tickets": {
 			"ko": "무기를 열 번 벼릴 수 있어요.",
 			"en-US": "Forge weapons ten times.",
 			"ja": "武器を10回鍛造できます。",
-			"zh-Hans": "可锻造武器十次。"
+			"zh-Hans": "可锻造武器十次。",
+			"zh-Hant": "可鍛造武器十次。"
 		},
 		"gold_chest": {
 			"ko": "강화에 쓰는 골드 200,000.",
 			"en-US": "200,000 gold for upgrades.",
 			"ja": "強化に使うゴールド200,000。",
-			"zh-Hans": "用于强化的200,000金币。"
+			"zh-Hans": "用于强化的200,000金币。",
+			"zh-Hant": "用於強化的200,000金幣。"
 		},
 		"ruby_chest": {
 			"ko": "보석 1,500개와 골드 50,000.",
 			"en-US": "1,500 gems and 50,000 gold.",
 			"ja": "ジェム1,500個とゴールド50,000。",
-			"zh-Hans": "1,500颗宝石和50,000金币。"
+			"zh-Hans": "1,500颗宝石和50,000金币。",
+			"zh-Hant": "1,500顆寶石和50,000金幣。"
 		},
 		"gems_60": {
 			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
 			"en-US": "Gems for summoning heroes and weapons.",
 			"ja": "勇者や武器の召喚に使うジェムです。",
-			"zh-Hans": "用于召唤勇者和武器的宝石。"
+			"zh-Hans": "用于召唤勇者和武器的宝石。",
+			"zh-Hant": "用於召喚勇者和武器的寶石。"
 		},
 		"gems_300": {
 			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
 			"en-US": "Gems for summoning heroes and weapons.",
 			"ja": "勇者や武器の召喚に使うジェムです。",
-			"zh-Hans": "用于召唤勇者和武器的宝石。"
+			"zh-Hans": "用于召唤勇者和武器的宝石。",
+			"zh-Hant": "用於召喚勇者和武器的寶石。"
 		},
 		"gems_650": {
 			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
 			"en-US": "Gems for summoning heroes and weapons.",
 			"ja": "勇者や武器の召喚に使うジェムです。",
-			"zh-Hans": "用于召唤勇者和武器的宝石。"
+			"zh-Hans": "用于召唤勇者和武器的宝石。",
+			"zh-Hant": "用於召喚勇者和武器的寶石。"
 		},
 		"gems_1400": {
 			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
 			"en-US": "Gems for summoning heroes and weapons.",
 			"ja": "勇者や武器の召喚に使うジェムです。",
-			"zh-Hans": "用于召唤勇者和武器的宝石。"
+			"zh-Hans": "用于召唤勇者和武器的宝石。",
+			"zh-Hant": "用於召喚勇者和武器的寶石。"
 		},
 		"gems_3000": {
 			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
 			"en-US": "Gems for summoning heroes and weapons.",
 			"ja": "勇者や武器の召喚に使うジェムです。",
-			"zh-Hans": "用于召唤勇者和武器的宝石。"
+			"zh-Hans": "用于召唤勇者和武器的宝石。",
+			"zh-Hant": "用於召喚勇者和武器的寶石。"
 		},
 		"gems_6500": {
 			"ko": "용사와 무기를 부르는 데 쓰는 보석이에요.",
 			"en-US": "Gems for summoning heroes and weapons.",
 			"ja": "勇者や武器の召喚に使うジェムです。",
-			"zh-Hans": "用于召唤勇者和武器的宝石。"
+			"zh-Hans": "用于召唤勇者和武器的宝石。",
+			"zh-Hant": "用於召喚勇者和武器的寶石。"
 		}
 	},
 	"_not_sold_in": "CHN 판호 · BRA 미성년이 접할 수 있는 게임의 유료 뽑기 금지 (법 15.211, 2026-03-17) 이고 Apple 도 18+ 로 올린다 · BEL 유료 뽑기 = 불법 도박 · VNM 게임 허가 번호가 있어야 한다. 까닭과 출처는 docs/APPSTORE.md 5장",
-	"_keywords": "100자. 이름 · 부제에 이미 있는 말은 넣지 않는다 (함께 검색된다). 게임에 없는 것 · 남의 게임 이름은 지침 2.3.7 위반"
+	"_keywords": "100자. 이름 · 부제에 이미 있는 말은 넣지 않는다 (함께 검색된다). 게임에 없는 것 · 남의 게임 이름은 지침 2.3.7 위반",
+	"_promo": "설명 위에 보이는 홍보 문구 (170자). 심사 없이 언제든 바꿀 수 있다: 이벤트를 알릴 때 여기만 고친다",
+	"promo": {
+		"ko": "사방에서 몰려오는 마물 떼! 직접 뛰고, 타워를 세우고, 카드를 골라 딱 5분만 버텨 보세요. 끝나지 않는 밤 무한 모드와 하늘을 덮은 잿불룡 레이드도 기다려요.",
+		"en-US": "Monsters pour in from every side! Run, build towers and pick your cards to hold out for just 5 minutes. Then face the endless night and the ember dragon raid.",
+		"ja": "四方から押し寄せる魔物の群れ！走って、タワーを建てて、カードを選んで、たった5分だけ耐えよう。終わらない夜のエンドレスと、空を覆う竜のレイドも待っている。",
+		"zh-Hans": "怪物从四面八方涌来！亲自奔跑、建造防御塔、挑选卡牌，只要坚持5分钟。永不结束的长夜无尽模式与遮天巨龙团战也在等着你。",
+		"zh-Hant": "怪物從四面八方湧來！親自奔跑、建造防禦塔、挑選卡牌，只要堅持5分鐘。永不結束的長夜無盡模式與遮天巨龍團戰也在等著你。"
+	},
+	"_iap_hant": "상품 이름의 번체 (게임 글자 표에는 간체뿐이라 여기 적는다). gems = %s 에 개수",
+	"iap_hant": {
+		"vip": "終身VIP",
+		"starter": "新手禮包",
+		"all_in_one": "全能禮包",
+		"hero_bundle": "勇者合集",
+		"hero_tickets": "勇者召喚券 10張",
+		"weapon_tickets": "武器鍛造券 10張",
+		"gold_chest": "金幣寶箱",
+		"ruby_chest": "紅寶石寶箱",
+		"gems": "寶石 %s"
+	}
 }
