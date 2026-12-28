@@ -1,6 +1,6 @@
 {
 	"_comment": "밸런스 목표 (docs/BALANCE.md). stages: hp_k = 5분 안에 닿는 부하의 체력 합(천, 보스 빼고), gold = 그 부하의 골드, stone = 보통 선수가 남길 수호석 % 범위, level = 보통 선수의 용사 · 무기 강화, win = 이겨야 하는 판의 비율(없으면 전부). rules: 표만 보고 가릴 수 있는 규칙의 숫자. players: 기준 선수 (towers: wise = 설치 칸의 상성 화살표를 보고 고른다, hero = 보지 않는다. level 이 없으면 스테이지의 것). endless: 무한 모드에서 선수마다의 강화 · 끝나야 하는 고리의 범위 (skill: smart = 지은 타워에 이로운 카드를 고르고 특별 타워 셋을 골라 짓고 틈에 미리 간다, parts = 특별 타워 1 · 2 · 3 의 조합)",
-	"rules": {"hp_tolerance": 0.12, "gold_tolerance": 0.12, "first_gold": 10, "arrive_by": 288, "first_boss": 7, "spike": 2.6, "spike_floor": 4000, "spike_from_window": 3, "hunt_max": [0, 60, 230, 330], "differ": 0.18, "face_lead": 1.15, "skipped": 0.01},
+	"rules": {"hp_tolerance": 0.12, "gold_tolerance": 0.12, "first_gold": 10, "arrive_by": 288, "first_boss": 7, "boss_climb_from": 3, "spike": 2.6, "spike_floor": 4000, "spike_from_window": 3, "hunt_max": [0, 60, 230, 330], "differ": 0.18, "face_lead": 1.15, "skipped": 0.01},
 	"players": {
 		"typical": {"hero": "mage", "weapon": "skull_staff", "towers": "wise"},
 		"beginner": {"hero": "swordsman", "weapon": "", "towers": "hero", "level": 0},
@@ -33,16 +33,16 @@
 		"pass_7": {"hp_k": 100, "gold": 1343, "stone": [28, 55], "level": 5},
 		"pass_8": {"hp_k": 102, "gold": 1353, "stone": [25, 52], "level": 5},
 		"pass_9": {"hp_k": 106, "gold": 1358, "stone": [20, 48], "level": 5},
-		"pass_10": {"hp_k": 106, "gold": 1380, "stone": [8, 34], "level": 5, "win": 0.66},
-		"isle_1": { "hp_k": 62, "gold": 1090, "stone": [35, 62], "level": 5 },
-		"isle_2": { "hp_k": 99, "gold": 930, "stone": [34, 62], "level": 5 },
-		"isle_3": { "hp_k": 56, "gold": 930, "stone": [34, 62], "level": 5 },
-		"isle_4": { "hp_k": 74, "gold": 1150, "stone": [30, 58], "level": 5 },
-		"isle_5": { "hp_k": 74, "gold": 1280, "stone": [30, 58], "level": 5 },
-		"isle_6": { "hp_k": 90, "gold": 850, "stone": [28, 56], "level": 5 },
-		"isle_7": { "hp_k": 55, "gold": 960, "stone": [26, 54], "level": 5 },
-		"isle_8": { "hp_k": 48, "gold": 920, "stone": [22, 50], "level": 5 },
-		"isle_9": { "hp_k": 76, "gold": 1210, "stone": [18, 46], "level": 5 },
-		"isle_10": { "hp_k": 48, "gold": 1050, "stone": [8, 34], "level": 5, "win": 0.66 }
+		"pass_10": {"hp_k": 91, "gold": 1380, "stone": [8, 34], "level": 5, "win": 0.66},
+		"isle_1": { "hp_k": 93, "gold": 1090, "stone": [35, 62], "level": 5 },
+		"isle_2": { "hp_k": 106, "gold": 1190, "stone": [34, 62], "level": 5 },
+		"isle_3": { "hp_k": 102, "gold": 1150, "stone": [34, 62], "level": 5 },
+		"isle_4": { "hp_k": 99, "gold": 1130, "stone": [30, 58], "level": 5 },
+		"isle_5": { "hp_k": 93, "gold": 1260, "stone": [30, 58], "level": 5 },
+		"isle_6": { "hp_k": 115, "gold": 1160, "stone": [28, 56], "level": 5 },
+		"isle_7": { "hp_k": 97, "gold": 1240, "stone": [26, 54], "level": 5 },
+		"isle_8": { "hp_k": 93, "gold": 1150, "stone": [22, 50], "level": 5 },
+		"isle_9": { "hp_k": 106, "gold": 1210, "stone": [18, 46], "level": 5 },
+		"isle_10": { "hp_k": 105, "gold": 1180, "stone": [8, 34], "level": 5, "win": 0.66 }
 	}
 }

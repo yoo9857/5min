@@ -88,9 +88,51 @@ func problems(sheets: Array) -> PackedStringArray:
 				out.append("추격 %s: %d초 구간 추격자 화력 %.0f > %.0f" % [s.code, k * WINDOW, s.hunt_by[k], float(rule.hunt_max[k]) * float(goal.get("hunt", 1.0))])
 		if i > 0 and differ(s, sheets[i - 1]) < float(rule.differ):
 			out.append("개성 %s: 앞 스테이지와 구성이 %d%% 만 다르다 (%d%% 이상)" % [s.code, roundi(differ(s, sheets[i - 1]) * 100), roundi(rule.differ * 100)])
+		out.append_array(_climb(s, sheets))
 		if _lead(s, sheets) < float(rule.face_lead):
 			out.append("주인공 %s: %s 의 몫이 장 평균의 %.2f배 (%.1f배 이상)" % [s.code, s.face, _lead(s, sheets), rule.face_lead])
 	return out
+
+
+## 앞 장의 같은 번호 판보다 약해진 곳: 가장 센 정예 한 마리는 모든 장이, 보스는 rules.boss_climb_from 번째 장부터 앞 장보다 단단하다.
+## 마지막 결전의 보스(8 ~ 10)는 그 장 안에서도 뒤로 갈수록 단단하다. (3장의 정예가 2장의 셋째 몫, 3-10 의 보스가 2-10 의 절반이던 것을 총량 규칙은 못 잡았다)
+func _climb(s: Dictionary, sheets: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	var info: Dictionary = GameDB.stages[s.stage]
+	var chapters := GameDB.chapter_ids()
+	var at := chapters.find(str(info.chapter))
+	var late := at + 1 >= int(targets.rules.boss_climb_from)
+	for other: Dictionary in sheets:
+		var past: Dictionary = GameDB.stages[other.stage]
+		var back := at - chapters.find(str(past.chapter))
+		if back == 1 and int(past.order) == int(info.order):
+			for flag: String in ["is_elite", "is_boss"] if late else ["is_elite"]:
+				if toughest(s, flag) <= toughest(other, flag) and toughest(other, flag) > 0.0:
+					out.append("오름 %s: 가장 센 %s 의 체력 %.1fk 가 %s 의 %.1fk 보다 낮다" % [s.code, "정예" if flag == "is_elite" else "보스", toughest(s, flag) / 1000.0, other.code, toughest(other, flag) / 1000.0])
+			if late:
+				for part: Array in [["평균", 0], ["3:30 뒤", 7]]:
+					var mine := _pace(s, part[1])
+					var theirs := _pace(other, part[1])
+					if mine <= theirs:
+						out.append("오름 %s: %s에 필요한 초당 피해 %.0f 이 %s 의 %.0f 보다 낮다" % [s.code, part[0], mine, other.code, theirs])
+		elif back == 0 and late and int(past.order) == int(info.order) - 1 and int(past.order) > int(targets.rules.first_boss) and toughest(s, "is_boss") <= toughest(other, "is_boss"):
+			out.append("오름 %s: 보스의 체력 %.1fk 가 앞 판의 %.1fk 보다 낮다" % [s.code, toughest(s, "is_boss") / 1000.0, toughest(other, "is_boss") / 1000.0])
+	return out
+
+
+## 그 칸(30초)부터 끝까지 수호석에 닿는 체력을 초당으로 (DPS 장부의 「필요 DPS」 와 같은 셈)
+static func _pace(s: Dictionary, from: int) -> float:
+	var part: Array = (s.land_by as Array).slice(from)
+	return part.reduce(func(sum: float, hp: float) -> float: return sum + hp, 0.0) / (part.size() * WINDOW)
+
+
+## 그 판에서 가장 단단한 정예(is_elite) · 보스(is_boss) 한 마리의 체력. 없으면 0
+static func toughest(s: Dictionary, flag: String) -> float:
+	var top := 0.0
+	for row: Dictionary in s.rows:
+		if GameDB.monsters[row.monster].get(flag, false):
+			top = maxf(top, float(row.hp) / maxi(1, int(row.n)))
+	return top
 
 
 ## 두 판의 구성이 다른 정도 0 ~ 1 (종마다 체력 몫의 차이 합 ÷ 2). 2장은 역할이 같아도 종이 다르면 다른 마물이다
