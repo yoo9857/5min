@@ -13,6 +13,24 @@ const FROZEN := 0.52
 const FROZEN_FATE := &"freeze"
 
 
+## 틈으로 빨려 드는 문지기: 조각이 모두 모여 터지기(NightRift.SLAM_SEC) 바로 앞에 끝난다
+const DRAWN_SEC := 0.72
+## 그 가운데 하얗게 달아올라 튕겨 오르는 몫
+const DRAWN_HANG := 0.30
+
+
+## 틈으로 빨려 드는 모습 (death 와 같은 꼴). rest = 발에서 그림 한가운데까지의 높이, goal = 발에서 틈의 한가운데까지 (월드), hue = 틈의 빛
+static func drawn(t: float, rest: float, goal: Vector2, hue: Color) -> Array:
+	var hang := sin(PI * 0.5 * minf(1.0, t / DRAWN_HANG))
+	var pull := pow(clampf((t - DRAWN_HANG) / (1.0 - DRAWN_HANG), 0.0, 1.0), 2.4)
+	var size := Vector2(1.0 + 0.10 * hang, 1.0 - 0.07 * hang).lerp(Vector2(0.05, 0.10), pull)
+	size.y += 0.34 * sin(PI * pull)
+	var arc := Vector2(goal.y - rest, -goal.x).normalized() * 0.9 * sin(PI * pull)
+	var middle := Vector2(0.0, rest + 0.22 * hang).lerp(goal, pull) + arc
+	var tint := Color(1.9, 1.85, 1.8).lerp(Color(1.15, 1.1, 1.1), smoothstep(0.0, DRAWN_HANG, t)).lerp(hue * 2.2 + Color(0.5, 0.5, 0.5), smoothstep(0.15, 0.8, pull))
+	return [size, Vector2(middle.x / size.x, middle.y / size.y - rest), tint, 1.0 - smoothstep(0.92, 1.0, t)]
+
+
 static func death_sec(fate: StringName, usual: float) -> float:
 	return float(DEATH.get(str(fate), usual))
 

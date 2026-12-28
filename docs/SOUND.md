@@ -92,7 +92,7 @@ Suno 곡은 `music_prompts.json` 에 `"source": "suno"` · `loop.start_sec` 로 
 | 결정타 (`hero_skill_pulsed`) | `land_<스킬>` — 피해 시간표의 결정타와 같은 프레임. 첫 타격이 결정타인 기술(`follow`)은 뒤따르는 타격에서 |
 | 속성으로 쓰러짐 (`monster_fell`) | `fell_<속성>` 6개 (`skill_fx.json` 의 `fates` 마다 하나) — `kill_*` 위에 작게 겹친다 |
 | 공명 필살기 (`hero_skill_fired` + `SkillRunner.resonant_in`) | 위에 `resonance` 를 겹친다 — 두 유리종이 한 화음으로 합쳐지는 금빛 음 (2026-12-20, ElevenLabs 후보 3개 · 168 크레딧) |
-| 긴 밤 — 시공의 틈 (2026-12-24) | 갈라짐 `raid_bell_low` · 열림 (sfx.gd 의 `rift_opened`) · 닫힘 `resonance` · 놓침 `raid_toll` · 밤의 적응 `raid_echo` · 돌시계 마지막 5초 `pen_tick` · 새 고리 `raid_bell_low`. 있는 소리를 다시 쓴다. 시대마다 다른 소리를 새로 만들려면 ElevenLabs 크레딧이 든다 |
+| 긴 밤 — 시공의 틈 (`game/audio/rift_score.gd`, 2026-12-28) | 순서가 곧 긴장이다. ① 벼락 `rift_strike`(0.4초 뒤 한 번 더 튄다) + `raid_bell_low` ② 금이 뻗을 때마다 `rift_crack`(후보 셋을 번갈아, 갈수록 높게), 그 위에 한 겹씩: 공기가 빨려 드는 `raid_breath` → 유리가 떠는 `gacha_tense` → 터지기 직전 뚝 멈추는 `gacha_charge` ③ 안에서 밀 때 `gacha_beat`, 음악이 숨을 죽인다 (`soften` 16dB) ④ 열림 `rift_shatter` + `rift_crack` + `land_void_burst`, 음악이 돌아온다 ⑤ 문지기가 다가오는 발소리 셋(`land_earth_slam` 을 낮고 작게, 갈수록 크게) → 문턱을 넘는 `land_earth_slam` ⑥ 닫힘 `raid_breath` → `land_earth_slam` + `gacha_burst` + `resonance`, 놓침 `rift_shatter` + `raid_toll`. 그 밖: 밤의 적응 `raid_echo` · 돌시계 마지막 5초 `pen_tick` · 새 고리 `raid_bell_low`. `rift_*` 셋만 이 틈을 위해 만들었다 (ElevenLabs, 후보 10개 · 512 크레딧). 눈앞의 틈은 손에도 온다 (`buzz` 의 strike · burst). 재는 법: `night_shots -- rift film movie` 를 `--write-movie` 로 찍으면 소리까지 담긴다 |
 | 몬스터 공격 (`monster_attacked`) | `foe_*` — 겨울 고개는 같은 역할도 종마다 다른 소리(`FrostRoster.look`). 잡몹은 무리에서 한 번, 정예 · 보스는 따로 |
 | 보스가 팔을 든다 (`monster_winding`) | `rise_*` — 때리기 직전의 예고. 이어서 `foe_*` 가 터질 때 음악이 잠깐 비켜난다 |
 | 용사가 맞음 (`player_hp_changed` 감소) | `hurt` + `vo_hurt_*` (0 이 되는 순간은 목소리 없음, 새 전투 첫 알림은 무시) |
@@ -194,7 +194,7 @@ python tools/audio/mix_report.py evidence/sound_mix_<시각>/    # 봉우리 · 
 ## 6. 비용 · 계정 · 사용 조건
 
 - **값**: 효과음 1초 = 40 크레딧 (길이를 정했을 때). 목소리 = 대본 글자 수만큼 한 번 (목소리 3개). 음악 = 1분 ≈ 412 (2026-12-16 한도 초과 메시지에서 잰 값).
-- **쓴 양 (대략)**: 효과음 약 16,730 · 목소리 약 3,300 · 음악 · 팡파르 약 5,700 (2026-12-23 마물 소리 38개 약 3,900 + 기술 소리 31개 약 4,300 + 조립 타워 소리 14개 약 1,430 + 새 곡 넷 약 1,900 포함). 정확한 값은 ElevenLabs 계정 화면에서 본다 (키에 `user_read` 가 없어 API 로 못 읽는다). 2026-12-16 에 한도(10,000)에 닿아 사용자가 충전했다. · 소환의 긴장 6개 1,056 (2026-12-23, 떨림만 한 번 다시) · 긴 밤의 전장 소리 3,796 (2026-12-25)
+- **쓴 양 (대략)**: 효과음 약 16,730 · 목소리 약 3,300 · 음악 · 팡파르 약 5,700 (2026-12-23 마물 소리 38개 약 3,900 + 기술 소리 31개 약 4,300 + 조립 타워 소리 14개 약 1,430 + 새 곡 넷 약 1,900 포함). 정확한 값은 ElevenLabs 계정 화면에서 본다 (키에 `user_read` 가 없어 API 로 못 읽는다). 2026-12-16 에 한도(10,000)에 닿아 사용자가 충전했다. · 소환의 긴장 6개 1,056 (2026-12-23, 떨림만 한 번 다시) · 긴 밤의 전장 소리 3,796 (2026-12-25) · 시공의 틈의 벼락과 유리 셋 512 (2026-12-28)
 - **사용 조건**: 출시하는 게임에 쓰려면 상업 라이선스가 있는 요금제(Starter 이상). 음악 API 는 유료 요금제만, 인디 게임(누적 게임 매출 50만 달러 미만)은 상업 사용 가능 — 넘으면 60일 안에 Studio Game 이 되는 요금제로. **유료 요금제인 것을 사용자가 확인함 (2026-12-23).**
 
 ## 7. 남은 일

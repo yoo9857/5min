@@ -15,6 +15,7 @@ const MAX_VARIANTS := 4
 const PAN := 0.29
 const CENTER_WIDTH := 0.23
 const CROWD_GAP_MS := 105
+const RIFT_SCORE := preload("res://game/audio/rift_score.gd")
 const DUCK_DB := 3.8
 const DUCK_HOLD := 0.12
 const DUCK_RELEASE := 0.25
@@ -75,6 +76,7 @@ func _ready() -> void:
 	_right_bus = _pan_bus(&"Battle Right", PAN)
 	music = MusicPlayer.new()
 	add_child(music)
+	add_child(RIFT_SCORE.new())
 	for i: int in int(spec.get("voices", 8)):
 		var voice := Voice.new()
 		add_child(voice)
@@ -101,11 +103,6 @@ func _ready() -> void:
 	Events.build_failed.connect(func(_message: String) -> void: play("deny"))
 	Events.gate_warning.connect(func(_warnings: Array[Dictionary], _lead: float) -> void: play("warn"))
 	Events.boss_spawned.connect(func(_id: String) -> void: play("boss"))
-	Events.rift_stirred.connect(func(_world: Dictionary, _gate: String, _lead: float) -> void: play("raid_bell_low"))
-	Events.rift_opened.connect(func(_world: Dictionary, _gate: String, _sec: float) -> void:
-		play("gacha_crack")
-		play("land_void_burst"))
-	Events.rift_closed.connect(func(_world: Dictionary, _gate: String, sealed: bool) -> void: play("resonance" if sealed else "raid_toll"))
 	Events.night_hardened.connect(func(_strike: String, _level: int) -> void: play("raid_echo"))
 	Events.battle_ended.connect(func(victory: bool, _reason: String, _summary: Dictionary) -> void: play("win" if victory else "lose"))
 	Events.circle_hp_changed.connect(_on_circle_hp)
@@ -174,7 +171,7 @@ func _on_skill_landed(skill_id: String, at: Vector3, _radius: float, main: bool)
 
 ## 이름으로 한 번 튼다. 틀었으면 true (목록에 없거나, 파일이 없거나, 방금 튼 소리면 false).
 ## pitch = 음높이 배수 (이어지는 소리가 한 음씩 오를 때)
-func play(sound: String, at := Vector3.INF, pitch := 1.0) -> bool:
+func play(sound: String, at := Vector3.INF, pitch := 1.0, softer_db := 0.0) -> bool:
 	if not _sounds.has(sound):
 		GameLog.warn_once("sfx:" + sound, TAG, "효과음 '%s' 이 목록(data/config/sfx.json)에 없음" % sound)
 		return false
@@ -196,7 +193,7 @@ func play(sound: String, at := Vector3.INF, pitch := 1.0) -> bool:
 	voice.layer = layer
 	var jitter := float(def.get("pitch_jitter", 0.0))
 	voice.stream = _pick(sound)
-	voice.gain = float(def.get("volume_db", 0.0))
+	voice.gain = float(def.get("volume_db", 0.0)) - softer_db
 	voice.duck_weight = 1.0 if layer <= Layer.IMPACT or sound == "crit" else 0.0
 	if sound == "cast_magic":
 		voice.gain -= 6.0

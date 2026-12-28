@@ -5,7 +5,7 @@
 extends Control
 
 const WORLDS := preload("res://art/fx/rift_worlds.png")
-const CELL := Vector2(256, 384)
+const CELL := Vector2(384, 576)
 const TOWERS := { "pierce": "tower_arrow", "crush": "tower_cannon", "magic": "tower_laser" }
 const BLADE := preload("res://art/ui/icons/weapon.png")
 const WIDTH := 232.0
@@ -76,6 +76,8 @@ func _draw() -> void:
 		return
 	var y := 0.0
 	for rift: Dictionary in night.rifts:
+		if rift["phase"] == NightWatch.Phase.SHUT:
+			continue
 		_rift(rift, y)
 		y += RIFT_HEIGHT + 6.0
 	var x := MEDAL + 4.0
@@ -175,7 +177,7 @@ func _hard(strike: String, level: int, at: Vector2) -> void:
 	_dots(level, at, Color("ffb765"))
 
 
-## 버릇의 표시: 방패 · 아무는 십자 · 겹화살 · 갈라진 마름모 · 날개
+## 버릇의 표시: 방패 · 아무는 십자 · 겹화살 · 갈라진 마름모 · 날개 · 엇갈린 칼
 func _mark(id: String, at: Vector2, s: float, ink: Color) -> void:
 	match id:
 		"tough":
@@ -190,6 +192,10 @@ func _mark(id: String, at: Vector2, s: float, ink: Color) -> void:
 		"split":
 			for k: float in [-1.0, 1.0]:
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0.14 * k, -0.95) * s, at + Vector2(0.95 * k, 0.0) * s, at + Vector2(0.14 * k, 0.95) * s]), ink)
+		"wrath":
+			for k: float in [-1.0, 1.0]:
+				draw_line(at + Vector2(-0.8 * k, 0.85) * s, at + Vector2(0.75 * k, -0.95) * s, ink, s * 0.3, true)
+				draw_line(at + Vector2(-0.95 * k, 0.2) * s, at + Vector2(-0.2 * k, 0.75) * s, ink, s * 0.24, true)
 		"quick":
 			for k: int in 3:
 				var y := (float(k) - 1.0) * 0.62

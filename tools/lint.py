@@ -728,9 +728,9 @@ def lint_battle_vram():
 ## 화면(2D) · 전장 장식 그림 중 큰 것은 손실 WebP 로 가져온다 (compress/mode=1, lossy_quality 0.9 이상). 무손실(mode=0)은 JPG 까지 다시
 ## 크게 저장해, 2026-12-17 APK 그림 194MB 중 89MB 가 무손실이었다 → Google Play 기본 모듈 다운로드 상한 200MB 를 넘는다.
 ## 품질 0.92 에서 가장 나쁜 그림도 2~3배 확대해야 차이가 보인다 (docs/PERFORMANCE.md §4). 메모리는 같다 (화면에 올릴 때 푼다).
-## 빼는 것: UI 틀 · 아이콘(가장자리가 또렷해야), 바닥 섞기 데이터(splat — 색이 아니다), 불의 띠(fire_* — 색마다 다른 장이 들어 있다), 강화 숫자(rite_digits — 색마다 글자 · 깊이 · 획의 차례가 들어 있다), 픽셀을 그대로 비교하는 초상(테스트 「원화」), 내보내지 않는 원본.
+## 빼는 것: UI 틀 · 아이콘(가장자리가 또렷해야), 바닥 섞기 데이터(splat — 색이 아니다), 불의 띠(fire_* — 색마다 다른 장이 들어 있다), 갈라진 유리(rift_cracks — 색마다 닿는 때 · 조각의 번호 · 거리가 들어 있다), 강화 숫자(rite_digits — 색마다 글자 · 깊이 · 획의 차례가 들어 있다), 픽셀을 그대로 비교하는 초상(테스트 「원화」), 내보내지 않는 원본.
 SCREEN_LOSSY_MIN = 100_000
-SCREEN_LOSSY_SKIP = ("art/ui/", "art/sprites/portraits/", "art/build/", "art/fx/fire_", "art/fx/rite_digits")
+SCREEN_LOSSY_SKIP = ("art/ui/", "art/sprites/portraits/", "art/build/", "art/fx/fire_", "art/fx/rite_digits", "art/fx/rift_cracks", "art/fx/rift_veins")
 
 
 def lint_screen_lossy():

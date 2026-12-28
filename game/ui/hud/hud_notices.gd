@@ -41,6 +41,8 @@ var _gate_banner := false
 var _ring_banner_msec := -100000
 ## 긴 밤: 지금 고리, 띠로 알린 변이의 겹친 수 (줄었으면 아문 것)
 var _ring := 1
+## 열려 있는 틈의 자리: 눈앞에 하나라도 있으면 관문 예고는 화살표로만 알린다 (띠가 틈의 장면을 가리지 않게)
+var _open_rifts: Array[String] = []
 var _scarred: Dictionary[String, int] = {}
 var _play_layer: Control
 var _header: HudHeader
@@ -180,7 +182,7 @@ func _on_ring_number(ring: int) -> void:
 
 
 func _on_rift_stirred(world: Dictionary, gate: String, lead: float) -> void:
-	show_note(T.t("night.stir"), T.t("night.world.%s.name" % world["id"]))
+	show_note(T.t("night.stir"), "%s  ·  %s" % [T.t("night.world.%s.name" % world["id"]), T.t("night.open_note")])
 	if _header.minimap != null:
 		_header.minimap.tint_gate(gate, Color(str(world["color"])))
 	_point_to(gate, lead + float(GameDB.bal("endless.rift.window_sec", 30.0)))
@@ -188,11 +190,17 @@ func _on_rift_stirred(world: Dictionary, gate: String, lead: float) -> void:
 		(warnings.back()["tag"] as Label).add_theme_color_override("font_color", Color(str(world["color"])).lightened(0.35))
 
 
-func _on_rift_opened(world: Dictionary, _gate: String, _sec: float) -> void:
+## 틈이 눈앞에서 열리면 그 장면이 곧 알림이다: 띠로 가리지 않는다. 화면 밖이면 띠로 알린다
+func _on_rift_opened(world: Dictionary, gate: String, _sec: float) -> void:
+	_open_rifts.append(gate)
+	if _in_sight(gate):
+		banner_t = minf(banner_t, 0.2)
+		return
 	show_note(T.t("night.open", [T.t("night.world.%s.name" % world["id"])]), T.t("night.open_note"))
 
 
 func _on_rift_closed(_world: Dictionary, gate: String, sealed: bool) -> void:
+	_open_rifts.erase(gate)
 	for w: Dictionary in warnings:
 		if w["id"] == gate:
 			w["t"] = 0.0
@@ -212,6 +220,15 @@ func _on_scarred(world: Dictionary, stacks: int) -> void:
 
 func _on_hardened(strike: String, _level: int) -> void:
 	show_note(T.t("night.hardened", [T.t("night.strike." + strike)]), T.t("night.hardened_note"))
+
+
+func _in_sight(gate: String) -> bool:
+	var layout := _header.minimap.field() if _header.minimap != null else null
+	var cam := band.get_viewport().get_camera_3d() if band.is_inside_tree() else null
+	if layout == null or cam == null:
+		return false
+	var p := layout.gate_position(gate)
+	return cam.is_position_in_frustum(Vector3(p.x, layout.height_at(p) + 2.0, p.y))
 
 
 ## 틈이 화면 밖이면 그쪽 가장자리에 화살표를 띄운다
@@ -244,7 +261,7 @@ func on_gate_warning(new_warnings: Array[Dictionary], lead_sec: float, arrows_on
 	var first := _gate_name(new_warnings[0])
 	if opening:
 		_intro_gate = first
-	elif not arrows_only:
+	elif not arrows_only and not _open_rifts.any(_in_sight):
 		show_banner(T.t("wave.all") if new_warnings.size() > 1 else T.t("wave.from", [first]), true)
 		_gate_banner = true
 	for w: Dictionary in new_warnings:

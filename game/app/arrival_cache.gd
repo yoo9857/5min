@@ -145,9 +145,10 @@ func terrain(stage: String, hero: String) -> void:
 ## 무한 모드: 전용 전장의 바닥과 첫 고리들에 나오는 종
 func night(hero: String) -> void:
 	terrain(str(GameDB.bal("endless.map", "")),hero)
-	_queue.append(ROOT+"fx/rift_worlds.png")
+	for picture: String in ["rift_worlds","rift_cracks","rift_veins","rift_stones","rift_scar","rift_grounds"]:
+		_queue.append(ROOT+"fx/%s.png" % picture)
 	_paint(["battle/war_line", "battle/field_structures"] as Array[String])
-	_programs.append_array([preload("res://game/battle/rift.gdshader"),preload("res://game/battle/rift_floor.gdshader"),preload("res://game/battle/night_dial.gdshader"),
+	_programs.append_array([preload("res://game/battle/rift_view.gdshader"),preload("res://game/battle/rift_crack.gdshader"),preload("res://game/battle/rift_walker.gdshader"),preload("res://game/battle/rift_pane.gdshader"),preload("res://game/battle/rift_pane_clear.gdshader"),preload("res://game/battle/rift_stones.gdshader"),preload("res://game/battle/rift_scar.gdshader"),preload("res://game/battle/rift_breath.gdshader"),preload("res://game/battle/rift_ground.gdshader"),preload("res://game/battle/night_dial.gdshader"),
 		preload("res://game/battle/war_fire.gdshader"),preload("res://game/battle/war_glow.gdshader"),preload("res://game/battle/war_shot.gdshader"),preload("res://game/battle/war_boulder.gdshader"),preload("res://game/battle/war_mist.gdshader")])
 	var sprites := str(_const(MAP,"SPRITE_DIR"))
 	for id: String in EndlessPlan.faces(EndlessPlan.this_week(),EndlessPlan.SLOTS,EndlessPlan.EARLY_RINGS):

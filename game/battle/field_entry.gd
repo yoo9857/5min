@@ -323,6 +323,7 @@ func _effects(host: Battle) -> void:
 	shade_mat.set_shader_parameter("shaft", float(host._layout.lighting.get("shaft", 0.0)))
 	shade_mat.set_shader_parameter("tone", env.background_color.darkened(0.85))
 	shade.material = shade_mat
+	host.shade = shade_mat
 	shade_layer.add_child(shade)
 
 

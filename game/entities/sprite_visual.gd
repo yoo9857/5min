@@ -235,6 +235,12 @@ func play_once(anim: StringName, sec: float) -> void:
 
 
 ## 발밑(부모 원점) 기준으로 카메라 쪽 pull 만큼. 부모(용사·몬스터·타워)는 회전하지 않으므로 global - local = 발밑.
+## 자리를 막 옮겼다: 다음 프레임을 기다리지 않고 지금 카메라 쪽으로 당긴다 (한 프레임 동안 뒤의 것에 묻히지 않게)
+func settle() -> void:
+	_pulled_from = Vector3.INF
+	_pull_toward_camera()
+
+
 func _pull_toward_camera() -> void:
 	if pull <= 0.0:
 		return

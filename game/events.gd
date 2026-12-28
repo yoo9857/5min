@@ -72,6 +72,18 @@ signal ground_shook(at: Vector3, force: float)
 signal rift_stirred(world: Dictionary, gate: String, lead: float)
 signal rift_opened(world: Dictionary, gate: String, sec: float)
 signal rift_closed(world: Dictionary, gate: String, sealed: bool)
+## 틈의 손맛 (소리): 땅에서 하늘로 첫 벼락이 꽂혔다
+signal rift_struck(at: Vector3)
+## 허공의 유리에 금이 한 번 뻗었다 (share = 몇째 몫 0 ~ 1)
+signal rift_cracked(at: Vector3, share: float)
+## 문지기가 쓰러져 조각이 한 점으로 빨려 든다
+signal rift_drawn(at: Vector3)
+## 열리기 직전, 안에서 밀어낸다
+signal rift_strained(at: Vector3)
+## 문지기가 틈 속의 길을 걸어 다가온다: 한 발 (near = 다가온 몫 0 ~ 1)
+signal rift_trod(at: Vector3, near: float)
+## 문지기가 틈에서 걸어 나와 땅을 디뎠다
+signal rift_guarded(at: Vector3)
 ## 변이가 밤에 새겨지거나 아물었다 (stacks = 지금 겹친 수)
 signal night_scarred(world: Dictionary, stacks: int)
 ## 밤이 때리는 방식 하나에 익숙해졌다 (NightWard.learn)

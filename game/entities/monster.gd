@@ -57,6 +57,9 @@ var _stain_left := 0.0
 ## 쓰러뜨린 기술의 중심까지 거리 (공허는 그리로 빨려 든다)
 var _pulled := 0.0
 var _fallen := false
+## 쓰러지면 빨려 들 틈의 밑동과 한가운데의 높이 (문지기만)
+var _grave := Vector3.INF
+var _grave_lift := 0.0
 var _push := Vector2.ZERO
 var _frost_left := 0.0
 var _frost_color := Color.WHITE
@@ -161,6 +164,7 @@ func _undress() -> void:
 	ward = null
 	armor = 0.0
 	_post_left = 0.0
+	_grave = Vector3.INF
 	if bulk != 1.0:
 		visual_height /= bulk
 		bulk = 1.0
@@ -177,6 +181,34 @@ func grow(k: float) -> void:
 	scale = Vector3.ONE * k
 	hit_radius *= k
 	visual_height *= k
+
+
+## 틈의 그림자가 이미 여기까지 걸어 나왔다: 땅에서 솟는 등장 없이 그 자리에서 걷던 걸음(pace 번째 그림) 그대로 이어 간다 (grow 앞에)
+func carry_on(at: Vector3, pace: int) -> void:
+	global_position = at
+	_arrival = 0.0
+	if _sprite == null:
+		return
+	_show_arrival()
+	if _motion != null:
+		_motion.start(_sprite, at)
+		_motion.face(Vector2.DOWN, true)
+	if _sprite.sprite_frames.has_animation(&"walk_down"):
+		_sprite.animation = &"walk_down"
+		_sprite.frame = pace % _sprite.sprite_frames.get_frame_count(&"walk_down")
+	_sprite.settle()
+
+
+## 흐려지는 동안(나타남 · 쓰러짐)에도 뒤에 선 빛의 판에 묻히지 않게, 그보다 나중에 그린다
+func draw_after(order: int) -> void:
+	if _sprite != null:
+		_sprite.render_priority = order
+
+
+## 쓰러지면 그 틈으로 빨려 든다 (Vector3.INF = 거둔다)
+func sink_into(spot: Vector3, lift := 0.0) -> void:
+	_grave = spot
+	_grave_lift = lift
 
 
 ## 틈 너머의 빛에 물든다
@@ -434,16 +466,25 @@ func _die() -> void:
 		remove_from_group(WOUNDED_GROUP)
 	_leave_field()
 	_recoil_left = 0.0
-	_death_sec = FATE.death_sec(_fate, DEATH_SEC)
+	_death_sec = FATE.death_sec(_fate, DEATH_SEC) if _grave == Vector3.INF else FATE.DRAWN_SEC
 	_dying = _death_sec
 	_fallen = true
 	_shadow.visible = false
 	_death_pose()
 
 
+func _sinking(t: float) -> Array:
+	var cam := get_viewport().get_camera_3d()
+	var goal := Vector2(0.0, _grave_lift)
+	if cam != null:
+		var away := _grave - global_position
+		goal += Vector2(away.dot(cam.global_basis.x), away.dot(cam.global_basis.y))
+	return FATE.drawn(t, _rest_offset * _sprite.pixel_size, goal / bulk, aura)
+
+
 func _death_pose() -> void:
 	var t := 1.0 - _dying / _death_sec
-	var look := FATE.death(_fate, t, _push if _pulled > 0.0 else Vector2.ZERO, _pulled)
+	var look := FATE.death(_fate, t, _push if _pulled > 0.0 else Vector2.ZERO, _pulled) if _grave == Vector3.INF else _sinking(t)
 	if not look.is_empty():
 		var size: Vector2 = look[0]
 		_sprite.scale = Vector3(size.x, size.y, 1.0)

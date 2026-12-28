@@ -105,8 +105,8 @@
 	"fonts": { "base": "res://art/fonts/Jua-Regular.ttf", "system_ok": "·",
 		"extra": { "ja": ["res://art/fonts/MPLUSRounded1c-Bold.ttf", "res://art/fonts/ZCOOLKuaiLe-Regular.ttf"],
 			"zh": ["res://art/fonts/ZCOOLKuaiLe-Regular.ttf", "res://art/fonts/MPLUSRounded1c-Bold.ttf"] } },
-	"buzz": { "_comment": "손에 오는 울림 (game/ui/buzz.gd): 이름 → [길이 ms, 세기 0..1]. on = 설정에서 진동을 켤 때 확인 삼아, hit = 용사가 맞음, card = 보급 카드 고름, tower = 타워를 지음, shake = 땅이 흔들림. 저절로 나가는 기술에는 넣지 않는다 (5분 내내 떨린다)",
-		"on": [120, 1.0], "hit": [60, 1.0], "card": [30, 0.8], "tower": [40, 0.9], "shake": [90, 1.0] },
+	"buzz": { "_comment": "손에 오는 울림 (game/ui/buzz.gd): 이름 → [길이 ms, 세기 0..1]. on = 설정에서 진동을 켤 때 확인 삼아, hit = 용사가 맞음, card = 보급 카드 고름, tower = 타워를 지음, shake = 땅이 흔들림, strike · burst = 눈앞의 시공의 틈에 벼락이 꽂힘 · 유리가 터지며 열리거나 닫힘. 저절로 나가는 기술에는 넣지 않는다 (5분 내내 떨린다)",
+		"on": [120, 1.0], "hit": [60, 1.0], "card": [30, 0.8], "tower": [40, 0.9], "shake": [90, 1.0], "strike": [70, 0.9], "burst": [170, 1.0] },
 	"click_fx": { "z": 200, "press_scale": 0.92, "press_sec": 0.06, "pop_scale": 1.07, "pop_sec": 0.08, "settle_sec": 0.16, "size": 150, "max_bursts": 6, "ring_sec": 0.3 },
 	"story": { "_comment": "clear_gifts: 스테이지를 처음 깨면 우편으로 가는 축하 선물 (한 번, 모든 기기 · 모두에게 — 리뷰와 엮지 않는다: Play 정책). coins · gems · tickets pool:장수 · items pool:id", "star_circle": [0.5, 0.9],
 		"clear_gifts": { "forest_2": { "coins": 1000, "gems": 500, "tickets": "character:1", "items": "" } },
@@ -347,15 +347,25 @@
 			"cards": 1,
 			"blast_radius": 11.0,
 			"blast_share": 0.45,
-			"heal": 0.06
+			"heal": 0.06,
+			"breath": {
+				"_comment": "틈에서 불어 나오는 그 시대의 숨 (rift_breath.gdshader): size 알갱이의 크기(칸), soft 0 또렷한 조각 ~ 1 번지는 연기, lift 위(+) · 아래(-)로 흐르는 힘, shine 빛나는 몫, long 길쭉한 정도",
+				"frost": { "size": 0.15, "soft": 0.0, "lift": -0.5, "shine": 0.8, "long": 1.0 },
+				"mist": { "size": 0.95, "soft": 1.0, "lift": 0.0, "shine": 0.55, "long": 1.0 },
+				"ember": { "size": 0.085, "soft": 0.0, "lift": 0.9, "shine": 1.0, "long": 2.4 },
+				"mirror": { "size": 0.17, "soft": 0.0, "lift": -0.35, "shine": 0.7, "long": 1.0 },
+				"bell": { "size": 0.1, "soft": 0.0, "lift": 0.25, "shine": 1.0, "long": 1.0 },
+				"castle": { "size": 0.13, "soft": 0.0, "lift": -0.4, "shine": 0.12, "long": 1.0 }
+			}
 		},
 		"traits": {
-			"_comment": "닫지 못한 틈이 남기는 변이 (NightWard). 같은 변이가 겹치면 그만큼 곱한다. tough: 방어력 +armor · mend: wait 초 동안 안 맞으면 초당 최대 체력의 share 회복 · rush: every 초마다 sec 초 동안 걸음 +speed · split: 쓰러질 때 chance 로 체력 hp 의 조각 count 마리 · quick: 걸음 +speed",
+			"_comment": "닫지 못한 틈이 남기는 변이 (NightWard). 같은 변이가 겹치면 그만큼 곱한다. tough: 방어력 +armor · mend: wait 초 동안 안 맞으면 초당 최대 체력의 share 회복 · rush: every 초마다 sec 초 동안 걸음 +speed · split: 쓰러질 때 chance 로 체력 hp 의 조각 count 마리 · quick: 걸음 +speed · wrath: 새로 태어나는 몸의 공격 +damage",
 			"tough": { "armor": 18.0 },
 			"mend": { "share": 0.035, "wait": 1.2 },
 			"rush": { "speed": 1.1, "every": 6.0, "sec": 1.1 },
 			"split": { "chance": 0.3, "hp": 0.32, "count": 2, "size": 0.72 },
-			"quick": { "speed": 0.12 }
+			"quick": { "speed": 0.12 },
+			"wrath": { "damage": 0.16 }
 		},
 		"unlock_stage": "forest_10",
 		"report_caps": 2.0

@@ -41,7 +41,7 @@ func yield_to(strike: String) -> float:
 
 func dress(m: Monster, ring: int) -> void:
 	m.ward = self
-	m.fury = EndlessPlan.damage_mul(ring)
+	m.fury = EndlessPlan.damage_mul(ring) * (1.0 + trait_value("wrath", "damage") * float(scars.get("wrath", 0)))
 	m.armor = armor_of(ring, str(m._def.get("hide", ""))) + trait_value("tough", "armor") * float(scars.get("tough", 0))
 
 

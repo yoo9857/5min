@@ -1,4 +1,4 @@
-## 무한 모드 「긴 밤」의 규칙 (docs/DESIGN_ENDLESS.md): 스무 종이 모두 나오는지 · 고리마다 단단해지는지 · 전용 전장 · 시공의 틈 · 적응 · 변이.
+## 무한 모드 「긴 밤」의 규칙 (docs/DESIGN_ENDLESS.md): 세 장의 서른다섯 종이 모두 나오는지 · 고리마다 단단해지는지 · 전용 전장 · 시공의 틈 · 적응 · 변이.
 ## 판 돌리기 · 기록 · 결과 화면은 modes.gd test_endless 가 본다.
 extends "res://tests/suite.gd"
 
@@ -10,16 +10,17 @@ func test_everyone_appears() -> void:
 	for id: String in GameDB.monsters:
 		known[id] = true
 	for kin: String in GameDB.frost_foes:
-		if kin not in GameDB.FROST.COURT:
-			known[GameDB.FROST.KIN + kin] = true
+		known[GameDB.FROST.KIN + kin] = true
 	var seen := {}
 	for ring: int in range(1, EndlessPlan.FACE_RINGS + 1):
 		for e: Dictionary in EndlessPlan.entries(ring):
 			seen[str(e["monster"])] = ring if not seen.has(str(e["monster"])) else seen[str(e["monster"])]
 	var missing := known.keys().filter(func(id: String) -> bool: return not seen.has(id))
-	check(known.size() == 20 and missing.is_empty(), "긴 밤: 숲과 설원의 스무 종이 틈이 없어도 모두 나온다 (빠진 종 %s)" % str(missing))
+	check(known.size() == 35 and missing.is_empty(), "긴 밤: 세 장의 서른다섯 종이 틈이 없어도 모두 나온다 (빠진 종 %s)" % str(missing))
 	var early := seen.values().filter(func(ring: int) -> bool: return ring <= 10).size()
-	check(early >= 18, "긴 밤: 열 고리 안에 열여덟 종 이상을 만난다 (%d종)" % early)
+	check(early >= 24, "긴 밤: 열 고리 안에 스물네 종 이상을 만난다 (%d종)" % early)
+	var court := seen.keys().filter(func(id: String) -> bool: return id.trim_prefix(GameDB.FROST.KIN) in GameDB.FROST.COURT and int(seen[id]) <= 9)
+	check(court.size() >= 9, "긴 밤: 보통 사람의 밤이 끝나는 고리(7 ~ 11) 전에 성의 군대를 만난다 (고리 9 까지 %d종 %s)" % [court.size(), court])
 	var strange := known.keys().filter(func(id: String) -> bool:
 		var def := GameDB.foe_def("", id)
 		return SpriteVisual.frames_of(GameDB.FROST.sprite("", id)).is_empty() or def.is_empty() or str(def["element"]) == "" or T.foe("", id) == id)
@@ -381,6 +382,13 @@ func _open_rift(battle: Battle, world: int, slot: int) -> Dictionary:
 	return battle.night.rifts.back()
 
 
+## 문지기가 쓰러진 뒤 조각이 맞물리고(충격파) 보상이 오기까지
+func _shut_rift(night: NightWatch) -> void:
+	night.tick(0.01)
+	night.tick(NightWatch.LOOK.SLAM_SEC)
+	night.tick(NightWatch.REWARD_LAG)
+
+
 func test_rift_sealed() -> void:
 	var battle := await _night()
 	var night := battle.night
@@ -406,8 +414,20 @@ func test_rift_sealed() -> void:
 	var pending := battle._supplies.pending
 	battle._circle.take_damage(battle._circle.max_hp * 0.5)
 	var stone := battle._circle.hp
+	var look: NightWatch.LOOK = rift["look"]
+	var before := look._burst + look._pulse + look._swell
+	keeper.take_damage(keeper.max_hp * 0.5)
+	night.tick(0.01)
+	check(look._burst + look._pulse + look._swell == before, "시공의 틈: 문지기를 때려도 뒤의 틈은 흔들리지도 부서지지도 않는다")
 	keeper.take_damage(1e9)
 	night.tick(0.01)
+	var last: Array = Monster.FATE.drawn(0.97, 1.5, Vector2(-2.0, 4.0), Color.CYAN)
+	var size: Vector2 = last[0]
+	var middle := Vector2((last[1] as Vector2).x * size.x, ((last[1] as Vector2).y + 1.5) * size.y)
+	check(keeper._dying > 0.5 and keeper._dying < NightWatch.LOOK.SLAM_SEC and size.x < 0.25 and middle.distance_to(Vector2(-2.0, 4.0)) < 0.6,
+			"시공의 틈: 쓰러진 문지기는 조각들과 함께 틈의 한가운데로 빨려 든다 (%.2f초, 남은 거리 %.2f)" % [keeper._dying, middle.distance_to(Vector2(-2.0, 4.0))])
+	check(closed.is_empty() and night.sealed == 1 and rift["phase"] == NightWatch.Phase.SHUT and battle._supplies.pending == pending, "시공의 틈: 쓰러뜨린 순간에는 조각이 날아와 맞물리는 중이고, 보급 카드 창은 그 장면을 가리지 않는다")
+	_shut_rift(night)
 	check(closed == [[GameDB.endless_rifts[0]["id"], true]] and night.rifts.is_empty() and night.sealed == 1, "시공의 틈: 문지기를 쓰러뜨리면 닫힌다")
 	check(battle._wallet.gold == gold + NightWatch.seal_gold(battle.ring) and battle._supplies.pending == pending + 1 and battle._circle.hp > stone,
 			"시공의 틈: 닫으면 골드 · 보급 카드 · 수호석 회복")
@@ -417,6 +437,80 @@ func test_rift_sealed() -> void:
 	await get_tree().process_frame
 
 
+## 갈라지는 동안 한순간도 멈추지 않는다 (2026-12-28: 빛줄기가 내려온 다음 0.9초 동안 가만히 있었다)
+func test_rift_never_stands_still() -> void:
+	var battle := await _night()
+	var heard := {}
+	for sound: String in ["rift_strike", "rift_crack", "gacha_charge", "rift_shatter"]:
+		heard[sound] = int(Sfx.played.get(sound, 0))
+		Sfx._last_ms.erase(sound)
+	battle.night._stir({ "at": battle.elapsed + 5.0, "world": GameDB.endless_rifts[0], "slot": 0 })
+	check(int(Sfx.played.get("rift_strike", 0)) == int(heard["rift_strike"]) + 1, "시공의 틈의 소리: 땅이 갈라지는 순간 벼락이 친다")
+	var look: NightWatch.LOOK = battle.night.rifts.back()["look"]
+	var reach := func() -> float: return look._web.get_shader_parameter("reach")
+	look._process(0.2)
+	var before: float = reach.call()
+	check(before >= NightWatch.LOOK.STRIKE, "시공의 틈: 첫 벼락은 단숨에 하늘까지 닿는다 (%.2f)" % before)
+	var slowest := INF
+	for i: int in 40:
+		look._process(0.1)
+		slowest = minf(slowest, float(reach.call()) - before)
+		before = reach.call()
+	check(slowest > 0.002, "시공의 틈: 갈라지는 동안 금이 멈추지 않는다 (0.1초에 적어도 %.4f)" % slowest)
+	check(int(Sfx.played.get("rift_crack", 0)) > int(heard["rift_crack"]) and int(Sfx.played.get("gacha_charge", 0)) == int(heard["gacha_charge"]) + 1,
+			"시공의 틈의 소리: 금이 뻗을 때마다 소리가 나고, 터지기 직전에 한 번 차오른다")
+	Events.rift_opened.emit(GameDB.endless_rifts[0], "", 1.0)
+	check(int(Sfx.played.get("rift_shatter", 0)) == int(heard["rift_shatter"]) + 1, "시공의 틈의 소리: 열리는 순간 유리가 터진다")
+	look.open()
+	look._process(0.05)
+	check(look._sheet_piece.visible and float(look._sheet.get_shader_parameter("flown")) > 0.0, "시공의 틈: 찢어지는 첫 순간부터 유리 조각이 터져 나온다")
+	look._process(NightWatch.LOOK.SHATTER_SEC)
+	check(look._sheet_piece.visible and look._sheet.shader == NightWatch.LOOK.PANE_CLEAR and not look._web_piece.visible,
+			"시공의 틈: 열린 다음에는 창틀에 붙은 맑은 유리만 남는다")
+	battle.queue_free()
+
+
+## 틈 속의 그림자와 진짜 문지기가 한 몸으로 이어진다 (2026-12-28: 사라졌다 다른 자리에서 다시 나타나고, 무리와 포개졌다)
+func test_rift_keeper_steps_out() -> void:
+	var battle := await _night()
+	var night := battle.night
+	var bad := []
+	for i: int in GameDB.endless_rifts.size():
+		var world: Dictionary = GameDB.endless_rifts[i]
+		night._stir({ "at": battle.elapsed, "world": world, "slot": i % night._slots.size() })
+		night.tick(0.01)
+		var rift: Dictionary = night.rifts.back()
+		var look: NightWatch.LOOK = rift["look"]
+		var sec := float(GameDB.bal("endless.rift.keeper_sec", 1.0))
+		look._process(sec * 0.9)
+		look._walk = 0.9
+		look._step_walker()
+		var box: Vector4 = look._guest.get_shader_parameter("walker_box")
+		var tone: Color = look._guest.get_shader_parameter("walker_tone")
+		var own := look._guest_piece.visible
+		for row: Dictionary in battle._spawner._entries:
+			if row.get("born", {}) == world and float(row["start"]) < battle.elapsed + sec:
+				bad.append("%s 무리가 문지기보다 먼저 나옴" % world["id"])
+		night.tick(sec)
+		night.tick(0.01)
+		var keeper := rift["keeper"] as Monster
+		var sprite := keeper._sprite
+		var cut := SpriteVisual.cut_of(sprite.sprite_frames.get_frame_texture(&"walk_down", look.pace))
+		var tall := float((cut["cell"] as Vector4).w) * (cut["sheet"] as Texture2D).get_height() * sprite.pixel_size * keeper.bulk
+		if absf(tall - box.w) > 0.02:
+			bad.append("%s 키 %.2f ≠ %.2f" % [world["id"], box.w, tall])
+		if sprite.render_priority <= maxi(look._guest.render_priority, look._air.render_priority):
+			bad.append("%s 흐려질 때 틈에 묻힘" % world["id"])
+		if not tone.is_equal_approx(sprite.grade):
+			bad.append("%s 색" % world["id"])
+		if not own or look._guest_piece.visible or keeper._arrival > 0.0 or sprite.modulate.a < 1.0 or sprite.animation != &"walk_down" or sprite.frame != look.pace:
+			bad.append("%s 몸으로 이어지지 않음" % world["id"])
+		if Vector2(keeper.global_position.x, keeper.global_position.z).distance_to(Vector2(look.global_position.x, look.global_position.z)) > 0.01:
+			bad.append("%s 자리" % world["id"])
+	check(bad.is_empty(), "시공의 틈: 걸어 나온 그림자가 키 · 자리 · 색 · 걸음 그대로 문지기가 되고, 무리는 그 뒤에 나온다 %s" % str(bad))
+	battle.queue_free()
+
+
 func test_rift_missed() -> void:
 	var battle := await _night()
 	var night := battle.night
@@ -424,7 +518,7 @@ func test_rift_missed() -> void:
 	var plain := battle._spawner.call_one({ "monster": "slime" }, 0.0, "north")
 	var speed := plain.current_speed()
 	for i: int in worlds.size():
-		var rift := _open_rift(battle, i, i)
+		var rift := _open_rift(battle, i, i % night._slots.size())
 		rift["left"] = 0.005
 		night.tick(0.01)
 		var keeper := rift["keeper"] as Monster
@@ -460,9 +554,74 @@ func test_rift_missed() -> void:
 			"변이 분열: 조각은 다시 갈라지지 않고 골드도 없다")
 	var again := _open_rift(battle, 1, 1)
 	(again["keeper"] as Monster).take_damage(1e9)
-	night.tick(0.01)
+	_shut_rift(night)
 	check(not night.ward.scars.has(str(worlds[1]["trait"])), "시공의 틈: 같은 시대의 틈을 닫으면 상처가 아문다")
 	GameDB.reload()
+	battle.queue_free()
+	get_tree().paused = false
+	await get_tree().process_frame
+
+
+## 남은 시간은 땅으로 보인다: 틈이 오래 열려 있을수록 그 시대의 땅이 넓어지고, 닫으면 도로 빨려 들어간다
+func test_rift_land() -> void:
+	var battle := await _night()
+	var night := battle.night
+	var rift := _open_rift(battle, 0, 0)
+	var look: NightWatch.LOOK = rift["look"]
+	var land := func() -> float: return look._land.get_shader_parameter("grow")
+	look._process(1.5)
+	var early: float = land.call()
+	look.burn(0.3)
+	look._process(0.01)
+	var late: float = land.call()
+	(rift["keeper"] as Monster).take_damage(1e9)
+	night.tick(0.01)
+	look._process(0.05)
+	var closing: float = land.call()
+	for i: int in 20:
+		look._process(NightWatch.LOOK.SLAM_SEC * 0.07)
+	check(early > 0.3 and late > early + 0.1 and closing < late and land.call() == 0.0,
+			"시공의 틈: 땅이 시간만큼 넓어지고(%.2f → %.2f) 닫으면 남김없이 돌아간다 (%.2f → %.2f)" % [early, late, closing, land.call()])
+	battle.queue_free()
+	get_tree().paused = false
+	await get_tree().process_frame
+
+
+## 큰 순간에만 화면이 다가가고 둘레가 어두워졌다가, 끝나면 말끔히 돌아온다
+func test_rift_gaze() -> void:
+	var shade := ShaderMaterial.new()
+	shade.shader = load("res://game/battle/vignette.gdshader")
+	var gaze := NightWatch.GAZE.new(shade)
+	var cam := Camera3D.new()
+	add_child(cam)
+	gaze.watch(Vector3(0.0, 0.0, -5.0), 1.0, 0.2, 0.6)
+	for i: int in 20:
+		gaze.tick(0.05, cam)
+	var near := gaze.distance()
+	var dark: float = shade.get_shader_parameter("hush")
+	for i: int in 120:
+		gaze.tick(0.05, cam)
+	check(near < 0.9 and near > 0.7 and dark > 0.4 and gaze.distance() == 1.0 and shade.get_shader_parameter("hush") == 0.0,
+			"시공의 틈: 열리는 순간 화면이 다가가고(%.2f배) 어두워졌다가(%.2f) 제자리로 돌아온다" % [near, dark])
+	gaze.watch(Vector3(0.0, 0.0, -5.0), 0.4, 0.1, 0.7, true)
+	gaze.tick(0.001, cam)
+	check(float(shade.get_shader_parameter("hush")) > 0.6, "시공의 틈: 마지막 일격에는 그 순간에 어두워진다")
+	cam.queue_free()
+
+
+## 보스 역할의 문지기(종탑 · 기사단장)를 쓰러뜨려도 보급은 닫은 틈의 보상 한 장뿐이고, 그것도 닫히는 장면이 끝난 뒤에 온다
+func test_boss_keeper_pays_once() -> void:
+	var battle := await _night()
+	for i: int in GameDB.endless_rifts.size():
+		var world: Dictionary = GameDB.endless_rifts[i]
+		if not bool(GameDB.get_monster(GameDB.FROST.role_id(str(world["keeper"]))).get("is_boss", false)):
+			continue
+		var rift := _open_rift(battle, i, i % battle.night._slots.size())
+		var before := battle._supplies.pending
+		(rift["keeper"] as Monster).take_damage(1e9)
+		var at_once := battle._supplies.pending - before
+		_shut_rift(battle.night)
+		check(at_once == 0 and battle._supplies.pending == before + 1, "시공의 틈: 보스 문지기도 보급 카드는 닫힌 뒤 한 장 (%s: 바로 %d, 닫힌 뒤 %d)" % [world["id"], at_once, battle._supplies.pending - before])
 	battle.queue_free()
 	get_tree().paused = false
 	await get_tree().process_frame

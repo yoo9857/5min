@@ -3,6 +3,7 @@
 class_name Battle
 extends Node3D
 
+const HIT_STOP := preload("res://game/battle/hit_stop.gd")
 const Slices := preload("res://core/slices.gd")
 const TAG := "Battle"
 ## 입장 시 용사와 수호석이 겹치지 않도록 광장 왼쪽 아래에서 시작한다.
@@ -36,6 +37,10 @@ var speed_cap := INF
 var ring := 1
 ## 무한 모드의 진행 (고리 · 시공의 틈 · 적응 · 변이). 이야기 · 보스 모드에서는 null
 var night: NightWatch
+## 결정타에 전장이 잠깐 멎는다 (긴 밤의 틈)
+var hit_stop: HIT_STOP
+## 화면 가장자리를 어둡게 하는 막 (field_entry.gd)
+var shade: ShaderMaterial
 
 var _world: Node3D
 var _circle: MagicCircle
@@ -200,9 +205,11 @@ func _camera_goal(heroes: Vector2) -> Vector3:
 	var center := Vector2(_circle.global_position.x, _circle.global_position.z)
 	var outside := smoothstep(PLAZA_FOCUS_RADIUS, PLAZA_FOCUS_RADIUS * 2.0, heroes.distance_to(center))
 	var focus := center.lerp(heroes, lerpf(0.5, 1.0, outside))
+	if night != null:
+		focus += night.lean(heroes)
 	var r := _layout.camera_range
 	focus = focus.clamp(r.position, r.end)
-	return Vector3(focus.x, 0.0, focus.y) + _cam_offset
+	return Vector3(focus.x, 0.0, focus.y) + _cam_offset * (night.gaze.distance() if night != null else 1.0)
 
 
 func _follow_camera(delta: float) -> void:
@@ -283,6 +290,8 @@ func _load_waves() -> void:
 	elif endless():
 		_spawner.setup(EndlessPlan.entries(1), _monster_pools, _layout, max_monsters, 0.0, duration, GameDB.bal("march", {}))
 		_spawner.append(EndlessPlan.entries(2))
+		hit_stop = HIT_STOP.new(apply_speed)
+		add_child(hit_stop)
 		night = NightWatch.new(self)
 		add_child(night)
 		_spawner.dresser = night.dress
@@ -490,6 +499,8 @@ func _on_monster_killed(id: String, _pos: Vector3, gold: int) -> void:
 		return
 	kills += 1
 	_wallet.add(gold)
+	if night != null and night.was_keeper(id):
+		return
 	if showdown.step == Showdown.Step.QUIET and _supplies.on_kill(GameDB.monsters.get(GameDB.FROST.role_id(id), {})) > 0 and state == State.RUNNING:
 		_offer_upgrade()
 

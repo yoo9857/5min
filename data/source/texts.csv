@@ -1811,6 +1811,7 @@ night.world.mist.name,안개의 시대,Age of Mist,霧の時代,迷雾时代,틈
 night.world.ember.name,잿불의 시대,Age of Embers,残り火の時代,余烬时代,틈 너머의 시대 (불)
 night.world.mirror.name,거울숲의 시대,Mirrorwood Age,鏡の森の時代,镜林时代,틈 너머의 시대 (숲)
 night.world.bell.name,멈춘 종의 시대,Age of the Still Bell,止まった鐘の時代,静钟时代,틈 너머의 시대 (시간)
+night.world.castle.name,잿빛 성의 시대,Age of the Ashen Castle,灰の城の時代,灰烬城时代,틈 너머의 시대 (3장의 성)
 night.power,마물 체력 %s배  ·  방어력 %d,Foe health x%s  ·  Armor %d,魔物の体力 %s倍  ·  防御力 %d,魔物生命 %s倍  ·  防御 %d,고리가 바뀔 때 띠의 부제 (%s = 1.6)
 night.stir,땅이 갈라진다...,The ground is cracking...,大地が裂けていく...,大地正在裂开...,틈이 열리기 몇 초 전
 night.open,%s의 틈이 열렸다!,A rift to the %s opens!,%sの裂け目が開いた！,通往%s的裂隙开启！,%s = 시대 이름
@@ -1830,6 +1831,8 @@ night.trait.split.name,분열,Splitting,分裂,分裂,변이 이름
 night.trait.split.note,쓰러지면 작게 갈라져 나와요,Fallen foes may split in two,倒れると小さく分かれる,倒下后会分裂成小体,변이 설명
 night.trait.quick.name,빠름,Haste,加速,迅捷,변이 이름
 night.trait.quick.note,모든 마물의 걸음이 빨라져요,All foes move faster,すべての魔物が速くなる,所有魔物移动更快,변이 설명
+night.trait.wrath.name,분노,Wrath,憤怒,狂怒,변이 이름
+night.trait.wrath.note,새로 나오는 마물의 공격이 더 아파요,New foes strike harder,新たに現れる魔物の攻撃が強くなる,新出现的魔物攻击更强,변이 설명
 night.hardened,밤이 %s에 익숙해졌다,The night has grown used to %s,夜が%sに慣れてきた,黑夜已适应%s,%s = 화살 · 칼날 · 포탄 · 마법 빛
 night.hardened_note,다른 공격을 섞으면 다시 잘 통해요,Mix in other attacks to break through,ほかの攻撃を混ぜると効きが戻る,混用其他攻击即可恢复效果,적응 띠의 부제
 night.strike.pierce,화살,arrows,矢,箭矢,때리는 방식의 쉬운 이름
@@ -1839,6 +1842,10 @@ night.strike.magic,마법 빛,magic light,魔法の光,魔法之光,때리는 �
 night.wave.snow,눈길이 이어졌다!,The snow roads connect!,雪の道がつながった！,雪路相连了！,설원의 마물이 처음 나올 때
 night.wave.hares,설산토끼가 뛰어든다!,Snow hares leap in!,雪うさぎが飛び込む！,雪兔跃入战场！,설원 토끼 무리
 night.wave.owls,밤하늘에 부엉이 떼!,Owls fill the night sky!,夜空にフクロウの群れ！,夜空中的猫头鹰群！,설원 부엉이 무리
+night.wave.castle,성문이 열렸다! 성의 군대가 온다!,The castle gates open! Its army marches!,城門が開いた！城の軍勢が来る！,城门大开！城中大军来袭！,3장의 마물이 처음 나올 때
+night.wave.captain,기사단장이 출정했다!,The Knight Captain rides out!,騎士団長が出陣した！,骑士团长出征了！,무한 모드 보스 (성)
+night.wave.knight,재앙의 밤! 문지기 기사가 왔다!,Night of Calamity! The Gate Knight comes!,災いの夜！門番の騎士が来た！,灾厄之夜！守门骑士来了！,무한 모드 보스 (성)
+night.wave.bishop,재앙의 밤! 주교가 종을 울린다!,Night of Calamity! The Bishop tolls the bell!,災いの夜！司教が鐘を鳴らす！,灾厄之夜！主教敲响了钟！,무한 모드 보스 (성)
 night.result,닫은 틈 %d  ·  놓친 틈 %d,Rifts sealed %d  ·  missed %d,閉じた裂け目 %d  ·  逃した %d,关闭裂隙 %d  ·  错过 %d,무한 모드 결과 한 줄
 item.claw,용의 발톱,Dragon claw,竜の爪,龙爪,잿불룡을 이기면 얻는 재화 (+11 강화에 쓴다)
 item.scale,용의 비늘,Dragon scale,竜の鱗,龙鳞,잿불룡을 이기면 얻는 재화 (오로라에 쓴다)

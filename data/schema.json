@@ -1037,7 +1037,7 @@
 			"output": "list",
 			"columns": {
 				"id": { "type": "string" },
-				"trait": { "type": "enum", "values": ["tough", "mend", "rush", "split", "quick"] },
+				"trait": { "type": "enum", "values": ["tough", "mend", "rush", "split", "quick", "wrath"] },
 				"first": { "type": "string" },
 				"second": { "type": "string" },
 				"keeper": { "type": "string" },
@@ -1045,7 +1045,7 @@
 				"keeper_size": { "type": "float", "min": 0.5, "max": 2 },
 				"element": { "type": "ref", "table": "elements" },
 				"color": { "type": "color" },
-				"view": { "type": "int", "min": 0, "max": 4 }
+				"view": { "type": "int", "min": 0, "max": 5 }
 			}
 		},
 		"shop": {

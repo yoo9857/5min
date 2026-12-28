@@ -1,0 +1,44 @@
+{
+  "_comment": "시공의 틈의 원화 지시문 (python tools/art/gen_rift.py draw <이름> 이 하나씩 그린다). views = 틈 너머의 시대 여섯 (칸 순서 = endless_rifts.csv 의 view), shards = 깨진 하늘의 조각(테두리), scar = 갈라진 땅, stones = 떠오르는 돌",
+  "view": "A deep EYE-LEVEL VISTA seen through a torn hole in the sky, as if the viewer stands on the threshold of another age and could step in. This is a landscape painting with a low horizon and strong depth, NOT a map, NOT a bird's-eye view. Composition for a tall narrow opening: the one landmark stands in the CENTRE of the canvas at middle height, clear and big, lit from behind so its silhouette reads at the size of a thumb; a path leads from the bottom edge straight toward it; near things frame the left and right edges as darker silhouettes; three clear distances (near dark, middle rich, far pale and glowing). Strong single light, rich deep shadows, high contrast, one ruling colour. No characters, no creatures, no writing. Paint edge to edge, no border. THE PLACE: ",
+  "views": {
+    "frost": {
+      "ref": "art/story/ch_pass.jpg",
+      "prompt": "the FROZEN AGE. A colossal waterfall frozen in mid-fall between two black cliffs, inside it the glowing blue heart of a glacier; a causeway of cracked ice leads to it; giant icicles hang along the top edge; blown snow; night sky with a pale cyan aurora. Ruling colour icy cyan blue."
+    },
+    "mist": {
+      "ref": "art/story/ch_pass.jpg",
+      "prompt": "the AGE OF MIST. A drowned forest of huge pale dead trees standing in still dark water, and in the centre a tall broken stone archway with a soft violet moon exactly inside it; stepping stones lead to it through low rolling mist; small floating wisps of lilac light. Ruling colour soft violet."
+    },
+    "ember": {
+      "ref": "art/story/ch_castle.jpg",
+      "prompt": "the AGE OF EMBERS. A mighty volcano split open in the centre with a straight river of glowing lava running from it toward the viewer between black basalt columns; a causeway of dark stone slabs beside it; glowing ash and sparks fill the dark red sky; burnt tree trunks frame the sides. Ruling colour deep orange."
+    },
+    "mirror": {
+      "ref": "art/story/ch_forest.jpg",
+      "prompt": "the MIRROR GROVE. One immense ancient tree with a glowing emerald crown standing in the centre of a perfectly still lake that mirrors it, hundreds of tiny lanterns in its branches; a root bridge leads to it; giant ferns and leaning trunks frame the sides; the light comes from the tree. Ruling colour emerald and teal green."
+    },
+    "bell": {
+      "ref": "art/story/ch_pass.jpg",
+      "prompt": "the AGE OF BELLS. A towering golden bell tower rising above a sea of clouds at sunset, its enormous bronze bell visible in the open arch, huge broken clock wheels and gear rings hanging in the air around it; a floating stairway of stone steps leads to it. Clock faces have only plain marks, no numerals. Ruling colour warm gold."
+    },
+    "castle": {
+      "ref": "art/story/ch_castle.jpg",
+      "prompt": "the AGE OF THE ASHEN CASTLE. The gigantic gate of a dark royal castle at night, its portcullis half raised with fierce crimson light pouring out from inside; tall black towers with pointed roofs above; two rows of knight statues with lowered swords and iron braziers line the straight paved road to the gate; torn crimson banners; grey ash falling like snow. Ruling colour crimson red with ash grey."
+    }
+  },
+  "pieces": {
+    "scar": {
+      "kind": "decals",
+      "aspect": "square",
+      "ref": "art/terrain/battlefield/raw/decals.png",
+      "prompt": "Only ONE single very large decal filling about 90 percent of the canvas: the ground burst open from below. In the middle a deep black irregular star-shaped pit; around it the dark brown burnt earth is broken into about twenty thick slabs that have been pushed up and tilt outward like opened petals, big near the pit, smaller and flatter toward the outside, with crumbs of earth between them; about twelve jagged cracks run outward from the pit past the slabs and get thinner until they end in fine points at different lengths. Inside the pit's rim and deep inside every crack there is a thin line of pure WHITE light. The slabs are dark grey-brown with lit upper-left edges and thin dark outlines. The outer border is ragged, no perfect circle, no ring, no symbols, no grass."
+    },
+    "stones": {
+      "kind": "icons",
+      "aspect": "landscape",
+      "ref": "art/terrain/landmarks/war.png",
+      "prompt": "Exactly 12 separate floating pieces of torn-up ground in a neat grid of 4 columns and 3 rows, each alone in its own cell with a wide empty green gap all round, none touching. They were ripped out of a burnt battlefield and hang weightless in the air, each tilted differently, seen from the front and slightly from above, flat or crumbly on top and jagged and pointed underneath. Row 1 (big): a thick slab of dark burnt earth with a tuft of withered grass and hanging roots; a cracked grey boulder; a broken piece of paved road with three cobblestones; a chunk of earth with a snapped wooden stake in it. Row 2 (middle): a sharp grey rock splinter; a broken arc of a carved stone clock dial with plain hour marks and no numerals; half of a rusty iron cogwheel; a cracked round paving stone. Row 3 (small): four different small pointed pebbles and crumbs of earth. Dark grey-brown and slate grey, lit from the upper left, thin dark outlines, chunky painted shapes. No gold trim, no gems, no glow, no flames, no smoke, no creature, no skull."
+    }
+  }
+}

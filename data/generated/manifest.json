@@ -18,12 +18,12 @@
 			"source_md5": "1f076c4b7636361094e4471031e113a7"
 		},
 		"endless_rifts": {
-			"rows": 5,
-			"source_md5": "a86a243128fcf7b7867703abdc3a9859"
+			"rows": 6,
+			"source_md5": "d3f070ec6753923a6429597b8ebaa7c1"
 		},
 		"endless_waves": {
-			"rows": 44,
-			"source_md5": "eb9f9ebed6fadb6164412463eb84172c"
+			"rows": 64,
+			"source_md5": "0bf39211d3fb8df4c68d4a64dfc7a873"
 		},
 		"event_login": {
 			"rows": 14,
@@ -78,16 +78,16 @@
 			"source_md5": "e6b25e0a17823017ff278a4884f2fe56"
 		},
 		"stage_waves": {
-			"rows": 288,
-			"source_md5": "a50fa47a470fadb9f66acada299e4f92"
+			"rows": 323,
+			"source_md5": "a4d8754f9abeee2f9aab986fa3efc73f"
 		},
 		"stages": {
 			"rows": 30,
 			"source_md5": "fab3520e222eb0fccb832e2673eeaffc"
 		},
 		"texts": {
-			"rows": 2138,
-			"source_md5": "5badbe46318329b4afca154bdc89d1c8"
+			"rows": 2145,
+			"source_md5": "f6cbef0d90ffcbe3a4fee965905d54ea"
 		},
 		"tower_parts": {
 			"rows": 52,
