@@ -3,6 +3,7 @@
 extends RefCounted
 
 const StoreDoor := preload("res://game/net/store_door.gd")
+const ShopLock := preload("res://game/app/pages/shop_lock.gd")
 const SESSION := "user://test_net_session.json"
 
 
@@ -221,9 +222,13 @@ func _store(check: Callable) -> void:
 	http.answer({ "restored": ["vip"], "unclaimed": ["starter"] })
 	check.call(said[-1] == "/2" and str(http.sent[0][1]["item_id"]) == "starter", "복원: 돈만 내고 못 받은 것이 섞여 있으면 그것은 구매로 보낸다")
 	http.answer({})
+	StoreDoor.answered = false
+	check.call(ShopLock.why("gems_300") == "", "결제: 장터의 답을 기다리는 동안에는 상품을 닫지 않는다")
 	clerk.take({ "op": "products", "list": [{ "product": StoreDoor.product_of("vip"), "price": "$9.99" }] })
+	check.call(ShopLock.why("gems_300") == T.t("story.preparing") and ShopLock.why("vip") == "", "결제: 장터에 아직 없는 상품은 「…」 로 두지 않고 준비 중으로 닫는다")
 	check.call(ShopPage.price_of(GameDB.shop["vip"], "vip") == "$9.99" and not ShopPage._test_store(), "결제: 값은 장터가 알려 준 그 나라 돈으로 보인다")
 	StoreDoor.prices.clear()
+	StoreDoor.answered = false
 	OS.unset_environment("FIVE_NATIVE")
 	OS.unset_environment(StoreDoor.ASK)
 	rules["store"] = was

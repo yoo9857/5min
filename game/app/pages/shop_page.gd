@@ -8,6 +8,7 @@ signal purchased(item_id: String)
 signal earn_requested(id: String)
 
 const StoreDoor := preload("res://game/net/store_door.gd")
+const Lock := preload("res://game/app/pages/shop_lock.gd")
 const SECTIONS: Array[String] = ["gacha", "special", "packages", "currency"]
 const LobbyButton := preload("res://game/ui/lobby_button.gd")
 const Banner := preload("res://game/app/pages/shop_banner.gd")
@@ -267,7 +268,7 @@ func refresh() -> void:
 		var b: LobbyButton = buy_buttons[id]
 		if not row["once"] and b.disabled == _buying and not b.text.is_empty():
 			continue
-		var status := _unavailable(id)
+		var status := Lock.why(id)
 		b.disabled = _buying or status != ""
 		var face := LobbyButton.Face.ENHANCE if row["pay"] == "gems" else LobbyButton.Face.DEPLOY
 		b.display(LobbyButton.Face.LOCKED if b.disabled else face, status if status != "" else _prices[id])
@@ -278,7 +279,7 @@ func refresh() -> void:
 			tag.visible = Profile.has_perk(perk)
 	_refresh_balance()
 	if confirm_open():
-		if _unavailable(_pending) != "":
+		if Lock.why(_pending) != "":
 			_cancel()
 		else:
 			_refresh_review()
@@ -296,21 +297,6 @@ func _refresh_balance() -> void:
 	if _balance.get_meta("amount", -1) != amount:
 		_balance.set_meta("amount", amount)
 		_balance.text = T.t("shop.gem_balance", [T.number(amount)])
-
-
-## 같은 혜택만 주는 상품은 다른 묶음으로 혜택을 모두 받았을 때도 잠근다.
-static func _unavailable(id: String) -> String:
-	var row: Dictionary = GameDB.shop[id]
-	if row["once"] and Profile.bought(id) > 0:
-		return T.t("shop.bought")
-	if str(row.get("perks", "")).is_empty():
-		return ""
-	var perks := GameDB.shop_perks(row)
-	if not perks.is_empty() and int(row["coins"]) + _gem_total(row) == 0 \
-			and GameDB.shop_items(row).is_empty() and GameDB.shop_tickets(row).is_empty() \
-			and perks.all(Profile.has_perk):
-		return T.t("shop.owned")
-	return ""
 
 
 static func _gem_total(row: Dictionary) -> int:
@@ -374,7 +360,7 @@ static func contents(item_id: String, review := false) -> Array[String]:
 func ask_purchase(item_id: String) -> void:
 	if _buying or confirm_open() or not GameDB.shop.has(item_id):
 		return
-	if _unavailable(item_id) != "":
+	if Lock.why(item_id) != "":
 		return
 	var row: Dictionary = GameDB.shop[item_id]
 	_pending = item_id
@@ -446,7 +432,7 @@ func confirm_purchase() -> bool:
 	_confirm.visible = false
 	var id := _pending
 	_pending = ""
-	if id == "" or _buying or _unavailable(id) != "":
+	if id == "" or _buying or Lock.why(id) != "":
 		return false
 	var row: Dictionary = GameDB.shop[id]
 	if row["pay"] == "gems" and Profile.currency("gems") < int(row["price"]):

@@ -150,6 +150,41 @@ func test_feed() -> void:
 	DirAccess.remove_absolute(SESSION)
 
 
+## 로그인으로 계정이 바뀌어 로비를 새로 열 때 받아 둔 표도 같이 갈아 끼운다 (잇달아 두 번 새로 열렸다)
+func test_patch_with_account() -> void:
+	var was := LivePatch.home
+	LivePatch.home = HOME
+	_clean()
+	Backend.use_mode(Backend.MODE_HTTP, URL, SESSION)
+	var feed := Backend.live
+	feed.set_process(false)
+	var pack := _pack(_edit("shop.json", func(t: Dictionary) -> void: t["starter"]["price"] = 999))
+	feed.receive(pack["text"], pack["hash"])
+	var stage := Node.new()
+	add_child(stage)
+	var old_stage := Router.stage
+	var old_path := Router.current_path
+	Router.stage = stage
+	var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
+	lobby.enter({})
+	stage.add_child(lobby)
+	await get_tree().process_frame
+	lobby._on_account_changed("")
+	check(Router.busy and feed.patch.is_empty() and int(GameDB.shop["starter"]["price"]) == 999, "소식: 계정이 바뀌어 새로 열 때 받아 둔 표도 함께 갈아 끼운다")
+	while Router.busy:
+		await get_tree().process_frame
+	stage.queue_free()
+	await get_tree().process_frame
+	Router.stage = old_stage
+	Router.current_path = old_path
+	GameDB.use_live({})
+	Backend.use_mode(Backend.MODE_LOCAL)
+	await get_tree().process_frame
+	_clean()
+	LivePatch.home = was
+	DirAccess.remove_absolute(SESSION)
+
+
 ## 디스코드 단추: 주소를 넣기 전에는 없고, 넣으면 설정 · 새 소식에 생기고, 디스코드 초대가 아닌 주소는 열지 않는다
 func test_discord_button() -> void:
 	var before: Variant = GameDB.balance["community"]["discord"]

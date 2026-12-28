@@ -83,7 +83,11 @@ func test_attendance() -> void:
 	auto.consent.tick_all(false)
 	check(auto.consent.agree_button.disabled, "약관: [모두 동의하기]를 끄면 다시 잠김")
 	auto.consent.tick_all(true)
+	auto._account._waiting = true
 	auto.consent.agree_button.pressed.emit()
+	check(not auto.attendance_open() and not auto.consent.visible, "출석: 로그인 창에 다녀오는 동안에는 띄우지 않는다 (곧 다른 계정이 될 수 있다)")
+	auto._account._waiting = false
+	auto._on_server_state()
 	var opened := auto.attendance_open()
 	auto.queue_free()
 	await get_tree().process_frame

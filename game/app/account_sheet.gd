@@ -350,6 +350,11 @@ func _login_row(provider: String, linked: bool) -> Control:
 	return row
 
 
+## 로그인 창에 다녀오는 중인가 (이 창은 안 보여도)
+func waiting() -> bool:
+	return _waiting
+
+
 func _set_waiting(on: bool) -> void:
 	_waiting = on
 	close_button.disabled = on

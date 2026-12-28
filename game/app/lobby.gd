@@ -286,12 +286,19 @@ func account_open() -> bool:
 
 ## 이 기기가 다른 계정이 됐다 (불러오기 · 합치기) → 로비를 그 계정으로 새로
 func _on_account_changed(notice: String) -> void:
-	Router.goto(Routes.LOBBY, { "notice": notice, "tab": _tab })
+	_reopen({ "notice": notice, "tab": _tab })
 
 
 ## 다른 기기가 인계 코드로 이 계정을 가져갔다 (또는 지워졌다) → 새 게스트로 새로 열고 안내
 func _on_account_lost() -> void:
-	Router.goto(Routes.LOBBY, { "notice": T.t("account.moved_away") })
+	_reopen({ "notice": T.t("account.moved_away") })
+
+
+## 새로 여는 김에 받아 둔 표도 갈아 끼운다: 따로 하면 화면이 잇달아 두 번 새로 열린다
+func _reopen(params: Dictionary) -> void:
+	if Backend.live != null and not Backend.live.patch.is_empty():
+		Backend.live.apply()
+	Router.goto(Routes.LOBBY, params)
 
 
 ## 미션에서 출석으로 이동했을 때만 닫은 뒤 원래 목록을 다시 연다.
@@ -620,9 +627,9 @@ func show_notice(text: String) -> void:
 	_notice.anchor_bottom = anchor
 
 
-## 로비 위에 창이 열려 있나
+## 로비 위에 창이 열려 있나 (기기의 로그인 창에 다녀오는 동안도: 곧 다른 계정이 될 수 있어 출석 · 안내를 띄우지 않는다)
 func overlay_open() -> bool:
-	return (entry.guide != null and entry.guide.reading()) or _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible or [_community, _elements, _wings, _aura].any(func(sheet: Control) -> bool: return sheet != null and sheet.visible)
+	return (entry.guide != null and entry.guide.reading()) or _settings.visible or _ranking.visible or _boss.visible or _attendance.visible or _daily.visible or _events.visible or _mail.visible or _invite.visible or _account.visible or _account.waiting() or [_community, _elements, _wings, _aura].any(func(sheet: Control) -> bool: return sheet != null and sheet.visible)
 
 
 func notice_anchor() -> float:

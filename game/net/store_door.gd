@@ -12,6 +12,8 @@ const NATIVE_SAID := "said"
 
 ## 상품 id → 그 나라 돈으로 적은 값 ("₩5,900" · "$4.99"). 심사 지침: 결제할 돈을 그대로 보여 준다
 static var prices: Dictionary[String, String] = {}
+## 장터가 값을 묻는 말에 답한 적이 있나 (답에 없는 상품은 아직 장터에 없는 것이다)
+static var answered := false
 var _asks: Array[Dictionary] = []
 var _heard: Array[String] = []
 

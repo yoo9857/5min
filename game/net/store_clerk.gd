@@ -99,6 +99,7 @@ func _ask_prices() -> void:
 func take(answer: Dictionary) -> void:
 	match str(answer.get("op", "")):
 		"products":
+			StoreDoor.answered = true
 			for one: Dictionary in answer.get("list", []):
 				StoreDoor.prices[StoreDoor.item_of(str(one["product"]))] = str(one["price"])
 			GameLog.info("Store", "products %d" % StoreDoor.prices.size())
