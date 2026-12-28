@@ -32,15 +32,7 @@ func test_character_page_many() -> void:
 	check(real.find_children("*", "HeroPreview", true, false).is_empty(), "도감: 원화 화면에 전투 모델을 생성하지 않음")
 	var stage: Control = real._picture
 	stage.display("bellkeeper")
-	var alive: bool = stage.is_live() and stage.is_processing()
-	var first: Rect2 = stage._picture()[1]
-	stage._live_frame = int(stage._live["frames"]) - 1
-	var last: Rect2 = stage._picture()[1]
-	var sheet_size: Vector2 = (stage._picture()[0] as Texture2D).get_size()
-	check(alive and first.position == Vector2.ZERO and last.position != first.position and Rect2(Vector2.ZERO, sheet_size).encloses(last)
-			and is_equal_approx(first.size.x * 3.0, first.size.y * 2.0), "도감: 살아 움직이는 카드는 시트 안의 2:3 칸을 차례로 그림")
-	stage.display("priest")
-	check(not stage.is_live() and stage._live.is_empty(), "도감: 멈춘 카드로 바꾸면 움직이는 시트를 내려놓음")
+	check(stage.texture == load("res://art/collection/cards/bellkeeper.jpg") or stage.texture == load("res://art/collection/bellkeeper.png"), "도감: 벨라도 다른 용사와 같은 카드 그림")
 	real.mark_selected("swordsman")
 	real.view("mage")
 	var selected_stats := HeroLoadout.stats("swordsman", Profile.worn_weapon("swordsman"))

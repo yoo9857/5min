@@ -6,8 +6,6 @@ const GOLD := Color("ffda68")
 const LIGHT := preload("res://art/gacha/spark_dot.png")
 ## 물감이 번져 새 그림이 다 드러나는 시간
 const MELT_SEC := 0.75
-## 살아 움직이는 카드: 프레임 시트의 칸 수 · 프레임 수 · 초당 장수 (tools/art/live_card.py)
-const LIVE := "res://data/config/live_cards.json"
 const LateArt := preload("res://game/ui/late_art.gd")
 const Background := preload("res://core/background.gd")
 ## 카드용 408×612 원화에서 양 눈의 중심. 카드 높이가 바뀌어도 이름표 위에 얼굴을 둔다.
@@ -18,11 +16,10 @@ const EYES := {
 	"assassin": Vector2(218, 91), "priest": Vector2(203, 100),
 	"warlock": Vector2(194, 148), "frost_witch": Vector2(209, 130),
 	"druid": Vector2(221, 114), "pyromancer": Vector2(209, 101),
-	"bellkeeper": Vector2(256, 155),
+	"bellkeeper": Vector2(155, 92),
 	"archivist": Vector2(212, 84),
 }
 
-static var _live_cards: Dictionary = {}
 
 var thumbnail := false
 ## 도감 칸: 책에 인쇄한 작은 삽화 (이름은 그림 아래 종이에)
@@ -41,9 +38,6 @@ var dim := false
 var _original := false
 var _frame: StyleBoxTexture
 var _pending := ""
-var _live: Dictionary = {}
-var _live_t := 0.0
-var _live_frame := 0
 var _melt := 1.0
 
 
@@ -101,25 +95,9 @@ func display(id: String, prepared: Texture2D = null) -> void:
 	if not _original:
 		texture = HeroLook.portrait(id)
 	tint = Rarity.COLORS.get(Enhance.rarity("character", id), GOLD)
-	_load_live(id)
-	queue_redraw()
-
-
-## 큰 그림(상세)에서만, 시트가 있는 용사만 움직인다. 목록의 작은 카드는 멈춘 그림 그대로 — 시트는 다른 용사를 보면 풀린다.
-func _load_live(id: String) -> void:
-	_live = {}
-	_live_t = 0.0
-	_live_frame = 0
-	var path := ROOT + "live/" + id + ".jpg"
-	if not thumbnail:
-		if _live_cards.is_empty():
-			_live_cards = JsonIO.read(LIVE).get("data", {})
-		var card: Dictionary = _live_cards.get(id, {})
-		if not card.is_empty() and ResourceLoader.exists(path):
-			_live = card.duplicate()
-			_live["sheet"] = load(path) as Texture2D
-	_waits = _original and not thumbnail and _live.is_empty()
+	_waits = _original and not thumbnail
 	_awake()
+	queue_redraw()
 
 
 ## 책에 인쇄한 그림을 바꾸기 직전: 지금 보이는 것을 물감에 맡겨 둔다 (번지던 중이면 그 앞의 것까지)
@@ -133,10 +111,9 @@ func keep() -> void:
 			paint.set_shader_parameter("older" + key, paint.get_shader_parameter("before" + key))
 		paint.set_shader_parameter("older_bloom", smoothstep(0.0, 1.0, _melt))
 		paint.set_shader_parameter("has_older", 1.0)
-	var picture := _picture()
-	var sheet := (picture[0] as Texture2D).get_size()
-	var cut := _cut(picture[1], size)
-	paint.set_shader_parameter("before", picture[0])
+	var sheet := texture.get_size()
+	var cut := _cut(sheet, size)
+	paint.set_shader_parameter("before", texture)
 	paint.set_shader_parameter("before_uv", Vector4(cut.position.x / sheet.x, cut.position.y / sheet.y, cut.size.x / sheet.x, cut.size.y / sheet.y))
 	paint.set_shader_parameter("has_before", 1.0)
 
@@ -162,13 +139,13 @@ func _soak(delta: float) -> void:
 
 
 func _awake() -> void:
-	set_process(_waits or not _live.is_empty() or _melt < 1.0)
+	set_process(_waits or _melt < 1.0)
 
 
 ## 칸에 맞춰 보이는 부분 (비를 지키고 넘치는 쪽을 자른다, 위쪽을 더 남긴다)
-func _cut(area: Rect2, room: Vector2) -> Rect2:
-	var span := room * minf(area.size.x / room.x, area.size.y / room.y)
-	return Rect2(area.position + (area.size - span) * Vector2(0.5, 0.1), span)
+func _cut(area: Vector2, room: Vector2) -> Rect2:
+	var span := room * minf(area.x / room.x, area.y / room.y)
+	return Rect2((area - span) * Vector2(0.5, 0.1), span)
 
 
 func _take_original() -> void:
@@ -182,10 +159,6 @@ func _take_original() -> void:
 		_awake()
 
 
-func is_live() -> bool:
-	return not _live.is_empty()
-
-
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
@@ -193,25 +166,6 @@ func _process(delta: float) -> void:
 		_soak(delta)
 	if _waits:
 		_take_original()
-		return
-	if _live.is_empty():
-		return
-	_live_t += delta
-	var now := int(_live_t * float(_live["fps"])) % int(_live["frames"])
-	if now != _live_frame:
-		_live_frame = now
-		queue_redraw()
-
-
-## 지금 그릴 그림과 그 안의 영역 (움직이는 카드면 시트의 한 칸)
-func _picture() -> Array:
-	if _live.is_empty():
-		return [texture, Rect2(Vector2.ZERO, texture.get_size())]
-	var sheet: Texture2D = _live["sheet"]
-	var columns := int(_live["columns"])
-	var rows := ceilf(float(_live["frames"]) / columns)
-	var cell := sheet.get_size() / Vector2(columns, rows)
-	return [sheet, Rect2(Vector2(_live_frame % columns, floorf(float(_live_frame) / columns)) * cell, cell)]
 
 
 func mark(active: bool, locked: bool) -> void:
@@ -234,16 +188,14 @@ func _draw() -> void:
 	elif thumbnail:
 		draw_rect(rect, Color("111931"))
 	if texture != null:
-		var picture := _picture()
-		var area: Rect2 = picture[1]
-		var src := area.size
+		var src := texture.get_size()
 		if _original:
-			var cut := _cut(area, inner.size)
+			var cut := _cut(src, inner.size)
 			if thumbnail:
 				var span := cut.size * 0.68
 				var eyes: Vector2 = EYES.get(hero, Vector2(204, 160))
-				cut = Rect2(area.position + (eyes * src / Vector2(408, 612) - span * Vector2(0.5, 0.44)).clamp(Vector2.ZERO, src - span), span)
-			draw_texture_rect_region(picture[0] as Texture2D, inner, cut, tone)
+				cut = Rect2((eyes * src / Vector2(408, 612) - span * Vector2(0.5, 0.44)).clamp(Vector2.ZERO, src - span), span)
+			draw_texture_rect_region(texture, inner, cut, tone)
 		else:
 			var extent := src * minf(inner.size.x / src.x, inner.size.y / src.y)
 			draw_texture_rect(texture, Rect2(inner.get_center() - extent * 0.5, extent), false, tone)

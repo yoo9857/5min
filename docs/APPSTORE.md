@@ -110,7 +110,7 @@ uv run --with pillow python tools/store/appstore_shots.py ko                    
 
 - **개인정보**: 추적 안 함. 사용자에게 연결되는 것 = 사용자 ID · 게임 콘텐츠 · 구매 기록(앱 기능), 제품 상호작용(분석: 접속한 날짜), 기타 데이터(앱 기능 · 분석: 국가 코드, 90일 두는 접속 IP). 2026-12-27 에 App Store Connect 에 게시했다. 앱 안의 `PrivacyInfo.xcprivacy` 와 같은 답이다 (프리셋 「iOS」 `privacy/collected_data/*`). 처리방침이 바뀌면 셋을 함께 고친다.
 - **암호화**: 면제되는 것만 쓴다 (HTTPS). 앱에 이미 적혀 있어 묻지 않는다.
-- **연령**: [RATING.md](RATING.md) 2장. 벨라 카드를 바꾸기 전이라 「성숙하거나 선정적인 주제」 = 가끔 (등록 결과: 9+ · 한국 12+ (앱 정보 화면 기준. API 의 koreaAgeRating 은 ALL 로 읽혀 서로 다르다 → 화면을 믿는다)). 카드를 바꾸면 `app.json` 의 `matureOrSuggestiveThemes` 를 `NONE` 으로.
+- **연령**: [RATING.md](RATING.md) 2장. 벨라 카드는 2026-12-28 에 새로 그렸다 → 그 그림이 든 판을 올린 뒤 「성숙하거나 선정적인 주제」를 없음으로 다시 보낸다 (`app.json` 은 고쳐 두었다). 지금 등록된 답은 가끔 (등록 결과: 9+ · 한국 12+ (앱 정보 화면 기준. API 의 koreaAgeRating 은 ALL 로 읽혀 서로 다르다 → 화면을 믿는다)).
 - **판매 지역**: 171곳. 뺀 곳과 까닭 (2026-12-27 확인, `app.json` 의 `not_sold_in`):
   - 중국 본토: 게임 출판 허가(판호)가 있어야 한다.
   - 브라질: 미성년자가 접할 수 있는 게임의 유료 뽑기를 금지한다 (법 15.211, 2026-03-17 시행). Apple 도 뽑기가 있다고 답한 앱은 브라질에서 18+ 로 올린다 ([Apple 공지](https://developer.apple.com/news/?id=f5zj08ey)).
