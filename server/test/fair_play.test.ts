@@ -27,6 +27,9 @@ describe("친구 초대", () => {
 		for (let i = 0; i < limit + 3; i += 1) {
 			const friend = await h.login();
 			assert.equal((await h.call("POST", "/v1/invite/redeem", friend.token, { request_id: requestId(), code })).status, 200);
+			const run = await start(friend.token);
+			later(300);
+			assert.equal((await report(friend.token, run, 300, true)).status, 200);
 			await h.call("DELETE", "/v1/account", friend.token, { confirm: "DELETE" });
 		}
 		const info = (await h.call("GET", "/v1/invite", inviter.token)).body;
@@ -34,6 +37,21 @@ describe("친구 초대", () => {
 		assert.equal(info.list.length, 0);
 		const sent = await h.db.query<{ n: number }>("SELECT count(*)::int AS n FROM mails WHERE player_id = $1 AND title->>'key' = 'mail.inviter.title'", [inviter.playerId]);
 		assert.equal(sent.rows[0].n, limit);
+	});
+
+	test("코드만 등록하고 버린 계정은 세지 않는다: 새 기기를 아무리 만들어도 보상 우편이 없다", async () => {
+		const inviter = await h.login();
+		const code = (await h.call("GET", "/v1/invite", inviter.token)).body.code;
+		for (let i = 0; i < 5; i += 1) {
+			const fake = await h.login();
+			assert.equal((await h.call("POST", "/v1/invite/redeem", fake.token, { request_id: requestId(), code })).status, 200);
+			const run = await start(fake.token);
+			later(100);
+			assert.equal((await report(fake.token, run, 100)).status, 200, "진 판은 치지 않는다");
+		}
+		assert.equal((await h.call("GET", "/v1/invite", inviter.token)).body.friends, 0);
+		const sent = await h.db.query<{ n: number }>("SELECT count(*)::int AS n FROM mails WHERE kind = 'invite' AND (player_id = $1 OR player_id IN (SELECT invitee_id FROM invites WHERE inviter_id = $1))", [inviter.playerId]);
+		assert.equal(sent.rows[0].n, 0);
 	});
 });
 

@@ -14,6 +14,7 @@ import { appOf, registerGate } from "./gate.ts";
 import { registerLive, type DiscordNews } from "./live.ts";
 import { bal, itemExists, nextStage, openEvents, rewardOf, shopItems, shopPerks, shopTickets, stageCode, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
 import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
+import { payInvite } from "./invites.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
 import { raidOperation, startRaid, reportRaid } from "./raid.ts";
 import { nicknameBanned, recordEndless, registerRanking, submitScore } from "./ranking.ts";
@@ -271,26 +272,27 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		}),
 	);
 
-	// 친구 초대: 내 코드 · 초대한 친구 · 누적 보상 단계 · 내가 코드를 등록할 수 있나
+	// 친구 초대: 내 코드 · 초대한 친구(friends = 첫 스테이지를 깬 친구 수, list = 코드를 등록한 모두) · 누적 보상 단계 · 내가 코드를 등록할 수 있나
 	app.get("/v1/invite", async (req) => {
 		const who = await auth(req);
 		const code = await inviteCode(db, who.playerId, Number(bal(data, "invite.code_length", 8)));
 		const friends = (
-			await db.query<{ nickname: string; created_at: Date }>(
-				"SELECT p.nickname, i.created_at FROM invites i JOIN players p ON p.id = i.invitee_id WHERE i.inviter_id = $1 ORDER BY i.created_at DESC LIMIT 100",
+			await db.query<{ nickname: string; created_at: Date; paid_at: Date | null }>(
+				"SELECT p.nickname, i.created_at, i.paid_at FROM invites i JOIN players p ON p.id = i.invitee_id WHERE i.inviter_id = $1 ORDER BY i.created_at DESC LIMIT 100",
 				[who.playerId],
 			)
 		).rows;
-		const mine = (await db.query("SELECT 1 FROM invites WHERE invitee_id = $1", [who.playerId])).rows.length > 0;
+		const mine = (await db.query<{ paid_at: Date | null }>("SELECT paid_at FROM invites WHERE invitee_id = $1", [who.playerId])).rows[0];
 		const { created_at: created, invited } = (await db.query<{ created_at: Date; invited: number }>("SELECT created_at, invited FROM players WHERE id = $1", [who.playerId])).rows[0];
 		const until = new Date(new Date(created).getTime() + Number(bal(data, "invite.redeem_days", 30)) * 86400_000);
 		const sent = new Set((await db.query<{ friends: number }>("SELECT friends FROM invite_milestones WHERE player_id = $1", [who.playerId])).rows.map((r) => r.friends));
 		return {
 			code,
 			friends: invited,
-			list: friends.map((f) => ({ nickname: f.nickname, joined: new Date(f.created_at).toISOString() })),
-			redeemed: mine,
-			can_redeem: !mine && now().getTime() < until.getTime(),
+			list: friends.map((f) => ({ nickname: f.nickname, joined: new Date(f.created_at).toISOString(), cleared: f.paid_at !== null })),
+			redeemed: mine !== undefined,
+			paid: mine !== undefined && mine.paid_at !== null,
+			can_redeem: mine === undefined && now().getTime() < until.getTime(),
 			redeem_until: until.toISOString(),
 			max_friends: Number(bal(data, "invite.max_friends", 50)),
 			invitee: rewardOf(bal<Row>(data, "invite.invitee", {})),
@@ -299,7 +301,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		};
 	});
 
-	// 초대 코드 등록 (초대받은 사람이 한 번): 두 사람에게 보상 우편, 초대한 사람의 누적 보상 단계도 우편으로
+	// 초대 코드 등록 (초대받은 사람이 한 번)
 	app.post("/v1/invite/redeem", (req, reply) =>
 		mutate(req, reply, "invite.redeem", async (q, who, b) => {
 			const code = text(b, "code").trim().toUpperCase();
@@ -314,35 +316,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				const fresh = await q.query("INSERT INTO invite_devices (device_hash) VALUES ($1) ON CONFLICT DO NOTHING RETURNING device_hash", [hash]);
 				if (fresh.rows.length === 0) throw new ApiError(409, "device_used");
 			}
-			await q.query("INSERT INTO invites (invitee_id, inviter_id, created_at) VALUES ($1, $2, $3)", [who.playerId, inviter.id, now()]);
-			await sendMail(q, data, who.playerId, {
-				kind: "invite",
-				title: { key: "mail.invitee.title" },
-				body: { key: "mail.invitee.body", args: [inviter.nickname] },
-				...rewardOf(bal<Row>(data, "invite.invitee", {})),
-			}, now());
-			const count = (await q.query<{ invited: number }>("UPDATE players SET invited = invited + 1 WHERE id = $1 RETURNING invited", [inviter.id])).rows[0].invited;
-			if (count <= Number(bal(data, "invite.max_friends", 50))) {
-				await sendMail(q, data, inviter.id, {
-					kind: "invite",
-					title: { key: "mail.inviter.title" },
-					body: { key: "mail.inviter.body", args: [me.nickname] },
-					...rewardOf(bal<Row>(data, "invite.inviter", {})),
-				}, now());
-			}
-			for (const m of bal<Row[]>(data, "invite.milestones", [])) {
-				const need = Number(m.friends);
-				if (count < need) continue;
-				const fresh = await q.query("INSERT INTO invite_milestones (player_id, friends) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING friends", [inviter.id, need]);
-				if (fresh.rows.length === 0) continue;
-				await sendMail(q, data, inviter.id, {
-					kind: "invite",
-					title: { key: "mail.milestone.title", args: [need] },
-					body: { key: "mail.milestone.body", args: [need] },
-					...rewardOf(m),
-				}, now());
-			}
-			return { inviter: inviter.nickname };
+			await q.query("INSERT INTO invites (invitee_id, inviter_id, created_at, paid_at) VALUES ($1, $2, $3, NULL)", [who.playerId, inviter.id, now()]);
+			// 두 사람의 보상은 초대받은 사람이 첫 스테이지를 깬 뒤에 (invites.ts). 이미 깼으면 바로
+			return { inviter: inviter.nickname, paid: await payInvite(q, data, who.playerId, now()) };
 		}),
 	);
 
@@ -715,6 +691,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 					out.reward = Number(data.stages[stageId]?.reward ?? 0);
 					out.next = nextStage(data, stageId);
 					await addCurrency(q, who.playerId, Number(out.reward), 0, "first_clear", stageId);
+					await payInvite(q, data, who.playerId, now());
 					// 축하 선물 우편 (balance story.clear_gifts): 처음 깬 모두에게 한 번. 스토어 리뷰와 엮지 않는다 (Play 정책)
 					const gift = bal<Record<string, Row>>(data, "story.clear_gifts", {})[stageId];
 					if (gift !== undefined) {

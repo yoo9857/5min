@@ -250,7 +250,7 @@ func _update_input(code := code_edit.text) -> void:
 	if can:
 		_redeem_note.text = warning if warning != "" else T.t("invite.enter_note", [int(GameDB.bal("invite.redeem_days", 30))])
 	else:
-		_redeem_note.text = T.t("invite.done") if _mail.visible else T.t("invite.closed")
+		_redeem_note.text = T.t("invite.closed") if not _mail.visible else T.t("invite.done" if bool(info.get("paid", true)) else "invite.done_waiting")
 
 
 func redeem() -> void:
@@ -282,9 +282,10 @@ func redeem() -> void:
 		code_edit.clear()
 		info["can_redeem"] = false
 		info["redeemed"] = true
+		info["paid"] = bool(result.get("paid", true))
 		_update_input()
 		var inviter := str(result.get("inviter", ""))
-		notice_requested.emit(T.t("invite.redeemed", [inviter if inviter != "" else T.t("profile.default_name")]))
+		notice_requested.emit(T.t("invite.redeemed" if bool(info["paid"]) else "invite.redeemed_waiting", [inviter if inviter != "" else T.t("profile.default_name")]))
 		redeemed.emit())
 
 
@@ -420,11 +421,15 @@ func _fill(result: Dictionary) -> void:
 	_friends.visible = online
 	_friends.text = T.t("invite.count", [int(result.get("friends", 0))])
 	_names.visible = online
-	var names: Array[String] = []
-	for f: Dictionary in (result.get("list", []) as Array).slice(0, FRIENDS_SHOWN):
-		var shown := str(f.get("nickname", ""))
-		names.append(shown if shown != "" else T.t("profile.default_name"))
-	_names.text = T.t("invite.names", [", ".join(names)]) if not names.is_empty() else T.t("invite.no_friends")
+	var lines := PackedStringArray()
+	for cleared: bool in [true, false]:
+		var names: Array[String] = []
+		for f: Dictionary in (result.get("list", []) as Array).filter(func(f: Dictionary) -> bool: return bool(f.get("cleared", true)) == cleared).slice(0, FRIENDS_SHOWN):
+			var shown := str(f.get("nickname", ""))
+			names.append(shown if shown != "" else T.t("profile.default_name"))
+		if not names.is_empty():
+			lines.append(T.t("invite.names" if cleared else "invite.names_waiting", [", ".join(names)]))
+	_names.text = "\n".join(lines) if not lines.is_empty() else T.t("invite.no_friends")
 
 
 func _fill_rewards(result: Dictionary) -> void:

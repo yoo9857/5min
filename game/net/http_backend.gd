@@ -516,15 +516,15 @@ func invite_info(done: Callable) -> void:
 					"tickets": str(m.get("tickets", "")), "items": str(m.get("items", "")), "sent": bool(m.get("sent", false)) })
 		var friends: Array = []
 		for raw: Variant in r.get("list", []):
-			friends.append({ "nickname": str((raw as Dictionary).get("nickname", "")) })
-		done.call({ "error": "", "code": str(r.get("code", "")), "friends": int(r.get("friends", 0)), "list": friends, "redeemed": bool(r.get("redeemed", false)),
+			friends.append({ "nickname": str((raw as Dictionary).get("nickname", "")), "cleared": bool((raw as Dictionary).get("cleared", true)) })
+		done.call({ "error": "", "code": str(r.get("code", "")), "friends": int(r.get("friends", 0)), "list": friends, "redeemed": bool(r.get("redeemed", false)), "paid": bool(r.get("paid", true)),
 				"can_redeem": bool(r.get("can_redeem", false)), "max_friends": int(r.get("max_friends", 0)), "milestones": milestones,
 				"invitee": r.get("invitee", {}), "inviter": r.get("inviter", {}) }))
 
 
 func redeem_invite(code: String, done: Callable) -> void:
 	_mutate("/v1/invite/redeem", { "code": code }, func(r: Dictionary) -> void:
-		done.call({ "error": str(r.get("error", "")), "inviter": str(r.get("inviter", "")) }))
+		done.call({ "error": str(r.get("error", "")), "inviter": str(r.get("inviter", "")), "paid": bool(r.get("paid", true)) }))
 
 
 func redeem_coupon(code: String, done: Callable) -> void:

@@ -648,7 +648,15 @@ describe("친구 초대", () => {
 		assert.equal(a.friends, 0);
 	});
 
-	test("등록: 두 사람 모두 보상 우편 · 누적 1명 단계 우편 · 다시는 already · 자기 코드는 self", async () => {
+	const clear = async (token: string, stage = "forest_1") => {
+		const run = await h.call("POST", "/v1/battle/start", token, { stage_id: stage });
+		h.clock.now = new Date(h.clock.now.getTime() + 300_000);
+		const done = await report(token, run.body.battle_id, { victory: true, survived_sec: 300 });
+		assert.equal(done.status, 200);
+		return done.body;
+	};
+
+	test("등록만 하면 아무 보상도 없고, 첫 스테이지를 깨면 두 사람 모두 우편 · 누적 1명 단계 우편 (한 번만) · 다시는 already · 자기 코드는 self", async () => {
 		const inviter = await h.login();
 		await h.call("PUT", "/v1/profile", inviter.token, { nickname: "초대왕" });
 		const code = (await info(inviter.token)).code;
@@ -659,16 +667,39 @@ describe("친구 초대", () => {
 		const ok = await redeem(friend.token, code.toLowerCase());
 		assert.equal(ok.status, 200);
 		assert.equal(ok.body.inviter, "초대왕");
-		assert.equal(ok.body.state.mail_unclaimed, waiting + 1, "초대 보상 우편 하나 더");
+		assert.equal(ok.body.paid, false);
+		assert.equal(ok.body.state.mail_unclaimed, waiting, "깨기 전에는 우편이 없다");
 		assert.equal((await redeem(friend.token, code)).body.error, "already");
+		const before = await info(inviter.token);
+		assert.deepEqual([before.friends, before.list[0].nickname, before.list[0].cleared, before.milestones[0].sent], [0, "새친구", false, false]);
+		assert.equal((await info(friend.token)).paid, false);
+		const first = await clear(friend.token);
+		assert.equal(first.first_clear, true);
+		const mailed = (await h.call("GET", "/v1/mail", friend.token)).body.mails as Record<string, any>[];
+		assert.deepEqual(mailed.filter((m) => m.kind === "invite").map((m) => [m.title.key, m.body.args[0], m.gems]), [["mail.invitee.title", "초대왕", 300]]);
+		await clear(friend.token);
+		await clear(friend.token, "forest_2");
+		assert.equal((await info(friend.token)).paid, true);
 		const mine = await info(inviter.token);
 		assert.equal(mine.friends, 1);
-		assert.equal(mine.list[0].nickname, "새친구");
+		assert.equal(mine.list[0].cleared, true);
 		assert.equal(mine.milestones[0].sent, true);
 		const box = (await h.call("GET", "/v1/mail", inviter.token)).body.mails as Record<string, any>[];
 		const kinds = box.map((m) => m.title.key);
-		assert.ok(kinds.includes("mail.inviter.title") && kinds.includes("mail.milestone.title"), JSON.stringify(kinds));
+		assert.deepEqual(kinds.filter((k) => String(k).startsWith("mail.inviter") || String(k).startsWith("mail.milestone")).sort(), ["mail.inviter.title", "mail.milestone.title"]);
 		assert.equal(box.find((m) => m.title.key === "mail.inviter.title")?.body.args[0], "새친구");
+	});
+
+	test("이미 첫 스테이지를 깬 사람은 등록하자마자 두 사람 모두 받는다", async () => {
+		const inviter = await h.login();
+		const code = (await info(inviter.token)).code;
+		const friend = await h.login();
+		await clear(friend.token);
+		const ok = await redeem(friend.token, code);
+		assert.equal(ok.body.paid, true);
+		assert.equal((await info(inviter.token)).friends, 1);
+		const box = (await h.call("GET", "/v1/mail", friend.token)).body.mails as Record<string, any>[];
+		assert.equal(box.filter((m) => m.title.key === "mail.invitee.title").length, 1);
 	});
 
 	test("없는 코드 not_found · 가입 30일이 지나면 expired · 지우고 다시 만든 같은 기기는 device_used", async () => {

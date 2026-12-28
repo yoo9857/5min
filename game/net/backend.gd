@@ -237,13 +237,13 @@ func claim_all_mail(done: Callable) -> void:
 	_run("claim_all_mail", [], done)
 
 
-## 친구 초대 정보 → { ok, error, code, friends, list: [{ nickname }], redeemed, can_redeem, milestones: [{ friends, coins, gems, tickets, sent }], invitee, inviter, max_friends }.
+## 친구 초대 정보 → { ok, error, code, friends(첫 스테이지를 깬 친구 수), list: [{ nickname, cleared }], redeemed, paid, can_redeem, milestones: [{ friends, coins, gems, tickets, sent }], invitee, inviter, max_friends }.
 ## 서버가 있어야 한다 (local = offline)
 func invite_info(done: Callable) -> void:
 	_run("invite_info", [], done)
 
 
-## 친구의 초대 코드 등록 → { ok, error, inviter }. not_found · self · already · expired · device_used
+## 친구의 초대 코드 등록 → { ok, error, inviter, paid(보상을 바로 받았나: 아니면 첫 스테이지를 깰 때) }. not_found · self · already · expired · device_used
 func redeem_invite(code: String, done: Callable) -> void:
 	_run("redeem_invite", [code], done)
 

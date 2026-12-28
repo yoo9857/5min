@@ -183,15 +183,18 @@ func _run() -> void:
 	check(str(self_try["error"]) == "self", "친구 초대: 내 코드는 self")
 	Backend.use_mode(Backend.MODE_HTTP, url, FRIEND_SESSION)
 	var friend_join := await ask("redeem_invite", [my_code.to_lower()])
-	check(bool(friend_join["ok"]) and str(friend_join["inviter"]) == "끝까지용사" and Profile.mail_unclaimed() >= 2, "친구 초대: 다른 기기가 코드 등록 → 친구 우편 (초대한 사람 이름)")
+	check(bool(friend_join["ok"]) and str(friend_join["inviter"]) == "끝까지용사" and not bool(friend_join["paid"]) and Profile.mail_unclaimed() == 1, "친구 초대: 다른 기기가 코드 등록 → 첫 스테이지를 깨기 전에는 환영 우편뿐")
+	var all_mail := await ask("claim_all_mail", [])
+	check(bool(all_mail["ok"]) and int(all_mail["count"]) == 1 and Profile.mail_unclaimed() == 0, "우편함: 모두 받기 (%d통)" % int(all_mail.get("count", 0)))
 	Backend.use_mode(Backend.MODE_HTTP, url, SESSION_PATH)
 	http = Backend.impl()
+	await ask("sync", [])
 	var after_invite := await ask("invite_info", [])
 	var inbox := await ask("mail_list", [])
 	var keys := (inbox.get("mails", []) as Array).map(func(m: Dictionary) -> String: return str((m["title"] as Dictionary).get("key", "")))
-	check(int(after_invite["friends"]) == 1 and keys.has("mail.inviter.title") and keys.has("mail.milestone.title"), "친구 초대: 초대한 사람에게 보상 · 1명 달성 우편 %s" % str(keys))
-	var all_mail := await ask("claim_all_mail", [])
-	check(bool(all_mail["ok"]) and int(all_mail["count"]) >= 2 and Profile.mail_unclaimed() == 0, "우편함: 모두 받기 (%d통)" % int(all_mail.get("count", 0)))
+	var waiting: Array = after_invite["list"]
+	check(int(after_invite["friends"]) == 0 and waiting.size() == 1 and not bool((waiting[0] as Dictionary)["cleared"]) and not keys.has("mail.inviter.title") and not keys.has("mail.milestone.title"),
+			"친구 초대: 친구가 첫 스테이지를 깰 때까지 초대한 사람의 보상도 없다 %s" % str(keys))
 
 	# 쿠폰: 사전예약 5MIN-HEROES(마이그레이션 013, 보석 300 · 용사 소환권 1) + server_e2e.py 가 운영자 API 로 만든 E2E-LATER(시작 전) · E2E-OLD(끝남)
 	var gems_before_coupon := Profile.currency("gems")

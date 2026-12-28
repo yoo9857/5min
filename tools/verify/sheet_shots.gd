@@ -61,7 +61,7 @@ func _run() -> void:
 		await _shot(code, "mail")
 		lobby._mail.visible = false
 		lobby.open_invite()
-		lobby._invite._fill({ "code": "K7M2QH9X", "friends": 3, "list": [{ "nickname": "Dawnstar" }], "redeemed": false, "can_redeem": true, "max_friends": 50,
+		lobby._invite._fill({ "code": "K7M2QH9X", "friends": 3, "list": [{ "nickname": "Dawnstar", "cleared": true }, { "nickname": "Moonlight", "cleared": false }], "redeemed": false, "can_redeem": true, "max_friends": 50,
 				"milestones": GameDB.bal("invite.milestones", []), "invitee": GameDB.bal("invite.invitee", {}), "inviter": GameDB.bal("invite.inviter", {}) })
 		await _shot(code, "invite")
 		lobby._invite.visible = false

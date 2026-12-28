@@ -80,8 +80,8 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `GET /mail` | — | `{ mails: [{ id, kind, title, body, coins, gems, claws, scales, tickets, items, created_at, expires_at, claimed }] }` — 열 때 모두에게 보낸 우편의 내 몫을 만든다 |
 | ★ `POST /mail/claim` | `{ mail_id }` | `{ coins, gems, claws, scales, tickets, items }` (`already` · `expired` · `not_found`) |
 | ★ `POST /mail/claim_all` | — | `{ count, coins, gems, claws, scales, tickets, items }` |
-| `GET /invite` | — | `{ code, friends, list, redeemed, can_redeem, redeem_until, max_friends, invitee, inviter, milestones: [{ friends, …보상, sent }] }` |
-| ★ `POST /invite/redeem` | `{ code }` | `{ inviter }` — 두 사람에게 보상 우편, 초대한 사람의 누적 단계 우편 (`not_found` · `self` · `already` · `expired` · `device_used`) |
+| `GET /invite` | — | `{ code, friends, list: [{ nickname, joined, cleared }], redeemed, paid, can_redeem, redeem_until, max_friends, invitee, inviter, milestones: [{ friends, …보상, sent }] }` — `friends` = 첫 스테이지를 깬 친구 수, `list` = 코드를 등록한 모두 |
+| ★ `POST /invite/redeem` | `{ code }` | `{ inviter, paid }` — 두 사람의 보상 · 초대한 사람의 누적 단계 우편은 초대받은 사람이 **첫 스테이지를 깬 때** (`src/invites.ts`, 이미 깼으면 바로 = `paid`) (`not_found` · `self` · `already` · `expired` · `device_used`) |
 | ★ `POST /coupon/redeem` | `{ code }` | `{ code, reward: { coins, gems, claws, scales, tickets, items }, mail_id }` — 보상은 우편 한 통 (아래 "쿠폰"). `format` · `not_found` · `already` · `closed` · `not_started` · `expired` · `sold_out` · `too_many_tries` |
 | `POST /admin/coupons` | (x-admin-key) `{ code?, count?, prefix?, coins, gems, claws, scales, tickets, items, starts_at, ends_at, max_uses?, note? }` | `{ coupons: [...] }` — code 를 주면 그 코드 하나, 비우면 `count` 개를 무작위로 (`PREFIX-XXXX-XXXX-XXXX`). 같은 코드 `exists` |
 | `GET /admin/coupons` | (x-admin-key) | `{ coupons: [{ code, …보상, starts_at, ends_at, max_uses, uses, accounts, active, status, note }] }` — status = `live` · `scheduled` · `ended` · `sold_out` · `off` |
@@ -223,7 +223,7 @@ Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 
 | 토큰 탈취 | DB 에는 sha256 만, 만료 `session_days` |
 | 요청 폭주 | 토큰 통 (`backend.rate`): 로그인한 요청은 **사람(토큰)마다**, 로그인 전은 IP 마다 — 통신사 공유 IP 뒤의 여러 사람이 서로를 막지 않게. 로그인 · 운영자 길과 없는 토큰은 늘 IP 로 센다 (아무 토큰이나 붙여 피하지 못하게). 서버를 여러 대로 늘리면 프록시에서 |
 | 앞 스테이지를 건너뛰어 첫 클리어 보상 | 서버가 스테이지 열림을 확인 (`locked`). 개발 서버만 `DEV_UNLOCK=1` 로 풀기 (게임의 개발자 모드와 짝) |
-| 초대 보상 되풀이 (계정을 지웠다 다시 만들기) | 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지이고, 이 수(`players.invited`)는 친구가 계정을 지워도 줄지 않는다 |
+| 초대 보상 되풀이 (계정을 지웠다 다시 만들기 · 기기 번호를 새로 만들기) | 보상은 초대받은 사람이 첫 스테이지를 깬 뒤에만 (`invites.paid_at`, 한 판은 서버 시계로 5분). 코드를 등록한 기기의 해시를 계정과 따로 남긴다 (`invite_devices`, 계정을 지워도 남음) → 같은 기기는 `device_used`. 자기 코드 `self`, 가입 `redeem_days` 일 뒤 `expired`, 초대한 사람 보상은 `max_friends` 명까지이고, 이 수(`players.invited`)는 친구가 계정을 지워도 줄지 않는다 |
 | 운영자 API 남용 | `ADMIN_KEY` 헤더가 맞아야, 열쇠가 없으면 API 자체가 없다. 운영자 우편 글은 언어마다 200자까지 |
 | 쿠폰 되풀이 · 맞히기 | 계정마다 한 번 (`coupon_redemptions` 기본 키), 수량은 쿠폰 줄을 잠그고 센다, 없는 코드를 몰아 넣으면 `too_many_tries` (`coupon.fail_*`). 게스트를 새로 만들어 공개 쿠폰을 또 받을 수는 있다 — 그 계정에만 들어가고 합치기는 쿠폰마다 한 번으로 줄인다 |
 | 표가 끝없이 커짐 | 한 시간마다 정리: 30일 지난 요청 기록 · 만료 세션 · 로그인 일회용 값 · 합치기 대기표 · 7일 넘게 보고 없는 전투 (`cleanup`) |

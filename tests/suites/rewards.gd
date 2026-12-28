@@ -365,6 +365,11 @@ func test_mail_invite() -> void:
 	invite._fill({ "code": "ABCD2345", "friends": 3, "list": [{ "nickname": "새친구" }], "redeemed": false, "can_redeem": true, "max_friends": 50,
 			"milestones": [{ "friends": 1, "coins": 10000, "sent": true }, { "friends": 3, "gems": 300, "sent": true }, { "friends": 5, "tickets": "character:3", "sent": false }],
 			"invitee": { "gems": 300 }, "inviter": { "gems": 200 } })
+	check(invite._names.text == T.t("invite.names", ["새친구"]), "친구 초대 창: 첫 스테이지를 깬 친구")
+	invite._fill({ "code": "ABCD2345", "friends": 1, "list": [{ "nickname": "막온친구", "cleared": false }, { "nickname": "새친구", "cleared": true }], "redeemed": true, "paid": false, "can_redeem": false })
+	check(invite._names.text == T.t("invite.names", ["새친구"]) + "\n" + T.t("invite.names_waiting", ["막온친구"]) and invite._redeem_note.text == T.t("invite.done_waiting"),
+			"친구 초대 창: 아직 못 깬 친구는 따로 · 내 선물도 첫 스테이지를 깬 뒤라고 알린다")
+	invite._fill({ "code": "ABCD2345", "friends": 3, "list": [], "redeemed": false, "can_redeem": true, "max_friends": 50 })
 	var copied := []
 	invite.notice_requested.connect(func(t: String) -> void: copied.append(t))
 	invite.copy_code()

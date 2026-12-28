@@ -1130,8 +1130,8 @@ mail.clear.body,%s 스테이지를 지켜 냈군요! 앞으로의 여정에 보�
 mail.clear.notice,%s 돌파 선물이 우편함에 도착했어요!,Your stage %s clear gift is in the mailbox!,%s突破ギフトがメールボックスに届きました！,%s通关礼物已送达邮箱！,%s = 스테이지 번호 · 처음 깨고 로비로 돌아왔을 때 알림
 mail.invitee.title,초대 코드 보상,Invite code reward,招待コード報酬,邀请码奖励,초대 코드를 등록한 사람의 우편 제목
 mail.invitee.body,%s 님의 초대로 함께하게 되었어요. 환영 선물이에요!,You joined through %s's invite. Here's your welcome gift!,%sさんの招待で参加しました。ウェルカムギフトです！,通过%s的邀请加入，这是欢迎礼物！,%s = 초대한 사람 닉네임
-mail.inviter.title,친구가 들어왔어요!,A friend joined!,友達が参加しました！,好友加入了！,초대한 사람의 우편 제목
-mail.inviter.body,%s 님이 내 초대 코드로 들어왔어요. 고마움의 선물이에요!,%s joined with your invite code. Thanks for inviting!,%sさんがあなたの招待コードで参加しました。お礼のギフトです！,%s使用了你的邀请码加入，这是感谢礼物！,%s = 초대받은 사람 닉네임
+mail.inviter.title,친구가 첫 스테이지를 깼어요!,Your friend cleared a stage!,友達が初ステージをクリア！,好友通过了第一关！,초대한 사람의 우편 제목
+mail.inviter.body,%s 님이 내 초대 코드로 들어와 첫 스테이지를 깼어요. 고마움의 선물이에요!,%s joined with your invite code and cleared their first stage. Thanks for inviting!,%sさんがあなたの招待コードで参加し、最初のステージをクリアしました。お礼のギフトです！,%s使用你的邀请码加入，并通过了第一关。这是感谢礼物！,%s = 초대받은 사람 닉네임
 mail.milestone.title,친구 %d명 초대 달성!,%d friends invited!,友達%d人招待達成！,已邀请%d位好友！,%d = 누적 친구 수
 mail.milestone.body,친구를 %d명 초대했어요. 누적 보상이에요!,You've invited %d friends. Here's a milestone reward!,友達を%d人招待しました。累計報酬です！,你已邀请%d位好友，这是累计奖励！,%d = 누적 친구 수
 mail.coupon.title,쿠폰 보상,Coupon reward,クーポン報酬,兑换码奖励,쿠폰을 등록한 사람의 우편 제목
@@ -1147,10 +1147,13 @@ invite.enter,받은 초대 코드 등록,Enter an invite code,招待コードを
 invite.redeem,등록,Enter,登録,登记,등록 단추 (짧게)
 invite.enter_note,가입 %d일 안에 한 번만 등록할 수 있어요,You can enter one code within %d days of joining,登録は加入から%d日以内に1回だけ,注册后%d天内只能登记一次,%d = 등록할 수 있는 날 수
 invite.done,초대 코드를 등록했어요,You've entered an invite code,招待コードを登録済みです,已登记邀请码,이미 등록한 뒤
+invite.done_waiting,초대 코드를 등록했어요. 첫 스테이지를 깨면 선물이 우편으로 와요,Code entered. Clear your first stage and your gift arrives by mail,登録済みです。最初のステージをクリアするとギフトがメールで届きます,已登记邀请码。通过第一关后，礼物将通过邮件送达,등록했지만 아직 첫 스테이지를 깨지 않은 사람
 invite.closed,등록 기간이 지났어요,The entry period has ended,登録期間が終了しました,登记期限已过,기간이 지난 뒤
 invite.names,함께하는 친구: %s,Friends: %s,一緒の友達：%s,好友：%s,%s = 닉네임들
+invite.names_waiting,첫 스테이지에 도전 중: %s,On their first stage: %s,最初のステージに挑戦中：%s,正在挑战第一关：%s,코드는 등록했지만 아직 첫 스테이지를 깨지 않은 친구들
 invite.no_friends,아직 초대한 친구가 없어요,No friends invited yet,まだ招待した友達はいません,还没有邀请好友,초대한 친구가 없을 때
 invite.redeemed,등록 완료! %s 님과 함께해요. 보상은 우편함으로!,Done! You're with %s now. Rewards are in your mailbox!,登録完了！%sさんと一緒です。報酬はメールボックスへ！,登记成功！和%s一起吧，奖励已发到邮箱！,%s = 초대한 사람 닉네임
+invite.redeemed_waiting,등록 완료! %s 님과 함께해요. 첫 스테이지를 깨면 선물이 와요!,Done! You're with %s now. Clear your first stage to get your gift!,登録完了！%sさんと一緒です。最初のステージをクリアするとギフトが届きます！,登记成功！和%s一起吧，通过第一关即可获得礼物！,%s = 초대한 사람 (첫 스테이지를 깨기 전)
 invite.err.not_found,없는 초대 코드예요,That invite code doesn't exist,存在しない招待コードです,邀请码不存在,등록 실패
 invite.err.self,내 코드는 등록할 수 없어요,You can't use your own code,自分のコードは登録できません,不能登记自己的邀请码,등록 실패
 invite.err.already,이미 초대 코드를 등록했어요,You've already entered a code,すでに招待コードを登録済みです,已经登记过邀请码,등록 실패
@@ -1358,7 +1361,7 @@ invite.code_hint,친구의 코드 %d자리,Friend's %d-character code,友達の�
 invite.err.format,초대 코드 %d자리를 확인해 주세요,Check all %d characters of the code,招待コード%d文字を確認してください,请检查%d位邀请码,%d = 필요한 코드 길이
 invite.retry,다시 연결,Reconnect,再接続,重新连接,서버로 초대 정보 다시 요청
 invite.pending,등록 중,Entering,登録中,登记中,초대 코드 등록 대기
-invite.bonus,친구가 코드를 등록하면 우편으로 보상을 받아요,Rewards arrive by mail when a friend enters your code,友達がコードを登録すると報酬がメールで届きます,好友登记邀请码后将通过邮件发放奖励,초대 보상 지급 조건
+invite.bonus,친구가 코드를 등록하고 첫 스테이지를 깨면 둘 다 우편으로 선물을 받아요,You both get gifts when your friend clears their first stage,友達が初ステージをクリアすると二人にギフトが届きます,好友登记邀请码并通过第一关后，双方都会收到邮件礼物,보상 안내: 두 사람 모두 초대받은 사람이 첫 스테이지를 깬 뒤에 받는다
 invite.friend_gift,친구가 받을 선물,Your friend's gift,友達へのギフト,好友的奖励,코드를 입력한 친구의 보상
 invite.my_gift,내 선물 · 최대 %d명,My gift · First %d friends,自分の分 · %d人まで,我的奖励 · 限前%d人,%d = 1명당 초대 보상을 주는 최대 인원
 invite.maxed,내 보상 한도 달성,My reward limit reached,自分の報酬は上限に到達,我的奖励已达上限,초대자 보상 한도에 도달했을 때

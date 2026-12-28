@@ -314,7 +314,8 @@ describe("합치기", () => {
 		assert.equal(sent.statusCode, 200);
 		const code = (await h.call("GET", "/v1/invite", guest.token)).body.code;
 		const friend = await phone();
-		assert.equal((await h.call("POST", "/v1/invite/redeem", friend.token, { request_id: requestId(), code })).status, 200);
+		await stars(friend.playerId, "forest_1", 1);
+		assert.equal((await h.call("POST", "/v1/invite/redeem", friend.token, { request_id: requestId(), code })).body.paid, true);
 		const r = await linkTest(guest, sub);
 		const m = await h.call("POST", "/v1/account/resolve", guest.token, { ticket: r.body.ticket, choice: "merge" });
 		assert.equal(m.body.result, "merged");
@@ -322,6 +323,24 @@ describe("합치기", () => {
 		assert.equal(mails.filter((x) => x.kind === "welcome").length, 1, "환영 선물은 본 계정 것 하나");
 		assert.ok(mails.some((x) => x.kind === "admin" && x.gems === 7), "게스트의 안 받은 우편은 옮겨진다");
 		assert.equal((await h.call("GET", "/v1/invite", m.body.token)).body.friends >= 1, true, "게스트가 초대한 친구도 본 계정으로");
+	});
+
+	test("초대 코드를 등록한 게스트가 이미 스테이지를 깬 본 계정에 합치면 그때 두 사람의 초대 보상이 온다", async () => {
+		const main = await phone();
+		const sub = `invited-${deviceSeq}`;
+		await linkTest(main, sub);
+		await stars(main.playerId, "forest_1", 2);
+		const inviter = await phone();
+		const code = (await h.call("GET", "/v1/invite", inviter.token)).body.code;
+		const guest = await phone();
+		await play(guest);
+		assert.equal((await h.call("POST", "/v1/invite/redeem", guest.token, { request_id: requestId(), code })).body.paid, false);
+		const r = await linkTest(guest, sub);
+		const m = await h.call("POST", "/v1/account/resolve", guest.token, { ticket: r.body.ticket, choice: "merge" });
+		assert.equal(m.body.result, "merged");
+		assert.equal((await h.call("GET", "/v1/invite", inviter.token)).body.friends, 1);
+		const mails = (await h.call("GET", "/v1/mail", m.body.token)).body.mails as { kind: string }[];
+		assert.equal(mails.filter((x) => x.kind === "invite").length, 1);
 	});
 });
 

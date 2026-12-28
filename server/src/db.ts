@@ -28,7 +28,7 @@ async function openPg(url: string): Promise<Db> {
 	pool.on("error", (err) => console.error("[db] 유휴 연결 오류", err.message));
 	return {
 		query: (sql, params) => pool.query(sql, params as unknown[]) as never,
-		tx: async (fn) => runTx(await pool.connect(), fn),
+		tx: (fn) => untangled(async () => runTx(await pool.connect(), fn)),
 		close: () => pool.end(),
 	};
 }
@@ -58,6 +58,18 @@ export async function runTx<T>(client: Client, fn: (q: Queryable) => Promise<T>)
 		client.release(broken);
 	}
 }
+
+/** 두 요청이 서로의 줄을 기다리면(교착) PostgreSQL 이 하나를 되돌린다 → 되돌려진 쪽을 처음부터 다시 한다. 아무것도 남지 않았으므로 두 번 되는 일은 없다 */
+export async function untangled<T>(run: () => Promise<T>): Promise<T> {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await run();
+		} catch (err) {
+			if ((err as { code?: string }).code !== "40P01" || attempt >= DEADLOCK_TRIES) throw err;
+		}
+	}
+}
+const DEADLOCK_TRIES = 3;
 
 async function openPglite(dir: string): Promise<Db> {
 	const { PGlite, types } = await import("@electric-sql/pglite");

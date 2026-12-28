@@ -8,6 +8,7 @@
 import type { Queryable } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import type { GameData } from "./gamedata.ts";
+import { payInvite } from "./invites.ts";
 import * as auraRule from "./rules/aura.ts";
 import * as enhance from "./rules/enhance.ts";
 
@@ -272,6 +273,7 @@ export async function mergeInto(q: Queryable, data: GameData, fromId: string, in
 	await q.query("UPDATE invites SET inviter_id = $2 WHERE inviter_id = $1 AND invitee_id <> $2", args);
 	await q.query("UPDATE players SET invited = invited + (SELECT invited FROM players WHERE id = $1) WHERE id = $2", args);
 	await q.query("INSERT INTO invite_milestones (player_id, friends, sent_at) SELECT $2, friends, sent_at FROM invite_milestones WHERE player_id = $1 ON CONFLICT DO NOTHING", args);
+	await payInvite(q, data, intoId, now);
 	// 약관 동의: 버전마다 먼저 동의한 시각
 	await q.query(
 		`INSERT INTO consents (player_id, terms_version, agreed_at) SELECT $2, terms_version, agreed_at FROM consents WHERE player_id = $1
