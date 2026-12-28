@@ -122,6 +122,19 @@ python tools/test.py all                                      # 기대: 모두 �
 - **게임을 끌 때 나오는 누수 경고**: ObjectDB 인스턴스 0~3개, 실행마다 개수가 다르다. 로비 쪽에서 나오고 이번 작업 전부터 있었다. `--verbose` 로 어떤 객체가 남는지 찍어 본다.
 - **공간 격자 · MultiMesh · GDExtension(C++)**: PERFORMANCE.md §5 의 신호가 측정에 나타날 때만.
 
+### 2-6a. 출시 뒤에 합칠 겹친 코드 (2026-12-28 점검)
+
+지금 고치면 화면을 모두 다시 봐야 해서 출시 뒤로 미뤘다. 동작이 다르거나 틀린 것은 그날 고쳤다 (시간 글자 `T.clock` · 모자랄 때의 안내 `Enhance.short_text` · 하루의 경계 `ServerClock.day_clock` · 글자판에 가리는 칸 `Space.keep_seen` · 타워 열기 `TowerCraft.HEAT_HITS`).
+
+| 겹친 것 | 어디 |
+|---|---|
+| 불꽃 셰이더의 몸통 (같은 줄 22개) | `raid_flames.gdshader` 와 `skill_plasma.gdshader` → `.gdshaderinc` 하나로 |
+| 설정 줄 (이름 + 스위치 · 고르기) | `paper_form.gd` 와 `option_skin.gd` |
+| 칸에 맞게 글자 줄이기 | 화면마다의 반복문 → `FitText` |
+| 가이드북 칸 · 모서리를 자른 띠 · 용사 세 겹 놓기 | `guide_kit.gd` · `side_skin.gd` · `hero_preview.gd` 둘레 |
+| 앱에 들어가지만 거의 안 쓰는 그림 | `art/weapons/held` (두 장만 화면에 나옴). `weapons.json` 이 38개를 가리키므로 그것부터 고치고 뺀다. 안 그러면 출시판에서만 무기가 사라진다 |
+| 끝난 시즌의 그림 | `season_harvest.jpg` · `season_frost.jpg` (1.6MB 씩). 시즌 줄을 지울 때 함께 |
+
 ### 2-7. 소리 · 목소리 · 음악 → docs/SOUND.md §7 「남은 일」
 
 지금 게임에 든 것(§0) · 규칙 · 도구 · 사용자가 귀로 정한 것(§5) · 비용(§6) 은 모두 docs/SOUND.md 에 있다. 출시 전 필수: ElevenLabs 요금제 · 사용 조건 확인.

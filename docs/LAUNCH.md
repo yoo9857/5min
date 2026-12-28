@@ -28,7 +28,7 @@
 
 ### 2-1. Google 로그인
 - **Android**: 게임 위에 계정 고르기 창 (Credential Manager). 플러그인 `native/android/sign_in` → `bash tools/android/build_sign_in.sh` → `addons/five_sign_in/bin/five_sign_in.aar`. 순서: 전에 쓴 계정은 창 없이 → 계정 목록 → 계정 추가.
-- **PC · iOS(플러그인 전)**: 웹 로그인 — 서버가 주소를 주고 브라우저로 Google → 서버 `/v1/account/google/callback` → 게임이 물어 가져감 (`server/src/web_login.ts`). Android 창이 안 되는 기기도 이쪽으로 넘어간다.
+- **PC · iOS(플러그인 전)**: 웹 로그인 — 서버가 주소를 주고 브라우저로 Google → 서버 `/v1/account/google/callback` → 로그인한 그 브라우저가 게임으로 돌아와 한 번짜리 값을 건네야 게임이 가져감 (`server/src/web_login.ts` · `game/net/web_login.gd`). Android 창이 안 되는 기기도 이쪽으로 넘어간다.
 - **시작 화면**: 처음 동의 창 = 필수 체크 두 줄(이용약관 동의 · 개인정보 처리방침 확인, [모두 동의하기]) → [Google로 시작] · [게스트로 시작] · [이전 계정 불러오기]. 동의하기 전에는 서버에 계정을 만들지 않고, 동의한 버전 · 시각은 서버에도 남는다 (2026-12-22, `Legal.pending` · `PUT /v1/consent`). 같은 Google 계정이면 다시 깔아도 그 계정으로 돌아온다 (확인함).
 - Google 콘솔: 웹 클라이언트(id 는 `balance.json account.google_*`, 비밀은 서버 `.env`) · Android 클라이언트(패키지 `kr.signpost.fivemin` + **디버그 키 SHA-1** 만 등록됨). OAuth 동의 화면은 **테스트 모드** (등록한 테스트 사용자만 로그인).
 
@@ -110,6 +110,7 @@ Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있�
 - 구매 복원: 설정 → 계정 · 데이터 → [구매 복원] (`POST /v1/shop/restore`). 평생 혜택과 물건만 되살리고 재화는 다시 주지 않는다.
 - 환불: App Store Connect 의 서버 알림 주소에 `https://api.5defense.com/v1/shop/apple/notify` (Version 2) 를 넣으면 환불한 VIP 를 거둔다.
 - 켜기: `balance backend.store = "store"` · `shop.test_purchase = false`. 그 전에 폰에서 보려면 `ios_run.sh --pay`.
+- **출시 직전에 시험 결제 정리**: TestFlight 의 결제는 돈이 들지 않는다 (`purchases.store = 'apple_sandbox'`, 계정마다 `sandbox_max` 번까지). 그렇게 얻은 재화 · 물건이 순위에 섞이지 않게, 거둘지 그 계정을 순위에서 숨길지 정하고 한 번 돌린다. 그때까지 TestFlight 공개 링크는 열지 않는 편이 안전하다.
 
 아래는 만들기 전의 메모다 (Google Play 는 아직 그대로).
 지금 `backend.store = test`. Google Play Billing · StoreKit 붙이기 → 서버 영수증 확인(`server/src/stores.ts`) → 실제 통화 · 금액 저장 → 환불 알림. 그 뒤 `shop.test_purchase = false`.
