@@ -3,10 +3,11 @@
 extends SceneTree
 
 const FOCUS := {
-	"archivist":Vector3(0.52,0.49,0.57),"bellkeeper":Vector3(0.52,0.50,0.79),
-	"swordsman":Vector3(0.50,0.47,0.86),"mage":Vector3(0.49,0.49,0.92),
-	"knight":Vector3(0.49,0.46,0.86),"paladin":Vector3(0.49,0.50,0.9),
-	"lancer":Vector3(0.50,0.49,0.89),"frost_witch":Vector3(0.49,0.49,0.91)
+	"swordsman":Vector3(0.50,0.44,0.82),"mage":Vector3(0.50,0.50,0.84),"lancer":Vector3(0.50,0.50,0.80),
+	"paladin":Vector3(0.50,0.42,0.80),"assassin":Vector3(0.50,0.50,0.78),"priest":Vector3(0.50,0.50,0.82),
+	"warlock":Vector3(0.50,0.50,0.80),"frost_witch":Vector3(0.50,0.50,0.84),"druid":Vector3(0.50,0.49,0.92),
+	"pyromancer":Vector3(0.50,0.50,0.80),"archivist":Vector3(0.50,0.47,0.80),"knight":Vector3(0.50,0.51,0.76),
+	"berserker":Vector3(0.48,0.48,0.84),"bellkeeper":Vector3(0.52,0.50,0.79)
 }
 const SIZE := 192
 

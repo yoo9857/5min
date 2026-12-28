@@ -276,15 +276,6 @@ static func _upright(c: Control, tex: Texture2D, rect: Rect2, tone: Color) -> vo
 	piece(c, tex, rect, Vector2(tex.get_width() * 0.5, tex.get_width() * 0.85), rect.size.x / tex.get_width(), tone)
 
 
-## 문양만 있는 작은 단추 (날개)
-static func token(b: Button, id: String) -> void:
-	var mode := b.get_draw_mode()
-	var tone := Color(0.8, 0.8, 0.8) if mode == BaseButton.DRAW_PRESSED else Color(1.15, 1.15, 1.15) if mode == BaseButton.DRAW_HOVER else Color.WHITE
-	b.draw_texture_rect(TOKEN, Rect2(Vector2.ZERO, b.size), false, tone)
-	var side := b.size.y * 0.78
-	b.draw_texture_rect((AURA as Texture2D) if id == "aura" else (gilt(id) as Texture2D), Rect2((b.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side), false, tone)
-
-
 ## 그림 위의 작은 표: 출전 · 장착 = 붉은 물감, 강화 단계 = 남색 물감
 static func label_box(tex: Texture2D, side: float, tail: float) -> StyleBoxTexture:
 	var box := plate_box(tex, Vector2.ZERO)

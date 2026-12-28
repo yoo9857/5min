@@ -8,19 +8,18 @@ const LIGHT := preload("res://art/gacha/spark_dot.png")
 const MELT_SEC := 0.75
 ## 살아 움직이는 카드: 프레임 시트의 칸 수 · 프레임 수 · 초당 장수 (tools/art/live_card.py)
 const LIVE := "res://data/config/live_cards.json"
-const Album := preload("res://game/app/pages/collection_album.gd")
 const LateArt := preload("res://game/ui/late_art.gd")
 const Background := preload("res://core/background.gd")
 ## 카드용 408×612 원화에서 양 눈의 중심. 카드 높이가 바뀌어도 이름표 위에 얼굴을 둔다.
 const EYES := {
-	"swordsman": Vector2(215, 100), "mage": Vector2(216, 176),
-	"knight": Vector2(200, 174), "berserker": Vector2(197, 122),
-	"lancer": Vector2(230, 175), "paladin": Vector2(239, 173),
-	"assassin": Vector2(240, 192), "priest": Vector2(206, 168),
-	"warlock": Vector2(222, 217), "frost_witch": Vector2(198, 166),
-	"druid": Vector2(201, 160), "pyromancer": Vector2(245, 253),
+	"swordsman": Vector2(195, 84), "mage": Vector2(184, 128),
+	"knight": Vector2(212, 100), "berserker": Vector2(182, 115),
+	"lancer": Vector2(159, 111), "paladin": Vector2(202, 84),
+	"assassin": Vector2(218, 91), "priest": Vector2(203, 100),
+	"warlock": Vector2(194, 148), "frost_witch": Vector2(209, 130),
+	"druid": Vector2(221, 114), "pyromancer": Vector2(209, 101),
 	"bellkeeper": Vector2(256, 155),
-	"archivist": Vector2(183, 256),
+	"archivist": Vector2(212, 84),
 }
 
 static var _live_cards: Dictionary = {}
@@ -46,11 +45,6 @@ var _live: Dictionary = {}
 var _live_t := 0.0
 var _live_frame := 0
 var _melt := 1.0
-
-
-static func full(id: String) -> Texture2D:
-	var path := ROOT + id + ".png"
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 ## 상단 출전 초상도 도감 카드의 눈 위치와 같은 축소본을 쓴다.

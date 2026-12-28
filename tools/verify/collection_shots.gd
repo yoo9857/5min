@@ -1,4 +1,4 @@
-## 실제 로비에서 용사 12명과 스킬, 일러스트, 잠금, 강화, 언어별 화면을 촬영한다.
+## 실제 로비에서 모든 용사와 스킬, 일러스트, 잠금, 강화, 언어별 화면을 촬영한다.
 ## python evidence/collection/shots.py          또는  --quick (한국어 기본 14장)
 extends Node
 
@@ -6,8 +6,6 @@ const DAY := "2026-12-15"
 const SEED := 5213
 const LANGS := ["ko", "en", "ja", "zh"]
 const HEIGHTS := { "compact": 1080, "standard": 1280, "tall": 1560 }
-const HEROES := ["swordsman", "mage", "knight", "berserker", "lancer", "paladin",
-		"assassin", "priest", "warlock", "frost_witch", "druid", "pyromancer", "bellkeeper"]
 var _folder := ""
 var _shots: Array[String] = []
 var _issues: Array[String] = []
@@ -74,7 +72,7 @@ func _open_lobby(code: String, locked := "", enhanced := "") -> void:
 	_save = "user://collection_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 	Profile.open(_save)
 	Profile.data["wallet"] = { "coins": 6400, "gems": 1500 }
-	for id: String in HEROES:
+	for id: String in GameDB.classes.keys():
 		if id != locked:
 			Profile.gain("character", id)
 	if enhanced != "":
@@ -87,9 +85,9 @@ func _open_lobby(code: String, locked := "", enhanced := "") -> void:
 	await _frames(8)
 	_expect(TranslationServer.get_locale().begins_with(code), "언어 적용 " + code)
 	_expect(_lobby.current_tab() == "character" and _page.is_visible_in_tree(), "캐릭터 탭 표시")
-	_expect(_page.class_buttons.size() == HEROES.size(), "목록 %d명" % HEROES.size())
+	_expect(_page.class_buttons.size() == GameDB.classes.keys().size(), "목록 %d명" % GameDB.classes.keys().size())
 	var columns := {}
-	for id: String in HEROES:
+	for id: String in GameDB.classes.keys():
 		var card: BaseButton = _page.class_buttons.get(id)
 		_expect(card != null, "용사 카드 누락 " + id)
 		if card != null:
@@ -115,7 +113,7 @@ func _close_lobby() -> void:
 
 func _roster() -> void:
 	await _open_lobby("ko")
-	for id: String in HEROES:
+	for id: String in GameDB.classes.keys():
 		await _capture_hero(id, "")
 	await _open_lobby("ko", "pyromancer")
 	await _view("pyromancer")
@@ -131,7 +129,7 @@ func _longest_copy() -> String:
 	var font := _page.get_theme_default_font()
 	var longest := ""
 	var width := -1.0
-	for id: String in HEROES:
+	for id: String in GameDB.classes.keys():
 		var text := ""
 		for key: String in ["name", "hero", "bio"]:
 			var part := T.data("class", id, key, "")
