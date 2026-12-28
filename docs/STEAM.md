@@ -162,11 +162,33 @@ Tower Defense · Action Roguelike · Survival · Cute · Fantasy · Singleplayer
 5. Next Fest 는 게임마다 한 번만 나갈 수 있다. 시작 전까지 공개 체험판이 있어야 하고, 끝나기 전에 정식 출시하면 안 된다. 체험판 심사는 3~5주 전에 끝나야 한다. 2027년 2월은 취소, 6월 14~21일이 다음
 6. 정식 출시는 "출시 예정" 페이지를 2주 이상 띄운 뒤
 
+## 5-1. 스팀 클라우드 저장 (사용자 결정 2026-12-27)
+
+스팀판의 기록은 **스팀 클라우드**로 옮겨 다닌다 (구글 로그인 · 게임 서버는 스팀판에 넣지 않는다). 방식은 **자동 클라우드(Auto-Cloud)**: 게임이 켜지고 꺼질 때 스팀이 파일을 맞추므로 SDK 도 코드도 필요 없다.
+
+**켜기 전에 게임에서 고칠 것**
+- [x] **저장 폴더 이름 고정** (2026-12-28): 스팀 정식판 · 체험판은 `%APPDATA%\HoldOut5Minutes` (`project.godot` 의 `custom_user_dir_name.steam`). 게임 이름을 바꿔도 기록이 끊기지 않는다. 테스터판(`steam,tester`)은 지금처럼 `5min_tester` — 두 표시가 다 있으면 `project.godot` 에 먼저 적힌 tester 가 이긴다 (작은 프로젝트를 내보내 확인)
+- [x] **기기 설정을 기록에서 떼기** (2026-12-28): `graphics` · `fps` · `fullscreen` · `landscape` · `screen_picked` 는 `profile.device.json` 에 (`game/app/device_settings.gd`, 모든 판이 같다). 예전 기록에 있던 값은 이어받는다. 시험 `core.test_device_settings_stay_here`
+- [ ] 다른 PC 에서 이어 하기 · 인터넷 없이 하다가 겹쳤을 때 · 스팀 덱 재우기를 진짜로 해 보기
+
+**Steamworks 에 넣을 값** (앱 번호가 나온 뒤, 앱 관리 → Steam Cloud)
+
+| 칸 | 값 |
+|---|---|
+| Byte quota per user / Number of files | 10 MB / 10 (지금 기록은 약 10 KB 한 개) |
+| Root | `WinAppDataRoaming` |
+| Subdirectory | `HoldOut5Minutes` |
+| Pattern | `profile.json` 하나만 (`profile.device.json` · `screen.cfg` · `device_perf.json` · `logs` · `shader_cache` 는 올리지 않는다) |
+| OS / Recursive | Cross-Platform / 끔 |
+| 체험판의 Shared cloud APP ID | 정식판 앱 번호 → 체험판 기록이 정식판으로 이어진다. 정식판이 아직 공개되지 않았을 때는 권하지 않는다고 문서에 있으니 순서를 확인한다 |
+
+시험할 때는 「Enable cloud support for developers only」 를 켜고, 끝나면 끈 뒤 Publish. 기록은 `<Steam>\logs\cloud_log.txt`. 규격: [Steam Cloud](https://partner.steamgames.com/doc/features/cloud)
+
 ## 6. 남은 일
 
 - 분량: 1장(10판)을 처음 끝내는 데 약 90~105분 (루비 2,000 으로 용사를 뽑은 사람), 뽑지 않은 초보는 약 2시간으로 어림한다 (2026-12-25, 초보 기준 선수 20판: 1-1~1-6 전승 · 1-7~1-9 절반 · 1-10 전패 `evidence/balance/1225_011911.json` + 화면을 오가는 시간은 판마다 1.5~2분으로 가정). 두 장이면 3시간 안팎. 환불 기준 2시간은 넘지만, 정식 출시 전에 5시간 이상이 되게 늘린다.
 - 재화: 폰은 현금 상품으로도 뽑지만 스팀은 번 보석뿐이다. 용사 14명을 모으는 데 걸리는 시간을 재고 스팀 수급량을 정한다.
-- Steamworks 연동(도전 과제 · 클라우드 저장), 실제 패드로 확인, 가로 예고편
+- 스팀 클라우드 (5-1) · 도전 과제, 실제 패드로 확인, 가로 예고편
 
 ## 출처 (2026-12-23 확인)
 

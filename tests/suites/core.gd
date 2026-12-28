@@ -247,6 +247,33 @@ func test_profile() -> void:
 	Profile.set_setting("language", TEST_LANGUAGE)
 
 
+## 스팀 클라우드가 옮기는 기록(profile.json)에는 이 기기의 화면 설정이 없고, 예전 기록에 있던 값은 이어받는다
+func test_device_settings_stay_here() -> void:
+	Profile.set_setting("graphics", FrameRate.PLAIN)
+	Profile.set_setting("landscape", true)
+	Profile.set_setting("volume", 0.4)
+	var record: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(TEST_PROFILE)) as Dictionary)["data"]["settings"]
+	check(DeviceSettings.KEYS.all(func(key: String) -> bool: return not record.has(key)) and is_equal_approx(float(record["volume"]), 0.4),
+			"기기 설정: 기록 파일에는 화면 설정이 없고 소리는 있다")
+	Profile.open(TEST_PROFILE)
+	check(Profile.setting("graphics") == FrameRate.PLAIN and bool(Profile.setting("landscape")), "기기 설정: 다시 열어도 유지")
+	for suffix: String in ["", SaveStore.BACKUP_SUFFIX]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(DeviceSettings.path_for(TEST_PROFILE) + suffix))
+	Profile.open(TEST_PROFILE)
+	check(Profile.setting("graphics") == "auto" and not bool(Profile.setting("landscape")) and is_equal_approx(float(Profile.setting("volume")), 0.4),
+			"기기 설정: 다른 PC 에서 기록만 받으면 화면은 처음 값, 소리는 그대로")
+	_clear_save(TEST_PROFILE)
+	var old := Profile.DEFAULTS.duplicate(true)
+	old["settings"]["graphics"] = FrameRate.SHARP
+	old["settings"]["landscape"] = true
+	SaveStore.new(TEST_PROFILE, Profile.VERSION, {}).save_data(old)
+	Profile.open(TEST_PROFILE)
+	Profile.save_now()
+	Profile.open(TEST_PROFILE)
+	check(Profile.setting("graphics") == FrameRate.SHARP and bool(Profile.setting("landscape")), "기기 설정: 예전 기록 하나에 들어 있던 값을 이어받는다")
+	open_fresh_profile()
+
+
 func test_boot_checks() -> void:
 	check(Boot.fatal_problems().is_empty(), "부팅: 필수 데이터·장면 문제 없음 %s" % str(Boot.fatal_problems()))
 	for path: String in Routes.ALL:

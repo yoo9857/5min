@@ -48,6 +48,7 @@ var unlock_all := false
 ## 아직 파일에 쓰지 못한 것이 있다 (keeper 가 다시 쓴다)
 var unsaved := false
 var keeper := preload("res://game/app/save_keeper.gd").new()
+var here := preload("res://game/app/device_settings.gd").new()
 
 
 func _ready() -> void:
@@ -60,6 +61,7 @@ func _ready() -> void:
 func open(path: String) -> void:
 	store = SaveStore.new(path, VERSION, DEFAULTS, {})
 	data = store.load_data()
+	here.load_into(data["settings"], path)
 	FrameRate.carry_old(data["settings"])
 	if data.has("presets"):
 		TowerRecord.split_sets(data, data["presets"])
@@ -72,7 +74,7 @@ func open(path: String) -> void:
 
 
 func save_now() -> bool:
-	unsaved = not store.save_data(data)
+	unsaved = not store.save_data(here.split(data)) or here.unsaved
 	return not unsaved
 
 
@@ -481,10 +483,6 @@ func equip_weapon(class_id: String, weapon_id: String) -> bool:
 	return true
 
 
-func vibrate_hit() -> void:
-	Buzz.mark("hit")
-
-
 ## 지금 쓰는 언어: 고른 언어, 안 골랐으면 기기 언어, 그것도 지원하지 않으면 영어(없으면 기본 언어)
 func language() -> String:
 	var codes := GameDB.locales()
@@ -497,8 +495,6 @@ func language() -> String:
 	return "en" if "en" in codes else codes[0]
 
 
-## 이야기 진행(별 · 받은 상자 · 고른 스테이지)을 처음으로. 재화 · 장비 · 누적 기록은 그대로.
-## 이미 받은 보상 기록(paid)은 지우지 않는다 → 초기화하고 다시 깨도 첫 클리어 보상 · 상자 코인을 또 받지 못한다
 ## 이 기기의 세이브를 처음 상태로 (계정 삭제 뒤). 설정(소리 · 언어)은 남긴다
 func wipe() -> void:
 	var settings: Dictionary = (data.get("settings", {}) as Dictionary).duplicate(true)
@@ -510,6 +506,8 @@ func wipe() -> void:
 		currency_changed.emit(key, 0)
 
 
+## 이야기 진행(별 · 받은 상자 · 고른 스테이지)을 처음으로. 재화 · 장비 · 누적 기록은 그대로.
+## 이미 받은 보상 기록(paid)은 지우지 않는다 → 초기화하고 다시 깨도 첫 클리어 보상 · 상자 코인을 또 받지 못한다
 func reset_story() -> void:
 	data["story"] = { "stars": {}, "stage": "" }
 	save_now()
@@ -784,7 +782,7 @@ func raid_best_ms() -> int:
 
 
 func raid_reward() -> int:
-	return RaidRules.reward(data.get("raid", {}), RaidRules.today(), GameDB.bal("boss", {}))
+	return RaidRules.reward(data.get("raid", {}), Gacha.today(), GameDB.bal("boss", {}))
 
 
 ## 무한 모드 기록: 가장 오래 버틴 초 · 가장 높은 고리 · 판 수 (이야기의 "가장 오래 버틴 시간"과 따로)

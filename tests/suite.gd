@@ -3,6 +3,7 @@
 extends Node
 
 const TEST_PROFILE := "user://test_profile.json"
+const DeviceSettings := preload("res://game/app/device_settings.gd")
 const TEST_SAVE := "user://test_save.json"
 
 
@@ -39,6 +40,7 @@ func open_fresh_profile() -> void:
 
 
 func _clear_save(path: String) -> void:
-	for suffix: String in ["", SaveStore.BACKUP_SUFFIX, SaveStore.TEMP_SUFFIX, SaveStore.KEPT_SUFFIX]:
-		if FileAccess.file_exists(path + suffix):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
+	for file: String in [path, DeviceSettings.path_for(path)]:
+		for suffix: String in ["", SaveStore.BACKUP_SUFFIX, SaveStore.TEMP_SUFFIX, SaveStore.KEPT_SUFFIX]:
+			if FileAccess.file_exists(file + suffix):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(file + suffix))
