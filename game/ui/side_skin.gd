@@ -39,6 +39,11 @@ class Space extends CenterContainer:
 			raised = height
 			fit()
 
+	## 글자판이 가리지 않게 적는 칸을 보이는 자리로 민다: 묶음(box)이 다 들어가면 묶음째, 아니면 적는 줄(row)만
+	func keep_seen(scroll: ScrollContainer, box: Control, row: Control) -> void:
+		if raised > 0.0 and row.is_visible_in_tree():
+			scroll.ensure_control_visible(box if scroll.size.y >= box.size.y else row)
+
 	## 크기는 여백으로 적는다: size 에 적으면 그때의 최소 크기로 굳어, 화면이 낮아져도 창이 따라 줄지 못한다
 	func fit() -> void:
 		var view := get_parent_area_size()
@@ -339,12 +344,6 @@ static func action(text: String, height: float) -> Button:
 	for key: String in ["font_color", "font_hover_color", "font_disabled_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(key, Color.TRANSPARENT)
 	return b
-
-
-static func ink(text: String, px: int, accent := false) -> Label:
-	var label := UiTheme.label(text, px, Color("963e18") if accent else Color("4d2a1e"))
-	label.add_theme_constant_override("outline_size", 0)
-	return label
 
 
 static func icon(id: String, px: float) -> Control:

@@ -288,8 +288,8 @@ func refresh() -> void:
 	var retry := pending and not Backend.busy()
 	var amount := Profile.raid_reward()
 	var ms := Profile.raid_best_ms()
-	best.text = "—" if pending or ms <= 0 else EndlessPlan.clock(ms / 1000.0) + ".%03d" % (ms % 1000)
-	var left := RaidRules.clears_left(Profile.data["raid"], RaidRules.today(), GameDB.bal("boss", {}))
+	best.text = "—" if pending or ms <= 0 else T.clock_ms(ms)
+	var left := RaidRules.clears_left(Profile.data["raid"], Gacha.today(), GameDB.bal("boss", {}))
 	loot.tell(GameDB.bal("boss.clear_reward", {}) if left > 0 and not pending else {})
 	reward.text = "—" if pending else str(amount)
 	reward.visible = pending or amount > 0 or left <= 0

@@ -688,6 +688,55 @@ func test_raid_cue_panel() -> void:
 	battle.free()
 
 
+## 손가락을 댄 채 카드 창 · 일시정지가 열리면 뗀 것을 듣지 못한다 → 닫힌 뒤 용사가 혼자 걷지 않는다
+func test_touch_stick_lets_go() -> void:
+	var stick := PlayerInput.new()
+	add_child(stick)
+	var press := func(index: int, down: bool, at: Vector2) -> void:
+		var touch := InputEventScreenTouch.new()
+		touch.index = index
+		touch.pressed = down
+		touch.position = at
+		stick._unhandled_input(touch)
+	var drag := func(index: int, at: Vector2) -> void:
+		var move := InputEventScreenDrag.new()
+		move.index = index
+		move.position = at
+		stick._unhandled_input(move)
+	press.call(0, true, Vector2(100, 100))
+	drag.call(0, Vector2(300, 100))
+	check(stick._touch_vec.x > 0.9, "조이스틱: 끄는 쪽으로 걷는다")
+	get_tree().paused = true
+	get_tree().paused = false
+	check(stick._touch_vec == Vector2.ZERO, "조이스틱: 멈췄다 돌아오면 놓은 것이다")
+	press.call(1, true, Vector2(200, 200))
+	drag.call(1, Vector2(200, 400))
+	check(stick._touch_vec.y > 0.9, "조이스틱: 다음 손가락은 바로 듣는다")
+	stick.free()
+
+
+## 매 프레임 불러도 달라진 것이 없으면 다시 그리지 않는다 (전투 내내 칸마다 원과 호를 새로 짰다)
+func test_skill_button_rests() -> void:
+	var btn := SkillButton.create(0, HudHeroDock.SKILL_SIZE)
+	add_child(btn)
+	btn.auto = true
+	btn.set_skill("돌진", SkillArt.icon(str(GameDB.skills.keys()[0])))
+	var drawn := [0]
+	btn._top.draw.connect(func() -> void: drawn[0] += 1)
+	for i: int in 4:
+		await get_tree().process_frame
+	drawn[0] = 0
+	for i: int in 10:
+		btn.set_cooldown(8.9 - i * 0.05, 10.0)
+		await get_tree().process_frame
+	check(drawn[0] <= 1, "스킬 타이머: 숫자가 그대로면 다시 그리지 않는다 (%d번)" % drawn[0])
+	btn.set_cooldown(7.5, 10.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(drawn[0] >= 1, "스킬 타이머: 숫자가 바뀌면 다시 그린다")
+	btn.free()
+
+
 func test_skill_button_input() -> void:
 	var btn := SkillButton.create(1, HudHeroDock.SKILL_SIZE)
 	add_child(btn)

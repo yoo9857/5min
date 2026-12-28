@@ -55,6 +55,12 @@ static func prefetch(level: int) -> void:
 		Background.read(Beast.ART, "Texture2D")
 
 
+static func let_go() -> void:
+	Circle.let_go()
+	Serpent.let_go()
+	Background.take(Beast.ART)
+
+
 func _init() -> void:
 	for layer: Control in [behind, front]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE

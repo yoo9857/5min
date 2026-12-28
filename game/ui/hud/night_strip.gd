@@ -20,10 +20,15 @@ const DANGER := Color("ff6a4d")
 ## 마지막 몇 초는 초마다 째깍인다
 const LAST_SEC := 5.0
 const POP_SEC := 0.5
+## 다시 그리는 간격 (초). 둥근 테와 글자를 매 프레임 새로 짜지 않는다
+const DRAW_SEC := 0.06
 
 var night: NightWatch
 var _pops: Dictionary[String, float] = {}
 var _ticked := 0
+var _wait := 0.0
+## 단단해진 공격 → 그 타워의 그림 (그릴 때마다 찾지 않게 붙들어 둔다)
+var _tower_art: Dictionary[String, Texture2D] = {}
 var _window := maxf(1.0, float(GameDB.bal("endless.rift.window_sec", 30.0)))
 var _omen := maxf(0.1, float(GameDB.bal("endless.rift.omen_sec", 4.0)))
 
@@ -60,7 +65,10 @@ func _process(delta: float) -> void:
 		_ticked = beat
 		if beat > 0:
 			Sfx.play("raid_tick")
-	queue_redraw()
+	_wait -= delta
+	if _wait <= 0.0 or not _pops.is_empty():
+		_wait = DRAW_SEC
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -159,7 +167,9 @@ func _scar(world: Dictionary, stacks: int, at: Vector2) -> void:
 
 func _hard(strike: String, level: int, at: Vector2) -> void:
 	var r := _medal(at, Color("ffb765"), strike)
-	var tex: Texture2D = load("res://art/sprites/%s/frame_00.png" % TOWERS[strike]) if TOWERS.has(strike) else BLADE
+	if not _tower_art.has(strike):
+		_tower_art[strike] = load("res://art/sprites/%s/frame_00.png" % TOWERS[strike]) as Texture2D if TOWERS.has(strike) else BLADE
+	var tex := _tower_art[strike]
 	var span := tex.get_size() * (r * 1.7 / maxf(tex.get_width(), tex.get_height()))
 	draw_texture_rect(tex, Rect2(at - span * 0.5, span), false)
 	_dots(level, at, Color("ffb765"))

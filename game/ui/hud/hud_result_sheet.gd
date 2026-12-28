@@ -59,8 +59,7 @@ func show(victory: bool, reason: String, summary: Dictionary) -> void:
 	var status := Art.label(Guide.keep(_break(place+"  ·  "+reason) if story_win else reason),25,accent)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_sides[0].add_child(status)
-	var t := int(summary.get("finish_sec", summary.get("survived_sec", 0)))
-	_add_stats("%02d:%02d" % [t / 60, t % 60], summary)
+	_add_stats(T.clock(float(summary.get("finish_sec", summary.get("survived_sec", 0)))), summary)
 	_add_rewards(summary)
 	if story_win:
 		_add_story_result(summary)
@@ -179,14 +178,14 @@ func _endless_result(reason: String, summary: Dictionary) -> void:
 		record.add_theme_color_override("font_color", HudKit.GOLD_COLOR)
 		_sides[0].add_child(record)
 	elif float(summary.get("best_before", 0.0)) > 0.0:
-		var best := HudKit.label(T.t("endless.best", [EndlessPlan.clock(float(summary["best_before"])), EndlessPlan.ring_at(float(summary["best_before"]))]), HudModal.MODAL_NOTE_FONT)
+		var best := HudKit.label(T.t("endless.best", [T.clock(float(summary["best_before"])), EndlessPlan.ring_at(float(summary["best_before"]))]), HudModal.MODAL_NOTE_FONT)
 		best.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 		_sides[0].add_child(best)
 	if int(summary.get("rifts_sealed", 0)) + int(summary.get("rifts_missed", 0)) > 0:
 		var rifts := HudKit.label(T.t("night.result", [int(summary["rifts_sealed"]), int(summary["rifts_missed"])]), HudModal.MODAL_NOTE_FONT)
 		rifts.add_theme_color_override("font_color", Color("cdb6ff"))
 		_sides[0].add_child(rifts)
-	_add_stats(EndlessPlan.clock(float(summary.get("survived_sec", 0.0))), summary)
+	_add_stats(T.clock(float(summary.get("survived_sec", 0.0))), summary)
 	_add_rewards(summary)
 	_add_exit_row(["result.lobby", _modal.lobby_requested, "home"], ["result.retry", _modal.restart_requested, "retry"])
 

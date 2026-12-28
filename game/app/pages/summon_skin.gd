@@ -8,7 +8,6 @@ const NIGHT := Color("080d23")
 const GOLD := Color("ffc561")
 const PEARL := Color("fff5c1")
 const STAR := preload("res://art/gacha/spark_star.png")
-const GLOW := preload("res://art/gacha/spark_dot.png")
 
 
 static func portrait(hero: String) -> Texture2D:

@@ -19,7 +19,7 @@ static func chores() -> Array[Array]:
 	var done := ids.filter(func(id: String) -> bool: return Profile.daily_done(id)).size()
 	out.append(["res://art/ui/shortcuts/daily.png", T.t("side.daily"), T.t("guidebook.daily.missions"), "daily", "%d / %d" % [done, ids.size()], done < ids.size() or Profile.daily_claimable()])
 	if Kit.SideLink.boss_unlocked():
-		var chances := Rules.clears_left(Profile.data.get("raid", {}), Rules.today(), GameDB.bal("boss", {}))
+		var chances := Rules.clears_left(Profile.data.get("raid", {}), Gacha.today(), GameDB.bal("boss", {}))
 		out.append(["boss", T.t("guidebook.quest.raid"), T.t("guidebook.daily.raid"), "raid", T.t("radiance.left", [chances]), chances > 0])
 	var mail := Profile.mail_unclaimed()
 	if mail > 0:

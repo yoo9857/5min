@@ -7,6 +7,8 @@ extends RefCounted
 const SLOTS: Array[String] = ["base", "body", "weapon", "rune"]
 const STATS: Array[String] = ["damage", "interval", "range", "slow_ratio", "slow_sec", "extra_targets", "splash", "crit_chance", "ramp", "heal"]
 const ATTACKS: Array[String] = ["single", "splash", "beam", "heal", "slow"]
+## 광선이 같은 적을 이만큼 때리면 빛이 다 달아오른다 (보이는 빛만, 세기는 ramp)
+const HEAT_HITS := 8.0
 
 
 ## "damage*1.8;splash+1.6" → [{ stat, op: mul/add, value }]. 형식이 틀린 조각은 errors 에 적고 건너뛴다.

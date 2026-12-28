@@ -325,7 +325,7 @@ func _boss_time() -> float:
 
 ## 마지막 결전 (Showdown): 5분이 지난 뒤의 시간을 위로 세고, 다음 적 자리에 이길 조건을 적는다
 func _on_overtime(sec: float) -> void:
-	time_plate.say("+" + EndlessPlan.clock(sec))
+	time_plate.say("+" + T.clock(sec))
 	time_label.modulate = OVERTIME_COLOR
 	time_plate.gone = 1.0
 	_expect(stage_id, "")
@@ -375,7 +375,7 @@ func _refresh_next_wave(elapsed: float) -> void:
 
 ## 무한 모드: 시계는 버틴 시간(위로), 다음 적 자리는 지금 고리와 다음 고리까지
 func show_endless(elapsed: float, ring: int, ring_left: float) -> void:
-	time_plate.say(EndlessPlan.clock(elapsed))
+	time_plate.say(T.clock(elapsed))
 	time_label.modulate = Color.WHITE
 	time_plate.gone = 1.0 - ring_left / EndlessPlan.ring_sec()
 	_expect("", EndlessPlan.lead_foe(ring + 1))

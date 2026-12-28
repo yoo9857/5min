@@ -56,6 +56,17 @@ static func claws_text(pool: String, id: String) -> String:
 	return T.t("enhance.short_claws", [maxi(1, claws_needed(pool, id) - Profile.currency("claws"))])
 
 
+## 올리지 못했을 때의 안내 한 줄: 무엇이 얼마나 모자라나 (용사 · 무기 화면이 같이 쓴다)
+static func short_text(pool: String, id: String, reason: String) -> String:
+	if reason == ERR_CLAWS:
+		return claws_text(pool, id)
+	if reason == ERR_COINS:
+		var coins := cost(pool, id) - Profile.currency("coins")
+		return T.t("collection.more_coins", [coins]) if coins > 0 else T.t("enhance.short_coins")
+	var copies := dupes_needed(pool, id) - dupes_have(pool, id)
+	return T.t("weapon.more_copies" if pool == "weapon" else "collection.more_copies", [copies]) if copies > 0 else T.t("enhance.short_dupes")
+
+
 static func dupes_have(pool: String, id: String) -> int:
 	return maxi(0, Profile.owned(pool, id) - 1 - Profile.spent_dupes(pool, id))
 

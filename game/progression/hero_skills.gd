@@ -120,5 +120,13 @@ static func skill_name(id: String) -> String:
 	return T.data("skill", id, "name", str((GameDB.skills.get(id, {}) as Dictionary).get("name", id)))
 
 
+## 강화해서 이 단계가 되는 순간 새로 열린 스킬의 이름 ("" = 없음)
+static func opened_at(def: Dictionary, level: int) -> String:
+	for skill: Dictionary in of(def, level):
+		if int(skill["unlock"]) == level:
+			return skill_name(str(skill["id"]))
+	return ""
+
+
 static func skill_desc(id: String) -> String:
 	return T.data("skill", id, "desc", str((GameDB.skills.get(id, {}) as Dictionary).get("desc", "")))

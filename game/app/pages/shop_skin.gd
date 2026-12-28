@@ -65,15 +65,6 @@ static func fit_now(label: Label, px: int, minimum: int = 16) -> void:
 	label.add_theme_font_size_override("font_size", target)
 
 
-static func card(height: float, tone: Color, featured: bool = false) -> Control:
-	var base := Control.new()
-	base.custom_minimum_size.y = height
-	base.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	background(base, tone, featured)
-	return base
-
-
 static func background(base: Control, tone: Color, featured: bool = false) -> void:
 	var color := INK.lerp(tone, 0.09)
 	var rim := GOLD.darkened(0.23) if featured else tone.lerp(Color("546483"), 0.5)
@@ -144,35 +135,6 @@ static func amounts(purse: Dictionary) -> HBoxContainer:
 		label.clip_text = false
 		line.add_child(label)
 	return line
-
-
-static func action(button: Button, font_size: int = 26, secondary: bool = false) -> void:
-	button.focus_mode = Control.FOCUS_NONE
-	var bevel := Trim.new()
-	bevel.tone = Color("7494c9") if secondary else Color("c87b26")
-	bevel.button = button
-	place(button, bevel, 0, 0, 0, 0)
-	button.draw.connect(bevel.queue_redraw)
-	button.add_theme_constant_override("outline_size", 0)
-	button.add_theme_font_size_override("font_size", font_size)
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		var fill := Color("354972") if secondary else Color("ffcb67")
-		var edge := Color("788caf") if secondary else Color("ffe4aa")
-		var ink := IVORY if secondary else Color("402512")
-		if state == "pressed":
-			fill = fill.darkened(0.15)
-		elif state == "hover":
-			fill = fill.lightened(0.16)
-		elif state == "disabled":
-			fill = Color("29344a")
-			edge = Color("4b5d7b")
-			ink = MUTED
-		var skin := UiTheme.box(fill, edge, 2, 0, 12)
-		skin.shadow_color = fill.darkened(0.52)
-		skin.shadow_size = 1
-		skin.shadow_offset = Vector2(0, 1 if state == "pressed" else 4)
-		button.add_theme_stylebox_override(state, skin)
-		button.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", ink)
 
 
 static func list_in(host: Control, gap: int = 12) -> VBoxContainer:

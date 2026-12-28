@@ -38,7 +38,6 @@ const SKY := Color("82edff")
 const NIGHT := Color("060e21")
 const RIM := Color("5776a2")
 ## 설정 줄에서 글자 칸 · 단추의 높이
-const FIELD := 66.0
 enum Mark { GAME, ACCOUNT, COUPON, LANGUAGE, SOUND, VIBE, FRAMES, ROTATE, DAMAGE, TIMER, SPEED, TOOLS, STONE, PLAY, MUSIC, EFFECTS, VOICE, FULL, PAINT, HUSH, CAMP, BOOK, GEM }
 
 
@@ -185,17 +184,6 @@ static func action(caption: String, height: float, bright := false, mark := -1, 
 	return Action.new(caption, height, bright, mark, tab)
 
 
-## 나란한 탭의 글을 가장 작은 하나에 맞춘다
-static func even(tabs: Array[Action]) -> void:
-	var least := Action.TAB_PX
-	for one: Action in tabs:
-		one.px = Action.TAB_PX
-		least = mini(least, one.fitted())
-	for one: Action in tabs:
-		one.px = least
-		one.queue_redraw()
-
-
 static func command(caption: String, height: float, bright := false) -> Action:
 	var button := action(caption, height, bright)
 	button.size_flags_horizontal = Control.SIZE_FILL
@@ -217,15 +205,6 @@ static func input(edit: LineEdit) -> void:
 	edit.add_theme_stylebox_override("normal",UiTheme.box(NIGHT,RIM,2,14,7))
 	edit.add_theme_stylebox_override("read_only",UiTheme.box(Color("12213b"),RIM,2,14,7))
 	edit.add_theme_stylebox_override("focus",UiTheme.box(Color.TRANSPARENT,GOLD,3,14,7))
-
-
-## 설정 묶음: 잎사귀 머리글과 그 아래 줄들
-static func group(parent: Control, key: String) -> VBoxContainer:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	parent.add_child(column)
-	column.add_child(Gilt.heading(T.t(key)))
-	return column
 
 
 static func row(parent: Control, key: String, mark: int) -> HBoxContainer:

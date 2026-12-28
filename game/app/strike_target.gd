@@ -6,7 +6,6 @@ const FOE := preload("res://art/sprites/slime/frame_00.png")
 const SHADER := preload("res://game/ui/strike_bless_2d.gdshader")
 const SEAL := preload("res://game/ui/strike_seal_2d.gdshader")
 const Bless := preload("res://game/entities/strike_bless.gd")
-const GLOW := preload("res://art/gacha/spark_dot.png")
 ## 슬라임의 폭 · 1단계 불꽃 판의 한 변 (px)
 const FOE_WIDE := 92.0
 const PLATE := 215.0

@@ -26,7 +26,6 @@ var max_hp: float = 1.0
 var hp: float = 1.0
 var wound_age := WOUND_SEC
 var previous_ratio := 1.0
-var critical_hit := false
 var visual_height := 0.0
 ## 종마다 다른 그림의 키 배수 (frost_foes.csv size). 맞는 자리는 역할 그대로다
 var _size := 1.0
@@ -117,7 +116,6 @@ func spawn(id: String, def: Dictionary, pos: Vector3, hp_mult: float, path := Pa
 	_frost_left = 0.0
 	wound_age = WOUND_SEC
 	previous_ratio = 1.0
-	critical_hit = false
 	elite = bool(def.get("is_elite", false))
 	_attack_cd = 0.0
 	_windup_sec = 0.0
@@ -298,7 +296,6 @@ func take_damage(amount: float, source: Node = null, crit := false,
 	if damage_applied.has_connections():
 		damage_applied.emit(source, monster_id, applied, amount)
 	Events.monster_hit.emit(global_position, amount, crit, edge)
-	critical_hit = crit
 	_fate = fate
 	_react_to_hit(source, crit, hue, center, impact)
 	if is_boss():
@@ -546,8 +543,7 @@ func _advance_combat(delta: float) -> void:
 		_winding = near
 	if gap > 0.0:
 		_swing(to_target, eta, delta, true)
-		global_position += to_target.normalized() * speed * delta
-		_snap_to_ground()
+		_stand_at(global_position + to_target.normalized() * speed * delta)
 		return
 	_attack_cd -= delta
 	if _attack_cd <= 0.0:
@@ -566,8 +562,7 @@ func _return_to_post(delta: float) -> void:
 		_swing(Vector3.ZERO, INF, delta)
 		return
 	_swing(back, INF, delta, true)
-	global_position += back.normalized() * minf(current_speed() * delta, back.length())
-	_snap_to_ground()
+	_stand_at(global_position + back.normalized() * minf(current_speed() * delta, back.length()))
 
 
 ## 관문 직후의 짧은 차선 보정점에서 좌우로 뒤집히지 않도록 출구 너머 첫 걸음을 본다.
@@ -602,12 +597,13 @@ func _march(delta: float) -> void:
 	if _motion != null and _path_i > _exit_index:
 		_motion.face(to_goal,true)
 	var step := to_goal.normalized() * minf(current_speed() * delta, to_goal.length())
-	global_position += Vector3(step.x, 0.0, step.y)
-	_snap_to_ground()
+	_stand_at(global_position + Vector3(step.x, 0.0, step.y))
 
 
-func _snap_to_ground() -> void:
-	global_position.y = _layout.height_at(Vector2(global_position.x, global_position.z))
+## 땅 위 그 자리로. 자리는 한 번에 넣는다 (가로 · 높이를 따로 넣으면 몸에 딸린 것이 두 번씩 움직인다)
+func _stand_at(at: Vector3) -> void:
+	at.y = _layout.height_at(Vector2(at.x, at.z))
+	global_position = at
 
 
 func _sees_player() -> bool:

@@ -1,7 +1,6 @@
 ## 보스와 싸우는 동안의 약점 쪽지: 말과 그 보스를 이기는 속성 메달들. 「보스 등장!」을 사이에 두고 「다음 적」 쪽지(next_tag.gd)와 같은 폭으로 마주 선다.
 extends Control
 
-const RIM := Color("e2bb72")
 
 var word: Label
 var medals: Array[ElementMedal] = []

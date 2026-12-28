@@ -181,8 +181,7 @@ static func any_free() -> bool:
 ## 하루가 바뀔 때까지 남은 초: 서버 날짜를 쓰고 있으면 서버 기준(UTC + backend.day_offset_hours 자정), 아니면 기기 자정
 static func seconds_to_next_day() -> int:
 	if server_day != "":
-		var shifted := ServerClock.now() + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
-		return int(DAY_SEC) - shifted % int(DAY_SEC)
+		return int(DAY_SEC) - ServerClock.day_clock() % int(DAY_SEC)
 	var now := Time.get_time_dict_from_system()
 	return int(DAY_SEC) - (int(now["hour"]) * 3600 + int(now["minute"]) * 60 + int(now["second"]))
 
@@ -191,8 +190,7 @@ static func today() -> String:
 	if date_override != "":
 		return date_override
 	if server_day != "":
-		var shifted := ServerClock.now() + int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
-		var computed := Time.get_date_string_from_unix_time(shifted)
+		var computed := Time.get_date_string_from_unix_time(ServerClock.day_clock())
 		return computed if computed > server_day else server_day
 	return Time.get_date_string_from_system()
 

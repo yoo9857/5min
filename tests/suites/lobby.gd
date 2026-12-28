@@ -20,11 +20,11 @@ func test_lobby() -> void:
 	lobby._ranking.show_mode("story")
 	check(lobby._ranking.rows().size() == 4, "랭킹: 이야기 기록 4줄")
 	var best_row: Array = lobby._ranking.rows()[1]
-	check(best_row[1] == RankingSheet.clock(Profile.stat("best_sec")), "랭킹: 가장 오래 버틴 시간 = 프로필 기록 (%s)" % best_row[1])
+	check(best_row[1] == T.clock(Profile.stat("best_sec")), "랭킹: 가장 오래 버틴 시간 = 프로필 기록 (%s)" % best_row[1])
 	lobby._ranking.show_mode("endless")
-	check(lobby._ranking.rows().size() == 2 and lobby._ranking.rows()[0][1] == (EndlessPlan.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—"),
+	check(lobby._ranking.rows().size() == 2 and lobby._ranking.rows()[0][1] == (T.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—"),
 			"랭킹: 무한 모드 칸 = 내 최고 시간 · 가장 높은 고리")
-	check(RankingSheet.clock(125.0) == "2:05", "랭킹: 시간 표기 분:초")
+	check(T.clock(125.0) == "02:05", "랭킹: 시간 표기 분:초")
 	lobby._ranking.visible = false
 	var ids: Array[String] = []
 	for t: Dictionary in Lobby.TABS:

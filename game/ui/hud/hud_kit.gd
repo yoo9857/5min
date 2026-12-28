@@ -63,14 +63,6 @@ static func pill(text: String, size: int) -> Label:
 	return l
 
 
-static func button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(0, 120)
-	b.add_theme_font_size_override("font_size", 28)
-	return b
-
-
 static func set_bar(bar: GaugeBar, current: float, maximum: float) -> void:
 	bar.max_value = maxf(1.0, maximum)
 	bar.value = clampf(current, 0.0, bar.max_value)

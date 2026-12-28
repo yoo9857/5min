@@ -87,6 +87,13 @@ static func prefetch() -> void:
 			Background.read(path, "Texture2D")
 
 
+## 로비를 떠날 때: 읽어 둔 것 · 부탁해 놓고 쓰지 않은 것을 모두 놓는다 (안 놓으면 전투까지 들고 간다)
+static func let_go() -> void:
+	_shelf.clear()
+	for path: String in PICS:
+		Background.take(path)
+
+
 static func _pic(path: String) -> Texture2D:
 	if not _shelf.has(path):
 		var reading := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE

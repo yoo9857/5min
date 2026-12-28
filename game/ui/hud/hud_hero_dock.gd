@@ -326,7 +326,7 @@ func update_head_bar(modal_open: bool, foot_limit := 0.0) -> void:
 
 func on_player_hp(current: float, maximum: float) -> void:
 	if current < head_bar.value - 0.01 and head_bar.max_value == maxf(1.0, maximum):
-		Profile.vibrate_hit()
+		Buzz.mark("hit")
 	HudKit.set_bar(head_bar, current, maximum)
 
 

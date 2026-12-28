@@ -86,8 +86,7 @@ func _process(_delta: float) -> void:
 
 
 func _show_entry() -> void:
-	if _space.raised > 0.0 and _load_box.is_visible_in_tree():
-		_scroll.ensure_control_visible(_load_box)
+	_space.keep_seen(_scroll, _load_box, code_edit)
 
 
 func _end_entry() -> void:

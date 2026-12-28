@@ -45,7 +45,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_touch_vec = ((event.position - _touch_origin) / (JOYSTICK_RADIUS_PX * FRAME.zoom_of(self))).limit_length(1.0)
 
 
+## 손가락을 뗀 것을 듣지 못하게 되는 때(다른 앱 · 카드 창 · 일시정지)에는 놓은 것으로 본다: 안 놓으면 돌아왔을 때 용사가 혼자 걷는다
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_PAUSED]:
 		_touch_index = -1
 		_touch_vec = Vector2.ZERO

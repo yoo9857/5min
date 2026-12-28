@@ -5,7 +5,6 @@ extends RefCounted
 
 const Nav := preload("res://game/app/lobby_nav.gd")
 const Trim := preload("res://game/ui/side_trim.gd")
-const Paint := preload("res://game/app/pages/summon_skin.gd")
 const LIGHT := preload("res://art/gacha/spark_dot.png")
 const NIGHT := Color("0a1026")
 const INK := Color("0a0716")

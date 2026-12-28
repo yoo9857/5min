@@ -32,6 +32,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		queue_redraw()
 
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		release()
+
+
 func release() -> void:
 	_index = -1
 	queue_redraw()

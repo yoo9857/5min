@@ -195,7 +195,14 @@ static func battle(check: Callable, root: Node) -> void:
 	var free_walk := _walked(trial, 0.0)
 	var slowed := _walked(trial, 0.5)
 	check.call(absf(slowed / free_walk - 0.5) < 0.05, "시험 전투: 둔화 50%%면 걸음이 절반이다 (%.2f)" % (slowed / free_walk))
-	trial.begin("weapon_crossbow", { "damage": 20.0, "interval": 0.4 }, "fire", "fire")
+	trial.begin("weapon_crossbow", { "damage": 20.0, "interval": 0.4, "splash": 99.0, "splash_ratio": 0.5, "crit_chance": 0.0 }, "fire", "fire")
+	var near := trial._foes[0]
+	var beside := trial._foes[1]
+	for foe: Dictionary in [near, beside]:
+		foe["seen"] = 1.0
+		foe["hp"] = 1000.0
+	trial._strike(near, 20.0, false, {}, 2.0)
+	check.call(is_equal_approx(float(near["hp"]), 960.0) and is_equal_approx(float(beside["hp"]), 990.0), "시험 전투: 광선이 달아오른 몫은 직격에만 붙고 번지는 피해는 그대로다 (전투와 같다: %s · %s)" % [near["hp"], beside["hp"]])
 	trial.halt()
 	check.call(not trial.running() and hoist.aim == -1, "시험 전투: 멈추면 무기가 다시 천천히 돈다")
 	trial.free()

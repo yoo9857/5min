@@ -77,7 +77,7 @@ static func week_of(unix: float) -> int:
 
 ## 지금이 몇 번째 주인가: 서버의 월요일 0시(UTC + day_offset_hours)에 바뀐다. UTC 로 세면 한국의 월요일 0 ~ 9시에 지난주의 밤으로 싸우고 새 주 순위에 들어갔다
 static func this_week() -> int:
-	return week_of(ServerClock.now() + float(GameDB.bal("backend.day_offset_hours", 9)) * 3600.0)
+	return week_of(ServerClock.day_clock())
 
 
 ## 그 고리에 열리는 틈: [{ at(판 전체 기준 초), world(GameDB.endless_rifts 의 한 줄), slot(몇 번째 봉인 자리) }] (없으면 빈 배열)
@@ -166,13 +166,3 @@ static func supply_times() -> Array:
 ## 열렸나: unlock_stage 를 깼거나 개발자 모드
 static func unlocked() -> bool:
 	return Profile.dev_mode() or Profile.stage_stars(str(GameDB.bal("endless.unlock_stage", ""))) > 0
-
-
-## "11:34" (한 시간이 넘으면 "1:02:05")
-static func clock(sec: float) -> String:
-	var s := int(maxf(0.0, sec))
-	@warning_ignore("integer_division")
-	var h := s / 3600
-	@warning_ignore("integer_division")
-	var m := s / 60 % 60
-	return "%d:%02d:%02d" % [h, m, s % 60] if h > 0 else "%02d:%02d" % [m, s % 60]

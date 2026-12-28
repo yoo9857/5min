@@ -7,7 +7,7 @@ signal claimed(day: int)
 
 const Opt := preload("res://game/ui/option_skin.gd")
 const SideSkin := preload("res://game/ui/side_skin.gd")
-const DAILY_GIFT := preload("res://art/ui/social/attendance.png")
+const DAILY_GIFT := "res://art/ui/social/attendance.png"
 
 var claim_button: Button
 var _cells: Array[Control] = []
@@ -79,7 +79,7 @@ func refresh() -> void:
 	if day > 0:
 		var title := T.t("attendance.reward") if can_claim else T.t("attendance.earned")
 		var tone := Color("ffca62") if can_claim else Color("81eab9")
-		_banner.show_card(DAILY_GIFT, tone, T.t("attendance.day", [day]), title, RewardUi.text(GameDB.attendance[day - 1]))
+		_banner.show_card(load(DAILY_GIFT) as Texture2D, tone, T.t("attendance.day", [day]), title, RewardUi.text(GameDB.attendance[day - 1]))
 	for i: int in _cells.size():
 		RewardUi.style_day_cell(_cells[i], RewardUi.day_state(i, count, can_claim, true))
 		(_cells[i] as Button).disabled = _waiting or not can_claim or i != count

@@ -1,8 +1,9 @@
 ## 한 장의 완성형 프레임. 문양과 모서리가 끊기지 않게 연속된 UV를 유지하고 명패에 필요한 높이만 확보한다.
 extends Control
 
-const ART := preload("res://art/gacha/sentinel_frame.png")
-const GLYPHS := preload("res://art/gacha/hourglass_relics.png")
+## 큰 그림 둘은 처음 짤 때 읽어 카드가 들고 있는다 (상수로 두면 전투까지 따라간다, docs/PERFORMANCE.md 1장 20번)
+const ART := "res://art/gacha/sentinel_frame.png"
+const GLYPHS := "res://art/gacha/hourglass_relics.png"
 const FINISH := preload("res://game/app/pages/summon_relics.gdshader")
 const SKY := Color("3fe1ff")
 const QUARTZ := Color("bc81ff")
@@ -12,6 +13,7 @@ const ALLOY := [Color("a2afc1"), Color("469afa"), Color("ac6de9"), Color("ffc759
 const U := [0, 23, 110, 174, 460, 564, 850, 914, 1001, 1024]
 const V := [0, 40, 150, 196, 1190, 1265, 1370, 1499, 1536]
 
+var _art: Texture2D
 var _surface := ShaderMaterial.new()
 var _mesh := ArrayMesh.new()
 var _hero := ""
@@ -24,7 +26,6 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_surface.shader = FINISH
-	_surface.set_shader_parameter("glyphs", GLYPHS)
 	material = _surface
 
 
@@ -70,6 +71,9 @@ func unveil(extent: Vector2, id: String, elapsed: float, returning: float) -> vo
 
 
 func _build(rect: Rect2, split: float, factor: float) -> void:
+	if _art == null:
+		_art = load(ART) as Texture2D
+		_surface.set_shader_parameter("glyphs", load(GLYPHS))
 	_box = rect
 	_line = split
 	var a := rect.position
@@ -87,7 +91,7 @@ func _build(rect: Rect2, split: float, factor: float) -> void:
 		for i: int in cols:
 			var n := points.size()
 			points.append(Vector2(x[i], y[j]))
-			uv.append(Vector2(U[i], V[j]) / ART.get_size())
+			uv.append(Vector2(U[i], V[j]) / _art.get_size())
 			if j == V.size() - 1 or i == cols - 1:
 				continue
 			if j == 3 and i >= 3 and i <= 5:
@@ -105,4 +109,4 @@ func _build(rect: Rect2, split: float, factor: float) -> void:
 
 func _draw() -> void:
 	if _mesh.get_surface_count() > 0:
-		draw_mesh(_mesh, ART)
+		draw_mesh(_mesh, _art)

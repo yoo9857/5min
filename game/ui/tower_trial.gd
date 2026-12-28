@@ -22,7 +22,6 @@ const LEFT := 3
 const RIGHT := 1
 const FLIGHT_SEC := 0.17
 const TALLY_SEC := 0.3
-const HEAT_HITS := 8.0
 const SKETCH_SEC := 0.32
 const BURST_SEC := 0.24
 ## 탑 앞에서 앞사람 뒤에 서는 간격 (제 키의 몫) · 기초 돌 위로 올라서는 깊이 (기초 반지름의 몫)
@@ -355,7 +354,7 @@ func _shoot() -> void:
 		if write:
 			_tally = TALLY_SEC
 		for i: int in order.size():
-			_strike(order[i], float(_stats["damage"]) * (grown if i == 0 else 1.0), write, volley)
+			_strike(order[i], float(_stats["damage"]), write, volley, grown if i == 0 else 1.0)
 		return
 	Sfx.play("tower_" + _look)
 	_flash = 1.0
@@ -390,12 +389,12 @@ func _fly(delta: float) -> void:
 					one["at"] = at + way * delta
 
 
-## 직격. 폭발하는 무기면 그 반경 안의 다른 적도 (한 번의 발사에 한 적은 폭발을 한 번만, tower.gd 와 같다)
-func _strike(foe: Dictionary, damage: float, write: bool, volley: Dictionary) -> void:
+## 직격. 폭발하는 무기면 그 반경 안의 다른 적도 (한 번의 발사에 한 적은 폭발을 한 번만, tower.gd 와 같다). 광선이 달아오른 몫(grown)은 직격에만 붙는다
+func _strike(foe: Dictionary, damage: float, write: bool, volley: Dictionary, grown := 1.0) -> void:
 	var crit := _rng.randf() < float(_stats.get("crit_chance", 0.0))
 	if crit:
 		damage *= float(_stats.get("crit_mult", 1.0))
-	_hurt(foe, damage, crit, write)
+	_hurt(foe, damage * grown, crit, write)
 	var splash := float(_stats.get("splash", 0.0)) * _cell
 	if splash <= 0.0:
 		return
@@ -629,7 +628,7 @@ func _draw_bolt(bolt: Dictionary, dark: Color) -> void:
 ## 광선: 한 적을 비출수록 붓이 굵어진다. 옆의 적은 가는 광선
 func _draw_rays(dark: Color) -> void:
 	var from := _tip()
-	var heat := minf(1.0, _beam_hits / HEAT_HITS)
+	var heat := minf(1.0, _beam_hits / TowerCraft.HEAT_HITS)
 	for i: int in _rays.size():
 		var way := _heart(_rays[i]) - from
 		var wide := (8.0 + 15.0 * heat if i == 0 else 6.0) * (0.94 + 0.10 * sin(_time * 47.0 + i)) * _beam_heat

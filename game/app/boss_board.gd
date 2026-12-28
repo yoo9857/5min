@@ -69,7 +69,7 @@ func prepare(intro := true) -> void:
 	if layout == null:
 		var config: Dictionary = GameDB.bal("boss",{})
 		if config.get("pads",[]).size()==2 and config.get("boss_at",[]).size()==2:
-			layout = GameDB.layout_for_raid()
+			layout = GameDB.layout_for_raid(true)
 		if layout == null:
 			_cue.text = T.t("boss.error.map")
 			return

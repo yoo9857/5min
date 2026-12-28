@@ -45,18 +45,3 @@ static func agree() -> void:
 static func business_line() -> String:
 	var first := T.t("legal.business", [GameDB.bal("legal.business_name", ""), GameDB.bal("legal.business_reg", "")])
 	return first + "\n" + T.t("legal.mail_order", [GameDB.bal("legal.mail_order", "")])
-
-
-## 링크 단추 묶음 (pages 순서대로, COLUMNS 칸씩)
-static func links(pages: Array, height: float) -> GridContainer:
-	var grid := GridContainer.new()
-	grid.columns = mini(COLUMNS, pages.size())
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	for page: String in pages:
-		var button := UiTheme.button(T.t("legal." + page), height)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", UiTheme.SMALL_SIZE)
-		button.pressed.connect(open.bind(page))
-		grid.add_child(button)
-	return grid

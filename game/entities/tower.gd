@@ -18,8 +18,6 @@ const RUNE_SPIN := 1.6
 const GROUND := preload("res://game/entities/tower_ground.gd")
 const SHOT_FROM_RATIO := 0.78
 const HIT_HEIGHT_RATIO := 0.46
-## 광선이 다 달아오를 때까지 같은 적을 때리는 수 (그림의 굵기만)
-const HEAT_HITS := 8.0
 ## 번지는 광선이 둘레를 태우는 그림: 이만큼 때릴 때마다 한 번 (피해는 때릴 때마다)
 const SEAR_EVERY := 4
 ## 연쇄로 곁가지 치는 광선의 달아오른 정도
@@ -280,7 +278,7 @@ func _attack(in_range: Array[Monster]) -> void:
 		if _fire_fx != null and _fire_fx.uses_custom_shot():
 			_fire_fx.fire(i, at, height, splash, crit)
 		elif str(stats.get("attack", "")) == "beam":
-			var heat := minf(1.0, _beam_hits / HEAT_HITS) if i == 0 else SIDE_HEAT
+			var heat := minf(1.0, _beam_hits / TowerCraft.HEAT_HITS) if i == 0 else SIDE_HEAT
 			Events.tower_shone.emit(_ray_key(i), _look, _weapon, _muzzle(), at, target, height, heat)
 			if splash > 0.0 and i == 0 and _beam_hits % SEAR_EVERY == 0:
 				Events.tower_struck.emit(_look, _weapon, _muzzle(), at, height, splash, crit)
@@ -372,7 +370,7 @@ func _update_charge() -> void:
 	if str(stats.get("attack", "")) == "heal":
 		_fire_fx.set_charge(1.0 - _cd / window)
 		return
-	var in_range := _monsters_in_range()
+	var in_range := _monsters_in_range(_cd <= flight)
 	if in_range.is_empty():
 		_fire_fx.set_charge(0.0)
 		return
@@ -453,11 +451,11 @@ func monsters_near(at: Vector3, radius: float, except: Monster) -> Array[Monster
 	return Foes.within(get_tree(), at, radius, except)
 
 
-## 기본 단일 표적은 한 번의 순회로 고른다. 연쇄나 감속이 있을 때만 사거리 전체를 정렬한다.
-func _monsters_in_range() -> Array[Monster]:
+## 기본 단일 표적은 한 번의 순회로 고른다. 연쇄나 감속이 있을 때만 사거리 전체를 정렬한다. everyone = false 면 겨눌 하나만 (쏘기를 기다리는 동안)
+func _monsters_in_range(everyone := true) -> Array[Monster]:
 	var out: Array[Monster] = []
 	var reach := float(stats.get("range", 4.0))
-	var single := int(stats.get("extra_targets", 0)) == 0 and float(stats.get("slow_ratio", 0.0)) <= 0.0
+	var single := not everyone or int(stats.get("extra_targets", 0)) == 0 and float(stats.get("slow_ratio", 0.0)) <= 0.0
 	if single:
 		var best := Foes.nearest(get_tree(), global_position, reach)
 		if best != null:

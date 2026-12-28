@@ -233,7 +233,7 @@ func _perform(delta: float) -> void:
 func _strike() -> void:
 	_say(str(Effects.SETS[recipe][3]))
 	_hoist.thump()
-	Profile.vibrate_hit()
+	Buzz.mark("hit")
 	_scatter(1.0)
 	for i: int in 26:
 		var turn := _rng.randf_range(-PI, 0.0)

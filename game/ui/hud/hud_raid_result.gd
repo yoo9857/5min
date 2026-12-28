@@ -49,7 +49,7 @@ func show(victory: bool, summary: Dictionary, hero := "") -> void:
 	var ratio := clampf(float(summary.get("circle_ratio", 0)), 0.0, 1.0)
 	var tall := not _modal.is_wide()
 	sides[0].add_child(Plate.tiles(sides[0].custom_minimum_size.x if tall else float(Art.WIDTH), [
-		{ "icon": "time", "title": T.t("boss.result.time"), "value": EndlessPlan.clock(float(summary.get("survived_sec", 0))) },
+		{ "icon": "time", "title": T.t("boss.result.time"), "value": T.clock(float(summary.get("survived_sec", 0))) },
 		{ "icon": "stone", "title": T.t("battle.stone"), "value": "%d%%" % roundi(100.0 * ratio) },
 		{ "icon": "echo", "title": T.t("boss.result.echoes"), "value": "%d/%d" % [int(summary.get("echoes", 0)), int(summary.get("attempts", 0))] },
 	], tall))

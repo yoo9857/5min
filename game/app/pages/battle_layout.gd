@@ -88,10 +88,10 @@ static func _dress(page: BattlePage, ids: Array[String], host: Control, shape: S
 
 ## 배너의 둘째 줄: 잠겼으면 여는 조건, 기록이 있으면 내 기록, 없으면 겨루는 기준. 좁은 화면을 위해 짧은 글도 함께
 static func tell(page: BattlePage) -> void:
-	var best := EndlessPlan.clock(Profile.raid_best_ms() / 1000.0)
+	var best := T.clock(Profile.raid_best_ms() / 1000.0)
 	var sec := Profile.endless_best_sec()
 	var lines: Dictionary[String, Array] = {
-		"endless": [T.t("endless.best", [EndlessPlan.clock(sec), Profile.endless_best_ring()]), EndlessPlan.clock(sec)],
+		"endless": [T.t("endless.best", [T.clock(sec), Profile.endless_best_ring()]), T.clock(sec)],
 		"boss": [T.t("boss.ready.best") + " " + best, best],
 		"ranking": ["%s %d" % [T.t("ranking.stars"), Profile.total_stars()]],
 	}

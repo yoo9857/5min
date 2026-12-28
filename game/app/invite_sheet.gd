@@ -113,11 +113,7 @@ func _process(_delta: float) -> void:
 
 
 func _show_entry() -> void:
-	if _space.raised > 0.0 and _redeem_row.is_visible_in_tree():
-		if _scroll.size.y >= _redeem_box.size.y:
-			_scroll.ensure_control_visible(_redeem_box)
-		else:
-			_scroll.ensure_control_visible(_redeem_row)
+	_space.keep_seen(_scroll, _redeem_box, _redeem_row)
 
 
 func _end_entry() -> void:

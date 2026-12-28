@@ -352,7 +352,7 @@ func _refresh() -> void:
 		cell.tell(_items, str(cell.slot["id"]) == slot)
 		if cell.chosen:
 			panel.tell(cell.slot, _items, _waiting, _view)
-	var left := RaidRules.clears_left(Profile.data["raid"], RaidRules.today(), GameDB.bal("boss", {}))
+	var left := RaidRules.clears_left(Profile.data["raid"], Gacha.today(), GameDB.bal("boss", {}))
 	gate.tell(left, DragonPurse.StoryShortcut.boss_unlocked(), slot in Aura.POOLS and Aura.check(slot, _items[slot]) == Aura.ERR_SCALES)
 	purse.refresh()
 	_place_purse()

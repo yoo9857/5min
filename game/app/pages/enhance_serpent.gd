@@ -107,6 +107,11 @@ static func prefetch() -> void:
 		Background.read(ART, "Texture2D")
 
 
+static func let_go() -> void:
+	_tex = null
+	Background.take(ART)
+
+
 func dress(tone: Color, foot: Vector2, unit: float, room: float) -> void:
 	if _tex == null:
 		_tex = ResourceLoader.load_threaded_get(ART) if ResourceLoader.load_threaded_get_status(ART) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE else load(ART)

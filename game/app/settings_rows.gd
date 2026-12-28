@@ -6,7 +6,7 @@ const Paper := preload("res://game/app/pages/paper_form.gd")
 const Choice := preload("res://game/app/pages/paper_choice.gd")
 const Opt := Paper.Opt
 const Kit := Paper.Kit
-const SOUND_ART := preload("res://art/ui/settings/sound.jpg")
+const SOUND_ART := "res://art/ui/settings/sound.jpg"
 ## [처음으로]: 이만큼 안에 한 번 더 누르면 되돌린다
 const SURE_SEC := 3.0
 ## 문의에 붙이는 마지막 경고 · 오류의 줄 수
@@ -47,7 +47,7 @@ static func game(sheet: SettingsSheet, sides: Array[VBoxContainer]) -> void:
 
 
 static func sound(sheet: SettingsSheet, box: VBoxContainer, pair: Callable) -> Control:
-	var words := Paper.band(box, SOUND_ART)
+	var words := Paper.band(box, load(SOUND_ART) as Texture2D)
 	var listen := Paper.press(T.t("settings.play"), Paper.Tone.NAVY, 56, 210)
 	listen.pressed.connect(func() -> void:
 		Sfx.play("skill_holy_light")

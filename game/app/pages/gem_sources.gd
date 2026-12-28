@@ -9,7 +9,6 @@ const SummonSkin := preload("res://game/app/pages/summon_skin.gd")
 const GAP := 12
 const COLUMNS := 2
 const CARD_HEIGHT := 176.0
-const DAY := 86400
 
 var cards: Dictionary[String, Card] = {}
 var _ids: Array[String] = []
@@ -149,7 +148,7 @@ static func sources() -> Array[Dictionary]:
 			"note": T.t("shop.earn.today", [missions.filter(Profile.daily_done).size(), missions.size()]) })
 	for id: String in Profile.events_open():
 		var row: Dictionary = GameDB.events[id]
-		var days := roundi(float(Time.get_unix_time_from_datetime_string(str(row["end"]) + "T00:00:00") - Time.get_unix_time_from_datetime_string(Gacha.today() + "T00:00:00")) / DAY)
+		var days := Gacha.days_until(str(row["end"]))
 		var left := event_gems(id, days)
 		if left > 0:
 			var art := str(row.get("art", ""))

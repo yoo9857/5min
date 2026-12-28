@@ -7,7 +7,6 @@ enum Role { CARD, PAIR, DAILY, PULL, AGAIN, OK }
 const Trim := preload("res://game/app/pages/summon_trim.gd")
 const Jewel := preload("res://game/app/pages/summon_jewel.gd")
 const CREAM := Color("fff9de")
-const INK := Color("10162f")
 const MINT := Color("aaffdf")
 const PEACH := Color("ff998e")
 const GOLD_INK := Color("4d210c")

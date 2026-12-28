@@ -152,7 +152,7 @@ func test_endless() -> void:
 			"긴 밤: 고리 1 시간표는 0~60초, 보스 없음 (%d줄)" % r1.size())
 	check(bosses.call(r5) == 1 and bosses.call(r10) == 1 and bosses.call(EndlessPlan.entries(15)) == 1 and bosses.call(EndlessPlan.entries(7)) == 0 and r5.all(func(e: Dictionary) -> bool: return float(e["start"]) >= 240.0 and is_equal_approx(float(e["hp"]), EndlessPlan.hp_mul(5))),
 			"긴 밤: 5고리마다 보스 하나, 고리 5 시간표는 240초부터 체력 배수와 함께")
-	check(EndlessPlan.clock(694.0) == "11:34" and EndlessPlan.clock(3725.0) == "1:02:05", "긴 밤: 시간 표기")
+	check(T.clock(694.0) == "11:34" and T.clock(3725.0) == "1:02:05", "긴 밤: 시간 표기")
 	Profile.data["story"] = { "stars": {}, "stage": "" }
 	check(not EndlessPlan.unlocked(), "긴 밤: 1-10 을 깨기 전에는 닫힘")
 	Profile.data["story"]["stars"][str(GameDB.bal("endless.unlock_stage", ""))] = 1

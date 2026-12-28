@@ -34,6 +34,22 @@ static func number(n: int) -> String:
 	return "-" + out if n < 0 else out
 
 
+## 시간: 694초 → "11:34", 한 시간이 넘으면 "1:02:05"
+static func clock(sec: float) -> String:
+	var s := int(maxf(0.0, sec))
+	@warning_ignore("integer_division")
+	var minutes := s / 60
+	@warning_ignore("integer_division")
+	var hours := minutes / 60
+	return "%d:%02d:%02d" % [hours, minutes % 60, s % 60] if hours > 0 else "%02d:%02d" % [minutes, s % 60]
+
+
+## 겨루는 기록: 백분의 일초까지 (77000 ms → "01:17.00")
+static func clock_ms(ms: float) -> String:
+	var hundredths := maxi(0, roundi(ms / 10.0))
+	return clock(hundredths / 100.0) + ".%02d" % (hundredths % 100)
+
+
 static func has(key: String) -> bool:
 	return str(TranslationServer.translate(key)) != key
 

@@ -75,7 +75,6 @@ settings.delete_warn,계정과 모든 진행 기록을 삭제합니다. 되돌�
 settings.save_error,기기에 저장하지 못했어요. 다시 시도해 주세요.,Could not save on this device. Try again.,端末に保存できませんでした。もう一度お試しください。,本机保存失败。请重试。,
 settings.sound,소리,Sound,サウンド,声音,설정 묶음 제목
 settings.volume,전체 소리,Master,全体の音量,总音量,설정 줄 (짧게)
-settings.display,화면,Display,画面,画面,설정 묶음 제목
 settings.fps,화면 프레임,Frame rate,フレームレート,帧率,"드롭박스 이름. 자동 = 60 을 노리고 못 지키는 폰에서는 40(120Hz) · 30 으로 고정해 고르게"
 settings.damage_numbers,피해 숫자 표시,Show damage numbers,ダメージ数値を表示,显示伤害数字,
 settings.skill_timer,스킬 타이머,Skill timer,スキルタイマー,技能计时,
@@ -83,12 +82,9 @@ settings.calm_fx,흔들림 · 번쩍임 줄이기,Reduce shake & flashes,揺れ�
 settings.landscape,가로 화면,Landscape mode,横画面,横屏模式,설정 켜기/끄기 줄 (짧게)
 hud.resonance_tag,공명,Resonance,共鳴,共鸣,"전투 스킬 칸: 용사와 무기가 같은 스킬이라 하나로 합쳐진 공명 필살기 표시"
 skill.resonance_name,공명 · %s,Resonance · %s,共鳴・%s,共鸣・%s,"공명 필살기가 터질 때 머리 위 이름. %s = 스킬 이름"
-settings.controls,조작,Controls,操作,操作,설정 묶음 제목
 settings.vibration,진동,Vibration,振動,振动,
 settings.language,언어,Language,言語,语言,설정 묶음 제목
-settings.data,계정 · 데이터,Account & Data,アカウント・データ,账号与数据,설정 묶음 제목
 settings.reset,이야기 진행 초기화,Reset story progress,ストーリー進行をリセット,重置剧情进度,단추
-settings.reset_confirm,한 번 더 누르면 초기화돼요,Tap again to reset,もう一度押すとリセットされます,再按一次即可重置,단추 (확인 단계)
 settings.reset_done,이야기 진행을 초기화했어요,Story progress has been reset,ストーリー進行をリセットしました,剧情进度已重置,안내 글
 settings.close,닫기,Close,閉じる,关闭,단추
 settings.version,버전 %s,Version %s,バージョン %s,版本 %s,%s = 버전 번호
@@ -383,7 +379,6 @@ wave.jailer,사슬 끄는 소리가 난다!,Chains drag closer!,鎖を引きず�
 wave.bishop,종소리가 다가온다!,A tolling bell draws near!,鐘の音が近づいてくる！,钟声越来越近！,3장
 wave.captain,기사단장이 앞으로 나선다!,The Knight Captain steps forward!,騎士団長が進み出る！,骑士团长走上前来！,3장
 wave.keeper,문지기가 눈을 뜬다!,The gatekeeper awakes!,門番が目を覚ます！,守门人睁开了眼睛！,3장
-wave.mantis,도끼사마귀가 온다!,Axe mantises!,斧カマキリだ！,斧头螳螂来了！,3장
 gate.pass_north.name,북쪽 고갯길,North Pass,北の峠,北部山口,설원 관문
 gate.pass_west.name,서쪽 설원,West Snowfield,西の雪原,西部雪原,설원 관문
 gate.pass_east.name,동쪽 절벽,East Cliff,東の崖,东部悬崖,설원 관문
@@ -786,7 +781,6 @@ skill.ink_brush.desc,8초마다 둘레에 먹으로 큰 획을 그어 피해,Pai
 enhance.button,강화,Enhance,強化,强化,강화 단추
 enhance.max,최대 강화,MAX,最大強化,已满级,더 올릴 수 없을 때 단추 글자
 enhance.level,+%d,+%d,+%d,+%d,%d = 강화 단계 (이름 옆)
-enhance.need_dupe,중복 %d개 필요,Needs %d duplicate,重複 %d個必要,需要%d个重复,%d = 이번 강화에 드는 같은 물건 수
 enhance.short_coins,코인이 모자라요,Not enough coins,コインが足りません,金币不足,강화 값이 모자랄 때
 enhance.short_dupes,같은 것이 더 필요해요 (뽑기에서),Need more duplicates (Summon),重複が足りません (ガチャで),需要更多重复 (抽取获得),강화에 필요한 중복이 모자랄 때
 enhance.done,+%d 강화 성공!,Enhanced to +%d!,+%d 強化成功!,强化至+%d!,%d = 새 강화 단계
@@ -951,7 +945,6 @@ settings.nickname,닉네임,Nickname,ニックネーム,昵称,설정 줄 (최�
 settings.nickname_save,저장,Save,保存,保存,닉네임 저장 단추 (짧게)
 settings.nickname_saved,닉네임을 바꿨어요,Nickname updated,ニックネームを変更しました,昵称已更改,저장 뒤 안내
 settings.delete_account,계정 삭제,Delete account,アカウント削除,删除账号,서버 모드에서만 보이는 단추
-settings.delete_confirm,한 번 더 누르면 모든 기록이 지워져요,Tap again to erase everything,もう一度押すとすべての記録が消えます,再按一次将删除所有记录,계정 삭제 확인 (두 번째 누름 전)
 settings.delete_done,계정을 지웠어요. 처음부터 시작해요,Account deleted. Starting fresh,アカウントを削除しました。最初から始めます,账号已删除，从头开始,계정 삭제 뒤 안내
 attendance.title,출석 체크,Daily Check-in,出席チェック,每日签到,출석 창 제목
 attendance.sub,하루에 한 번 · 빠진 날이 있어도 이어서 %d일을 채워요,One reward a day · Skipping a day keeps your place in the %d-day cycle,1日1回・お休みしても続きから%d日分もらえます,每天一次 · 错过也能接着领满%d天,%d = 표의 날 수
@@ -1331,6 +1324,7 @@ account.err.login_unavailable,이 로그인은 아직 쓸 수 없어요.,This si
 account.err.cancelled,로그인을 취소했어요.,Sign-in cancelled.,ログインをキャンセルしました。,已取消登录。,로그인 창을 닫았을 때
 account.web_wait,"브라우저에서 %s 로그인을 마친 뒤 게임으로 돌아와 주세요.","Finish signing in with %s in your browser, then come back to the game.","ブラウザで%sのログインを済ませてから、ゲームに戻ってください。","请在浏览器中完成%s登录，然后返回游戏。","%s = 로그인 이름 (Google). 웹 로그인으로 브라우저를 열 때"
 account.window_wait,로그인 창에서 %s 로그인을 마치면 저절로 이어져요.,"Finish signing in with %s in the window, and the game will continue by itself.",ログイン画面で%sのログインを済ませると、自動で続きます。,在登录窗口中完成%s登录后，游戏会自动继续。,%s = 로그인 이름 (Google). 게임 위에 뜬 로그인 창 (아이폰)
+account.web_done,로그인했어요. 게임으로 돌아가 주세요.,Signed in. Please return to the game.,ログインしました。ゲームに戻ってください。,登录成功，请返回游戏。,구글 로그인을 마친 브라우저에 게임이 보여 주는 한 줄
 account.err.bad_login,로그인을 확인하지 못했어요. 다시 해 주세요.,Couldn't verify the sign-in. Please try again.,ログインを確認できませんでした。もう一度お試しください。,无法验证登录，请重试。,서버가 로그인 토큰을 거절
 account.err.login_expired,로그인이 만료됐어요. 다시 해 주세요.,The sign-in expired. Please try again.,ログインの有効期限が切れました。もう一度お試しください。,登录已过期，请重试。,토큰이 오래됨
 account.err.merge_locked,지금은 합칠 수 없어요. 불러오기만 할 수 있어요.,You can't merge right now. You can only load.,今は統合できません。読み込みのみ可能です。,现在无法合并，只能读取。,30일 제한
@@ -1584,15 +1578,12 @@ live.applied,새로운 내용이 적용됐어요!,The latest update is ready!,�
 live.outdated,가격이나 확률이 새로 바뀌었어요. 새 내용을 받은 뒤 다시 눌러 주세요.,Prices or rates have changed. Please try again after the new info loads.,価格や確率が変わりました。新しい内容を読み込んだあと、もう一度お試しください。,价格或概率已更新。请在加载新内容后重试。,뽑기 · 강화 · 구매를 눌렀는데 서버의 표가 바뀌었을 때
 live.need_app,새 버전으로 업데이트하면 이용할 수 있어요.,Please update to the latest version to do this.,最新バージョンにアップデートするとご利用いただけます。,更新到最新版本后即可使用。,서버의 표를 이 앱이 읽을 수 없을 때
 # 수련원 공책 (docs/ONBOARDING.md): 할 일 이름 guide.step.* · 지금 할 말 guide.say.* · 해낸 뒤 guide.<수업>.done · 전투 한 줄 guide.tip.* · 공책 guide.book.*
-guide.name,수련원 공책,Academy Notebook,修練院ノート,修炼院笔记,수련원 공책 (처음 온 사람 안내): 창 제목
 guide.open_note,강화 · 재료 · 타워 상성과 조합을 그림으로,"Enhancing, materials, matchups, combos",強化・素材・相性・組み合わせを絵で,图解强化、材料、塔的克制与组合,설정의 가이드북 줄: 무엇이 들어 있나
 guide.open,가이드북 (게임 안내),Guidebook (How to Play),ガイドブック（遊び方）,指南书（玩法说明）,설정 첫 화면 맨 위의 줄 (읽어 주기)
 guide.tip,도움말,Tip,ヒント,提示,전투 도움말 띠의 딱지
 guide.begin,해 볼래요!,Let's try!,やってみる！,试试看！,수업을 시작하는 단추
 guide.later,나중에,Later,あとで,以后再说,쪽지를 접는 단추
 guide.ok,알겠어요,Got it,わかった,知道了,읽기만 하는 쪽지를 닫는 단추
-guide.back,이전,Back,前へ,上一页,공책 창 넘기기
-guide.forward,다음,Next,次へ,下一页,공책 창 넘기기
 guide.again,처음부터 다시 배우기,Start the lessons over,最初から学び直す,从头再学一遍,공책 창 아래 단추
 guide.again_done,다시 하나씩 알려 드릴게요!,We will go through them again!,もう一度ひとつずつ案内します！,会再一条条告诉你！,위 단추를 누른 뒤
 guide.finished,%s 수업 끝!,%s: done!,%s 完了！,%s 完成！,도장을 찍는 쪽지의 제목. %s = 수업 이름
@@ -1887,7 +1878,6 @@ aura.strike_2_note,땅에 황금 십자가 새겨져요,A golden cross marks the
 aura.strike_3,하늘의 빛기둥,Pillar of Light,天の光柱,天降光柱,타격 축복 3단계 이름
 aura.strike_3_note,마무리 일격에 빛기둥이 내려와요,Finishers call down a pillar,とどめの一撃に光柱が降る,终结一击召来光柱,타격 축복 3단계의 모습
 aura.short_scales,용의 비늘 %d개 부족,Need %d more dragon scales,竜の鱗があと%d個必要,还需%d个龙鳞,비늘이 모자랄 때
-side.guide,가이드,Guide,ガイド,指南,가이드북: 지도 옆 바로 가기 (아주 짧게)
 # 가이드북 (docs/ONBOARDING.md): game/app/guide/book. 숫자는 모두 표에서 읽어 끼운다
 guidebook.name,가이드북,Guidebook,ガイドブック,指南书,가이드북: 로비 바로 가기 · 책 제목
 guidebook.new,새 장,NEW,新章,新,가이드북: 차례에서 새로 열린 장의 붉은 표 (아주 짧게)

@@ -135,6 +135,11 @@ static func prepare(level: int) -> void:
 	Ascent.prefetch(level)
 
 
+## 용사 화면이 사라질 때
+static func let_go() -> void:
+	Ascent.let_go()
+
+
 ## 용사의 강화: 마법진 위에서 솟았다가 내리꽂힌다 (enhance_ascent)
 static func train(host: Control, hero: String, purse: Vector2, level: int, price: Dictionary) -> Control:
 	var rite := new()

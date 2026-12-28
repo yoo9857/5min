@@ -385,15 +385,15 @@ func show_mode(mode_id: String) -> void:
 		"boss":
 			var record := RaidRules.record(Profile.data.get("raid", {}) as Dictionary)
 			var best := int(record.get("best_ms", 0))
-			_row(T.t("ranking.endless_best"), boss_clock(best) if best > 0 else "—")
+			_row(T.t("ranking.endless_best"), T.clock_ms(best) if best > 0 else "—")
 			_row(T.t("ranking.wins"), "%s / %s" % [T.number(int(record.get("wins", 0))), T.number(int(record.get("plays", 0)))])
 			_row(T.t("ranking.kills"), T.number(int(record.get("kills", 0))))
 		"endless":
-			_row(T.t("ranking.endless_best"), EndlessPlan.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—")
+			_row(T.t("ranking.endless_best"), T.clock(Profile.endless_best_sec()) if Profile.endless_best_sec() > 0.0 else "—")
 			_row(T.t("ranking.endless_ring"), T.t("endless.ring", [Profile.endless_best_ring()]) if Profile.endless_best_ring() > 0 else "—")
 		_:
 			_row(T.t("ranking.stars"), "%d" % Profile.total_stars())
-			_row(T.t("ranking.best_time"), clock(Profile.stat("best_sec")))
+			_row(T.t("ranking.best_time"), T.clock(Profile.stat("best_sec")))
 			_row(T.t("ranking.wins"), "%s / %s" % [T.number(int(Profile.stat("wins"))), T.number(int(Profile.stat("plays")))])
 			_row(T.t("ranking.kills"), T.number(int(Profile.stat("total_kills"))))
 	_load_board()
@@ -720,21 +720,10 @@ func _unit_icon() -> Control:
 func _score(entry: Dictionary) -> String:
 	match _mode:
 		"boss":
-			return boss_clock(float(entry["score"]))
+			return T.clock_ms(float(entry["score"]))
 		"endless":
-			return EndlessPlan.clock(float(entry["score"]))
+			return T.clock(float(entry["score"]))
 	return "%d" % int(entry["score"])
-
-
-static func clock(sec: float) -> String:
-	var s := int(sec)
-	return "%d:%02d" % [s / 60, s % 60]
-
-
-## 보스 기록: 분:초.백분의 일초 (77000 ms → 1:17.00)
-static func boss_clock(ms: float) -> String:
-	var hundredths := maxi(0, roundi(ms / 10.0))
-	return "%d:%02d.%02d" % [hundredths / 6000, (hundredths / 100) % 60, hundredths % 100]
 
 
 ## 내 순위가 전체의 상위 몇 % 안인지 (1 ~ 100, 모르면 0)

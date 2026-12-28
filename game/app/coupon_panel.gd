@@ -14,7 +14,7 @@ const SideSkin := preload("res://game/ui/side_skin.gd")
 const Paper := preload("res://game/app/pages/paper_form.gd")
 const Kit := Paper.Kit
 const Trim := preload("res://game/ui/side_trim.gd")
-const CHEST := preload("res://art/gacha/free.jpg")
+const CHEST := "res://art/gacha/free.jpg"
 ## 그림의 왼쪽은 상점에서 글을 얹는 어두운 자리다. 책에서는 상자만 쓴다
 const EMPTY_SIDE := 0.28
 ## 줄표처럼 보이는 글자 → '-' (‐ ‑ ‒ – — ― − ー ｰ ﹣)
@@ -137,8 +137,9 @@ func refresh() -> void:
 
 func _banner() -> void:
 	var chest := AtlasTexture.new()
-	chest.atlas = CHEST
-	chest.region = Rect2(CHEST.get_width() * EMPTY_SIDE, 0, CHEST.get_width() * (1.0 - EMPTY_SIDE), CHEST.get_height())
+	var sheet := load(CHEST) as Texture2D
+	chest.atlas = sheet
+	chest.region = Rect2(sheet.get_width() * EMPTY_SIDE, 0, sheet.get_width() * (1.0 - EMPTY_SIDE), sheet.get_height())
 	band = Paper.band(self, chest)
 	website = Paper.press(T.t("coupon.website"), Paper.Tone.QUIET, Paper.FIELD, 210)
 	website.pressed.connect(_open_site)

@@ -33,6 +33,8 @@ const READY_GLOW := Color(1.0, 0.9, 0.62)
 const POP_SEC := 0.38
 const POP_SCALE := 0.14
 const POP_REACH := 0.55
+## 준비 빛 · 공명 고리가 숨 쉬는 그림을 다시 그리는 간격. 둥근 테를 매 프레임 새로 짜면 전투 내내 칸마다 수백 점을 만든다
+const GLOW_MSEC := 66
 
 var slot := 0
 ## 자동 스킬 타이머 칸: 누르지 못하고 남은 시간만 보여 준다 · shown = 설정 skill_timer
@@ -57,6 +59,9 @@ var _art: TextureRect
 var _art_mat: ShaderMaterial
 var _top: Control
 var _pop_ms := -100000
+## 마지막으로 그린 모습 (숫자 · 준비 · 숨 쉬는 빛의 차례). -1 = 다시 그려야 한다
+var _look := -1
+var _moved := false
 
 
 static func create(p_slot: int, diameter: float) -> SkillButton:
@@ -93,6 +98,7 @@ func set_skill(title: String, icon: Texture2D = null, tint: Color = UiTheme.GOLD
 	_tint = tint
 	_down = false
 	_pop_ms = -100000
+	_look = -1
 	_sync_state()
 
 
@@ -118,6 +124,15 @@ func _sync_state() -> void:
 	_art.texture = _icon
 	var phase := _pop_phase()
 	_art_mat.set_shader_parameter("cool", clampf(_remain / _total, 0.0, 1.0) if _total > 0.0 else 0.0)
+	var ready_now := is_ready()
+	var moving := phase < 1.0 or is_casting() or (_icon == null and _remain > 0.0)
+	var look := ceili(_remain) * 4 + int(ready_now) * 2 + int(is_waiting_condition())
+	if ready_now or resonance:
+		look = look * 1000 + Time.get_ticks_msec() / GLOW_MSEC % 1000
+	if look == _look and not moving and not _moved:
+		return
+	_look = look
+	_moved = moving
 	_art_mat.set_shader_parameter("flash", (1.0 - phase) * (1.0 - phase) if phase < 1.0 else 0.0)
 	var grow := Vector2.ONE * (1.0 + POP_SCALE * sin(PI * phase) if phase < 1.0 else 1.0)
 	for layer: Control in [_art, _top]:

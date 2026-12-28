@@ -157,12 +157,19 @@ class KeyVisual:
 
 
 	## 동일한 도감 좌표에서 잘라낸다. 텍스처 해상도와 무관하게 UV를 눈에 맞춘다.
+	## 눈을 target 에 두되 카드 그림 밖으로 나가지 않게 민다 (얼굴이 카드 맨 위에 있는 용사)
 	func _paint(index: int, points: PackedVector2Array, target: Vector2, zoom: float) -> void:
 		if index >= _faces.size():
 			return
+		var bounds := Rect2(points[0], Vector2.ZERO)
+		for point: Vector2 in points:
+			bounds = bounds.expand(point)
+		var first := _eyes[index] + (bounds.position - target) / zoom
+		var last := _eyes[index] + (bounds.end - target) / zoom
+		var eye := _eyes[index] + (-first).max(Vector2.ZERO) + (CARD - last).min(Vector2.ZERO)
 		var uv := PackedVector2Array()
 		for point: Vector2 in points:
-			uv.append((_eyes[index] + (point - target) / zoom) / CARD)
+			uv.append((eye + (point - target) / zoom) / CARD)
 		var sharp: Texture2D = _full[index] if index < _full.size() else null
 		draw_polygon(points, PackedColorArray([Color.WHITE]), uv, sharp if sharp != null else _faces[index])
 
