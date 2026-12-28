@@ -145,7 +145,7 @@ Godot `--write-movie` 로 실제 전투 녹화 (5:00 카운트다운 · 타워 �
 - ~~앱 아이콘~~ 2026-12-17 바꿈 (피아 · 네바, iOS · Android 설정까지, `tools/app_icon.py`). 2026-12-19 Android 디버그 내보내기로 확인: 경고 없음, 앱 아이콘 · 둥근 아이콘 배경 정상.
   Android 13+ 「테마 아이콘」(한 가지 색): 2026-12-28 아이콘 속 「5」 를 오려 시계 고리에 넣었다 (`art/app/android_mono_432.png`) · iOS 아이콘은 Mac 에서 내보낼 때 확인
 - **APK 크기** (2026-12-17): 498 → 227MB, Google Play 예상 다운로드 약 174MB (기본 모듈 상한 200MB, 넘으면 Play Asset Delivery 가 필요하다).
-  줄인 것: 원본 그림을 내보내기에서 빼기 · 전투 그림 VRAM 압축 · 큰 화면 그림 손실 WebP 0.92 (린트 `screen-lossy` 가 지킨다). 남은 것: **앱 번들(AAB)로 내보내기**
+  줄인 것: 원본 그림을 내보내기에서 빼기 · 전투 그림 VRAM 압축 · 큰 화면 그림 손실 WebP 0.92 (린트 `screen-lossy` 가 지킨다). ~~앱 번들(AAB)로 내보내기~~ 2026-12-28 부터 AAB 로 올린다 (`android_run.py --store`)
   (2026-12-23 프리셋 「Android (Play 출시)」 = AAB 를 따로 둠, 폰에 바로 까는 APK 는 「Android」) — 업로드 키로 서명한 출시판을 만들어 Play Console 이 보여 주는 실제 다운로드 크기를 확인한다
   2026-12-23 디버그 AAB 를 만들어 봄: 전체 231MB = 기본 모듈 31MB + 설치 때 받는 묶음(assetPackInstallTime) 200MB. Godot 이 그림을 따로 묶으므로 기본 모듈 200MB 상한에는 걸리지 않는다.
   명령: `python tools/android_run.py --godot <godot> --store` (서명 · 버전 번호 · 끝나지 않는 Gradle 도우미까지 맡는다).
