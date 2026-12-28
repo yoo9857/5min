@@ -164,7 +164,7 @@ func _may_build() -> bool:
 func _rift() -> Dictionary:
 	if brave and not shaken:
 		for rift: Dictionary in battle.night.rifts:
-			if rift.phase == NightWatch.Phase.OPEN or smart:
+			if rift.phase == NightWatch.Phase.OPEN or (smart and rift.phase == NightWatch.Phase.OMEN):
 				return rift
 	return {}
 

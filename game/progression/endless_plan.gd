@@ -7,7 +7,7 @@ const MODE := "endless"
 ## 보급 카드 일정을 미리 만들어 두는 고리 수 (8시간 — 그보다 긴 판은 없다)
 const SUPPLY_RINGS := 480
 ## 이 안에 모든 종이 한 번은 나온다 (시험이 지킨다)
-const FACE_RINGS := 20
+const FACE_RINGS := 30
 ## 로딩 화면에서 미리 읽는 고리 수. 나머지 종은 전투 중에 뒤에서 읽는다 (night_stream.gd)
 const EARLY_RINGS := 3
 ## 전용 전장의 봉인 자리 수 (맵 json 의 rift 관문)
@@ -104,10 +104,10 @@ static func rifts(ring: int, week: int, slots: int) -> Array[Dictionary]:
 	return out
 
 
-## 판에 나오는 종을 처음 나오는 차례로 (고리마다 그 고리의 틈까지). upto = 이 고리까지만 (0 = 모두)
-static func faces(week: int, slots: int, upto := 0) -> Array[String]:
+## 판에 나오는 종을 처음 나오는 차례로 (고리마다 그 고리의 틈까지). from ~ upto = 이 고리들만 (upto 0 = 모두)
+static func faces(week: int, slots: int, upto := 0, from := 1) -> Array[String]:
 	var seen := {}
-	for ring: int in range(1, (upto if upto > 0 else FACE_RINGS) + 1):
+	for ring: int in range(from, (upto if upto > 0 else FACE_RINGS) + 1):
 		for row: Dictionary in GameDB.endless_waves:
 			if active(row, ring):
 				seen[foe_id(row)] = true
