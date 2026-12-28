@@ -36,9 +36,8 @@ def versions() -> set[str]:
 
 
 def upload_key() -> bool:
-    """출시 키 경로는 비밀이라 Godot 이 .godot/export_credentials.cfg 에 따로 둔다 (git 에 안 들어간다). 있는지만 본다"""
-    path = ROOT / ".godot/export_credentials.cfg"
-    return path.exists() and re.search(r'keystore/release="[^"]+"', path.read_text(encoding="utf-8")) is not None
+    """업로드 키는 저장소 밖에 둔다 (tools/android_run.py 가 읽는다). 있는지만 본다"""
+    return all((Path.home() / ".5min" / name).exists() for name in ("play_upload.json", "play_upload.keystore"))
 
 
 def live_server() -> list[str]:
@@ -59,7 +58,7 @@ def live_server() -> list[str]:
 
 def in_code(pattern: str, *folders: str) -> bool:
     return any(re.search(pattern, f.read_text(encoding="utf-8", errors="ignore"))
-               for folder in folders for f in (ROOT / folder).rglob("*") if f.suffix in (".gd", ".ts", ".kt", ".swift", ".mm"))
+               for folder in folders for f in (ROOT / folder).rglob("*") if f.suffix in (".gd", ".ts", ".java", ".swift", ".mm"))
 
 
 def web_todos() -> int:
@@ -70,11 +69,14 @@ def web_todos() -> int:
 CHECKS = [
     (PHONE, True, lambda: not bal("gacha.own_everything"), "모든 용사 · 무기 · 부품을 가진 채 시작한다 → balance gacha.own_everything = false (서버도 같은 파일을 읽으니 함께 배포)"),
     (PHONE, True, lambda: not bal("shop.test_purchase") and bal("backend.store") != "test", "결제 없이 상품이 지급된다 → shop.test_purchase = false · backend.store = \"store\" (서버와 함께 배포, LAUNCH 5-2)"),
-    (("android",), True, lambda: 'store === "google") throw' not in text("server/src/stores.ts"), "서버가 Google 영수증을 확인하지 못한다 → server/src/stores.ts"),
+    (("android",), True, lambda: "productsv2" in text("server/src/google_play.ts") and in_code(r"billingclient", "native"), "Google Play 결제가 없다 → server/src/google_play.ts · native/android/sign_in 의 FiveStore"),
+    (("android",), False, lambda: False, "서버 .env 에 GOOGLE_PLAY_KEY 를 넣고 배포했는가 (없으면 산 사람에게 지급되지 않고 사흘 뒤 환불된다) → PLAYSTORE 4장"),
+    (("android",), False, lambda: False, "사람이 할 일: 업로드 키 복사본 · 조직 계정으로 바꾸기 · 결제 프로필 · 서비스 계정 · 앱 콘텐츠 양식 → PLAYSTORE 7장"),
+    (("android",), False, lambda: False, "라이선스 테스터로 폰에서 사 보기 (사기 · 취소 · 느린 카드 · 낸 뒤 비행기 모드 · 복원 · 환불) → PLAYSTORE 6장"),
     (("ios",), True, lambda: "readTransaction" in text("server/src/stores.ts"), "서버가 Apple 영수증을 확인하지 못한다 → server/src/stores.ts"),
     (PHONE, True, lambda: in_code(r"restore_purchases|restorePurchases", "game", "native"), "산 것 복원이 없다 (iOS 심사 필수, 안드로이드도 다시 깔면 필요) → 상점에 [구매 복원]"),
     (PHONE, True, lambda: web_todos() == 0, "약관 · 개인정보 · 환불에 시행일이 비어 있다 → python web/check.py --release"),
-    (("android",), True, lambda: upload_key(), "출시 서명 키가 없다: Play 에 올릴 AAB 는 디버그 키로 서명할 수 없다 → 업로드 키를 만들고 Godot 의 프리셋 「Android (Play 출시)」에 넣는다 (LAUNCH 5-5). 잃어버리면 앱을 업데이트하지 못하니 저장소 밖 두 곳에 보관"),
+    (("android",), True, lambda: upload_key(), "이 컴퓨터에 업로드 키가 없다: Play 에 올릴 AAB 는 디버그 키로 서명할 수 없다 → ~/.5min/play_upload.json · play_upload.keystore (PLAYSTORE 2장)"),
     (("ios",), True, lambda: bool(bal("account.apple_audiences")), "Apple 로그인이 없다 (Google 로그인을 넣은 앱은 필수) → LAUNCH 5-1"),
     (("ios",), True, lambda: "five_apple" in text("addons/five_sign_in/ios/native.cpp.txt"), "Apple 로그인 창이 없다 → addons/five_sign_in/ios/native.cpp.txt"),
     (("ios",), True, lambda: "ASWebAuthenticationSession" in text("addons/five_sign_in/ios/native.cpp.txt"), "Google 로그인이 사파리로 나갔다 온다 (심사에서 지침 4.0 으로 거절된 사례가 많다) → native/ios 에서 게임 안 창(ASWebAuthenticationSession)으로"),

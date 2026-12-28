@@ -1,0 +1,21 @@
+{
+	"_comment": "Google Play 등록정보 (tools/playstore.py, docs/PLAYSTORE.md). 이름 · 짧은 설명 · 자세한 설명은 docs/STORE_LISTING_KO.md · STORE_LISTING_GLOBAL.md, 상품은 shop.csv · texts.csv 와 store/appstore/app.json 의 iap",
+	"package": "kr.signpost.fivemin",
+	"_listings": "Play 의 언어 → 글이 있는 곳 (STORE_LISTING_GLOBAL.md 의 제목, ko = STORE_LISTING_KO.md) · 스크린샷 폴더 (store/appstore/shots) · 그래픽 이미지 (store/final)",
+	"listings": {
+		"en-US": { "text": "en-US", "shots": "en-US", "feature": "feature_en.png" },
+		"ko-KR": { "text": "ko", "shots": "ko", "feature": "feature_ko.png" },
+		"en-GB": { "text": "en-GB", "shots": "en-US", "feature": "feature_en.png" },
+		"ja-JP": { "text": "ja-JP", "shots": "ja", "feature": "feature_ja.png" },
+		"zh-CN": { "text": "zh-CN", "shots": "zh-Hans", "feature": "feature_zh_hans.png" },
+		"zh-TW": { "text": "zh-TW", "shots": "zh-Hant", "feature": "feature_zh_hans.png" },
+		"zh-HK": { "text": "zh-TW", "shots": "zh-Hant", "feature": "feature_zh_hans.png" }
+	},
+	"icon": "store/draft/icon_512.png",
+	"_ai_made": "구글은 스토어 그림이 AI 로 만든 것인지 스스로 밝히게 한다 (support.google.com/googleplay/android-developer/answer/17262077). 아이콘 · 그래픽 이미지 · 스크린샷 속 그림을 AI 로 그렸으므로 밝힌다. 스토어에 AI 표시가 붙는다",
+	"ai_made": true,
+	"_not_sold_in": "상품을 팔지 않는 나라 (App Store 와 같은 까닭: 유료 뽑기 · 게임 허가). RU · BY 는 Google Play 결제가 막혀 있다. 앱을 내보내는 나라는 Play Console 에서 사람이 고른다",
+	"not_sold_in": ["BE", "BR", "VN", "CN", "RU", "BY"],
+	"_products": "Play 의 상품 언어 → 우리 상품 글의 언어 (tools/appstore.py)",
+	"products": { "ko-KR": "ko", "en-US": "en-US", "ja-JP": "ja", "zh-CN": "zh-Hans", "zh-TW": "zh-Hant" }
+}

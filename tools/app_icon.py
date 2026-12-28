@@ -7,6 +7,7 @@
   icon_wide.png     같은 그림을 바깥으로 넓힌 것 (Android). 기기마다 동그라미 · 둥근 네모로 자르고 가운데 2/3 만 보인다
   logo_pia.png      로고 그림. 브라우저 탭(favicon)만 이것으로 만든다 — 앱 아이콘은 두 명이라 16px 에서 뭉갠다
 """
+import math
 import sys
 from pathlib import Path
 
@@ -18,6 +19,8 @@ WEB = ROOT / "web/landing/img"
 
 # 로고 그림(1254px)에서 탭에 쓸 네모: 얼굴과 5 가 꽉 차게
 TAB_BOX = (120, 80, 1240, 1200)
+# 네모 아이콘에서 「5」 의 안쪽 한 점 (비율): 여기서 번져 나가 글자만 오린다
+FIVE_AT = (0.70, 0.18)
 # 작게 보면 얼룩이 되는 고블린 자리 — 바탕 초록으로 덮는다
 TAB_GOBLINS = [(728, 1092), (850, 1052), (1254, 1052), (1254, 1254), (700, 1254)]
 
@@ -42,6 +45,30 @@ def tab_icon(logo: Image.Image, size: int, sharpen: int) -> Image.Image:
     return out
 
 
+def mono(square: Image.Image, size: int) -> Image.Image:
+    """테마 아이콘 (Android 13+ 가 배경화면의 색으로 칠한다): 아이콘에 그린 「5」 를 그대로 오려 시계 고리 안에. 색은 버리고 모양만 쓴다"""
+    spot = tuple(round(v * square.width) for v in FIVE_AT)
+    light = square.convert("RGB").split()[2].point(lambda v: 255 if v > 190 else 0)
+    ImageDraw.floodfill(light, spot, 128)
+    five = light.point(lambda v: 255 if v == 128 else 0).filter(ImageFilter.GaussianBlur(3)).point(lambda v: 255 if v > 127 else 0)
+    five = five.crop(five.getbbox())
+    big = size * 4
+    out = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(out)
+    ring, thick, mid = big * 0.29, round(big * 0.022), big / 2
+    draw.ellipse((mid - ring, mid - ring, mid + ring, mid + ring), outline=255, width=thick)
+    for hour in range(12):
+        way = math.radians(hour * 30)
+        near, far = ring * (0.80 if hour % 3 == 0 else 0.87), ring * 0.97
+        draw.line([(mid + math.sin(way) * r, mid - math.cos(way) * r) for r in (near, far)], fill=255, width=thick)
+    tall = round(big * 0.34)
+    five = five.resize((round(five.width * tall / five.height), tall), Image.LANCZOS)
+    out.paste(five, (round(mid - five.width / 2), round(mid - tall / 2)), five)
+    icon = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    icon.putalpha(out.resize((size, size), Image.LANCZOS))
+    return icon
+
+
 def save_tab_icons() -> None:
     logo = Image.open(RAW / "logo_pia.png").convert("RGB")
     ImageDraw.Draw(logo).polygon(TAB_GOBLINS, fill=logo.getpixel((1150, 1060)))
@@ -63,6 +90,7 @@ def main() -> int:
     # 앞장은 비워 둔다: 그림을 나누지 않고 뒷장 한 장으로 (둘 다 있어야 Android 가 동그라미 · 네모로 바르게 자른다)
     clear = ROOT / "art/app/android_foreground_432.png"
     Image.new("RGBA", (432, 432), (0, 0, 0, 0)).save(clear, optimize=True)
+    mono(square, 432).save(ROOT / "art/app/android_mono_432.png", optimize=True)
     save(square, 512, ROOT / "store/draft/icon_512.png")
     for size, sharpen in ((512, 0), (192, 40), (180, 40), (64, 80), (32, 110)):
         save(square, size, WEB / f"icon-{size}.png", sharpen)

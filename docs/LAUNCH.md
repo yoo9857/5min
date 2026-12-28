@@ -30,7 +30,7 @@
 - **Android**: 게임 위에 계정 고르기 창 (Credential Manager). 플러그인 `native/android/sign_in` → `bash tools/android/build_sign_in.sh` → `addons/five_sign_in/bin/five_sign_in.aar`. 순서: 전에 쓴 계정은 창 없이 → 계정 목록 → 계정 추가.
 - **PC · iOS(플러그인 전)**: 웹 로그인 — 서버가 주소를 주고 브라우저로 Google → 서버 `/v1/account/google/callback` → 로그인한 그 브라우저가 게임으로 돌아와 한 번짜리 값을 건네야 게임이 가져감 (`server/src/web_login.ts` · `game/net/web_login.gd`). Android 창이 안 되는 기기도 이쪽으로 넘어간다.
 - **시작 화면**: 처음 동의 창 = 필수 체크 두 줄(이용약관 동의 · 개인정보 처리방침 확인, [모두 동의하기]) → [Google로 시작] · [게스트로 시작] · [이전 계정 불러오기]. 동의하기 전에는 서버에 계정을 만들지 않고, 동의한 버전 · 시각은 서버에도 남는다 (2026-12-22, `Legal.pending` · `PUT /v1/consent`). 같은 Google 계정이면 다시 깔아도 그 계정으로 돌아온다 (확인함).
-- Google 콘솔: 웹 클라이언트(id 는 `balance.json account.google_*`, 비밀은 서버 `.env`) · Android 클라이언트(패키지 `kr.signpost.fivemin` + **디버그 키 SHA-1** 만 등록됨). OAuth 동의 화면은 **테스트 모드** (등록한 테스트 사용자만 로그인).
+- Google 콘솔: 웹 클라이언트(id 는 `balance.json account.google_*`, 비밀은 서버 `.env`) · Android 클라이언트 넷(패키지 `kr.signpost.fivemin` + 디버그 키 · 업로드 키 · Play 서명 키 둘의 SHA-1). OAuth 동의 화면은 2026-12-28 에 **게시**함 (누구나 로그인, PLAYSTORE 3장).
 
 ### 2-1b. 스토어 리뷰 창 · 1-2 첫 클리어 선물 (2026-12-22)
 - **리뷰 창 (Android)**: 1-2 를 깬 뒤 이기고 로비로 돌아오면 Google Play 인앱 리뷰 창을 한 번 (`ReviewPrompt`, balance `review.*`, 플러그인 `FiveReview` = `native/android/sign_in` 의 같은 AAR). Play 로 설치한 앱에서만 실제로 뜬다 → 확인은 내부 테스트 트랙으로 (디버그 APK 를 직접 깔면 안 뜬다).
@@ -112,8 +112,7 @@ Google 로그인을 넣은 앱은 앱스토어 규정상 Apple 로그인도 있�
 - 켜기: `balance backend.store = "store"` · `shop.test_purchase = false`. 그 전에 폰에서 보려면 `ios_run.sh --pay`.
 - **출시 직전에 시험 결제 정리**: TestFlight 의 결제는 돈이 들지 않는다 (`purchases.store = 'apple_sandbox'`, 계정마다 `sandbox_max` 번까지). 그렇게 얻은 재화 · 물건이 순위에 섞이지 않게, 거둘지 그 계정을 순위에서 숨길지 정하고 한 번 돌린다. 그때까지 TestFlight 공개 링크는 열지 않는 편이 안전하다.
 
-아래는 만들기 전의 메모다 (Google Play 는 아직 그대로).
-지금 `backend.store = test`. Google Play Billing · StoreKit 붙이기 → 서버 영수증 확인(`server/src/stores.ts`) → 실제 통화 · 금액 저장 → 환불 알림. 그 뒤 `shop.test_purchase = false`.
+**Google Play** (2026-12-28 만듦): 같은 길에서 장터만 다르다. `store_door.gd` ↔ `native/android/sign_in` 의 `FiveStore` (Play Billing) → 구매 번호를 서버로 → 서버가 구글에 물어 확인하고 지급 → 서버와 폰이 구글에 「받았다」. 서버 쪽은 docs/SERVER.md 「Google Play 결제」, 등록 · 시험 순서는 [PLAYSTORE.md](PLAYSTORE.md).
 
 ### 5-3. 쿠폰 입력
 2026-12-20 완성: 서버 쿠폰 표(012) · `POST /v1/coupon/redeem` (계정마다 한 번 · 기간 · 수량 · 끄기 · 코드 맞히기 막기) → 보상 우편 · 운영 대시보드 `/admin` 「쿠폰」 칸 (만들기 · 무작위 여러 개 · 목록 · 끄기). 게임: 설정 → 쿠폰 탭에서 등록 (전각 · 띄어쓰기 · 하이픈 없이 쳐도 됨), 결과 안내 4개 언어, 등록 뒤 [우편함]. 자세한 규칙은 docs/SERVER.md "쿠폰".
@@ -142,14 +141,14 @@ Godot `--write-movie` 로 실제 전투 녹화 (5:00 카운트다운 · 타워 �
 ### 5-5. 출시 직전 (작은 일 여러 개)
 - **Google 보안 비밀번호 교체** (12-16 에 채팅에 한 번 붙었음) → 서버 `.env` · 배포. 사용자가 직접 하기로 함
 - Google 콘솔 [앱 게시] (테스트 모드 풀기)
-- 업로드 키 만들기 → 그 SHA-1 + Play 앱 서명 키 SHA-1 을 Google Android 클라이언트에 추가
+- ~~업로드 키 만들기~~ 2026-12-28 만듦 → 그 SHA-1 + Play 앱 서명 키 SHA-1 을 Google Android 클라이언트에 추가 ([PLAYSTORE.md](PLAYSTORE.md) 3장)
 - ~~앱 아이콘~~ 2026-12-17 바꿈 (피아 · 네바, iOS · Android 설정까지, `tools/app_icon.py`). 2026-12-19 Android 디버그 내보내기로 확인: 경고 없음, 앱 아이콘 · 둥근 아이콘 배경 정상.
-  남은 것: Android 13+ 「테마 아이콘」(한 가지 색)은 아직 Godot 기본 로봇 모양 — 무엇으로 할지는 사용자가 정한다 · iOS 아이콘은 Mac 에서 내보낼 때 확인
+  Android 13+ 「테마 아이콘」(한 가지 색): 2026-12-28 아이콘 속 「5」 를 오려 시계 고리에 넣었다 (`art/app/android_mono_432.png`) · iOS 아이콘은 Mac 에서 내보낼 때 확인
 - **APK 크기** (2026-12-17): 498 → 227MB, Google Play 예상 다운로드 약 174MB (기본 모듈 상한 200MB, 넘으면 Play Asset Delivery 가 필요하다).
   줄인 것: 원본 그림을 내보내기에서 빼기 · 전투 그림 VRAM 압축 · 큰 화면 그림 손실 WebP 0.92 (린트 `screen-lossy` 가 지킨다). 남은 것: **앱 번들(AAB)로 내보내기**
   (2026-12-23 프리셋 「Android (Play 출시)」 = AAB 를 따로 둠, 폰에 바로 까는 APK 는 「Android」) — 업로드 키로 서명한 출시판을 만들어 Play Console 이 보여 주는 실제 다운로드 크기를 확인한다
   2026-12-23 디버그 AAB 를 만들어 봄: 전체 231MB = 기본 모듈 31MB + 설치 때 받는 묶음(assetPackInstallTime) 200MB. Godot 이 그림을 따로 묶으므로 기본 모듈 200MB 상한에는 걸리지 않는다.
-  명령: `<godot> --headless --path . --export-release "Android (Play 출시)" build/android/5min.aab`. 파일이 만들어진 뒤에도 Gradle 도우미(java) 때문에 명령이 끝나지 않을 수 있다 → 파일을 확인하고 멈춘다.
+  명령: `python tools/android_run.py --godot <godot> --store` (서명 · 버전 번호 · 끝나지 않는 Gradle 도우미까지 맡는다).
 - 대시보드에서 내부 · 테스트 계정 빼기 표시
 - ~~로고 영 · 일 · 중 판~~ 2026-12-19 홈페이지 · 공유 그림에 언어별로 연결 (`art/app/raw/logo_{en,ja,zh}.png`)
 - `python web/check.py --release` (약관 · 개인정보 · 환불의 노란 TODO)
@@ -166,4 +165,4 @@ Godot `--write-movie` 로 실제 전투 녹화 (5:00 카운트다운 · 타워 �
 | Google 클라이언트 JSON | 사용자가 받아 둔 파일 (저장소 밖) |
 | Android 디버그 키 | `%APPDATA%\Godot\keystores\debug.keystore` (SHA-1 `D7:0E:87:…:10:D8`) |
 | 배포 | `bash tools/server.sh deploy main` (백업 먼저 뜬다) |
-| 폰 설치 | `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" install -r build/android/5min.apk` (내보내기는 Godot `--export-debug "Android"`) |
+| 폰 설치 | `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" install -r build/android/5min.apk` (만들어서 깔기까지: `python tools/android_run.py --godot <godot> [--debug]`) |
