@@ -292,7 +292,8 @@ export function registerAccount(app: FastifyInstance, ctx: AccountContext): void
 	app.post("/v1/account/apple/notify", async (req) => {
 		const notice = await identity.appleNotice(text(body(req), "payload"));
 		if (notice.type === "consent-revoked" || notice.type === "account-delete") {
-			await db.query("DELETE FROM identities WHERE provider = 'apple' AND subject = $1", [notice.subject]);
+			// 늦게 온 옛 알림이 그 뒤에 다시 이은 연결을 끊지 않게, 그 일보다 먼저 이은 것만
+			await db.query("DELETE FROM identities WHERE provider = 'apple' AND subject = $1 AND ($2::timestamptz IS NULL OR created_at <= $2)", [notice.subject, notice.at]);
 		}
 		return { ok: true };
 	});

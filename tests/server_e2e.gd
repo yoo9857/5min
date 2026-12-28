@@ -63,9 +63,10 @@ func _run() -> void:
 		print("BACKEND_URL 이 없다 — python tools/verify/server_e2e.py 로 돌린다")
 		get_tree().quit(1)
 		return
-	for path: String in [PROFILE_PATH, SESSION_PATH, FRIEND_SESSION, MAIN_SESSION, NEW_PHONE]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for path: String in [PROFILE_PATH, SESSION_PATH, FRIEND_SESSION, MAIN_SESSION, NEW_PHONE, RAID_SESSION, DRAGON_SESSION]:
+		for suffix: String in ["", SaveStore.BACKUP_SUFFIX, SaveStore.TEMP_SUFFIX, SaveStore.KEPT_SUFFIX]:
+			if FileAccess.file_exists(path + suffix):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
 	Profile.open(PROFILE_PATH)
 	Backend.use_mode(Backend.MODE_HTTP, url, SESSION_PATH)
 

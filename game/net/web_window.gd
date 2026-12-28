@@ -30,12 +30,9 @@ static func close() -> void:
 		OS.set_environment(STATE, "close")
 
 
-## 사람이 창을 닫았나. 창을 못 띄운 기기는 여기서 브라우저로 넘긴다
+## 사람이 창을 닫았거나 창을 띄우지 못했나. 사파리로 넘기지 않는다: 사파리에서 마친 로그인은 게임으로 돌아올 길이 없다 (login_return.gd)
 static func shut() -> bool:
-	if OS.get_environment(STATE) == "failed":
-		OS.unset_environment(STATE)
-		OS.shell_open(OS.get_environment(ADDRESS))
-	return OS.get_environment(STATE) == "closed"
+	return OS.get_environment(STATE) in ["closed", "failed"]
 
 
 static func poll_seconds() -> float:

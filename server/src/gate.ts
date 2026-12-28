@@ -31,7 +31,7 @@ interface Gate {
 export type GateView = Pick<Gate, "maintenance" | "min_android" | "min_ios" | "latest_android" | "latest_ios"> & { from: string | null; until: string | null };
 
 /** 막혀 있어도 지나가는 길: 상태 확인 · 운영자 · 로그인 회사가 부르는 주소 (브라우저 · Apple 서버라 앱 버전이 없다) */
-const OPEN = [/^\/v1\/(health|ready|live)$/, /^\/v1\/live\/data\//, /^\/admin(\/|$)/, /^\/v1\/admin\//, /^\/v1\/account\/google\/callback$/, /^\/v1\/account\/apple\/notify$/];
+const OPEN = [/^\/v1\/(health|ready|live)$/, /^\/v1\/live\/data\//, /^\/admin(\/|$)/, /^\/v1\/admin\//, /^\/v1\/account\/google\/callback$/, /^\/v1\/(account|shop)\/apple\/notify$/];
 const APP = /^([a-z]{2,12})\/(\d{1,5}(?:\.\d{1,5}){0,3})$/;
 export const VERSION = /^\d{1,5}(\.\d{1,5}){0,3}$/;
 /** 다른 길로 고친 값(psql)도 이만큼 뒤에는 듣는다 */

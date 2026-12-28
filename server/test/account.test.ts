@@ -662,6 +662,19 @@ describe("Apple · Google 로그인 토큰", () => {
 		assert.deepEqual((await g.call("GET", "/v1/account", s.token)).body.account.providers, []);
 	});
 
+	test("Apple 알림: 늦게 온 옛 알림은 그 뒤에 다시 이은 연결을 끊지 않는다 (시각은 초 · 1/1000 초 둘 다)", async () => {
+		const s = await guest();
+		await link(s, "apple", apple(await freshNonce(s), { sub: "late-sub" }));
+		const say = (event_time: number) => g.call("POST", "/v1/account/apple/notify", "", {
+			payload: signJwt({ iss: "https://appleid.apple.com", aud: APPLE, exp: nowSec() + 600, events: JSON.stringify({ type: "consent-revoked", sub: "late-sub", event_time }) }) });
+		const kept = async () => (await g.call("GET", "/v1/account", s.token)).body.account.providers as string[];
+		await say(nowSec() - 60);
+		await say((nowSec() - 60) * 1000);
+		assert.deepEqual(await kept(), ["apple"]);
+		await say((nowSec() + 1) * 1000);
+		assert.deepEqual(await kept(), []);
+	});
+
 	test("aud 를 정하지 않은 로그인은 login_unavailable", async () => {
 		const k = await harness({
 			allowTestLogin: false,

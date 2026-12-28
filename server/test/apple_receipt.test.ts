@@ -115,6 +115,64 @@ describe("복원과 환불", () => {
 		assert.equal(count.rows.length, 1, "되풀이해도 한 줄");
 	});
 
+	test("환불하기 전에 받아 둔 증명서로는 되살리지 못하고, 한 번 산 것을 나눠 쓰는 계정 수는 정해져 있다", async () => {
+		const a = await guest();
+		const sold = deal("vip");
+		await buy(a, "vip", seal(sold));
+		h.clock.now = new Date(Math.max(h.clock.now.getTime(), DAY + 3600_000));
+		await notify("REFUND", sold);
+		const b = await guest();
+		for (const who of [a, b]) {
+			assert.deepEqual((await restore(who, [seal(sold)])).body.restored, []);
+			assert.deepEqual(await perks(who), []);
+		}
+		const shared = deal("vip");
+		await buy(await guest(), "vip", seal(shared));
+		const got = [];
+		for (let i = 0; i < 6; i++) got.push((await restore(await guest(), [seal(shared)])).body.restored.length);
+		assert.deepEqual(got, [1, 1, 1, 1, 0, 0], "산 계정까지 다섯");
+	});
+
+	test("환불한 것을 다시 샀는데 처음 거래 번호가 그대로여도 지급한다. 같은 증명서로 두 번은 안 된다", async () => {
+		const a = await guest();
+		const first = deal("vip");
+		await buy(a, "vip", seal(first));
+		h.clock.now = new Date(Math.max(h.clock.now.getTime(), DAY + 3600_000));
+		await notify("REFUND", first);
+		const again = deal("vip", { originalTransactionId: first.transactionId, purchaseDate: h.clock.now.getTime() + 1000 });
+		assert.equal((await buy(a, "vip", seal(deal("vip", { originalTransactionId: first.transactionId, purchaseDate: DAY - 1000 })))).body.error, "receipt_used", "환불하기 전의 거래");
+		assert.equal((await buy(a, "vip", seal(again))).status, 200);
+		assert.deepEqual((await perks(a)).sort(), ["no_ads", "speed_x2"]);
+		assert.equal((await buy(await guest(), "vip", seal(again))).body.error, "receipt_used");
+		await notify("REFUND", again);
+		assert.deepEqual(await perks(a), []);
+	});
+
+	test("복원 때 이미 갖고 있어 받지 않은 용사는 환불해도 거두지 않는다", async () => {
+		const a = await guest();
+		const b = await guest();
+		const heroes = deal("hero_bundle");
+		(h.data.balance.gacha as Record<string, unknown>).own_everything = false;
+		await buy(a, "hero_bundle", seal(heroes));
+		const knights = async (token: string) => Number((await h.call("GET", "/v1/state", token)).body.state.gacha.owned.character?.knight ?? 0);
+		await h.db.query("INSERT INTO inventory (player_id, pool, item, count) SELECT id, 'character', 'knight', 1 FROM players ORDER BY created_at DESC LIMIT 1");
+		assert.equal(await knights(b), 1);
+		assert.deepEqual((await restore(b, [seal(heroes)])).body.restored, ["hero_bundle"]);
+		await notify("REFUND", heroes);
+		assert.equal(await knights(a), 0);
+		assert.equal(await knights(b), 1, "뽑아서 얻은 용사는 남는다");
+	});
+
+	test("돈이 들지 않는 샌드박스 결제는 한 계정이 받을 수 있는 횟수가 있다", async () => {
+		const a = await guest();
+		const start = await gems(a);
+		const max = Number((h.data.balance.shop as { apple: { sandbox_max: number } }).apple.sandbox_max);
+		for (let i = 0; i < max; i++) assert.equal((await buy(a, "gems_300", seal(deal("gems_300", { environment: "Sandbox" })))).status, 200);
+		assert.equal((await buy(a, "gems_300", seal(deal("gems_300", { environment: "Sandbox" })))).body.error, "sold_out");
+		assert.equal(await gems(a), start + 330 * max);
+		assert.equal((await buy(a, "gems_300", seal(deal("gems_300")))).status, 200, "진짜 결제는 막지 않는다");
+	});
+
 	test("돈만 내고 지급되지 않은 것은 복원이 아니라 구매로 보내게 알려 준다", async () => {
 		const a = await guest();
 		const pack = seal(deal("starter"));

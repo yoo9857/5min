@@ -80,7 +80,7 @@ func start_raid(class_id: String, first_side: String, done: Callable) -> void:
 			or int(rules.get("first_coins", -1)) < 0 or int(rules.get("daily_coins", -1)) < 0:
 		done.call({ "error": "unavailable", "battle_id": "" })
 		return
-	var approval := { "error": "", "battle_id": Crypto.new().generate_random_bytes(16).hex_encode(), "start_day": RaidRules.today(),
+	var approval := { "error": "", "battle_id": Crypto.new().generate_random_bytes(16).hex_encode(), "start_day": Gacha.today(),
 			"first_side": first_side, "rules_version": int(rules["rules_version"]), "speed_cap": float(GameDB.bal("shop.battle_speed", 2.0)) if Profile.has_perk("speed_x2") else 1.0 }
 	var book := before.duplicate(true)
 	book["last_side"] = first_side
@@ -167,7 +167,7 @@ func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: C
 ## 광고 보상 장부 (Profile.data.ad_bonus): { day, used, jackpots, offer: { id, base, mult } }. 날이 바뀌면 수만 비운다 (제안은 그 판의 것)
 func _ad_book() -> Dictionary:
 	var book: Dictionary = Profile.data.get("ad_bonus", {}) if Profile.data.get("ad_bonus") is Dictionary else {}
-	var today := RaidRules.today()
+	var today := Gacha.today()
 	if str(book.get("day", "")) != today:
 		book = { "day": today, "used": 0, "jackpots": 0, "offer": book.get("offer", {}) if book.get("offer") is Dictionary else {} }
 	return book

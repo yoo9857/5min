@@ -5,11 +5,13 @@
 class_name HttpBackend
 extends Node
 
-const WebWindow := preload("res://game/net/web_window.gd")
+const WebLogin := preload("res://game/net/web_login.gd")
 const StoreClerk := preload("res://game/net/store_clerk.gd")
 const TAG := "HttpBackend"
 const SESSION_PATH := "user://backend_session.json"
 const DEVICE_BYTES := 24
+## 날마다 새로 받는 것: 내용이 같아도 날이 바뀌면 다른 요청이다 (어제 끊긴 것의 답을 오늘 받지 않게)
+const DAILY: Array[String] = ["/v1/attendance/claim", "/v1/daily/claim", "/v1/daily/chest"]
 const RaidRules := preload("res://game/net/raid_rules.gd")
 const AdRewardRules := preload("res://game/net/ad_reward_rules.gd")
 
@@ -23,7 +25,7 @@ var _player_id := ""
 var _logging_in := false
 var _after_login: Array[Array] = []
 var _battle_id := ""
-## 전투 시작의 차례 번호 (늦게 온 옛 판의 답이 지금 판을 덮지 않게)
+## 전투 시작의 차례 번호: 시작할 때와 끝날 때 오른다 (늦게 온 옛 판의 답이 지금 판을 덮지 않고, 끝난 판의 시작을 계속 알리지 않게)
 var _battle_turn := 0
 ## 서버가 받았다고 답하지 않은 전투 결과 (request_id 포함). 보내기 전에 세션 파일에 적어, 답을 기다리다 앱이 꺼져도 다음 sync 때 다시 보낸다
 var _pending_reports: Array = []
@@ -40,12 +42,7 @@ var _raid_waiters: Array[Callable] = []
 var _later: Array[Array] = []
 ## 다시 보낼 요청: [남은 초, [method, path, body, done, attempt, authed, request_owner]]
 var _retries: Array[Array] = []
-## 브라우저 로그인 기다리기 (SignIn.WEB): { provider, state, done, wait } — 비면 기다리는 것 없음
-var _web_login := {}:
-	set(value):
-		_web_login = value
-		if value.is_empty():
-			WebWindow.close()
+var _web_login := WebLogin.new(self)
 ## 서버에 있다고 아는 장착 묶음 (LoadoutSync.digest). 지금 묶음과 다르면 보낼 것이 있다 — "" = 아직 서버 값을 못 받음
 var _loadout_known := ""
 var _loadout_sending := false
@@ -146,6 +143,8 @@ func _ask_battle(body: Dictionary, turn: int, until: int) -> void:
 			return
 		if bool(r["ok"]):
 			_battle_id = str(r.get("battle_id", ""))
+			if str(body.get("mode", "")) != "endless" and Time.get_ticks_msec() > until:
+				Events.battle_unrecorded.emit()
 		elif str(r.get("error", "")) == Backend.ERR_OFFLINE and Time.get_ticks_msec() < until:
 			_later.append([float(GameDB.bal("backend.retry_sec", 1.5)), _ask_battle.bind(body, turn, until)])
 		elif str(body.get("mode", "")) == "endless" and str(r.get("error", "")) == Backend.ERR_OFFLINE:
@@ -258,6 +257,7 @@ func report_battle(stage_id: String, victory: bool, summary: Dictionary, done: C
 		else:
 			_report_raid(victory, summary, done)
 		return
+	_battle_turn += 1
 	if _battle_id == "":
 		GameLog.warn(TAG, "전투 시작을 서버에 알리지 못해 결과를 보낼 수 없음 (stage %s)" % stage_id)
 		done.call({ "error": Backend.ERR_OFFLINE, "pending": false })
@@ -386,7 +386,7 @@ func account_info(done: Callable) -> void:
 ## 웹 로그인(SignIn.web)은 서버가 로그인 주소를 주고 → 브라우저 → 서버가 토큰을 받아 두면 → 물어 가져와 → 똑같이 /link
 func link_account(provider: String, done: Callable) -> void:
 	if SignIn.web(provider):
-		_start_web_login(provider, done)
+		_web_login.start(provider, done)
 		return
 	_send(HTTPClient.METHOD_POST, "/v1/account/nonce", {}, func(r: Dictionary) -> void:
 		if not bool(r["ok"]):
@@ -394,53 +394,22 @@ func link_account(provider: String, done: Callable) -> void:
 			return
 		SignIn.request(provider, str(r.get("nonce", "")), func(login: Dictionary) -> void:
 			if str(login.get("error", "")) == SignIn.ERR_UNAVAILABLE and provider == SignIn.GOOGLE and SignIn.native(provider):
-				_start_web_login(provider, done)
+				_web_login.start(provider, done)
 				return
 			if str(login.get("error", "")) != "":
 				done.call({ "error": str(login["error"]) })
 				return
-			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": provider, "token": str(login["token"]), "code": str(login.get("code", "")), "device_id": _device_id },
-					func(l: Dictionary) -> void: done.call(_outcome(l)))))
+			send_login(provider, { "token": str(login["token"]), "code": str(login.get("code", "")) }, done)))
 
 
-func _start_web_login(provider: String, done: Callable) -> void:
-	_send(HTTPClient.METHOD_POST, "/v1/account/%s/start" % provider, {}, func(r: Dictionary) -> void:
-		if not bool(r["ok"]):
-			done.call({ "error": str(r.get("error", "")) })
-			return
-		if not WebWindow.open(str(r.get("url", ""))):
-			done.call({ "error": SignIn.ERR_UNAVAILABLE })
-			return
-		_web_login = { "provider": provider, "state": str(r.get("state", "")), "done": done, "wait": WebWindow.poll_seconds() })
+## 로그인 창이 준 것을 서버에: 그 로그인을 이 계정에 잇거나, 이미 이어진 계정이 있으면 고르게 한다
+func send_login(provider: String, login: Dictionary, done: Callable) -> void:
+	_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": provider, "device_id": _device_id }.merged(login),
+			func(l: Dictionary) -> void: done.call(_outcome(l)), 0, true, _player_id)
 
 
-## 브라우저 로그인을 그만 기다린다 (계정 창을 닫음) → 기다리던 done 에 cancelled
 func cancel_login() -> void:
-	if _web_login.is_empty():
-		return
-	var done: Callable = _web_login["done"]
-	_web_login = {}
-	done.call({ "error": SignIn.ERR_CANCELLED })
-
-
-func _poll_web_login() -> void:
-	var login := _web_login
-	_send(HTTPClient.METHOD_POST, "/v1/account/%s/poll" % str(login["provider"]), { "state": login["state"] }, func(r: Dictionary) -> void:
-		if _web_login != login:
-			return
-		var status := str(r.get("status", ""))
-		if bool(r["ok"]) and status == "pending" and not WebWindow.shut():
-			login["wait"] = WebWindow.poll_seconds()
-			return
-		_web_login = {}
-		var done: Callable = login["done"]
-		if not bool(r["ok"]):
-			done.call({ "error": str(r.get("error", "")) })
-		elif status == "done":
-			_send(HTTPClient.METHOD_POST, "/v1/account/link", { "provider": login["provider"], "token": str(r.get("token", "")), "device_id": _device_id },
-					func(l: Dictionary) -> void: done.call(_outcome(l)))
-		else:
-			done.call({ "error": SignIn.ERR_CANCELLED if status in ["expired", "pending"] else str(r.get("error", "bad_login")) }))
+	_web_login.cancel()
 
 
 func resolve_account(ticket: String, choice: String, done: Callable) -> void:
@@ -582,15 +551,16 @@ func set_nickname(name_text: String, done: Callable) -> void:
 
 
 ## 바꾸는 요청: request_id 를 한 번 만들어 다시 보낼 때도, 끊긴 뒤 사람이 똑같이 다시 누를 때도 같은 것을 쓴다
-func _mutate(path: String, body: Dictionary, done: Callable) -> void:
-	var slot := "%s|%s|%s" % [_player_id, path, JSON.stringify(body)]
+## 보내는 사이에 이 기기의 계정이 바뀌면 새 계정에서 실행하지 않는다 (남의 무료 뽑기 · 보석을 쓰지 않게). 장터의 증명서만은 누구의 것이 되든 지급한다 (for_anyone)
+func _mutate(path: String, body: Dictionary, done: Callable, for_anyone := false) -> void:
+	var slot := "%s|%s|%s|%s" % [_player_id, path, JSON.stringify(body), Gacha.today() if path in DAILY else ""]
 	var with_id := body.duplicate()
 	with_id["request_id"] = _unsure.get(slot, _new_request_id())
 	_unsure[slot] = with_id["request_id"]
 	_send(HTTPClient.METHOD_POST, path, with_id, func(r: Dictionary) -> void:
 		if not ServerReply.unsure(str(r.get("error", ""))):
 			_unsure.erase(slot)
-		done.call(r))
+		done.call(r), 0, true, "" if for_anyone else _player_id)
 
 
 func _new_request_id() -> String:
@@ -668,10 +638,7 @@ func _retry_or_fail(job: Array) -> void:
 func _process(delta: float) -> void:
 	delta /= maxf(Engine.time_scale, 0.01)
 	_push_loadout(delta)
-	if not _web_login.is_empty() and float(_web_login["wait"]) > 0.0:
-		_web_login["wait"] = float(_web_login["wait"]) - delta
-		if float(_web_login["wait"]) <= 0.0:
-			_poll_web_login()
+	_web_login.tick(delta)
 	for wait: Array in _later.duplicate():
 		wait[0] = float(wait[0]) - delta
 		if float(wait[0]) <= 0.0:
@@ -764,7 +731,7 @@ func _push_loadout(delta: float) -> void:
 	_send(HTTPClient.METHOD_PUT, "/v1/profile", { "loadout": loadout }, func(r: Dictionary) -> void:
 		_loadout_sending = false
 		if bool(r["ok"]):
-			_know_loadout(digest))
+			_know_loadout(digest), 0, true, _player_id)
 
 
 ## 서버에 있는 장착을 세션 파일에도 적는다: 바꾸자마자 앱을 끄면 다음에 켰을 때 "아직 안 보낸 변경" 을 알아보고, 서버의 옛 장착으로 되돌리지 않는다

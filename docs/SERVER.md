@@ -101,9 +101,9 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 | `POST /account/unlink` | `{ provider, force? }` | `{ account }` (`not_found` · `last_login`) |
 | `POST /account/transfer_code` | — | `{ code: "XXXX-XXXX-XXXX-XXXX", account }` — 원문은 이때 한 번만 (서버는 sha256 만) |
 | `POST /account/transfer` | `{ code, device_id }` | link 와 같은 결과 (`not_found` · `self` · `too_many_tries`) |
-| `POST /account/google/start` | — | `{ url, state }` — 웹 로그인: 게임이 url 을 브라우저로 연다 (서버가 nonce · PKCE 를 만든다). 설정이 없으면 501 `login_unavailable` |
-| `GET /account/google/callback` | `?state&code` (Google 이 브라우저를 돌려보냄) | "게임으로 돌아가세요" 페이지 — 서버가 코드를 ID 토큰으로 바꿔 `web_logins`(009) 에 잠깐 둔다 |
-| `POST /account/google/poll` | `{ state }` | `{ status: pending \| done \| failed \| expired, token?, error? }` — done 의 token 을 게임이 `/account/link` 에 보낸다 |
+| `POST /account/google/start` | `{ return_to }` | `{ url, state }` — 웹 로그인: 게임이 url 을 창 · 브라우저로 연다 (서버가 nonce · PKCE 를 만든다). return_to = 로그인을 마친 브라우저가 돌아갈 이 기기의 게임 (`fivemin://login` · `http://127.0.0.1:<포트>/login` 만). 설정이 없거나 return_to 가 없는 옛 앱이면 501 `login_unavailable` |
+| `GET /account/google/callback` | `?state&code` (Google 이 브라우저를 돌려보냄) | return_to?claim=… 으로 보낸다 — 서버가 코드를 ID 토큰으로 바꿔 `web_logins`(009 · 027) 에 잠깐 둔다. claim = 그 브라우저에만 건네는 한 번짜리 값 |
+| `POST /account/google/poll` | `{ state, claim? }` | `{ status: pending \| done \| failed \| expired, token?, error? }` — claim 이 맞아야 done (없으면 pending) → 로그인 주소를 남에게 보내 그 사람의 계정을 가져가지 못한다. token 은 게임이 `/account/link` 에 보낸다 |
 | `GET /admin/stats?days&test&country` | (x-admin-key) | 운영 대시보드 숫자 — `/admin` 화면 (docs/SERVER_OPS.md "운영 대시보드") |
 | `POST /account/apple/notify` | `{ payload }` (Apple 이 보냄) | `{ ok }` — 동의 철회 · Apple 계정 삭제면 연결을 끊는다 |
 
@@ -198,7 +198,7 @@ Backend (autoload, game/net/backend.gd) ── balance backend.mode
 
 **2단계 · 네이티브**: **Android = 게임 위 계정 고르기 창** (Credential Manager, `native/android/sign_in` → `bash tools/android/build_sign_in.sh` → `addons/five_sign_in/bin/five_sign_in.aar`, 내보낼 때 `addons/five_sign_in/export_plugin.gd` 가 AAR · 의존성을 넣는다 — Android 프리셋은 Gradle 빌드). `SignIn.native` 가 true 면 그 창이 서버 nonce 를 담은 ID 토큰(aud = 웹 클라이언트 id)을 바로 주고 `/account/link` 로. 창이 안 되는 기기(`login_unavailable`)는 아래 웹 로그인으로 넘어간다.
 Google 콘솔에 **Android 클라이언트**(패키지 `kr.signpost.fivemin` + 서명 SHA-1)가 있어야 창이 뜬다: 디버그 키 · 출시(업로드) 키 · Play 앱 서명 키의 SHA-1 을 각각 등록. iOS 는 아직 웹 로그인 (Mac 에서 `native/ios` 플러그인 예정).
-**웹 로그인 (예비 · PC)**: Google 은 웹 로그인으로도 됨 (`server/src/web_login.ts`, 네이티브 플러그인 없이 iOS · Android · PC 같은 코드). 게임은 `OS.shell_open` 으로 브라우저를 열고 `account.web_login_poll_seconds` 마다 서버에 묻는다. 계정 창을 닫으면 `Backend.cancel_login`.
+**웹 로그인 (예비 · PC)**: Google 은 웹 로그인으로도 됨 (`server/src/web_login.ts`, 네이티브 플러그인 없이 iOS · Android · PC 같은 코드). 게임은 창(아이폰) · 브라우저(그 밖)를 열고 `account.web_login_poll_seconds` 마다 서버에 묻는다 (`game/net/web_login.gd`). 로그인을 마친 브라우저만 받는 한 번짜리 값(claim)이 이 기기의 게임으로 돌아와야 결과를 준다: 아이폰 = `fivemin://login` 창이 돌려줌, 그 밖 = 게임이 잠깐 여는 `http://127.0.0.1:<포트>/login` (`game/net/login_return.gd`). 그래서 로그인 주소를 남에게 보내 그 사람의 계정을 가져갈 수 없다. **claim 을 모르는 옛 앱은 웹 로그인이 501 로 닫힌다 → 서버 배포와 새 앱을 같이 낸다.** 계정 창을 닫으면 `Backend.cancel_login`.
 켜는 법: Google Cloud 콘솔 → OAuth 동의 화면(범위 `openid` 만) → 사용자 인증 정보 → **웹 애플리케이션** 클라이언트, 승인된 리디렉션 URI = `https://api.5defense.com/v1/account/google/callback` → 클라이언트 id 를 balance `account.google_server_client_id` 와 `google_audiences` 에, 비밀을 서버 `.env` `GOOGLE_CLIENT_SECRET` 에 (`PUBLIC_URL` 은 compose 가 `https://${DOMAIN}` 으로 넣는다).
 Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 예전 계획: `SignIn` 에 GodotApplePlugins 의 AuthenticationServices (nonce 의 sha256 을 청에). 붙기 전에는 `SignIn.supported` 가 false 라 계정 창에 그 줄이 없다. **앱스토어 규정상 Google 로그인을 내놓으면 Sign in with Apple 도 같이 내놓아야 한다** → iOS 출시 전 필수.
 필요한 것: `balance account.apple_audiences`(번들 id) · `google_audiences`(웹 · iOS 클라이언트 id) · `google_server_client_id`, Apple 의 Sign in with Apple 키(.p8 · Key ID · Team ID) → 연결 때 authorization code 를 refresh token 으로 바꿔 두고 **계정 삭제 때 Apple `/auth/revoke`** (애플 규정), Apple 계정 알림 주소 = `https://api.5defense.com/v1/account/apple/notify`.
@@ -214,7 +214,9 @@ Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 
 | 같은 사람의 요청 두 개가 동시에 | 트랜잭션 안에서 `players` 줄을 잠근다 (`SELECT … FOR UPDATE`) |
 | 지갑이 음수 | `UPDATE … WHERE coins + Δ >= 0` + DB `CHECK (coins >= 0)` |
 | 같은 영수증으로 두 번 지급 | `purchases UNIQUE(store, store_tx)` |
-| 사서 쓰고 환불받기 | App Store 의 환불 알림이 오면 준 재화 · 뽑기권 · 물건 · 평생 혜택을 남아 있는 만큼 거두고(`takeBack`, 거둔 것은 `purchases.reclaimed`), 환불이 되돌려지면 거둔 만큼 다시 준다. 지갑은 0 아래로 내려가지 않는다. 환불 정책 제6조와 같다 |
+| 사서 쓰고 환불받기 | App Store 의 환불 알림이 오면 준 재화 · 뽑기권 · 물건 · 평생 혜택을 남아 있는 만큼 거두고(`takeBack`, 거둔 것은 `purchases.reclaimed`), 환불이 되돌려지면 거둔 만큼 다시 준다. 지갑은 0 아래로 내려가지 않는다. 환불 정책 제6조와 같다. 복원으로 준 것은 실제로 새로 준 물건만(`purchases.granted`) 거둔다. 환불 뒤 같은 상품을 다시 사면 다시 준다 |
+| 환불받은 영수증 · 남의 영수증으로 복원 | 환불보다 먼저 서명된 영수증은 거절, 한 구매를 되살릴 수 있는 계정은 `shop.apple.restore_accounts` 개까지 |
+| 돈이 안 드는 시험 결제(TestFlight · 심사관)로 재화 쌓기 | 계정마다 `shop.apple.sandbox_max` 번까지, 이름이 `apple_sandbox` 라 매출에서 빠진다. 출시 전에 시험 계정을 정리한다 (LAUNCH 5-2) |
 | 돈의 흐름을 모름 (문의 · 환불) | `ledger` 에 지갑 변화마다 한 줄 (이유 · 근거) |
 | 뽑기 결과 예측 | 서버 암호학적 난수 (`crypto.randomBytes`) |
 | 전투 결과 조작 | `battle/start` 시각을 서버가 적어 두고, 보고가 `survived ÷ 배속 × time_ratio − time_slack` 초보다 빠르면 거절. 초당 처치 · 골드 상한 (`backend.battle`). 한 사람의 판들은 걸린 시간(`battles.span_sec`)이 겹칠 수 없다 → 여러 판을 미리 시작해 두고 한꺼번에 보고하면 한 판만 받는다 |

@@ -18,6 +18,8 @@ export interface VerifiedLogin {
 export interface AppleNotice {
 	type: string;
 	subject: string;
+	/** 그 일이 일어난 때 (알림이 늦게 올 수 있다). 모르면 null */
+	at: Date | null;
 }
 
 export interface IdentityVerifier {
@@ -155,9 +157,11 @@ export function makeIdentityVerifier(opts: IdentityOptions): IdentityVerifier {
 					throw new ApiError(400, "bad_request", "events");
 				}
 			}
-			const e = events as { type?: unknown; sub?: unknown } | null;
+			const e = events as { type?: unknown; sub?: unknown; event_time?: unknown } | null;
 			if (e === null || typeof e !== "object" || typeof e.type !== "string" || typeof e.sub !== "string") throw new ApiError(400, "bad_request", "events");
-			return { type: e.type, subject: e.sub };
+			// Apple 의 안내서는 초로, 실제 알림은 1/1000 초로 적는다
+			const at = Number(e.event_time);
+			return { type: e.type, subject: e.sub, at: Number.isFinite(at) && at > 0 ? new Date(at < 1e11 ? at * 1000 : at) : null };
 		},
 	};
 }

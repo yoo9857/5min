@@ -30,12 +30,16 @@ func _init(http: HttpBackend) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## 서버에 들어가기 전(처음 켰는데 끊김)에는 장터를 부르지 않고 먼저 로그인한다. 누구의 것인지 모르는 결제는 답을 받을 수 없어 단추가 잠긴 채 남는다
 func buy(item_id: String, done: Callable) -> void:
 	var cash := str((GameDB.shop.get(item_id, {}) as Dictionary).get("pay", "krw")) == "krw"
 	if not cash or not StoreDoor.on():
 		_http._mutate("/v1/shop/buy", { "item_id": item_id, "store": "test" }, func(r: Dictionary) -> void:
 			var error := str(r.get("error", ""))
 			done.call({ "error": Backend.ERR_STORE if error in ["store_unavailable", "test_purchase_off"] else error }))
+		return
+	if _http._player_id == "":
+		_http._login_then(buy.bind(item_id, done), done)
 		return
 	if _buying != "":
 		done.call({ "error": Backend.ERR_BUSY })
@@ -49,6 +53,9 @@ func buy(item_id: String, done: Callable) -> void:
 func restore(done: Callable) -> void:
 	if not StoreDoor.on():
 		done.call({ "error": Backend.ERR_STORE, "count": 0 })
+		return
+	if _http._player_id == "":
+		_http._login_then(restore.bind(done), func(r: Dictionary) -> void: done.call({ "error": str(r["error"]), "count": 0 }))
 		return
 	if _restorer.is_valid():
 		done.call({ "error": Backend.ERR_BUSY, "count": 0 })
@@ -136,7 +143,7 @@ func _deliver(deal: Dictionary, done: Callable) -> void:
 		if error == "receipt_used":
 			_already(deal, answer)
 		else:
-			answer.call({ "error": error }))
+			answer.call({ "error": error }), true)
 
 
 ## 방금 결제 창을 마쳤는데 서버는 이미 끝난 거래라고 한다. 여러 번 사는 것 = 밀린 거래로 먼저 도착해 지급됐다.
@@ -148,7 +155,7 @@ func _already(deal: Dictionary, answer: Callable) -> void:
 		return
 	_http._mutate("/v1/shop/restore", { "receipts": [str(deal["jws"])] }, func(r: Dictionary) -> void:
 		var error := str(r.get("error", ""))
-		answer.call({ "error": error if error != "" or item in r.get("restored", []) else "receipt_used" }))
+		answer.call({ "error": error if error != "" or item in r.get("restored", []) else "receipt_used" }), true)
 
 
 func _restored(answer: Dictionary) -> void:

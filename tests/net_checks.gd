@@ -17,8 +17,11 @@ class FixedHttp extends HttpBackend:
 ## 답을 손에 쥔 HttpBackend: 보낸 [길, 본문, 답할 곳] 을 모아 두고 시험이 답한다
 class HeldHttp extends HttpBackend:
 	var sent: Array[Array] = []
+	## 길 → 그 요청에 적은 주인
+	var owners := {}
 
-	func _send(_method: int, path: String, body: Dictionary, done: Callable, _attempt: int = 0, _authed: bool = true, _request_owner := "") -> void:
+	func _send(_method: int, path: String, body: Dictionary, done: Callable, _attempt: int = 0, _authed: bool = true, request_owner := "") -> void:
+		owners[path] = request_owner
 		sent.append([path, body, done])
 
 	func answer(reply: Dictionary) -> void:
@@ -32,7 +35,10 @@ func run(check: Callable) -> void:
 	_report(check)
 	_draft(check)
 	_store(check)
+	_first_buy(check)
 	_start(check)
+	_owner(check)
+	_web_login(check)
 	_pay(check)
 	_loadout(check)
 	_clock(check)
@@ -270,8 +276,127 @@ func _start(check: Callable) -> void:
 	http._process(10.0)
 	check.call(warned.size() == 1 and http.sent.is_empty(), "시작: 봐주는 시간이 지나면 그만두고 바로 알려 준다")
 	check.call(is_equal_approx(HttpBackend._start_grace(), 20.0), "시작: 봐주는 시간은 서버의 셈과 같다 (2배속 300초 → %.1f초)" % HttpBackend._start_grace())
+	http.start_battle("forest_1", "story")
+	http.sent.clear()
+	http._ask_battle({ "mode": "story" }, http._battle_turn, Time.get_ticks_msec() - 1)
+	http.answer({ "battle_id": "late" })
+	check.call(warned.size() == 2 and http._battle_id == "late", "시작: 봐주는 시간이 지나 받아져도 기록되지 않을 수 있다고 알려 준다")
+	http.start_battle("", "endless")
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	http.report_battle("", false, {}, func(_r: Dictionary) -> void: pass)
+	http._process(60.0)
+	http._process(60.0)
+	check.call(http.sent.is_empty(), "시작: 판이 끝나면 못 알린 시작을 더 알리지 않는다")
 	Events.battle_unrecorded.disconnect(warn)
 	http.free()
+
+
+## 처음 켰는데 끊겨 아직 서버에 들어가지 못했다: 결제 창을 부르지 않고 바로 답한다 (답을 못 받아 상점 단추가 모두 잠겼다)
+func _first_buy(check: Callable) -> void:
+	var rules: Dictionary = GameDB.balance["backend"]
+	var was: String = rules["store"]
+	rules["store"] = "store"
+	OS.set_environment("FIVE_NATIVE", "1")
+	var http := _http()
+	http._player_id = ""
+	http._token = ""
+	var said: Array[Dictionary] = []
+	var keep := func(r: Dictionary) -> void: said.append(r)
+	http.buy("gems_300", keep)
+	http.restore_purchases(keep)
+	check.call(http._clerk.door._asks.is_empty() and http.sent.size() == 1 and http.sent[0][0] == "/v1/auth/device", "결제: 서버에 들어가기 전이면 먼저 로그인한다")
+	http.answer({ "error": Backend.ERR_OFFLINE })
+	check.call(said.size() == 2 and said.all(func(r: Dictionary) -> bool: return r["error"] == Backend.ERR_OFFLINE), "결제: 끝내 못 들어가면 사기 · 복원 모두 답을 받는다")
+	http.buy("gems_300", keep)
+	http.answer({ "token": "t", "player_id": "p1" })
+	check.call(http._clerk.door._asks[-1]["op"] == "buy" and http._clerk.door._asks[-1]["account"] == "p1", "결제: 들어가면 이어서 결제 창")
+	OS.unset_environment("FIVE_NATIVE")
+	OS.unset_environment(preload("res://game/net/store_door.gd").ASK)
+	rules["store"] = was
+	http.free()
+
+
+## 보내는 사이에 이 기기의 계정이 바뀌면 옛 사람의 요청을 새 계정에서 하지 않는다. 장터의 증명서만은 지급한다
+func _owner(check: Callable) -> void:
+	var http := _http()
+	var owners := {}
+	http.owners = owners
+	http.pull("part", 1, func(_r: Dictionary) -> void: pass)
+	http.claim_attendance(func(_r: Dictionary) -> void: pass)
+	http._clerk._deliver({ "product": "x.gems_300", "tx": "9", "jws": "a.b.c" }, Callable())
+	check.call(owners["/v1/gacha/pull"] == "p1" and owners["/v1/attendance/claim"] == "p1" and owners["/v1/shop/buy"] == "", "계정: 요청마다 누구의 것인지 함께 두고, 결제한 것만 누구든 받는다 %s" % [owners])
+	var first := str(http.sent[1][1]["request_id"])
+	http.sent[1][2].call({ "ok": false, "error": Backend.ERR_OFFLINE })
+	var was := Gacha.date_override
+	http.sent.clear()
+	http.claim_attendance(func(_r: Dictionary) -> void: pass)
+	Gacha.date_override = "2031-01-02"
+	http.claim_attendance(func(_r: Dictionary) -> void: pass)
+	Gacha.date_override = was
+	check.call(str(http.sent[0][1]["request_id"]) == first and str(http.sent[1][1]["request_id"]) != first, "출석: 끊긴 뒤 다시 누르면 같은 요청, 날이 바뀌면 새 요청")
+	http.free()
+
+
+## 브라우저 로그인: 로그인을 마친 브라우저가 이 기기의 문으로 들고 온 값이 있어야 토큰을 받는다 (서버 쪽은 server/test/web_login.test.ts)
+func _web_login(check: Callable) -> void:
+	const LoginReturn := preload("res://game/net/login_return.gd")
+	var door := LoginReturn.new()
+	check.call(door.open(true) == "fivemin://login" and door.claim() == "", "로그인: 아이폰은 로그인 창이 값을 준다")
+	OS.set_environment(LoginReturn.CLAIM, "from-window")
+	check.call(door.claim() == "from-window", "로그인: 창이 준 값을 받는다")
+	var where := door.open(false)
+	check.call(RegEx.create_from_string("^http://127\\.0\\.0\\.1:[1-9]\\d{3,4}/login$").search(where) != null and door.claim() == "", "로그인: 다른 기기는 이 기기 안의 문 (서버가 받는 모양) %s" % where)
+	var port := where.get_slice(":", 2).to_int()
+	check.call(_visit(door, port, "GET /favicon.ico HTTP/1.1\r\nHost: x\r\n\r\n")[0] == "", "로그인: 다른 것을 묻는 손님은 돌려보낸다")
+	var came := _visit(door, port, "GET /login?claim=abc_123-x HTTP/1.1\r\nHost: x\r\n\r\n")
+	check.call(came[0] == "abc_123-x" and str(came[1]).begins_with("HTTP/1.1 200") and str(came[1]).contains(T.t("account.web_done")), "로그인: 브라우저가 들고 온 값을 받고 게임으로 돌아가라고 답한다")
+	door.close()
+	OS.set_environment("FIVE_NATIVE", "1")
+	var http := _http()
+	var said: Array[Dictionary] = []
+	http.link_account(SignIn.GOOGLE, func(r: Dictionary) -> void: said.append(r))
+	check.call(http.sent[0][1] == { "return_to": "fivemin://login" }, "로그인: 돌아올 곳을 서버에 알린다")
+	http.answer({ "url": "https://example.com", "state": "s" })
+	http._process(2.5)
+	check.call(http.sent[0][1] == { "state": "s" }, "로그인: 값이 오기 전에는 끝났는지만 묻는다")
+	OS.set_environment("FIVE_LOGIN", "closed")
+	OS.set_environment(LoginReturn.CLAIM, "c1")
+	http.answer({ "status": "pending" })
+	check.call(said.is_empty() and http.sent[0][1] == { "state": "s", "claim": "c1" }, "로그인: 값을 들고 닫힌 창은 취소가 아니다 → 바로 그 값으로 묻는다")
+	http.answer({ "status": "done", "token": "tok" })
+	check.call(str(http.sent[0][0]).ends_with("/account/link") and str(http.sent[0][1]["token"]) == "tok" and OS.get_environment(LoginReturn.CLAIM) == "", "로그인: 받은 토큰을 잇는다")
+	http.sent.clear()
+	http.link_account(SignIn.GOOGLE, func(r: Dictionary) -> void: said.append(r))
+	http.answer({ "url": "https://example.com", "state": "s2" })
+	OS.set_environment("FIVE_LOGIN", "closed")
+	http._process(2.5)
+	http.answer({ "status": "pending" })
+	check.call(said.size() == 1 and said[0]["error"] == SignIn.ERR_CANCELLED, "로그인: 값 없이 닫으면 취소")
+	for name: String in ["FIVE_NATIVE", "FIVE_LOGIN", "FIVE_LOGIN_URL"]:
+		OS.unset_environment(name)
+	http.free()
+
+
+## 문에 찾아가 한마디 하고 → [문이 받은 값, 돌아온 답]
+func _visit(door: RefCounted, port: int, said: String) -> Array:
+	var guest := StreamPeerTCP.new()
+	guest.connect_to_host("127.0.0.1", port)
+	var spoke := false
+	var got := ""
+	var answer := ""
+	for i: int in 200:
+		guest.poll()
+		if guest.get_status() == StreamPeerTCP.STATUS_CONNECTED and not spoke:
+			guest.put_data(said.to_ascii_buffer())
+			spoke = true
+		var claim := str(door.call("claim"))
+		got = claim if claim != "" else got
+		if guest.get_available_bytes() > 0:
+			answer += (guest.get_data(guest.get_available_bytes())[1] as PackedByteArray).get_string_from_utf8()
+			break
+		OS.delay_msec(5)
+	guest.disconnect_from_host()
+	return [got, answer]
 
 
 func _pay(check: Callable) -> void:

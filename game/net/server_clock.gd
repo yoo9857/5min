@@ -10,6 +10,11 @@ static func now() -> int:
 	return int(Time.get_unix_time_from_system()) + skew
 
 
+## 하루 · 한 주를 가르는 시계: 서버의 자정(UTC + backend.day_offset_hours)이 0시가 되게 민 초
+static func day_clock() -> int:
+	return now() + int(float(GameDB.bal("backend.day_offset_hours", 9)) * 3600.0)
+
+
 ## 서버의 답에 적힌 지금 (ISO). 못 읽으면 알던 값을 그대로 둔다
 static func learn(iso: String) -> void:
 	var at := ServerReply.unix_of(iso)

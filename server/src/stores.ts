@@ -14,10 +14,18 @@ export interface StoreReceipt {
 	currency: string | null;
 }
 
+/** Apple 의 거래: tx = 이번 거래의 번호 (한 번만 사는 것의 storeTx 는 처음 산 번호라 둘이 다를 수 있다), signedAt · purchasedAt = ms */
+export interface AppleReceipt extends StoreReceipt {
+	tx: string;
+	revoked: boolean;
+	signedAt: number;
+	purchasedAt: number;
+}
+
 export interface StoreVerifier {
-	verify(store: string, itemId: string, receipt: string, requestId: string): Promise<StoreReceipt>;
+	verify(store: string, itemId: string, receipt: string, requestId: string): Promise<StoreReceipt | AppleReceipt>;
 	/** Apple 의 거래 증명서 하나 (산 것 복원 · 환불 알림) */
-	apple(jws: string): StoreReceipt & { revoked: boolean };
+	apple(jws: string): AppleReceipt;
 	/** 서명을 확인하는 뿌리 인증서의 지문 (알림을 읽을 때 같은 것을 쓴다) */
 	appleRoot: string;
 }
@@ -28,7 +36,7 @@ export function makeStoreVerifier(allowTest: boolean, data: GameData, appleRoot 
 
 	/** 심사관과 시험하는 사람은 샌드박스에서 산다. 심사는 운영 서버로 하므로 받아 주되 매출에 섞이지 않게 이름을 달리한다.
 	 *  한 번만 사는 것은 복원할 때 거래 번호가 달라져도 처음 번호가 같다 */
-	function apple(jws: string) {
+	function apple(jws: string): AppleReceipt {
 		const t: AppleTransaction = readTransaction(jws, bundle, appleRoot);
 		if (prefix === "" || !t.productId.startsWith(prefix)) throw new ApiError(400, "bad_receipt", "product");
 		const itemId = t.productId.slice(prefix.length);
@@ -38,6 +46,7 @@ export function makeStoreVerifier(allowTest: boolean, data: GameData, appleRoot 
 			store: t.sandbox ? "apple_sandbox" : "apple",
 			storeTx: row.once === true ? t.originalTransactionId : t.transactionId,
 			itemId, paidMilli: t.paidMilli, currency: t.currency, revoked: t.revoked,
+			tx: t.transactionId, signedAt: t.signedAt, purchasedAt: t.purchasedAt,
 		};
 	}
 

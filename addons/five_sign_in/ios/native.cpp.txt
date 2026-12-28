@@ -6,7 +6,9 @@
 //
 // 2. Login window: Google login used to leave for Safari and the player had to find the way back. game/net/web_window.gd writes the address and "open"
 // into FIVE_LOGIN; this shows it over the game (ASWebAuthenticationSession, which knows the logins of Safari) and closes it on "close".
-// FIVE_LOGIN afterwards: shown / closed (the player shut it) / failed (the game falls back to Safari).
+// FIVE_LOGIN afterwards: shown / closed (the player shut it, or the login came back) / failed.
+// A finished login comes back as fivemin://login?claim=... : only this window gets that claim, and the server gives the login only to the game that holds it
+// (server/src/web_login.ts, game/net/login_return.gd). It goes into FIVE_LOGIN_CLAIM before FIVE_LOGIN says closed.
 //
 // 3. Sign in with Apple: game/net/apple_window.gd writes the nonce into FIVE_APPLE_NONCE and "ask" into FIVE_APPLE.
 // Payments live in store.swift (StoreKit 2 is Swift only); this only gives it a heartbeat.
@@ -46,6 +48,18 @@ static id five_host() {
 
 static id five_session = nullptr;
 
+static void five_keep_claim(CFURLRef back) {
+	char text[512];
+	CFStringRef whole = back == nullptr ? nullptr : CFURLGetString(back);
+	if (whole == nullptr || !CFStringGetCString(whole, text, sizeof(text), kCFStringEncodingUTF8)) {
+		return;
+	}
+	const char *claim = strstr(text, "claim=");
+	if (claim != nullptr) {
+		setenv("FIVE_LOGIN_CLAIM", claim + strlen("claim="), 1);
+	}
+}
+
 static bool five_show(const char *address) {
 	Class kind = objc_getClass("ASWebAuthenticationSession");
 	if (kind == nullptr || address == nullptr || five_anchor(nullptr, nullptr, nullptr) == nullptr) {
@@ -55,7 +69,8 @@ static bool five_show(const char *address) {
 	if (url == nullptr) {
 		return false;
 	}
-	void (^done)(id, id) = ^(id, id) {
+	void (^done)(id, id) = ^(id back, id) {
+		five_keep_claim((CFURLRef)back);
 		const char *now = getenv("FIVE_LOGIN");
 		if (now != nullptr && strcmp(now, "shown") == 0) {
 			setenv("FIVE_LOGIN", "closed", 1);

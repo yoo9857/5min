@@ -7,13 +7,6 @@ const REPORT_FIELDS := ["mode", "raid_id", "difficulty", "outcome", "circle_rati
 		"phase", "echoes", "attempts", "gold_earned", "kills", "rounds"]
 
 
-static func today() -> String:
-	if Gacha.date_override != "" or Gacha.server_day != "":
-		return Gacha.today()
-	var offset := int(GameDB.bal("backend.day_offset_hours", 9)) * 3600
-	return Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) + offset)
-
-
 static func record(book: Dictionary, version: int = 0) -> Dictionary:
 	var records: Dictionary = book.get("records", {}) if book.get("records") is Dictionary else {}
 	var key := str(version if version > 0 else int(GameDB.bal("boss.rules_version", 1)))

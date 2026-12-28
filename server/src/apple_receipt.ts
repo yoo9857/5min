@@ -16,6 +16,9 @@ export interface AppleTransaction {
 	productId: string;
 	sandbox: boolean;
 	revoked: boolean;
+	/** Apple 이 이 글에 서명한 때 · 산 때 (ms). 산 때가 없으면 0 */
+	signedAt: number;
+	purchasedAt: number;
 	paidMilli: number | null;
 	currency: string | null;
 }
@@ -66,6 +69,8 @@ export function readTransaction(jws: string, bundle: string, root?: string): App
 		productId: text("productId"),
 		sandbox: place === "Sandbox",
 		revoked: c.revocationDate !== undefined && c.revocationDate !== null,
+		signedAt: Number(c.signedDate),
+		purchasedAt: Number.isFinite(c.purchaseDate) ? (c.purchaseDate as number) : 0,
 		paidMilli: Number.isSafeInteger(c.price) ? (c.price as number) : null,
 		currency: typeof c.currency === "string" && /^[A-Z]{3}$/.test(c.currency) ? c.currency : null,
 	};

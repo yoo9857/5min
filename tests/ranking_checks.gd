@@ -42,8 +42,8 @@ func run(check: Callable, root: Node) -> void:
 
 
 func _format(check: Callable) -> void:
-	check.call(RankingSheet.boss_clock(77000) == "1:17.00" and RankingSheet.boss_clock(61234) == "1:01.23" and RankingSheet.boss_clock(0) == "0:00.00",
-			"랭킹 표기: 보스 기록은 분:초.백분의 일초 (%s)" % RankingSheet.boss_clock(61234))
+	check.call(T.clock_ms(77000) == "01:17.00" and T.clock_ms(61234) == "01:01.23" and T.clock_ms(0) == "00:00.00",
+			"랭킹 표기: 보스 기록은 분:초.백분의 일초 (%s)" % T.clock_ms(61234))
 	check.call(RankingSheet.top_percent(1, 1000) == 1 and RankingSheet.top_percent(57, 120) == 48 and RankingSheet.top_percent(300, 300) == 100
 			and RankingSheet.top_percent(0, 10) == 0 and RankingSheet.top_percent(5, 0) == 0, "랭킹 표기: 상위 % = 순위 ÷ 전체를 올림, 1 ~ 100 (모르면 0)")
 	check.call(RankingSheet.time_left(2 * 86400 + 4 * 3600 + 5) == T.t("ranking.left_dh", [2, 4]) and RankingSheet.time_left(3 * 3600 + 1200) == T.t("ranking.left_hm", [3, 20])
@@ -156,12 +156,12 @@ func _sheet(check: Callable, root: Node) -> void:
 	sheet.show_mode("boss")
 	var rows := sheet.board_rows()
 	check.call(fake.asked.back() == ["boss", "week"] and (sheet._pills["week"] as Control).visible and rows.size() == 5
-			and rows[0] == [T.t("ranking.row", [1, "용사0"]), "1:17.00"] and rows[1][0] == T.t("ranking.row", [2, T.t("profile.default_name")]),
+			and rows[0] == [T.t("ranking.row", [1, "용사0"]), "01:17.00"] and rows[1][0] == T.t("ranking.row", [2, T.t("profile.default_name")]),
 			"랭킹 창 보스: 이번 주부터 · 위 줄 = 순위 · 닉네임(없으면 기본 이름) · 분:초.백분의 일초 %s" % [rows.slice(0, 2)])
 	check.call(sheet.rank_text() == T.t("ranking.me", [57]) + "  ·  " + T.t("ranking.top_pct", [48]) and sheet.note_text() == T.t("ranking.resets", [RankingSheet.time_left(90000)]),
 			"랭킹 창: 내 순위 · 상위 %% · 이번 주 초기화까지 남은 시간 (서버 값) [%s] [%s]" % [sheet.rank_text(), sheet.note_text()])
 	var near := sheet.around_rows()
-	check.call(near.size() == 3 and near[1] == [T.t("ranking.row", [57, "나"]), "1:39.50"], "랭킹 창: 50위 밖이면 내 앞뒤 줄 (내 주변) %s" % [near])
+	check.call(near.size() == 3 and near[1] == [T.t("ranking.row", [57, "나"]), "01:39.50"], "랭킹 창: 50위 밖이면 내 앞뒤 줄 (내 주변) %s" % [near])
 	var faces := sheet._board.get_child(0).find_children("*", "Control", true, false).filter(func(n: Node) -> bool: return n.has_meta("class_id"))
 	var plain := sheet._board.get_child(2).find_children("*", "Control", true, false).filter(func(n: Node) -> bool: return n.has_meta("class_id"))
 	check.call(faces.size() == 1 and str(faces[0].get_meta("class_id")) == "mage" and plain.size() == 1 and str(plain[0].get_meta("class_id")) == str(GameDB.bal("gacha.starter_class", "")),
@@ -178,7 +178,7 @@ func _sheet(check: Callable, root: Node) -> void:
 	(sheet._chips["endless"] as Button).pressed.emit()
 	var endless_rows := sheet.board_rows()
 	var endless_labels := sheet._board.get_child(0).find_children("*", "Label", true, false).map(func(n: Node) -> String: return (n as Label).text)
-	check.call(fake.asked.back() == ["endless", "all"] and endless_rows.size() == 1 and endless_rows[0][1] == EndlessPlan.clock(690.0)
+	check.call(fake.asked.back() == ["endless", "all"] and endless_rows.size() == 1 and endless_rows[0][1] == T.clock(690.0)
 			and T.t("endless.ring", [12]) in endless_labels and sheet.around_rows().is_empty() and sheet.rank_text().begins_with(T.t("ranking.me", [1])),
 			"랭킹 창 무한 모드: 고른 기간을 이어서 · 버틴 시간 + 닉네임 아래 고리 · 위 줄 안이면 내 주변 없음 %s" % [endless_labels])
 	(sheet._chips["story"] as Button).pressed.emit()

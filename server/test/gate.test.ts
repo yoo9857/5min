@@ -37,6 +37,7 @@ test("정한 버전보다 낮으면 426, 같거나 높으면 그대로", async (
 	assert.deepEqual([old.status, old.body], [426, { error: "update_required" }]);
 	assert.equal((await ask(me.token, "android/0.2.0")).status, 200);
 	assert.equal((await ask(me.token, "ios/0.1.0")).status, 200);
+	for (const url of ["/v1/account/apple/notify", "/v1/shop/apple/notify"]) assert.equal((await h.app.inject({ method: "POST", url, payload: {} })).statusCode, 400, `Apple 의 알림에는 앱 버전이 없다: ${url}`);
 });
 
 test("점검: 게임 요청은 503 과 예상 시각, 상태 확인 · 운영자 · 로그인 회사가 부르는 길은 열려 있다", async () => {
@@ -50,6 +51,7 @@ test("점검: 게임 요청은 503 과 예상 시각, 상태 확인 · 운영자
 	assert.equal((await h.app.inject({ method: "GET", url: "/admin" })).statusCode, 200);
 	assert.equal((await h.app.inject({ method: "GET", url: "/v1/admin/stats", headers: ADMIN })).statusCode, 200);
 	assert.notEqual((await h.app.inject({ method: "GET", url: "/v1/account/google/callback?state=x" })).statusCode, 503);
+	for (const url of ["/v1/account/apple/notify", "/v1/shop/apple/notify"]) assert.equal((await h.app.inject({ method: "POST", url, payload: {} })).statusCode, 400, url);
 	// 예상 시각이 지나도 저절로 열리지 않는다
 	h.clock.now = new Date(h.clock.now.getTime() + 2 * 3600_000);
 	assert.equal((await ask(me.token)).status, 503);
