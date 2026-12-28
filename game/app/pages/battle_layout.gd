@@ -40,7 +40,7 @@ static func arrange(page: BattlePage, on: bool) -> void:
 	if not on:
 		page.column.move_child(page.map_row, page._track.get_index() + 1)
 		ShopSkin.pin(page.column, BattlePage.SIDE, 0, -BattlePage.SIDE, -10)
-		page.stage_map.enlarge(1.0, false)
+		page.stage_map.enlarge(1.0)
 		page._track.show()
 	page.wings.visible = on
 	page.modes.visible = on
@@ -151,7 +151,7 @@ static func fit(page: BattlePage) -> void:
 	page.column.add_theme_constant_override("separation", STEP)
 	page._card.custom_minimum_size.y = 0
 	page.start_button.custom_minimum_size.y = START
-	page.stage_map.enlarge(clampf((page.size.x - bar - PAD * 2.0 - GAP - side) / MAP_USUAL, 1.0, 1.35), true)
+	page.stage_map.enlarge(clampf((page.size.x - bar - PAD * 2.0 - GAP - side) / MAP_USUAL, 1.0, 1.35))
 	page.fit_start()
 	page.queue_redraw()
 	page.wings.queue_redraw()

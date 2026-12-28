@@ -659,3 +659,33 @@ func _area_of(ring: PackedVector2Array) -> float:
 	for i: int in ring.size():
 		sum += ring[i].cross(ring[(i + 1) % ring.size()])
 	return sum * 0.5
+
+
+## 이야기 지도는 어떤 모양의 화면에서도 액자를 꽉 채우고, 깃발과 용사는 액자 안에 있다 (긴 폰에서 아래에 검은 띠가 남았다)
+func test_story_map_fills_frame() -> void:
+	var screen := SubViewport.new()
+	screen.size = Vector2i(720, 1280)
+	add_child(screen)
+	var lobby := (load(Routes.LOBBY) as PackedScene).instantiate() as Lobby
+	lobby.enter({ "tab": "battle" })
+	screen.add_child(lobby)
+	var wrong := PackedStringArray()
+	for shape: Vector2i in [Vector2i(720, 960), Vector2i(720, 1280), Vector2i(720, 1600), Vector2i(720, 1680), Vector2i(2276, 1280)]:
+		screen.size = shape
+		for i: int in 8:
+			await get_tree().process_frame
+		var map := lobby._battle_page.stage_map
+		var frame := map.scroll.size
+		if map._map_rect.size.y < frame.y - 1.0 or map._map_rect.size.x < frame.x - 1.0:
+			wrong.append("%s 지도 %s < 액자 %s" % [shape, map._map_rect.size, frame])
+		var stand := map._hero.position.x + map._hero.size.x * 0.5
+		var body := map._hero.size.x * StageMap.HERO_BODY - 0.5
+		if stand < body or stand > map.size.x - body:
+			wrong.append("%s 용사가 액자에 잘림 %.0f" % [shape, stand])
+		for id: String in map._buttons:
+			var flag: Button = map._buttons[id]
+			if flag.position.x < 0.0 or flag.position.x + flag.size.x > map.size.x:
+				wrong.append("%s 깃발 %s 가 액자 밖" % [shape, id])
+	check(wrong.is_empty(), "이야기 지도: 어떤 화면에서도 액자를 꽉 채운다 %s" % [wrong])
+	screen.queue_free()
+	await get_tree().process_frame

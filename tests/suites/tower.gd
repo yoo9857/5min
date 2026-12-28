@@ -720,3 +720,25 @@ func test_hero_tower_in_battle() -> void:
 	get_tree().paused = false
 	battle.queue_free()
 	await get_tree().process_frame
+
+
+## 부품 그림이 늦게 도착해도 탑이 온전히 선다 (처음 여는 사람에게 무기만 공중에 떠 보였다)
+func test_late_tower_pictures() -> void:
+	const Hoist := preload("res://game/ui/tower_hoist.gd")
+	var hoist := Hoist.new()
+	hoist.size = Vector2(300, 400)
+	add_child(hoist)
+	hoist.show_parts({ "base": "base_oak", "body": "body_fire", "weapon": "weapon_crossbow", "rune": "rune_chain" })
+	hoist.pictures._wanted.assign([TowerArt.texture_path("body_fire")])
+	hoist._retexture()
+	hoist._pose()
+	var width := func(layer: String) -> float: return (hoist._rects[layer] as TextureRect).size.x
+	var bare := TowerArt.LAYERS.all(func(layer: String) -> bool: return width.call(layer) == 0.0)
+	for i: int in 240:
+		if not hoist.pictures.coming():
+			break
+		await get_tree().process_frame
+	await pass_time(0.1)
+	var gone := TowerArt.LAYERS.filter(func(layer: String) -> bool: return width.call(layer) <= 0.0)
+	check(bare and gone.is_empty(), "타워 책: 그림이 늦게 와도 받침 · 몸체 · 무기 · 룬이 모두 제 크기로 선다 (안 보이는 것 %s)" % [gone])
+	hoist.queue_free()

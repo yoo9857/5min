@@ -39,6 +39,8 @@ const HERO_SPEED := 1.6
 const HERO_MAX_SEC := 1.6
 ## 용사 말이 깃발을 가리지 않게 깃발 왼쪽으로 비켜 서는 거리 (깃발 너비 배수)
 const HERO_ASIDE := 0.62
+## 용사 그림 폭 가운데 몸이 차지하는 반쪽: 이만큼은 늘 액자 안에 선다
+const HERO_BODY := 0.30
 const SPARKS := 10
 ## 발자국 그림자 어긋남 · 막 찍힌 발자국이 커지는 정도 · 그 효과가 이어지는 구간 비율
 const FOOT_SHADOW := Vector2(1.5, 3.0)
@@ -68,8 +70,6 @@ const FOLLOW_SEC := 1.2
 var chapter_open := true
 ## 넓은 지도에서 깃발 · 발자국 · 용사를 함께 키우는 배율 (battle_layout)
 var _grow := 1.0
-## 틀이 지도보다 길면 지도를 키워 틀을 채운다 (가로 화면)
-var _cover := false
 ## 이 지도를 담은 넘김 틀 (BattlePage 가 준다)
 var scroll: ScrollContainer
 var _ids: Array[String] = []
@@ -130,11 +130,10 @@ func _size_hero() -> void:
 	_hero.size = Vector2.ONE * _px("hero") * (PASS_HERO if _snow else 1.0)
 
 
-func enlarge(times: float, cover: bool) -> void:
-	if is_equal_approx(_grow, times) and cover == _cover:
+func enlarge(times: float) -> void:
+	if is_equal_approx(_grow, times):
 		return
 	_grow = times
-	_cover = cover
 	_size_hero()
 	_place()
 
@@ -286,9 +285,10 @@ func _gui_input(event: InputEvent) -> void:
 		finish_celebration()
 
 
+## 틀이 지도보다 길면 (가로 화면 · 긴 폰) 지도를 키워 틀을 채운다
 func _place() -> void:
 	var width := size.x * (PASS_ZOOM if _snow else 1.0)
-	if _cover and scroll != null:
+	if scroll != null:
 		width = maxf(width, scroll.size.y / MAP_ASPECT)
 	custom_minimum_size.y = width * MAP_ASPECT
 	_map_rect = Rect2((size.x - width) * 0.5, 0, width, size.y)
@@ -427,7 +427,10 @@ func _place_hero(delta: float) -> void:
 		if _cele.is_empty() and target < _hero_at:
 			dir = -dir
 	_hero.travel(dir)
-	_hero.position = (spot["at"] as Vector2) + aside + Vector2(-_hero.size.x * 0.5, -_hero.size.y + lift)
+	var foot := (spot["at"] as Vector2) + aside
+	var body := _hero.size.x * HERO_BODY
+	foot.x = clampf(foot.x, body, maxf(body, size.x - body))
+	_hero.position = foot + Vector2(-_hero.size.x * 0.5, -_hero.size.y + lift)
 
 
 func _refresh_ground() -> void:

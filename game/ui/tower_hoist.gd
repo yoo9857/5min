@@ -404,8 +404,7 @@ func _process(delta: float) -> void:
 	if _equipped.is_empty():
 		return
 	if pictures.arrived():
-		for layer: String in TowerArt.LAYERS:
-			(_rects[layer] as TextureRect).texture = _texture_for(layer)
+		_retexture()
 	pictures.read_ahead()
 	_turn(delta)
 	_swing_t += delta
