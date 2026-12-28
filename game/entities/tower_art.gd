@@ -32,6 +32,8 @@ static var _meta: Dictionary = {}
 static var _meta_loaded := false
 
 var pull := 0.0
+var _pulled_from := Vector3.INF
+var _pulled_by := 0.0
 var _layers: Dictionary = {}
 var _rest: Dictionary = {}
 var _equipped: Dictionary = {}
@@ -106,6 +108,16 @@ static func texture(part_id: String, frame: int = 0) -> Texture2D:
 	return load(path) as Texture2D if path != "" and ResourceLoader.exists(path) else null
 
 
+## 부품 하나가 쓰는 그림 모두 (출전하는 로딩 화면이 미리 읽는다, arrival_cache.gd)
+static func pictures(part_id: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for file: Variant in (meta().get(art_id(part_id), {}) as Dictionary).get("files", []):
+		out.append(PARTS_DIR + str(file))
+	if front_path(part_id) != "":
+		out.append(front_path(part_id))
+	return out
+
+
 static func texture_path(part_id: String, frame: int = 0) -> String:
 	var files: Array = (meta().get(art_id(part_id), {}) as Dictionary).get("files", [])
 	return "" if files.is_empty() else PARTS_DIR + str(files[clampi(frame, 0, files.size() - 1)])
@@ -170,6 +182,7 @@ func build(equipped: Dictionary, world_height: float, canopy := Vector4.ZERO) ->
 		s.modulate = grade
 		add_child(s)
 		_layers[slot] = s
+		_pulled_from = Vector3.INF
 	for slot: String in ["base", "body", "front", "rune"]:
 		var s: Sprite3D = _layers[slot]
 		_paint(s, front_texture(str(equipped["body"])) if slot == "front" else texture(str(equipped[slot])))
@@ -292,7 +305,12 @@ func _pull_layers() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or not is_inside_tree():
 		return
-	var to_cam := (cam.global_position - global_position).normalized()
+	var away := cam.global_position - global_position
+	if pull == _pulled_by and away.distance_squared_to(_pulled_from) < SpriteVisual.PULL_STEP * SpriteVisual.PULL_STEP:
+		return
+	_pulled_from = away
+	_pulled_by = pull
+	var to_cam := away.normalized()
 	for i: int in LAYERS.size():
 		var s: Sprite3D = _layers.get(LAYERS[i])
 		if s != null:

@@ -5,7 +5,6 @@
 extends RefCounted
 
 const ISLE := "isle"
-const SLUICE := "sluice"
 const CELL := MapLayout.HEIGHT_CELL
 ## 물가 · 벽에서 이만큼까지 거리를 잰다 (더 먼 곳은 모두 이 값)
 const REACH := 4.0

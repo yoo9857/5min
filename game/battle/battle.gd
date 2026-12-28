@@ -3,6 +3,7 @@
 class_name Battle
 extends Node3D
 
+const Slices := preload("res://core/slices.gd")
 const TAG := "Battle"
 ## 입장 시 용사와 수호석이 겹치지 않도록 광장 왼쪽 아래에서 시작한다.
 const PLAYER_SPAWN_OFFSET := Vector2(-2.9, 1.2)
@@ -108,7 +109,7 @@ func _ready() -> void:
 			pass
 
 
-func _load_hud() -> bool:
+func _load_hud() -> void:
 	duration = float(GameDB.bal("boss.duration_sec" if raid != null else "battle_duration_sec", 300.0))
 	Engine.time_scale = speed_scale()
 	_hud = Hud.new()
@@ -116,6 +117,10 @@ func _load_hud() -> bool:
 	SpikeLog.attach_if_debug(self)
 	add_child(_hud)
 	_hud.lobby_requested.connect(_to_lobby)
+
+
+## 보스 모드의 준비 (전투 화면 틀이 다 선 다음). 지도를 읽지 못했으면 false
+func _brief_raid() -> bool:
 	if raid != null and not raid.prepare():
 		_fail_fast(T.t("boss.error.map"))
 		return false
@@ -236,17 +241,23 @@ func _load_pools() -> void:
 	var ids := _wave_monster_ids()
 	var opening := 24 if stage_id.begins_with("forest_") else 40
 	_projectile_pool = _make_pool("projectile", func() -> Node: return Projectile.new(), 300, opening)
+	var steps: Array[Callable] = []
 	for id: String in ids:
-		var spec := GameDB.get_monster(GameDB.FROST.role_id(id))
-		var batch := 4 if endless() else 10
-		if stage_id.begins_with("forest_"):
-			if spec.get("is_boss",false):
-				batch = 1
-			elif spec.get("is_elite",false):
-				batch = 3
-		_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, batch)
-	warm_monster_art(ids, NightWatch.early_faces() if endless() else ids.size())
-	Glide.attach(self, _projectile_pool)
+		steps.append(_load_kind.bind(id, max_monsters))
+	steps.append(func() -> void: warm_monster_art(ids, NightWatch.early_faces() if endless() else ids.size()))
+	steps.append(func() -> void: Glide.attach(self, _projectile_pool))
+	Slices.build(steps)
+
+
+func _load_kind(id: String, max_monsters: int) -> void:
+	var spec := GameDB.get_monster(GameDB.FROST.role_id(id))
+	var batch := 4 if endless() else 10
+	if stage_id.begins_with("forest_"):
+		if spec.get("is_boss",false):
+			batch = 1
+		elif spec.get("is_elite",false):
+			batch = 3
+	_monster_pools[id] = _make_pool(id, func() -> Node: return Monster.new(), max_monsters, batch)
 
 
 func _load_player() -> void:
@@ -434,8 +445,14 @@ func warm_monster_art(ids: Array, early := 99) -> void:
 	for id: Variant in ids:
 		art.append(GameDB.FROST.sprite(stage_id,str(id)))
 	SpriteVisual.keep_monster_art(art)
+	var steps: Array[Callable] = []
 	for key: String in art.slice(0, early):
-		SpriteVisual.frames_of(key)
+		steps.append(func() -> void: SpriteVisual.frames_of(key))
+	steps.append(_warm_first.bind(ids, early))
+	Slices.build(steps)
+
+
+func _warm_first(ids: Array, early: int) -> void:
 	for id: Variant in ids.slice(0, early):
 		var foe := GameDB.foe_def(stage_id, str(id))
 		if raid == null and foe.get("is_boss", false):

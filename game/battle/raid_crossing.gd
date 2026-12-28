@@ -28,8 +28,8 @@ static func rail_offset(layout: MapLayout) -> float:
 
 func bridge(back: float, front: float, deck: float) -> MeshInstance3D:
 	surface.shader = SKIN
-	surface.set_shader_parameter("basalt", preload("res://art/terrain/landmarks/basalt_cap.png"))
-	surface.set_shader_parameter("plaza", preload("res://art/terrain/forest/plaza.png"))
+	surface.set_shader_parameter("basalt", load("res://art/terrain/landmarks/basalt_cap.png"))
+	surface.set_shader_parameter("plaza", load("res://art/terrain/forest/plaza.png"))
 	surface.set_shader_parameter("deck_y", deck)
 	_solid.set_material(surface)
 	var length := back + front

@@ -322,7 +322,7 @@ func _begin() -> void:
 
 
 func _drawn() -> void:
-	if _began_usec > 0:
+	if _began_usec > 0 and adaptive and not get_tree().paused:
 		_works.append((Time.get_ticks_usec() - _began_usec) / 1000.0)
 	_began_usec = 0
 

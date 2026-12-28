@@ -4,7 +4,6 @@
 extends RefCounted
 
 const SPACING := preload("res://game/battle/war_spacing.gd")
-const ART := preload("res://game/battle/field_art.gd")
 const BOOK := "res://data/config/terrain/stories.json"
 ## 장면의 물건을 그린 세트 (전쟁터와 함께 쓴다) · MapView._instances 에서의 번호: 큰 물건 · 작은 유품
 const PROPS_FROM := "battlefield"

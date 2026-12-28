@@ -29,6 +29,7 @@ var _variants: Dictionary = {}
 var _parts: Dictionary = {}
 var _chunks: Array[Callable] = []
 var _worker := -1
+var _oven := -1
 ## 심을 수 없는 칸의 바탕 (MapView.fence 를 뒤 스레드에서 미리 잰 것, 비면 그 자리에서 잰다)
 var fenced := PackedByteArray()
 var deferred := false
@@ -46,6 +47,25 @@ func _write_chunks() -> void:
 
 func assembled() -> bool:
 	return _worker<0 or WorkerThreadPool.is_task_completed(_worker)
+
+
+## 이 판이 쓸 바닥 셰이더의 사본을 다른 스레드에서 하나씩 준비한다 (하나에 10 ~ 40ms: 메시를 붙이는 순간 하면 로딩 화면이 멈춘다). 준비하는 동안 true
+func tinting() -> bool:
+	if _oven >= 0:
+		if not WorkerThreadPool.is_task_completed(_oven):
+			return true
+		Background.join(_oven)
+		_oven = -1
+	for part: Dictionary in _parts.values():
+		var mat: ShaderMaterial = part.mat
+		if mat.shader.resource_path != SHADER_PATH:
+			continue
+		var made := shader(_defines(mat,part.hills,part.stamps))
+		if not made.has_meta(&"baked"):
+			made.set_meta(&"baked",true)
+			_oven = Background.run(func() -> void: made.get_rid(),"Ground shader")
+			return true
+	return false
 
 
 func sample_arena() -> void:
@@ -237,17 +257,7 @@ func _variant(mat: ShaderMaterial, hills: bool, stamps: bool) -> ShaderMaterial:
 		return mat
 	var key := "%d|%s|%s" % [mat.get_instance_id(), hills, stamps]
 	if not _variants.has(key):
-		var lines: PackedStringArray = []
-		if mat.get_meta(&"snowbound", false):
-			lines.append("#define GROUND_PASS")
-		if _layout.court != null:
-			lines.append("#define GROUND_COURT")
-		if not hills:
-			lines.append(NO_HILLS)
-		if not stamps:
-			lines.append(NO_STAMPS)
-		if RenderScale.light:
-			lines.append(LITE)
+		var lines := _defines(mat,hills,stamps)
 		var copy := mat.duplicate() as ShaderMaterial
 		copy.shader = shader(lines)
 		copy.set_meta(&"defines", lines)
@@ -257,6 +267,21 @@ func _variant(mat: ShaderMaterial, hills: bool, stamps: bool) -> ShaderMaterial:
 			STONEWORK.dress(copy,_layout)
 		_variants[key] = copy
 	return _variants[key]
+
+
+func _defines(mat: ShaderMaterial, hills: bool, stamps: bool) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if mat.get_meta(&"snowbound", false):
+		lines.append("#define GROUND_PASS")
+	if _layout.court != null:
+		lines.append("#define GROUND_COURT")
+	if not hills:
+		lines.append(NO_HILLS)
+	if not stamps:
+		lines.append(NO_STAMPS)
+	if RenderScale.light:
+		lines.append(LITE)
+	return lines
 
 
 ## 전투 도중 느린 기기로 드러났을 때 (RenderScale.lightened): 이미 깔린 바닥도 가벼운 사본으로. 재질 값은 그대로 이어진다

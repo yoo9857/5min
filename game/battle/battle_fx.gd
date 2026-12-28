@@ -16,6 +16,8 @@ const HURT_COLOR := Color("ff6057")
 const OUTLINE_COLOR := Color("291722")
 const BURST_FALLBACK_COLOR := Color(0.9, 0.9, 0.85)
 const MAX_BARS := 14
+## 피해 숫자의 글자 크기는 이 간격으로만: 크기마다 글자판(그래픽 메모리)이 따로 생겨 판이 길수록 쌓인다
+const TEXT_STEP := 4
 const TEXT_ROWS := [0, -1, 1, -2, 2, -3, 3]
 
 const STONE_LIGHT := "holy_light"
@@ -516,7 +518,7 @@ func _show_text(text: String, from: Vector3, color: Color, font: int, pop: float
 	if cam != null and not cam.is_position_behind(from):
 		anchor = cam.unproject_position(from)
 		unit = clampf(anchor.distance_to(cam.unproject_position(from + cam.global_basis.y)), 36.0, 51.0)
-	var px := maxi(1, roundi(font * float(_cfg.get("text_pixel", 0.012)) * unit))
+	var px := maxi(TEXT_STEP, snappedi(font * float(_cfg.get("text_pixel", 0.012)) * unit, TEXT_STEP))
 	label.text = text
 	label.add_theme_font_size_override("font_size", px)
 	label.add_theme_constant_override("outline_size", maxi(5, roundi(px * 0.19)))

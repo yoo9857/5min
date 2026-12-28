@@ -27,10 +27,10 @@ func build(layout: MapLayout) -> void:
 func build_floor(layout: MapLayout, sampled: GroundMesh = null) -> void:
 	_ground = sampled
 	_layout = layout
-	_paving.set_shader_parameter("rock", preload("res://art/terrain/landmarks/basalt_cap.png"))
+	_paving.set_shader_parameter("rock", load("res://art/terrain/landmarks/basalt_cap.png"))
 	_paving.set_shader_parameter("lattice", NoiseLattice.texture())
-	_paving.set_shader_parameter("plaza", preload("res://art/terrain/forest/plaza.png"))
-	_paving.set_shader_parameter("paths", preload("res://art/map/bell_hollow/splat_b.png"))
+	_paving.set_shader_parameter("plaza", load("res://art/terrain/forest/plaza.png"))
+	_paving.set_shader_parameter("paths", load("res://art/map/bell_hollow/splat_b.png"))
 	var extent := extent_of(layout)
 	_paving.set_shader_parameter("span", extent * 2.0)
 	_paving.set_shader_parameter("gate_at", layout.gate_position("northeast"))
@@ -48,14 +48,13 @@ func build_scenery() -> void:
 func build_lava() -> void:
 	_lava.shader = preload("res://game/battle/raid_lava.gdshader")
 	_lava.set_shader_parameter("lattice", NoiseLattice.texture())
-	_lava.set_shader_parameter("basalt", preload("res://art/terrain/landmarks/basalt_cap.png"))
+	_lava.set_shader_parameter("basalt", load("res://art/terrain/landmarks/basalt_cap.png"))
 	_add_river()
 	_add_ponds()
 
 
 func build_crossings() -> void:
-	_add_bridges()
-	_add_portals(_layout)
+	Slices.build([_add_bridges, _add_portals.bind(_layout)])
 
 
 func _add_bridges() -> void:

@@ -67,10 +67,7 @@ static func box(size: Vector3, color: Color) -> MeshInstance3D:
 	return mi
 
 
-## 발밑 부드러운 그림자: 가운데가 진하고 가장자리로 사라지는 납작한 타원. 땅에서 살짝 띄운다.
-static func blob_shadow(width: float, depth: float, strength := 0.45, priority := -1) -> MeshInstance3D:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(width, depth)
+static func shadow_ink(strength: float, priority: int) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = shadow_texture()
 	mat.albedo_color = Color(0, 0, 0, strength)
@@ -78,7 +75,14 @@ static func blob_shadow(width: float, depth: float, strength := 0.45, priority :
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.no_depth_test = false
 	mat.render_priority = priority
-	plane.material = mat
+	return mat
+
+
+## 발밑 부드러운 그림자: 가운데가 진하고 가장자리로 사라지는 납작한 타원. 땅에서 살짝 띄운다.
+static func blob_shadow(width: float, depth: float, strength := 0.45, priority := -1) -> MeshInstance3D:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(width, depth)
+	plane.material = shadow_ink(strength, priority)
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(scale, _scale):
 		note("scale %.2f->%.2f" % [_scale, scale])
 		_scale = scale
-	var pipelines := _pipeline_count()
+	var pipelines := _pipelines if Router.busy else _pipeline_count()
 	var texture_mb := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0
 	var objects := Performance.get_monitor(Performance.OBJECT_COUNT)
 	if ms > LIMIT_MS and _lines < MAX_LINES:
@@ -130,6 +130,7 @@ func _take_counts() -> void:
 	_objects = Performance.get_monitor(Performance.OBJECT_COUNT)
 
 
+## 엔진이 셰이더를 만드는 동안 물으면 다 만들 때까지 기다린다 (한 번에 40ms) → 로딩 중에는 묻지 않는다. 물으면 재는 도구가 멈춤을 만들어 낸다
 static func _pipeline_count() -> float:
 	var total := 0.0
 	for monitor: Performance.Monitor in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,

@@ -21,6 +21,9 @@ const PROGRESS_SHOW_DELAY := 0.15
 const SLOW_LOAD_SEC := 20.0
 const LoadingView := preload("res://core/loading_view.gd")
 const Background := preload("res://core/background.gd")
+const Slices := preload("res://core/slices.gd")
+## 로딩 화면이 도는 동안 한 화면에 앞 장면을 지우는 시간
+const SWEEP_USEC := 4000
 
 var busy := false
 ## 덮는 연출이 도는 동안 이미 읽기 시작했다 (_load 가 한 번 쓰고 끈다)
@@ -53,6 +56,12 @@ var _rng := RandomNumberGenerator.new()
 var _view: LoadingView
 var _screen_min := 0.0
 var _held: Node
+## 로딩 화면 뒤에서 쉬는 앞 장면 (_rest)
+var _asleep: Node
+var _asleep_mode := Node.PROCESS_MODE_INHERIT
+var _hidden: Array[Node] = []
+## 치우는 중인 앞 장면: 맨 위 칸부터 지금 지우는 칸까지의 줄
+var _remains: Array[Node] = []
 var _resume_mode := Node.PROCESS_MODE_INHERIT
 
 
@@ -104,6 +113,7 @@ func _on_overlay_input(event: InputEvent) -> void:
 ## 게임이 꺼질 때 자동 로드가 사라지기 전에 온다: 뒤에서 읽던 장면 · 그림을 마무리하고 나간다 (Background 머리말).
 ## 로딩 첫머리면 2초쯤 걸리므로 PC 에서는 창을 먼저 내린다 (닫기를 눌렀는데 멈춘 창이 남아 보이지 않게)
 func _exit_tree() -> void:
+	_sweep()
 	if OS.has_feature("pc") and Background.waiting():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 	Background.settle()
@@ -169,7 +179,7 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 		await get_tree().process_frame
 	else:
 		await _fade_to(1.0)
-	_leave_still()
+	_rest()
 	var ok := await _load_and_swap(path, params)
 	if not ok:
 		var recovered := false
@@ -181,12 +191,16 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 		if not recovered:
 			if is_instance_valid(_view):
 				_view.finish()
+			_wake()
+			Slices.start(false)
 			_broken = path
 			_show_status(tr(trouble_key) if trouble_key != "" else last_error)
 			busy = false
 			_target = ""
 			_pending = []
 			return false
+	_asleep = null
+	_hidden.clear()
 	_loading_box.visible = false
 	if is_instance_valid(_view):
 		await get_tree().process_frame
@@ -209,13 +223,33 @@ func goto(path: String, params: Dictionary = {}) -> bool:
 	return ok
 
 
-## 멈춰 둔 장면을 떠난다: 새 장면을 읽는 동안 옛 장면이 다시 움직이지 않게 재우고 나서 멈춤을 푼다.
-## 그냥 풀면 읽는 사이에 전투가 이어져 용사가 쓰러지고, 그 끝이 다시 멈춤을 걸어 새 화면이 얼어붙은 채로 열린다
-func _leave_still() -> void:
+## 앞 장면을 떠난다: 로딩 화면이 다 덮은 뒤에도 가려진 채로 그려지고 움직이므로(로비의 지도 · 전장의 3D) 다음 장면을 짓는 동안 쉬게 하고 멈춤을 푼다.
+## 멈춰 둔 전투를 그냥 풀면 읽는 사이에 전투가 이어져 용사가 쓰러지고, 그 끝이 다시 멈춤을 걸어 새 화면이 얼어붙은 채로 열린다.
+## 숨긴 것을 적어 두어, 어디로도 가지 못했으면 되살린다 (멈춰 둔 전투는 보이기만 하고 계속 멈춰 있다)
+func _rest() -> void:
 	var old := _shown()
-	if get_tree().paused and old != null:
-		old.process_mode = Node.PROCESS_MODE_DISABLED
+	var still := get_tree().paused
 	get_tree().paused = false
+	if old == null:
+		return
+	_asleep = old
+	_asleep_mode = Node.PROCESS_MODE_DISABLED if still else old.process_mode
+	old.process_mode = Node.PROCESS_MODE_DISABLED
+	_hidden.clear()
+	for piece: Node in [old] + old.get_children():
+		if (piece == old or piece is CanvasLayer) and piece.get("visible") == true:
+			_hidden.append(piece)
+			piece.set("visible", false)
+
+
+func _wake() -> void:
+	if is_instance_valid(_asleep):
+		_asleep.process_mode = _asleep_mode
+		for piece: Variant in _hidden:
+			if is_instance_valid(piece):
+				(piece as Node).set("visible", true)
+	_hidden.clear()
+	_asleep = null
 
 
 ## 지금 보이는 장면 (없으면 null)
@@ -271,8 +305,10 @@ func _load_and_swap(path: String, params: Dictionary) -> bool:
 		scene.process_mode = Node.PROCESS_MODE_DISABLED
 		while true:
 			await get_tree().process_frame
+			_sweep(SWEEP_USEC)
 			if _view.mount_step(scene):
 				break
+		_sweep()
 		if lead > 0.0:
 			var rest := _screen_min - (Time.get_ticks_msec() - started) / 1000.0
 			if rest > 0.0:
@@ -317,11 +353,44 @@ func _load(path: String) -> PackedScene:
 	return res
 
 
+## 앞 장면을 치운다. 로비는 2천 칸이라 한 번에 지우면 0.05초(폰은 0.2초) 멈춘다 → 트리에서 먼저 빼고, 로딩 화면이 도는 동안 조금씩 지운다 (_sweep).
+## 지우는 사이에 바깥(자동 로드 · 엔진)의 신호가 반쯤 지워진 화면을 부르지 않게 바깥에서 오는 연결부터 끊는다
+func _retire(old: Node, parent: Node) -> void:
+	parent.remove_child(old)
+	_remains.append(old)
+	var pieces: Array[Node] = [old]
+	while not pieces.is_empty():
+		var piece: Node = pieces.pop_back()
+		pieces.append_array(piece.get_children(true))
+		for link: Dictionary in piece.get_incoming_connections():
+			var from: Signal = link["signal"]
+			var source := from.get_object()
+			if source is Resource or source == old or (source is Node and old.is_ancestor_of(source as Node)):
+				continue
+			if from.is_connected(link["callable"]):
+				from.disconnect(link["callable"])
+
+
+## 치울 것을 맨 아래 칸부터 usec 만큼 지운다 (0 = 끝까지)
+func _sweep(usec: int = 0) -> void:
+	var began := Time.get_ticks_usec()
+	while not _remains.is_empty() and (usec == 0 or Time.get_ticks_usec() - began < usec):
+		if is_instance_valid(_remains.back()) and (_remains.back() as Node).get_child_count() > 0:
+			_remains.append((_remains.back() as Node).get_child(-1))
+			continue
+		var last: Variant = _remains.pop_back()
+		if is_instance_valid(last):
+			(last as Node).free()
+
+
 func _swap(scene: Node) -> void:
 	var parent: Node = stage if is_instance_valid(stage) else get_tree().root
 	var old := _shown()
 	if old != null:
-		old.queue_free()
+		if is_instance_valid(_view) and _view.suspend_target:
+			_retire(old, parent)
+		else:
+			old.queue_free()
 	parent.add_child(scene)
 	if not is_instance_valid(stage):
 		get_tree().current_scene = scene

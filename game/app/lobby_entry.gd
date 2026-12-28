@@ -1,9 +1,14 @@
 ## 화면 전환 때만 로비 탭과 보조 화면을 차례로 준비한다. 로비 단독 실행은 같은 순서로 한 번에 구성한다.
+## 탭 하나도 한 프레임에 다 지으면 로딩 화면이 0.1초(폰은 0.4초)씩 멈춘다 → 화면마다 제 일을 여러 단계로 맡기고(core/slices.gd) 여기서 하나씩 꺼내 한다.
 extends RefCounted
 
 const Pouch := preload("res://game/app/lobby_pouch.gd")
+const Windows := preload("res://game/app/lobby_windows.gd")
+const Slices := preload("res://core/slices.gd")
 
 var staged := false
+## 기다리는 일이 없다: 로비는 늘 할 일이 남아 있다 (FieldEntry 와 같은 약속)
+var waiting := false
 var news: NewsSheet
 var guide: LobbyGuide
 var pouch: Pouch
@@ -17,6 +22,10 @@ func completion() -> float:
 
 
 func advance(host: Lobby) -> bool:
+	if _cursor == 0:
+		Slices.start(staged)
+	if Slices.step():
+		return false
 	var index := _cursor
 	_cursor += 1
 	if index < Lobby.TABS.size():
@@ -27,29 +36,36 @@ func advance(host: Lobby) -> bool:
 	match index-Lobby.TABS.size():
 		0:
 			host._build_top_bar()
-			pouch = Pouch.new(host._top_row, host._wallet_buttons["coin"], host._wallet_buttons["gem"])
-			pouch.source_requested.connect(func(from: String) -> void:
-				if from == Materials.RAID:
-					host._boss.open())
-			host.add_child(pouch)
-			host._build_nav()
-			host._shop_page.mount_review(host,host._safe)
+			Slices.build([_hang.bind(host), host._build_nav, func() -> void: host._shop_page.mount_review(host,host._safe)])
 		1:
-			host._mount_controls()
+			Windows.controls(host)
 		2:
-			host._mount_rewards()
+			Windows.rewards(host)
 		3:
-			host._mount_session()
+			Windows.session(host)
 		4:
 			host._enter_home()
-			news = NewsSheet.attach(host)
-			GateSheet.attach(host)
-			ReviewPrompt.attach(host, str(host._params.get("cleared", "")))
-			guide = LobbyGuide.attach(host)
-			return true
+			Slices.build([_welcome.bind(host)])
 		_:
+			Slices.start(false)
 			return true
 	return false
+
+
+## 위 막대의 재화 주머니
+func _hang(host: Lobby) -> void:
+	pouch = Pouch.new(host._top_row, host._wallet_buttons["coin"], host._wallet_buttons["gem"])
+	pouch.source_requested.connect(func(from: String) -> void:
+		if from == Materials.RAID:
+			host._boss.open())
+	host.add_child(pouch)
+
+
+func _welcome(host: Lobby) -> void:
+	news = NewsSheet.attach(host)
+	GateSheet.attach(host)
+	ReviewPrompt.attach(host, str(host._params.get("cleared", "")))
+	guide = LobbyGuide.attach(host)
 
 
 ## 뽑기 탭의 그 뽑기로

@@ -10,7 +10,7 @@ static func ray(c: CanvasItem, p: Vector2, reach: Vector2, tint: Color) -> void:
 	var end := p + reach
 	var n := reach.normalized().orthogonal() * maxf(0.9,reach.length() * 0.014)
 	var tail := Color(tint,0)
-	c.draw_polygon(PackedVector2Array([base,p+n,end,p-n]),PackedColorArray([tail,tint,tail,tint]))
+	Trim.quad(c,PackedVector2Array([base,p+n,end,p-n]),PackedColorArray([tail,tint,tail,tint]))
 
 
 static func gleam(c: CanvasItem, p: Vector2, scale: float, tint: Color) -> void:
@@ -63,7 +63,7 @@ static func gauge(c: Control, at: Vector2, ratio: float, age: float, tint: Color
 			var p := shoulder+axis*(10.+j*9.)
 			var y := Vector2(0,9.-j*2.2)
 			var points := PackedVector2Array([p-y,p+axis*17.,p+y,p+axis*5.])
-			c.draw_polygon(points,PackedColorArray([pearl,brass,pearl,Color("8e522c")]))
+			Trim.quad(c,points,PackedColorArray([pearl,brass,pearl,Color("8e522c")]))
 			c.draw_line(p-y,p+axis*17.,Color(pearl,.81),1.1,true)
 		var tip := shoulder+axis*51.
 		Trim.stone(c,tip,Vector2(5.,3.),pearl)

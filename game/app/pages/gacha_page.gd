@@ -2,6 +2,7 @@
 class_name GachaPage
 extends Control
 
+const Slices := preload("res://core/slices.gd")
 signal notice_requested(text: String)
 signal free_changed
 signal pulled(pool: String, items: Array[Dictionary])
@@ -89,9 +90,17 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 9)
 	add_child(col)
 	_detail = col
+	Slices.build([_add_home, _add_stage, _add_sheet, _add_reveal, _open])
+
+
+func _add_home() -> void:
 	home = GachaHome.new()
 	add_child(home)
 	home.pool_picked.connect(open_pool)
+
+
+func _add_stage() -> void:
+	var col := _detail
 	_strip = _build_banners()
 	col.add_child(_strip)
 	col.add_child(_build_frame())
@@ -101,13 +110,22 @@ func _ready() -> void:
 	_panel.add_theme_constant_override("separation", 14)
 	_panel.hide()
 	col.add_child(_panel)
+
+
+func _add_sheet() -> void:
 	_sheet = _build_sheet()
 	add_child(_sheet)
+
+
+func _add_reveal() -> void:
 	reveal = GachaReveal.new()
 	add_child(reveal)
 	reveal.closed.connect(_refresh)
 	reveal.visibility_changed.connect(_sync_stage)
 	reveal.again_requested.connect(_on_again)
+
+
+func _open() -> void:
 	Profile.server_state_applied.connect(_refresh)
 	Profile.currency_changed.connect(_on_currency)
 	home.day_changed.connect(_refresh)

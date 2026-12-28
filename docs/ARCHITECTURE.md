@@ -19,6 +19,7 @@ core/            시리즈 공용 엔진 계층 — 게임 내용을 모른다. 
   engine_ear.gd    엔진이 알린 오류(스크립트 오류 · 못 읽은 그림)를 받아 GameLog 에 남긴다
   scene_router.gd  장면 전환 (autoload Router): 비동기 로딩·진행률·페이드·연타 거절·예약·실패 시 대체 화면
   background.gd   뒤에서 하는 일(파일 읽기 · 계산)의 창구: 시작한 일을 적어 두고, 꺼질 때 Router 가 settle() 로 끝까지 기다린다 (안 기다리면 로딩 중에 끌 때 비정상 종료)
+  slices.gd        큰 화면을 여러 프레임에 나눠 짓기: 로딩 화면이 도는 동안만 나누고, 그 밖에는 한 번에 (docs/PERFORMANCE.md §1.25)
   safe_area.gd     노치·홈 바를 피한 안전 영역 여백
   save_store.gd    세이브: 원자적 쓰기·백업·체크섬·버전 마이그레이션·기본값 합치기
   object_pool.gd   오브젝트 풀

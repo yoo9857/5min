@@ -25,13 +25,11 @@ var wingspan := 900.0
 ## 출전할 챕터의 지도 (뒤에서 읽히면 채워진다)
 var scene: Texture2D
 var _span := Vector2.ZERO
-var _right := 0.0
 var _room := 600.0
 
 
-func fit(span: Vector2, left: float, right: float, home: bool) -> void:
+func fit(span: Vector2, left: float, _right: float, home: bool) -> void:
 	_span = span
-	_right = right
 	stacked = home and span.aspect() < STACK
 	if home:
 		_fit_title(left)

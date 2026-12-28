@@ -182,7 +182,8 @@ func _transition(tag: String, to: String) -> void:
 		await get_tree().process_frame
 	_check(mounted and not Router.busy and Router.current_path == to, tag+"_swapped")
 	_check(is_zero_approx(spent) and stage.get_child(-1).can_process(),tag+"_playable_on_arrival")
-	_check(not Router._view.visible and not Router._view.is_processing() and Router._overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE,tag+"_released")
+	var reading := not (Router._view as Arrival)._idle()
+	_check(not Router._view.visible and Router._view.is_processing() == reading and Router._overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE,tag+"_released")
 	var released := Router._view as Arrival
 	_check(released._wind.texture == null and released._field.texture == null, tag+"_freed_art")
 	_check(not released._lights.visible and released._figures._nameplate.texture==null and released._figures._guardian.texture==null,tag+"_freed_effects")

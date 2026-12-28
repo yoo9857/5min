@@ -223,7 +223,7 @@ func turn() -> void:
 ## 책을 펼 때마다: 탑이 도면의 잉크에서 물감으로 살아난다
 func reveal() -> void:
 	_hoist.reveal()
-	_hoist.warm(page._slot)
+	_hoist.pictures.warm(page._slot)
 
 
 func fit() -> void:

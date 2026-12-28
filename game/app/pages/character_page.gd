@@ -2,6 +2,7 @@
 class_name CharacterPage
 extends Control
 
+const Slices := preload("res://core/slices.gd")
 signal class_selected(class_id: String)
 signal summon_requested
 signal aura_requested(cls: String, weapon: String, slot: String)
@@ -23,7 +24,6 @@ const Layout := preload("res://game/app/pages/character_layout.gd")
 const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const IVORY := ShopSkin.IVORY
 const INK := UiTheme.PAPER_TEXT
-const TOP := Rect2(0, 0, 1, 0)
 const RIGHT := Rect2(1, 0, 0, 0)
 const CORNER := Rect2(0, 0, 0, 0)
 const STATS := Detail.STATS
@@ -94,9 +94,10 @@ func _ready() -> void:
 	ShopSkin.place(self, _column, 16, 12, -16, -11)
 	_detail = Control.new()
 	add_child(_detail)
-	_build_detail()
-	_build_roster(_column)
-	_build_actions()
+	Slices.build([_build_detail, _build_roster.bind(_column), _build_actions, _furnish, _open])
+
+
+func _furnish() -> void:
 	ShopSkin.place(self, _order, 0, 0, 0, 0)
 	_order.chosen.connect(_on_order)
 	add_child(gallery)
@@ -108,6 +109,9 @@ func _ready() -> void:
 	shelf.head = _head
 	shelf.buttons = [loadout.enhance_button, select_button, _summon]
 	Layout.bind(self)
+
+
+func _open() -> void:
 	resized.connect(_fit_detail)
 	WidePage.follow(self, _fit_screen)
 	visibility_changed.connect(_on_shown)
@@ -120,6 +124,10 @@ func _ready() -> void:
 		refresh_look()
 	else:
 		_refresh_roster()
+
+
+func _exit_tree() -> void:
+	EnhanceRite.let_go()
 
 
 func _on_shown() -> void:
@@ -386,9 +394,11 @@ func _build_roster(col: VBoxContainer) -> void:
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.add_child(_grid)
+	var steps: Array[Callable] = []
 	for id: String in source:
-		_grid.add_child(_card(id))
-	_scroll.resized.connect(_fit_roster)
+		steps.append(func() -> void: _grid.add_child(_card(id)))
+	steps.append(func() -> void: _scroll.resized.connect(_fit_roster))
+	Slices.build(steps)
 
 
 func _card(id: String) -> Button:
@@ -550,11 +560,7 @@ func _on_enhanced(_pool: String, item: String, level: int) -> void:
 	if item != _viewing or art_open():
 		return
 	var now := HeroLoadout.stats(item, Profile.worn_weapon(item))
-	var skill_name := ""
-	for skill: Dictionary in HeroSkills.of(source[item], level):
-		if int(skill["unlock"]) == level:
-			skill_name = HeroSkills.skill_name(str(skill["id"]))
-			break
+	var skill_name := HeroSkills.opened_at(source[item], level)
 	EnhanceRite.train(self, item, loadout.enhance_button.get_global_rect().get_center(), level, Enhance.spent_for(level)).finished.connect(_tell_gains.bind(level, now, skill_name))
 
 
@@ -579,15 +585,7 @@ func _tell_gains(level: int, now: Dictionary, skill_name: String) -> void:
 func _on_shortage(item: String, reason: String) -> void:
 	if item != _viewing or not is_visible_in_tree() or art_open():
 		return
-	if reason == Enhance.ERR_CLAWS:
-		_enhance_fx.shortage(Enhance.claws_text("character", item))
-		return
-	var coins := Enhance.cost("character", item) - Profile.currency("coins")
-	var copies := Enhance.dupes_needed("character", item) - Enhance.dupes_have("character", item)
-	if reason == Enhance.ERR_COINS:
-		_enhance_fx.shortage(T.t("collection.more_coins", [coins]) if coins > 0 else T.t("enhance.short_coins"))
-	else:
-		_enhance_fx.shortage(T.t("collection.more_copies", [copies]) if copies > 0 else T.t("enhance.short_dupes"))
+	_enhance_fx.shortage(Enhance.short_text("character", item, reason))
 
 
 func _action() -> LobbyButton:

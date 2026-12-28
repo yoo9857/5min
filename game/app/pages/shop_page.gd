@@ -22,12 +22,10 @@ const TAB_ART := {
 	"packages": preload("res://art/story/chest_open.png"),
 	"currency": preload("res://art/ui/icons/gem.png"),
 }
+const Slices := preload("res://core/slices.gd")
 const TAB_HEIGHT := 80
-const OVERLAY_Z := 100
 const GOLD := ShopSkin.GOLD
 const IVORY := ShopSkin.IVORY
-const MUTED := ShopSkin.MUTED
-const SIDE := ShopSkin.SIDE
 
 var gacha: GachaPage
 var earn: GemSources
@@ -69,7 +67,6 @@ var _balance: Label
 var _perks: Dictionary = {}
 var _tiers: Dictionary = {}
 var _limits: Dictionary = {}
-
 ## 상품 id → 구매 단추
 var buy_buttons: Dictionary = {}
 var _confirm: ColorRect
@@ -90,19 +87,20 @@ func _ready() -> void:
 	for id: String in SECTIONS:
 		var host := Control.new()
 		host.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var inset := 0 if id == "gacha" else SIDE
+		var inset := 0 if id == "gacha" else ShopSkin.SIDE
 		ShopSkin.place(self, host, inset, TAB_HEIGHT + 6, -inset, -10)
 		_hosts[id] = host
+	Slices.build([_add_summons, func() -> void: _build_special(ShopSkin.list_in(_hosts["special"])),
+			func() -> void: _build_packages(ShopSkin.list_in(_hosts["packages"], 10)), _build_currency, _build_confirm, _open])
+
+
+func _add_summons() -> void:
 	gacha = GachaPage.new()
 	gacha.notice_requested.connect(func(text: String) -> void: notice_requested.emit(text))
 	(_hosts["gacha"] as Control).add_child(gacha)
-	_build_special(ShopSkin.list_in(_hosts["special"]))
-	_build_packages(ShopSkin.list_in(_hosts["packages"], 10))
-	var currency := ShopSkin.list_in(_hosts["currency"], 10)
-	_currency_scroll = currency.get_parent_control() as ScrollContainer
-	_build_currency(currency)
-	_confirm = _build_confirm()
-	add_child(_confirm)
+
+
+func _open() -> void:
 	WidePage.follow(self, _fit_screen)
 	Profile.currency_changed.connect(_wallet_changed)
 	show_section(_section)
@@ -125,7 +123,7 @@ func _fit_screen() -> void:
 func _build_tabs() -> void:
 	bar = Display.create("rail", 0, GOLD)
 	bar.parts = SECTIONS.filter(Edition.has_section).size()
-	ShopSkin.place(self, bar, SIDE, 5, -SIDE, TAB_HEIGHT - 3, Rect2(0, 0, 1, 0))
+	ShopSkin.place(self, bar, ShopSkin.SIDE, 5, -ShopSkin.SIDE, TAB_HEIGHT - 3, Rect2(0, 0, 1, 0))
 	_marker = Display.create("active", 0, GOLD)
 	bar.add_child(_marker)
 	for i: int in SECTIONS.size():
@@ -693,7 +691,9 @@ func _benefits(list: VBoxContainer, row: Dictionary, centered := false) -> void:
 		_perks[perk].append(tag)
 
 
-func _build_currency(col: VBoxContainer) -> void:
+func _build_currency() -> void:
+	var col := ShopSkin.list_in(_hosts["currency"], 10)
+	_currency_scroll = col.get_parent_control() as ScrollContainer
 	var head_gems := ShopSkin.header(T.t("shop.earn.head" if Edition.steam else "shop.head.gems"))
 	if Edition.steam or _test_store():
 		var test := ShopSkin.text(T.t("shop.earn.sub" if Edition.steam else "shop.test_price"), 20, ShopSkin.MINT)
@@ -773,12 +773,12 @@ func _refit_review() -> void:
 		Layout.fit_review(self)
 
 
-func _build_confirm() -> ColorRect:
+func _build_confirm() -> void:
 	var dim := ColorRect.new()
 	dim.color = Color("050917e6")
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.visible = false
-	dim.z_index = OVERLAY_Z
+	dim.z_index = 100
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(_center)
 	_dialog = Review.new()
@@ -796,4 +796,5 @@ func _build_confirm() -> ColorRect:
 	_accept = _dialog.accept
 	_dialog.cancel.pressed.connect(_cancel)
 	_accept.pressed.connect(confirm_purchase)
-	return dim
+	_confirm = dim
+	add_child(dim)

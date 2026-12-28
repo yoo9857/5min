@@ -4,6 +4,7 @@ extends RefCounted
 enum Step { HUD, FLOOR, SCENERY, CROSSINGS, EFFECTS, SKILLS, PLASMA, CIRCLE, GUARDIAN, SURFACE, CONNECT, ADMISSION, POOLS, PLAYER,
 	WAVES, KEEPER, SANCTUM, BELL, ARENA, PATTERNS, INTRO, DECK, TOWERS, CONTROLS, REHEARSE, SETTLE, SHOW, ACTIVE, DONE }
 
+const Slices := preload("res://core/slices.gd")
 const Scout := preload("res://game/battle/scout_view.gd")
 const SKY_COLOR := Color(0.62, 0.78, 0.74)
 const AMBIENT_COLOR := Color(0.72, 0.82, 0.95)
@@ -13,6 +14,8 @@ const SUN_ENERGY := 1.15
 const VIGNETTE_SHADER := "res://game/battle/vignette.gdshader"
 
 var staged := false
+## 이번에 한 일이 없다: 다른 스레드나 서버의 답을 기다리는 중
+var waiting := false
 var _dressing := preload("res://game/battle/field_scenery.gd").new()
 var _deck: Array = []
 var _tower := 0
@@ -35,6 +38,8 @@ var env: Environment
 ## 바닥 계산은 화면 밖 스레드로 돌려준다. 무한 모드(스테이지 없음)의 기본 맵도 — 빼면 바닥을 까는 순간 로딩 화면이 0.6초 멈춘다
 func prepare(host: Battle) -> Callable:
 	staged = true
+	Slices.start(true)
+	_dressing.threaded = true
 	_asked = Time.get_ticks_usec()
 	if host.raid != null:
 		host._layout = GameDB.layout_for_raid(true)
@@ -89,7 +94,12 @@ func advance(host: Battle) -> bool:
 		SpikeLog.current.note("load_" + str(Step.keys()[step]))
 	if _opened == 0:
 		_opened = began
-	var done := _advance(host)
+	var before := completion()
+	var sliced := Slices.step()
+	var done := not sliced and _advance(host)
+	waiting = not sliced and not done and completion() <= before
+	if done:
+		Slices.start(false)
 	var ms := (Time.get_ticks_usec() - began) / 1000.0
 	_spent[step] = float(_spent.get(step, 0.0)) + ms
 	_worst[step] = maxf(float(_worst.get(step, 0.0)), ms)
@@ -104,8 +114,12 @@ func advance(host: Battle) -> bool:
 func _advance(host: Battle) -> bool:
 	match _step:
 		Step.HUD:
-			_step = Step.FLOOR if host._load_hud() else Step.DONE
+			host._load_hud()
+			_step = Step.FLOOR
 		Step.FLOOR:
+			if not host._brief_raid():
+				_step = Step.DONE
+				return true
 			if staged and DisplayServer.get_name() != "headless":
 				_scout = Scout.new(host.get_viewport())
 				host.add_child(_scout)
@@ -139,7 +153,7 @@ func _advance(host: Battle) -> bool:
 			_step = Step.SURFACE
 		Step.SURFACE:
 			if _view._ground.deferred:
-				if not _view._ground.assembled():
+				if not _view._ground.assembled() or _view._ground.tinting():
 					return false
 				if not _view._ground.commit_one(_view):
 					return false

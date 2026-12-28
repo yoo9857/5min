@@ -2,6 +2,10 @@
 ## 자리는 맵 json 의 terrain.court, 등이 달린 자리는 지형 세트의 scenery.lights.
 extends RefCounted
 
+const Slices := preload("res://core/slices.gd")
+## 로딩 화면이 도는 동안 한 번에 심고 세우는 수
+const PROPS_AT_ONCE := 40
+const ART_AT_ONCE := 16
 const PAINT := preload("res://game/battle/field_art.gdshader")
 const SHADOW := preload("res://game/battle/court_shadow.gdshader")
 const HUNG := preload("res://game/battle/court_hung.gdshader")
@@ -36,16 +40,31 @@ var _offsets := PackedVector2Array()
 func plant(field: MapView, layout: MapLayout) -> void:
 	_field = field
 	_layout = layout
-	for row: Array in layout.court.list("props"):
+	var props := layout.court.list("props")
+	var steps: Array[Callable] = []
+	for from: int in range(0, props.size(), PROPS_AT_ONCE):
+		steps.append(_props.bind(props.slice(from, from + PROPS_AT_ONCE)))
+	Slices.build(steps + ([_edge_of_land, _finish_plants] as Array[Callable]))
+
+
+func _props(rows: Array) -> void:
+	for row: Array in rows:
 		_prop(int(row[0]), Vector2(row[1], row[2]), float(row[3]))
+
+
+func _edge_of_land() -> void:
+	var layout := _layout
 	if layout.court.isle():
 		for b: Dictionary in layout.bridges():
 			_bridge_lamps(b)
 		_shore()
+
+
+func _finish_plants() -> void:
 	_tracks()
-	if layout.post_gate() != "":
-		field.add_child(preload("res://game/battle/court_sleeper.gd").new(layout))
-	STONEWORK.halos(field, _halos, _offsets)
+	if _layout.post_gate() != "":
+		_field.add_child(preload("res://game/battle/court_sleeper.gd").new(_layout))
+	STONEWORK.halos(_field, _halos, _offsets)
 
 
 ## 먼저 지나간 사람의 발자국: 왼발 오른발이 길을 따라 이어진다
@@ -182,7 +201,18 @@ func raise(field: MapView, layout: MapLayout) -> void:
 	_field = field
 	_layout = layout
 	var cast: Dictionary[String, SurfaceTool] = {}
-	for row: Array in layout.court.list("art"):
+	var art := layout.court.list("art")
+	var steps: Array[Callable] = []
+	for from: int in range(0, art.size(), ART_AT_ONCE):
+		steps.append(_stand.bind(art.slice(from, from + ART_AT_ONCE), cast))
+	steps.append(_shade.bind(cast))
+	Slices.build(steps)
+
+
+func _stand(rows: Array, cast: Dictionary[String, SurfaceTool]) -> void:
+	var field := _field
+	var layout := _layout
+	for row: Array in rows:
 		var sheet := str(row[0])
 		var at := Vector2(row[2], row[3])
 		var flip := row.size() > 5 and bool(row[5])
@@ -200,6 +230,11 @@ func raise(field: MapView, layout: MapLayout) -> void:
 			_halo(sprite.position, Vector2((float(light[0]) - 0.5) * size.x * (-1.0 if flip else 1.0), (1.0 - float(light[1])) * size.y), float(light[2]))
 		if layout.court.shore(at) > 0.0:
 			_cast(cast, sheet, int(row[1]), sprite.position, size, flip)
+
+
+func _shade(cast: Dictionary[String, SurfaceTool]) -> void:
+	var field := _field
+	var layout := _layout
 	for sheet: String in cast:
 		var mat := ShaderMaterial.new()
 		mat.shader = SHADOW

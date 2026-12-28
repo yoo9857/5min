@@ -13,14 +13,16 @@ const BACKDROP_TINT := Color(0.36, 0.38, 0.55)
 const Artwork := preload("res://game/app/arrival_cache.gd")
 const Vault := preload("res://game/app/arrival_vault.gd")
 const REVEAL := 1.08
+## 첫 그림(heroes.webp)의 크기: 뒤에서 읽는 동안에도 자리를 안다
+const PARTY := Vector2(900, 1599)
 ## 장면을 뒤에서 읽는 동안 진행 표시가 한 칸에 멈춰 보이지 않게, 실제 진행이 없어도 천천히 차오르는 몫 (이 초마다 남은 거리의 63%, 상한 CREEP_TOP)
 const CREEP_SEC := 6.0
 const CREEP_TOP := 0.6
-## 전장 조립: 앞 화면이 가볍게 지나갔으면(셰이더 준비가 없으면) 짧은 단계는 이 시간 안에서 한 화면에 이어서 한다.
+## 조립: 앞 화면이 가볍게 지나갔으면(셰이더 준비가 없으면) 짧은 단계는 이 시간 안에서 한 화면에 이어서 한다.
 ## 단계마다 화면 한 장씩 기다리면 할 일이 없어도 스무 장 넘게(약 0.4초) 흘러간다
-const MOUNT_USEC := 6000
+const MOUNT_USEC := 10000
 const CALM_USEC := 35000
-## 전장을 조립하기 전에 그림이 다 읽히기를 기다리는 가장 긴 시간 (그 뒤로는 그 자리에서 읽으며 간다)
+## 조립하기 전에 그림이 다 읽히기를 기다리는 가장 긴 시간 (그 뒤로는 그 자리에서 읽으며 간다)
 const WAIT_ART_SEC := 3.0
 const OPEN := 1.91
 const FOCAL := {
@@ -58,6 +60,7 @@ var _accent := SKY
 var _night := INK
 var _art: Texture2D
 var _title: Texture2D
+var _lettering := ""
 var _dragon: AtlasTexture
 var _font: Font
 var _safe := {}
@@ -148,8 +151,13 @@ func begin(origin: String, destination: String, params: Dictionary) -> float:
 		message = T.t("launch.home") if first else (T.t("launch.return") if origin == Routes.BATTLE else T.t("launch.lobby"))
 		_home_art()
 		_cache.lobby(Profile.selected_class())
+		if first:
+			_cache.spare()
 		var logo := "res://art/app/logo_ko.png" if lang == "ko" else ROOT + "title_" + lang + ".webp"
-		_title = load(logo if ResourceLoader.exists(logo) else ROOT + "title_en.webp")
+		_lettering = logo if ResourceLoader.exists(logo) else ROOT + "title_en.webp"
+		if Background.read(_lettering,"Texture2D") != OK:
+			_title = load(_lettering)
+			_lettering = ""
 	else:
 		_mission(params)
 	_shade_dirty = true
@@ -162,19 +170,20 @@ func begin(origin: String, destination: String, params: Dictionary) -> float:
 	return 2.55 if first else (0.0 if home else 1.05)
 
 
-## 가로 키아트는 커서 뒤에서 읽는다 (그동안 별자리 하늘이나 양피지색 바탕)
+## 첫 그림은 커서 뒤에서 읽는다 (그동안 별자리 하늘이나 바탕색)
 func _home_art() -> void:
 	_wind.clear()
 	_drop(_poster)
 	_poster = ""
-	if _wide and ResourceLoader.exists(PANORAMA):
-		_art = null
-		_wind.rig("panorama")
-		_poster = PANORAMA if Background.read(PANORAMA,"Texture2D") == OK else ""
-	if _poster.is_empty():
-		_art = load(ROOT + "heroes.webp")
-		_wind.rig("party")
-	_lights.span_wide(_wide and not _poster.is_empty())
+	_art = null
+	var spread := _wide and ResourceLoader.exists(PANORAMA)
+	var path := PANORAMA if spread else ROOT + "heroes.webp"
+	_wind.rig("panorama" if spread else "party")
+	if Background.read(path,"Texture2D") == OK:
+		_poster = path
+	else:
+		_art = load(path)
+	_lights.span_wide(spread)
 
 
 func prepare(scene: Node) -> Callable:
@@ -195,17 +204,13 @@ func mount_step(scene: Node) -> bool:
 	if entry == null:
 		return true
 	var began := Time.get_ticks_usec()
-	if not home and not _cache.idle() and _waited < WAIT_ART_SEC:
+	_cache.hurry()
+	if not _cache.idle() and _waited < WAIT_ART_SEC:
 		_waited += get_process_delta_time()
 		return false
-	var calm := not home and began - _mounted_at < CALM_USEC
-	var before := float(entry.call("completion"))
+	var calm := began - _mounted_at < CALM_USEC
 	var complete := bool(entry.call("advance", scene))
-	while calm and not complete and Time.get_ticks_usec() - began < MOUNT_USEC:
-		var reached := float(entry.call("completion"))
-		if reached <= before:
-			break
-		before = reached
+	while calm and not complete and not bool(entry.get("waiting")) and Time.get_ticks_usec() - began < MOUNT_USEC:
 		complete = bool(entry.call("advance", scene))
 	_mounted_at = Time.get_ticks_usec()
 	if scene.scene_file_path == Routes.BATTLE and scene.get("raid") != null:
@@ -266,13 +271,16 @@ func _mission(params: Dictionary) -> void:
 
 
 func _poll() -> void:
+	var due := home and first and _age > REVEAL - 0.1
+	if not _lettering.is_empty() and (due or ResourceLoader.load_threaded_get_status(_lettering) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		_title = ResourceLoader.load_threaded_get(_lettering) as Texture2D
+		_lettering = ""
 	if not _scenery.is_empty() and ResourceLoader.load_threaded_get_status(_scenery) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		_panorama.scene = ResourceLoader.load_threaded_get(_scenery) as Texture2D
 		_scenery = ""
 	if _poster.is_empty():
 		return
 	var state := ResourceLoader.load_threaded_get_status(_poster)
-	var due := home and first and _age > REVEAL - 0.1
 	if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS and not due:
 		return
 	if state != ResourceLoader.THREAD_LOAD_FAILED:
@@ -294,7 +302,9 @@ func _release() -> void:
 	_blurred.clear()
 	_drop(_poster)
 	_drop(_scenery)
+	_drop(_lettering)
 	_poster = ""
+	_lettering = ""
 	_scenery = ""
 	_fresh = -1.0
 	_panorama.scene = null
@@ -358,8 +368,8 @@ func _process(delta: float) -> void:
 	_poll()
 	if not mounted and (not first or _age >= REVEAL):
 		_cache.pump()
-		if not home and _age>.16 and _assembled==0.:
-			_cache.warm_one()
+		if _age > .16:
+			_cache.warm()
 	var dt := minf(delta / maxf(Engine.time_scale, 0.01), 0.06)
 	_age += dt
 	var target := 1.0 if mounted else 0.08 + load_ratio * (0.78 if home else 0.49) + _assembled * (0.11 if home else 0.40)
@@ -402,9 +412,10 @@ func _layout() -> void:
 	else:
 		_sky.hide()
 	if home:
-		var extent := _art.get_size() * minf(_span.y / 1510.0, 0.92)
+		var extent := PARTY * minf(_span.y / 1510.0, 0.92)
 		_rect = Rect2(Vector2(x-extent.x*0.5,maxf(0,(_span.y-extent.y)*0.5)),extent)
-		_wind.place(_art,_rect,_unit,Color.WHITE)
+		if _art != null:
+			_wind.place(_art,_rect,_unit,Color(Color.WHITE,_faded()))
 		var t := _age-REVEAL if first else _age
 		var sweep := clampf((t-.10)/.49,0.,1.)
 		var beam := smoothstep(.02,.24,t)*(1.-smoothstep(.57,.78,t)) if first else 0.0
@@ -414,9 +425,10 @@ func _layout() -> void:
 		var hit := maxf(t-1.06,0.)
 		var impact := sin(hit*15.0)*exp(-hit*9.4) if first else 0.0
 		var mid := Vector2(x,_foot-273+33*(1.-arrival)-impact*7)
-		var width := minf(422.0,minf(341.,_span.y*.262)*_title.get_width()/_title.get_height())
 		_orbit.orbit(mid*_unit,(191.+22.*arrival+13.*impact)*_unit,_age,SKY,.34+.12*arrival)
-		_figures.show_title(_title,mid*_unit,width*_unit*(.805+.195*arrival+.083*impact),t if first else t+1.03,arrival)
+		if _title != null:
+			var width := minf(422.0,minf(341.,_span.y*.262)*_title.get_width()/_title.get_height())
+			_figures.show_title(_title,mid*_unit,width*_unit*(.805+.195*arrival+.083*impact),t if first else t+1.03,arrival)
 	else:
 		if _dragon != null:
 			_field.size = size
@@ -440,6 +452,11 @@ func _layout() -> void:
 		_veil.queue_redraw()
 
 
+## 뒤에서 읽은 첫 그림이 들어온 뒤 드러난 정도
+func _faded() -> float:
+	return 1.0 if first or _fresh < 0.05 else smoothstep(0.0,0.24,_age-_fresh)
+
+
 func _layout_wide() -> void:
 	_foot = _span.y - maxf(66, float(_safe.bottom)/_unit + 34)
 	_panorama.fit(_span, float(_safe.left)/_unit, float(_safe.right)/_unit, home)
@@ -457,18 +474,17 @@ func _layout_wide() -> void:
 		if not _panorama.stacked:
 			_paper.color = PARCHMENT
 		_rect = _panorama.picture(Vector2(1.919,1))
-		var fade := 1.0 if first or _fresh < 0.05 else smoothstep(0.0,0.24,_age-_fresh)
 		if _art != null:
-			_wind.place(_art,_rect,_unit,Color(Color.WHITE,fade))
+			_wind.place(_art,_rect,_unit,Color(Color.WHITE,_faded()))
 		var sweep := clampf((t-.10)/.49,0.,1.)
 		var beam := smoothstep(.02,.24,t)*(1.-smoothstep(.57,.78,t)) if first else 0.0
 		_wind.illuminate(Vector3(1040.,690.,150.).lerp(Vector3(1330.,830.,190.),sweep),SKY.lerp(CREAM,sweep),beam)
 		var arrival := smoothstep(.37,.814,t) if first else 1.0
 		var hit := maxf(t-1.06,0.)
 		var impact := sin(hit*15.0)*exp(-hit*9.4) if first else 0.0
-		var width := _panorama.logo_width(_title.get_size())
-		_figures.show_title(_title,(badge+Vector2(0,40*(1.-arrival)-impact*8))*_unit,
-				width*_unit*(.805+.195*arrival+.083*impact),t if first else t+1.03,arrival)
+		if _title != null:
+			_figures.show_title(_title,(badge+Vector2(0,40*(1.-arrival)-impact*8))*_unit,
+					_panorama.logo_width(_title.get_size())*_unit*(.805+.195*arrival+.083*impact),t if first else t+1.03,arrival)
 	else:
 		_backdrop.visible = _dragon == null
 		if _dragon != null:

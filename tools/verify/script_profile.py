@@ -3,6 +3,7 @@
   python tools/verify/script_profile.py --godot <godot>                       # perf_stress 를 돌리며 구간(crowd · storm …)마다 표
   python tools/verify/script_profile.py --godot <godot> --phase storm --top 40
   python tools/verify/script_profile.py --godot <godot> --scene res://tools/verify/story_shots.tscn   # 다른 장면 (구간 = all)
+  python tools/verify/script_profile.py --godot <godot> --worst --scene res://tools/verify/stall_watch.tscn   # 로딩 단계마다 가장 길었던 한 프레임의 속 (엔진 함수까지)
 
 구간은 게임이 EngineDebugger.send_message("perf:phase", [이름]) 으로 알린다. 값은 물리 프레임이 아니라 화면 프레임 하나당 ms.
 super() 로 부른 부모 함수의 시간은 "자기 것" 에서 빠지지 않는다 → 물려받은 tick · _draw 가 맨 위에 오면 부모 함수의 줄을 따로 본다 (엔진이 그렇게 센다).
@@ -105,6 +106,7 @@ class Profile:
         self.names, self.phase = {}, "all"
         self.frames = collections.Counter()
         self.rows = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0.0, 0.0]))
+        self.worst = {}
         self.errors = []
 
     def hear(self, message: str, data: list):
@@ -124,6 +126,8 @@ class Profile:
         count = data[at]
         at += 1
         self.frames[self.phase] += 1
+        if data[1] > self.worst.get(self.phase, (0, []))[0]:
+            self.worst[self.phase] = (data[1], [tuple(data[i:i + 4]) for i in range(at, at + count, FUNCTION_FIELDS)])
         for i in range(at, at + count, FUNCTION_FIELDS):
             row = self.rows[self.phase][data[i]]
             row[0] += data[i + 1]
@@ -147,14 +151,14 @@ def receive(link: socket.socket, size: int) -> bytes:
     return parts
 
 
-def listen(server: socket.socket, profile: Profile):
+def listen(server: socket.socket, profile: Profile, native: bool = False):
     link, _ = server.accept()
 
     def send(message: str, data: list):
         body = encode([message, 1, data])
         link.sendall(struct.pack("<I", len(body)) + body)
 
-    send("profiler:servers", [True, [160, False]])
+    send("profiler:servers", [True, [400 if native else 160, native]])
     try:
         while True:
             body = receive(link, struct.unpack("<I", receive(link, 4))[0])
@@ -176,12 +180,13 @@ def main() -> int:
     parser.add_argument("--scene", default="res://tools/verify/perf_stress.tscn")
     parser.add_argument("--phase", default="", help="이 구간만 (기본: 모두)")
     parser.add_argument("--top", type=int, default=25)
+    parser.add_argument("--worst", action="store_true", help="구간마다 가장 길었던 한 프레임만, 부른 것까지의 시간이 긴 것부터")
     parser.add_argument("--limit", type=float, default=110.0, help="이 초를 넘으면 멈춘다")
     args, game_args = parser.parse_known_args()
     godot = find_godot(args.godot or None)
     server = socket.create_server(("127.0.0.1", 0))
     profile = Profile()
-    threading.Thread(target=listen, args=(server, profile), daemon=True).start()
+    threading.Thread(target=listen, args=(server, profile, args.worst), daemon=True).start()
     game = subprocess.Popen([str(godot), "--path", str(ROOT), "--remote-debug", f"tcp://127.0.0.1:{server.getsockname()[1]}", args.scene, "--", *game_args],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -196,6 +201,13 @@ def main() -> int:
     out = ROOT / "evidence" / "script_profile.json"
     out.parent.mkdir(exist_ok=True)
     out.write_bytes(json.dumps(report, ensure_ascii=False, indent=1).encode())
+    if args.worst:
+        for phase, (sec, rows) in profile.worst.items():
+            if args.phase in phase:
+                print(f"\n== {phase} · 가장 긴 프레임 {sec * 1000:.0f} ms (자기 것 / 부른 것까지)")
+                for sig, calls, own, total in sorted(rows, key=lambda r: -r[3])[:args.top]:
+                    print(f"{own * 1000:8.1f} {total * 1000:8.1f} {calls:6d}번  {profile.names.get(sig, sig)}")
+        return 0
     for phase in [args.phase] if args.phase else profile.frames:
         rows = profile.table(phase, args.top)
         print(f"\n== {phase} · 프레임 {profile.frames[phase]}개 · 프레임당 ms (자기 것 / 부른 것까지)")

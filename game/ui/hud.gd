@@ -30,6 +30,7 @@ signal skill_fired(slot: int)
 ## 전투(battle.gd)가 쓰는 값
 const TOWER_ICON := HudKit.TOWER_ICON
 const DETAILS_NONE := HudDetailsSheet.DETAILS_NONE
+const Slices := preload("res://core/slices.gd")
 const BattleLive := preload("res://game/ui/hud/battle_live.gd")
 const Frame := preload("res://game/ui/hud/hud_frame.gd")
 
@@ -83,7 +84,12 @@ func _ready() -> void:
 	_root = root
 	add_child(root)
 	click_fx = ClickFx.attach(root)
+	set_process(false)
+	Slices.build([_build_frame, _build_head, _build_dock, _build_modal, _connect_parts])
 
+
+func _build_frame() -> void:
+	var root := _root
 	_live = BattleLive.new(header, build_bar)
 	root.add_child(_live.edge)
 	build_bar.make_yard(root)
@@ -98,8 +104,14 @@ func _ready() -> void:
 	notices.make_warn_layer(_play_layer)
 	hero.make_head_marks(_play_layer)
 	notices.make_band(_play_layer)
+
+
+func _build_head() -> void:
 	header.build(_safe_frame, endless)
 	_play_layer.resized.connect(notices.place_banner)
+
+
+func _build_dock() -> void:
 	hero.make_skill_buttons(_play_layer)
 	build_bar.build(_play_layer)
 	_safe_frame.add_child(_live)
@@ -108,12 +120,18 @@ func _ready() -> void:
 	apply_safe_margins(SafeArea.margins(get_viewport()))
 	get_viewport().size_changed.connect(func() -> void: apply_safe_margins(SafeArea.margins(get_viewport())))
 
+
+func _build_modal() -> void:
+	var root := _root
 	modal.build(root, _play_layer, hero)
 	modal.overlay.visibility_changed.connect(_clear_stage)
 	_wireframe = HudWireframe.new()
 	_wireframe.visible = false
 	root.add_child(_wireframe)
 
+
+func _connect_parts() -> void:
+	set_process(true)
 	header.details_requested.connect(details_requested.emit)
 	header.pause_requested.connect(pause_requested.emit)
 	header.minimap_moved.connect(notices.place_banner)

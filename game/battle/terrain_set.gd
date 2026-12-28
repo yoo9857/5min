@@ -11,6 +11,11 @@ const FOREST: Array = [
 	["props_detail", 0.75, [0.12, 0.1, 0.1, 0.1, 0.1, 0.1, 0.08, 0.06, 0.1, 0.0, 0.0, 0.0]],
 ]
 
+const LAND := "res://art/terrain/"
+## 성 안(court)이면 언제나 쓰는 그림
+const COURT: Array[String] = ["water_net", "landmarks/round", "landmarks/medal", "landmarks/floor_marks",
+	"sluice/wall", "sluice/cap", "sluice/quay", "sluice/kerb", "sluice/plank", "sluice/beam"]
+
 static var _read := {}
 
 
@@ -27,6 +32,28 @@ static func scenery(id: String) -> Dictionary:
 
 static func props(id: String) -> Array:
 	return scenery(id).get("sets", FOREST)
+
+
+## 성 안의 전장이 읽는 그림: 늘 쓰는 것과, 지도 파일(court)이 이름으로 부르는 건물 · 벽 장식
+static func court_pictures(court: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for picture: String in COURT:
+		out.append(LAND + picture + ".png")
+	_named(court, out)
+	return out
+
+
+static func _named(part: Variant, out: Array[String]) -> void:
+	if part is String:
+		var path := LAND + "landmarks/%s.png" % part
+		if path not in out and ResourceLoader.exists(path):
+			out.append(path)
+	elif part is Array:
+		for piece: Variant in part:
+			_named(piece, out)
+	elif part is Dictionary:
+		for piece: Variant in (part as Dictionary).values():
+			_named(piece, out)
 
 
 ## 이 세트로 그리는 전장이 읽는 그림 전부 (바닥 · 스탬프 · 무늬 · 큰 물건 · 소품)

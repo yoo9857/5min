@@ -2,6 +2,7 @@
 ## 그림 띠 하나가 표면 하나다: 한 전장의 석축은 메시 하나 · 그리기 호출 대여섯 번으로 끝난다.
 extends RefCounted
 
+const Slices := preload("res://core/slices.gd")
 const STONE := preload("res://game/battle/court_stone.gdshader")
 const WATER := preload("res://game/battle/court_water.gdshader")
 const HALO := preload("res://game/battle/court_halo.gdshader")
@@ -67,9 +68,22 @@ func build(field: Node3D, layout: MapLayout) -> void:
 	_plan = layout.court
 	for row: Array in _plan.list("lamps"):
 		_lights.append(Vector4(row[0], row[1], row[2], row[3]))
-	_water(field)
+	var steps: Array[Callable] = [_water.bind(field)]
 	for ring: PackedVector2Array in _plan.kerbs:
-		_kerb(ring)
+		steps.append(_kerb.bind(ring))
+	steps.append(_borders)
+	for rim: PackedVector2Array in _plan.rims:
+		steps.append(_rim.bind(rim))
+	steps.append_array([_marks, _masonry])
+	for bridge: Dictionary in layout.bridges():
+		steps.append(_footbridge.bind(bridge) if bridge.has("wood") else _bridge.bind(bridge))
+	steps.append(_finish.bind(field))
+	Slices.build(steps)
+
+
+## 물가와 광장의 둘레 (섬에는 없다)
+func _borders() -> void:
+	var layout := _layout
 	if not _plan.isle():
 		for ring: PackedVector2Array in _plan.pools:
 			for rim: PackedVector2Array in Geometry2D.offset_polygon(ring, QUAY_WIDE * 0.5 - 0.05, Geometry2D.JOIN_MITER):
@@ -81,16 +95,14 @@ func build(field: Node3D, layout: MapLayout) -> void:
 		for i: int in 72:
 			hoop.append(Vector2(plaza[0], plaza[1]) + Vector2.from_angle(TAU * i / 72.0) * (float(plaza[2]) - KERB_WIDE * 0.35))
 		_ribbon("kerb", hoop, KERB_WIDE * 0.8, true, func(p: Vector2) -> float: return layout.height_at(p) + LIFT * 0.4)
-	for rim: PackedVector2Array in _plan.rims:
-		var loop := rim[0].distance_to(rim[rim.size() - 1]) < 0.01
-		_ribbon("quay" if _plan.isle() else "kerb", rim.slice(0, rim.size() - 1) if loop else rim, KERB_WIDE, loop, func(p: Vector2) -> float: return layout.height_at(p) + LIFT * 0.6)
-	_marks()
-	_masonry()
-	for bridge: Dictionary in layout.bridges():
-		if bridge.has("wood"):
-			_footbridge(bridge)
-		else:
-			_bridge(bridge)
+
+
+func _rim(rim: PackedVector2Array) -> void:
+	var loop := rim[0].distance_to(rim[rim.size() - 1]) < 0.01
+	_ribbon("quay" if _plan.isle() else "kerb", rim.slice(0, rim.size() - 1) if loop else rim, KERB_WIDE, loop, func(p: Vector2) -> float: return _layout.height_at(p) + LIFT * 0.6)
+
+
+func _finish(field: Node3D) -> void:
 	var mesh := ArrayMesh.new()
 	for id: String in _tools:
 		_tools[id].index()

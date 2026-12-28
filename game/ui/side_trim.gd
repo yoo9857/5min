@@ -11,6 +11,12 @@ const PALETTE := {
 	"navy": Color("253f76"), "royal": Color("463179"), "gold": Color("853913"), "green": Color("105649"),
 }
 
+## 네 꼭짓점을 바로 그린다. draw_polygon 은 부를 때마다 그래픽 버퍼를 새로 만들어서, 매 프레임 그리는 로딩 막대가 뒤에서 큰 그림을 올리는 일과
+## 겹치면 그 버퍼를 기다리느라 0.2초씩 멈췄다 (2026-12-28). 나누는 대각선은 draw_polygon 과 같게(1번 - 3번) 둔다 → 모양 · 색이 그대로다
+static func quad(c: CanvasItem, at: PackedVector2Array, tint: PackedColorArray) -> void:
+	c.draw_primitive(PackedVector2Array([at[1], at[2], at[3], at[0]]), PackedColorArray([tint[1], tint[2], tint[3], tint[0]]), PackedVector2Array())
+
+
 static func band(c: Control, r: Rect2, cut: float, top: Color, bottom: Color) -> void:
 	if r.size.x < 2 or r.size.y < 2:
 		return
@@ -21,20 +27,22 @@ static func band(c: Control, r: Rect2, cut: float, top: Color, bottom: Color) ->
 	var v := Vector2(0, k)
 	var rt := Vector2(b.x, a.y)
 	var lb := Vector2(a.x, b.y)
-	var shape := PackedVector2Array([a + h, rt - h, rt + v, b - v, b - h, lb + h, lb - v, a + v])
-	var colors := PackedColorArray()
-	for p: Vector2 in shape:
-		colors.append(top.lerp(bottom, (p.y - a.y) / r.size.y))
-	c.draw_polygon(shape, colors)
+	var share := k / r.size.y
+	var high := top.lerp(bottom, share)
+	var low := top.lerp(bottom, 1.0 - share)
+	quad(c, PackedVector2Array([a + h, rt - h, rt + v, a + v]), PackedColorArray([top, top, high, high]))
+	quad(c, PackedVector2Array([a + v, rt + v, b - v, lb - v]), PackedColorArray([high, high, low, low]))
+	quad(c, PackedVector2Array([lb - v, b - v, b - h, lb + h]), PackedColorArray([low, low, bottom, bottom]))
 
 
 static func stone(c: Control, center: Vector2, radius: Vector2, tone: Color) -> void:
 	var h := Vector2(radius.x, 0)
 	var v := Vector2(0, radius.y)
-	c.draw_colored_polygon(PackedVector2Array([center - v, center + h, center + v, center - h]), Color("683411"))
+	var edge := Color("683411")
+	quad(c, PackedVector2Array([center - v, center + h, center + v, center - h]), PackedColorArray([edge, edge, edge, edge]))
 	h *= 0.8
 	v *= 0.8
-	c.draw_polygon(PackedVector2Array([center - v, center + h, center + v, center - h]),
+	quad(c, PackedVector2Array([center - v, center + h, center + v, center - h]),
 			PackedColorArray([Color.WHITE, tone, tone.darkened(0.5), tone.lightened(0.35)]))
 
 
@@ -157,5 +165,5 @@ static func pill(c: Control, r: Rect2, top: Color, bottom: Color) -> void:
 static func vignette(c: Control, rect: Rect2, a: Color, b: Color, horizontal := false) -> void:
 	var p := rect.position
 	var q := rect.end
-	c.draw_polygon(PackedVector2Array([p, Vector2(q.x, p.y), q, Vector2(p.x, q.y)]),
+	quad(c, PackedVector2Array([p, Vector2(q.x, p.y), q, Vector2(p.x, q.y)]),
 			PackedColorArray([a, b if horizontal else a, b, a if horizontal else b]))

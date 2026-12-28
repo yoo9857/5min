@@ -36,6 +36,8 @@ var _sprite: SpriteVisual
 var _body_mat: ShaderMaterial
 var _under_mat: ShaderMaterial
 var _veil_mat: ShaderMaterial
+## 지금 넣어 둔 그림 값
+var _body_now: Dictionary[StringName, Variant] = {}
 var _facing := 1.0
 var _charge_t := 0.0
 var _body_dirty := true
@@ -232,7 +234,7 @@ func fire(i: int, at: Vector3, target_height: float, splash: float, crit: bool) 
 
 func pulse_beam(beam_hits: int) -> void:
 	_beam_t = BEAM_HOLD_SEC
-	_beam_ramp = clampf(float(beam_hits) / 8.0, 0.0, 1.0)
+	_beam_ramp = clampf(beam_hits / TowerCraft.HEAT_HITS, 0.0, 1.0)
 	_recoil_t = 0.0
 
 
@@ -444,8 +446,11 @@ func _make_quad(mode_id: int, priority: int, color: Color) -> MeshInstance3D:
 	return mi
 
 
-## 몸통 그림 값 하나를 본 그리기와 용사 투시 창(next_pass)에 같이 넣는다
+## 몸통 그림 값 하나를 본 그리기와 용사 투시 창(next_pass)에 같이 넣는다. 그대로인 값은 다시 넣지 않는다 (쉬는 타워도 프레임마다 스무 번 넘게 넣었다)
 func _set_body(param: StringName, value: Variant) -> void:
+	if _body_now.get(param) == value:
+		return
+	_body_now[param] = value
 	_body_mat.set_shader_parameter(param, value)
 	_under_mat.set_shader_parameter(param, value)
 	_veil_mat.set_shader_parameter(param, value)

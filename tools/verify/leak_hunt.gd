@@ -1,9 +1,11 @@
 ## 메모리 누수 찾기: 같은 화면을 여러 번 열고 닫으며 객체 · 노드 · 자원 · 자동 로드에 걸린 신호 수가 늘어나는지 센다.
 ## 사용: godot --headless --path . res://tools/verify/leak_hunt.tscn [-- [wide] [steam] <이름> ...]   (이름을 안 주면 모두)
-## 첫 두 바퀴는 캐시가 차는 몫이라 빼고, 그 뒤 바퀴마다 늘어난 수를 본다. 종료 코드 = 새는 화면 수
+## 먼저 객체 수가 멈출 때까지 돌려 캐시가 차는 몫을 빼고, 그 뒤 바퀴마다 늘어난 수를 본다. 종료 코드 = 새는 화면 수
 extends Node
 
+## 캐시가 찰 때까지 돌리는 바퀴: 적어도 WARM, 멈추지 않으면 WARM_MOST 까지 (따로 불러오는 그림은 여러 바퀴에 걸쳐 찬다)
 const WARM := 2
+const WARM_MOST := 8
 const ROUNDS := 5
 ## 바퀴마다 이보다 많이 늘면 새는 것으로 본다 (시계 · 소리처럼 스스로 도는 것의 흔들림을 뺀 값)
 const SLACK := 2.0
@@ -51,11 +53,19 @@ func _run() -> void:
 func _measure(id: String, act: Callable) -> void:
 	var first := {}
 	var began := Time.get_ticks_msec()
-	for i: int in WARM + ROUNDS:
+	var warm := 0
+	var before := -1.0
+	while warm < WARM_MOST:
 		await act.call()
 		await _settle()
-		if i == WARM - 1:
-			first = _count()
+		first = _count()
+		warm += 1
+		if warm >= WARM and is_equal_approx(before, float(first["objects"])):
+			break
+		before = float(first["objects"])
+	for i: int in ROUNDS:
+		await act.call()
+		await _settle()
 	var last := _count()
 	var grown: Array[String] = []
 	var leaking := false
@@ -71,7 +81,7 @@ func _measure(id: String, act: Callable) -> void:
 		_naming = true
 		await act.call()
 		_naming = false
-	print("%s %-8s %5d ms  바퀴마다 %s" % ["✗" if leaking else "✓", id, (Time.get_ticks_msec() - began) / (WARM + ROUNDS), ", ".join(grown) if not grown.is_empty() else "변화 없음"])
+	print("%s %-8s %5d ms  바퀴마다 %s" % ["✗" if leaking else "✓", id, (Time.get_ticks_msec() - began) / (warm + ROUNDS), ", ".join(grown) if not grown.is_empty() else "변화 없음"])
 
 
 ## 나무에 붙지 않고 남은 노드가 무엇인지 (스크립트 · 이름 · 자식 수)

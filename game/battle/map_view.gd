@@ -20,6 +20,7 @@ const GROUND_SHADER := "res://game/battle/ground.gdshader"
 const SPRITE_DIR := "res://art/sprites/"
 const FOREST_SET := 0
 const DETAIL_SET := 1
+const Slices := preload("res://core/slices.gd")
 const SET := preload("res://game/battle/terrain_set.gd")
 const BATCHES := preload("res://game/battle/prop_batches.gd")
 const TREES: Array[int] = [0, 1, 2, 3]
@@ -118,13 +119,21 @@ func build_scenery() -> void:
 
 
 func _add_portals(layout: MapLayout) -> void:
+	var steps: Array[Callable] = []
 	for id: String in layout.gates:
-		if not layout.outer(id):
-			continue
-		var gate := PORTAL.new()
-		add_child(gate)
-		gate.build(layout, id)
-		_portals[id] = gate
+		if layout.outer(id):
+			steps.append(_add_portal.bind(layout, id))
+	Slices.build(steps + ([_watch_gates] as Array[Callable]))
+
+
+func _add_portal(layout: MapLayout, id: String) -> void:
+	var gate := PORTAL.new()
+	add_child(gate)
+	gate.build(layout, id)
+	_portals[id] = gate
+
+
+func _watch_gates() -> void:
 	if not _portals.is_empty():
 		Events.gate_warning.connect(_warn_gates)
 		Events.gate_spawned.connect(_flash_gate)

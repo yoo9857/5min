@@ -2,6 +2,7 @@
 class_name WeaponPage
 extends Control
 
+const Slices := preload("res://core/slices.gd")
 signal aura_requested(cls: String, weapon: String, slot: String)
 signal weapon_equipped(class_id: String, weapon_id: String)
 signal summon_requested
@@ -22,8 +23,6 @@ const Shelf := preload("res://game/app/pages/collection_layout.gd")
 const WEAPON := preload("res://art/ui/icons/weapon.png")
 ## 타워 부품 격자의 미보유 실루엣에도 사용한다.
 const SORTS := ["weapon.by_owned", "weapon.by_rarity", "weapon.by_level", "weapon.by_attack", "weapon.by_name"]
-const TOP := Rect2(0, 0, 1, 0)
-const LEFT := Rect2(0, 0, 0, 1)
 
 ## 가로 화면의 펼친 책인가 (아니면 한 쪽). 자리를 옮기는 부품은 모두 shelf 가 들고 있다
 var wide := false
@@ -75,10 +74,10 @@ func _ready() -> void:
 	ShopSkin.place(self, ShopSkin.panel(Color("0b1223cc"), Color.TRANSPARENT, 0, 0), 0, 0, 0, 0)
 	ShopSkin.place(self, _column, 16, 12, -16, -11)
 	add_child(_detail)
-	_build_detail()
-	_build_roster(_column)
-	_build_actions()
-	_build_menu()
+	Slices.build([_build_detail, _build_roster.bind(_column), _build_actions, _build_menu, _furnish, _open])
+
+
+func _furnish() -> void:
 	shelf.page = self
 	shelf.column = _column
 	shelf.detail = _detail
@@ -86,6 +85,9 @@ func _ready() -> void:
 	shelf.head = _head
 	shelf.buttons = [loadout.enhance_button, equip_button, _summon]
 	Layout.bind(self)
+
+
+func _open() -> void:
 	resized.connect(_resize)
 	WidePage.follow(self, _fit_screen)
 	visibility_changed.connect(_visibility)
@@ -186,15 +188,21 @@ func _build_roster(col: VBoxContainer) -> void:
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.add_child(_grid)
+	var steps: Array[Callable] = []
 	for id: String in source:
-		var card := WeaponCard.new()
-		card.setup(weapon_name(id), art(id), str(source[id].get("rarity", "common")))
-		card.pressed.connect(view.bind(id))
-		ClickFx.sounds(card, "page_pick")
-		weapon_buttons[id] = card
-		_grid.add_child(card)
-		long_names = long_names or card.minimum_caption_width() > 116.0
-	_scroll.resized.connect(_fit_grid)
+		steps.append(_add_card.bind(id))
+	steps.append(func() -> void: _scroll.resized.connect(_fit_grid))
+	Slices.build(steps)
+
+
+func _add_card(id: String) -> void:
+	var card := WeaponCard.new()
+	card.setup(weapon_name(id), art(id), str(source[id].get("rarity", "common")))
+	card.pressed.connect(view.bind(id))
+	ClickFx.sounds(card, "page_pick")
+	weapon_buttons[id] = card
+	_grid.add_child(card)
+	long_names = long_names or card.minimum_caption_width() > 116.0
 
 
 func _fit_grid() -> void:
@@ -449,11 +457,7 @@ func _on_enhanced(_pool: String, item: String, level: int) -> void:
 		return
 	(loadout.enhance_button as LobbyButton).flash()
 	_reveal.call_deferred()
-	var skill_name := ""
-	for skill: Dictionary in HeroSkills.of(source[item], level):
-		if int(skill["unlock"]) == level:
-			skill_name = HeroSkills.skill_name(str(skill["id"]))
-			break
+	var skill_name := HeroSkills.opened_at(source[item], level)
 	var attack := String.num(HeroLoadout.stats(_hero, item)["damage"], 1)
 	var rite := EnhanceRite.forge(self, art_view.texture(), art_view.seat(), art_view.tilt(), loadout.enhance_button.get_global_rect().get_center(), level,
 			HeroLook.glow_of(source[item])[0], Vector2(AuraLook.power(level - 1), AuraLook.power(level)), Enhance.spent_for(level))
@@ -466,16 +470,8 @@ func _on_enhanced(_pool: String, item: String, level: int) -> void:
 
 
 func _on_shortage(item: String, reason: String) -> void:
-	if item != _viewing or not is_visible_in_tree():
-		return
-	if reason == Enhance.ERR_CLAWS:
-		_enhance_fx.shortage(Enhance.claws_text("weapon", item))
-	elif reason == Enhance.ERR_COINS:
-		var coins := Enhance.cost("weapon", item) - Profile.currency("coins")
-		_enhance_fx.shortage(T.t("collection.more_coins", [coins]) if coins > 0 else T.t("enhance.short_coins"))
-	else:
-		var copies := Enhance.dupes_needed("weapon", item) - Enhance.dupes_have("weapon", item)
-		_enhance_fx.shortage(T.t("weapon.more_copies", [copies]) if copies > 0 else T.t("enhance.short_dupes"))
+	if item == _viewing and is_visible_in_tree():
+		_enhance_fx.shortage(Enhance.short_text("weapon", item, reason))
 
 
 func viewing() -> String:

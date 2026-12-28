@@ -4,6 +4,7 @@ class_name SettingsSheet
 extends "res://game/app/pages/book_sheet.gd"
 
 ## [새 소식] (NewsSheet 가 듣는다)
+const Slices := preload("res://core/slices.gd")
 signal news_requested
 signal book_requested
 signal notice_requested(text: String)
@@ -24,10 +25,10 @@ const TAB_KEYS := ["settings.game", "settings.sound", "settings.profile", "coupo
 ## 차례의 그림 · 제목 아래 한 줄 · 머리 띠의 삽화 (쿠폰 띠는 coupon_panel.gd 가 그린다)
 const IDS: Array[String] = ["game", "sound", "profile", "coupon", "help"]
 const SYMBOLS: Array[int] = [Opt.Mark.GAME, Opt.Mark.MUSIC, Opt.Mark.ACCOUNT, Opt.Mark.COUPON, Opt.Mark.LANGUAGE]
-const GUIDE_ART := preload("res://art/ui/settings/guide.jpg")
-const ACCOUNT_ART := preload("res://art/ui/settings/account.jpg")
-const WORLD_ART := preload("res://art/ui/settings/world.jpg")
-const DESK_ART := preload("res://art/ui/settings/desk.jpg")
+const GUIDE_ART := "res://art/ui/settings/guide.jpg"
+const ACCOUNT_ART := "res://art/ui/settings/account.jpg"
+const WORLD_ART := "res://art/ui/settings/world.jpg"
+const DESK_ART := "res://art/ui/settings/desk.jpg"
 ## 두 칸으로 나눈 줄 사이 · 왼쪽 장 삽화의 가장 큰 크기
 const GUTTER := 34
 const DESK := 262.0
@@ -104,29 +105,39 @@ func _ready() -> void:
 	_tabs.assign(marks.values())
 	_tabs[Page.COUPON].visible = Coupon.available()
 	close_button.pressed.connect(close_sheet)
-	_desk = Paper.plate(DESK_ART)
+	_desk = Paper.plate(load(DESK_ART) as Texture2D)
 	_edition = Kit.line(version_text(), 16, Kit.FAINT)
 	_edition.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.add_child(_desk)
 	_stage.add_child(_edition)
 	scroll.follow_focus = true
 	scroll.add_child(_content)
+	var steps: Array[Callable] = []
 	for idx: int in IDS.size():
-		_box = Kit.column(14, _content)
-		_pages.append(_box)
-		match idx:
-			Page.GAME: _build_game()
-			Page.SOUND: _bands.append(Rows.sound(self, _box, _pair))
-			Page.PROFILE: _build_profile()
-			Page.COUPON:
-				coupon = Coupon.new()
-				coupon.redeemed.connect(progress_changed.emit)
-				coupon.host = self
-				coupon.mail_requested.connect(_on_coupon_mail)
-				_box.add_child(coupon)
-				set_meta("reward_end", coupon.letterbox)
-				_bands.append(coupon.band)
-			Page.HELP: _build_help()
+		steps.append(_build_page.bind(idx))
+	steps.append(_finish)
+	Slices.build(steps)
+
+
+func _build_page(idx: int) -> void:
+	_box = Kit.column(14, _content)
+	_pages.append(_box)
+	match idx:
+		Page.GAME: _build_game()
+		Page.SOUND: _bands.append(Rows.sound(self, _box, _pair))
+		Page.PROFILE: _build_profile()
+		Page.COUPON:
+			coupon = Coupon.new()
+			coupon.redeemed.connect(progress_changed.emit)
+			coupon.host = self
+			coupon.mail_requested.connect(_on_coupon_mail)
+			_box.add_child(coupon)
+			set_meta("reward_end", coupon.letterbox)
+			_bands.append(coupon.band)
+		Page.HELP: Slices.build([_build_help, _build_words])
+
+
+func _finish() -> void:
 	for edit: LineEdit in [nickname_edit, coupon.code_edit]:
 		edit.focus_entered.connect(func() -> void: set_process(DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)))
 		edit.focus_exited.connect(_end_entry)
@@ -312,7 +323,7 @@ func _group(key: String, parent: Control = null) -> VBoxContainer:
 
 ## 가이드북을 펴는 띠: 설정을 열면 맨 먼저 보인다. 삽화까지 통째로 눌린다
 func _build_book() -> void:
-	var words := Paper.band(_box, GUIDE_ART)
+	var words := Paper.band(_box, load(GUIDE_ART) as Texture2D)
 	_bands.append(words)
 	var open := Paper.press(T.t("guidebook.read"), Paper.Tone.NAVY, 56, 210)
 	open.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -400,7 +411,7 @@ func refresh_perks() -> void:
 
 
 func _build_help() -> void:
-	var words := Paper.band(_box, WORLD_ART)
+	var words := Paper.band(_box, load(WORLD_ART) as Texture2D)
 	_bands.append(words)
 	if Backend.live != null:
 		var news := Paper.press(T.t("news.title"), Paper.Tone.NAVY)
@@ -415,6 +426,9 @@ func _build_help() -> void:
 	var home := Paper.press(T.t("community.site"))
 	home.pressed.connect(Community.visit.bind(Community.site))
 	words.add_child(home)
+
+
+func _build_words() -> void:
 	var langs := _grid(_group("settings.language"))
 	for code: String in GameDB.locales():
 		var pick := Paper.pick(T.t("lang." + code), code == Profile.language())
@@ -448,7 +462,7 @@ func _set_language(code: String) -> void:
 
 
 func _build_profile() -> void:
-	var words := Paper.band(_box, ACCOUNT_ART)
+	var words := Paper.band(_box, load(ACCOUNT_ART) as Texture2D)
 	_bands.append(words)
 	_identity = Kit.row(16, words)
 	_identity.custom_minimum_size.y = 104
@@ -525,11 +539,11 @@ func _tell_records() -> void:
 		tile.queue_free()
 	var have := func(pool: String) -> String: return "%d / %d" % [Guide.items(pool).filter(func(id: String) -> bool: return Profile.has(pool, id)).size(), Guide.items(pool).size()]
 	var found := GameDB.part_sets.filter(func(recipe: Dictionary) -> bool: return Profile.recipe_known(str(recipe.id))).size()
-	var best := int(Profile.endless_best_sec())
+	var best := Profile.endless_best_sec()
 	for line: Array in [["stars", "res://art/story/star_on.png", "%d / %d" % [Profile.total_stars(), GameDB.stage_ids().size() * 3]],
 			["heroes", "res://art/ui/icons/character.png", have.call("character")], ["weapons", "res://art/ui/icons/weapon.png", have.call("weapon")],
 			["recipes", "res://art/ui/icons/tower.png", "%d / %d" % [found, GameDB.part_sets.size()]],
-			["endless", "res://art/ui/shortcuts/endless.png", "%d:%02d" % [floori(best / 60.0), best % 60] if best > 0 else "–"]]:
+			["endless", "res://art/ui/shortcuts/endless.png", T.clock(best) if best > 0.0 else "–"]]:
 		var tile := Kit.plate(Vector2(10, 7), Color("b08a45"), 0.13)
 		_records.add_child(tile)
 		var row_of := Kit.row(9, tile)

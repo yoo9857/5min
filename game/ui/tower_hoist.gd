@@ -8,6 +8,7 @@ signal built
 
 const INK := preload("res://game/ui/draft_ink.gdshader")
 const LateArt := preload("res://game/ui/late_art.gd")
+const Pictures := preload("res://game/ui/part_pictures.gd")
 const Dust := preload("res://game/ui/tower_dust.gd")
 const FIBRE := preload("res://art/collection/album/fibre.png")
 ## 이음새가 벌어지는 높이, 부위만 골랐을 때 살짝 들리는 높이, 매달린 부품 위의 갈고리까지 (px)
@@ -69,9 +70,7 @@ var _home := {}
 var _inks := {}
 var _frames := {}
 var _frames_of := ""
-## 뒤에서 미리 읽어 붙들어 둔 부품 그림 (경로 → 그림) · 아직 읽을 경로. 책을 덮으면 놓는다
-var _kept := {}
-var _to_read: Array[String] = []
+var pictures := Pictures.new()
 var _hits: Array[Dictionary] = []
 var _lowering := -1.0
 var _last_hit := 0.0
@@ -106,8 +105,7 @@ func _ready() -> void:
 	add_child(_dust)
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree():
-			_kept.clear()
-			_to_read.clear())
+			pictures.release())
 
 
 func _calm() -> void:
@@ -247,30 +245,6 @@ func rest(parts: Dictionary, peek := "") -> void:
 	_apart_goal = _open(picked, PEEK)
 
 
-## 부품 그림을 뒤에서 한 장씩 읽어 둔다: 누르는 순간 디스크에서 읽으면 15~60ms 멈칫한다. 지금 펼친 부위부터
-func warm(slot_first: String) -> void:
-	_to_read.clear()
-	for mine: bool in [true, false]:
-		for id: String in GameDB.tower_parts:
-			var slot := str((GameDB.tower_parts[id] as Dictionary).get("slot", ""))
-			if (slot == slot_first) != mine:
-				continue
-			for path: String in [TowerArt.texture_path(id), TowerArt.front_path(id) if slot == "body" else ""]:
-				if path != "" and not _kept.has(path) and not _to_read.has(path):
-					_to_read.append(path)
-
-
-func _read_ahead() -> void:
-	if _to_read.is_empty():
-		return
-	var path := _to_read[0]
-	var tex := LateArt.take(path)
-	if tex != null:
-		_kept[path] = tex
-	if tex != null or not LateArt.waiting(path):
-		_to_read.pop_front()
-
-
 ## 책을 펼 때: 탑이 도면의 잉크 그림으로 나타나 아래층부터 채색된다 (음수 = 기다리는 시간)
 func reveal() -> void:
 	if is_busy() or not hanging.is_empty():
@@ -314,7 +288,14 @@ func show_parts(parts: Dictionary, raise := false) -> void:
 	_calm()
 	if _equipped.get("weapon", "") != parts.get("weapon", ""):
 		_dir = TowerArt.SOUTH
+	if is_processing():
+		pictures.send_for(parts, TowerArt.DIR_FRAMES[_dir][0])
 	super(parts)
+
+
+## 그림이 다 모일 때까지는 비워 두고, 모이면 한꺼번에 나타난다
+func _texture_for(layer: String) -> Texture2D:
+	return null if pictures.coming() else super(layer)
 
 
 func swap(slot: String, part_id: String) -> void:
@@ -422,7 +403,10 @@ func finish_swap() -> void:
 func _process(delta: float) -> void:
 	if _equipped.is_empty():
 		return
-	_read_ahead()
+	if pictures.arrived():
+		for layer: String in TowerArt.LAYERS:
+			(_rects[layer] as TextureRect).texture = _texture_for(layer)
+	pictures.read_ahead()
 	_turn(delta)
 	_swing_t += delta
 	_since_hit += delta

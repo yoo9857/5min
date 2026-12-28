@@ -22,6 +22,7 @@ const TABS: Array[Dictionary] = [
 	{ "id": "gacha", "label": "nav.gacha" },
 ]
 const TOP_BAR_HEIGHT := 92.0
+const Slices := preload("res://core/slices.gd")
 const NavBar := preload("res://game/app/lobby_nav.gd")
 const PAGE_SLIDE_SEC := 0.18
 const PAGE_SLIDE_PX := 80.0
@@ -119,127 +120,27 @@ func _ready() -> void:
 			pass
 
 
-func _mount_controls() -> void:
+## 상점이 다 선 다음 (lobby_windows.gd)
+func _take_gacha() -> void:
 	_gacha_page = _shop_page.gacha
 	_gacha_page.free_changed.connect(_refresh_gacha_badge)
-	_settings = SettingsSheet.new(open_mail)
-	_settings.visible = false
-	_settings.z_index = OVERLAY_Z
-	_settings.notice_requested.connect(show_notice)
-	_settings.progress_changed.connect(func() -> void:
-		_battle_page.refresh()
-		_refresh_attendance_dot()
-		_refresh_name())
-	_settings.account_requested.connect(open_account)
-	_settings.language_changed.connect(func() -> void: Router.goto(Routes.LOBBY, { "tab": _tab }))
-	add_child(_settings)
-	_ranking = RankingSheet.new()
-	_ranking.visible = false
-	_ranking.z_index = OVERLAY_Z
-	add_child(_ranking)
-	_boss = BossSheet.new()
-	_boss.hide()
-	_boss.z_index = OVERLAY_Z
-	_boss.edit_requested.connect(select_tab)
-	_boss.launch_requested.connect(_start_boss)
-	add_child(_boss)
-
-
-func _mount_rewards() -> void:
-	_attendance = AttendanceSheet.new()
-	_attendance.visible = false
-	_attendance.z_index = OVERLAY_Z
-	_attendance.notice_requested.connect(_side_notice.bind(_attendance))
-	_attendance.claimed.connect(func(_day: int) -> void:
-		_refresh_wallet()
-		_refresh_attendance_dot())
-	add_child(_attendance)
-	_attendance.visibility_changed.connect(_return_after_attendance)
-	_daily = DailySheet.new()
-	_daily.visible = false
-	_daily.z_index = OVERLAY_Z
-	_daily.notice_requested.connect(_side_notice.bind(_daily))
-	_daily.claimed.connect(func() -> void:
-		_refresh_wallet()
-		_refresh_attendance_dot())
-	_daily.go_requested.connect(_go_mission.bind(_daily.open))
-	add_child(_daily)
-	_events = EventSheet.new()
-	_events.visible = false
-	_events.z_index = OVERLAY_Z
-	_events.notice_requested.connect(_side_notice.bind(_events))
-	_events.claimed.connect(func() -> void:
-		_refresh_wallet()
-		_refresh_attendance_dot())
-	_events.go_requested.connect(_go_mission.bind(_reopen_event))
-	add_child(_events)
-	_mail = MailSheet.new()
-	_mail.visible = false
-	_mail.z_index = OVERLAY_Z
-	_mail.notice_requested.connect(_side_notice.bind(_mail))
-	_mail.wings_gained.connect(func() -> void:
-		open_wings()
-		_wings.unveil())
-	_mail.claimed.connect(func() -> void:
-		_refresh_wallet()
-		_refresh_attendance_dot())
-	add_child(_mail)
-	_invite = InviteSheet.new()
-	_invite.visible = false
-	_invite.z_index = OVERLAY_Z
-	_invite.notice_requested.connect(_side_notice.bind(_invite))
-	_invite.redeemed.connect(_refresh_attendance_dot)
-	_invite.mail_requested.connect(open_mail)
-	add_child(_invite)
-
-
-func _mount_session() -> void:
-	_account = AccountSheet.new()
-	_account.visible = false
-	_account.z_index = OVERLAY_Z
-	_account.notice_requested.connect(_side_notice.bind(_account))
-	_account.changed.connect(_on_account_changed)
-	_account.hidden.connect(_settings.refresh_session)
-	add_child(_account)
-	Backend.account_lost.connect(_on_account_lost)
-	consent = ConsentSheet.new()
-	consent.visible = false
-	consent.z_index = OVERLAY_Z
-	consent.agreed.connect(_maybe_auto_attendance)
-	consent.load_requested.connect(open_account)
-	consent.login_requested.connect(_account.link)
-	add_child(consent)
-	_busy_hint = UiTheme.label(T.t("net.connecting"), UiTheme.SMALL_SIZE, UiTheme.TEXT)
-	_busy_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT if ScreenMode.landscape(self) else Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 100)
-	_busy_hint.offset_top = float(_safe["top"]) + TOP_BAR_HEIGHT + 6
-	_busy_hint.add_theme_constant_override("outline_size", 6)
-	_busy_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	_busy_hint.visible = false
-	_busy_hint.z_index = OVERLAY_Z
-	add_child(_busy_hint)
-	Backend.busy_changed.connect(_on_backend_busy)
-	_notice = UiTheme.label("", 23, Color("fff2b0"))
-	_notice.add_theme_constant_override("outline_size", 3)
-	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notice.add_theme_stylebox_override("normal", UiTheme.box(Color("0e1935f7"), Color("edba6d"), 2, 13, 16))
-	_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice.anchor_top = NOTICE_HIGH
-	_notice.anchor_bottom = NOTICE_HIGH
-	_notice.offset_left = -298
-	_notice.offset_right = 298
-	_notice.modulate.a = 0.0
-	_notice.z_index = OVERLAY_Z + 1
-	add_child(_notice)
 
 
 func _enter_home() -> void:
+	Slices.build([_listen, _greet, func() -> void: _select_class(Profile.selected_class()), _show_home,
+			func() -> void: click_fx = ClickFx.attach(self, true)])
+
+
+func _listen() -> void:
 	Profile.currency_changed.connect(func(_k: String, _v: int) -> void: _refresh_wallet())
 	Profile.server_state_applied.connect(_on_server_state)
 	Profile.keeper.stuck.connect(func() -> void: show_notice(T.t("save.failed")))
 	_refresh_wallet()
 	_refresh_attendance_dot()
 	Backend.sync()
+
+
+func _greet() -> void:
 	_maybe_consent()
 	if bool(_params.get("boss_ready", false)):
 		_boss.open()
@@ -250,11 +151,12 @@ func _enter_home() -> void:
 		Profile.recovered_notice = ""
 	if notice != "":
 		show_notice(notice)
-	_select_class(Profile.selected_class())
+
+
+func _show_home() -> void:
 	_battle_page.celebrate(str(_params.get("cleared", "")))
 	select_tab(str(_params.get("tab", HOME_TAB)), false)
 	_refresh_gacha_badge()
-	click_fx = ClickFx.attach(self, true)
 
 
 func _process(delta: float) -> void:
@@ -644,9 +546,7 @@ func _select_class(id: String) -> void:
 	if id != str(Profile.data.get("selected_class", "")):
 		Profile.select_class(id)
 	_character_page.mark_selected(id)
-	_battle_page.show_hero(id)
-	_weapon_page.refresh()
-	_avatar.texture = Portrait.avatar(id)
+	Slices.build([_battle_page.show_hero.bind(id), _weapon_page.refresh, func() -> void: _avatar.texture = Portrait.avatar(id)])
 
 
 func _on_weapon_equipped(_class_id: String, _weapon_id: String) -> void:

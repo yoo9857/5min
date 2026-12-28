@@ -4,6 +4,7 @@ extends RefCounted
 
 enum Kind { RUTS, TRENCH, BOARDS, BURN }
 
+const Slices := preload("res://core/slices.gd")
 const PAINT := preload("res://game/battle/war_line.gdshader")
 const PICTURE := "res://art/terrain/battlefield/%s.png"
 ## 빈 이름 = 그림 없이 셰이더가 그린다 (바퀴 자국 · 불씨가 남은 금)
@@ -36,20 +37,26 @@ func count(kind: Kind) -> int:
 
 
 func build(root: Node3D, layout: MapLayout) -> void:
+	var steps: Array[Callable] = []
 	for kind: int in _runs:
-		var mat := ShaderMaterial.new()
-		mat.shader = PAINT
-		mat.render_priority = -12
-		if NAMES[kind] != "":
-			mat.set_shader_parameter("paint", load(PICTURE % NAMES[kind]))
-		mat.set_shader_parameter("kind", kind)
-		mat.set_shader_parameter("noise_lattice", NoiseLattice.texture())
-		var node := MeshInstance3D.new()
-		node.name = "WarLine_%d" % kind
-		node.mesh = _mesh(kind, layout)
-		node.material_override = mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(node)
+		steps.append(_lay.bind(kind, root, layout))
+	Slices.build(steps)
+
+
+func _lay(kind: int, root: Node3D, layout: MapLayout) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = PAINT
+	mat.render_priority = -12
+	if NAMES[kind] != "":
+		mat.set_shader_parameter("paint", load(PICTURE % NAMES[kind]))
+	mat.set_shader_parameter("kind", kind)
+	mat.set_shader_parameter("noise_lattice", NoiseLattice.texture())
+	var node := MeshInstance3D.new()
+	node.name = "WarLine_%d" % kind
+	node.mesh = _mesh(kind, layout)
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(node)
 
 
 ## 고른 간격으로 다시 찍은 점

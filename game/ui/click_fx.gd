@@ -9,6 +9,9 @@ extends Control
 const FRAME_DIR := "res://art/ui/icons/tap_spin/"
 const META := "spin.json"
 const RING := Color(1.0, 0.86, 0.4)
+const Slices := preload("res://core/slices.gd")
+## 로딩 화면이 도는 동안 한 번에 잇는 칸 수 (로비는 2천 칸이라 한 번에 하면 멈칫한다)
+const BATCH := 250
 const KEEP_SCALE := "click_fx_keep_scale"
 const SOUND := "click_fx_sound"
 
@@ -42,8 +45,13 @@ func _ready() -> void:
 	z_index = int(GameDB.bal("click_fx.z", 200))
 	_cfg = GameDB.bal("click_fx", {})
 	_load_frames()
-	_hook_all(host)
 	get_tree().node_added.connect(_on_node_added)
+	var pieces: Array[Node] = [host]
+	pieces.append_array(host.find_children("*", "Control", true, false) if host != null else [])
+	var steps: Array[Callable] = []
+	for from: int in range(0, pieces.size(), BATCH):
+		steps.append(_hook_some.bind(pieces.slice(from, from + BATCH)))
+	Slices.build(steps)
 
 
 func _exit_tree() -> void:
@@ -76,12 +84,10 @@ func _load_frames() -> void:
 			_frames.append(load(path) as Texture2D)
 
 
-func _hook_all(node: Node) -> void:
-	if node == null:
-		return
-	_hook(node)
-	for child: Node in node.get_children():
-		_hook_all(child)
+func _hook_some(pieces: Array) -> void:
+	for piece: Variant in pieces:
+		if is_instance_valid(piece):
+			_hook(piece)
 
 
 func _on_node_added(node: Node) -> void:

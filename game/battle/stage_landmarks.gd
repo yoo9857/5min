@@ -191,20 +191,6 @@ func _crystal(foot: Vector3, peak: Vector3, r: float, tint: Color) -> void:
 	_rod(mid, peak, r, 0.0, tint.lightened(0.28), 6, 0.64)
 
 
-func _guardian() -> void:
-	_tier(-0.18, 0.56, 1.24, 1.06, ROCK)
-	_tier(0.37, 0.24, 1.06, 0.96, STONE)
-	_tier(0.6, 0.17, 0.88, 0.91, GOLD)
-	_tier(0.76, 0.29, 0.9, 0.68, IRON)
-	_tier(1.045, 0.06, 0.68, 0.64, JADE, 0.8)
-	for i: int in 4:
-		var arm := Vector3.RIGHT.rotated(Vector3.UP, i * PI * 0.5 + 0.46)
-		_rod(arm * 0.9 + Vector3.UP * 0.36, arm * 0.99 + Vector3.UP * 1.46, 0.29, 0.17, STONE, 5)
-		_rod(arm * 0.99 + Vector3.UP * 1.45, arm * 0.83 + Vector3.UP * 1.85, 0.18, 0.0, GOLD, 5)
-	_rod(Vector3.UP * 1.77, Vector3.UP * 1.14, 0.58, 0.0, Color("159fbd"), 6, 0.5)
-	_crystal(Vector3.UP * 1.52, Vector3.UP * 3.4, 0.63, JADE)
-
-
 func _marsh() -> void:
 	_mushroom(Vector3(0.0, 0.0, -0.2), 1.0, Color("df3c5a"))
 	_mushroom(Vector3(-0.77, 0, 0.6), 0.51, Color("f68338"))

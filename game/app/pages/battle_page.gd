@@ -36,6 +36,7 @@ const ARROW_SIZE := Vector2(84, 84)
 ## 지도 테두리 그림: 화면에서의 테두리 두께(px) · 지도가 테두리 안쪽으로 들어가는 비율(테두리 두께 배수)
 const FRAME_SHOWN := 22.0
 const FRAME_INSET := 0.6
+const Slices := preload("res://core/slices.gd")
 const Brief := preload("res://game/app/pages/stage_brief.gd")
 const WidePage := preload("res://game/app/wide_page.gd")
 const Layout := preload("res://game/app/pages/battle_layout.gd")
@@ -102,7 +103,6 @@ var _stage_note: Label
 var _stage_stars: StarRow
 var _threat: TextureRect
 var _threat_name: Label
-var _hero_button: Button
 var _story_button: Button
 var _section := Brief.Page.STAGE
 ## 읽던 탭: 다른 스테이지를 눌러도 그대로 이어 읽는다
@@ -136,6 +136,11 @@ func _ready() -> void:
 	map_row.add_child(map)
 	map_row.add_child(_side_column(SIDE_RIGHT))
 	col.add_child(map_row)
+	Slices.build([_add_foot, _dress, refresh, func() -> void: WidePage.follow(self, _fit_screen)])
+
+
+func _add_foot() -> void:
+	var col := column
 	col.add_child(_stage_card())
 	start_button = UiTheme.button("", START_HEIGHT)
 	start_button.add_theme_font_size_override("font_size", UiTheme.HEADING_SIZE + 6)
@@ -149,6 +154,9 @@ func _ready() -> void:
 	modes.add_theme_constant_override("separation", 10)
 	modes.hide()
 	add_child(modes)
+
+
+func _dress() -> void:
 	draw.connect(func() -> void:
 		if wide:
 			Layout.backdrop(self))
@@ -158,8 +166,6 @@ func _ready() -> void:
 	column.sort_children.connect(column.queue_redraw)
 	wings.draw.connect(func() -> void: Layout.rail(self))
 	resized.connect(_fit_page)
-	refresh()
-	WidePage.follow(self, _fit_screen)
 
 
 func _fit_screen() -> void:
@@ -604,7 +610,6 @@ func _stage_card() -> Control:
 	_threat = _card.foe
 	_threat_name = _card.foe_name
 	_story_button = _card.tabs[Brief.Page.PLOT]
-	_hero_button = _card.tabs[Brief.Page.HERO]
 	_card.selected.connect(_change_section)
 	_card.resized.connect(_fit_card_text)
 	return _card
