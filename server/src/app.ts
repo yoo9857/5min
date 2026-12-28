@@ -13,12 +13,14 @@ import { ApiError } from "./errors.ts";
 import { appOf, registerGate } from "./gate.ts";
 import { registerLive, type DiscordNews } from "./live.ts";
 import { bal, itemExists, nextStage, openEvents, rewardOf, shopItems, shopPerks, shopTickets, stageCode, stageIds, starterOwned, type GameData, type Row } from "./gamedata.ts";
+import { oweSettle, settleOwed } from "./google_play.ts";
 import { makeIdentityVerifier, type IdentityVerifier } from "./identity.ts";
 import { payInvite } from "./invites.ts";
 import { claimAllMail, claimMail, deliverBroadcasts, listMail, sendMail, type MailText } from "./mail.ts";
 import { raidOperation, startRaid, reportRaid } from "./raid.ts";
 import { nicknameBanned, recordEndless, registerRanking, submitScore } from "./ranking.ts";
 import { registerRankingRewards } from "./ranking_rewards.ts";
+import { grantPerks, refund } from "./refunds.ts";
 import * as aura from "./rules/aura.ts";
 import * as enhance from "./rules/enhance.ts";
 import * as gacha from "./rules/gacha.ts";
@@ -37,7 +39,7 @@ import {
 	wallet,
 } from "./state.ts";
 import { readSigned } from "./apple_receipt.ts";
-import type { AppleReceipt, StoreReceipt, StoreVerifier } from "./stores.ts";
+import { productPrefix, type StoreDeal, type StoreReceipt, type StoreVerifier } from "./stores.ts";
 import { body, DEVICE_PATTERN, makeLimiter, num, randomCode, sha256, text } from "./util.ts";
 
 export interface AppOptions {
@@ -385,25 +387,30 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	);
 
 	// 상점: 원(krw) 상품은 스토어 확인 뒤, 보석(gems) 상품은 보석을 빼고 지급
-	app.post("/v1/shop/buy", (req, reply) =>
-		mutate(req, reply, "shop.buy", async (q, who, b) => {
+	app.post("/v1/shop/buy", async (req, reply) => {
+		const receipt = typeof body(req).receipt === "string" ? (body(req).receipt as string) : "";
+		const google = body(req).store === "google" ? await seen(req, () => stores.verify("google", text(body(req), "item_id"), receipt, "")) : null;
+		await mutate(req, reply, "shop.buy", async (q, who, b) => {
 			const itemId = text(b, "item_id");
 			const row = data.shop[itemId];
 			if (row === undefined) throw new ApiError(404, "not_found");
+			// 바로 이 구매로 이미 받았다 (답이 오기 전에 앱이 꺼졌다): 「품절」 이라고 하면 폰이 닫지 않아 구글이 돈을 돌려주고 물건을 거두게 된다
+			if (google !== null && (await q.query("SELECT 1 FROM purchases WHERE player_id = $1 AND store = $2 AND store_tx = $3 AND refunded_at IS NULL", [who.playerId, google.store, google.storeTx])).rows.length > 0) throw new ApiError(409, "receipt_used");
 			const bought = await q.query("SELECT 1 FROM purchases WHERE player_id = $1 AND item_id = $2 AND refunded_at IS NULL LIMIT 1", [who.playerId, itemId]);
 			if (row.once === true && bought.rows.length > 0) throw new ApiError(409, "sold_out");
 			const pay = String(row.pay ?? "krw");
 			const price = Number(row.price ?? 0);
 			// 스토어에서 이미 돈을 낸 영수증은 표가 달라도 막지 않는다
-			if (pay === "gems" || typeof b.receipt !== "string" || b.receipt === "") await live.checkDeals(req, q);
-			let paid: StoreReceipt | AppleReceipt = { itemId, store: "gems", storeTx: `gems:${text(b, "request_id")}`, paidMilli: null, currency: null };
+			if (pay === "gems" || receipt === "") await live.checkDeals(req, q);
+			let paid: StoreReceipt | StoreDeal = { itemId, store: "gems", storeTx: `gems:${text(b, "request_id")}`, paidMilli: null, currency: null };
 			if (pay === "gems") {
 				await addCurrency(q, who.playerId, 0, -price, "shop", itemId);
 			} else {
-				paid = await stores.verify(text(b, "store"), itemId, typeof b.receipt === "string" ? b.receipt : "", text(b, "request_id"));
+				paid = google ?? (await stores.verify(text(b, "store"), itemId, receipt, text(b, "request_id")));
 			}
 			await checkSandbox(q, who.playerId, paid.store);
 			if (!(await claim(q, who.playerId, itemId, pay, price, paid)) && !(await claimAgain(q, who.playerId, itemId, pay, price, paid))) throw new ApiError(409, "receipt_used");
+			if (google !== null) await oweSettle(q, itemId, google.storeTx, now());
 			await grantPerks(q, who.playerId, row);
 			await addCurrency(q, who.playerId, Number(row.coins ?? 0), Number(row.gems ?? 0) + Number(row.bonus ?? 0), "shop", itemId);
 			for (const [pool, item] of shopItems(row)) if (itemExists(data, pool, item)) await gain(q, who.playerId, pool, item);
@@ -412,8 +419,16 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				await saveGachaRow(q, who.playerId, pool, { ...g, tickets: g.tickets + n });
 			}
 			return { item_id: itemId };
-		}),
-	);
+		});
+		if (google !== null) await settleOwed(db, stores.play, data, productPrefix(data, "google"), now(), google.storeTx).catch((err: unknown) => req.log.error(err));
+		return reply;
+	});
+
+	/** 스토어에 물어봐야 아는 영수증은 사람의 줄을 잠그기 전에 읽는다: 답을 기다리는 동안 그 사람의 다른 요청이 멈추지 않게. 로그인한 사람의 것만 묻는다 */
+	async function seen<T>(req: FastifyRequest, look: () => Promise<T>): Promise<T> {
+		await auth(req);
+		return look();
+	}
 
 	/** 이 거래를 이 사람의 것으로 적는다. 이미 누군가 받은 거래면 false — 지운 계정이 받은 것도 센다 (안 세면 계정을 지우고 같은 영수증으로 보석을 또 받는다) */
 	async function claim(q: Queryable, playerId: string, itemId: string, pay: string, price: number, paid: Pick<StoreReceipt, "store" | "storeTx" | "paidMilli" | "currency">): Promise<boolean> {
@@ -427,7 +442,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 	}
 
 	/** 환불한 뒤 다시 샀는데 Apple 이 처음 거래 번호를 그대로 주는 경우: 환불보다 나중에 산 새 거래면 받아 준다 (안 그러면 돈만 내고 못 받는다). 같은 새 거래도 한 번만 */
-	async function claimAgain(q: Queryable, playerId: string, itemId: string, pay: string, price: number, paid: StoreReceipt | AppleReceipt): Promise<boolean> {
+	async function claimAgain(q: Queryable, playerId: string, itemId: string, pay: string, price: number, paid: StoreReceipt | StoreDeal): Promise<boolean> {
 		if (!("tx" in paid) || paid.tx === paid.storeTx) return false;
 		const ended = await q.query("SELECT 1 FROM purchases WHERE store = $1 AND store_tx = $2 AND refunded_at < $3", [paid.store, paid.storeTx, new Date(paid.purchasedAt)]);
 		return ended.rows.length > 0 && claim(q, playerId, itemId, pay, price, { ...paid, storeTx: `${paid.storeTx}:${paid.tx}` });
@@ -435,24 +450,23 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
 	/** 심사관 · 시험하는 사람의 샌드박스 결제는 돈이 들지 않는다 → 한 계정이 받을 수 있는 횟수를 정해 둔다. 넘으면 이미 끝난 거래로 답해 장터가 닫게 한다 */
 	async function checkSandbox(q: Queryable, playerId: string, store: string): Promise<void> {
-		if (store !== "apple_sandbox") return;
+		if (!store.endsWith("_sandbox")) return;
 		const { rows } = await q.query<{ n: string }>("SELECT count(*) AS n FROM purchases WHERE player_id = $1 AND store = $2", [playerId, store]);
-		if (Number(rows[0].n) >= Number(bal(data, "shop.apple.sandbox_max", 30))) throw new ApiError(409, "sold_out");
-	}
-
-	async function grantPerks(q: Queryable, playerId: string, row: Row): Promise<void> {
-		for (const perk of shopPerks(row)) await q.query("INSERT INTO perks (player_id, perk) VALUES ($1, $2) ON CONFLICT DO NOTHING", [playerId, perk]);
+		if (Number(rows[0].n) >= Number(bal(data, "shop.sandbox_max", 30))) throw new ApiError(409, "sold_out");
 	}
 
 	// 산 것 복원 (App Store 심사 지침 3.1.1): 스토어 계정이 산 「한 번만 사는 것」을 지금 계정에서 다시 쓰게 한다. 평생 혜택과 물건만 — 재화와 뽑기권은 처음 산 계정이 이미 받았다.
 	// 돈은 냈는데 지급되기 전에 끊긴 것이 섞여 있을 수 있다: 그것은 아직 아무도 받지 않았으므로 여기서 다루지 않고 /shop/buy 로 보내게 돌려준다 (unclaimed)
-	app.post("/v1/shop/restore", (req, reply) =>
-		mutate(req, reply, "shop.restore", async (q, who, b) => {
-			if (!Array.isArray(b.receipts) || b.receipts.length > 30 || b.receipts.some((one) => typeof one !== "string")) throw new ApiError(400, "bad_request", "receipts");
+	app.post("/v1/shop/restore", async (req, reply) => {
+		const { receipts, store = "apple" } = body(req);
+		if (!Array.isArray(receipts) || receipts.length > 30 || receipts.some((one) => typeof one !== "string")) throw new ApiError(400, "bad_request", "receipts");
+		// Google 은 산 것을 하나씩 물어본다: 못 쓰는 것 하나 때문에 나머지까지 못 돌려받지 않게 그것만 건너뛴다 (구글이 답하지 않은 것은 실패로)
+		const skip = (err: unknown): null => { if (store === "google" && err instanceof ApiError && [400, 409].includes(err.status)) return null; throw err; };
+		const deals = (await seen(req, () => Promise.all((receipts as string[]).map((one) => stores.read(String(store), one).catch(skip))))).filter((one) => one !== null);
+		return mutate(req, reply, "shop.restore", async (q, who) => {
 			const restored: string[] = [];
 			const unclaimed: string[] = [];
-			for (const jws of b.receipts as string[]) {
-				const paid = stores.apple(jws);
+			for (const paid of deals) {
 				const row = data.shop[paid.itemId] as Row;
 				if (paid.revoked || row.once !== true || restored.includes(paid.itemId)) continue;
 				if ((await q.query("SELECT 1 FROM purchases WHERE player_id = $1 AND item_id = $2 AND refunded_at IS NULL LIMIT 1", [who.playerId, paid.itemId])).rows.length > 0) {
@@ -467,7 +481,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				// 환불하기 전에 서명한 글이면 환불한 것을 되살리는 셈이다. 한 사람이 산 것을 아무 계정에나 나눠 주지도 못하게 계정 수를 정해 둔다
 				const uses = (await q.query<{ refunded_at: Date | null }>("SELECT refunded_at FROM purchases WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%')", [paid.store, paid.storeTx])).rows;
 				if (uses.some((one) => one.refunded_at !== null && paid.signedAt <= new Date(one.refunded_at).getTime())) continue;
-				if (uses.filter((one) => one.refunded_at === null).length >= Number(bal(data, "shop.apple.restore_accounts", 5))) continue;
+				if (uses.filter((one) => one.refunded_at === null).length >= Number(bal(data, "shop.restore_accounts", 5))) continue;
 				const restoredTx = `${paid.storeTx}:${who.playerId}`;
 				if (!(await claim(q, who.playerId, paid.itemId, "restore", 0, { ...paid, storeTx: restoredTx }))) continue;
 				await grantPerks(q, who.playerId, row);
@@ -481,44 +495,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 				restored.push(paid.itemId);
 			}
 			return { restored, unclaimed };
-		}),
-	);
-
-	/** 환불한 상품에서 준 것을 거둔다 (환불 정책 제6조): 남아 있는 만큼만 — 지갑은 0 아래로 내려가지 않고, 강화에 써 버린 중복은 두고 간다. 돌려주는 값 = 실제로 거둔 것.
-	 *  복원으로 받은 줄(pay = restore)은 재화를 받은 적이 없으므로 물건만, 그것도 그때 새로 준 것(granted)만 */
-	async function takeBack(q: Queryable, playerId: string, itemId: string, pay: string, granted: [string, string][] | null): Promise<Row> {
-		const row = (data.shop[itemId] ?? {}) as Row;
-		const out = { coins: 0, gems: 0, tickets: {} as Record<string, number>, items: [] as [string, string][] };
-		if (pay !== "restore") {
-			const have = await wallet(q, playerId);
-			out.coins = Math.min(Number(have.coins), Number(row.coins ?? 0));
-			out.gems = Math.min(Number(have.gems), Number(row.gems ?? 0) + Number(row.bonus ?? 0));
-			await addCurrency(q, playerId, -out.coins, -out.gems, "refund", itemId);
-			for (const [pool, n] of Object.entries(shopTickets(row))) {
-				const g = await gachaRow(q, playerId, pool);
-				out.tickets[pool] = Math.min(g.tickets, n);
-				await saveGachaRow(q, playerId, pool, { ...g, tickets: g.tickets - out.tickets[pool] });
-			}
-		}
-		for (const [pool, item] of granted ?? shopItems(row)) {
-			const taken = await q.query(
-				"UPDATE inventory SET count = count - 1 WHERE player_id = $1 AND pool = $2 AND item = $3 AND count > 0 AND (count = 1 OR count - 1 > spent_dupes) RETURNING item",
-				[playerId, pool, item],
-			);
-			if (taken.rows.length > 0) out.items.push([pool, item]);
-		}
-		return out;
-	}
-
-	/** 환불이 되돌려졌다: 거둔 만큼 다시 준다 */
-	async function giveBack(q: Queryable, playerId: string, itemId: string, taken: Row): Promise<void> {
-		await addCurrency(q, playerId, Number(taken.coins ?? 0), Number(taken.gems ?? 0), "refund_reversed", itemId);
-		for (const [pool, n] of Object.entries((taken.tickets ?? {}) as Record<string, number>)) {
-			const g = await gachaRow(q, playerId, pool);
-			await saveGachaRow(q, playerId, pool, { ...g, tickets: g.tickets + Number(n) });
-		}
-		for (const [pool, item] of (taken.items ?? []) as [string, string][]) await gain(q, playerId, pool, item);
-	}
+		});
+	});
 
 	// App Store 서버 알림 (Version 2): 환불하면 그 상품으로 준 것을 거두고, 환불이 되돌려지면 다시 준다. 서명한 것이 Apple 이므로 로그인은 없다. 같은 알림이 또 와도 한 번만
 	app.post("/v1/shop/apple/notify", async (req) => {
@@ -527,31 +505,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 		const inside = (note.data ?? {}) as Row;
 		if (!["REFUND", "REVOKE", "REFUND_REVERSED"].includes(kind) || typeof inside.signedTransactionInfo !== "string") return { ok: true };
 		const paid = stores.apple(inside.signedTransactionInfo);
-		await db.tx(async (q) => {
-			const back = kind === "REFUND_REVERSED";
-			await q.query(
-				"SELECT id FROM players WHERE id IN (SELECT player_id FROM purchases WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%')) ORDER BY id FOR UPDATE",
-				[paid.store, paid.storeTx],
-			);
-			const hit = await q.query<{ id: number; player_id: string; pay: string; reclaimed: Row | null; granted: [string, string][] | null }>(
-				`UPDATE purchases SET refunded_at = ${back ? "NULL" : "$3"} WHERE store = $1 AND (store_tx = $2 OR store_tx LIKE $2 || ':%') AND refunded_at IS ${back ? "NOT NULL" : "NULL"} RETURNING id, player_id, pay, reclaimed, granted`,
-				back ? [paid.store, paid.storeTx] : [paid.store, paid.storeTx, now()],
-			);
-			for (const { id, player_id, pay, reclaimed, granted } of hit.rows) {
-				if (!back) await q.query("UPDATE purchases SET reclaimed = $2 WHERE id = $1", [id, JSON.stringify(await takeBack(q, player_id, paid.itemId, pay, granted))]);
-				if (back) {
-					await giveBack(q, player_id, paid.itemId, reclaimed ?? {});
-					await q.query("UPDATE purchases SET reclaimed = NULL WHERE id = $1", [id]);
-					await grantPerks(q, player_id, data.shop[paid.itemId] as Row);
-					continue;
-				}
-				const kept = new Set<string>();
-				for (const other of (await q.query<{ item_id: string }>("SELECT item_id FROM purchases WHERE player_id = $1 AND refunded_at IS NULL", [player_id])).rows) {
-					for (const perk of shopPerks(data.shop[other.item_id] ?? {})) kept.add(perk);
-				}
-				for (const perk of shopPerks(data.shop[paid.itemId] as Row)) if (!kept.has(perk)) await q.query("DELETE FROM perks WHERE player_id = $1 AND perk = $2", [player_id, perk]);
-			}
-		});
+		await refund(db, data, { stores: [paid.store], storeTx: paid.storeTx }, kind === "REFUND_REVERSED", now());
 		return { ok: true };
 	});
 

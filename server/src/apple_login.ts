@@ -3,14 +3,14 @@
 //   열쇠(.p8)는 Apple 개발자 사이트에서 만들어 서버 .env 에만 둔다 (docs/SERVER.md 「Apple 로그인 끊기」). 없으면 ready = false: 로그인은 되고 끊기만 하지 않는다.
 import { createPrivateKey, sign } from "node:crypto";
 import type { Db, Queryable } from "./db.ts";
+import { ask, type Answer } from "./outside.ts";
 
 const HOST = "https://appleid.apple.com";
 const SECRET_SEC = 300;
-const TIMEOUT_MS = 5000;
 /** 이만큼 해도 안 되면 그만둔다 (한 시간마다 한 번 → 한 달). Apple 이 이미 끊은 값이면 바로 200 을 준다 */
 const MAX_TRIES = 720;
 
-export type FormPost = (url: string, form: Record<string, string>) => Promise<{ status: number; body: Record<string, unknown> }>;
+export type FormPost = (url: string, form: Record<string, string>) => Promise<Answer>;
 
 export interface AppleLogin {
 	ready: boolean;
@@ -19,17 +19,7 @@ export interface AppleLogin {
 	revoke(token: string): Promise<boolean>;
 }
 
-const post: FormPost = async (url, form) => {
-	const res = await fetch(url, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(form).toString(), signal: AbortSignal.timeout(TIMEOUT_MS) });
-	const raw = await res.text();
-	let parsed: unknown = {};
-	try {
-		parsed = raw === "" ? {} : JSON.parse(raw);
-	} catch {
-		parsed = {};
-	}
-	return { status: res.status, body: parsed !== null && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {} };
-};
+const post: FormPost = (url, form) => ask(url, { method: "POST", form });
 
 /** key = .p8 의 글 그대로 또는 그 base64 (한 줄짜리 .env 에 넣기 좋게) */
 export function makeAppleLogin(opts: { teamId: string; keyId: string; key: string; clientId: string; now: () => Date; send?: FormPost }): AppleLogin {

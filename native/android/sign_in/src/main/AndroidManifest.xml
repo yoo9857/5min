@@ -7,5 +7,8 @@
         <meta-data
             android:name="org.godotengine.plugin.v2.FiveReview"
             android:value="kr.signpost.fivemin.review.FiveReview" />
+        <meta-data
+            android:name="org.godotengine.plugin.v2.FiveStore"
+            android:value="kr.signpost.fivemin.store.FiveStore" />
     </application>
 </manifest>

@@ -6,6 +6,8 @@ const StoreDoor := preload("res://game/net/store_door.gd")
 const AgeBand := preload("res://game/net/age_band.gd")
 ## 서버가 이미 끝낸 거래라는 답: 더 줄 것이 없으니 장터에서도 닫는다
 const CLOSED: Array[String] = ["", "receipt_used", "sold_out", "refunded"]
+## 그 가운데 아무것도 주지 않은 것. Google Play 는 닫지 않고 두면 사흘 뒤 돈을 돌려주므로 닫지 않는다 (App Store 는 닫지 않으면 켤 때마다 되풀이될 뿐이다)
+const UNGIVEN: Array[String] = ["sold_out", "refunded"]
 const AGAIN_SEC := 30.0
 
 var door := StoreDoor.new()
@@ -70,7 +72,7 @@ func _process(delta: float) -> void:
 	if _served != _http._player_id:
 		_served = _http._player_id
 		_ask_prices()
-		door.ask({ "op": "watch" })
+		door.ask({ "op": "watch", "kept": GameDB.shop.keys().filter(_once).map(StoreDoor.product_of) })
 		door.ask({ "op": "age" })
 	take(door.hear())
 	if StoreDoor.prices.is_empty():
@@ -126,12 +128,13 @@ func _deliver(deal: Dictionary, done: Callable) -> void:
 	if _sending.has(tx):
 		return
 	_sending[tx] = true
-	_http._mutate("/v1/shop/buy", { "item_id": StoreDoor.item_of(str(deal["product"])), "store": "apple", "receipt": str(deal["jws"]) }, func(r: Dictionary) -> void:
+	_http._mutate("/v1/shop/buy", { "item_id": StoreDoor.item_of(str(deal["product"])), "store": StoreDoor.store(), "receipt": str(deal["jws"]) }, func(r: Dictionary) -> void:
 		_sending.erase(tx)
 		var error := str(r.get("error", ""))
 		if error in CLOSED:
 			_left.erase(tx)
-			door.ask({ "op": "finish", "tx": tx })
+			if StoreDoor.store() == StoreDoor.APPLE or not error in UNGIVEN:
+				door.ask({ "op": "finish", "tx": tx, "keep": _once(StoreDoor.item_of(str(deal["product"]))) })
 		elif ServerReply.unsure(error):
 			_left[tx] = deal
 			_wait = AGAIN_SEC
@@ -146,14 +149,19 @@ func _deliver(deal: Dictionary, done: Callable) -> void:
 			answer.call({ "error": error }), true)
 
 
+## 한 번만 사는 상품인가 (Google Play 에서는 닫아도 「써 버림」 이 아니라 산 사람의 것으로 남긴다)
+static func _once(item_id: String) -> bool:
+	return bool((GameDB.shop.get(item_id, {}) as Dictionary).get("once", false))
+
+
 ## 방금 결제 창을 마쳤는데 서버는 이미 끝난 거래라고 한다. 여러 번 사는 것 = 밀린 거래로 먼저 도착해 지급됐다.
-## 한 번만 사는 것 = 이 Apple 계정이 예전에 (지운 계정 · 다른 계정에서) 산 것이라 장터가 돈을 받지 않고 그때의 거래를 준다 → 복원해 준다
+## 한 번만 사는 것 = 이 스토어 계정이 예전에 (지운 계정 · 다른 계정에서) 산 것이라 장터가 돈을 받지 않고 그때의 거래를 준다 → 복원해 준다
 func _already(deal: Dictionary, answer: Callable) -> void:
 	var item := StoreDoor.item_of(str(deal["product"]))
-	if not bool((GameDB.shop.get(item, {}) as Dictionary).get("once", false)):
+	if not _once(item):
 		answer.call({ "error": "" })
 		return
-	_http._mutate("/v1/shop/restore", { "receipts": [str(deal["jws"])] }, func(r: Dictionary) -> void:
+	_http._mutate("/v1/shop/restore", { "store": StoreDoor.store(), "receipts": [str(deal["jws"])] }, func(r: Dictionary) -> void:
 		var error := str(r.get("error", ""))
 		answer.call({ "error": error if error != "" or item in r.get("restored", []) else "receipt_used" }), true)
 
@@ -163,9 +171,9 @@ func _restored(answer: Dictionary) -> void:
 	_restorer = Callable()
 	var deals: Array = answer.get("list", [])
 	if str(answer.get("error", "")) != "" or deals.is_empty():
-		done.call({ "error": "pay_cancelled" if str(answer.get("error", "")) != "" else "", "count": 0 })
+		done.call({ "error": "pay_" + str(answer["error"]) if str(answer.get("error", "")) != "" else "", "count": 0 })
 		return
-	_http._mutate("/v1/shop/restore", { "receipts": deals.map(func(d: Dictionary) -> String: return str(d["jws"])) }, func(r: Dictionary) -> void:
+	_http._mutate("/v1/shop/restore", { "store": StoreDoor.store(), "receipts": deals.map(func(d: Dictionary) -> String: return str(d["jws"])) }, func(r: Dictionary) -> void:
 		var missed: Array = r.get("unclaimed", [])
 		for deal: Dictionary in deals:
 			if StoreDoor.item_of(str(deal["product"])) in missed:

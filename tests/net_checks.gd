@@ -2,6 +2,7 @@
 ## 서버 쪽 규칙은 server/test/fair_play.test.ts
 extends RefCounted
 
+const StoreDoor := preload("res://game/net/store_door.gd")
 const SESSION := "user://test_net_session.json"
 
 
@@ -35,6 +36,7 @@ func run(check: Callable) -> void:
 	_report(check)
 	_draft(check)
 	_store(check)
+	_play_store(check)
 	_first_buy(check)
 	_start(check)
 	_owner(check)
@@ -157,7 +159,6 @@ func _report(check: Callable) -> void:
 
 ## 장터 결제: 서버가 준 것을 확인하기 전에는 거래를 닫지 않는다 (닫으면 돈만 나간다). 서버 쪽은 server/test/apple_receipt.test.ts
 func _store(check: Callable) -> void:
-	const StoreDoor := preload("res://game/net/store_door.gd")
 	var rules: Dictionary = GameDB.balance["backend"]
 	var was: String = rules["store"]
 	rules["store"] = "store"
@@ -181,7 +182,7 @@ func _store(check: Callable) -> void:
 	clerk.take({ "op": "paid" }.merged(deal))
 	check.call(str(http.sent[0][1]["request_id"]) == str(body["request_id"]), "결제: 다시 보낼 때도 같은 request_id")
 	http.answer({})
-	check.call(clerk._left.is_empty() and clerk.door._asks[-1] == { "op": "finish", "tx": "77" }, "결제: 서버가 주면 그때 닫는다")
+	check.call(clerk._left.is_empty() and clerk.door._asks[-1] == { "op": "finish", "tx": "77", "keep": false }, "결제: 서버가 주면 그때 닫는다")
 	clerk.take({ "op": "paid" }.merged(deal))
 	http.answer({ "error": "receipt_used" })
 	check.call(clerk.door._asks[-1]["op"] == "finish" and clerk._left.is_empty(), "결제: 이미 준 거래가 또 오면 닫기만 한다")
@@ -228,6 +229,68 @@ func _store(check: Callable) -> void:
 	rules["store"] = was
 	http.free()
 	check.call(not StoreDoor.on(), "결제: 출시 설정이 아니면 장터 문은 닫혀 있다")
+
+
+## Google Play (native/android/sign_in 의 FiveStore 를 흉내 낸다): 같은 계산원이 신호로 주고받는다. 서버 쪽은 server/test/google_play.test.ts
+class FakePlay extends Object:
+	signal said(line: String)
+	var asks: Array[Dictionary] = []
+
+	func ask(line: String) -> void:
+		asks.append(JSON.parse_string(line))
+
+	func tell(answer: Dictionary) -> void:
+		said.emit(JSON.stringify(answer))
+
+
+func _play_store(check: Callable) -> void:
+	var play := FakePlay.new()
+	Engine.register_singleton(StoreDoor.NATIVE, play)
+	var rules: Dictionary = GameDB.balance["backend"]
+	var was: String = rules["store"]
+	rules["store"] = "store"
+	var http := _http()
+	var clerk: Node = http._clerk
+	var said: Array[String] = []
+	var keep := func(r: Dictionary) -> void: said.append("%s/%s" % [r["error"], r.get("count", "")])
+	clerk._process(0.1)
+	var ops := play.asks.map(func(a: Dictionary) -> String: return a["op"])
+	check.call(ops == ["products", "watch", "age"], "Play: 들어오면 값 · 못 닫은 구매 · 나이대를 묻는다 %s" % [ops])
+	var kept: Array = play.asks[1]["kept"]
+	check.call(StoreDoor.product_of("vip") in kept and not StoreDoor.product_of("gems_300") in kept, "Play: 한 번만 사는 상품이 무엇인지 알려 준다 (그것은 써 버리지 않는다)")
+	var hand := func(op: String, item: String, tx: String) -> void:
+		play.tell({ "op": op, "error": "", "product": StoreDoor.product_of(item), "tx": tx, "jws": tx })
+		clerk._process(0.1)
+	http.buy("gems_300", keep)
+	check.call(play.asks[-1]["op"] == "buy" and play.asks[-1]["product"] == "kr.signpost.fivemin.gems_300", "Play: 결제 창을 띄운다")
+	hand.call("bought", "gems_300", "token-1")
+	var body: Dictionary = http.sent[0][1]
+	check.call(body["store"] == "google" and body["receipt"] == "token-1" and play.asks[-1]["op"] == "buy", "Play: 구매 번호를 서버로 보내고, 아직 닫지 않는다")
+	http.answer({})
+	check.call(play.asks[-1] == { "op": "finish", "tx": "token-1", "keep": false } and said == ["/"], "Play: 서버가 주면 써서 다시 살 수 있게 닫는다")
+	hand.call("paid", "vip", "token-2")
+	http.answer({})
+	check.call(play.asks[-1] == { "op": "finish", "tx": "token-2", "keep": true }, "Play: 한 번만 사는 것은 가진 채로 닫는다")
+	for ungiven: String in ["sold_out", "refunded", "bad_receipt"]:
+		hand.call("paid", "vip", "token-3")
+		http.answer({ "error": ungiven })
+		check.call(play.asks[-1]["tx"] == "token-2" and clerk._left.is_empty(), "Play: 아무것도 주지 않은 결제(%s)는 닫지 않는다 → 구글이 돈을 돌려준다" % ungiven)
+	http.restore_purchases(keep)
+	play.tell({ "op": "restored", "error": "failed", "list": [] })
+	http.restore_purchases(keep)
+	clerk._process(0.1)
+	check.call(said[-1] == "pay_failed/0", "Play: 복원하지 못하면 까닭을 알려 준다 (%s)" % said[-1])
+	http.restore_purchases(keep)
+	play.tell({ "op": "restored", "error": "", "list": [{ "product": StoreDoor.product_of("vip"), "tx": "token-2", "jws": "token-2" }] })
+	clerk._process(0.1)
+	check.call(http.sent[0][1]["store"] == "google" and http.sent[0][1]["receipts"] == ["token-2"], "Play: 가진 것을 서버로 보내 복원한다")
+	http.answer({ "restored": ["vip"], "unclaimed": [] })
+	check.call(said[-1] == "/1", "Play: 복원한 수를 알려 준다")
+	rules["store"] = was
+	StoreDoor.prices.clear()
+	http.free()
+	Engine.unregister_singleton(StoreDoor.NATIVE)
+	play.free()
 
 
 ## 무한 모드를 하다 앱이 뒤로 가고, 아이폰이 그대로 끝냈다
@@ -311,7 +374,7 @@ func _first_buy(check: Callable) -> void:
 	http.answer({ "token": "t", "player_id": "p1" })
 	check.call(http._clerk.door._asks[-1]["op"] == "buy" and http._clerk.door._asks[-1]["account"] == "p1", "결제: 들어가면 이어서 결제 창")
 	OS.unset_environment("FIVE_NATIVE")
-	OS.unset_environment(preload("res://game/net/store_door.gd").ASK)
+	OS.unset_environment(StoreDoor.ASK)
 	rules["store"] = was
 	http.free()
 

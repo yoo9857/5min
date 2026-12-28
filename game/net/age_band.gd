@@ -1,5 +1,5 @@
-## Apple 이 알려 준 나이대 (텍사스 · 캘리포니아처럼 법이 있는 곳의 새 Apple 계정만, addons/five_sign_in/ios/store.swift). 다른 곳에서는 묻지 않고 늘 모름이다.
-## 이 값은 켜 둔 동안 폰 안에만 둔다: 저장하지도, 서버로 보내지도, 기록에 남기지도 않는다. 설치와 결제의 보호자 승인은 Apple 의 창이 맡는다.
+## 스토어가 알려 준 나이대 (텍사스 · 캘리포니아처럼 법이 있는 곳의 새 계정만: Apple = addons/five_sign_in/ios/store.swift, Google = native/android/sign_in 의 FiveStore). 다른 곳에서는 묻지 않고 늘 모름이다.
+## 이 값은 켜 둔 동안 폰 안에만 둔다: 저장하지도, 서버로 보내지도, 기록에 남기지도 않는다. 설치와 결제의 보호자 승인은 스토어의 창이 맡는다.
 ## 모르거나 거절해도 게임은 그대로 한다
 extends RefCounted
 

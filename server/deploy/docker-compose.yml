@@ -28,6 +28,7 @@ x-api: &api
     APPLE_TEAM_ID: "${APPLE_TEAM_ID:-}"
     APPLE_LOGIN_KEY_ID: "${APPLE_LOGIN_KEY_ID:-}"
     APPLE_LOGIN_KEY: "${APPLE_LOGIN_KEY:-}"
+    GOOGLE_PLAY_KEY: "${GOOGLE_PLAY_KEY:-}"
   depends_on:
     db:
       condition: service_healthy

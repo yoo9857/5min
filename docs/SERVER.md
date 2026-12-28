@@ -205,6 +205,14 @@ Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 
 
 **Apple 로그인 끊기** (지침 5.1.1(v), `src/apple_login.ts`): 로그인 때 게임이 보낸 `code` 를 연결 값으로 바꿔 `identities.apple_refresh` 에 두고, 계정을 지우거나 연결을 풀면 Apple 의 `/auth/revoke` 로 끊는다. Apple 이 답하지 않으면 `apple_revocations` 에 남겨 한 시간마다 다시 한다. 켜는 법: Apple 개발자 사이트 → Keys → Sign in with Apple 키(.p8)를 만들고 서버 `.env` 에 `APPLE_TEAM_ID` · `APPLE_LOGIN_KEY_ID` · `APPLE_LOGIN_KEY`(= `base64 -i AuthKey_XXXX.p8 | tr -d '\n'`). 비어 있으면 로그인은 되고 끊기만 하지 않는다.
 
+**Google Play 결제** (`src/google_play.ts` · `refunds.ts`): 게임이 보낸 구매 번호(purchase token)를 Play Developer API 에 물어 상품 · 상태를 확인하고 지급한다 (사람의 줄을 잠그기 **전에** 묻는다: 구글이 늦어도 그 사람의 다른 요청이 멈추지 않게).
+- 「받았다」: 한 번만 사는 것은 acknowledge, 여러 번 사는 것은 consume. 사흘 안에 알리지 않으면 구글이 돈을 돌려주므로 지급과 같은 트랜잭션에서 `google_unsettled`(029)에 적고, 알려질 때까지 직후 · 한 시간마다 되풀이한다. 폰도 알린다 (먼저 닿은 쪽으로 끝).
+- 아무것도 주지 못한 구매(이미 가진 평생 상품 등)는 일부러 닫지 않는다 → 구글이 사흘 뒤 돌려준다.
+- 환불: 한 시간마다 취소된 구매 목록(지난 사흘, 켤 때는 29일)을 읽어 준 것을 거둔다. App Store 의 알림과 같은 함수(`refund`)다.
+- 구글이 답하지 않으면 5xx → 게임이 들고 있다가 다시 보낸다. 열쇠가 없으면 501 `store_unavailable`.
+- 낸 돈의 실제 금액은 구매 확인에 없어 적지 않는다 (`paid_milli` 비움, 매출은 표의 원화로 센다).
+- 켜는 법: 서비스 계정(docs/PLAYSTORE.md 4장)의 JSON → 서버 `.env` 의 `GOOGLE_PLAY_KEY` (= `base64 -w0 파일`) → 배포.
+
 ## 5. 안전 장치
 
 | 위험 | 막는 것 |
@@ -214,9 +222,9 @@ Apple 의 로그인 창은 `addons/five_sign_in/ios/native.cpp.txt` 에 있다. 
 | 같은 사람의 요청 두 개가 동시에 | 트랜잭션 안에서 `players` 줄을 잠근다 (`SELECT … FOR UPDATE`) |
 | 지갑이 음수 | `UPDATE … WHERE coins + Δ >= 0` + DB `CHECK (coins >= 0)` |
 | 같은 영수증으로 두 번 지급 | `purchases UNIQUE(store, store_tx)` |
-| 사서 쓰고 환불받기 | App Store 의 환불 알림이 오면 준 재화 · 뽑기권 · 물건 · 평생 혜택을 남아 있는 만큼 거두고(`takeBack`, 거둔 것은 `purchases.reclaimed`), 환불이 되돌려지면 거둔 만큼 다시 준다. 지갑은 0 아래로 내려가지 않는다. 환불 정책 제6조와 같다. 복원으로 준 것은 실제로 새로 준 물건만(`purchases.granted`) 거둔다. 환불 뒤 같은 상품을 다시 사면 다시 준다 |
-| 환불받은 영수증 · 남의 영수증으로 복원 | 환불보다 먼저 서명된 영수증은 거절, 한 구매를 되살릴 수 있는 계정은 `shop.apple.restore_accounts` 개까지 |
-| 돈이 안 드는 시험 결제(TestFlight · 심사관)로 재화 쌓기 | 계정마다 `shop.apple.sandbox_max` 번까지, 이름이 `apple_sandbox` 라 매출에서 빠진다. 출시 전에 시험 계정을 정리한다 (LAUNCH 5-2) |
+| 사서 쓰고 환불받기 | App Store 의 환불 알림이 오거나 Google Play 의 취소 목록에 오르면(한 시간마다, `refunds.ts`) 준 재화 · 뽑기권 · 물건 · 평생 혜택을 남아 있는 만큼 거두고(`takeBack`, 거둔 것은 `purchases.reclaimed`), 환불이 되돌려지면 거둔 만큼 다시 준다. 지갑은 0 아래로 내려가지 않는다. 환불 정책 제6조와 같다. 복원으로 준 것은 실제로 새로 준 물건만(`purchases.granted`) 거둔다. 환불 뒤 같은 상품을 다시 사면 다시 준다 |
+| 환불받은 영수증 · 남의 영수증으로 복원 | 환불보다 먼저 서명된 영수증은 거절, 한 구매를 되살릴 수 있는 계정은 `shop.restore_accounts` 개까지 |
+| 돈이 안 드는 시험 결제(TestFlight · 심사관 · Play 라이선스 테스터)로 재화 쌓기 | 계정마다 `shop.sandbox_max` 번까지, 이름이 `apple_sandbox` · `google_sandbox` 라 매출에서 빠진다. 출시 전에 시험 계정을 정리한다 (LAUNCH 5-2) |
 | 돈의 흐름을 모름 (문의 · 환불) | `ledger` 에 지갑 변화마다 한 줄 (이유 · 근거) |
 | 뽑기 결과 예측 | 서버 암호학적 난수 (`crypto.randomBytes`) |
 | 전투 결과 조작 | `battle/start` 시각을 서버가 적어 두고, 보고가 `survived ÷ 배속 × time_ratio − time_slack` 초보다 빠르면 거절. 초당 처치 · 골드 상한 (`backend.battle`). 한 사람의 판들은 걸린 시간(`battles.span_sec`)이 겹칠 수 없다 → 여러 판을 미리 시작해 두고 한꺼번에 보고하면 한 판만 받는다 |
@@ -319,7 +327,7 @@ Host 5min
 
 | 순서 | 할 일 | 메모 |
 |---|---|---|
-| 1 | 스토어 결제 확인 | 구글: Play Developer API `purchases.products.get` + 확인(acknowledge) / 애플: App Store Server API. `shop.csv` 에 스토어 상품 id 칸, `server/src/stores.ts` 에 확인기. 그때까지 원 상품은 `test` 만 |
+| 1 | (됨) 스토어 결제 확인 | App Store = `apple_receipt.ts`, Google Play = `google_play.ts` (위 「Google Play 결제」). 남은 것: 서비스 계정의 열쇠를 .env 에 |
 | 2 | 장착 동기화 | 닉네임은 됨. 장착(고른 용사 · 무기 · 탑 부품)은 서버 `PUT /profile` 의 `loadout` 이 준비됨 — 게임이 바뀔 때 보내고 로그인 때 받기 |
 | 3 | 계정 잇기 | (1단계 됨) 연결 · 인계 코드 · 합치기 · 서버의 Apple/Google 토큰 확인 · Apple 알림 · Apple 연결 끊기 — 위 "계정". 남은 것: Apple 키를 .env 에 |
 | 4 | 운영 도구 | 플레이어 찾기 · 장부 보기 · 보상 지급 (우편함과 함께) |

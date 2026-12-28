@@ -147,7 +147,7 @@ static func _note(box: VBoxContainer, px: int, tone: Color) -> Label:
 	return label
 
 
-## 결제 아래 작은 글: 환불하는 곳. Apple 이 미성년자라고 알려 준 사람에게는 보호자 승인 안내를 앞에
+## 결제 아래 작은 글: 환불하는 곳. 스토어가 미성년자라고 알려 준 사람에게는 보호자 승인 안내를 앞에
 static func refund_text() -> String:
 	var refunds := T.t("shop.refund_note_apple" if FrameRate.apple else "shop.refund_note")
 	return T.t("shop.minor_note") + "\n" + refunds if AgeBand.minor() else refunds

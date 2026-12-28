@@ -6,6 +6,7 @@ import { migrate, openDb, type Db } from "../src/db.ts";
 import { loadGameData, type GameData } from "../src/gamedata.ts";
 import type { AppleLogin } from "../src/apple_login.ts";
 import { makeIdentityVerifier, type Jwk } from "../src/identity.ts";
+import type { PlayStore } from "../src/google_play.ts";
 import { makeStoreVerifier } from "../src/stores.ts";
 import type { WebLoginOptions } from "../src/web_login.ts";
 import type { FastifyInstance } from "fastify";
@@ -45,7 +46,7 @@ export function requestId(): string {
 	return `req-${process.pid}-${seq}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export async function harness(opts: { allowTest?: boolean; apple?: AppleLogin; appleRoot?: string; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
+export async function harness(opts: { allowTest?: boolean; apple?: AppleLogin; appleRoot?: string; play?: PlayStore; allowTestLogin?: boolean; devUnlock?: boolean; webLogin?: WebLoginOptions; data?: (d: GameData) => void; discord?: DiscordNews; post?: (url: string, payload: object) => Promise<boolean> } = {}): Promise<Harness> {
 	const db = await openDb("", "");
 	await migrate(db, join(ROOT, "server", "migrations"));
 	const data = loadGameData(ROOT);
@@ -58,7 +59,7 @@ export async function harness(opts: { allowTest?: boolean; apple?: AppleLogin; a
 	const app = await buildApp({
 		data,
 		db,
-		stores: makeStoreVerifier(opts.allowTest ?? true, data, opts.appleRoot),
+		stores: makeStoreVerifier(opts.allowTest ?? true, data, { appleRoot: opts.appleRoot, play: opts.play, now: () => clock.now }),
 		identity: makeIdentityVerifier({ data, allowTest: opts.allowTestLogin ?? true, now: () => clock.now, fetchJwks: async () => ({ keys: [TEST_JWK] }) }),
 		random: () => (randoms.length > 0 ? (randoms.shift() as number) : 0.5),
 		now: () => clock.now,

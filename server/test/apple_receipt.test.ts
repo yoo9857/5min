@@ -166,7 +166,7 @@ describe("복원과 환불", () => {
 	test("돈이 들지 않는 샌드박스 결제는 한 계정이 받을 수 있는 횟수가 있다", async () => {
 		const a = await guest();
 		const start = await gems(a);
-		const max = Number((h.data.balance.shop as { apple: { sandbox_max: number } }).apple.sandbox_max);
+		const max = Number((h.data.balance.shop as { sandbox_max: number }).sandbox_max);
 		for (let i = 0; i < max; i++) assert.equal((await buy(a, "gems_300", seal(deal("gems_300", { environment: "Sandbox" })))).status, 200);
 		assert.equal((await buy(a, "gems_300", seal(deal("gems_300", { environment: "Sandbox" })))).body.error, "sold_out");
 		assert.equal(await gems(a), start + 330 * max);

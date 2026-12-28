@@ -586,7 +586,7 @@ func _restore_purchases(button: Button) -> void:
 		if is_instance_valid(button):
 			button.disabled = false
 		var error := str(r.get("error", ""))
-		var known := { Backend.ERR_STORE: "shop.store_soon", "pay_cancelled": "shop.pay_cancelled" }
+		var known := { Backend.ERR_STORE: "shop.store_soon", "pay_cancelled": "shop.pay_cancelled", "pay_failed": "shop.pay_failed" }
 		var words := T.t("shop.restore_none")
 		if error != "":
 			words = T.t(known[error]) if known.has(error) else NetText.error(error)

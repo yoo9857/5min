@@ -882,7 +882,7 @@ shop.restore,구매 복원,Restore purchases,購入を復元,恢复购买,설정
 shop.restore_done,구매한 상품 %d개를 되살렸어요.,Restored %d purchases.,購入した商品を%d個復元しました。,已恢复%d件已购商品。,
 shop.restore_none,되살릴 구매가 없어요.,No purchases to restore.,復元できる購入はありません。,没有可恢复的购买。,
 shop.refund_note_apple,결제와 환불은 Apple이 처리해요. 환불은 reportaproblem.apple.com 에서 신청할 수 있어요.,Apple handles payments and refunds. Request a refund at reportaproblem.apple.com.,決済と返金はAppleが行います。返金はreportaproblem.apple.comで申請できます。,付款和退款由Apple处理。可在reportaproblem.apple.com申请退款。,구매 확인 창 (아이폰)
-shop.minor_note,보호자의 승인이 필요할 수 있어요. 승인되면 바로 지급돼요.,A parent or guardian may need to approve this. You'll get it once it's approved.,保護者の承認が必要な場合があります。承認されるとすぐに付与されます。,可能需要监护人批准，批准后会立即发放。,구매 확인 창: Apple 이 미성년자라고 알려 준 사람에게만 (환불 안내 대신 · 앞에)
+shop.minor_note,보호자의 승인이 필요할 수 있어요. 승인되면 바로 지급돼요.,A parent or guardian may need to approve this. You'll get it once it's approved.,保護者の承認が必要な場合があります。承認されるとすぐに付与されます。,可能需要监护人批准，批准后会立即发放。,구매 확인 창: 스토어가 미성년자라고 알려 준 사람에게만 (환불 안내 대신 · 앞에)
 settings.battle_speed_x2,전투 2배속 (VIP),2x battle speed (VIP),バトル2倍速 (VIP),战斗2倍速 (VIP),설정 줄 — 2배속 혜택이 있을 때만 보임
 settings.vip_title,VIP 특전,VIP benefits,VIP特典,VIP特权,프로필의 VIP 문장과 특전 안내
 settings.vip_active,적용 중,Active,適用中,已生效,자동 적용되는 광고 제거 상태

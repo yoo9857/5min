@@ -57,10 +57,10 @@ export function registerAdmin(app: FastifyInstance, ctx: AdminContext): void {
 			     act AS (SELECT d.player_id, d.day FROM player_days d JOIN pl ON pl.id = d.player_id),
 			     pay AS (
 				SELECT p.player_id, p.item_id, p.price, p.store, p.created_at, pl.country FROM purchases p JOIN pl ON pl.id = p.player_id
-				 WHERE p.pay = 'krw' AND p.refunded_at IS NULL AND (p.store NOT IN ('test', 'apple_sandbox') OR $4::boolean)
+				 WHERE p.pay = 'krw' AND p.refunded_at IS NULL AND (p.store NOT IN ('test', 'apple_sandbox', 'google_sandbox') OR $4::boolean)
 				UNION ALL
 				SELECT NULL::uuid, item_id, price, store, purchased_at, NULL FROM purchase_archive
-				 WHERE $5::text = '' AND pay = 'krw' AND (store NOT IN ('test', 'apple_sandbox') OR $4::boolean))`;
+				 WHERE $5::text = '' AND pay = 'krw' AND (store NOT IN ('test', 'apple_sandbox', 'google_sandbox') OR $4::boolean))`;
 		// 기간 안 = (오늘 - from, 오늘 - to] — 지금 기간은 from = days, to = 0 · 앞 기간은 from = 2 × days, to = days
 		const inSpan = (col: string, from: string, to: string) => `${col} > $2::date - ${from} AND ${col} <= $2::date - ${to}`;
 
@@ -113,7 +113,7 @@ export function registerAdmin(app: FastifyInstance, ctx: AdminContext): void {
 			await db.query<{ country: string; players: Num; new_players: Num; active: Num; buyers: Num; revenue: Num; orders: Num }>(
 				`WITH a AS (SELECT DISTINCT player_id FROM player_days WHERE ${inSpan("day", "$3::int", "0")}),
 				      m AS (SELECT player_id, sum(price) AS revenue, count(*) AS orders FROM purchases
-				             WHERE pay = 'krw' AND refunded_at IS NULL AND (store NOT IN ('test', 'apple_sandbox') OR $4::boolean) AND ${inSpan(DAY("created_at"), "$3::int", "0")} GROUP BY 1)
+				             WHERE pay = 'krw' AND refunded_at IS NULL AND (store NOT IN ('test', 'apple_sandbox', 'google_sandbox') OR $4::boolean) AND ${inSpan(DAY("created_at"), "$3::int", "0")} GROUP BY 1)
 				 SELECT CASE WHEN pl.country = '' THEN 'unknown' ELSE pl.country END AS country,
 				        count(*) AS players,
 				        count(*) FILTER (WHERE ${inSpan(DAY("pl.created_at"), "$3::int", "0")}) AS new_players,

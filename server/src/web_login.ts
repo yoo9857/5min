@@ -10,6 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
+import { ask } from "./outside.ts";
 import { bal, type GameData, type Row } from "./gamedata.ts";
 import { body, sha256, text } from "./util.ts";
 
@@ -40,8 +41,7 @@ const IN_APP = "fivemin://login";
 const RETURN_PATTERN = /^(fivemin:\/\/login|http:\/\/127\.0\.0\.1:[1-9]\d{3,4}\/login)$/;
 
 async function googleExchange(form: Record<string, string>): Promise<{ id_token?: string; error?: string }> {
-	const res = await fetch(TOKEN_URL, { method: "POST", body: new URLSearchParams(form), signal: AbortSignal.timeout(8000) });
-	return (await res.json()) as { id_token?: string; error?: string };
+	return (await ask(TOKEN_URL, { method: "POST", form })).body as { id_token?: string; error?: string };
 }
 
 /** 브라우저에 보이는 마지막 페이지 (게임 밖이라 게임의 글자 표를 못 쓴다 → 여기 4개 언어) */
